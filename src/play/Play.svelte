@@ -1201,7 +1201,8 @@
     mediaCommand({ el: id, op: m?.kind === 'external' ? 'stop' : 'pause' });
   }
   // ⬛ Be right back: what's going on waits under it (the countdown, a clue's video or sound), and goes on after it.
-  let coverHeld: { timer: TimerState | null; media: string[] } | null = null;
+  // ($state.raw: 🔇 Stop sounds' soundOn follows it, by the object; 🔇 replaces it, the rest write to it in place.)
+  let coverHeld = $state.raw<{ timer: TimerState | null; media: string[] } | null>(null);
   $effect(() => {
     const on = !!app.live.cover;
     untrack(() => {
@@ -1583,7 +1584,7 @@
       if (track) setMusic(app.live, { off: track });
     });
     // (Under the cover: what it paused stays paused after it.)
-    if (coverHeld) coverHeld.media = [];
+    if (coverHeld) coverHeld = { ...coverHeld, media: [] };
   }
 
   function reasonNow(): string {

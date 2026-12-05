@@ -30,6 +30,7 @@ import {
   playerRowsIn,
   resultsPath,
   roundTabsIn,
+  stageBoxIn,
   toastsIn,
 } from './helpers.mjs';
 
@@ -1610,6 +1611,25 @@ try {
     await page.keyboard.press('m');
     await page.waitForFunction(() => [...document.querySelectorAll('audio')].some((a) => Math.abs(a.duration - 20) < 0.5 && a.muted));
     assert(true, 'M still mutes the slide’s sound');
+    // ⬛ Be right back pauses the clip (🔇 Stop sounds stays: it waits to go on), and 🔇 under it goes at once.
+    await playingNow(page).getByRole('button', { name: 'Play', exact: true }).click();
+    await page.waitForFunction(lengthPlaying, [20, true]);
+    await page.evaluate(() => /** @type {HTMLElement | null} */ (document.activeElement)?.blur());
+    await page.keyboard.press('k');
+    await stageBoxIn(page).locator('.cover').waitFor();
+    await page.waitForFunction(lengthPlaying, [20, false]);
+    const stop = page.getByRole('button', { name: '🔇 Stop sounds' });
+    await stop.waitFor();
+    await page.keyboard.press('Shift+M');
+    await stop.waitFor({ state: 'detached' });
+    assert(
+      await stageBoxIn(page).locator('.cover').isVisible(),
+      'under ⬛ Be right back with the slide’s sound waiting: Shift+M, and 🔇 Stop sounds goes (still covered)',
+    );
+    await page.keyboard.press('k');
+    await stageBoxIn(page).locator('.cover').waitFor({ state: 'detached' });
+    await page.waitForTimeout(800);
+    assert(await page.evaluate(lengthPlaying, [20, false]), 'and ▶ Back on leaves the slide’s sound paused');
     await context.close();
   }
 
