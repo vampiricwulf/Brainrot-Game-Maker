@@ -90,6 +90,8 @@ try {
     lockedOut: [],
     earlyLockMs: 1200,
     scores: { a: 200 },
+    // (As the real host sends it: its game's currency symbol, "$" unless the host changed it.)
+    currency: '$',
   };
   const setState = (patch) => {
     hs = { ...hs, ...patch };
@@ -741,7 +743,8 @@ try {
   setState({ answers: { id: 'ka', open: true, seats: [{ id: 'k', got: 1 }, { id: 'a', got: 2 }, { id: 'b' }, { id: 'c' }] } });
   await kim.locator('#answer-wait').getByText('Waiting on Cat…', { exact: true }).waitFor();
   setState({ answers: { id: 'ka', open: false, seats: [{ id: 'k', got: 1 }, { id: 'a', got: 2 }, { id: 'b' }, { id: 'c' }] } });
-  await until(async () => (await kim.locator('#answer-wait').textContent()) === '', { what: 'no waiting line once the answers lock' });
+  // (Locked: the box goes, and its waiting line with it.)
+  await kim.locator('#answer-wait').waitFor({ state: 'hidden' });
   setState({ answers: null, clue: null });
   await big(kim).getByText('Kim').waitFor();
 
@@ -1209,7 +1212,8 @@ try {
     const took = Date.now() - at;
     await host.wait((m) => host.got.indexOf(m) >= heard && got(m), `${fill} sent again`, 10_000);
     await cat
-      .locator(`#${form}-send.sent`)
+      // (A choice's form keeps its Send button hidden, which takes the sent class all the same.)
+      .locator(`#${form}-send.sent:visible`)
       .or(state.getByText(/^📨 Sent/))
       .first()
       .waitFor();
@@ -1237,6 +1241,8 @@ try {
   // it, and says what's in.
   setState({ wager: { id: 'c9x', kind: 'final', open: true, seats: [{ id: 'c', max: 1000 }] } });
   await cat.locator('#wager-in').waitFor();
+  // (The c9w box is still up until the c9x view comes and empties it: typing before then would go into the old one.)
+  await until(async () => (await cat.locator('#wager-in').inputValue()) === '', { what: 'the new wager box' });
   const heardBefore = host.got.length;
   routes = catTap2.routes.length;
   catTap2.stall();
@@ -1247,11 +1253,14 @@ try {
   await until(() => catTap2.routes.length !== routes, { timeout: 10_000, every: 250 });
   await cat
     .locator('#wager-state')
-    .getByText(/^The host has your wager as \D*500/)
+    .getByText(/^Not sent yet: tap Send wager to send it\. What the host has: \D*500$/)
     .waitFor();
   await sleep(500);
+  // (Its box, which kept the focus, keeps the 300 that never got there: an edit not sent, as the line says.)
   assert(
-    !host.got.slice(heardBefore).some((m) => m.t === 'wager' && m.id === 'c9x') && !(await cat.locator('#wager-err').innerText()),
+    !host.got.slice(heardBefore).some((m) => m.t === 'wager' && m.id === 'c9x') &&
+      !(await cat.locator('#wager-err').innerText()) &&
+      (await cat.locator('#wager-in').inputValue()) === '300',
     'a wager lost with the connection while the host put in a newer one: not sent again, and the phone says what the host has',
   );
   setState({ wager: null });
@@ -1401,11 +1410,13 @@ try {
   assert(!(await big(cat).innerText()).includes('2nd'), 'Cat’s phone says nothing of Ann’s place');
   setState({ verdicts: null });
   await big(ann).getByText('Ann').waitFor();
-  // A private card for her: the soft nudge too (a buzz alone came silently on an iPhone), once; none on Cat's phone.
+  // A private card for her: the soft nudge too (a buzz alone came silently on an iPhone), once; none on Cat's phone
+  // (which had its own for her Final wager box).
+  const catBefore = await nudges(cat);
   setState({ cards: [{ id: 'nudge-card:1', to: [{ seat: 'a' }], open: true, text: 'Psst' }] });
   await ann.locator('.card[data-card="nudge-card:1"]').waitFor();
   await nudged(7, 'a private card comes for her: one nudge');
-  assert((await nudges(cat)) === 0, 'Cat’s phone, with no card, doesn’t nudge');
+  assert((await nudges(cat)) === catBefore, 'Cat’s phone, with no card, doesn’t nudge');
   setState({ cards: null });
   await ann.locator('.card[data-card="nudge-card:1"]').waitFor({ state: 'detached' });
   // Her Daily Double judged: her result and her own line come together, one nudge; what changed on her plate a moment
