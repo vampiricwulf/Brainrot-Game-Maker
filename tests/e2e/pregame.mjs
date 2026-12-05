@@ -386,6 +386,10 @@ try {
   assert(await playersDialog.getByRole('button', { name: '＋ Add player' }).isDisabled(), 'at the most players, ＋ Add player is off…');
   await playersDialog.getByRole('button', { name: 'Raise Most players to 3' }).click();
   assert(await playersDialog.getByRole('button', { name: '＋ Add player' }).isEnabled(), '…and Raise Most players lets one more in');
+  // (Dee, added tonight: she stays tonight's only, and the end asks whether to keep her.)
+  await playersDialog.getByRole('button', { name: '＋ Add player' }).click();
+  await playersDialog.getByLabel('Player 3 name').fill('Dee');
+  await playersDialog.getByLabel('Player 3 name').press('Tab');
   await playersDialog.getByRole('button', { name: 'Done' }).click();
   await page.getByRole('button', { name: '⚖ Rules' }).click();
   assert((await most.inputValue()) === '3', 'the rules show the new Most players');
@@ -401,6 +405,18 @@ try {
   await page.getByRole('button', { name: '🏆 Results ▶' }).click();
   await page.waitForTimeout(450);
   await leaveAnswer(page).click();
+  // ---------- The end: keep tonight's players for next time ----------
+  // A player added during the show is tonight's only: the end screen offers one line to keep tonight's list ("＋ Dee").
+  const keepLine = hostPanelIn(page).locator('[data-keep-players]');
+  await keepLine.waitFor();
+  assert(
+    (await keepLine.innerText()).replace(/\s+/g, ' ').trim() === 'Keep tonight’s players for next time? (＋ Dee) 💾 Keep them',
+    `the end screen asks “Keep tonight’s players for next time? (＋ Dee)” (${(await keepLine.innerText()).replace(/\s+/g, ' ')})`,
+  );
+  await keepLine.getByRole('button', { name: '💾 Keep them' }).click();
+  await toastsIn(page, { hasText: 'Tonight’s players are kept with the game for next time' }).waitFor();
+  await keepLine.waitFor({ state: 'detached' });
+  assert(true, '💾 Keep them keeps her with the game (a toast says so), and the line goes: nothing left to keep');
   // ---------- ▶ Next game… (a stream of several games): the editor's Open…, the results kept ----------
   {
     const chooser = page.waitForEvent('filechooser', { timeout: 5000 }).catch(() => null);
@@ -448,6 +464,9 @@ try {
     if (!audR.isClosed()) await audR.waitForEvent('close', { timeout: 3000 });
   }
   assert((await page.getByRole('button', { name: 'Picture for Bo' }).locator('img').count()) === 1, 'a rematch keeps the players’ pictures');
+  // (Dee, kept at the end, is in the rematch too: taken off again, with Cy renamed.)
+  assert((await names()).join() === 'Bo,Cyz,Dee', `the rematch has the players kept at the end (${(await names()).join()})`);
+  await page.getByRole('button', { name: 'Delete Dee' }).click();
   await page.getByLabel('Player 2 name').fill('Cyd');
   await page.waitForTimeout(900);
   await back.click();
