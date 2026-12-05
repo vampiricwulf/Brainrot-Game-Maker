@@ -3583,8 +3583,8 @@
   /* A narrow window under the stage: the fixed bar's buttons a little smaller and 4px apart (as beside the stage and on
      a touch screen), so 🚪 Exit stays on its line at the right instead of wrapping under ↶ Undo, with room to spare on
      a wider font (Linux's DejaVu Sans takes the bar about 50px wider than Windows' Segoe UI: at 1041px, ❔ Help in
-     words, and at 991px, signs but ⬛ Be right back and 🚪 Exit, it still has about 25px left there); and the Amount
-     row's too, so a clue's buttons stay on one line. */
+     words, and at 991px, ❔ Help as its sign and the rest in words, it was predicted to have about 25px left there;
+     from 990px down they're signs, 🚪 Exit in words); and the Amount row's too, so a clue's buttons stay on one line. */
   @media (max-width: 1180px) {
     .panel:not(.side) > .fixed,
     .panel:not(.side) > .fixed > .group {
