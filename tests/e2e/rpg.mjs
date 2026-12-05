@@ -664,7 +664,7 @@ async function bigWorld() {
     rpgKeys.includes('Drag on an empty spot') && rpgKeys.includes('Alt+drag') && rpgKeys.includes('▭ Select in a box instead'),
     'and the box: drag on an empty spot, Alt+drag, and the stage menu’s way for Linux desktops',
   );
-  const firstGroup = await keyList.locator('h3').first().innerText();
+  const firstGroup = await keyList.locator('.groups h3').first().innerText();
   assert(firstGroup === 'RPG', `in an RPG round the ? list starts with the RPG keys (${firstGroup})`);
   await host.keyboard.press('Escape');
   await keyList.waitFor({ state: 'detached' });
