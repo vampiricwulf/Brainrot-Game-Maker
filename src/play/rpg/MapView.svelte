@@ -12,6 +12,7 @@
   import { initials, type Dir8, type Player, type Reveals, type Screen, type ScreenRef, type World, type WorldMap, type WorldState } from '../../lib/model';
   import { DIR_ARROW, DIR_VEC, DIRS, exitOf, mapCrop, mapState, mapVisible, sameRef, screenNamed, screenVisited, UNSEEN_SCREEN } from '../../lib/rpg';
   import { dropHover, dropTarget } from '../dragdrop.svelte';
+  import { padMove } from '../numpad';
 
   let {
     world,
@@ -174,8 +175,13 @@
 
   const KEY_STEP: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
-  /** The arrow keys go to the next screen that way on the host's map (skipping empty cells). */
+  /**
+   * The arrow keys go to the next screen that way on the host's map (skipping empty cells). On the minimap, not the
+   * number pad's (NumLock off, its 8 4 6 2 are arrows too): they move the party, as its 9 3 1 7 do. (In the full map the
+   * party doesn't move, so they go from screen to screen there.)
+   */
   function gridKey(e: KeyboardEvent, m: WorldMap, box: { col: number; row: number; cols: number; rows: number }): void {
+    if (!big && padMove(e)) return;
     const d = KEY_STEP[e.key];
     const t = e.target as HTMLElement;
     if (!d || !t.dataset.screen || e.altKey || e.ctrlKey || e.metaKey) return;
