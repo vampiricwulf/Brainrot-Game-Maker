@@ -180,6 +180,21 @@ describe('buttons that hand out a 🤫 Card, into another game (MERGES-2-SPEC §
     expect(c.cards).toBeUndefined();
   });
 
+  it('pasted buttons match the card by its id only: one of the same name and content there with another id stays apart', () => {
+    const { a, map, point } = withCard();
+    clear();
+    clipboard.actions = [point()];
+    holdUsedBy(a, clipboard.actions);
+    const b = newGame();
+    const mine: SavedCard = { ...JSON.parse(JSON.stringify(map)), id: newId() };
+    b.cards = [mine];
+    const pasted = copyActions(clipboard.actions);
+    adoptUsedBy(b, pasted);
+    expect(b.cards.map((c) => c.name)).toEqual(['Treasure map', 'Treasure map']);
+    expect(b.cards.map((c) => c.id)).toEqual([mine.id, map.id]);
+    expect(pasted.every((x) => x.do === 'card' && x.saved === map.id && actionProblem(b, x) === null)).toBe(true);
+  });
+
   it('a round copied into another game brings the card; one of the same name and content there is that game’s own', () => {
     const { a, map, bg } = withCard();
     const b = newGame();

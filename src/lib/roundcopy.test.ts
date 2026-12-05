@@ -288,6 +288,14 @@ describe('rounds between games', () => {
     expect(keepScreen(play, editor, world.id, ref, undefined, (kept) => bringAlong(play, editor, kept))).toBe('Kept “Village” in the game');
   });
 
+  it('calls an untitled 🤫 Card that comes along an untitled card', () => {
+    const from = newGame();
+    from.cards = [{ id: 'c1', name: '', background: {}, elements: [] }];
+    const to = newGame();
+    expect(bringAlong(from, to, [{ id: 'a', do: 'card', slide: { background: {}, elements: [] }, saved: 'c1', to: 'trigger' }])).toBe(', with untitled card');
+    expect(to.cards?.map((c) => c.id)).toEqual(['c1']);
+  });
+
   it('numbers names that are taken', () => {
     expect(uniqueName(['A'], 'B')).toBe('B');
     expect(uniqueName(['A', 'A (copy)'], 'A')).toBe('A (copy 2)');
