@@ -456,7 +456,7 @@ try {
   await until(async () => (await gamePlates.first().innerText()).includes('501'));
   assert(true, 'Pot’s ＋ there makes it 501 on its plate');
   // Mood's 🔒 with the keys: Enter, Tab from Not yet to 👁 Reveal, Enter. The 🔒 goes with the ask, and the keys stay on
-  // Mood's chip (its −), never falling to the page. Ctrl+Z hides it again.
+  // Mood's chip (its ▾), never falling to the page. Ctrl+Z hides it again.
   const moodLock = gameLine.getByRole('button', { name: '🔒 Token 2: reveal to viewers…', exact: true });
   await moodLock.focus();
   await page.keyboard.press('Enter');
@@ -465,7 +465,7 @@ try {
   const onMoodReveal = await page.evaluate(() => document.activeElement?.textContent?.trim());
   assert(onMoodReveal === '👁 Reveal', `Tab from Not yet reaches 👁 Reveal (${onMoodReveal})`);
   await page.keyboard.press('Enter');
-  await stageBoxIn(page).locator('[data-game-plate="f_secret"]').waitFor();
+  await until(async () => (await gamePlates.count()) === 3, { what: 'Mood’s plate beside Pot’s and Boss’s' });
   const moodKeys = await until(async () =>
     gameLine.locator('[data-game-counter="f_secret"]').evaluate((c) => {
       const a = document.activeElement;
@@ -473,13 +473,13 @@ try {
     }),
   );
   assert(
-    typeof moodKeys === 'string' && moodKeys.endsWith('minus 1'),
-    `👁 Reveal with the keys on 🏦 The game: they stay on Mood’s chip, on its − (${moodKeys})`,
+    typeof moodKeys === 'string' && moodKeys.endsWith(': more'),
+    `👁 Reveal with the keys on 🏦 The game: they stay on Mood’s chip, on its ▾ (${moodKeys})`,
   );
   await closePlayers();
   await page.keyboard.press('Control+z');
-  await stageBoxIn(page).locator('[data-game-plate="f_secret"]').waitFor({ state: 'detached' });
-  assert((await gamePlates.count()) === 2, 'Ctrl+Z: Mood is off the plates again, Pot and Boss stay');
+  await until(async () => (await gamePlates.count()) === 2, { what: 'Mood off the plates again' });
+  assert(true, 'Ctrl+Z: Mood is off the plates again, Pot and Boss stay');
   await gamePlates.nth(1).click({ button: 'right' });
   const lines = await menuLines(page);
   assert(

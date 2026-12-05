@@ -170,10 +170,12 @@
             onok={() => {
               revealing = null;
               showNow(game, session, id, true);
-              // (The 🔒 that asked goes with the ask: the keys go to the chip's first control, not to the page.)
-              void tick().then(() =>
-                document.querySelector<HTMLElement>(`[data-game-counter="${CSS.escape(id)}"] :is(button, input)`)?.focus({ preventScroll: true }),
-              );
+              // (The 🔒 that asked goes with the ask: the keys go to the chip's ▾ (shown now, so it has Hide from the
+              // plates), else its first control, never to the page. Not − first: a held Enter would take one off.)
+              void tick().then(() => {
+                const c = document.querySelector(`[data-game-counter="${CSS.escape(id)}"]`);
+                c?.querySelector<HTMLElement>('.more, :is(button, input)')?.focus({ preventScroll: true });
+              });
             }}
             oncancel={() => (revealing = null)}
           />
