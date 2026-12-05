@@ -1,7 +1,7 @@
 <!-- RPG screens: what the selected item is (its class), what it does, and whether viewers see it. -->
 <script lang="ts">
   import { tick } from 'svelte';
-  import { editedGame } from '../../lib/app.svelte';
+  import { app, editedGame } from '../../lib/app.svelte';
   import { step } from '../../lib/history.svelte';
   import { COVER_LABEL_MAX, type ObjectClass, type Slide, type SlideElement, type World } from '../../lib/model';
   import { addTalk, firstTalk } from '../../lib/listedit';
@@ -58,9 +58,10 @@
       if (c === 'item' && !el.role.item && !el.role.nothing) el.role.item = playerTokens(game)[0]?.id;
       if (c === 'item') el.role.qty ??= 1;
       if (c === 'spawn' || c === 'blocker') el.name ||= c === 'spawn' ? 'Arrival point' : 'No-go area';
-      // A 🛒 Shop gets its 🛒 Shop button (with a new shop if the game has none), in the same step. (A 🧙 Character gets
-      // no empty 💬 Talk: ＋ Add dialogue slide, right there, adds one with something to type.)
-      if (c === 'shop') shopButtonFor(game, el.role, owner);
+      // A 🛒 Shop gets its 🛒 Shop button (with a new shop if the game has none), in the same step. Not a new shop in
+      // the game being played (✎ Edit screen live), whose Undo would leave it: its button's ＋ New shop… makes one there.
+      // (A 🧙 Character gets no empty 💬 Talk: ＋ Add dialogue slide, right there, adds one with something to type.)
+      if (c === 'shop') shopButtonFor(game, el.role, owner, !app.editGame);
     };
     // Throwing away something written (stats, buttons) says so, with Undo: one arrow key on the select does it.
     const dropped = Object.keys(old).filter(

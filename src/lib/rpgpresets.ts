@@ -35,12 +35,14 @@ export function newShop(game: Game, name?: string): Shop {
 
 /**
  * An object made a 🛒 Shop in the editor gets its 🛒 Open a shop button, first in its list, unless it has one: for the
- * game's first shop, or a new one (newShop, `name`: "Old Man’s shop") when the game has none. Returns the button added.
+ * game's first shop, or a new one (newShop, `name`: "Old Man’s shop") when the game has none. Not with `make` false (the
+ * game played, edited live: its Undo puts back only the screen, so a shop made there would stay): then with none
+ * chosen, for the button's ＋ New shop…. Returns the button added.
  */
-export function shopButtonFor(game: Game, role: Pick<ObjectRole, 'actions'>, name?: string): Action | null {
+export function shopButtonFor(game: Game, role: Pick<ObjectRole, 'actions'>, name?: string, make = true): Action | null {
   if (role.actions?.some((a) => a.do === 'shop')) return null;
-  const shop = game.shops?.[0] ?? newShop(game, name);
-  const a: Action = { id: newId(), do: 'shop', shop: shop.id };
+  const shop = game.shops?.[0] ?? (make ? newShop(game, name) : undefined);
+  const a: Action = { id: newId(), do: 'shop', shop: shop?.id ?? '' };
   role.actions = [a, ...(role.actions ?? [])];
   return a;
 }

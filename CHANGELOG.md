@@ -16,7 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
-- An RPG object's ＋ Add button offers 💬 Talk, and making an object a 🛒 Shop adds its 🛒 Shop button (with a new shop if the game has none) (cf3026a7).
+- An RPG object's ＋ Add button offers 💬 Talk, and making an object a 🛒 Shop adds its 🛒 Shop button (with a new shop if the game has none; in ▶ Play's ✎ Edit screen, none is made, and the button's ＋ New shop… makes one) (cf3026a7).
 - ▶ Play's 👥 Players: click a 🔒 token's 🔒 (on a player's token, or on 🏦 The game's line) to reveal it to viewers. It asks first, "Reveal 💍 Cursed ring to viewers?": 👁 Reveal puts it on the plates and sheets for every player holding it, for tonight only, and `Ctrl+Z` takes it back; Not yet changes nothing. In one window it asks "Reveal 🔒 Token 2 to viewers?", never naming it. Answered with the keys, they stay on the token's chip (9ce93da9, 46b7737f, d98f6ef5, d5d3aedc).
 
 ### Changed

@@ -275,4 +275,14 @@ describe('an object made a 🛒 Shop in the editor gets its 🛒 Shop button (sh
     expect(shopButtonFor(game, other)).toMatchObject({ do: 'shop', shop: game.shops![0].id });
     expect(game.shops).toHaveLength(1);
   });
+
+  it('in the game being played (edited live), none is made: the button has none chosen, or the game’s first', () => {
+    const game = newGame();
+    const role: { actions?: Action[] } = {};
+    expect(shopButtonFor(game, role, 'Old Man’s shop', false)).toMatchObject({ do: 'shop', shop: '' });
+    expect(game.shops).toBeUndefined();
+    game.shops = [newShop(game)];
+    expect(shopButtonFor(game, {}, 'Old Man’s shop', false)).toMatchObject({ do: 'shop', shop: game.shops[0].id });
+    expect(game.shops).toHaveLength(1);
+  });
 });

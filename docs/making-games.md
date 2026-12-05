@@ -120,7 +120,8 @@ Slide items and whole slides copy and paste between clues, rounds and games, wit
 - An object's **Buttons** are what its card offers in play, in order. A character's 💬 Talk (＋ Add dialogue slide, or ＋ Add
   button › 💬 Talk, adds it) and 🛒 Shop are buttons in the list too: move, copy or delete them like any other, and give a character more than
   one shop. Changing an object's kind keeps its buttons, except to Scenery, 🚩 Arrival point or ⛔ No-go area;
-  making it a 🛒 Shop adds its 🛒 Shop button (with a new shop if the game has none).
+  making it a 🛒 Shop adds its 🛒 Shop button (with a new shop if the game has none; not while editing a screen in play,
+  where the button's ＋ New shop… makes one).
 
 ## The board game
 
