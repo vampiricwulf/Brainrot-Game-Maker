@@ -477,7 +477,7 @@ the host shows. It decides when a screen's name is drawn, is used on Full maps t
   where they take `reveals` today (`rpg.ts:425-436, 551`), and pass `session.reveals` on to `place` as now. Every caller
   of `moveTo` and `joinParty` changes (grep: `RpgHost.svelte`, `MapJump.svelte`, `hostops.ts` `goThrough` and
   `sendPartiesOn`, `actions.ts` `case 'move'`, the party menu).
-- `mapState(st, map, screen)` becomes `mapState(seen, st, map, screen)` with `seen: ObjectSeen` (`hidden.ts:61-65`:
+- `mapState(st, map, screen)` becomes `mapState(seen, st, map, screen)` with `seen: ObjectSeen` (`hidden.ts:59-62`:
   the record and the world), returning `'visited' | 'discovered' | null` by the table (`'discovered'` now means "on the
   map, not visited"). `mapVisible` and `mapCrop` take `seen` too. Their callers: `MapView.svelte` (gains a `reveals`
   prop; `RpgStage`, `RpgHost`, `MapJump` pass `session.reveals`), `mapSaid` (`rpg.ts:960-961`).
@@ -546,8 +546,8 @@ the host shows. It decides when a screen's name is drawn, is used on Full maps t
 
 - **Screens stay out of the 🙈 Hidden here row and out of Q's "next"** (`hiddenRow`, `hidden.ts:147-150`, is not
   given screens).
-- **💾 Keep writes nothing for screens**: there's no per-screen flag in the game to keep (`rpg.ts:785`'s screen keep is
-  about objects).
+- **💾 Keep writes nothing for screens**: there's no per-screen flag in the game to keep (`rpg.ts:837`
+  `keepScreen` copies a screen's looks and objects, not whether viewers see it).
 - **Older apps opening a new session** (a mid-show resume across versions): they read only `knowledge` (visited now).
   Screens shown but not visited come back unknown (safe). **A visited screen the host hid comes back on their map**
   (the one unsafe direction: it needs an older app resuming a newer show, and viewers have been there). One Changed
