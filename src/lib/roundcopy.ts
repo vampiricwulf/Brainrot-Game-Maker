@@ -151,6 +151,36 @@ export function stepsBringBackOutcomes(steps: readonly { ops: readonly Op[] }[])
   );
 }
 
+/** Keys an RPG object's role had before its 💬 Talk and 🛒 Shop were buttons (model.ts objectButtons moves them). */
+const OLD_ROLE_KEYS = ['dialogue', 'shop'];
+const oldRole = (r: Json | undefined): boolean => !!r && typeof r === 'object' && !Array.isArray(r) && OLD_ROLE_KEYS.some((k) => k in r);
+const holdsOldRole = (v: Json | undefined): boolean =>
+  Array.isArray(v) ? v.some(holdsOldRole) : !!v && typeof v === 'object' && Object.entries(v).some(([k, x]) => (k === 'role' && oldRole(x)) || holdsOldRole(x));
+
+/**
+ * Whether stored undo steps could bring back an RPG object's role as it was before its 💬 Talk and 🛒 Shop were buttons:
+ * a `dialogue` or `shop` of its own, which nothing reads now (migrateGame moves them into its buttons, but only in the
+ * draft). A history whose steps took one off (a dialogue slide deleted, a character made Scenery or deleted) would put
+ * it back with Undo, out of sight, until the next load made it a button the host never saw. Only a role's own keys: a
+ * button's `shop` (an Open a shop's) is its own.
+ */
+export function stepsBringBackObjectFields(steps: readonly { ops: readonly Op[] }[]): boolean {
+  return steps.some((s) =>
+    s.ops.some((o) => {
+      const top = o.p.length ? o.p[0] : o.t === 'set' ? o.k : undefined;
+      if (top !== 'worlds') return false;
+      if (o.t === 'set')
+        return (
+          (o.p[o.p.length - 1] === 'role' && typeof o.k === 'string' && OLD_ROLE_KEYS.includes(o.k)) ||
+          (o.k === 'role' && (oldRole(o.b) || oldRole(o.a))) ||
+          holdsOldRole(o.b) ||
+          holdsOldRole(o.a)
+        );
+      return o.t !== 'ord' && holdsOldRole(o.v);
+    }),
+  );
+}
+
 /** A name not in `names`: `base`, else "base (copy)", "base (copy 2)"… (or "base (2)"… with `copy` false). */
 export function uniqueName(names: readonly string[], base: string, copy = true): string {
   if (!names.includes(base)) return base;
