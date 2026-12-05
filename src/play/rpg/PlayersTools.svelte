@@ -7,7 +7,7 @@
   it asks under the line to reveal it to viewers (masked in one window), 👁 Reveal or Not yet.
 -->
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { toast } from '../../lib/app.svelte';
   import { textOn } from '../../lib/colors';
   import { GAME_OWNER, type Game, type Session } from '../../lib/model';
@@ -170,6 +170,10 @@
             onok={() => {
               revealing = null;
               showNow(game, session, id, true);
+              // (The 🔒 that asked goes with the ask: the keys go to the chip's first control, not to the page.)
+              void tick().then(() =>
+                document.querySelector<HTMLElement>(`[data-game-counter="${CSS.escape(id)}"] :is(button, input)`)?.focus({ preventScroll: true }),
+              );
             }}
             oncancel={() => (revealing = null)}
           />

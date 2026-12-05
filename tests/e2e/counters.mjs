@@ -455,7 +455,31 @@ try {
   await gameLine.getByRole('button', { name: 'Pot plus 1' }).click();
   await until(async () => (await gamePlates.first().innerText()).includes('501'));
   assert(true, 'Pot’s ＋ there makes it 501 on its plate');
+  // Mood's 🔒 with the keys: Enter, Tab from Not yet to 👁 Reveal, Enter. The 🔒 goes with the ask, and the keys stay on
+  // Mood's chip (its −), never falling to the page. Ctrl+Z hides it again.
+  const moodLock = gameLine.getByRole('button', { name: '🔒 Token 2: reveal to viewers…', exact: true });
+  await moodLock.focus();
+  await page.keyboard.press('Enter');
+  await playersWin.locator('[data-ask][data-ready]').waitFor();
+  await page.keyboard.press('Tab');
+  const onMoodReveal = await page.evaluate(() => document.activeElement?.textContent?.trim());
+  assert(onMoodReveal === '👁 Reveal', `Tab from Not yet reaches 👁 Reveal (${onMoodReveal})`);
+  await page.keyboard.press('Enter');
+  await stageBoxIn(page).locator('[data-game-plate="f_secret"]').waitFor();
+  const moodKeys = await until(async () =>
+    gameLine.locator('[data-game-counter="f_secret"]').evaluate((c) => {
+      const a = document.activeElement;
+      return a && c.contains(a) ? (a.getAttribute('aria-label') ?? '') : null;
+    }),
+  );
+  assert(
+    typeof moodKeys === 'string' && moodKeys.endsWith('minus 1'),
+    `👁 Reveal with the keys on 🏦 The game: they stay on Mood’s chip, on its − (${moodKeys})`,
+  );
   await closePlayers();
+  await page.keyboard.press('Control+z');
+  await stageBoxIn(page).locator('[data-game-plate="f_secret"]').waitFor({ state: 'detached' });
+  assert((await gamePlates.count()) === 2, 'Ctrl+Z: Mood is off the plates again, Pot and Boss stay');
   await gamePlates.nth(1).click({ button: 'right' });
   const lines = await menuLines(page);
   assert(
@@ -1436,10 +1460,23 @@ try {
       (await plateChip(0, 'i_ring')) === '' && (await undoRedo()).join(' | ') === stepsBefore && !(await named()),
       'Not yet: nothing changed (not on her plate, no step taken), and nothing names it',
     );
-    await lock.click();
+    // (With the keys this time: Enter on the 🔒, Tab from Not yet to 👁 Reveal, Enter.)
+    await lock.focus();
+    await page.keyboard.press('Enter');
     await annCard.locator('[data-ask][data-ready]').waitFor();
-    await ask.getByRole('button', { name: '👁 Reveal', exact: true }).click();
+    await page.keyboard.press('Tab');
+    const onReveal = await page.evaluate(() => document.activeElement?.textContent?.trim());
+    assert(onReveal === '👁 Reveal', `Tab from Not yet reaches 👁 Reveal (${onReveal})`);
+    await page.keyboard.press('Enter');
     await until(async () => (await plateChip(0, 'i_ring')) !== '', { what: 'the ring on Ann’s plate' });
+    // The 🔒 went with the ask: the keys stay on her ring's chip, on its ▾, never falling to the page.
+    const keysAfter = await until(async () =>
+      ringCard.evaluate((c) => {
+        const a = document.activeElement;
+        return a && c.contains(a) ? (a.getAttribute('aria-label') ?? '') : null;
+      }),
+    );
+    assert(typeof keysAfter === 'string' && keysAfter.endsWith(': more'), `👁 Reveal with the keys: they stay on the ring’s chip, on its ▾ (${keysAfter})`);
     assert(/^Cursed rin.* 1$/.test(await plateChip(0, 'i_ring')), `👁 Reveal: Ann’s plate has the ring and its count (${await plateChip(0, 'i_ring')})`);
     assert(
       !(await ringCard.getByRole('button', { name: /reveal to viewers/ }).count()) && !(await ask.count()),

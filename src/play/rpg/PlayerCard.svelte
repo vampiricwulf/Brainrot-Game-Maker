@@ -18,6 +18,7 @@
 </script>
 
 <script lang="ts">
+  import { tick } from 'svelte';
   import { showMenu } from '../../lib/menustate.svelte';
   import { app, toast } from '../../lib/app.svelte';
   import { maskedTokenLabel, PANEL_VIEWER, panelViewer, statSeenBy, statShows } from '../../lib/visibility';
@@ -151,10 +152,14 @@
     const f = tokenOf(a.id);
     if (!f || !reveal(f)) ask = null;
   });
-  /** 👁 Reveal: on the plates (and the sheets) for every holder, for this show, as one step (Ctrl+Z hides it again). */
+  /**
+   * 👁 Reveal: on the plates (and the sheets) for every holder, for this show, as one step (Ctrl+Z hides it again). The
+   * 🔒 that asked goes with the ask, so the keys go to the chip's ▾ (else they'd fall to the page, Tab starting over).
+   */
   function revealNow(id: string): void {
     ask = null;
     showNow(game, session, id, true);
+    void tick().then(() => cardEl?.querySelector<HTMLElement>(`[data-token="${CSS.escape(id)}"] .more`)?.focus({ preventScroll: true }));
   }
   /** A token or a stat (a masked stat's ✎ Set… asks too). */
   const fieldOf = (id: string) => playerFields(live).find((f) => f.id === id);
