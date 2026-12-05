@@ -1033,8 +1033,10 @@ would freeze the picture), and they never make 🔇 show.
   in the audience window would be overwritten by the next send and never reach the host. So the music row's ⏸/▶,
   volume and ■, and Stop-all, write `Live.music` in the host's window (`setMusic(live, patch)`, `live.ts`), and never
   go as a `mediaCommand`. The track playing now is worked out on the host by the same helper the stage uses,
-  `musicAt(game, session)` (new, `rpg.ts`: the followed party's screen's track, else its map's; `{ media, from:
-  'screen' | 'map' }`), so ■ writes `off: musicAt(…).media`.
+  `musicAt(game, session)` (new, `rpg.ts`), lifted out of `RpgStage.svelte`'s `music` (`:104-120`), which reads only
+  session state: the first pane's screen (`focusRef(st)`, or in split view the first of `occupiedScreens(st)`), that
+  screen's track, else its map's; it returns `{ media, from: 'screen' | 'map' }` (the media id, not `mediaUrls[id]`).
+  `RpgStage` then calls it too, so both windows agree, and ■ writes `off: musicAt(…).media`.
 - `LONG_SOUND_S = 8` in `live.ts`, with `isLong(cue, duration)`.
 - **Saving**: nothing new is saved with the game. Old games need no change. Phones: nothing.
 
