@@ -351,6 +351,7 @@
     START_FIRST,
     staysWords,
     stepParty,
+    talkTitle,
     toggleMap,
     tokenMenu,
     tokenQuestion,
@@ -5589,7 +5590,8 @@
         onclick: () => rollDice(app.live, session, o.preset, o.mover),
       });
     } else if (o.kind === 'popup') {
-      heading = `🖼️ ${o.title ?? 'Pop-up slide'}`;
+      // (A 💬 Talk's title is its object's name: one window's is masked while it's a secret, as the box's is.)
+      heading = `🖼️ ${talkTitle(game, session, o, !dual)}`;
     } else if (o.kind === 'rolloff') heading = rollOffHeading(o.purpose, session.phase);
     else if (o.kind === 'scoreboard') heading = '📊 Standings on screen';
     else if (o.kind === 'sheet') heading = `📺 ${playerName(session, o.playerId)}’s sheet`;

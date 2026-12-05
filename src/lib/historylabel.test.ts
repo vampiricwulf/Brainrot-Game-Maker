@@ -41,7 +41,7 @@ function sample(): Game {
   screens[1].slide.elements.push(newTextEl('Welcome'));
   const npc = newImageEl('m1');
   npc.name = 'Old Man';
-  npc.role = { class: 'npc', dialogue: { background: {}, elements: [newTextEl('Hello traveller')] } };
+  npc.role = { class: 'npc', actions: [{ id: 'talk', do: 'popup', slide: { background: {}, elements: [newTextEl('Hello traveller')] }, talk: true }] };
   screens[1].slide.elements.push(npc);
   g.wheels.push(newWheel('Punishments'));
   g.media.push({ id: 'm1', name: 'a.png', mime: 'image/png', size: 10, kind: 'image' });
@@ -58,6 +58,8 @@ function step(edit: (g: Game) => void, explicit?: string) {
 }
 
 const board = (g: Game) => g.rounds[0] as BoardRound;
+/** An object's 💬 Talk button. */
+const talkOf = (el: SlideElement) => el.role!.actions!.find((a) => a.do === 'popup')! as Extract<Action, { do: 'popup' }>;
 const final = (g: Game) => g.rounds[1] as FinalRound;
 const screens = (g: Game) => g.worlds![0].maps[0].screens;
 
@@ -200,7 +202,7 @@ describe('step labels', () => {
   });
 
   it("keeps an object's dialogue on the object", () => {
-    const r = step((g) => ((screens(g)[1].slide.elements[1].role!.dialogue!.elements[0] as TextEl).text = 'Hello there'));
+    const r = step((g) => ((talkOf(screens(g)[1].slide.elements[1]).slide.elements[0] as TextEl).text = 'Hello there'));
     const npc = r.before.worlds![0].maps[0].screens[1].slide.elements[1];
     expect(r.label).toBe('Edited text “Hello there”');
     expect(r.where).toBe('Adventure › Overworld › Town › Old Man › dialogue');
@@ -469,7 +471,7 @@ describe('step labels', () => {
     const look = step((g) => (screens(g)[1].variants = [newVariant(undefined, screens(g)[1], 'Night')]));
     expect(look.label).toBe('Added look “Night”');
     expect(look.place).toMatchObject({ screen: screens(look.after)[1].id, look: screens(look.after)[1].variants![0].id });
-    expect(step((g) => (screens(g)[1].slide.elements[1].role!.dialogue = undefined)).label).toBe('Changed dialogue of object “Old Man”');
+    expect(step((g) => (screens(g)[1].slide.elements[1].role!.actions = undefined)).label).toBe('Deleted button “💬 Talk”');
   });
 
   it("says where an RPG round's party starts in its own words (not a board game's Start)", () => {

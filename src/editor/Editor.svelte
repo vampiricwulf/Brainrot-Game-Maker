@@ -110,7 +110,7 @@
   import { libraryMedia } from '../lib/phonecopies';
   import RoundImport from './RoundImport.svelte';
   import { clipboard } from '../lib/clipboard.svelte';
-  import { bundleName, migrationKeeps, stepsBringBackOutcomes } from '../lib/roundcopy';
+  import { bundleName, migrationKeeps, stepsBringBackObjectFields, stepsBringBackOutcomes } from '../lib/roundcopy';
   import { addClassroom, addRoundItems, addSample, addTemplate, copyRoundOf, pasteRound, pickOtherGame } from './roundtools';
   import { firstTemplates } from '../lib/samples';
   import { cardToward, isArrow } from '../lib/gridkeys';
@@ -872,7 +872,10 @@
     // keys (see App.svelte). (Compared with a copy: migrateGame changes parts of the game it's given.)
     const plain = JSON.stringify(kept.draft);
     const g = migrateGame(kept.draft);
-    const history = migrationKeeps(g, plain) && !(kept.history && stepsBringBackOutcomes(kept.history.steps)) ? kept.history : undefined;
+    const history =
+      migrationKeeps(g, plain) && !(kept.history && (stepsBringBackOutcomes(kept.history.steps) || stepsBringBackObjectFields(kept.history.steps)))
+        ? kept.history
+        : undefined;
     if (!(await replaceGame(g, { kind: 'reopened', label: `Reopened “${g.title}”` }, history, entry.key))) return;
     await forgetRecent(entry.key);
     recentSeq++;

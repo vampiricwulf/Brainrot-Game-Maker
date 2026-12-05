@@ -1,5 +1,5 @@
-// What the parts of a game point at (a button's token, shop, wheel, screen, space or zone; an object's token pile or
-// shop) and whether it's still there. Deleting something can leave these pointing nowhere: the editor's checklist
+// What the parts of a game point at (a button's token, shop, wheel, screen, space, zone or 🤫 Card; an object's token
+// pile or shop) and whether it's still there. Deleting something can leave these pointing nowhere: the editor's checklist
 // lists them, and running such a button says why it can't instead of misbehaving.
 import { coveredItems } from './usage';
 import { PLAYER_WHEEL, showScreen, type Action, type BoardGameRound, type Game, type Screen, type SlideElement, type World, type WorldMap } from './model';
@@ -62,6 +62,9 @@ export function actionProblem(game: Game, a: Action, where: { world?: World; boa
       if (a.cue) return null;
       if (!a.media) return 'No sound chosen';
       return game.media.some((m) => m.id === a.media) ? null : 'That sound no longer exists';
+    case 'card':
+      // (One pointing at a 🤫 Card: that card deleted. Its own card is always there.)
+      return a.saved && !game.cards?.some((c) => c.id === a.saved) ? 'That card no longer exists' : null;
     case 'goto':
       if (!where.board) return null;
       if (a.zone) return where.board.zones.some((z) => z.id === a.zone) ? null : 'That zone no longer exists';
@@ -95,16 +98,15 @@ export function worldObjects(world: World): SlideElement[] {
   return world.maps.flatMap((m) => m.screens.flatMap((s) => [s.slide, ...(s.variants ?? []).map((v) => v.slide)].flatMap((sl) => sl.elements)));
 }
 
-/** Whether an RPG object points nowhere: its pile's token, its shop, or one of its buttons'. */
+/** Whether an RPG object points nowhere: its pile's token, a 🛒 Shop with no shop button, or one of its buttons (a deleted shop's too). */
 export function objectPointsNowhere(game: Game, el: SlideElement, world: World): boolean {
   const r = el.role;
   if (!r) return false;
   // (A pile names a token: each player's, or a game's or an opponent's, which picking it up adds to, as an old gold pile
   // that added to the 🏦 Pot does; with none, a made-up one named after it, or nothing at all.)
   if (r.class === 'item' && r.item && !game.statFields?.some((f) => f.id === r.item && f.type === 'number')) return true;
-  if ((r.class === 'npc' || r.class === 'shop') && r.shop && !game.shops?.some((s) => s.id === r.shop)) return true;
-  // A shop with no shop chosen has nothing to sell (its card has no 🛒).
-  if (r.class === 'shop' && !r.shop) return true;
+  // A 🛒 Shop with no 🛒 Open a shop button has nothing to sell (its card has no 🛒).
+  if (r.class === 'shop' && !(r.actions ?? []).some((a) => a.do === 'shop')) return true;
   return (r.actions ?? []).some((a) => actionProblem(game, a, { world }) !== null);
 }
 

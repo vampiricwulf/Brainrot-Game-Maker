@@ -1,7 +1,6 @@
 // The RPG host's moves, shared by the host panel and the keyboard shortcuts. Every change is one undoable step.
 import {
   isRpg,
-  newId,
   newImageEl,
   newTextEl,
   SLIDE_H,
@@ -9,6 +8,7 @@ import {
   type Action,
   type Dir8,
   type Game,
+  type Id,
   type Position,
   type Screen,
   type ScreenRef,
@@ -478,6 +478,24 @@ export function hiddenNames(st: WorldState | undefined, screen: Screen, seen: Ob
 }
 
 /**
+ * The title the host panel draws over a pop-up (its box, and the heading over its steps). A 💬 Talk's is its object's
+ * name (`title`, from `from`). In one window the panel is on stream, so that name is never drawn while the object is
+ * name-secret (nameSecret): its alias there ("🙈 Hidden object 1", hiddenNames), else "A hidden object". Nor once the
+ * object can't be found (removed, or its round's world isn't up): whether it was secret can't be told, so "Pop-up slide".
+ * Nor a title without `from` (only a 💬 Talk has one, and an older version wrote it without its object). Masked when
+ * drawn, not when written, so a 👁 Show mid-pop-up brings its name back.
+ */
+export function talkTitle(game: Game, session: Session, o: { title?: string; from?: { world: Id; el: Id } }, oneWindow: boolean): string {
+  const plain = o.title ?? 'Pop-up slide';
+  if (!oneWindow) return plain;
+  if (!o.from) return 'Pop-up slide';
+  const found = objectAt(game, session, o.from.el);
+  if (!found || found.world.id !== o.from.world || found.st.objects[found.el.id]?.taken) return 'Pop-up slide';
+  if (!nameSecret(found.seen, found.st, found.screen, found.el)) return plain;
+  return hiddenNames(found.st, found.screen, found.seen).get(found.el.id) ?? 'A hidden object';
+}
+
+/**
  * Players sent to another screen go without the objects selected (they stay on their screen): what the toast adds,
  * "Sword stays on Start", "Sword & Gold pile stay on Start" ('' with none). One window never names a hidden one.
  */
@@ -690,6 +708,7 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
     at: screen.id,
     offerCard: offerIn(session, `object:${el.id}`),
     hide: oneWindow,
+    owner: { world: world.id, el: el.id, name: title },
   };
   /**
    * An action's words: one window's (`quiet`) never name a secret object it reveals or hides, saying "a hidden object"
@@ -758,52 +777,57 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
       },
     });
   }
-  if (role?.dialogue) {
-    const dialogue = role.dialogue;
-    acts.push({
-      id: 'talk',
-      label: '💬 Talk',
-      run: () => ((run.live.overlay = { kind: 'popup', nonce: newId(), slide: JSON.parse(JSON.stringify(dialogue)), title }), {}),
-    });
-  }
-  if (role?.shop) {
-    const id = role.shop;
-    const exists = !!game.shops?.some((x) => x.id === id);
-    acts.push({
-      id: 'shop',
-      label: '🛒 Shop',
-      ...(exists ? {} : { disabled: true, title: 'That shop no longer exists: pick another with ✎ Edit' }),
-      run: () =>
-        exists
-          ? ((run.live.overlay = { kind: 'shop', nonce: newId(), shopId: id, buyer: who[0] }), {})
-          : { text: 'That shop no longer exists: pick another with ✎ Edit' },
-    });
-  }
+  // Its Buttons list, in order: 💬 Talk and 🛒 Shop are entries in it (an Open a shop whose shop is gone is greyed out).
   const list = role?.actions ?? [];
-  for (const a of list)
+  const shops = list.filter((a) => a.do === 'shop').length;
+  for (const a of list) {
+    // (One made in a game with no shops has none chosen.)
+    const shopGone = a.do === 'shop' && !game.shops?.some((x) => x.id === a.shop) ? (a.shop ? SHOP_GONE : NO_SHOP) : null;
     acts.push({
       id: `a:${a.id}`,
-      label: words(a, oneWindow, true),
+      label: a.do === 'shop' ? shopLabel(game, a.shop, shops) : words(a, oneWindow, true),
       ...(needsPlayers(a, game) && !who.length ? { asks: 'who' as const } : {}),
-      run: () => (needsPlayers(a, game) && !who.length ? { text: 'Pick who it’s for first' } : { text: runAction(ctx, a, ...said(a)) }),
+      ...(shopGone ? { disabled: true, title: shopGone } : {}),
+      run: () =>
+        shopGone ? { text: shopGone } : needsPlayers(a, game) && !who.length ? { text: 'Pick who it’s for first' } : { text: runAction(ctx, a, ...said(a)) },
     });
-  if (list.length > 1)
+  }
+  // ▶ Run all: every button but 💬 Talk and 🛒 Shop, as one step.
+  const runnable = runAllOf(list);
+  if (runnable.length > 1)
     acts.push({
       id: 'all',
       label: '▶ Run all',
       small: true,
-      title: 'Every action above, in order',
-      ...(list.some((a) => needsPlayers(a, game)) && !who.length ? { asks: 'who' as const } : {}),
+      title: 'Every button above but 💬 Talk and 🛒 Shop, in order',
+      ...(runnable.some((a) => needsPlayers(a, game)) && !who.length ? { asks: 'who' as const } : {}),
       run: () => {
-        if (list.some((a) => needsPlayers(a, game)) && !who.length) return { text: 'Pick who it’s for first' };
+        if (runnable.some((a) => needsPlayers(a, game)) && !who.length) return { text: 'Pick who it’s for first' };
         let out: string[] = [];
         // One undoable step for all of them.
-        const [text, quiet] = say((q) => list.map((a) => words(a, q)).join(', '));
-        logged(session, text, () => (out = list.map((a) => runAction(ctx, a, ...said(a)))), undefined, quiet);
+        const [text, quiet] = say((q) => runnable.map((a) => words(a, q)).join(', '));
+        logged(session, text, () => (out = runnable.map((a) => runAction(ctx, a, ...said(a)))), undefined, quiet);
         return { text: out.join(' · ') };
       },
     });
   return acts;
+}
+
+/** An Open a shop button whose shop was deleted: greyed out on the card, with this hint. */
+const SHOP_GONE = 'That shop no longer exists: pick another with ✎ Edit';
+/** One with no shop chosen (added while the game had none): greyed out too, with this hint. */
+const NO_SHOP = 'No shop chosen: pick one with ✎ Edit';
+
+/** What an object's ▶ Run all runs: every button in its list but 💬 Talk and 🛒 Open a shop (they open something to stay on). */
+export const runAllOf = (list: readonly Action[]): Action[] => list.filter((a) => !(a.do === 'popup' && a.talk) && a.do !== 'shop');
+
+/**
+ * An Open a shop button on an RPG object's card and menu: “🛒 Shop” when it's the object's only one (`shops`: how many it
+ * has), else “🛒 <its shop>”. (Elsewhere, and in its step, it says “Open <its shop>”, describeAction.)
+ */
+export function shopLabel(game: Game, shop: Id, shops: number): string {
+  const name = shops > 1 ? game.shops?.find((s) => s.id === shop)?.name : undefined;
+  return `🛒 ${name ?? 'Shop'}`;
 }
 
 /**
@@ -887,9 +911,7 @@ export function objectMenu(
     open: [
       { label: '🗂 Open its card', onclick: open },
       // (Not while it's masked: the live editor lists it by name, on stream. Its card's ✎ Edit waits behind 👁 Show too.)
-      ...(edit && !masked
-        ? [{ label: '✎ Edit', hint: 'Its screen in the live editor: move, resize, restyle, or give it actions and dialogue', onclick: edit }]
-        : []),
+      ...(edit && !masked ? [{ label: '✎ Edit', hint: 'Its screen in the live editor: move, resize, restyle, or give it buttons', onclick: edit }] : []),
     ],
     // (Not for hotspots, arrival points and no-go areas: viewers never see them, so a Reveal would do nothing.)
     verbs: neverShown(el) ? [] : [{ label: shown ? '🙈 Hide from viewers' : '👁 Show to viewers', onclick: () => setObjectShown(game, session, elId, !shown) }],

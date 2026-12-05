@@ -1,6 +1,6 @@
 // Whole rounds between games: Copy round / Paste round, and Import rounds…. A round takes along what
-// it uses from its game (an RPG round its world; any round the wheels, dice, tokens, stats and shops its tiles,
-// objects and spaces point at, and the files it all shows), and the game it goes into adds the ones it hasn't got.
+// it uses from its game (an RPG round its world; any round the wheels, dice, tokens, stats, shops and 🤫 Cards its
+// tiles, objects and spaces point at, and the files it all shows), and the game it goes into adds the ones it hasn't got.
 // Import rounds… brings 🎭 deals the same way, each with the wheel it draws from (and the files its cards show).
 import { clipboard, mediaShownBy, type RoundBundle } from './clipboard.svelte';
 import { uniqueMediaName } from './medianame';
@@ -14,7 +14,7 @@ export type { RoundBundle };
 
 const used = <T extends { id: string }>(list: readonly T[] | undefined, json: string): T[] => (list ?? []).filter((x) => json.includes(x.id));
 
-/** The wheels, dice, shops, tokens and stats of `game` that `what` uses, however far, and the files it all shows. */
+/** The wheels, dice, shops, tokens, stats and 🤫 Cards of `game` that `what` uses, however far, and the files it all shows. */
 function usedBy(game: Game, what: unknown) {
   // Until nothing more comes in: shops point at tokens, tokens' Spend buttons at wheels, shops and other tokens, wheels'
   // slices at tokens and other wheels…
@@ -23,6 +23,7 @@ function usedBy(game: Game, what: unknown) {
     dice: used(game.dice, json),
     shops: used(game.shops, json),
     statFields: used(game.statFields, json),
+    cards: used(game.cards, json),
   });
   let found = pick(JSON.stringify(what));
   const size = (f: typeof found) => Object.values(f).reduce((n, l) => n + l.length, 0);
@@ -41,8 +42,8 @@ function usedBy(game: Game, what: unknown) {
 export function bundleRound(game: Game, round: Round): RoundBundle {
   const r = clone(round);
   const worlds = clone(isRpg(r) ? (game.worlds ?? []).filter((w) => w.id === r.world) : []);
-  const { wheels, dice, shops, statFields, media } = usedBy(game, [r, worlds]);
-  return { round: r, from: game.title, label: roundName(round, game.rounds.indexOf(round)), worlds, wheels, dice, statFields, shops, media };
+  const { wheels, dice, shops, statFields, cards, media } = usedBy(game, [r, worlds]);
+  return { round: r, from: game.title, label: roundName(round, game.rounds.indexOf(round)), worlds, wheels, dice, statFields, shops, cards, media };
 }
 
 /**
@@ -59,7 +60,7 @@ export function bringAlong(from: Game, to: Game, what: unknown): string {
     const extra = (found[kind] as Named[]).filter((x) => !have.some((y) => y.id === x.id));
     if (!extra.length) continue;
     (to as Record<Kind, Named[]>)[kind] = [...have, ...extra];
-    said.push(...extra.map((x) => `${kindWord(kind, x, word)} “${x.name}”`));
+    said.push(...extra.map((x) => (x.name.trim() ? `${kindWord(kind, x, word)} “${x.name}”` : `untitled ${kindWord(kind, x, word)}`)));
   }
   const files = found.media.filter((m) => !to.media.some((x) => x.id === m.id));
   addMedia(to, files);
@@ -86,6 +87,7 @@ const KINDS = [
   ['dice', 'dice'],
   ['statFields', 'stat'],
   ['shops', 'shop'],
+  ['cards', 'card'],
 ] as const;
 type Kind = (typeof KINDS)[number][0];
 type Named = { id: string; name: string };
@@ -151,6 +153,36 @@ export function stepsBringBackOutcomes(steps: readonly { ops: readonly Op[] }[])
   );
 }
 
+/** Keys an RPG object's role had before its 💬 Talk and 🛒 Shop were buttons (model.ts objectButtons moves them). */
+const OLD_ROLE_KEYS = ['dialogue', 'shop'];
+const oldRole = (r: Json | undefined): boolean => !!r && typeof r === 'object' && !Array.isArray(r) && OLD_ROLE_KEYS.some((k) => k in r);
+const holdsOldRole = (v: Json | undefined): boolean =>
+  Array.isArray(v) ? v.some(holdsOldRole) : !!v && typeof v === 'object' && Object.entries(v).some(([k, x]) => (k === 'role' && oldRole(x)) || holdsOldRole(x));
+
+/**
+ * Whether stored undo steps could bring back an RPG object's role as it was before its 💬 Talk and 🛒 Shop were buttons:
+ * a `dialogue` or `shop` of its own, which nothing reads now (migrateGame moves them into its buttons, but only in the
+ * draft). A history whose steps took one off (a dialogue slide deleted, a character made Scenery or deleted) would put
+ * it back with Undo, out of sight, until the next load made it a button the host never saw. Only a role's own keys: a
+ * button's `shop` (an Open a shop's) is its own.
+ */
+export function stepsBringBackObjectFields(steps: readonly { ops: readonly Op[] }[]): boolean {
+  return steps.some((s) =>
+    s.ops.some((o) => {
+      const top = o.p.length ? o.p[0] : o.t === 'set' ? o.k : undefined;
+      if (top !== 'worlds') return false;
+      if (o.t === 'set')
+        return (
+          (o.p[o.p.length - 1] === 'role' && typeof o.k === 'string' && OLD_ROLE_KEYS.includes(o.k)) ||
+          (o.k === 'role' && (oldRole(o.b) || oldRole(o.a))) ||
+          holdsOldRole(o.b) ||
+          holdsOldRole(o.a)
+        );
+      return o.t !== 'ord' && holdsOldRole(o.v);
+    }),
+  );
+}
+
 /** A name not in `names`: `base`, else "base (copy)", "base (copy 2)"… (or "base (2)"… with `copy` false). */
 export function uniqueName(names: readonly string[], base: string, copy = true): string {
   if (!names.includes(base)) return base;
@@ -177,7 +209,7 @@ function settleIds<T extends Things>(game: Game, b: T, ids: CopyIds): { b: T; ch
     again = false;
     const cur = JSON.parse(json) as T;
     for (const [kind] of KINDS)
-      for (const x of cur[kind] as Named[]) {
+      for (const x of (cur[kind] ?? []) as Named[]) {
         const mine = (game[kind] as Named[] | undefined)?.find((y) => y.id === x.id);
         if (!mine || sameContent(mine, x)) continue;
         const id = (!changed.has(x.id) && ids.get(x.id)) || newId();
@@ -205,9 +237,9 @@ const noIds = (v: unknown): unknown =>
         )
       : v;
 
-/** The kinds settleNames matches by name: a round's tokens, stats and shops; a deal's wheel too. */
-type NameKind = 'statFields' | 'shops' | 'wheels';
-const ROUND_NAMES: readonly NameKind[] = ['statFields', 'shops'];
+/** The kinds settleNames matches by name: a round's tokens, stats, shops and 🤫 Cards; a deal's wheel too. */
+type NameKind = 'statFields' | 'shops' | 'cards' | 'wheels';
+const ROUND_NAMES: readonly NameKind[] = ['statFields', 'shops', 'cards'];
 
 /**
  * Where the bundle brings a token, stat or shop (of `kinds`) this game hasn't got but has one of the same name: a stat
@@ -243,7 +275,8 @@ function settleNames<T extends Things>(
         ours.add(before);
         continue;
       }
-      const same = mine.find((y) => key(y.name) === key(x.name));
+      // (One with no name, as an untitled 🤫 Card, is matched by its id only: two untitled cards aren’t the same card.)
+      const same = key(x.name) ? mine.find((y) => key(y.name) === key(x.name)) : undefined;
       if (!same) continue;
       if (
         kind === 'statFields' ? same.type === x.type && sameContent(held(same), held(x)) : sameContent(noIds({ ...same, name: '' }), noIds({ ...x, name: '' }))
@@ -281,16 +314,18 @@ function addThings<T extends Things>(game: Game, bundle: T, ids: CopyIds, copied
   for (const n of named.merged) if (!merged?.includes(n)) merged?.push(n);
   for (const [kind, word] of KINDS) {
     const list = (game[kind] ?? []) as Named[];
-    const extra = clone((b[kind] as Named[]).filter((x) => !list.some((y) => y.id === x.id)));
+    const extra = clone(((b[kind] ?? []) as Named[]).filter((x) => !list.some((y) => y.id === x.id)));
     if (!extra.length && kind !== 'wheels' && kind !== 'dice') continue;
     for (const x of extra)
       if (changed.has(x.id)) {
-        copied?.push(`“${x.name}” ${kindWord(kind, x, word)}`);
-        // Two of one name (this game's and the copy) would be hard to tell apart in their list.
-        x.name = uniqueName(
-          list.map((y) => y.name),
-          x.name,
-        );
+        copied?.push(x.name.trim() ? `“${x.name}” ${kindWord(kind, x, word)}` : `untitled ${kindWord(kind, x, word)}`);
+        // Two of one name (this game's and the copy) would be hard to tell apart in their list. (An untitled 🤫 Card
+        // stays untitled: its list numbers it.)
+        if (x.name.trim())
+          x.name = uniqueName(
+            list.map((y) => y.name),
+            x.name,
+          );
       }
     (game as Record<Kind, Named[]>)[kind] = [...list, ...extra];
   }
@@ -347,7 +382,7 @@ export const dealWheelName = (source: Pick<Game, 'wheels'>, deal: Pick<DealPrese
  */
 export function addDealFrom(game: Game, source: Game, deal: DealPreset, copied?: string[], ids: CopyIds = new Map(), merged?: string[]): DealPreset | null {
   const d = clone(deal);
-  const { wheels, dice, shops, statFields, media } = usedBy(source, d);
+  const { wheels, dice, shops, statFields, cards, media } = usedBy(source, d);
   // (As it was, to put back when the deal is one this game has: then nothing comes in, and nothing is said.)
   const was = {
     lists: KINDS.map(([kind]) => [kind, game[kind]] as const),
@@ -356,7 +391,7 @@ export function addDealFrom(game: Game, source: Game, deal: DealPreset, copied?:
     copied: copied?.length,
     merged: merged?.length,
   };
-  const b = addThings(game, { deal: d, worlds: [], wheels, dice, shops, statFields, media }, ids, copied, merged, [...ROUND_NAMES, 'wheels']);
+  const b = addThings(game, { deal: d, worlds: [], wheels, dice, shops, statFields, cards, media }, ids, copied, merged, [...ROUND_NAMES, 'wheels']);
   const key = (name: string) => name.trim().toLowerCase();
   const plain = (x: DealPreset) => noIds({ ...x, name: '' });
   if ((game.deals ?? []).some((x) => key(x.name) === key(b.deal.name) && sameContent(plain(x), plain(b.deal)))) {

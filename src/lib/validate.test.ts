@@ -343,6 +343,28 @@ describe('buttons on tokens, wheels and dice', () => {
     expect(validate(game).find((p) => p.text.startsWith('Token “Cursed ring”'))?.quiet).toBeUndefined();
   });
 
+  it('lists a token’s, a slice’s and an RPG object’s 🤫 card button whose 🤫 Card was deleted', () => {
+    const game = jeopardyGame();
+    const map: SavedCard = { id: 'tm', name: 'Treasure map', ...textSlide('X marks the spot') };
+    game.cards = [map];
+    const point = (id: string): Action => ({ id, do: 'card', slide: { background: {}, elements: [] }, saved: 'tm' });
+    game.statFields = [{ id: 'scroll', name: 'Scroll', type: 'number', audience: 'sheet', onUse: [point('a1')] }];
+    const wheel = { ...newWheel('Chaos'), id: 'w1' };
+    wheel.segments[0].actions = [point('a2')];
+    game.wheels = [wheel];
+    const rpg = newRpgRound(game, 'Quest');
+    const chest = { ...newImageEl('m0'), name: 'Chest' };
+    chest.role = { class: 'interactable', actions: [point('a3')] };
+    game.worlds![0].maps[0].screens[0].slide.elements.push(chest);
+    game.rounds.push(rpg);
+    expect(validate(game).filter((p) => /points nowhere/.test(p.text))).toEqual([]);
+    game.cards = [];
+    const texts = validate(game).map((p) => p.text);
+    expect(texts).toContain('Token “Scroll”: a Spend button points nowhere (its card no longer exists)');
+    expect(texts).toContain("Wheel “Chaos”: a slice's button points nowhere (its card no longer exists)");
+    expect(texts.some((t) => /“Chest” on “.*” has a button or setting that points nowhere/.test(t))).toBe(true);
+  });
+
   it('says which one points at something deleted, and goes there', async () => {
     const { newWheel, newDice } = await import('./tools');
     const game = jeopardyGame();

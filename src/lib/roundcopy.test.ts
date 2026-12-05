@@ -12,6 +12,7 @@ import {
   settleFiles,
   uniqueName,
   migrationKeeps,
+  stepsBringBackObjectFields,
   stepsBringBackOutcomes,
   type CopyIds,
 } from './roundcopy';
@@ -277,7 +278,7 @@ describe('rounds between games', () => {
     play.statFields!.push({ id: 'i3', name: 'Token 3', type: 'number', start: 0, min: 0, audience: 'sheet', price: 2 });
     play.shops!.push({ id: 'sh2', name: 'Character’s shop', currency: play.shops![0].currency, stock: [{ item: 'i3', qty: null }] });
     play.media.push({ id: 'pic', name: 'pic.png', mime: 'image/png', size: 1, kind: 'image' });
-    village.slide.elements.push({ ...newImageEl('pic'), role: { class: 'npc', shop: 'sh2' } });
+    village.slide.elements.push({ ...newImageEl('pic'), role: { class: 'npc', actions: [{ id: 'buy', do: 'shop', shop: 'sh2' }] } });
     const ref = { map: world.maps[0].id, screen: village.id };
     expect(keepScreen(play, editor, world.id, ref, undefined, (kept) => bringAlong(play, editor, kept))).toBe(
       'Kept “Village” in the game, with token “Token 3”, shop “Character’s shop” and 1 file',
@@ -285,6 +286,14 @@ describe('rounds between games', () => {
     expect([editor.statFields!.at(-1)!.id, editor.shops!.at(-1)!.id, editor.media.at(-1)!.id]).toEqual(['i3', 'sh2', 'pic']);
     // Kept again: nothing more to bring.
     expect(keepScreen(play, editor, world.id, ref, undefined, (kept) => bringAlong(play, editor, kept))).toBe('Kept “Village” in the game');
+  });
+
+  it('calls an untitled 🤫 Card that comes along an untitled card', () => {
+    const from = newGame();
+    from.cards = [{ id: 'c1', name: '', background: {}, elements: [] }];
+    const to = newGame();
+    expect(bringAlong(from, to, [{ id: 'a', do: 'card', slide: { background: {}, elements: [] }, saved: 'c1', to: 'trigger' }])).toBe(', with untitled card');
+    expect(to.cards?.map((c) => c.id)).toEqual(['c1']);
   });
 
   it('numbers names that are taken', () => {
@@ -518,6 +527,63 @@ describe('an undo history goes on after an update (migrationKeeps)', () => {
       expect(JSON.stringify(ops)).toContain('timerSeconds');
       expect(stepsBringBackOutcomes(ops)).toBe(false);
       expect(stepsBringBackOutcomes([])).toBe(false);
+    });
+  });
+
+  describe('…nor if its steps could bring back an RPG object’s old dialogue or shop (stepsBringBackObjectFields)', () => {
+    type Plain = Record<string, unknown> & {
+      worlds: { maps: { screens: { slide: { elements: (Record<string, unknown> & { role?: Record<string, unknown> })[] } }[] }[] }[];
+    };
+    /** A game with the dungeon, as plain JSON, its Giant spider's role with `old` (as the previous version saved it) when given. */
+    const withSpider = (old?: Record<string, unknown>) => {
+      const g = migrateGame(newGame());
+      g.rounds.push(dungeonRound(g));
+      const plain = JSON.parse(JSON.stringify(g)) as Plain;
+      if (old) Object.assign(spiderOf(plain).role!, old);
+      return plain;
+    };
+    const spiderOf = (g: Plain) => g.worlds[0].maps[0].screens.flatMap((s) => s.slide.elements).find((e) => e.name === 'Giant spider')!;
+    const step = (before: object, after: object) => [{ ops: diff(before, after) }];
+    const dialogue = { id: 'talk-slide', elements: [] };
+
+    it('a step that took its dialogue slide or its shop off (its Undo puts it back): refused', () => {
+      const before = withSpider({ dialogue, shop: 'shop-1' });
+      const noTalk = structuredClone(before);
+      delete spiderOf(noTalk).role!.dialogue;
+      const off = step(before, noTalk);
+      expect(off[0].ops.some((o) => o.t === 'set' && o.k === 'dialogue')).toBe(true);
+      expect(stepsBringBackObjectFields(off)).toBe(true);
+      // (And one that put it on: its Redo would.)
+      expect(stepsBringBackObjectFields(step(noTalk, before))).toBe(true);
+      const noShop = structuredClone(before);
+      delete spiderOf(noShop).role!.shop;
+      expect(stepsBringBackObjectFields(step(before, noShop))).toBe(true);
+    });
+
+    it('one that made it Scenery (its whole role gone), or deleted it: refused', () => {
+      const before = withSpider({ shop: 'shop-1' });
+      const scenery = structuredClone(before);
+      delete spiderOf(scenery).role;
+      const toScenery = step(before, scenery);
+      expect(toScenery[0].ops.some((o) => o.t === 'set' && o.k === 'role')).toBe(true);
+      expect(stepsBringBackObjectFields(toScenery)).toBe(true);
+      const gone = structuredClone(before);
+      for (const sc of gone.worlds[0].maps[0].screens) sc.slide.elements = sc.slide.elements.filter((e) => e.name !== 'Giant spider');
+      const deleted = step(before, gone);
+      expect(deleted[0].ops.some((o) => o.t === 'del')).toBe(true);
+      expect(stepsBringBackObjectFields(deleted)).toBe(true);
+    });
+
+    it('an 🛒 Open a shop button added to its list, or a shop renamed: kept', () => {
+      const before = withSpider();
+      before.shops = [{ id: 'shop-1', name: 'Shop 1', currency: '', stock: [] }];
+      const after = structuredClone(before);
+      spiderOf(after).role!.actions = [{ id: 'b1', do: 'shop', shop: 'shop-1' }];
+      (after.shops as { name: string }[])[0].name = 'Market';
+      const ops = step(before, after);
+      expect(JSON.stringify(ops)).toContain('"shop":"shop-1"');
+      expect(stepsBringBackObjectFields(ops)).toBe(false);
+      expect(stepsBringBackObjectFields([])).toBe(false);
     });
   });
 });

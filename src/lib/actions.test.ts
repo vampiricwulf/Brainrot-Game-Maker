@@ -26,8 +26,10 @@ import {
   newSlidesRound,
   newTextEl,
   newImageEl,
+  newSavedCard,
   newShapeEl,
   PLAYER_WHEEL,
+  cardPlaceholder,
   textSlide,
   type Action,
   type CardWho,
@@ -132,6 +134,13 @@ describe('running buttons that point nowhere', () => {
     expect(runAction(ctx, give)).toBe('That token no longer exists');
     expect(runAction(ctx, { id: '2', do: 'item', item: 'potion', qty: 1, op: 'give', who: 'selected' } as Action)).toBe('That token no longer exists');
     expect(ctx.session.stats?.a?.[potion.id]).toBe(1);
+  });
+
+  it('won’t open a shop that was deleted, or none chosen, and says which', () => {
+    const ctx = setup();
+    expect(runAction(ctx, { id: '1', do: 'shop', shop: 'gone' })).toBe('That shop no longer exists');
+    expect(runAction(ctx, { id: '2', do: 'shop', shop: '' })).toBe('No shop chosen');
+    expect(ctx.live.overlay).toBeNull();
   });
 
   it('won’t send players to a deleted space or zone, or move them to a deleted screen', () => {
@@ -655,6 +664,57 @@ describe('🤫 a card button (partner-clues spec §12.2)', () => {
   });
 });
 
+describe('🤫 a card button pointing at one of the 🤫 Cards (MERGES-2-SPEC §K)', () => {
+  function pointed() {
+    const game = newGame();
+    game.players = ['Ann', 'Bob'].map((name, i) => ({ id: 'ab'[i], name, color: '#e6194b' }));
+    const map = { ...newSavedCard('Treasure map'), ...textSlide('X marks the spot') };
+    game.cards = [map];
+    const session = newSession(game);
+    const offers: CardOffer[] = [];
+    const ctx: RunContext = { game, session, live: newLive(), selected: [], chosen: ['b'], offerCard: (o) => offers.push(o) };
+    const card: Extract<Action, { do: 'card' }> = { id: 'c1', do: 'card', slide: cardPlaceholder(), saved: map.id, to: 'trigger' };
+    return { game, session, ctx, offers, card, map };
+  }
+
+  it('offers the 🤫 Card’s slide with `saved`, never naming it in what the host is told', () => {
+    const { game, ctx, offers, card, map } = pointed();
+    const said = runAction(ctx, card, `Mystery: ${describeAction(game, card)}`);
+    expect(offers).toHaveLength(1);
+    expect(offers[0]).toMatchObject({ saved: map.id, to: ['b'], until: 'round' });
+    const t = offers[0].slide.elements[0];
+    expect(t.kind === 'text' && t.text).toBe('X marks the spot');
+    // (A copy: what's offered isn't the card itself.)
+    expect(offers[0].slide.elements).not.toBe(map.elements);
+    expect(said).toBe('Mystery: 🤫 Card for whoever set it off');
+    for (const to of ['trigger', 'party', 'ask', 'others'] as const) expect(describeAction(game, { ...card, to })).not.toMatch(/Treasure|marks/);
+  });
+
+  it('lasts as the button says when it says one, else as the card says when it runs', () => {
+    const { ctx, offers, card, map } = pointed();
+    const run = (until: 'host' | 'round' | undefined, own: 'host' | undefined) => {
+      if (own) map.until = own;
+      else delete map.until;
+      runAction(ctx, { ...card, ...(until ? { until } : {}) });
+      return offers.at(-1)!.until;
+    };
+    expect(run('host', undefined)).toBe('host');
+    expect(run('round', 'host')).toBe('round');
+    expect(run(undefined, 'host')).toBe('host');
+    expect(run(undefined, undefined)).toBe('round');
+  });
+
+  it('with its 🤫 Card deleted, says “That card no longer exists” and offers nothing', () => {
+    const { game, ctx, offers, card } = pointed();
+    game.cards = [];
+    expect(actionProblem(game, card)).toBe('That card no longer exists');
+    expect(runAction(ctx, card)).toBe('That card no longer exists');
+    expect(offers).toEqual([]);
+    // (Its own card is always there.)
+    expect(actionProblem(game, { id: 'o', do: 'card', slide: textSlide('Hi') })).toBeNull();
+  });
+});
+
 describe('a stat button on a game or opponent counter', () => {
   function counters(): RunContext {
     const ctx = setup();
@@ -874,5 +934,25 @@ describe('👁 Show / 🙈 Hide aimed at a map screen (merges spec round 2, §M.
     expect(showTarget(pasted)).toBe('c:m1/cave');
     retargetShow(pasted, { objects: ['chest'], spaces: [] });
     expect(showTarget(pasted)).toBe('o:chest');
+  });
+});
+
+describe('a 💬 Talk button (a pop-up marked as Talk)', () => {
+  const talk: Action = { id: 't', do: 'popup', slide: textSlide('Hello'), talk: true };
+  it('says “💬 Talk”; a plain pop-up “Show slide”', () => {
+    const { game } = setup();
+    expect(describeAction(game, talk)).toBe('💬 Talk');
+    expect(describeAction(game, { id: 'p', do: 'popup', slide: textSlide('Hi') })).toBe('Show slide');
+  });
+  it('titles its pop-up with the object whose button it is, and says where it came from; without one, no title', () => {
+    const ctx = setup();
+    runAction({ ...ctx, owner: { world: 'w', el: 'npc', name: 'Old Man' } }, talk);
+    expect(ctx.live.overlay).toMatchObject({ kind: 'popup', title: 'Old Man', from: { world: 'w', el: 'npc' } });
+    runAction(ctx, talk);
+    expect(ctx.live.overlay).not.toHaveProperty('title');
+    expect(ctx.live.overlay).not.toHaveProperty('from');
+    // (A plain Show a slide on an object isn't titled.)
+    runAction({ ...ctx, owner: { world: 'w', el: 'npc', name: 'Old Man' } }, { id: 'p', do: 'popup', slide: textSlide('Hi') });
+    expect(ctx.live.overlay).not.toHaveProperty('title');
   });
 });

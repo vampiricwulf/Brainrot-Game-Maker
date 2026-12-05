@@ -141,6 +141,18 @@ describe('every 🤫 card in the game (allCardSlides)', () => {
     expect(allCardSlides(game).map((r) => r.where)).toContain('Token: Map');
   });
 
+  it('a 🤫 Card three buttons point at is listed once, as the card; their placeholders add nothing', () => {
+    const game = jeopardyGame();
+    game.cards = [{ id: 'sc', name: 'Treasure map', background: {}, elements: [{ ...newVideoEl('map'), id: 'v_map' }] }];
+    const point = (id: string): Action => ({ id, do: 'card', slide: { background: {}, elements: [] }, saved: 'sc' });
+    game.statFields = [{ id: 'it', name: 'Map', type: 'number', start: 0, audience: 'sheet', spendCost: 1, onUse: [point('a')] }];
+    const wheel = newWheel('Spin');
+    wheel.segments[0].actions = [point('b'), point('c')];
+    game.wheels = [wheel];
+    expect(allCardSlides(game).map((r) => r.where)).toEqual(['Card: Treasure map']);
+    expect(mediaUsage(game).get('map')).toBe(1);
+  });
+
   it('says where each of a file’s videos and sounds on cards starts and stops (not on other slides)', () => {
     const game = jeopardyGame();
     const board = game.rounds[0];
@@ -217,5 +229,28 @@ describe('fileDeleted', () => {
     expect(itemFileDeleted(game, newVideoEl('b'))).toBe(false);
     expect(itemFileDeleted(game, newVideoEl('gone'))).toBe(true);
     expect(itemFileDeleted(game, textSlide('Hi').elements[0])).toBe(false);
+  });
+});
+
+describe('an RPG object’s 💬 Talk in the slides list', () => {
+  it('its slide is listed once, as the object’s dialogue', () => {
+    const game = jeopardyGame();
+    game.rounds.push(newRpgRound(game));
+    const screen = game.worlds![0].maps[0].screens[0];
+    const cat = { ...newImageEl('m1'), name: 'Riddle cat' };
+    const talk = textSlide('Hi');
+    cat.role = {
+      class: 'npc',
+      actions: [
+        { id: 't', do: 'popup', slide: talk, talk: true },
+        { id: 'p', do: 'popup', slide: textSlide('Sign') },
+      ],
+    };
+    screen.slide.elements.push(cat);
+    const said = allSlides(game).filter((s) => s.where.includes('Riddle cat'));
+    expect(said.map((s) => [s.slide === talk, s.where.endsWith('Riddle cat (dialogue)')])).toEqual([
+      [true, true],
+      [false, false],
+    ]);
   });
 });

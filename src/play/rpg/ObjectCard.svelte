@@ -107,7 +107,7 @@
     logged(session, `Rename ${title} to ${name}`, () => (el.name = name || undefined), game, secretName ? 'Rename a hidden object' : undefined);
   }
 
-  /** Make it a pile of tokens, a zone, a hazard…: the rest (actions, dialogue) is set up in the live editor. */
+  /** Make it a pile of tokens, a zone, a hazard…: the rest (its buttons) is set up in the live editor. It keeps its buttons (but not made Scenery, which has no role to keep them in). */
   function setClass(c: string): void {
     const [text, quiet] = objectSay(el, secretName, (n) => `${n}: ${classLabel(c as ObjectClass | '')}`);
     logged(
@@ -186,7 +186,7 @@
       >
         {#each OBJECT_CLASSES as [v, l, hint] (v)}<option value={v} title={hint}>{l}</option>{/each}
       </select>
-      {#if onedit}<button class="small" onclick={onedit} title="Move, resize, restyle, or give it actions and dialogue">✎ Edit</button>{/if}
+      {#if onedit}<button class="small" onclick={onedit} title="Move, resize, restyle, or give it buttons">✎ Edit</button>{/if}
       {#if onkeep}<button class="small" onclick={onkeep} title="Save its screen, with this, in the game in the editor, so it's there next time"
           >💾 Keep for next time</button
         >{/if}

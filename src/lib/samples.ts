@@ -173,7 +173,10 @@ export function miniQuestRound(game: Game, name = 'Mini quest'): RpgRound {
   const [village, forest, lair] = world.maps[0].screens;
   // (Up and to the side: everyone starts in a row through the middle.)
   village.slide.elements.push(
-    thing('🧑‍🌾', 'Shopkeeper', 1250, 300, { class: 'npc', shop: shop.id, dialogue: textSlide('“Gear up! The boss is to the east.”') }),
+    thing('🧑‍🌾', 'Shopkeeper', 1250, 300, {
+      class: 'npc',
+      actions: [act({ do: 'popup', slide: textSlide('“Gear up! The boss is to the east.”'), talk: true }), act({ do: 'shop', shop: shop.id })],
+    }),
   );
   village.hostNotes = 'Everyone starts with 10 gold: click the Shopkeeper and press 🛒 Shop. Then walk east.';
   forest.slide.elements.push(thing('🪙', 'Gold coins', 850, 520, { class: 'item', item: coin.id, qty: 5 }));
@@ -210,12 +213,13 @@ function sampleWorld(game: Game): RpgRound {
   village.hostNotes = 'The arrow keys (or the pad) move the party. Click a thing on a screen for its card.';
   forest.slide.elements.push(thing('🧪', 'Potion', 600, 520, { class: 'item', item: potion(game).id, qty: 1 }));
   forest.slide.elements.push(thing('🪙', 'Gold coins', 1100, 520, { class: 'item', item: coin.id, qty: 5 }));
-  const dialogue = textSlide('“Answer my riddle and the cave is yours.”');
   cave.slide.elements.push(
     thing('🐱', 'Riddle cat', 850, 480, {
       class: 'npc',
-      dialogue,
-      actions: [act({ do: 'question', question: textSlide('What has keys but opens no locks?'), answer: textSlide('A piano (or a keyboard)'), value: 100 })],
+      actions: [
+        act({ do: 'popup', slide: textSlide('“Answer my riddle and the cave is yours.”'), talk: true }),
+        act({ do: 'question', question: textSlide('What has keys but opens no locks?'), answer: textSlide('A piano (or a keyboard)'), value: 100 }),
+      ],
     }),
   );
   game.worlds = [...(game.worlds ?? []), world];

@@ -93,8 +93,9 @@
       <p class="hint" data-import-hint>
         Tick the {deals.length ? (source.rounds.length ? 'rounds and 🎭 deals' : '🎭 deals') : 'rounds'} to bring in. What they use comes along: {source.rounds
           .length
-          ? 'RPG worlds, wheels, dice, tokens, stats, shops and files'
-          : 'the wheel each deal draws from, and files'}. That game’s 🤫 Cards tab, sounds and theme stay in it.
+          ? 'RPG worlds, wheels, dice, tokens, stats, shops, the 🤫 Cards their buttons hand out, and files'
+          : 'the wheel each deal draws from, and files'}. {source.rounds.length ? 'The rest of that game’s 🤫 Cards' : 'That game’s 🤫 Cards'}, its sounds and
+        theme stay in it.
       </p>
       <div class="list">
         {#each source.rounds as r, i (r.id)}

@@ -59,7 +59,7 @@
   import { clone, randomizePartnerTiles } from './lib/ops';
   import { slideMediaIds } from './lib/usage';
   import { sameGame } from './lib/samegame';
-  import { migrationKeeps, stepsBringBackOutcomes } from './lib/roundcopy';
+  import { migrationKeeps, stepsBringBackObjectFields, stepsBringBackOutcomes } from './lib/roundcopy';
   import Editor from './editor/Editor.svelte';
   import ContextMenu from './lib/ContextMenu.svelte';
   import ColorPicker from './lib/ColorPicker.svelte';
@@ -284,10 +284,14 @@
       // The undo history goes on from before the reload, unless bringing the draft up to date changed it (its steps
       // wouldn't fit it any more). Key order aside: a theme preset puts the theme's `source` after its clue font, and
       // migrateGame puts it back in its usual place. (Compared with a copy: migrateGame changes parts of the draft.) Nor
-      // when its steps could bring back a wheel's or dice's old score effect or countdown (stepsBringBackOutcomes).
+      // when its steps could bring back a wheel's or dice's old score effect or countdown (stepsBringBackOutcomes), or an
+      // RPG object's old dialogue or shop from before they were buttons (stepsBringBackObjectFields).
       const plain = JSON.stringify(editor.draft);
       const game = migrateGame(editor.draft);
-      const saved = editor.history && migrationKeeps(game, plain) && !stepsBringBackOutcomes(editor.history.steps) ? editor.history : undefined;
+      const saved =
+        editor.history && migrationKeeps(game, plain) && !stepsBringBackOutcomes(editor.history.steps) && !stepsBringBackObjectFields(editor.history.steps)
+          ? editor.history
+          : undefined;
       app.game = game;
       if (editor.rescued && !saved) {
         arriving({ kind: 'rescued', label: `“${game.title}” as it was when the page closed` });

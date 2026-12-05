@@ -438,8 +438,10 @@ type ObjectRole =
   | { class: 'item'; item?: Id /*token*/; qty: number; nothing?: true; actions?: Action[] }  // 💠 Tokens: a pile
       // (10 Gold, a Potion; no token: one made up, named after the object; `nothing`: an old gold pile that gave
       //  nothing). The old class 'currency' { field, amount } loads as one of these (tokens spec §7)
-  | { class: 'npc'; stats?: StatValues; dialogue?: Id /*popup slide*/; shop?: Id; actions?: Action[] }
-  | { class: 'shop'; shop: Id; actions?: Action[] }                         // counter, sign or shopkeeper
+  | { class: 'npc'; stats?: StatValues; actions?: Action[] }               // its 💬 Talk and 🛒 Shop are entries in actions
+  | { class: 'shop'; actions?: Action[] }                                   // counter, sign or shopkeeper: a 🛒 Open a shop entry
+      // (An older file's `dialogue` and `shop` load as the list's first entries: 💬 Talk, a popup with `talk`, then
+      //  🛒 Open a shop.)
   | { class: 'hazard'; actions: Action[] }                                  // trap, pit, Bad Wheel space
   | { class: 'interactable'; label?: string; actions: Action[] }            // anything the host wants a button on
   | { class: 'spawn'; label?: string }                                      // where arriving players stand (invisible in play)
@@ -453,7 +455,8 @@ type ObjectRole =
   - a doorway: "Go through (party)", "Go through (selected)", "Peek";
   - a pile of tokens: "Pick up" (respecting the token's max; what's left stays as the pile's remainder; a pile of a
     game's or an opponent's token, such as an old gold pile for the Pot, adds to that one value);
-  - an NPC: "Talk", "Shop", "Edit stats".
+  - an NPC: "💬 Talk" and "🛒 Shop" (entries in its Buttons list: reordered, copied or deleted like any other; a
+    character can open more than one shop), "Edit stats". "Run all" runs every entry but those two.
   - Nothing runs until a button is pressed (§7.10).
 - **Hotspots:** a new invisible element kind, `region`, is a rectangle or polygon with a class. It turns part of a
   background picture into a doorway or shop without drawing anything. The host sees it outlined. The audience never
@@ -758,7 +761,7 @@ type Action =
   | { do: 'move'; to: ScreenRef; who: 'party' | 'selected' | 'picker'; arrive?: ... }
   | { do: 'wheel'; wheel: Id | typeof PLAYER_WHEEL; edit?: boolean }
   | { do: 'dice'; dice: Id | string /*"2d6"*/ }
-  | { do: 'popup'; slide: Slide | Id; closeAfter?: number }          // sign, dialogue, jump-scare
+  | { do: 'popup'; slide: Slide | Id; closeAfter?: number; talk?: true } // sign, dialogue (talk: an object's 💬 Talk), jump-scare
   | ({ do: 'question'; question: Slide; answer: Slide; value?: number; answers?: 'trigger' } & QuestionParts)  // a Jeopardy-style clue
                                                                    //   (QuestionParts: extraSlides, hostNotes, timerSeconds,
                                                                    //   everyone, choices, cards, onRight, as a tile has them)
@@ -791,7 +794,7 @@ type Who = 'party' | 'selected' | 'picker' | 'ask' | 'all';        // 'ask' = th
   flagged ("That space no longer exists", "That item no longer exists"); a pasted one keeps a target that's here, else
   aims at the first one here. An older version does nothing for a space, an item or next.
 - **The host always confirms.** An object's card lists its actions as buttons: each one runs on its own, or "Run all"
-  runs them in order. The host can edit a step's numbers right there before it runs ("take 3 HP" → 5). An action
+  runs them in order (all but 💬 Talk and 🛒 Shop, which open something to stay on). The host can edit a step's numbers right there before it runs ("take 3 HP" → 5). An action
   never fires by itself because an avatar was dragged somewhere. This is a deliberate difference from Foundry's
   auto-triggers.
 - **A question action** shows the clue slide full-screen with the usual reveal (R), timer and award/deduct keys.

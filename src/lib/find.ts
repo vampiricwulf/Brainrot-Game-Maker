@@ -26,7 +26,8 @@ function slideWords(s: Slide | undefined): string[] {
 /** What buttons say: a slide shown, a 🤫 card, a question asked (its slides, notes, choices and cards), a host note. */
 function buttonWords(acts: Action[] | undefined): string[] {
   return (acts ?? []).flatMap((a) =>
-    a.do === 'popup' || a.do === 'card'
+    // (A 🤫 card button pointing at a 🤫 Card: its words are found under that card.)
+    a.do === 'popup' || (a.do === 'card' && !a.saved)
       ? slideWords(a.slide)
       : a.do === 'question'
         ? [
@@ -222,12 +223,11 @@ export function findAll(game: Game, query: string, limit = 200): Hit[] {
         // the thing that has the words selected (as History's Go there).
         for (const v of [{ id: undefined as string | undefined, name: '', slide: s.slide }, ...(s.variants ?? [])]) {
           const els = v.slide.elements;
-          const said = els.flatMap((e) => [...(e.role?.dialogue ? slideWords(e.role.dialogue) : []), ...buttonWords(e.role?.actions)]);
-          // (The same one the text shown comes from: a text or a name first, then what's said, then its buttons.)
+          // (What they say is in their buttons: a 💬 Talk is one.)
+          const said = els.flatMap((e) => buttonWords(e.role?.actions));
+          // (The same one the text shown comes from: a text or a name first, then its buttons.)
           const el =
-            els.find((e) => match(e.kind === 'text' ? e.text : undefined) || match(e.name)) ??
-            els.find((e) => !!e.role?.dialogue && slideWords(e.role.dialogue).some(match)) ??
-            els.find((e) => buttonWords(e.role?.actions).some(match));
+            els.find((e) => match(e.kind === 'text' ? e.text : undefined) || match(e.name)) ?? els.find((e) => buttonWords(e.role?.actions).some(match));
           look('🧩', [...slideWords(v.slide), ...said], `${where} › ${s.name}${v.name ? ` (${v.name})` : ''}`, {
             ...place,
             inSlide: true,

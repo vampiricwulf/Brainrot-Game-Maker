@@ -39,7 +39,7 @@
   import { teamsOn } from '../../lib/buzz';
   import { buzzerOn } from '../../lib/remote.svelte';
   import { hint, toast } from '../../lib/app.svelte';
-  import { rpgNow } from '../rpg/hostops';
+  import { rpgNow, talkTitle } from '../rpg/hostops';
   import { setPicker } from '../../lib/toolset';
   import { copyText, standingsText } from '../standings';
   import { askedUp, currentClueInfo, toolOnlyClue } from '../../lib/session';
@@ -403,7 +403,8 @@
             >
           {:else}<span class="muted">Rolling…</span>{/if}
         {:else if o.kind === 'popup'}
-          <b>🖼️ {o.title ?? 'Pop-up slide'}</b>
+          <!-- (A 💬 Talk's title is its object's name: one window's is masked while it's a secret.) -->
+          <b>🖼️ {talkTitle(game, session, o, !dual)}</b>
         {:else if o.kind === 'sheet'}
           {@const i = session.players.findIndex((p) => p.id === o.playerId)}
           <b>📺 {session.players[i]?.name ?? 'Player'}'s sheet</b>

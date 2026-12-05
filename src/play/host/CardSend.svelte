@@ -14,7 +14,9 @@
   names) and what's on the card picked from the editor are only shown with the audience window open.
   With `preset`, the card an action offered (an RPG object's, an item's, a wheel slice's or a board space's 🤫 button):
   who it starts with and how long it lasts come from the action, the card is fixed (counted, never shown), and it goes
-  only when the host presses 📤 Send here.
+  only when the host presses 📤 Send here. A button pointing at one of the 🤫 Cards offers that card by name, sends it
+  by reference (so the 🤫 Cards list marks it · out, with ↻ Send again after an edit), and never to exactly the players
+  it's out to already, for as long.
 -->
 <script lang="ts">
   import { tick, untrack, type Snippet } from 'svelte';
@@ -81,8 +83,11 @@
     game: Game;
     session: Session;
     dual?: boolean;
-    /** An action's card: what's on it (fixed), who it starts with (players' ids) and how long it lasts. */
-    preset?: { slide: Slide; to: Id[]; until: 'round' | 'host' };
+    /**
+     * An action's card: what's on it (fixed), who it starts with (players' ids) and how long it lasts. `saved`: it's one
+     * of the 🤫 Cards, sent by reference (what's on it is that card as the editor has it now).
+     */
+    preset?: { slide: Slide; saved?: Id; to: Id[]; until: 'round' | 'host' };
     /** It went (📤 Send). */
     onsent?: (c: SentCard) => void;
     /**
@@ -327,7 +332,9 @@
    */
   const slide = $derived(
     preset
-      ? preset.slide
+      ? preset.saved
+        ? savedCard(game, preset.saved)
+        : preset.slide
       : kind === 'saved'
         ? !chosen
           ? undefined
@@ -441,8 +448,9 @@
    * can go again to last longer: ↻ Send again keeps how long it lasts.)
    */
   const already = $derived.by(() => {
-    const ch = chosen;
-    if (preset || kind !== 'saved' || !ch || !sendTo.length) return undefined;
+    // (An action's card pointing at a 🤫 Card is that card: it never lands twice on one phone either.)
+    const ch = preset ? (preset.saved ? { saved: preset.saved, clue: undefined, card: undefined } : undefined) : kind === 'saved' ? chosen : undefined;
+    if (!ch || !sendTo.length) return undefined;
     const want = cleanTo(session, sendTo).map(toKey).sort().join();
     // (Never a 🤝 partner clue's send: that isn't this card from the tools row, and has no label to name.)
     return listedCards(game, session).find(
@@ -471,18 +479,25 @@
       ? cardsFullText(game, session)
       : !to.length
         ? 'Choose who gets it first'
-        : !hasSomething
-          ? kind === 'stage'
-            ? 'Nothing on screen to send now'
-            : 'Put something on the card first'
-          : alreadyText,
+        : preset?.saved && !slide
+          ? 'That card no longer exists'
+          : !hasSomething
+            ? kind === 'stage'
+              ? 'Nothing on screen to send now'
+              : 'Put something on the card first'
+            : alreadyText,
   );
 
   function send(): void {
     if (full) return toast(cardsFullText(game, session), 4000);
     if (!canSend || !slide) return;
-    const content: SentCard['content'] =
-      !preset && kind === 'saved' && chosen ? (chosen.saved ? { saved: chosen.saved } : { clue: chosen.clue!, card: chosen.card! }) : { slide };
+    const content: SentCard['content'] = preset?.saved
+      ? { saved: preset.saved }
+      : !preset && kind === 'saved' && chosen
+        ? chosen.saved
+          ? { saved: chosen.saved }
+          : { clue: chosen.clue!, card: chosen.card! }
+        : { slide };
     const c = sendCard(game, session, { to: sendTo, content, until }, Date.now(), cardsOn && roomCardsFull(game, session));
     if (!c) return toast('That card can’t be sent now');
     // (Those it didn't reach, to copy it to: with phones, one with no phone here; without, all but the card window's.)
@@ -614,8 +629,13 @@
   <div class="head">Card</div>
   {#if preset}
     <!-- (Fixed: the action's. Counted, never shown: in one window viewers see this.) -->
+    <!-- (One of the 🤫 Cards: its name, as the 🤫 Cards list shows it in one window too.) -->
+    {@const i = preset.saved ? (game.cards ?? []).findIndex((c) => c.id === preset.saved) : -1}
     <div class="small" data-offer-card
-      >{cardSummary(game, preset.slide) || 'Nothing on it'}
+      >{#if preset.saved}{i < 0
+          ? 'That card no longer exists'
+          : `${savedCardName(game.cards![i], i)} · ${(slide && cardSummary(game, slide)) || 'Nothing on it'}`}{:else}{cardSummary(game, preset.slide) ||
+          'Nothing on it'}{/if}
       <span class="muted">{app.playerOnly ? '(what’s on it is never shown here)' : '(what’s on it is in the editor, never shown here)'}</span></div
     >
   {:else}

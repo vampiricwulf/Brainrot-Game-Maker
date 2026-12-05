@@ -37,10 +37,11 @@ video, audio or YouTube, arranged freely.
   questions whose turns go round in seat order and whose misses cost nothing. On the first screen, **🏫 Classroom board**
   (beside ✨ Try a sample game) makes a whole game of it: four teams (Team 1–4, rename them on ▶ Play) and no phones needed.
 - **📥 Import rounds…** brings rounds in from a `.brainrot` file or from a game exported as a web page. The worlds,
-  wheels, dice, tokens, stats, shops and files a round uses come along with it. If something with the same name
-  already exists but differs, it comes in as a copy (for example "Potion (copy)"). The other game's 🎭 deals are listed
-  too: one ticked comes with the wheel it draws from (this game's own when it has the same wheel). That game's 🤫 Cards tab,
-  sounds and theme stay in it.
+  wheels, dice, tokens, stats, shops and files a round uses come along with it, and so do the 🤫 Cards its buttons
+  hand out (copied buttons bring them too). If something with the same name already exists but differs, it comes in
+  as a copy (for example "Potion (copy)"). The other game's 🎭 deals are listed too: one ticked comes with the wheel it
+  draws from (this game's own when it has the same wheel). The rest of that game's 🤫 Cards tab, its sounds and theme
+  stay in it.
 - **＋ Add tiebreaker (optional)**, at the end of the round list, adds a tiebreaker clue. Its page's **✍ Everyone
   answers** has the tied players type their answer on their phones, and can give it multiple choice (with no right
   answer ticked, you pick the winner with 🏆), and its **⏱️ Countdown** gives it seconds of its own. **＋ 🤫 Card** gives it cards for the tied players (each goes
@@ -120,6 +121,11 @@ Slide items and whole slides copy and paste between clues, rounds and games, wit
 - A button's **👁 Show to viewers** / **🙈 Hide from viewers** can aim at a screen (under **Screens (the viewers’ map)**):
   it puts that screen on the viewers' map before anyone gets there (“you read the old map: the Cave appears”), or takes
   it off. It does nothing on a map hidden from viewers. In one window the button never names a screen nobody has visited.
+- An object's **Buttons** are what its card offers in play, in order. A character's 💬 Talk (＋ Add dialogue slide, or ＋ Add
+  button › 💬 Talk, adds it) and 🛒 Shop are buttons in the list too: move, copy or delete them like any other, and give a character more than
+  one shop. Changing an object's kind keeps its buttons, except to Scenery, 🚩 Arrival point or ⛔ No-go area;
+  making it a 🛒 Shop adds its 🛒 Shop button (with a new shop if the game has none; not while editing a screen in play,
+  where the button's ＋ New shop… makes one).
 
 ## The board game
 
@@ -157,6 +163,11 @@ Slide items and whole slides copy and paste between clues, rounds and games, wit
 A card can hold words, pictures, GIFs, videos, sounds or a link. Only the players you send it to see it. If you host
 from a single window, viewers can read a card's name in the send dialog (never what's on it), so keep the secret on the
 card itself.
+
+A **🤫 Send a card** button (on an RPG object, a board space, a token's Spend, a wheel slice or a die face) can hand
+out one of these instead of its own card: pick it in the button's first box (**Which card**: Its own card, or Hand
+out: Treasure map). Write the card once, and every button handing it out sends it as it is now. Its **Lasts** can be
+"as the card says" (the card's own), or until the round ends, or until you take it back.
 
 ## Menus, lists and shortcuts
 

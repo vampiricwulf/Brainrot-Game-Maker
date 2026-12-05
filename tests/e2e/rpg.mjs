@@ -1576,6 +1576,7 @@ async function hiddenLooks() {
     ],
     theme: {},
     statFields: [{ id: 'f_hp', name: 'HP', type: 'number', start: 10, min: 0, max: 10, display: 'hearts', audience: 'hud' }],
+    shops: [{ id: 'sh_market', name: 'Market', currency: 'score', stock: [] }],
     worlds: [
       {
         id: 'w1',
@@ -1603,9 +1604,30 @@ async function hiddenLooks() {
                       { class: 'npc', stats: [{ name: 'Poison', value: 7 }], statsShown: true },
                       { secret: true, cover: { look: 'card' } },
                     ),
-                    shape('el_mist', 'Mist chest', 1300, 200, { class: 'interactable' }, { secret: true, cover: { look: 'blur' } }),
+                    // (Its 💬 Talk: the pop-up's title in the host panel, which one window puts on stream.)
+                    shape(
+                      'el_mist',
+                      'Mist chest',
+                      1300,
+                      200,
+                      {
+                        class: 'interactable',
+                        actions: [{ id: 'a_mist_talk', do: 'popup', slide: { background: { color: '#223344' }, elements: [] }, talk: true }],
+                      },
+                      { secret: true, cover: { look: 'blur' } },
+                    ),
                     // (Ann and Bob arrive well clear of both, so neither is under a click on them.)
                     shape('el_spawn', 'Arrival point', 860, 760, { class: 'spawn' }),
+                    // (▶ Run all on its card: HP −1 and +$500, never its 💬 Talk or 🛒 Shop.)
+                    shape('el_merchant', 'Merchant', 1500, 700, {
+                      class: 'npc',
+                      actions: [
+                        { id: 'a_m_talk', do: 'popup', slide: { background: { color: '#334422' }, elements: [] }, talk: true },
+                        { id: 'a_m_shop', do: 'shop', shop: 'sh_market' },
+                        { id: 'a_m_hp', do: 'stat', field: 'f_hp', op: 'add', amount: -1, who: 'ask' },
+                        { id: 'a_m_pts', do: 'score', amount: 500, who: 'ask' },
+                      ],
+                    }),
                   ],
                 },
               },
@@ -1701,6 +1723,63 @@ async function hiddenLooks() {
     await until(async () => (await hereSays()).includes('👁 Secret Assassin'), 'a dice face’s Show the next hidden thing showed card 1');
     assert((await hereSays()).includes('🙈 Hidden object 2'), `and only card 1 (${await hereSays()})`);
     await until(async () => (await rpg.locator('.cover-card').count()) === 0, 'viewers see it, not its card');
+    // 💬 Talk on the hidden Mist chest (🫣 Peek on its card): the pop-up's box and the moment's heading (the stage's
+    // menu) call it “🙈 Hidden object 2”, never its name; 👁 Shown, both name it.
+    await hostPanelIn(p).locator('.rh .objs').getByRole('button', { name: '🙈 Hidden object 2', exact: true }).click();
+    // (Its card's name is its title: the alias, its name while 🫣 Peek is on or once it's shown. One card is open.)
+    const mist = p.getByRole('dialog', { name: /^Object: / });
+    await mist.waitFor();
+    assert((await mist.getAttribute('aria-label')) === 'Object: 🙈 Hidden object 2', 'the Mist chest’s card is “🙈 Hidden object 2”');
+    await mist.getByRole('button', { name: '🫣 Peek', exact: true }).click();
+    await mist.getByRole('button', { name: '💬 Talk', exact: true }).click();
+    const popBox = p.locator('[data-tool-controls]');
+    await popBox.waitFor();
+    // (Peek off again: the card's own title and buttons go back behind the mask.)
+    await mist.getByRole('button', { name: '🫣 Peek', exact: true }).click();
+    const panelSays = async () => (await hostPanelIn(p).innerText()).replace(/\s+/g, ' ');
+    await stageBoxIn(p).click({ button: 'right', position: { x: 12, y: 12 } });
+    const momentLines = await menuLines(p);
+    await p.keyboard.press('Escape');
+    await openMenu(p).waitFor({ state: 'detached' });
+    assert(
+      (await popBox.innerText()).includes('🖼️ 🙈 Hidden object 2') &&
+        momentLines.includes('# 🖼️ 🙈 Hidden object 2') &&
+        !/mist/i.test(await panelSays()) &&
+        !momentLines.some((l) => /mist/i.test(l)),
+      `one window: 💬 Talk on a hidden object titles its pop-up “🙈 Hidden object 2”, in its box and the stage's menu, never its name (${(await popBox.innerText()).replace(/\s+/g, ' ')}; ${momentLines.join(' | ')})`,
+    );
+    await mist.getByRole('button', { name: '👁 Show to viewers' }).click();
+    await until(async () => (await popBox.innerText()).includes('🖼️ Mist chest'), '👁 Shown: the pop-up’s box names it');
+    await stageBoxIn(p).click({ button: 'right', position: { x: 12, y: 12 } });
+    const shownLines = await menuLines(p);
+    await p.keyboard.press('Escape');
+    await openMenu(p).waitFor({ state: 'detached' });
+    assert(shownLines.includes('# 🖼️ Mist chest'), `👁 Shown: the moment's heading names it (${shownLines.join(' | ')})`);
+    // ▶ Run all on a card whose buttons are 💬 Talk, 🛒 Shop, HP −1 and +$500: one step, the points and HP only, with
+    // no pop-up and no shop up after it.
+    await mist.getByRole('button', { name: 'Close', exact: true }).click();
+    await mist.waitFor({ state: 'detached' });
+    await p.keyboard.press('Escape');
+    await popBox.waitFor({ state: 'detached' });
+    await hostPanelIn(p).locator('.rh .objs button', { hasText: 'Merchant' }).click();
+    const merchant = p.getByRole('dialog', { name: 'Object: Merchant' });
+    await merchant.waitFor();
+    const merchantButtons = await merchant.getByRole('button').allInnerTexts();
+    assert(
+      ['💬 Talk', '🛒 Shop', 'HP −1', '+$500', '▶ Run all'].every((b) => merchantButtons.some((t) => t.trim() === b)),
+      `the Merchant's card has 💬 Talk, 🛒 Shop, its buttons and ▶ Run all (${merchantButtons.join(' | ')})`,
+    );
+    await merchant.getByRole('button', { name: '▶ Run all', exact: true }).click();
+    // (The last step's line is under the objects list, once the card is closed.)
+    await merchant.getByRole('button', { name: 'Close', exact: true }).click();
+    await merchant.waitFor({ state: 'detached' });
+    const last = hostPanelIn(p).getByRole('button', { name: /^Last:/ });
+    await until(async () => /Merchant: HP −1, \+\$500/.test(await last.innerText()), 'the Merchant’s ▶ Run all ran as one step');
+    await p.waitForTimeout(300);
+    assert(
+      !(await popBox.count()) && !/Talk|Shop|Market/.test(await last.innerText()),
+      `▶ Run all gave HP −1 and +$500 with no pop-up or shop up, its step leaving out 💬 Talk and 🛒 Shop (${await last.innerText()})`,
+    );
   } finally {
     await ctx.close();
   }
@@ -2186,11 +2265,18 @@ try {
   await page.getByText('Locked (you can still open it in play)').click();
   await page.locator('[data-hidden-in-play]').selectOption('gone');
   await page.getByRole('button', { name: '🚩 Arrival' }).click();
-  // A character selling from Shop 2: once that shop is deleted, its Shop box says so (not a blank box).
+  // A character whose 🛒 Open a shop button opens Shop 2: once that shop is deleted, the button's Shop box says so (not
+  // a blank box).
   await page.getByRole('button', { name: '◼ Shape ▾' }).click();
   await page.getByRole('button', { name: '▭ Rectangle' }).click();
   await page.getByLabel('Object class').selectOption('npc');
-  await page.getByLabel('Shop', { exact: true }).selectOption({ label: 'Shop 2' });
+  const objButtons = page.getByRole('list', { name: 'Buttons' });
+  await objButtons.locator('[data-add-action]').click();
+  await page
+    .getByRole('menu')
+    .getByRole('menuitem', { name: /🛒 Open a shop/ })
+    .click();
+  await objButtons.getByLabel('Shop', { exact: true }).selectOption({ label: 'Shop 2' });
   await page.getByRole('button', { name: '◀ Back to the map' }).click();
   await tokensTab.click();
   await page.getByRole('button', { name: 'Delete shop' }).nth(1).click();
@@ -2199,8 +2285,8 @@ try {
   await page.getByRole('button', { name: '✎ Edit screen' }).click();
   const canvasBox = await page.locator('.canvas').boundingBox();
   await page.mouse.click(canvasBox.x + canvasBox.width / 2, canvasBox.y + canvasBox.height / 2);
-  const shopShown = await page.getByLabel('Shop', { exact: true }).locator('option:checked').innerText();
-  assert(shopShown === '⚠ Deleted shop — pick another', `a character's deleted shop says so (${shopShown})`);
+  const shopShown = await objButtons.getByLabel('Shop', { exact: true }).locator('option:checked').innerText();
+  assert(shopShown === '⚠ Deleted shop — pick another', `a character's 🛒 Open a shop button says its shop was deleted (${shopShown})`);
   await page.keyboard.press('Delete');
   await page.getByRole('button', { name: '◀ Back to the map' }).click();
 
@@ -2224,16 +2310,23 @@ try {
   );
   await page.locator('.editor > header').getByRole('button', { name: 'Undo (Ctrl+Z)' }).click();
   await roundTabsIn(page, { hasText: 'Adventure' }).click();
-  // A character's Shop box makes a shop right there, and says where shops are set up.
+  // A character's 🛒 Open a shop button: its Shop box makes a shop right there, named after the character, and says where
+  // shops are set up.
   await page.getByRole('button', { name: 'Screen Start' }).click();
   await page.getByRole('button', { name: '✎ Edit screen' }).click();
   await page.getByRole('button', { name: '🧙 Character' }).click();
   await page.getByPlaceholder('e.g. Old Man, Cave door').fill('Old Man');
-  assert((await page.locator('[data-shop-hint]').innerText()).includes('💠 Tokens & stats'), 'the Shop box says shops are set up in 💠 Tokens & stats');
-  await page.getByLabel('Shop', { exact: true }).selectOption({ label: '＋ New shop…' });
-  const madeShop = await page.getByLabel('Shop', { exact: true }).locator('option:checked').innerText();
+  await objButtons.locator('[data-add-action]').click();
+  await page
+    .getByRole('menu')
+    .getByRole('menuitem', { name: /🛒 Open a shop/ })
+    .click();
+  const shopHint = objButtons.locator('[data-shop-hint]');
+  assert((await shopHint.innerText()).includes('💠 Tokens & stats'), 'the Shop box says shops are set up in 💠 Tokens & stats');
+  await objButtons.getByLabel('Shop', { exact: true }).selectOption({ label: '＋ New shop…' });
+  const madeShop = await objButtons.getByLabel('Shop', { exact: true }).locator('option:checked').innerText();
   assert(
-    madeShop === 'Old Man’s shop' && (await page.locator('[data-shop-hint]').innerText()).includes('Made “Old Man’s shop”, selling all 2 tokens'),
+    madeShop === 'Old Man’s shop' && (await shopHint.innerText()).includes('Made “Old Man’s shop”, selling all 2 tokens'),
     `＋ New shop… makes one selling the tokens held like things (the Potion and the Hat), and picks it (${madeShop})`,
   );
   // The Layers list shows what an object is by its icon.

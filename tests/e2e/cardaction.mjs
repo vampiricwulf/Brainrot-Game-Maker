@@ -8,12 +8,16 @@
 // messages, nor a card's words. With no phone buzzers, 🪟 Show puts an offered card in the card window, and so it does a
 // standard tile's card (the stream then says "Cat has a private question") and a partner clue's, until the tile closes,
 // with more cards out than the phones' 8 (that limit is the buzzer room's). In one window, a slice's button for a 🔒 token
-// says "a token changed".
+// says "a token changed". A button can hand out one of the 🤫 Cards (MERGES-2-SPEC §K): offered by name, sent by
+// reference (the 🤫 Cards list marks it · out), never twice to the same player, and after the card is changed in the
+// editor (▶ Resume with my edits), Out now offers ↻ Send again.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   appFile,
   cardsTool,
+  editorReady,
+  keepAndLeave,
   assert,
   confirmStrip,
   failureShots,
@@ -48,6 +52,8 @@ const WHISPER = 'Whisper-wqzpk words';
 const SCROLL = 'Scroll-wqzpk words';
 const TIP = 'Tip-wqzpk words'; // a standard tile's card (no phones: shown in the card window)
 const DESCRIBE = 'Describe-wqzpk words'; // a partner clue's card (the same)
+const TREASURE = 'Treasure-wqzpk words'; // the 🤫 Card “Treasure map”, handed out by the Old chest's button
+const TREASURE2 = 'Treasure2-wqzpk words'; // …changed in the editor mid-show
 const SECRETS = ['wqzpk', 'jhxvb'];
 
 let ids = 0;
@@ -109,6 +115,18 @@ try {
       ],
     },
   };
+  // (Its 🤫 button points at the 🤫 Card “Treasure map”: the button holds no copy of it, only an empty placeholder.)
+  const chest = {
+    ...spy,
+    ...box(300),
+    x: 300,
+    w: 200,
+    h: 200,
+    id: 'el_chest',
+    name: 'Old chest',
+    fill: '#775522',
+    role: { class: 'interactable', actions: [{ id: 'a_map', do: 'card', slide: slide(), saved: 'sc_map', to: 'ask' }] },
+  };
   const game = {
     id: 'g_card_action',
     version: 2,
@@ -144,7 +162,7 @@ try {
             diagonals: true,
             wrap: false,
             transition: 'cut',
-            screens: [{ id: 's1', name: 'Village', col: 0, row: 0, slide: { background: { color: '#234' }, elements: [spy] } }],
+            screens: [{ id: 's1', name: 'Village', col: 0, row: 0, slide: { background: { color: '#234' }, elements: [spy, chest] } }],
           },
         ],
       },
@@ -194,6 +212,7 @@ try {
     audio: {},
     dice: [],
     theme: {},
+    cards: [{ id: 'sc_map', name: 'Treasure map', ...slide(text(TREASURE)) }],
   };
   const packPath = resultsPath('card-action.brainrot');
   writeFileSync(packPath, await packGame(game, files));
@@ -242,6 +261,13 @@ try {
     .click();
   await host.getByRole('button', { name: '＋ Add button' }).last().click();
   await host.getByRole('menuitem', { name: '🤫 Send a card' }).click();
+  // (The game has a 🤫 Card: the row starts with which card, its own (the words box) or one of them.)
+  const whichCard = host.getByLabel('Which card').last();
+  const cardChoices = await whichCard.locator('option').allInnerTexts();
+  assert(
+    JSON.stringify(cardChoices) === JSON.stringify(['Its own card', 'Hand out: Treasure map']) && (await whichCard.inputValue()) === '',
+    `a 🤫 Send a card button holds its own card, or hands out one of the 🤫 Cards (${cardChoices.join(' | ')})`,
+  );
   const words = host.getByLabel('Card words').last();
   await words.fill(SCROLL);
   const whoGets = host.getByLabel('Who gets it').last();
@@ -449,6 +475,72 @@ try {
     !(await tools.locator('[data-card-window-warn]').count()) && !(await tools.getByRole('button', { name: /🪟/ }).count()),
     'and the ⚠ line and its button go',
   );
+
+  // ---------- A button handing out one of the 🤫 Cards (MERGES-2-SPEC §K) ----------
+  // (The card window's menu put away first, if it stayed open: the stage takes the click.)
+  const winMenu = host.getByRole('dialog', { name: 'Card window' });
+  if (await winMenu.isVisible()) {
+    await host.keyboard.press('Escape');
+    await winMenu.waitFor({ state: 'detached' });
+  }
+  await host.locator('.rpg .hit[data-object="el_chest"]').click();
+  const chestCard = host.getByRole('dialog', { name: 'Object: Old chest' });
+  await chestCard.waitFor();
+  const handOut = chestCard.getByRole('button', { name: '🤫 Card for a player you pick' });
+  await handOut.click();
+  await offer.waitFor();
+  const offered = (await offer.locator('[data-offer-card]').innerText()).trim();
+  assert(
+    offered.startsWith('Treasure map · 1 line of words') && !offered.includes('wqzpk'),
+    `the offer names the 🤫 Card and counts what's on it, never says it (${offered})`,
+  );
+  await chip(offer, 'Ann').click();
+  await offer.getByRole('button', { name: '📤 Send' }).click();
+  assert(await until(() => cards().some((c) => c.text === TREASURE)), '📤 Send: the 🤫 Card goes to Ann’s phone');
+  await until(async () => !(await offer.count()));
+  const mapOption = (await ct.openSend()).locator('option[value="saved:sc_map"]');
+  assert((await mapOption.innerText()).includes(' · out'), `the 🤫 Cards list marks it · out (${await mapOption.innerText()})`);
+  await host.keyboard.press('Escape');
+  await ct.dialog.waitFor({ state: 'detached' });
+  // The same button again, to the same player: it's out to her already, so 📤 Send is off and says where to go instead.
+  if (!(await chestCard.isVisible())) await host.locator('.rpg .hit[data-object="el_chest"]').click();
+  await handOut.click();
+  await offer.waitFor();
+  await chip(offer, 'Ann').click();
+  const twice = offer.locator('[data-card-already]');
+  await twice.waitFor();
+  assert(
+    (await offer.getByRole('button', { name: '📤 Send' }).isDisabled()) &&
+      /Card \d+ is out to them already: ↻ Send it again in Out now/.test(await twice.innerText()),
+    `a second 📤 Send to Ann is refused, pointing at Out now (${await twice.innerText()})`,
+  );
+  await offer.getByRole('button', { name: 'Skip' }).click();
+  await offer.waitFor({ state: 'detached' });
+  await offStream('a 🤫 Card handed out by a button');
+  await aud.close();
+  // Changed in the editor mid-show: it's off Ann's phone until ↻ Send again in Out now.
+  await host.getByRole('button', { name: 'Exit' }).click();
+  await host.waitForTimeout(450);
+  await keepAndLeave(host);
+  await editorReady(host);
+  await host.locator('nav > button', { hasText: '🤫 Cards' }).click();
+  await host.getByRole('list', { name: 'Cards' }).getByRole('button', { name: 'Treasure map', exact: true }).click();
+  await host.locator('main [data-field="card"]').fill(TREASURE2);
+  const resumeEdits = host.getByRole('button', { name: 'Resume with my edits' });
+  await resumeEdits.waitFor();
+  // (Once the typing is an undo step.)
+  await sleep(1200);
+  await resumeEdits.click();
+  await host.locator('.mode-ask .mode', { hasText: 'Single window' }).click();
+  await hostPanelIn(host).waitFor();
+  assert(await until(() => !cards().some((c) => c.text === TREASURE)), 'the 🤫 Card changed in the editor: the room no longer has it');
+  const outMap = await ct.openOutNow();
+  const changedRow = outMap.locator('[data-card-out]', { has: host.locator('[data-card-state]', { hasText: 'changed in the editor' }) });
+  await changedRow.waitFor();
+  const mapLabel = await changedRow.getAttribute('data-card-out');
+  await outMap.getByRole('button', { name: `Send ${mapLabel} again` }).click();
+  assert(await until(() => cards().some((c) => c.text === TREASURE2)), `↻ Send again (${mapLabel}): its new words go`);
+  await host.keyboard.press('Escape');
 
   // ---------- No phone buzzers: 🪟 Show puts an offered card in the card window ----------
   const plain = (id, q, a, extra = {}) => ({ id, value: null, type: 'standard', questionSlide: slide(text(q)), answerSlide: slide(text(a)), ...extra });

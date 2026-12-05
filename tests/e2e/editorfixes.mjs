@@ -634,12 +634,46 @@ try {
   assert((await note.innerText()).includes('Deleted the dialogue slide of “Character”'), 'and so does deleting its dialogue slide');
   await note.getByRole('button', { name: '↶ Undo' }).click();
   assert((await page.getByRole('button', { name: 'Edit dialogue slide…' }).count()) === 1, 'whose Undo brings it back');
-  // Changing its class (one arrow key on the select does it) throws the dialogue away: that says so too, with Undo.
+  // Its ＋ Add button offers 💬 Talk, right after 🪧 Show a slide (an RPG object's list only).
+  const buttonList = page.getByRole('list', { name: 'Buttons' });
+  const buttonRows = buttonList.getByRole('listitem');
+  const rowNames = async () => (await buttonRows.locator('.head b').allInnerTexts()).map((t) => t.trim()).join(', ');
+  await buttonList.locator('[data-add-action]').click();
+  const addKinds = (await page.getByRole('menu').getByRole('menuitem').allInnerTexts()).map((t) => t.split('\n')[0].trim());
+  assert(
+    addKinds.includes('💬 Talk') && addKinds.indexOf('💬 Talk') === addKinds.indexOf('🪧 Show a slide') + 1,
+    `＋ Add button on an RPG object offers 💬 Talk after 🪧 Show a slide (${addKinds.join(', ')})`,
+  );
+  await page.keyboard.press('Escape');
+  await page.getByRole('menu').waitFor({ state: 'detached' });
+  // Changing its kind keeps its buttons, its 💬 Talk among them, and says nothing; made a 🛒 Shop, it gets its 🛒 Open
+  // a shop button first (a new shop when the game has none), the shop's name in its row.
   await page.getByLabel('Object class').selectOption('shop');
-  await note.filter({ hasText: 'Character: now Shop (removed its dialogue slide)' }).waitFor();
+  await until(async () => (await rowNames()) === '🛒 Open a shop, 💬 Talk', 'made a 🛒 Shop, its list is 🛒 Open a shop then 💬 Talk');
+  const shopPicked = await buttonRows
+    .first()
+    .getByLabel('Shop', { exact: true })
+    .evaluate((s) => /** @type {HTMLSelectElement} */ (s).selectedOptions[0]?.text ?? '');
+  assert(
+    !(await note.filter({ hasText: 'now Shop' }).count()) && !!shopPicked && !shopPicked.startsWith('—') && !shopPicked.startsWith('⚠'),
+    `a class change to 🛒 Shop says nothing, and its 🛒 Open a shop row shows its shop (${shopPicked})`,
+  );
+  // To 🚩 Arrival point (which has no buttons) it says what it threw away, with Undo.
+  await page.getByLabel('Object class').selectOption('spawn');
+  await note.filter({ hasText: 'Character: now Arrival point (removed its buttons)' }).waitFor();
   await note.getByRole('button', { name: '↶ Undo' }).click();
-  await page.getByRole('button', { name: 'Edit dialogue slide…' }).waitFor();
-  assert((await page.getByLabel('Object class').inputValue()) === 'npc', 'a class change that drops the dialogue says so, and Undo brings both back');
+  await until(async () => (await rowNames()) === '🛒 Open a shop, 💬 Talk', 'Undo brought its buttons back');
+  assert((await page.getByLabel('Object class').inputValue()) === 'shop', 'a change to Arrival point says it drops the buttons, and Undo brings both back');
+  // So does one to Scenery (no role to keep them in).
+  await page.getByLabel('Object class').selectOption({ label: 'Scenery' });
+  await note.filter({ hasText: 'Character: now Scenery (removed its buttons)' }).waitFor();
+  await note.getByRole('button', { name: '↶ Undo' }).click();
+  await until(async () => (await rowNames()) === '🛒 Open a shop, 💬 Talk', 'Undo brought its buttons back from Scenery');
+  assert((await page.getByLabel('Object class').inputValue()) === 'shop', 'a change to Scenery says it drops the buttons, and Undo brings both back');
+  // One Ctrl+Z takes the 🛒 Shop class and the button it added back together.
+  await page.keyboard.press('Control+z');
+  await until(async () => (await rowNames()) === '💬 Talk', 'Ctrl+Z took the class change and its 🛒 Open a shop back');
+  assert((await page.getByLabel('Object class').inputValue()) === 'npc', 'one Ctrl+Z takes back the class change to 🛒 Shop with its button');
   await page.getByRole('button', { name: '◀ Back to the map' }).click();
   // A map renamed on its tab, then the round's name box clicked: the typing goes there, not to the tab.
   const mapTab = page.getByRole('tablist', { name: 'Maps' }).getByRole('tab');

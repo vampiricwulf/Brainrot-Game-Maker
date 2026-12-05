@@ -74,6 +74,7 @@ import {
   setScreenShown,
   staysWords,
   stepParty,
+  talkTitle,
   wayOffEdge,
 } from './hostops';
 import { newLive } from '../../lib/live';
@@ -360,16 +361,16 @@ describe('objects and token piles on the RPG stage', () => {
     const screen = game.worlds![0].maps[0].screens[0];
     game.statFields = [{ ...newStatField('HP'), id: 'hp' }];
     game.shops = [{ id: 'shop1', name: 'Shop 1', currency: 'gold', stock: [] }];
-    const cat = {
+    const cat: SlideElement = {
       ...newShapeEl('rect'),
       name: 'Old Man',
       role: {
-        class: 'npc' as const,
-        dialogue: textSlide('Hello'),
-        shop: 'shop1',
+        class: 'npc',
         actions: [
-          { id: 'h', do: 'stat' as const, field: 'hp', op: 'add' as const, amount: -1, who: 'ask' as const },
-          { id: 's', do: 'score' as const, amount: 500, who: 'ask' as const },
+          { id: 't', do: 'popup', slide: textSlide('Hello'), talk: true },
+          { id: 'b', do: 'shop', shop: 'shop1' },
+          { id: 'h', do: 'stat', field: 'hp', op: 'add', amount: -1, who: 'ask' },
+          { id: 's', do: 'score', amount: 500, who: 'ask' },
         ],
       },
     };
@@ -378,8 +379,20 @@ describe('objects and token piles on the RPG stage', () => {
     const acts = objectActs(game, session, cat.id, { live, selected: [] }, null);
     expect(acts.map((a) => a.label)).toEqual(['💬 Talk', '🛒 Shop', 'HP −1', '+$500', '▶ Run all']);
     expect(acts.some((a) => a.asks)).toBe(false);
-    acts[0].run();
-    expect(live.overlay).toMatchObject({ kind: 'popup', title: 'Old Man' });
+    // Pressed, they say what they did, as any button does (in one window a secret one's are “A hidden object: …”).
+    expect(acts[0].run().text).toBe('Old Man: 💬 Talk');
+    expect(live.overlay).toMatchObject({ kind: 'popup', title: 'Old Man', from: { el: cat.id } });
+    acts[1].run();
+    expect(live.overlay).toMatchObject({ kind: 'shop', shopId: 'shop1', buyer: 'p0' });
+    // ▶ Run all: only HP −1 and +$500, as one step whose words leave out Talk and Shop.
+    live.overlay = null;
+    const steps = session.actionLog?.length ?? 0;
+    const all = acts.at(-1)!;
+    expect(all.title).toBe('Every button above but 💬 Talk and 🛒 Shop, in order');
+    all.run();
+    expect(live.overlay).toBeNull();
+    expect(session.actionLog).toHaveLength(steps + 1);
+    expect(stepText(session.actionLog!.at(-1)!, false)).toBe('Old Man: HP −1, +$500');
     // Everyone gone from its screen and nobody picked: its actions ask who first (the menu opens its card).
     for (const p of Object.values(st.positions)) p.screen = 'elsewhere';
     const away = objectActs(game, session, cat.id, { live, selected: [] }, null);
@@ -1391,5 +1404,111 @@ describe('an object’s button aimed at a map screen (merges spec round 2, §M.3
     expect(session.actionLog!.length).toBe(before + 1);
     const step = session.actionLog!.at(-1)!;
     expect([stepText(step, false), stepText(step, true)]).toEqual(['Old map: Hide Cave from the map', 'Old map: Hide Cave from the map']);
+  });
+});
+
+describe('a 💬 Talk pop-up’s title in the host panel (talkTitle)', () => {
+  /** A hidden character with a dialogue on the start screen, its 💬 Talk pressed: the pop-up up now. */
+  function talked(oneWindow = true) {
+    const s = setup();
+    const screen = s.game.worlds![0].maps[0].screens[0];
+    const npc: SlideElement = {
+      ...newShapeEl('rect'),
+      name: 'Secret Assassin',
+      secret: true,
+      role: { class: 'npc', actions: [{ id: 't', do: 'popup', slide: textSlide('Boo'), talk: true }] },
+    };
+    screen.slide.elements.push(npc);
+    const live = newLive();
+    objectActs(s.game, s.session, npc.id, { live, selected: [] }, ['p0'], oneWindow)
+      .find((a) => a.label === '💬 Talk')!
+      .run();
+    const o = live.overlay as Extract<NonNullable<typeof live.overlay>, { kind: 'popup' }>;
+    return { ...s, screen, npc, o };
+  }
+
+  it('one window: a name-secret character’s pop-up is titled by its alias, its name once it’s shown; two windows: its name', () => {
+    const { game, session, npc, o } = talked();
+    expect(o).toMatchObject({ kind: 'popup', title: 'Secret Assassin', from: { world: game.worlds![0].id, el: npc.id } });
+    expect(talkTitle(game, session, o, true)).toBe('🙈 Hidden object 1');
+    expect(talkTitle(game, session, o, false)).toBe('Secret Assassin');
+    // 👁 Shown mid-pop-up: its name comes back.
+    setObjectShown(game, session, npc.id, true);
+    expect(talkTitle(game, session, o, true)).toBe('Secret Assassin');
+  });
+
+  it('one window: a hidden one with no alias is “A hidden object”', () => {
+    const { game, session, o, npc } = talked();
+    // (An object with no name nor kind gets no alias: hiddenNames numbers only named ones.)
+    npc.name = '';
+    delete npc.role;
+    expect(talkTitle(game, session, o, true)).toBe('A hidden object');
+  });
+
+  it('one window: an object that can’t be found any more is “Pop-up slide”, never its saved name', () => {
+    // Removed in play (🗑 Remove).
+    const a = talked();
+    removeObject(a.game, a.session, a.npc.id);
+    expect(talkTitle(a.game, a.session, a.o, true)).toBe('Pop-up slide');
+    expect(talkTitle(a.game, a.session, a.o, false)).toBe('Secret Assassin');
+    // Taken off its screen (✎ Improvise).
+    const b = talked();
+    b.screen.slide.elements = b.screen.slide.elements.filter((e) => e.id !== b.npc.id);
+    expect(talkTitle(b.game, b.session, b.o, true)).toBe('Pop-up slide');
+    // Another world's, or no RPG round up.
+    const c = talked();
+    expect(talkTitle(c.game, c.session, { ...c.o, from: { world: 'elsewhere', el: c.npc.id } }, true)).toBe('Pop-up slide');
+    c.session.phase = 'board';
+    expect(talkTitle(c.game, c.session, c.o, true)).toBe('Pop-up slide');
+  });
+
+  it('a pop-up with no object (a plain Show a slide) is “Pop-up slide”; a Talk saved without its object is too, in one window', () => {
+    const { game, session } = setup();
+    expect(talkTitle(game, session, {}, true)).toBe('Pop-up slide');
+    expect(talkTitle(game, session, {}, false)).toBe('Pop-up slide');
+    // (Its object can't be told, so whether it's a secret can't either: two windows still show it.)
+    expect(talkTitle(game, session, { title: 'Secret Assassin' }, true)).toBe('Pop-up slide');
+    expect(talkTitle(game, session, { title: 'Secret Assassin' }, false)).toBe('Secret Assassin');
+  });
+});
+
+describe('an RPG object’s 🛒 Open a shop buttons on its card', () => {
+  it('one is “🛒 Shop”, two are named by their shops; one whose shop is gone is greyed out with its hint; ▶ Run all skips them', () => {
+    const { game, session } = setup();
+    const screen = game.worlds![0].maps[0].screens[0];
+    game.shops = [
+      { id: 'm', name: 'Market', currency: 'gold', stock: [] },
+      { id: 't', name: 'Tavern', currency: 'gold', stock: [] },
+    ];
+    const keeper: SlideElement = {
+      ...newShapeEl('rect'),
+      name: 'Keeper',
+      role: {
+        class: 'npc',
+        actions: [
+          { id: 'a', do: 'shop', shop: 'm' },
+          { id: 'b', do: 'shop', shop: 't' },
+          { id: 'c', do: 'score', amount: 100, who: 'ask' },
+        ],
+      },
+    };
+    screen.slide.elements.push(keeper);
+    const run = { live: newLive(), selected: [] };
+    const labels = () => objectActs(game, session, keeper.id, run, null).map((a) => a.label);
+    // (One runnable button left: no ▶ Run all.)
+    expect(labels()).toEqual(['🛒 Market', '🛒 Tavern', '+$100']);
+    keeper.role!.actions = keeper.role!.actions!.filter((a) => a.id !== 'b');
+    expect(labels()).toEqual(['🛒 Shop', '+$100']);
+    game.shops = [];
+    const [gone] = objectActs(game, session, keeper.id, run, null);
+    expect(gone).toMatchObject({ label: '🛒 Shop', disabled: true, title: 'That shop no longer exists: pick another with ✎ Edit' });
+    expect(gone.run().text).toBe('That shop no longer exists: pick another with ✎ Edit');
+    expect(run.live.overlay).toBeNull();
+    // One added while the game had no shops has none chosen: greyed out, saying so.
+    keeper.role!.actions![0] = { id: 'a', do: 'shop', shop: '' };
+    const [none] = objectActs(game, session, keeper.id, run, null);
+    expect(none).toMatchObject({ label: '🛒 Shop', disabled: true, title: 'No shop chosen: pick one with ✎ Edit' });
+    expect(none.run().text).toBe('No shop chosen: pick one with ✎ Edit');
+    expect(run.live.overlay).toBeNull();
   });
 });

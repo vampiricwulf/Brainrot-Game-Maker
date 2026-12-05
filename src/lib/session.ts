@@ -49,6 +49,7 @@ import {
   isSlides,
   MAX_POINTS,
   newId,
+  objectButtons,
   playableClues,
   questionSlides,
   repairElement,
@@ -2431,6 +2432,7 @@ export function migrateSession(session: Session, game: Game): Session {
   repairStageItems(session);
   revealsFromParts(session);
   screensFromKnowledge(session);
+  buttonsFromFields(session);
   repairTokenParts(session);
   tokensFromItems(session, game);
   markCheckedGains(session);
@@ -2801,6 +2803,52 @@ function markCheckedGains(session: Session): void {
 
 const ITEM_KINDS: unknown[] = ['text', 'image', 'video', 'audio', 'shape', 'embed'];
 const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/**
+ * A show saved before an RPG object's 💬 Talk and 🛒 Shop were buttons (model.ts objectButtons, which moves the game's on
+ * load): what it holds of objects the old way is moved the same way, with the same ids (the object's own). The objects
+ * added during the show (each world's `added`), and every step Undo and Redo keep: a `screen:` part's slide and looks
+ * (putBack puts a screen back), and a `worlds` part's added objects (restore puts the worlds back whole). A snapshot that
+ * won't parse is left as it is; one with nothing to move is left as it was written, so a second pass changes nothing.
+ */
+function buttonsFromFields(session: Session): void {
+  const added = (worlds: unknown): boolean => {
+    let moved = false;
+    if (isRecord(worlds))
+      for (const st of Object.values(worlds))
+        if (isRecord(st) && isRecord(st.added))
+          for (const els of Object.values(st.added)) if (Array.isArray(els)) for (const el of els) moved = objectButtons(el) || moved;
+    return moved;
+  };
+  const screen = (sc: unknown): boolean => {
+    let moved = false;
+    if (!isRecord(sc)) return moved;
+    const looks = Array.isArray(sc.variants) ? sc.variants.map((v: unknown) => (isRecord(v) ? v.slide : undefined)) : [];
+    for (const sl of [sc.slide, ...looks]) if (isRecord(sl) && Array.isArray(sl.elements)) for (const el of sl.elements) moved = objectButtons(el) || moved;
+    return moved;
+  };
+  /** A step's snapshot with its objects moved, or undefined when there's nothing to move (or it won't parse). */
+  const convert = (json: string | undefined): string | undefined => {
+    if (typeof json !== 'string') return undefined;
+    let o: unknown;
+    try {
+      o = JSON.parse(json);
+    } catch {
+      return undefined;
+    }
+    if (!isRecord(o)) return undefined;
+    let moved = false;
+    for (const [k, v] of Object.entries(o)) moved = (k.startsWith('screen:') ? screen(v) : k === 'worlds' ? added(v) : false) || moved;
+    return moved ? JSON.stringify(o) : undefined;
+  };
+  added(session.worlds);
+  for (const e of [...(session.actionLog ?? []), ...(session.actionRedo ?? [])]) {
+    const before = convert(e.before);
+    if (before !== undefined) e.before = before;
+    const after = convert(e.after);
+    if (after !== undefined) e.after = after;
+  }
+}
 
 /**
  * A show saved before one record of what the host showed (Session.reveals, hidden.ts), made one with it: what the host

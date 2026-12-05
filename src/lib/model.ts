@@ -1823,7 +1823,11 @@ export type Action = { id: Id } & (
   /** `also`: more wheels spun together with it. */
   | { do: 'wheel'; wheel: Id; also?: Id[] }
   | { do: 'dice'; dice: string }
-  | { do: 'popup'; slide: Slide }
+  /**
+   * `talk`: 💬 Talk: its words, and the object's name as the pop-up's title. Only on an RPG object's buttons; anywhere
+   * else it's dropped (repair, paste).
+   */
+  | { do: 'popup'; slide: Slide; talk?: true }
   /**
    * ❓ Ask a question: a Question as a pop-up over whatever is on air, worth `value` (left out: no number in the Amount
    * box). `answers`: Who answers, 'trigger' whoever set it off (the lander, the object's clicker, the spin's player);
@@ -1866,10 +1870,13 @@ export type Action = { id: Id } & (
   | { do: 'again'; who?: Who }
   /**
    * 🤫 A private card (partner-clues spec §12.2): running it only offers the card in the host panel, and it goes to
-   * phones when the host presses 📤 Send there. `slide`: what's on it (a copy goes). `until`: it lasts until the host
-   * takes it back, else until the round ends.
+   * phones when the host presses 📤 Send there. `slide`: what's on it (a copy goes). `saved`: one of the 🤫 Cards
+   * (Game.cards), by id: it's offered by reference, and `slide` is only an empty placeholder (an older app reads it
+   * unguarded; it holds nothing of the card). `until`: it lasts until the host takes it back ('host') or until the round
+   * ends ('round', only with `saved`: over a 🤫 Card's own "until you take it back"); left out, a button's own card lasts
+   * until the round ends and a 🤫 Card as the card says (SavedCard.until) when the button runs.
    */
-  | { do: 'card'; slide: Slide; to?: CardWho; until?: 'host' }
+  | { do: 'card'; slide: Slide; saved?: Id; to?: CardWho; until?: 'host' | 'round' }
 );
 export type ActionKind = Action['do'];
 
@@ -2001,15 +2008,13 @@ export interface ObjectRole {
    * it up gives nothing, as it did then).
    */
   nothing?: true;
-  /** npc / shop: the shop it opens. */
-  shop?: Id;
+  // (legacy: `shop`, the shop a character or shop opened, and `dialogue`, the slide a character showed when talked to:
+  // repairScreenSlide moves them into actions, as its 🛒 Open a shop and 💬 Talk buttons. See objectButtons.)
   /** npc: its own numbers (power, HP…), editable during the game. */
   stats?: { name: string; value: number }[];
   /** npc: viewers see its stats as a badge over it. */
   statsShown?: boolean;
-  /** npc / interactable: a slide shown when talked to or used. */
-  dialogue?: Slide;
-  /** Buttons on its action card (always confirmed by the host). */
+  /** Buttons on its action card (always confirmed by the host): 💬 Talk and 🛒 Shop among them. */
   actions?: Action[];
 }
 
@@ -2912,16 +2917,44 @@ function ownIds<T extends { id: Id }>(v: unknown): T[] {
   for (const o of list) ownId(o, seen);
   return list;
 }
-/** An RPG screen's slide (or one of its looks'): as any slide's, and each object's talk slide and buttons. */
+/** An RPG screen's slide (or one of its looks'): as any slide's, and each object's buttons (its old Talk and Shop in them). */
 function repairScreenSlide(s: unknown): Slide {
   const slide = repairSlide(s);
   for (const el of slide.elements) {
     repairScreenCover(el);
     if (!isObj(el.role)) continue;
-    if (el.role.dialogue !== undefined) el.role.dialogue = repairSlide(el.role.dialogue);
+    objectButtons(el);
     if (el.role.actions !== undefined) el.role.actions = ownIds<Action>(el.role.actions);
   }
   return slide;
+}
+
+/**
+ * An RPG object saved before its 💬 Talk and 🛒 Shop were buttons (`role.dialogue`, `role.shop`): they become the first
+ * entries of its Buttons list, 💬 Talk (a 🪧 Show a slide marked `talk`) then 🛒 Open a shop, unless the list already
+ * opens that shop (no second 🛒), and the two keys go. On every kind of object (play showed Talk on any). Their ids come
+ * from the object's (`<id>-talk`, `<id>-shop`; a new one if the list has that id already), so the same object moved in
+ * the game, in a show's added objects and in its steps' snapshots gets the same ids. Returns whether it changed it: a
+ * second run finds neither key.
+ */
+export function objectButtons(el: unknown): boolean {
+  if (!isObj(el) || !isObj(el.role)) return false;
+  const role = el.role;
+  if (!('dialogue' in role) && !('shop' in role)) return false;
+  const list: unknown[] = Array.isArray(role.actions) ? role.actions : [];
+  const taken = new Set(list.flatMap((a) => (isObj(a) && typeof a.id === 'string' ? [a.id] : [])));
+  const idFor = (own: string) => (taken.has(own) ? newId() : own);
+  const elId = typeof el.id === 'string' ? el.id : newId();
+  const first: Action[] = [];
+  if (role.dialogue !== undefined && role.dialogue !== null)
+    first.push({ id: idFor(`${elId}-talk`), do: 'popup', slide: repairSlide(role.dialogue), talk: true });
+  const shop = role.shop;
+  if (typeof shop === 'string' && shop && !list.some((a) => isObj(a) && a.do === 'shop' && a.shop === shop))
+    first.push({ id: idFor(`${elId}-shop`), do: 'shop', shop });
+  delete role.dialogue;
+  delete role.shop;
+  if (first.length) role.actions = [...first, ...list];
+  return true;
 }
 
 /**
@@ -3470,16 +3503,20 @@ function oneShowTarget(a: Record<string, unknown>): void {
 
 /**
  * A sound button's cue is one the app has; an unknown one goes (the button keeps its file). A 👁 Show / 🙈 Hide button
- * aims at one thing (oneShowTarget). Every button in the game, as refs.ts allActions finds them: objects' (every look),
- * tokens' Spend, wheel slices', dice faces' and board spaces'.
+ * aims at one thing (oneShowTarget), only an object's pop-up is a 💬 Talk, and a 🤫 card button pointing at a 🤫 Card
+ * holds no copy of it (repairCardAction). Every button in the game, as refs.ts
+ * allActions finds them: objects' (every look), tokens' Spend, wheel slices', dice faces' and board spaces'.
  */
 function repairSoundCues(g: Game, ids: Set<Id>): void {
-  const lists: unknown[] = [];
+  // (Objects' lists apart too: only there is a pop-up a 💬 Talk.)
+  const objectLists: unknown[] = [];
   for (const w of g.worlds ?? [])
     for (const m of w.maps)
       for (const sc of m.screens)
         for (const sl of [sc.slide, ...(sc.variants ?? []).map((v) => v.slide)])
-          for (const el of sl.elements) lists.push(isObj(el) && isObj(el.role) ? el.role.actions : undefined);
+          for (const el of sl.elements) objectLists.push(isObj(el) && isObj(el.role) ? el.role.actions : undefined);
+  const lists: unknown[] = [...objectLists];
+  const talks = new Set(objectLists.flatMap(actionsIn));
   for (const f of g.statFields ?? []) lists.push(f.onUse);
   for (const w of g.wheels) for (const sg of w.segments) lists.push(isObj(sg) ? sg.actions : undefined);
   for (const d of g.dice) {
@@ -3493,7 +3530,24 @@ function repairSoundCues(g: Game, ids: Set<Id>): void {
     if (a.cue !== undefined && (a.do !== 'sound' || typeof a.cue !== 'string' || !Object.hasOwn(CUE_KEYS, a.cue))) delete a.cue;
     if (a.do === 'reveal' || a.do === 'hide') oneShowTarget(a);
     if (a.do === 'question') repairQuestionAction(a as unknown as Extract<Action, { do: 'question' }>, ids);
+    // 💬 Talk: only an object's pop-up is one.
+    if (a.talk !== undefined && !(a.talk === true && a.do === 'popup' && talks.has(a))) delete a.talk;
+    if (a.do === 'card') repairCardAction(a);
   }
+}
+
+/** A pointed 🤫 card button's empty placeholder slide (its `slide`: an older app reads one without a guard). */
+export const cardPlaceholder = (): Slide => ({ background: {}, elements: [] });
+
+/**
+ * A 🤫 Send a card button as saved: a `saved` that isn't a 🤫 Card's id (a non-empty string) goes; with one, `slide` is
+ * the empty placeholder (words an older app typed into it are dropped: the reference wins); `until` is 'host', or
+ * 'round' with `saved`.
+ */
+function repairCardAction(a: Record<string, unknown>): void {
+  if (a.saved !== undefined && (typeof a.saved !== 'string' || !a.saved)) delete a.saved;
+  if (a.saved !== undefined) a.slide = cardPlaceholder();
+  if (a.until !== undefined && !(a.until === 'host' || (a.until === 'round' && a.saved !== undefined))) delete a.until;
 }
 
 /** Who a pop-up question's 🤫 card can go to: whoever set it off ('picker'), everyone answering ('playing'), nobody. */

@@ -1240,7 +1240,7 @@ ready.
 | A partner clue | Its cards, to whoever the host sends them to in the Distribute step (kept with the cards out, listed in 🤫 Cards › Out now under its tile) | P1 (by copy), P2 (on phones, every kind of media) |
 | 🤫 Cards › Send a card (tools row) | **To:** player or team chips, people on a team, or "everyone but…". **What:** words, a 🖼 Media file, a link, the slide on screen, or one of a clue's cards. **Lasts:** until the round ends, or until the host takes it back. | P3 |
 | A card on any clue | "🤫 Card for the picker" on a standard or Daily Double tile, sent from the panel | P3 |
-| An action | `do: 'card'` on RPG objects and items, wheel slices and board-game spaces (GAMES-MAKER-SPEC §7.10). The action offers the card; the host confirms the send. | P3 |
+| An action | `do: 'card'` on RPG objects and items, wheel slices and board-game spaces (GAMES-MAKER-SPEC §7.10). The action offers the card; the host confirms the send. Its card is its own, or (`saved`) one of the editor's 🤫 Cards, sent by reference like one from the tools row (MERGES-2-SPEC §K) | P3 |
 | 🎭 Deals | Saved sets of secret roles for everyone (§11), dealt when the host presses 🎭 Deal | P4 |
 | 🤫 Cards (the editor's tab) | Cards made before the show, each with a name only the host uses. Sent from 🤫 Cards › Send a card › One made in the editor, by reference (changed in the editor since: off the phones until ↻ Send again) | P5 |
 | A Final's 🤫 cards | ＋ Card in its editor; offered in its panel (TileCards, Final mode) from the wagers to the last reveal, starting with everyone playing it; until the Final ends; by reference (content {clue: <Final round id>, card}) | P5 |

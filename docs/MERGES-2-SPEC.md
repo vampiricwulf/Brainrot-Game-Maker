@@ -33,8 +33,8 @@ How to read it:
 These win over every other part of this spec.
 
 - **R, ▶ Run all.** Run all **skips** 💬 Talk entries and 🛒 Open a shop entries. (Report question (a).)
-- **R, changing an object's kind.** The Buttons list survives every kind change except to 🚩 Arrival point and ⛔ No-go
-  area. The "throwing away" notice shrinks to those two. (Report question (b).)
+- **R, changing an object's kind.** The Buttons list survives every kind change except to Scenery, 🚩 Arrival point and ⛔
+  No-go area. The "throwing away" notice shrinks to those three. (Report question (b).)
 - **R, the optional extension** (kinds that are only buttons become "Make it a…" presets): **not built.** (Report
   question (c).)
 - **M** is built as the judges corrected it: only the "on the viewers' map" half joins the one record. Visited stays
@@ -307,8 +307,8 @@ they never hold the old shape. A round bundle copied into the game goes through 
   already there it reads "✎ Edit dialogue slide…" and opens the first one; its 🗑 deletes that entry ("Deleted the
   dialogue slide of “X”", with Undo). The Talk entry's own row in the list has the 🪧 entry's words box and Edit slide….
 - **Changing an object's kind** (owner's answer): `CLASS_KEYS` becomes `npc: ['stats', 'statsShown']`, `shop: []`;
-  `DROPPED_NAMES` loses `dialogue` and `shop`. The list survives every change except to 🚩 Arrival point and ⛔ No-go
-  area, so the notice reads only there ("Character: now Arrival point (removed its stats, buttons)"). A change between
+  `DROPPED_NAMES` loses `dialogue` and `shop`. The list survives every change except to Scenery, 🚩 Arrival point and ⛔
+  No-go area, so the notice reads only there ("Character: now Arrival point (removed its stats, buttons)"). A change between
   any other kinds says nothing.
 - **Preset fill on a kind change in the editor (spec's choice):**
   - to **🛒 Shop**: when the list has no Open a shop entry, one is added **first**, for the game's first shop; with no
@@ -393,7 +393,7 @@ None change. Talk and Shop are reached by click or the object's menu, as today.
   💬 Talk and 🛒 Shop".
 - **WHAT_MOVED** (`editor` part): "An RPG object's 💬 Talk and 🛒 Shop are buttons in its Buttons list: reorder, copy or
   delete them like any other, and a character can have more than one shop. ＋ Add dialogue slide still adds its 💬 Talk.
-  Changing an object's kind keeps its buttons (all but 🚩 Arrival point and ⛔ No-go area)." **RENAMED**: none (no
+  Changing an object's kind keeps its buttons (all but Scenery, 🚩 Arrival point and ⛔ No-go area)." **RENAMED**: none (no
   control changes its name).
 - Changelog lines: in each step (§R.9).
 
@@ -408,7 +408,7 @@ None change. Talk and Shop are reached by click or the object's menu, as today.
    ObjectPanel's dialogue button on the list, the Shop field gone, the kind-change notice, the samples, the checklist
    rule). Docs: SPEC.md, GAMES-MAKER-SPEC.md, hosting.md, making-games.md, WHAT_MOVED. *Changed: An RPG object's
    💬 Talk and 🛒 Shop are now buttons in its Buttons list, so you can move, copy or delete them, and a character can
-   open more than one shop. Changing an object's kind keeps its buttons, except to an Arrival point or a No-go area.
+   open more than one shop. Changing an object's kind keeps its buttons, except to Scenery, an Arrival point or a No-go area.
    ▶ Run all on an object's card no longer runs 💬 Talk or 🛒 Shop buttons (it skipped Talk and Shop already; now it
    skips 🛒 Open a shop buttons in the list too).* Plus: *Changed: Older versions of the app show an RPG character's
    💬 Talk as “Show slide” and its 🛒 Shop as “Open <shop>”, and say a 🛒 Shop object has no shop.*

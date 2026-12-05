@@ -11,6 +11,7 @@ import {
   type BoardGameState,
   type CardWho,
   type Game,
+  type Id,
   type ScoreAction,
   type Session,
   type Slide,
@@ -54,6 +55,8 @@ export interface RunContext {
   chosen?: string[];
   /** RPG rounds: the screen the object whose button it is stands on ("party" is the party standing there). */
   at?: string;
+  /** RPG rounds: the object whose button it is (a 💬 Talk's pop-up is titled with its name). */
+  owner?: { world: Id; el: Id; name: string };
   /**
    * Where a 🤫 card action's card is offered to the host (the host panel's offers, where only 📤 Send sends it).
    * Without it, a card action does nothing.
@@ -77,6 +80,8 @@ export interface CardOffer {
   quiet?: string;
   /** A copy of the card. */
   slide: Slide;
+  /** One of the 🤫 Cards (Game.cards), by id: 📤 Send sends it by reference (marked · out, ↻ Send again after an edit). */
+  saved?: Id;
   /** Who it starts with (the host can change it): players' ids. */
   to: string[];
   until: 'round' | 'host';
@@ -278,7 +283,7 @@ export function describeAction(game: Game, a: Action, on?: ActionOn, teams = fal
     case 'dice':
       return `Roll ${a.dice}`;
     case 'popup':
-      return 'Show slide';
+      return a.talk ? '💬 Talk' : 'Show slide';
     case 'question':
       return 'Ask the question';
     case 'sound':
@@ -485,9 +490,17 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
       }
       return said;
     }
-    case 'popup':
-      live.overlay = { kind: 'popup', nonce: newId(), slide: JSON.parse(JSON.stringify(a.slide)) };
+    case 'popup': {
+      // (A 💬 Talk is titled with its object's name: one window's host panel masks it while it's a secret, talkTitle.)
+      const o = a.talk ? ctx.owner : undefined;
+      live.overlay = {
+        kind: 'popup',
+        nonce: newId(),
+        slide: JSON.parse(JSON.stringify(a.slide)),
+        ...(o ? { title: o.name, from: { world: o.world, el: o.el } } : {}),
+      };
       return said;
+    }
     case 'question': {
       // One question at a time: another one waits until this one is judged and put away.
       if (askedUp(session)) return 'A question is up: judge it, then Next ▶ or ✕ Close';
@@ -623,6 +636,7 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
       return said;
     }
     case 'shop':
+      if (!a.shop) return 'No shop chosen';
       if (!game.shops?.some((s) => s.id === a.shop)) return 'That shop no longer exists';
       // The player it's for does the buying (the host can switch the buyer in the shop).
       live.overlay = { kind: 'shop', nonce: newId(), shopId: a.shop, buyer: targets(ctx, 'ask')[0] ?? targets(ctx, 'party')[0] };
@@ -667,14 +681,19 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
     case 'card': {
       // Only offered: the host checks who gets it and presses 📤 Send in the panel (the owner's rule: nothing goes to a
       // phone but by the host's press). A copy, so editing the button later doesn't change a card already offered.
+      // One pointing at a 🤫 Card offers that card (as the editor has it now) by reference: its Lasts wins when it says one,
+      // else the card's own (MERGES-2-SPEC §K.2). (Deleted: actionProblem said so above.)
       if (!ctx.offerCard) return 'Cards can’t be sent from here';
       const to = cardTargets(ctx, a.to);
+      const card = a.saved ? game.cards?.find((c) => c.id === a.saved) : undefined;
+      if (a.saved && !card) return 'That card no longer exists';
       ctx.offerCard({
         from: text,
         ...(quiet && quiet !== text ? { quiet } : {}),
-        slide: JSON.parse(JSON.stringify(a.slide)),
+        slide: JSON.parse(JSON.stringify(card ? { background: card.background, elements: card.elements } : a.slide)),
+        ...(card ? { saved: card.id } : {}),
         to,
-        until: a.until === 'host' ? 'host' : 'round',
+        until: (a.until ?? (card ? card.until : undefined)) === 'host' ? 'host' : 'round',
       });
       // (Short: the offer in the panel says the rest, and a long toast would sit over it.)
       return said;
