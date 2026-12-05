@@ -132,8 +132,8 @@ try {
     every: 100,
   });
   assert(
-    (await scoreOf()) === before - 200 && (await offRows.count()) === 1 && (await offRows.first().innerText()).includes('+$200'),
-    `↩ Count again on it: the ✘ counts and the switch is taken back (−$200, not counted twice): ${await scoreOf()}`,
+    (await scoreOf()) === before - 200 && (await offRows.count()) === 1 && (await offRows.first().innerText()).includes('+$400 (Player 1, ✘ → ✔)'),
+    `↩ Count again on it: the ✘ counts and the switch (+$400, ✘ → ✔) is now the row not counted (−$200, not counted twice): ${await scoreOf()}`,
   );
 
   // ---------- The green and red buttons say their job; Enter in the Amount box does what they show ----------
