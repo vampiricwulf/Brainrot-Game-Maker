@@ -1585,11 +1585,11 @@ try {
       await platesShow.selectOption('pick');
       const picks = rulesWin.locator('[data-round-plates-picks]');
       await picks.waitFor();
-      const pb = await picks.boundingBox();
+      const picksBox = await picks.boundingBox();
       const rb2 = await rulesWin.boundingBox();
       assert(
-        JSON.stringify(await stageBoxIn(p4).boundingBox()) === stageWas && Math.abs(Math.round(rb2.height) - rulesH) <= 2 && pb.height <= 80,
-        `${w}×${h}: ⚖ Rules › The plates show › Only these: the window keeps its height (${rulesH} → ${Math.round(rb2.height)}), its ticks ${Math.round(pb.height)} px tall at most, the stage as it was`,
+        JSON.stringify(await stageBoxIn(p4).boundingBox()) === stageWas && Math.abs(Math.round(rb2.height) - rulesH) <= 2 && picksBox.height <= 80,
+        `${w}×${h}: ⚖ Rules › The plates show › Only these: the window keeps its height (${rulesH} → ${Math.round(rb2.height)}), its ticks ${Math.round(picksBox.height)} px tall at most, the stage as it was`,
       );
       await platesShow.selectOption('');
       await picks.waitFor({ state: 'detached' });
