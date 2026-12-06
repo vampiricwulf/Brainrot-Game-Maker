@@ -2119,7 +2119,9 @@ function landingItems(c: GoCtx, t: Turn): LeftItem[] {
 function landScoreItems(c: GoCtx): LeftItem[] {
   return (c.landScores ?? []).map((w): LeftItem => {
     const sel = `.play .panel [data-score-card="wait-${w.key}"] button:not(:disabled)`;
-    const what = `“${w.from}”${w.targets.length ? ` for ${named(c, w.targets)}` : ''}`;
+    // (A player removed from the show is still picked on the card, for a restore, but counts for nothing: not named.)
+    const who = w.targets.filter((id) => c.session.players.some((p) => p.id === id));
+    const what = `“${w.from}”${who.length ? ` for ${named(c, who)}` : ''}`;
     const base = { id: `wait:${w.key}`, kind: 'loss' as const, hold: true, focus: sel, lost: 'its card', anyway: `${FLOW.nextTurn.anyway}: its card goes` };
     const skip: Quick = { label: 'Skip it ▶ next turn', then: 'go', run: w.skip, aria: 'Skip the card, then the next turn' };
     if (!w.ready)

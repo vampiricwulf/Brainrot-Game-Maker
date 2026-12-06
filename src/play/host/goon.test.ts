@@ -13,7 +13,7 @@ import {
   type Session,
   type WheelSegment,
 } from '../../lib/model';
-import { applyScore, goToRound, newSession, openClue, startTiebreaker, undo } from '../../lib/session';
+import { applyScore, goToRound, newSession, openClue, removePlayer, startTiebreaker, undo } from '../../lib/session';
 import { buzzArm, buzzClueOpened, buzzDone, buzzMissed, buzzReset, buzzTake, newBuzz } from '../../lib/buzz';
 import { newLive } from '../../lib/live';
 import { draftPick, openDice, openWheel, quickDice, scoreCards, spinWheel, toggleScoreboard } from '../../lib/overlay';
@@ -1983,6 +1983,13 @@ describe('a board game’s turn (3.4 L)', () => {
     // Skipped: dealt with, nothing asks.
     items[0].quick[1].run();
     expect(turn(at({ landScores: waits() })).items).toEqual([]);
+    // For Ann and Cat, then Cat removed from the show: the check names only Ann, as the card's chips and its Give do.
+    Object.assign(thief, { secret: false });
+    runSpace(g, s, live, thief, ['a'], 'onLand', true);
+    pickScore(scoreWaits.list[0].key, 'c');
+    expect(turn(at({ landScores: waits(true) })).items[0].text).toBe('“Thief: Steal $200” for Ann & Cat isn’t confirmed yet: choose who on its card.');
+    removePlayer(s, 'c', g);
+    expect(turn(at({ landScores: waits(true) })).items[0].text).toBe('“Thief: Steal $200” for Ann isn’t confirmed yet: choose who on its card.');
   });
 
   it('a one-space board: its ways (the only one ⏎, ringed); at a fork the ways, no keys, and it holds with the controls hidden', () => {
