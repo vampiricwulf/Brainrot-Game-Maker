@@ -1135,7 +1135,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
      says how it starts, and the panel's 🏆 line has 👁 Show to viewers / 🙈 Hide from viewers (one undo step, tonight
      only; never written to the game). In one window a rule viewers don't see reads "🏆 How to win (secret)", its words
      not in the page until its 🫣 Peek is held (`winLine`, bgops.ts); its step, "Show How to win to viewers", never
-     quotes it.
+     quotes it. A 👁 Show / 🙈 Hide button can aim at it too (🏆 How to win: "Show How to win"), so a space can reveal
+     the real rule when someone lands on it; outside a board-game round it says so and changes nothing.
 - **Who sees tokens and stats** (Forge Phase 1, then tokens: `docs/TOKENS-SPEC.md`; `src/lib/visibility.ts`, the one
   place that reads a token's or stat's `audience`; GAMES-MAKER-SPEC §7.7–7.9). A **token** is anything someone has a
   count of (🎟 Tickets, ❤ Lives, 🪙 Gold, a 🧪 Potion, a ⛑ Helmet, the 🏦 Pot): counters and items are one thing now. A

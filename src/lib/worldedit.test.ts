@@ -386,4 +386,19 @@ describe('world editor: a copy of a whole world', () => {
     ]);
     expect(sign.role.actions).toEqual([{ id: 'x', do: 'reveal', screen: { map: cave.id, screen: cave.screens[0].id } }]);
   });
+
+  it('a 👁 Show aimed at How to win with a `screen` beside it is not counted or re-aimed as a screen button (MERGES-3-SPEC §W.3)', () => {
+    const { game, world, cave } = setup();
+    const ref = { map: cave.id, screen: cave.screens[0].id };
+    const sign = newShapeEl('rect');
+    sign.role = { class: 'interactable', actions: [{ id: 'x', do: 'reveal', win: true, screen: { ...ref } }] };
+    named(cave, 'Mouth').slide.elements.push(sign);
+    expect(refsText(refsTo(game, world, new Set([ref.screen])))).toBe('');
+    // (A copy of the world, or of the map it's on: the copy's sign keeps it as it was.)
+    const copy = duplicateWorld(world, ['Land']);
+    expect(named(copy.maps[1], 'Mouth').slide.elements.at(-1)!.role?.actions).toEqual([{ id: 'x', do: 'reveal', win: true, screen: ref }]);
+    const mapCopy = duplicateMap(world, cave);
+    expect(named(mapCopy, 'Mouth').slide.elements.at(-1)!.role?.actions).toEqual([{ id: 'x', do: 'reveal', win: true, screen: ref }]);
+    expect(sign.role.actions).toEqual([{ id: 'x', do: 'reveal', win: true, screen: ref }]);
+  });
 });

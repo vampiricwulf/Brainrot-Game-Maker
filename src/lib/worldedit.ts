@@ -256,14 +256,15 @@ export function duplicateMap(world: World, m: WorldMap): WorldMap {
 /**
  * A copy's own objects' buttons, re-aimed (`repoint`: true when the screen was inside the copy): a 🚪 Go to a screen
  * that led inside it goes to the copied screen and arrives at the copied object (`objects`: old id to new); a
- * 👁 Show / 🙈 Hide aimed at a map screen aims at the copy's.
+ * 👁 Show / 🙈 Hide aimed at a map screen aims at the copy's (an object's too: its `screen` is where the object is; not
+ * one aimed at How to win, beside which a `screen` means nothing, SHOW_TARGETS).
  */
 function reaimCopied(els: readonly SlideElement[], repoint: (r: ScreenRef) => boolean, objects: ReadonlyMap<string, string>): void {
   for (const el of els)
     for (const a of el.role?.actions ?? []) {
       if (a.do === 'move') {
         if (repoint(a.to) && a.arrive) a.arrive = objects.get(a.arrive) ?? a.arrive;
-      } else if ((a.do === 'reveal' || a.do === 'hide') && a.screen) repoint(a.screen);
+      } else if ((a.do === 'reveal' || a.do === 'hide') && a.screen && !a.win) repoint(a.screen);
     }
 }
 

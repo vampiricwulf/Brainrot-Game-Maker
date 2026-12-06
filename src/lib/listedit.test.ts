@@ -25,6 +25,8 @@ import {
   newShowTarget,
   pasteFor,
   retargetShow,
+  setShowTarget,
+  showTargetHere,
   setButtonDice,
   showTarget,
   type ShowAction,
@@ -309,6 +311,40 @@ describe('a new or pasted 🙈 Hide where map screens are the only target (a tok
     const chest: ShowAction = { id: '2', do: 'hide', object: 'chest' };
     retargetShow(chest, onlyScreens);
     expect(chest).toEqual({ id: '2', do: 'hide', screen: { map: 'm1', screen: 'cave' } });
+  });
+});
+
+describe('a Show / Hide aimed at 🏆 How to win (MERGES-3-SPEC §W.5, W2)', () => {
+  const none = { objects: [], spaces: [] };
+
+  it('the editor’s select: `w` round trips as `win: true`, one target, the others go', () => {
+    const a: ShowAction = { id: '1', do: 'hide', space: 's1', screen: { map: 'm', screen: 'x' } };
+    setShowTarget(a, 'w');
+    expect(a).toEqual({ id: '1', do: 'hide', win: true });
+    expect(showTarget(a)).toBe('w');
+    setShowTarget(a, 's:s2');
+    expect(a).toEqual({ id: '1', do: 'hide', space: 's2' });
+  });
+
+  it('is here only where the list may hold it (a space’s or zone’s; a token’s, a slice’s or a face’s with a board-game round)', () => {
+    expect([showTargetHere('w', 'reveal', { ...none, win: true }), showTargetHere('w', 'hide', { ...none, win: true })]).toEqual([true, true]);
+    expect([showTargetHere('w', 'reveal', none), showTargetHere('w', 'hide', { ...none, win: false })]).toEqual([false, false]);
+  });
+
+  it('a new Hide with nothing else to aim at aims at it; anything else here comes first', () => {
+    expect(newShowTarget('hide', { ...none, win: true })).toBe('w');
+    expect(newShowTarget('hide', { ...none, screens: ['m1/cave'], win: true })).toBe('c:m1/cave');
+    expect(newShowTarget('hide', { ...none, spaces: ['s1'], win: true })).toBe('s:s1');
+    expect(newShowTarget('reveal', { ...none, win: true })).toBe('next');
+  });
+
+  it('a pasted one keeps it where it may be held, else aims again', () => {
+    const keep: ShowAction = { id: '1', do: 'reveal', win: true };
+    retargetShow(keep, { ...none, spaces: ['s1'], win: true });
+    expect(keep).toEqual({ id: '1', do: 'reveal', win: true });
+    const moved: ShowAction = { id: '2', do: 'reveal', win: true };
+    retargetShow(moved, { objects: ['chest'], spaces: [] });
+    expect(moved).toEqual({ id: '2', do: 'reveal', object: 'chest' });
   });
 });
 

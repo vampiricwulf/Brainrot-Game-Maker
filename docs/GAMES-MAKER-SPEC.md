@@ -816,7 +816,12 @@ type Who = 'party' | 'selected' | 'picker' | 'ask' | 'all';        // 'ask' = th
   item to aim at. Its button says "Show Trap Door", "Show Treasure (Start)", "Show card 3" or "Show the next hidden
   thing"; one window's words never name a secret ("Show ? (secret)", "a hidden object"). A space or item gone since is
   flagged ("That space no longer exists", "That item no longer exists"); a pasted one keeps a target that's here, else
-  aims at the first one here. An older version does nothing for a space, an item or next.
+  aims at the first one here. An older version does nothing for a space, an item or next. It can also aim at **🏆 How
+  to win** (`win`, MERGES-3-SPEC §W): offered on a board space's list (and a zone's), and on a token's, a wheel slice's
+  or a die face's once the game has a board-game round; it shows or hides the round being played's How to win
+  ("Show How to win", never its words). Outside a board-game round it says "How to win shows only in board-game
+  rounds", and on a round with no How to win, "This round has no How to win"; an older version reads it as nothing to
+  reveal.
 - **The host always confirms.** An object's card lists its actions as buttons: each one runs on its own, or "Run all"
   runs them in order (all but 💬 Talk and 🛒 Shop, which open something to stay on, and a doorway's ways through). The host can edit a step's numbers right there before it runs ("take 3 HP" → 5). An action
   never fires by itself because an avatar was dragged somewhere. This is a deliberate difference from Foundry's

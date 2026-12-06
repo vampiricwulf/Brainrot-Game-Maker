@@ -1863,11 +1863,12 @@ export type Action = { id: Id } &
     /**
      * 👁 Show to viewers / 🙈 Hide from viewers, aimed at one thing (at most one of these is set: repair keeps the first):
      * an RPG `object` (on `screen`), a board `space`, a slide `item` with a cover (anywhere in the game: a Hide covers it
-     * again), or `next`, the next hidden thing on stage in the 🙈 Hidden here row's order (Q's: a Show's only). With none
-     * of those, `screen` alone aims at that RPG map screen's place on the viewers' map (showScreen). An older version reads
-     * a space, an item, next or a screen as nothing to reveal, and does nothing.
+     * again), `next`, the next hidden thing on stage in the 🙈 Hidden here row's order (Q's: a Show's only), or `win`, the
+     * board-game round's How to win (the round being played: MERGES-3-SPEC §W). With none of those, `screen` alone aims
+     * at that RPG map screen's place on the viewers' map (showScreen). An older version reads a space, an item, next, win
+     * or a screen as nothing to reveal, and does nothing.
      */
-    | { do: 'reveal' | 'hide'; object?: Id; screen?: ScreenRef; space?: Id; item?: Id; next?: true }
+    | { do: 'reveal' | 'hide'; object?: Id; screen?: ScreenRef; space?: Id; item?: Id; next?: true; win?: true }
     | { do: 'timer'; seconds: number }
     | { do: 'shop'; shop: Id }
     | { do: 'note'; text: string }
@@ -3501,8 +3502,8 @@ const CUE_KEYS: Record<keyof GameAudio, true> = {
 /** The actions in a list as saved (anything there that isn't an object is skipped). */
 const actionsIn = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter(isObj) : []);
 
-/** What a 👁 Show / 🙈 Hide button can aim at, in the order repair keeps the first of. */
-export const SHOW_TARGETS = ['object', 'space', 'item', 'next'] as const;
+/** What a 👁 Show / 🙈 Hide button can aim at, in the order repair keeps the first of (a map screen: none of these). */
+export const SHOW_TARGETS = ['object', 'space', 'item', 'next', 'win'] as const;
 
 /**
  * The RPG map screen a 👁 Show / 🙈 Hide button aims at (its place on the viewers' map): its `screen` when it has none of
@@ -3520,7 +3521,7 @@ function oneShowTarget(a: Record<string, unknown>): void {
   let kept = false;
   for (const k of SHOW_TARGETS) {
     if (a[k] === undefined) continue;
-    const ok = k === 'next' ? a[k] === true : typeof a[k] === 'string' && a[k] !== '';
+    const ok = k === 'next' || k === 'win' ? a[k] === true : typeof a[k] === 'string' && a[k] !== '';
     if (ok && !kept) kept = true;
     else delete a[k];
   }

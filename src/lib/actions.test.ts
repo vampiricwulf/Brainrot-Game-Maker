@@ -24,6 +24,7 @@ import {
   GAME_OWNER,
   migrateGame,
   newGame,
+  newRound,
   newSlidesRound,
   newTextEl,
   newImageEl,
@@ -474,6 +475,42 @@ describe('button labels', () => {
     }
     // (A Hide can't aim at it: a game file edited by hand.)
     expect(actionProblem(game, { id: '2', do: 'hide', next: true })).toBe('Only 👁 Show can aim at the next hidden thing');
+  });
+
+  it('👁 Show / 🙈 Hide How to win: the round being played’s, one step that never quotes it; outside a board game, or with no text, it says so (MERGES-3-SPEC §W)', () => {
+    const game = newGame();
+    const quiz = newRound('Quiz');
+    const round = newBoardGameRound('Board');
+    round.winNotes = 'Own three Zebras';
+    game.rounds = [quiz, round];
+    const session = newSession(game);
+    const live = newLive();
+    const show: Action = { id: '1', do: 'reveal', win: true };
+    const hide: Action = { id: '2', do: 'hide', win: true };
+    expect([describeAction(game, show), describeAction(game, hide), describeAction(game, show, undefined, false, undefined, true)]).toEqual([
+      'Show How to win',
+      'Hide How to win',
+      'Show How to win',
+    ]);
+    // Outside a board-game round: it says so plainly and changes nothing.
+    expect(runAction({ game, session, live, selected: [] }, show)).toBe('How to win shows only in board-game rounds');
+    expect(session.actionLog ?? []).toEqual([]);
+    // In the board-game round (a token's Spend, a slice: no board of its own), and with it (a space's).
+    goToRound(session, game, 1);
+    const before = session.actionLog?.length ?? 0;
+    expect(runAction({ game, session, live, selected: [], hide: true }, show, 'Chance: Show How to win')).toBe('Chance: Show How to win');
+    expect(session.reveals).toEqual({ [`win:${round.id}/rule`]: true });
+    expect(session.actionLog!.slice(before).map((a) => [a.text, a.quiet])).toEqual([['Chance: Show How to win', undefined]]);
+    expect(runAction({ game, session, live, selected: [], board: round }, hide)).toBe('Hide How to win');
+    expect(session.reveals).toBeUndefined();
+    expect(JSON.stringify(session.actionLog)).not.toContain('Zebras');
+    undoAction(session);
+    expect(session.reveals).toEqual({ [`win:${round.id}/rule`]: true });
+    // No text: nothing to show.
+    round.winNotes = '  ';
+    expect(actionProblem(game, show, { board: round })).toBe('This round has no How to win');
+    expect(runAction({ game, session, live, selected: [] }, show)).toBe('This round has no How to win');
+    expect(actionProblem(game, show)).toBeNull();
   });
 
   it('👁 Show / 🙈 Hide one slide item with a cover: by its card, anywhere in the game; a Hide covers it again', () => {

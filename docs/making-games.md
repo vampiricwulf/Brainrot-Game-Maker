@@ -149,6 +149,9 @@ Slide items and whole slides copy and paste between clues, rounds and games, wit
   again**, as a space's does. A token's are for whoever spent it (a "Get out of jail" token that moves them one space
   on); a slice's for whoever the spin was for, else whose turn it is (a Chance wheel's "Back 3"). **📍 Send to** stays a
   space's own.
+- **How to win** is notes for you; **Show it on the board** puts it on the board's top row from the start. Unticked,
+  it's hidden until you show it in play (the How to win line in your panel), and a space's, a token's or a slice's
+  **👁 Show to viewers** button can aim at **🏆 How to win**, so landing somewhere reveals the real rule.
 - **🖼 Board backdrop** edits the picture behind the board. The spaces and their links show faint over it, so a river or
   a castle lines up with the path; clicks go through them. **⬤ Spaces over it** hides them.
 

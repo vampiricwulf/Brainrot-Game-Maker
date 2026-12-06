@@ -40,6 +40,7 @@
   import { announce } from '../../lib/announce';
   import {
     cardPlaceholder,
+    isBoardGame,
     isRewardAction,
     newId,
     PLAYER_WHEEL,
@@ -207,13 +208,24 @@
       m.screens.map((sc) => ({ value: `c:${m.id}/${sc.id}`, name: (w?.maps.length ?? 0) > 1 ? `${m.name} · ${sc.name}` : sc.name })),
     );
   });
-  /** What a 👁 Show / 🙈 Hide can aim at here: this screen's objects, this board's spaces (and, a Show's, the next hidden thing), the map screens. */
+  /**
+   * What a 👁 Show / 🙈 Hide can aim at here: this screen's objects, this board's spaces (and, a Show's, the next hidden
+   * thing), the map screens, and 🏆 How to win (a space's or zone's list; a token's, a slice's or a face's once the game
+   * has a board-game round: MERGES-3-SPEC §W.5).
+   */
   const showHere = $derived<ShowHere>({
     objects: objects.map((o) => o.id),
     spaces: board?.spaces.map((sp) => sp.id) ?? [],
     items: covered.map((x) => x.el.id),
     screens: mapScreens.map((x) => x.value.slice(2)),
+    win: !!board || (!reward && !object && (spend || !!outcome) && game.rounds.some(isBoardGame)),
   });
+  /**
+   * What a new Show / Hide aims at here (null: nothing). Masked (one window, in play), never a map screen, as the Screens
+   * group is hidden there; How to win is said by name, so it stays.
+   */
+  const newTarget = (k: 'reveal' | 'hide'): string | null =>
+    masked ? (firstShowTarget(k, showHere) ?? (showHere.win ? 'w' : null)) : newShowTarget(k, showHere);
   /**
    * Whether a kind can be added (or pasted) here: a Hide needs something to aim at (a map screen too, unless the list is
    * masked, which hides the Screens group), a Show always has the next hidden thing. A board move is offered (`adding`)
@@ -225,7 +237,7 @@
       : k === 'move'
         ? !board
         : k === 'reveal' || k === 'hide'
-          ? (masked ? firstShowTarget(k, showHere) : newShowTarget(k, showHere)) !== null
+          ? newTarget(k) !== null
           : true;
 
   /** What ＋ Add button adds: a kind, or (an RPG object's) a 💬 Talk. */
@@ -268,7 +280,7 @@
       case 'reveal':
       case 'hide': {
         const a: Action = { id, do: kind };
-        setShowTarget(a, newShowTarget(kind, showHere) ?? '');
+        setShowTarget(a, newTarget(kind) ?? '');
         return a;
       }
       case 'shop':
@@ -910,11 +922,15 @@
                     ? '⚠ Deleted item — pick another'
                     : t.startsWith('c:')
                       ? '⚠ Deleted screen — pick another'
-                      : t
-                        ? '⚠ Deleted object — pick another'
-                        : '— choose —'}</option
+                      : t === 'w'
+                        ? '⚠ 🏆 How to win (board-game rounds only) — pick another'
+                        : t
+                          ? '⚠ Deleted object — pick another'
+                          : '— choose —'}</option
               >{/if}
             {#if a.do === 'reveal'}<option value="next">The next hidden thing on stage</option>{/if}
+            <!-- (The board game's How to win: the round being played's, when it runs.) -->
+            {#if showHere.win}<option value="w">🏆 How to win</option>{/if}
             {#if objects.length}
               <optgroup label="Objects on this screen">
                 {#each objects as o (o.id)}<option value="o:{o.id}">{layerLabel(o, game)}</option>{/each}

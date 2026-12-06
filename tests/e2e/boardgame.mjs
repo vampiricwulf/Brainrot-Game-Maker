@@ -1738,6 +1738,28 @@ try {
     );
     await winCtx.close();
   }
+  {
+    // A space's 👁 Show to viewers button aimed at 🏆 How to win (W2): landing there and pressing it shows the real rule.
+    const { p, winCtx } = await playWin('space', false, {
+      mover: { kind: 'dice', dice: 'd6' },
+      spaces: board.spaces.map((s) => (s.id === 'b1' ? { ...s, name: 'Oracle', onLand: [{ id: 'ow', do: 'reveal', win: true }] } : s)),
+    });
+    const onStage = stageBoxIn(p).locator('[data-win]');
+    await p.getByLabel('Steps').fill('1');
+    await p.getByLabel('Steps').press('Enter');
+    const landing = p.locator('.bh [data-landing]');
+    const showWin = landing.getByRole('button', { name: 'Show How to win', exact: true });
+    await showWin.waitFor({ timeout: 5000 });
+    assert((await onStage.count()) === 0 && !(await p.evaluate((r) => document.body.innerText.includes(r), RULE)), 'before it’s pressed the rule is nowhere');
+    await showWin.click();
+    await onStage.waitFor({ timeout: 5000 });
+    const said = toastsIn(p, { hasText: 'Show How to win' });
+    assert(
+      (await onStage.innerText()).includes(RULE) && (await said.count()) >= 1 && !(await said.first().innerText()).includes(RULE),
+      `a space’s “Show How to win” button puts the rule on the board, its words never in what it says (${(await said.first().innerText()).replace(/\s+/g, ' ')})`,
+    );
+    await winCtx.close();
+  }
 
   assert(!errors.length, 'no page errors' + (errors.length ? `: ${errors.join('; ')}` : ''));
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/boardgame.png` });

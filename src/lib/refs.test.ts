@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { newGame, type SlideElement, type World } from './model';
+import { newGame, type Action, type SlideElement, type World } from './model';
 import { actionProblem, objectPointsNowhere } from './refs';
 import { newBoardGameRound, moverDiceUnknown } from './boardgame';
 
@@ -69,6 +69,20 @@ describe('what points nowhere', () => {
     expect(actionProblem(game, { id: 'a', do: 'reveal', next: true })).toBeNull();
     // A slide item: one with a cover anywhere in the game.
     expect(actionProblem(game, { id: 'a', do: 'reveal', item: 'gone' })).toBe('That item no longer exists');
+  });
+
+  it('Show / Hide How to win: on a round with no How to win it says so; elsewhere the round being played says when it runs (MERGES-3-SPEC §W)', () => {
+    const game = newGame();
+    const round = newBoardGameRound('Board');
+    game.rounds = [round];
+    const win: Action = { id: 'a', do: 'reveal', win: true };
+    expect(actionProblem(game, win, { board: round })).toBe('This round has no How to win');
+    expect(actionProblem(game, { ...win, do: 'hide' }, { board: round })).toBe('This round has no How to win');
+    expect(actionProblem(game, win)).toBeNull();
+    round.winNotes = 'Reach Finish';
+    expect(actionProblem(game, win, { board: round })).toBeNull();
+    // (Not a map screen, with a `screen` beside it, nor a missing object.)
+    expect(actionProblem(game, { ...win, screen: { map: 'gone', screen: 'gone' } } as Action, { board: round })).toBeNull();
   });
 
   it('a pile of tokens naming a token gone; a game’s (picking it up adds to it), none named, or one that gives nothing, is fine', () => {

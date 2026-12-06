@@ -44,6 +44,8 @@ export function actionProblem(game: Game, a: Action, where: { world?: World; boa
     case 'reveal':
     case 'hide': {
       if (a.next) return a.do === 'hide' ? 'Only 👁 Show can aim at the next hidden thing' : null;
+      // (How to win: the round's own, on a space's (or zone's) list; anywhere else the round being played's, said when it runs.)
+      if (a.win) return where.board && !where.board.winNotes?.trim() ? 'This round has no How to win' : null;
       if (a.item) return coveredItems(game).some((x) => x.el.id === a.item) ? null : 'That item no longer exists';
       if (a.space) {
         // (Its board as played, a space added during the show too, or any board game's.)

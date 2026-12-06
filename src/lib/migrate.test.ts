@@ -35,6 +35,8 @@ import {
   newShapeEl,
   newTextEl,
   savedCardName,
+  SHOW_TARGETS,
+  showScreen,
   slideText,
   textSlide,
   migrateOverlay,
@@ -2648,5 +2650,38 @@ describe('a 🎲 Roll dice button remembers saved dice by id (MERGES-3-SPEC §L.
       expect(migrateGame(written)).toEqual(migrateGame(JSON.parse(before)));
     }
     expect(JSON.stringify(once)).toBe(before);
+  });
+});
+
+describe('a 👁 Show / 🙈 Hide aimed at How to win as saved (MERGES-3-SPEC §W.3, W2)', () => {
+  /** A game whose wheel slices each hold one of `list` (the load repairs every button list alike). */
+  const load = (list: unknown[]): Action[] => {
+    const game = newGame();
+    game.wheels = [
+      { id: 'w', name: 'Chance', segments: list.map((a, i) => ({ id: `s${i}`, label: `${i}`, color: '#f00', weight: 1, actions: [a] })) },
+    ] as Game['wheels'];
+    return migrateGame(JSON.parse(JSON.stringify(game))).wheels[0].segments.map((s) => s.actions![0]);
+  };
+
+  it('`win: true` survives a load; anything else in it goes', () => {
+    expect(
+      load([
+        { id: 'a', do: 'reveal', win: true },
+        { id: 'b', do: 'hide', win: 'yes' },
+      ]),
+    ).toEqual([
+      { id: 'a', do: 'reveal', win: true },
+      { id: 'b', do: 'hide' },
+    ]);
+  });
+
+  it('with a `screen` beside it, it is not a map-screen button; with a space too, one is kept (SHOW_TARGETS’ order)', () => {
+    const [withScreen, withSpace] = load([
+      { id: 'a', do: 'hide', win: true, screen: { map: 'm', screen: 'x' } },
+      { id: 'b', do: 'reveal', win: true, space: 's1' },
+    ]);
+    expect(showScreen(withScreen)).toBeUndefined();
+    expect(withSpace).toEqual({ id: 'b', do: 'reveal', space: 's1' });
+    expect(SHOW_TARGETS.indexOf('space')).toBeLessThan(SHOW_TARGETS.indexOf('win'));
   });
 });

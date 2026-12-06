@@ -3,6 +3,7 @@
 import {
   formatPoints,
   GAME_OWNER,
+  isBoardGame,
   newId,
   PLAYER_WHEEL,
   showScreen,
@@ -326,6 +327,8 @@ export function describeAction(game: Game, a: Action, on?: ActionOn, teams = fal
     case 'hide': {
       const verb = a.do === 'reveal' ? 'Show' : 'Hide';
       if (a.next) return `${verb} the next hidden thing`;
+      // (The board game's How to win: never its words, which may be a secret.)
+      if (a.win) return `${verb} How to win`;
       // (A map screen: never named in one window's words, which can't tell a visited one from one nobody has found:
       // callers with the show at hand name a visited one, screenTargetWords.)
       const sc = showScreen(a);
@@ -625,6 +628,15 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
         if (!shown) return 'Only 👁 Show can aim at the next hidden thing';
         const left = stageHooks.showNext?.() ?? -1;
         return left < 0 ? 'Nothing hidden on stage' : said;
+      }
+      if (a.win) {
+        // The board-game round being played's How to win (MERGES-3-SPEC §W): tonight only, as the panel's 🏆 line does.
+        const r = game.rounds[session.currentRound];
+        const board = ctx.board ?? (session.phase === 'boardgame' && isBoardGame(r) ? r : undefined);
+        if (!board) return 'How to win shows only in board-game rounds';
+        if (!board.winNotes?.trim()) return 'This round has no How to win';
+        logged(session, text, () => putShown(session, { kind: 'win', round: board }, shown), undefined, quiet);
+        return said;
       }
       if (a.item) {
         const found = coveredItems(game).find((x) => x.el.id === a.item);
