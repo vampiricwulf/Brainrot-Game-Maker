@@ -146,10 +146,14 @@ export function elementMediaIds(els: SlideElement[], background?: Slide['backgro
 }
 
 /**
- * The clipboard's files, less the 🗜 copies for phones of files `game` has: the game being copied from's own copy of
- * such a file (or none, once removed or made again there) is the one kept. An earlier copy's stays for a file it hasn't.
+ * Where a copy's 🗜 copies for phones come from: for the files `taken` from `game` by what is copied now, the game's own
+ * (or none, once removed or made again there); for the rest, the one the clipboard holds (an earlier copy's: the
+ * clipboard's other things may be from another game, which a file of the same id here says nothing about).
  */
-const heldFor = (game: Game): MediaRef[] => clipboard.media.filter((m) => !(m.phoneCopy && game.media.some((x) => x.id === m.phoneCopy!.of)));
+const poolFor = (game: Game, taken: ReadonlySet<string>): MediaRef[] => [
+  ...game.media.filter((m) => m.phoneCopy && taken.has(m.phoneCopy.of)),
+  ...clipboard.media.filter((m) => !(m.phoneCopy && taken.has(m.phoneCopy.of))),
+];
 
 /** Keep the files of what's copied with it (from this game, or an earlier copy's), so it pastes into another game. */
 export function holdMedia(game: Game): void {
@@ -167,8 +171,11 @@ export function holdMedia(game: Game): void {
       clipboard.media,
     ),
   ];
-  // (With their 🗜 copies for phones, which no copied thing names: kept while their file is.)
-  clipboard.media = clone(withPhoneCopies(once(all), [...game.media, ...heldFor(game)]));
+  // (With their 🗜 copies for phones, which no copied thing names: kept while their file is. The items or slide copied
+  // now take this game's own; the slot copied earlier keeps the copy it was held with.)
+  const now = clipboard.slideNewest && s ? elementMediaIds(s.elements, s.background) : elementMediaIds(clipboard.elements);
+  const taken = new Set(now.filter((id) => game.media.some((m) => m.id === id)));
+  clipboard.media = clone(withPhoneCopies(once(all), poolFor(game, taken)));
 }
 
 /**
@@ -185,10 +192,12 @@ export function holdUsedBy(game: Game, x: unknown): void {
     found = pick(JSON.stringify([x, found]));
   }
   USED.forEach((k, i) => ((clipboard as Record<Used, { id: string }[]>)[k] = clone(once([...found[i], ...listOf(clipboard, k)]))));
-  const held = heldFor(game);
+  // (And their 🗜 copies for phones: this game's own for the files `x` and what it uses here show, an earlier copy's for
+  // the rest.)
+  const taken = new Set(mediaShownBy([x, found], game.media).map((m) => m.id));
+  const held = clipboard.media.filter((m) => !(m.phoneCopy && taken.has(m.phoneCopy.of)));
   const media = once([...held, ...mediaShownBy([x, ...USED.map((k) => clipboard[k])], game.media)]);
-  // (And their 🗜 copies for phones: from the game copied from, or an earlier copy's.)
-  clipboard.media = clone(withPhoneCopies(media, [...game.media, ...held]));
+  clipboard.media = clone(withPhoneCopies(media, poolFor(game, taken)));
 }
 
 /** Pasting what was copied in another game: add the files it shows that this game doesn't have. */

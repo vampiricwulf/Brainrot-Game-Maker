@@ -1083,7 +1083,7 @@ Nothing saved changes. In memory:
   `clipboard.svelte.ts`.
 - **The copy side holds phone copies** (X1): `holdUsedBy` and `holdMedia` also keep the 🗜 phone copies of the files
   they keep (from the game being copied from, through `withCopies`; from the clipboard's own list for an earlier
-  copy's), and `holdMedia`'s rebuild doesn't prune a phone copy whose file it keeps. `addCopied` then brings a file's
+  copy's), and `holdMedia`'s rebuild doesn't prune a phone copy whose file it keeps. (Review fix, 2026-12-06: the game's own copy is taken only for the files the thing copied now takes from it; a file the clipboard's other things show keeps the copy it was held with, though the game has a file of that id.) `addCopied` then brings a file's
   phone copy with it, and nothing else changes on the copy side.
 
 ### X.4 Who sees what

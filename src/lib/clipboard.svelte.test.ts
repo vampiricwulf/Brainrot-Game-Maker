@@ -337,13 +337,79 @@ describe('the 🗜 copy for phones of a copied thing’s picture (MERGES-3-SPEC 
     // Copied in a game without that file: the held copy stays.
     holdUsedBy(newGame(), clipboard.actions);
     expect(clipboard.media.map((m) => m.id)).toEqual(['f', 'p2']);
-    // Removed there: copying again holds the file only, and an item copied since (holdMedia) doesn't bring it back.
+    // Removed there: copying again holds the file only.
     a.media = [a.media[0]];
     holdUsedBy(a, clipboard.actions);
     expect(clipboard.media.map((m) => m.id)).toEqual(['f']);
-    clipboard.media.push({ id: 'p1', name: 'clip (phones).mp4', mime: 'video/mp4', size: 5, kind: 'video', phoneCopy: { of: 'f', to: 10 } });
-    copyElements(a, [newTextEl('x')], null);
+    // Made again, held, then removed: an item copied since that shows the file (holdMedia) holds it with none.
+    a.media = [a.media[0], { id: 'p3', name: 'clip (phones).mp4', mime: 'video/mp4', size: 6, kind: 'video', phoneCopy: { of: 'f', to: 20 } }];
+    holdUsedBy(a, clipboard.actions);
+    expect(clipboard.media.map((m) => m.id)).toEqual(['f', 'p3']);
+    a.media = [a.media[0]];
+    copyElements(a, [newImageEl('f')], null);
     expect(clipboard.media.map((m) => m.id)).toEqual(['f']);
+  });
+
+  /** Game A: a card button whose card shows video F, with A's 🗜 copy P1 (0-10 s); and buttons copied there. */
+  function heldFromA() {
+    const a = newGame();
+    const map: SavedCard = { id: newId(), name: 'Treasure map', ...textSlide('X') };
+    map.elements.push(newImageEl('vidF'));
+    a.cards = [map];
+    a.media.push(
+      { id: 'vidF', name: 'clip.mp4', mime: 'video/mp4', size: 10, kind: 'video' },
+      { id: 'p1', name: 'clip (phones).mp4', mime: 'video/mp4', size: 5, kind: 'video', phoneCopy: { of: 'vidF', to: 10 } },
+    );
+    for (const k of ['cards', 'statFields', 'shops', 'wheels', 'dice'] as const) clipboard[k] = [];
+    clipboard.media = [];
+    clipboard.elements = [];
+    clipboard.slide = null;
+    clipboard.slideNewest = false;
+    clipboard.actions = [{ id: newId(), do: 'card', slide: { background: {}, elements: [] }, saved: map.id, to: 'trigger' }];
+    holdUsedBy(a, clipboard.actions);
+    expect(clipboard.media.map((m) => m.id)).toEqual(['vidF', 'p1']);
+    return a;
+  }
+  /** Game B: it has F too (an earlier paste from A), with its own copy `copy` or none. */
+  function alsoHasF(copy?: number) {
+    const b = newGame();
+    b.media.push({ id: 'vidF', name: 'clip.mp4', mime: 'video/mp4', size: 10, kind: 'video' });
+    if (copy) b.media.push({ id: 'p3', name: 'clip (phones).mp4', mime: 'video/mp4', size: 4, kind: 'video', phoneCopy: { of: 'vidF', to: copy } });
+    return b;
+  }
+
+  it('copying something else in a game that has the same file keeps the copy the buttons were held with', () => {
+    for (const copy of [undefined, 5]) {
+      heldFromA();
+      const b = alsoHasF(copy);
+      // A text box, then a plain clue: neither shows F.
+      copyElements(b, [newTextEl('x')], null);
+      expect(clipboard.media.map((m) => m.id)).toEqual(['vidF', 'p1']);
+      holdUsedBy(b, newClue(100));
+      expect(clipboard.media.map((m) => m.id)).toEqual(['vidF', 'p1']);
+      // The buttons pasted into game C bring A's copy.
+      const c = newGame();
+      paste(c, clipboard.actions);
+      expect(c.media.map((m) => m.id)).toEqual(['vidF', 'p1']);
+    }
+  });
+
+  it('a slide copied earlier keeps its copy too, and the thing copied now that shows the file takes this game’s', () => {
+    const a = heldFromA();
+    const slide = textSlide('Look');
+    slide.elements.push(newImageEl('vidF'));
+    clipboard.slide = clone({ background: slide.background, elements: slide.elements });
+    clipboard.slideNewest = true;
+    holdMedia(a);
+    holdUsedBy(a, clipboard.slide);
+    expect(clipboard.media.map((m) => m.id)).toEqual(['vidF', 'p1']);
+    const b = alsoHasF(5);
+    copyElements(b, [newTextEl('x')], null);
+    expect(clipboard.media.map((m) => m.id)).toEqual(['vidF', 'p1']);
+    // An item that shows F, copied in B: B's own copy.
+    copyElements(b, [newImageEl('vidF')], null);
+    expect(clipboard.media.map((m) => m.id)).toEqual(['vidF', 'p3']);
+    clipboard.slide = null;
   });
 });
 
