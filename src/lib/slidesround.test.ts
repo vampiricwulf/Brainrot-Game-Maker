@@ -1,9 +1,9 @@
 // A slides round: slides shown in order (an introduction), nothing to answer.
 import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from './testgame';
-import { gameProblem, isFinal, migrateGame, newSlidesRound, questionSlides, setSlideText, slideText, type Game, type SlidesRound } from './model';
+import { gameProblem, isFinal, migrateGame, newRound, newSlidesRound, questionSlides, setSlideText, slideText, type Game, type SlidesRound } from './model';
 import { addClueSlide, clone, deleteClueSlide, moveClueSlide, reidRound, textStyleTargets } from './ops';
-import { clueSlides, makeClueText } from './cluetext';
+import { clueSlides, followClueText, makeClueText } from './cluetext';
 import { randomizeDailyDoubles } from './session';
 import type { BoardRound, Session, TextEl } from './model';
 import { backToLastRound, clueSlideIndex, goToRound, newSession, rebaseSession, shownQuestionSlide, slidePosition, stepSlide } from './session';
@@ -202,6 +202,21 @@ describe('slides round', () => {
     expect(all).toEqual(expect.arrayContaining(textStyleTargets(game, null, from, 'round-q', null, intro)));
     makeClueText(game, from);
     expect(game.theme.clueLook?.size).toBe(64);
+  });
+
+  it('“Everything in the whole game” in a game whose only slide is the source: nothing else to restyle, and still the game’s clue text', () => {
+    const game = jeopardyGame();
+    const intro = newSlidesRound();
+    game.rounds = [intro];
+    game.tiebreaker = undefined;
+    const from = questionSlides(intro)[0].elements[0] as TextEl;
+    Object.assign(from, { size: 64, italic: true });
+    expect(textStyleTargets(game, null, from, 'game-qa')).toHaveLength(0);
+    makeClueText(game, from);
+    // A round added after comes in the look.
+    const later = newRound('Jeopardy!');
+    followClueText(game, [later.categories[0].clues[0].questionSlide]);
+    expect(later.categories[0].clues[0].questionSlide.elements[0]).toMatchObject({ size: 64, italic: true });
   });
 
   it('follows the theme’s clue text (its slides are among the clue slides)', () => {

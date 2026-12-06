@@ -138,6 +138,35 @@ try {
     );
     await notice.getByRole('button', { name: 'Undo' }).click();
   }
+  // In a game whose only slide is this one there is nothing else to restyle, and it is the game's clue text all the same.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    const solo = await ctx.newPage();
+    solo.on('pageerror', (e) => errors.push(`[one slide] ${e.message}`));
+    solo.on('dialog', (d) => d.accept());
+    await solo.goto(pathToFileURL(file).href);
+    await solo.getByRole('button', { name: 'Open…' }).waitFor();
+    await solo.getByRole('button', { name: '＋ Add round' }).click();
+    await solo.getByRole('menuitem', { name: /Slides \(an introduction, at the start\)/ }).click();
+    await solo.locator('main [data-field="q"]').fill('Welcome');
+    await solo.locator('.canvas .hit').first().click();
+    await solo.getByRole('combobox', { name: 'Which slides get this style' }).selectOption('game-qa');
+    await inspectorIn(solo).getByRole('button', { name: 'Apply', exact: true }).click();
+    const said = await solo.locator('.notice').filter({ hasText: "the game's clue text now" }).innerText();
+    assert(
+      said.startsWith("It is the game's clue text now (🎨 Theme)") && !said.includes('There are no other slides'),
+      `with no other slide, Everything in the whole game still makes it the game's clue text (${said})`,
+    );
+    const lookLine = solo.locator('[data-k="clueLook"]');
+    await solo.getByRole('button', { name: '🎨 Theme' }).click();
+    await lookLine.waitFor();
+    assert(!(await lookLine.innerText()).startsWith('Look: each clue’s own'), `and the Theme page says its look (${await lookLine.innerText()})`);
+    await solo.locator('.editor > header').getByRole('button', { name: 'Undo (Ctrl+Z)' }).click();
+    await solo.getByRole('button', { name: '🎨 Theme' }).click();
+    await lookLine.waitFor();
+    assert((await lookLine.innerText()).startsWith('Look: each clue’s own'), 'one Undo puts the theme’s clue text back');
+    await ctx.close();
+  }
   // A round name left empty: the box and the clue editor show the name it plays under, as its tab does.
   const nameBox = page.locator('main [data-round-name]');
   await nameBox.fill('');

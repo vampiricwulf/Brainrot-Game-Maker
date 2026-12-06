@@ -847,14 +847,15 @@
   // whole game makes the style the game's clue text in 🎨 Theme too, in the same step: one Undo puts both back.
   function applyStyle(el: TextEl, scope: string): void {
     const targets = styletargets?.(el, scope) ?? [];
-    if (!targets.length)
+    const whole = scope === 'game-qa';
+    // (Everything in the whole game with no other slide yet still makes it the game's clue text: new ones come in it.)
+    if (!targets.length && !whole)
       return void tell(styleslides && scope === 'round-q' ? 'This round has no other slides yet.' : 'There are no other slides in that group yet.');
     const slides = `${targets.length} slide${targets.length === 1 ? '' : 's'}`;
-    const whole = scope === 'game-qa';
     const top = undoApi.top;
     // It shows on this slide (the ones it changed may be anywhere).
     undoApi.step(
-      `Restyled the main text on ${slides}`,
+      targets.length ? `Restyled the main text on ${slides}` : "Made this text the game's clue text",
       () => {
         // (Every 🤫 card keeps its title on the phones: a card the new size would re-title keeps its own size.)
         if (whole)
@@ -868,12 +869,8 @@
     );
     // (A preset keeps the game's clue text, so only a saved theme counts as edited by it.)
     const edited = whole && !!themeOrigin(game.theme, loadMyThemes(), game.media)?.edited;
-    tell(
-      whole
-        ? `Style applied to ${slides}. It is the game's clue text now (🎨 Theme)${edited ? ', and the theme counts as edited' : ''}`
-        : `Style applied to ${slides}`,
-      undoApi.top !== top ? undoApi.undo : undefined,
-    );
+    const now = `It is the game's clue text now (🎨 Theme)${edited ? ', and the theme counts as edited' : ''}`;
+    tell(!whole ? `Style applied to ${slides}` : targets.length ? `Style applied to ${slides}. ${now}` : now, undoApi.top !== top ? undoApi.undo : undefined);
   }
 
   /**
