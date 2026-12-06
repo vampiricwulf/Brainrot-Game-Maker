@@ -28,6 +28,7 @@ import {
   toastsIn,
   resultsPath,
   inspectorIn,
+  until,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -1010,8 +1011,8 @@ try {
     await bold.click();
     const said = await pushFromFinal();
     assert(
-      /^Style applied to \d+ slides\. It is the game's clue text now \(🎨 Theme\)/.test(said),
-      `Everything in the whole game says the style is the game's clue text now (${said})`,
+      /^Style applied to \d+ slides\. It is the game's clue text now \(🎨 Theme\)/.test(said) && !said.includes('counts as edited'),
+      `Everything in the whole game says the style is the game's clue text now, from a built-in theme not edited (${said})`,
     );
     // One Undo puts back both: the texts and the theme.
     await notice.getByRole('button', { name: 'Undo' }).click();
@@ -1095,6 +1096,40 @@ try {
     clue = await openTile('Jeopardy!');
     look = await mainLook();
     assert(!look.outline && look.bold, `and the clues have a new text box's look again (${JSON.stringify(look)})`);
+    await clue.getByRole('button', { name: 'Done' }).click();
+    // From a theme of My themes: the push says the theme counts as edited, and ↺ Reset to it puts the look back, on the
+    // clues too.
+    await roundTabsIn(p, { hasText: 'Final' }).click();
+    await p.locator('.canvas .hit').first().click();
+    await outline.check();
+    await pushFromFinal();
+    await toTheme();
+    await p.getByRole('button', { name: '💾 Save as new theme…' }).click();
+    const naming = p.getByRole('dialog', { name: '💾 Save as new theme' });
+    await naming.getByLabel('Theme name').fill('Looky');
+    await naming.getByRole('button', { name: 'Save', exact: true }).click();
+    await naming.waitFor({ state: 'detached' });
+    await roundTabsIn(p, { hasText: 'Final' }).click();
+    await p.locator('.canvas .hit').first().click();
+    await outline.uncheck();
+    const said2 = await pushFromFinal();
+    assert(
+      said2.includes("It is the game's clue text now (🎨 Theme), and the theme counts as edited"),
+      `from a saved theme, the push says the theme counts as edited (${said2})`,
+    );
+    await toTheme();
+    await lookLine.waitFor();
+    assert(
+      !(await lookLine.innerText()).includes('outline') && (await p.locator('.savebar').innerText()).includes('edited'),
+      'the look line has no outline, and the bar says the theme is edited',
+    );
+    await lookLine.click({ button: 'right', position: { x: 5, y: 5 } });
+    await p.getByRole('menu').getByRole('menuitem', { name: '↺ Reset to Looky' }).click();
+    await until(async () => (await lookLine.innerText()).includes('outline'), 'the look line has the outline again');
+    assert(!(await p.locator('.savebar').innerText()).includes('edited'), '↺ Reset to Looky on the look: the theme is Looky again, not edited');
+    clue = await openTile('Jeopardy!');
+    look = await mainLook();
+    assert(look.outline, `and the clues took the look back (${JSON.stringify(look)})`);
     await clue.getByRole('button', { name: 'Done' }).click();
     await ctx3.close();
   }

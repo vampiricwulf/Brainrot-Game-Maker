@@ -1245,7 +1245,7 @@ try {
     const notice = page.locator('.notice').filter({ hasText: 'Style applied' });
     const said = await notice.innerText();
     assert(
-      /^Style applied to \d+ slides\. It is the game's clue text now \(🎨 Theme\)/.test(said),
+      /^Style applied to \d+ slides\. It is the game's clue text now \(🎨 Theme\)/.test(said) && !said.includes('counts as edited'),
       `“Everything in the whole game”: its toast says the style is the game's clue text now (${said})`,
     );
     await notice.getByRole('button', { name: 'Undo' }).click();
