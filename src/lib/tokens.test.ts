@@ -5,7 +5,7 @@ import { runAction, type RunContext } from './actions';
 import { newLive } from './live';
 import { GAME_OWNER, newGame, newId, type Action, type BoardRound, type Game, type Session, type Shop, type StatField } from './model';
 import { applyScore, attachGains, goToRound, newSession, removePlayer, restorePlayer, toggleEvent } from './session';
-import { newBoardGameRound } from './boardgame';
+import { movePlayer, newBoardGameRound, sendTo } from './boardgame';
 import { addStat, buy, logged, newStatField, redoAction, setShown, setStat, settleGains, stepText, undoAction } from './toolset';
 import {
   chipFacts,
@@ -303,6 +303,26 @@ describe('▶ Spend with a board move (↔ Move ±N, ⏭ Skip next turn, 🔁 Ro
     addStat(game, session, 'b', jail, 1, 'host');
     spendToken(game, session, 'b', jail, on());
     expect([bs().skips?.b, bs().again]).toEqual([1, 'b']);
+  });
+
+  it('at a dead end (no way on) nothing moves and the token is kept, whoever moved last', () => {
+    const { game, session, round, bs, jail, on } = board();
+    const end = round.spaces.at(-1)!;
+    end.next = [];
+    addStat(game, session, 'b', jail, 1, 'host');
+    sendTo(bs(), ['b'], { space: end.id });
+    expect(bs().last).toBeUndefined();
+    expect(spendToken(game, session, 'b', jail, on())).toBe(
+      'Get out of jail did nothing, so Bob keeps it (Bob spends 1 Get out of jail: Forward 1 space: Bob · Nowhere to go from here)',
+    );
+    expect([n(game, session, 'b', jail), bs().last]).toEqual([1, undefined]);
+    // Bob's own move onto the end: spent there, the token is kept and his landing stays offered.
+    const before = round.spaces.at(-2)!;
+    sendTo(bs(), ['b'], { space: before.id });
+    movePlayer(round, bs(), 'b', 1);
+    expect(bs().last).toMatchObject({ playerId: 'b', landed: end.id });
+    spendToken(game, session, 'b', jail, on());
+    expect([n(game, session, 'b', jail), bs().last?.landed]).toEqual([1, end.id]);
   });
 
   it('outside a board-game round it says so and the token is kept', () => {

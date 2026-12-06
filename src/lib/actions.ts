@@ -727,7 +727,17 @@ function moveEach(board: BoardGameRound, bs: BoardGameState, who: string[], step
   let fork = bs.fork && !who.includes(bs.fork.playerId) ? bs.fork : undefined;
   const lastOf: Record<string, BoardGameState['last']> = {};
   const said = who.map((id) => {
+    const was = { last: bs.last, after: bs.after, hop: bs.hop };
     const line = movePlayer(board, bs, id, steps, undefined, hide, seen);
+    // A dead end (no way on, or nothing behind Start): nobody moved, so the board is as it was, and a token spent on it
+    // did nothing (it's kept), whoever moved last. (A stop at a fork is a move: it asks which way. A walk round a loop
+    // back to the same space is one too, so this asks whether a hop was made, not where they are.)
+    if (!bs.fork && bs.hop === was.hop) {
+      if (was.last) bs.last = was.last;
+      else delete bs.last;
+      if (was.after) bs.after = was.after;
+      return line;
+    }
     if (bs.last && id === before?.playerId && kept.length) bs.last = { ...bs.last, passed: [...new Set([...kept, ...bs.last.passed])] };
     lastOf[id] = bs.last;
     fork ??= bs.fork;
