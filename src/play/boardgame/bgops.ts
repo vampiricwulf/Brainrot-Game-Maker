@@ -295,7 +295,7 @@ export function runSpace(
   const { round, bs, seen } = boardNow(game, session);
   const list = space[which] ?? [];
   if (!round || !bs || !seen || !list.length) return `${space.name} has no actions`;
-  const at = bs.last?.landed === space.id ? 'land' : `space:${space.id}`;
+  const at = spacePlace(bs, space);
   // A roll, a spin or a question decides what comes next (a fight: win or lose): only that runs, and the host presses
   // the outcome it came to (running them all would win and lose at once).
   const decides = list.find(decidingAction);
@@ -344,6 +344,13 @@ export function runSpace(
   });
   return decides ? `${said.join(' · ')}: then press the outcome` : said.join(' · ');
 }
+
+/**
+ * Where what a space's buttons put up waits: under the landing box when it's where the turn's move landed ('land': Next
+ * turn ▶ asks about a score card left there, and it goes at the next turn), else under the space's card.
+ */
+export const spacePlace = (bs: Pick<BoardGameState, 'last'>, space: Pick<BoardSpace, 'id'>): string =>
+  bs.last?.landed === space.id ? 'land' : `space:${space.id}`;
 
 /**
  * Run a space's landing actions with `run`, whichever way: its landing row's buttons in the host panel, its card's (▶ Run

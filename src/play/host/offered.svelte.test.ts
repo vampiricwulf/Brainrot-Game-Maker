@@ -21,7 +21,7 @@ import {
   skipScore,
 } from './offered.svelte';
 import { newGame, textSlide, type Action } from '../../lib/model';
-import { newSession, score, undo } from '../../lib/session';
+import { newSession, removePlayer, restorePlayer, score, undo } from '../../lib/session';
 import { logged, redoAction, undoAction } from '../../lib/toolset';
 import type { ScoreOffer } from '../../lib/actions';
 
@@ -167,11 +167,14 @@ describe('a 💯 score card waiting under what ran it (MERGES-3-SPEC §S.3, §S.
 
   it('a swap starts with one player; Confirm is exact (below 0), one step, with its quiet words; Undo brings it back', () => {
     const { game, session } = show();
-    offerScore({ button: 's', action: { kind: 'swapScores' }, reason: 'Swap: Swap scores', targets: ['a', 'b'] }, 0, 'land');
+    // (Exact even with negative scores off: a plain Score would stop at 0.)
+    game.settings.allowNegativeScores = false;
+    offerScore({ button: 's', action: { kind: 'swapScores' }, reason: 'Swap: Swap scores', targets: ['a', 'b'] }, session, 'land');
     expect(scoreWaits.list[0].targets).toEqual(['a']);
     skipScore(scoreWaits.list[0].key);
-    expect(scoreWaits.list).toEqual([]);
-    offerScore(steal('thief', { quiet: '? (secret): Steal $200' }), 0, 'land');
+    // Skipped: it goes, and nothing changes (no step).
+    expect([scoreWaits.list, session.scoreLog, session.actionLog ?? []]).toEqual([[], [], []]);
+    offerScore(steal('thief', { quiet: '? (secret): Steal $200' }), session, 'land');
     const w = scoreWaits.list[0];
     // Nobody to steal from yet: not ready, nothing changes.
     expect(scoreNow(session, w).ready).toBe(false);
@@ -197,7 +200,7 @@ describe('a 💯 score card waiting under what ran it (MERGES-3-SPEC §S.3, §S.
     logged(session, 'Ann spends Lockpick', () => void (session.used.x = true));
     const step = session.actionLog?.at(-1)?.id;
     expect(step).toBeTruthy();
-    offerScore(steal('spend', { step }), 0);
+    offerScore(steal('spend', { step }), session);
     expect(scoresAt(session)).toHaveLength(1);
     undoAction(session);
     expect(scoresAt(session)).toEqual([]);
@@ -208,12 +211,89 @@ describe('a 💯 score card waiting under what ran it (MERGES-3-SPEC §S.3, §S.
   it('a landing’s card goes at another turn (the next turn’s check never asks about it); other places keep theirs', () => {
     const { session } = show();
     followKeptRow('t1', false);
-    offerScore(steal(), 0, 'land');
-    offerScore(steal('obj'), 0, 'object:o1');
+    offerScore(steal(), session, 'land');
+    offerScore(steal('obj'), session, 'object:o1');
     followKeptRow('t1', true);
     expect(scoreWaits.list).toHaveLength(2);
     followKeptRow('t2', false);
     expect(scoreWaits.list.map((o) => o.at)).toEqual(['object:o1']);
     expect(scoresAt(session, 'land')).toEqual([]);
+  });
+
+  it('a ▶ Spend’s card is its own: a second Spend of the same token (anyone’s) adds a card; the same step, or none, replaces', () => {
+    const { session } = show();
+    const spend = (who: string) => {
+      logged(session, `${who} spends Lockpick`, () => void (session.used[who] = true));
+      return session.actionLog!.at(-1)!.id;
+    };
+    const ann = spend('a');
+    offersIn(session).offerScore(steal('pick', { step: ann, targets: ['a'] }));
+    const bob = spend('b');
+    offersIn(session).offerScore(steal('pick', { step: bob, targets: ['b'] }));
+    expect(scoresAt(session).map((o) => o.targets)).toEqual([['a'], ['b']]);
+    // Undo of Bob's Spend takes only his card off.
+    undoAction(session);
+    expect(scoresAt(session).map((o) => o.targets)).toEqual([['a']]);
+    redoAction(session);
+    // The same step again replaces its card; so does a press with no step (free kept gear) of another with none.
+    offersIn(session).offerScore(steal('pick', { step: bob, targets: ['b'] }));
+    expect(scoreWaits.list).toHaveLength(2);
+    offersIn(session).offerScore(steal('free'));
+    offersIn(session).offerScore(steal('free'));
+    expect(scoreWaits.list.map((o) => o.button)).toEqual(['pick', 'pick', 'free']);
+  });
+
+  it('the limit of four is on the cards up: one confirmed or undone goes first, never one still waiting', () => {
+    const { game, session } = show();
+    const put = offersIn(session, 'object:o1').offerScore;
+    put(steal('w1'));
+    const first = scoreWaits.list[0].key;
+    for (const b of ['b2', 'b3', 'b4']) {
+      put({ button: b, action: { kind: 'addPoints', amount: 100 }, reason: b, targets: ['a'] });
+      expect(confirmScore(game, session, scoreWaits.list.at(-1)!.key)).toBeTruthy();
+    }
+    put(steal('b5'));
+    expect(scoresAt(session, 'object:o1').map((o) => o.key)).toContain(first);
+    expect(scoresAt(session, 'object:o1')).toHaveLength(2);
+    expect(scoreWaits.list).toHaveLength(4);
+    // Four up and a fifth: the oldest goes.
+    scoreWaits.list = [];
+    for (const b of ['x1', 'x2', 'x3', 'x4', 'x5']) put(steal(b));
+    expect(scoreWaits.list.map((o) => o.button)).toEqual(['x2', 'x3', 'x4', 'x5']);
+  });
+
+  it('a landing’s card pressed alone belongs to the move that landed: its Undo takes it off, Redo brings it back', () => {
+    const { session } = show();
+    logged(session, 'Ann moves 1', () => void (session.used.moved = true));
+    offersIn(session, 'land').offerScore(steal());
+    // (Another place, or the top of the panel, takes no step from the log.)
+    offersIn(session, 'space:s1').offerScore(steal());
+    offersIn(session).offerScore(steal('free'));
+    expect(scoreWaits.list.map((o) => !!o.step)).toEqual([true, false, false]);
+    expect(scoresAt(session, 'land')).toHaveLength(1);
+    undoAction(session);
+    expect(scoresAt(session, 'land')).toEqual([]);
+    redoAction(session);
+    expect(scoresAt(session, 'land')).toHaveLength(1);
+    // A card with a step of its own (a ▶ Run all that did something) keeps it.
+    offersIn(session, 'land').offerScore(steal('run', { step: 'own' }));
+    expect(scoreWaits.list.at(-1)!.step).toBe('own');
+  });
+
+  it('a player removed while it waits counts for nothing: not ready with nobody left, a steal’s share to the rest', () => {
+    const { game, session } = show();
+    offersIn(session).offerScore(steal('free', { targets: ['a'] }));
+    const w = scoreWaits.list[0];
+    pickScore(w.key, 'b', true);
+    removePlayer(session, 'a', game);
+    // Only Ann was it for: no Confirm, nothing given.
+    expect(scoreNow(session, w).ready).toBe(false);
+    expect(confirmScore(game, session, w.key)).toBeNull();
+    // Picked for Cy too: Cy gets all $200, and Bob loses only that.
+    pickScore(w.key, 'c');
+    expect(scoreNow(session, w)).toEqual({ deltas: { c: 200, b: -200 }, ready: true });
+    // Brought back, Ann is still picked.
+    restorePlayer(session, 'a');
+    expect(scoreNow(session, w).deltas).toEqual({ a: 100, c: 100, b: -200 });
   });
 });

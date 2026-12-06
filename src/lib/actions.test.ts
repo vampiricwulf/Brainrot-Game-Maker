@@ -718,6 +718,15 @@ describe('💯 a Score button’s card off a wheel (MERGES-3-SPEC §S.5)', () =>
     expect(offers[0]).toMatchObject({ reason: 'Vault: Steal $200', quiet: '? (secret): Steal $200' });
   });
 
+  it('puts up a copy of the effect: the button edited in play never changes a card already up', () => {
+    const { ctx, offers } = table();
+    const button = structuredClone(steal) as Extract<Action, { do: 'score' }>;
+    runAction(ctx, button);
+    expect(offers[0].action).not.toBe(button.effect);
+    (button.effect as { amount: number }).amount = 500;
+    expect(offers[0].action).toEqual({ kind: 'steal', amount: 200 });
+  });
+
   it('refuses where there is no place for its card', () => {
     const { ctx, session } = table();
     expect(runAction({ ...ctx, offerScore: undefined }, steal)).toBe('Open its card to confirm this one');

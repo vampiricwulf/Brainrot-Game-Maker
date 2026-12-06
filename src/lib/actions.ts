@@ -99,7 +99,7 @@ export interface CardOffer {
  * confirms or skips it (the host panel's score cards, offered.svelte.ts). Kept on the host's computer only.
  */
 export interface ScoreOffer {
-  /** The button's id: pressing it again replaces its card where it waits. */
+  /** The button's id: pressing it again replaces its card where it waits (a ▶ Spend's never: each is its own step). */
   button: Id;
   /** What it does to the score. */
   action: ScoreAction;
@@ -110,8 +110,8 @@ export interface ScoreOffer {
   /** Who it starts with (whoever set it off): the host changes it on the card. */
   targets: string[];
   /**
-   * The step the press was part of (a ▶ Spend, a landing's ▶ Run all): the card shows only while that step is in the log
-   * (holdScores).
+   * The step the press was part of (a ▶ Spend, a landing's ▶ Run all; a landing's button pressed alone: the move that
+   * landed, offersIn): the card shows only while that step is in the log (holdScores).
    */
   step?: string;
 }
@@ -557,7 +557,8 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
         if (!ctx.offerScore) return 'Open its card to confirm this one';
         ctx.offerScore({
           button: a.id,
-          action: scoreEffect(a),
+          // (A copy: the button edited in play, ⚙ Buttons…, never changes a card already up.)
+          action: { ...scoreEffect(a) },
           reason: text,
           ...(quiet && quiet !== text ? { quiet } : {}),
           targets: cardTargets(ctx, 'trigger'),

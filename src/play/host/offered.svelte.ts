@@ -90,29 +90,47 @@ export interface WaitingScore extends ScoreOffer {
   done?: string;
 }
 
-/** The score cards waiting (at most MAX_OFFERS: the oldest goes). */
+/** The score cards waiting (at most MAX_OFFERS: see offerScore). */
 export const scoreWaits = $state<{ list: WaitingScore[] }>({ list: [] });
 
 /**
  * A score card put up under `at` (RunContext.offerScore). Pressing a button whose card already waits there replaces that
- * card, never stacks a second.
+ * card, never stacks a second; but a ▶ Spend's card (at the top, with its step) is its own: each Spend cost a token, so a
+ * second Spend of the same token, by anyone, adds a card. At most MAX_OFFERS are kept: one that isn't up (confirmed, or
+ * its step undone: kept for an Undo or a Redo) goes first, else the oldest.
  */
-export function offerScore(offer: ScoreOffer, round: number, at?: string): void {
+export function offerScore(offer: ScoreOffer, session: Pick<Session, 'currentRound' | 'actionLog' | 'scoreLog'>, at?: string): void {
+  const round = session.currentRound;
   // (Who it's for starts as whoever set it off; a swap is with one of them.)
   const targets = offer.action.kind === 'swapScores' ? offer.targets.slice(0, 1) : [...offer.targets];
-  const rest = scoreWaits.list.filter((o) => !(o.button === offer.button && o.at === at && o.round === round));
-  scoreWaits.list = [...rest, { ...offer, targets, key: next++, round, ...(at ? { at } : {}) }].slice(-MAX_OFFERS);
+  const list = scoreWaits.list.filter((o) => !(o.button === offer.button && o.at === at && o.round === round && (!!at || o.step === offer.step)));
+  // (The limit is on the cards that wait: one not up goes before one the host can see.)
+  while (list.length >= MAX_OFFERS) {
+    const i = list.findIndex((o) => !scoreUp(o, session));
+    list.splice(i < 0 ? 0 : i, 1);
+  }
+  scoreWaits.list = [...list, { ...offer, targets, key: next++, round, ...(at ? { at } : {}) }];
 }
 
-/** A run's 🤫 offers and score cards, under `at` in the round being played (RunContext.offerCard and offerScore). */
-export const offersIn = (session: Pick<Session, 'currentRound'>, at?: string): { offerCard: (o: CardOffer) => void; offerScore: (o: ScoreOffer) => void } => ({
+/**
+ * A run's 🤫 offers and score cards, under `at` in the round being played (RunContext.offerCard and offerScore). A
+ * landing's card with no step of its own (a button pressed alone, a ▶ Run all that did nothing else) belongs to the
+ * newest step, the move that landed: an Undo of it takes the card off, a Redo brings it back.
+ */
+export const offersIn = (
+  session: Pick<Session, 'currentRound' | 'actionLog' | 'scoreLog'>,
+  at?: string,
+): { offerCard: (o: CardOffer) => void; offerScore: (o: ScoreOffer) => void } => ({
   offerCard: offerIn(session, at),
-  offerScore: (o: ScoreOffer) => offerScore(o, session.currentRound, at),
+  offerScore: (o: ScoreOffer) => {
+    const top = at === 'land' && !o.step ? session.actionLog?.at(-1)?.id : undefined;
+    offerScore(top ? { ...o, step: top } : o, session, at);
+  },
 });
 
 /**
- * Whether a waiting card is up: its step (a ▶ Spend, a landing's ▶ Run all) is in the log (an Undo of it takes the card
- * off, a Redo brings it back), and it isn't confirmed (or its score step was undone).
+ * Whether a waiting card is up: its step (a ▶ Spend, a landing's ▶ Run all, the move that landed) is in the log (an Undo
+ * of it takes the card off, a Redo brings it back), and it isn't confirmed (or its score step was undone).
  */
 export const scoreUp = (o: WaitingScore, session: Pick<Session, 'actionLog' | 'scoreLog'>): boolean =>
   (!o.step || !!session.actionLog?.some((e) => e.id === o.step)) && (!o.done || !session.scoreLog.some((e) => e.batchId === o.done && !e.undone));

@@ -16,7 +16,7 @@
   import { spaceSaid, spaceShown, unrevealed } from '../../lib/boardgame';
   import { spaceSeen } from '../../lib/hidden';
   import { nameList } from '../../lib/session';
-  import { actsShown, decidingAction, playerName, runLanding, runSpace, runZoneAction, sendNow, setSpaceShown, spaceActText } from './bgops';
+  import { actsShown, decidingAction, playerName, runLanding, runSpace, runZoneAction, sendNow, setSpaceShown, spaceActText, spacePlace } from './bgops';
   import { offersIn } from '../host/offered.svelte';
 
   let {
@@ -77,7 +77,20 @@
     if ('who' in a && a.who === 'selected' && !selected.length) return void toast('Pick who it’s for first (1–9)');
     const go = () =>
       runAction(
-        { game, session, live: app.live, board: round, bs, hide: !dual, selected, chosen: who, teams, ...offersIn(session, `space:${space.id}`) },
+        // (A score card waits where ▶ Run all puts it: under the landing box when the turn landed here, so Next turn ▶ asks.)
+        {
+          game,
+          session,
+          live: app.live,
+          board: round,
+          bs,
+          hide: !dual,
+          selected,
+          chosen: who,
+          teams,
+          ...offersIn(session, `space:${space.id}`),
+          offerScore: offersIn(session, spacePlace(bs, space)).offerScore,
+        },
         a,
         ...spaceActText(game, seen, space, a, on, teams, session),
       );

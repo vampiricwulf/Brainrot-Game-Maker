@@ -36,6 +36,7 @@ import {
   sideTool,
   sideWaits,
   spaceActText,
+  spacePlace,
   stepWaysHint,
   turnNow,
   winLine,
@@ -842,6 +843,26 @@ describe('board game: the host’s moves on the stage', () => {
     thief.onLand = [{ id: 'd', do: 'dice', dice: 'd6' }, thief.onLand[1]];
     expect(runSpace(game, session, newLive(), thief, ['a'])).toBe('Thief: Roll d6: then press the outcome');
     expect(scoreWaits.list).toEqual([]);
+  });
+
+  it('a landing’s card run alone belongs to the move that landed: its Undo takes the card off; the landed space’s own card puts it there too', () => {
+    const { game, session, round, bs } = playing();
+    const thief = Object.assign(round.spaces[2], {
+      name: 'Thief',
+      onLand: [{ id: 'steal', do: 'score', amount: 0, card: true, effect: { kind: 'steal', amount: 200 } }] as Action[],
+    });
+    scoreWaits.list = [];
+    moveNow(game, session, 2);
+    const move = session.actionLog!.at(-1)!.id;
+    // (Where its buttons put a card: the landing box for the space the turn landed on, else the space's own card.)
+    expect([spacePlace(bs(), thief), spacePlace(bs(), round.spaces[3])]).toEqual(['land', `space:${round.spaces[3].id}`]);
+    // ▶ Run all (or the check's ▶ Run) with only the card: no step of its own, so the move's.
+    runSpace(game, session, newLive(), thief, ['a']);
+    expect(scoresAt(session, 'land').map((o) => o.step)).toEqual([move]);
+    undoAction(session, game);
+    expect(scoresAt(session, 'land')).toEqual([]);
+    redoAction(session, game);
+    expect(scoresAt(session, 'land')).toHaveLength(1);
   });
 
   it('a landing action that moves them on leaves the new landing still to run (and its Undo the old one)', () => {
