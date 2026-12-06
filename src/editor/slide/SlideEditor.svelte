@@ -59,6 +59,7 @@
   import { isLinkProblem, isMediaHost, parseMediaLink, youtubeStart } from '../../lib/links';
   import { registerGameFonts, uploadedFamily } from '../../lib/fonts';
   import { clone, restyle } from '../../lib/ops';
+  import { followClueLook } from '../../lib/cluetext';
   import { align as alignTo, centreOn, clampOnto, elementsAt, keepOnStage, restack, type Pt, type Restack } from '../../lib/layers';
   import {
     newAudioEl,
@@ -422,11 +423,9 @@
     if (!slide.elements.some((e) => e.kind === 'text') && !at) {
       // No main text any more (it was deleted): bring it back full-slide and shrink-to-fit.
       t = newTextEl('');
-      // A clue's main text comes back in the theme's clue text (the hosts with styletargets are the clue-type slides).
-      if (styletargets) {
-        t.font = game.theme.clueFont ?? t.font;
-        t.color = game.theme.clueColor ?? t.color;
-      }
+      // A clue's main text comes back in the theme's clue text, its whole look (the hosts with styletargets are the
+      // clue-type slides), and follows it from then on.
+      if (styletargets) followClueLook(game.theme, t);
     } else {
       t = newTextEl('New text', { ...NEW_TEXT_AT });
       t.size = 90;

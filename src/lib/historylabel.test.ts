@@ -393,6 +393,9 @@ describe('step labels', () => {
     pixel.theme.valueFont = "'jb-6decd06d', sans-serif";
     expect(describeStep(diff(withFont, pixel), withFont, pixel).label).toBe('Theme: value font Pixel Party (uploaded)');
     expect(step((g) => (g.theme.scoreBar = 'top')).label).toBe('Theme: score bar top');
+    // The clue text's look, set or taken off on its own (an object: named, its value isn't spelled out).
+    expect(step((g) => (g.theme.clueLook = { size: 72 })).label).toBe('Theme: clue text look');
+    expect(step((g) => ((g.theme.clueLook = { size: 72 }), (g.theme.clueFont = 'Georgia, serif'))).label).toBe('Theme: clue text look, clue text font');
     const file = step((g) => g.media.push({ id: 'm2', name: 'clip.mp4', mime: 'video/mp4', size: 1, kind: 'video' }));
     expect(file).toMatchObject({ label: 'Added file “clip.mp4”', icon: '🎞️', place: { tab: 'media', media: 'm2' } });
     expect(step((g) => g.media.pop()).label).toBe('Removed file “a.png”');

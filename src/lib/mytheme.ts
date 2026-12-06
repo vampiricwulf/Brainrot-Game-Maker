@@ -125,6 +125,7 @@ export function withMyTheme(current: Theme, mine: SavedTheme, media?: readonly M
     ...mine,
     clueFont: mine.clueFont,
     clueColor: mine.clueColor,
+    clueLook: mine.clueLook,
     stageText: mine.stageText,
     stageBg: mine.stageBg,
     boardImage: current.boardImage,

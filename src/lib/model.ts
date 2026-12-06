@@ -4,7 +4,7 @@
 import { isWebUrl } from './links';
 import { nextFreeColor } from './colors';
 import { dedupeMediaNames } from './medianame';
-import { isThemeColor, isThemeFont, PRESETS, presetTheme, type Theme } from './theme';
+import { isThemeColor, isThemeFont, PRESETS, presetTheme, sanitizeClueLook, type Theme } from './theme';
 import { OPTIONAL_THEME_COLORS, THEME_COLORS } from './themefile';
 import { CHOICE_MAX, CHOICES_MAX, type AutoSent } from './buzzproto';
 import type { BuzzState } from './buzz';
@@ -3651,6 +3651,12 @@ function repairTheme(t: Theme): void {
   if (t.headerLine !== undefined && t.headerLine !== 'none' && !isThemeColor(t.headerLine)) delete t.headerLine;
   for (const k of ['boardFont', 'valueFont'] as const) if (!isThemeFont(t[k])) t[k] = preset[k];
   if (t.clueFont !== undefined && !isThemeFont(t.clueFont)) delete t.clueFont;
+  // (The clue text's look goes into styles too: rebuilt from what it has that is one, or gone.)
+  if (t.clueLook !== undefined) {
+    const look = sanitizeClueLook(t.clueLook);
+    if (look) t.clueLook = look;
+    else delete t.clueLook;
+  }
 }
 
 /**

@@ -1,0 +1,146 @@
+import { describe, expect, it } from 'vitest';
+import { jeopardyGame } from './testgame';
+import { newRound, newTextEl, type BoardRound, type Game, type TextEl } from './model';
+import { clueSlides, FACTORY_FONT, followClueLook, followClueText, lookOf, lookWords, setClueLook, setClueText, setTheme } from './cluetext';
+import { CLUE_LOOK_KEYS, type ClueLook } from './theme';
+import { STYLE_KEYS } from './ops';
+
+const board = (g: Game) => g.rounds[0] as BoardRound;
+/** A clue's main text (category i, its first clue's question). */
+const main = (g: Game, i = 0) => board(g).categories[i].clues[0].questionSlide.elements[0] as TextEl;
+const answer = (g: Game, i = 0) => board(g).categories[i].clues[0].answerSlide.elements[0] as TextEl;
+
+/** A look with something other than a new text box's value in every field. */
+const WHOLE: Required<ClueLook> = {
+  size: 72,
+  weight: 400,
+  italic: true,
+  underline: true,
+  uppercase: false,
+  align: 'left',
+  vAlign: 'top',
+  lineHeight: 1.5,
+  letterSpacing: 4,
+  stroke: { color: '#000000', width: 8 },
+  shadow: null,
+  glow: { color: '#39ff14', blur: 20 },
+  background: { color: '#112233', padding: 10, radius: 4 },
+  autoFit: false,
+};
+
+describe('the clue text, a whole look', () => {
+  it('names every style field but the font and color (one list with Use this style elsewhere’s)', () => {
+    expect([...CLUE_LOOK_KEYS].sort()).toEqual(STYLE_KEYS.filter((k) => k !== 'font' && k !== 'color').sort());
+    expect(STYLE_KEYS).toHaveLength(16);
+  });
+
+  it('every one of the sixteen fields is followed by itself: a text with its own value keeps it, the others take the look', () => {
+    for (const k of CLUE_LOOK_KEYS) {
+      const g = jeopardyGame();
+      // Category 1's clue has a look of its own in this field only (a value neither the theme's nor a new box's).
+      const own = { ...newTextEl(), size: 50, weight: 300, italic: true, underline: true, uppercase: false, align: 'right', vAlign: 'bottom', lineHeight: 2 };
+      Object.assign(own, { letterSpacing: -3, stroke: { color: '#abcdef', width: 3 }, shadow: { color: '#ff0000', x: 1, y: 1, blur: 9 } });
+      Object.assign(own, { glow: { color: '#00ffff', blur: 5 }, background: { color: '#ffffff', padding: 1, radius: 1 }, autoFit: false });
+      (main(g, 1) as unknown as Record<string, unknown>)[k] = JSON.parse(JSON.stringify((own as unknown as Record<string, unknown>)[k]));
+      setClueLook(g, { [k]: WHOLE[k] });
+      const want = WHOLE[k] ?? undefined;
+      expect(main(g)[k], k).toEqual(want);
+      expect(answer(g)[k], k).toEqual(want);
+      expect(main(g, 1)[k], k).toEqual((own as unknown as Record<string, unknown>)[k]);
+      // The other fields of that text still follow: a colour change reaches it.
+      setClueText(g, 'color', '#ffcc00');
+      expect(main(g, 1).color, k).toBe('#ffcc00');
+    }
+  });
+
+  it('font and color are followed per field too: a clue with its own size still takes a new font', () => {
+    const g = jeopardyGame();
+    main(g, 1).size = 50;
+    setClueLook(g, { size: 72 });
+    setClueText(g, 'font', "'Oswald', sans-serif");
+    expect([main(g, 1).size, main(g, 1).font]).toEqual([50, "'Oswald', sans-serif"]);
+    expect([main(g).size, main(g).font]).toEqual([72, "'Oswald', sans-serif"]);
+  });
+
+  it('the texts that followed one look takes the next, and back to each clue’s own', () => {
+    const g = jeopardyGame();
+    const n = setClueLook(g, { size: 72, stroke: { color: '#000000', width: 8 } });
+    expect(n).toBeGreaterThan(30);
+    setClueLook(g, { size: 90 });
+    expect([main(g).size, main(g).stroke]).toEqual([90, undefined]);
+    setClueLook(g, undefined);
+    expect(main(g).size).toBe(newTextEl().size);
+    expect(g.theme.clueLook).toBeUndefined();
+    // An empty look is none.
+    setClueLook(g, {});
+    expect(g.theme.clueLook).toBeUndefined();
+  });
+
+  it('null in the look takes an effect off (a new box’s shadow too); a field left out is each clue’s own', () => {
+    const g = jeopardyGame();
+    main(g, 1).stroke = { color: '#123456', width: 3 };
+    expect(main(g).shadow).toBeDefined();
+    setClueLook(g, { shadow: null, stroke: null });
+    expect(main(g).shadow).toBeUndefined();
+    // (The outline was the text's own, not a new box's: it keeps it.)
+    expect(main(g, 1).stroke).toEqual({ color: '#123456', width: 3 });
+    expect(main(g).size).toBe(newTextEl().size);
+  });
+
+  it('each text gets its own copy of an effect', () => {
+    const g = jeopardyGame();
+    setClueLook(g, { stroke: { color: '#000000', width: 8 } });
+    main(g).stroke!.width = 2;
+    expect(answer(g).stroke!.width).toBe(8);
+    expect(g.theme.clueLook!.stroke!.width).toBe(8);
+  });
+
+  it('a new slide comes in the whole look, and a main text brought back too', () => {
+    const g = jeopardyGame();
+    setClueText(g, 'font', "'Oswald', sans-serif");
+    setClueLook(g, WHOLE);
+    const fresh = newRound('More');
+    followClueText(g, [fresh.categories[0].clues[0].questionSlide]);
+    const t = fresh.categories[0].clues[0].questionSlide.elements[0] as TextEl;
+    expect(t.font).toBe("'Oswald', sans-serif");
+    for (const k of CLUE_LOOK_KEYS) expect(t[k], k).toEqual(WHOLE[k] ?? undefined);
+    const back = newTextEl('');
+    followClueLook(g.theme, back);
+    expect(lookOf(back)).toEqual(WHOLE);
+    // No theme (a stage before a game is in): nothing changes.
+    const none = newTextEl('');
+    followClueLook(undefined, none);
+    expect(none).toEqual({ ...newTextEl(''), id: none.id });
+  });
+
+  it('a look no text matches (it came back through an older app): a Theme change rewrites nothing, a new slide still comes in it', () => {
+    const g = jeopardyGame();
+    setClueLook(g, { size: 72 });
+    // The older app changed every text's size there, and kept the look.
+    for (const sl of clueSlides(g)) (sl.elements[0] as TextEl).size = 64;
+    expect(setClueLook(g, { size: 80 })).toBe(0);
+    expect(main(g).size).toBe(64);
+    const fresh = newRound('More');
+    followClueText(g, [fresh.categories[0].clues[0].questionSlide]);
+    expect((fresh.categories[0].clues[0].questionSlide.elements[0] as TextEl).size).toBe(80);
+  });
+
+  it('a whole theme put on replaces the look, even with none', () => {
+    const g = jeopardyGame();
+    setTheme(g, { ...g.theme, clueLook: { size: 72, weight: 400 } });
+    expect([main(g).size, main(g).weight, g.theme.clueLook]).toEqual([72, 400, { size: 72, weight: 400 }]);
+    setTheme(g, { ...g.theme, clueLook: undefined });
+    expect([main(g).size, main(g).weight, g.theme.clueLook]).toEqual([newTextEl().size, newTextEl().weight, undefined]);
+    expect(main(g).font).toBe(FACTORY_FONT);
+  });
+
+  it('the Theme page’s line', () => {
+    expect(lookWords(undefined)).toBe('Look: each clue’s own');
+    expect(lookWords({})).toBe('Look: each clue’s own');
+    expect(lookWords({ size: 72, weight: 700, stroke: { color: '#000', width: 4 }, shadow: { color: '#000', x: 1, y: 1, blur: 0 }, align: 'center' })).toBe(
+      'Look: 72, bold, outline, shadow, centred',
+    );
+    expect(lookWords({ shadow: null })).toBe('Look: plain');
+    expect(lookWords(WHOLE)).toBe('Look: 72, not bold, italic, underlined, outline, glow, box, left, at the top, line height 1.5, spacing 4');
+  });
+});

@@ -41,6 +41,7 @@ const fancy: Theme = {
   bgAngle: 90,
   clueFont: "'Bangers', cursive",
   clueColor: '#ffee00',
+  clueLook: { size: 72, weight: 700, align: 'left', stroke: { color: '#000000', width: 8 }, shadow: null, autoFit: false },
   stageBg: 'green',
   scoreBar: 'top',
 };
@@ -222,6 +223,42 @@ describe('checking a theme from outside', () => {
     for (const k of Object.keys(t)) expect(KNOWN_KEYS.has(k)).toBe(true);
     expect(sanitizeTheme({})).toBeNull();
     expect(sanitizeTheme('x')).toBeNull();
+  });
+
+  it('lets in only a clue text look’s known fields, each one checked', () => {
+    const look = (clueLook: unknown) => sanitizeTheme({ tile: '#abcdef', clueLook })!.clueLook;
+    expect(
+      look({
+        size: 9999,
+        weight: 'bold',
+        italic: true,
+        underline: 'yes',
+        align: 'middle',
+        vAlign: 'bottom',
+        lineHeight: Infinity,
+        letterSpacing: -100,
+        stroke: { color: 'red; background: url(http://x)', width: 4 },
+        shadow: null,
+        glow: { color: '#00ff00', blur: 20, extra: 'url(x)' },
+        background: 'box',
+        autoFit: false,
+        font: "'Anton'",
+        color: '#ff0000',
+        position: 1,
+      }),
+    ).toEqual({ size: 600, italic: true, vAlign: 'bottom', letterSpacing: -20, shadow: null, glow: { color: '#00ff00', blur: 20 }, autoFit: false });
+    // A number where an object belongs, a string where the look belongs, an effect missing a number: none of it.
+    expect(look({ shadow: 5, stroke: { color: '#000000' } })).toBeUndefined();
+    expect(look('72, bold')).toBeUndefined();
+    expect(look([1, 2])).toBeUndefined();
+    expect(look({ unknown: 1 })).toBeUndefined();
+  });
+
+  it('a clue text look round-trips through a file and a code', async () => {
+    const t = { ...presetTheme('classic'), clueLook: { size: 72, shadow: null, background: { color: '#112233', padding: 10, radius: 4 } } };
+    const file = parseThemeFile((await themeFileText('Look', t, [])).text);
+    expect(file.theme.clueLook).toEqual(t.clueLook);
+    expect((await parseThemeCode(await themeCode('Look', t))).theme.clueLook).toEqual(t.clueLook);
   });
 
   it('a preset theme comes through unchanged', () => {

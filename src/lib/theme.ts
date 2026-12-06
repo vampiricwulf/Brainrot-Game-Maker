@@ -1,7 +1,7 @@
 // Board/stage themes (spec §5.7): presets plus per-game overrides, applied as CSS variables.
 import { contrast, mixHex, obsKeyed, obsKeyedFade, textOn, toHex } from './colors';
 import { cssUrl } from './links';
-import type { Game, Id, Slide } from './model';
+import type { Game, Id, Slide, TextEl } from './model';
 
 export type ThemePreset = 'classic' | 'dark' | 'neon' | 'pastel';
 
@@ -40,6 +40,8 @@ export interface Theme {
   /** The main text of question and answer slides, game-wide (see cluetext.ts). Unset: a new text box's look. */
   clueFont?: string;
   clueColor?: string;
+  /** The rest of the clue text's look (size, weight, outline…: see ClueLook). Unset, or a field left out: each clue's own. */
+  clueLook?: ClueLook;
   /** For OBS's chroma key: a flat green or magenta around the stage, behind the board and in the scores-only view. */
   stageBg?: 'green' | 'magenta';
 
@@ -123,6 +125,81 @@ export const LOOK_RANGES = {
   tileGap: { min: 0, max: 40, def: 10 },
 } as const;
 export type Ranged = keyof typeof LOOK_RANGES;
+
+/**
+ * The text styles of the clue text's look besides its font and color (🎨 Theme → Clue text; "Use this style elsewhere"
+ * copies these and the two). In a text item's shape; `null` for an outline, a shadow, a glow or a box: none.
+ */
+export const CLUE_LOOK_KEYS = [
+  'size',
+  'weight',
+  'italic',
+  'underline',
+  'uppercase',
+  'align',
+  'vAlign',
+  'lineHeight',
+  'letterSpacing',
+  'stroke',
+  'shadow',
+  'glow',
+  'background',
+  'autoFit',
+] as const satisfies readonly (keyof TextEl)[];
+export type ClueLookKey = (typeof CLUE_LOOK_KEYS)[number];
+/** The effects a text may be without. */
+type Effect = 'stroke' | 'shadow' | 'glow' | 'background';
+/** The clue text's look: any of its fields (one left out: each clue's own). */
+export type ClueLook = { [K in ClueLookKey]?: K extends Effect ? NonNullable<TextEl[K]> | null : TextEl[K] };
+
+/** The numbers a look may hold, within the slide editor's own limits (and finite ones where it has none). */
+const LOOK_NUMBERS = {
+  size: [8, 600],
+  weight: [100, 900],
+  lineHeight: [0.6, 3],
+  letterSpacing: [-20, 60],
+} as const;
+const within = (v: unknown, [min, max]: readonly [number, number]): number | undefined =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : undefined;
+const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+/** An effect rebuilt key by key (null: it says none; undefined: it isn't one). */
+function effect<T>(v: unknown, color: string, numbers: Record<string, readonly [number, number]>): T | null | undefined {
+  if (v === null) return null;
+  if (!isObject(v) || !isThemeColor(v[color])) return undefined;
+  const out: Record<string, unknown> = { [color]: v[color] };
+  for (const [k, range] of Object.entries(numbers)) {
+    const n = within(v[k], range);
+    if (n === undefined) return undefined;
+    out[k] = n;
+  }
+  return out as T;
+}
+
+/**
+ * A clue text look from a game, a theme file or code, or this computer's storage: each field it has that is one (a
+ * number within its limits, a boolean, a known alignment, an effect with a color a theme may hold), the rest left out.
+ * Undefined: nothing in it (each clue's own).
+ */
+export function sanitizeClueLook(raw: unknown): ClueLook | undefined {
+  if (!isObject(raw)) return undefined;
+  const look: ClueLook = {};
+  for (const [k, range] of Object.entries(LOOK_NUMBERS) as [keyof typeof LOOK_NUMBERS, readonly [number, number]][]) {
+    const n = within(raw[k], range);
+    if (n !== undefined) look[k] = n;
+  }
+  for (const k of ['italic', 'underline', 'uppercase', 'autoFit'] as const) if (typeof raw[k] === 'boolean') look[k] = raw[k];
+  if (raw.align === 'left' || raw.align === 'center' || raw.align === 'right') look.align = raw.align;
+  if (raw.vAlign === 'top' || raw.vAlign === 'middle' || raw.vAlign === 'bottom') look.vAlign = raw.vAlign;
+  const stroke = effect<NonNullable<TextEl['stroke']>>(raw.stroke, 'color', { width: [0, 60] });
+  if (stroke !== undefined) look.stroke = stroke;
+  const shadow = effect<NonNullable<TextEl['shadow']>>(raw.shadow, 'color', { x: [-500, 500], y: [-500, 500], blur: [0, 200] });
+  if (shadow !== undefined) look.shadow = shadow;
+  const glow = effect<NonNullable<TextEl['glow']>>(raw.glow, 'color', { blur: [0, 200] });
+  if (glow !== undefined) look.glow = glow;
+  const background = effect<NonNullable<TextEl['background']>>(raw.background, 'color', { padding: [0, 400], radius: [0, 400] });
+  if (background !== undefined) look.background = background;
+  return Object.keys(look).length ? look : undefined;
+}
 
 /** A theme number, within its range (its default when it's unset or not a number). */
 export function lookNumber(t: Partial<Theme> | undefined, k: Ranged): number {

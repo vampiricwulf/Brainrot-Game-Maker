@@ -21,10 +21,10 @@ export interface ThemeOrigin {
   mine?: MyTheme;
 }
 
-/** A preset on a game's theme: its colors and fonts; the pictures, the layout and the clue text stay the game's. */
+/** A preset on a game's theme: its colors and fonts; the pictures, the layout and the clue text (its whole look) stay the game's. */
 export function withPreset(current: Theme, p: ThemePreset): Theme {
-  const { boardImage, banner, bannerHeight, bannerFit, scoreBar, clueFont, clueColor, stageBg, source } = current;
-  return { ...presetTheme(p), boardImage, banner, bannerHeight, bannerFit, scoreBar, clueFont, clueColor, stageBg, source };
+  const { boardImage, banner, bannerHeight, bannerFit, scoreBar, clueFont, clueColor, clueLook, stageBg, source } = current;
+  return { ...presetTheme(p), boardImage, banner, bannerHeight, bannerFit, scoreBar, clueFont, clueColor, clueLook, stageBg, source };
 }
 
 /** The same look (where they came from aside; colors in any case; an older game's slide text as it shows). */

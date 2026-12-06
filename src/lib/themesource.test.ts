@@ -21,6 +21,13 @@ describe('where a game’s theme came from', () => {
     expect(sameContent(back, JSON.parse(plain))).toBe(true);
   });
 
+  it('a preset keeps the game’s clue text, its whole look too, and isn’t edited by it', () => {
+    const clueLook = { size: 72, shadow: null };
+    const t = withPreset({ ...presetTheme('dark'), clueFont: "'Oswald', sans-serif", clueLook }, 'neon');
+    expect([t.clueFont, t.clueLook]).toEqual(["'Oswald', sans-serif", clueLook]);
+    expect(themeOrigin({ ...t, source: { kind: 'preset', id: 'neon' } }, [])?.edited).toBe(false);
+  });
+
   it('a preset put on: that preset, until something changes', () => {
     const t: Theme = { ...withPreset(presetTheme('dark'), 'neon'), source: { kind: 'preset', id: 'neon' } };
     expect(themeOrigin(t, [party])).toMatchObject({ kind: 'preset', id: 'neon', name: 'Brainrot Neon', edited: false });

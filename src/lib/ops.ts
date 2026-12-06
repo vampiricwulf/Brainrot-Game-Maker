@@ -31,6 +31,7 @@ import {
   type TextEl,
 } from './model';
 import { cardKept, newCard, partnerRules, partnerSpot, sameAsAnswer, startingCards } from './partner';
+import { CLUE_LOOK_KEYS } from './theme';
 import { slideHasContent } from './usage';
 
 /** Something was written or added to this clue (a new clue has none of it): its 🤫 cards' too (a card's name counts). */
@@ -593,24 +594,8 @@ export function clone<T>(v: T): T {
 
 // ---------- Slide text styles ----------
 
-const STYLE_KEYS = [
-  'font',
-  'size',
-  'weight',
-  'italic',
-  'underline',
-  'uppercase',
-  'color',
-  'align',
-  'vAlign',
-  'lineHeight',
-  'letterSpacing',
-  'stroke',
-  'shadow',
-  'glow',
-  'background',
-  'autoFit',
-] as const;
+/** A text's style: its font and color, and the rest of its look (what 🎨 Theme → Clue text keeps, theme.ts). */
+export const STYLE_KEYS = ['font', 'color', ...CLUE_LOOK_KEYS] as const;
 
 export function copyTextStyle(from: TextEl, to: TextEl): void {
   // Optional effects (outline, glow, background box) are undefined when off; clone() can't copy that.

@@ -18,7 +18,7 @@
   import { newLive } from '../lib/live';
   import { isBoard, isFinal, newRound, roundName } from '../lib/model';
   import { ROUND_MODES } from '../lib/modes';
-  import { FACTORY_COLOR, FACTORY_FONT, setClueText } from '../lib/cluetext';
+  import { FACTORY_COLOR, FACTORY_FONT, lookWords, setClueLook, setClueText } from '../lib/cluetext';
   import {
     BANNER_DEFAULT,
     BANNER_MAX,
@@ -89,6 +89,10 @@
       notify: true,
       place: { tab: 'theme' },
     });
+  }
+  /** ✕ Reset look: the rest of the clue text's look back to each clue's own (it restyles clues: Undo stays here too). */
+  function resetLook(): void {
+    step('Clue text look: each clue’s own', () => setClueLook(game, undefined), { notify: true, place: { tab: 'theme' } });
   }
   const live = newLive();
 
@@ -179,14 +183,19 @@
   const SECTIONS: Record<string, { name: string; keys: (keyof Theme)[]; plain?: string }> = {
     colors: { name: 'Colors', keys: ['tile', 'tileUsed', 'boardGap', 'value', 'boardText', 'stageText', 'scoreBarBg', 'glow', 'glowSize'] },
     fonts: { name: 'Fonts', keys: ['boardFont', 'valueFont'] },
-    clue: { name: 'Clue text', keys: ['clueFont', 'clueColor'] },
+    clue: { name: 'Clue text', keys: ['clueFont', 'clueColor', 'clueLook'] },
     board: { name: 'Board', keys: ['bannerHeight', 'bannerFit', 'scoreBar', 'stageBg', 'bgGradient', 'bgAngle', 'tileGap'] },
     tiles: { name: 'Tiles', keys: TILE_LOOKS, plain: 'Plain tiles' },
     headers: { name: 'Categories', keys: HEADER_LOOKS, plain: 'Plain categories' },
     plates: { name: 'Plates', keys: PLATE_LOOKS, plain: 'Plain plates' },
   };
   /** A setting as it shows (the slide text's worked out for an older game), to compare. */
-  const shownValue = (th: Theme, k: keyof Theme) => String((k === 'stageText' ? stageText(th) : th[k]) ?? '').toLowerCase();
+  const shownValue = (th: Theme, k: keyof Theme) => {
+    const v = k === 'stageText' ? stageText(th) : th[k];
+    // (The clue text's look is an object: its fields in one order, so two the same compare the same.)
+    if (v && typeof v === 'object') return JSON.stringify(Object.entries(v).sort(([a], [b]) => a.localeCompare(b))).toLowerCase();
+    return String(v ?? '').toLowerCase();
+  };
   /** A color copied from a setting's menu, to paste in another. */
   let copiedColor = $state<string | null>(null);
 
@@ -200,6 +209,7 @@
       () => {
         for (const k of differ) {
           if (k === 'clueFont' || k === 'clueColor') setClueText(game, k === 'clueFont' ? 'font' : 'color', look[k]);
+          else if (k === 'clueLook') setClueLook(game, $state.snapshot(look.clueLook));
           else set(k, $state.snapshot(look[k]) as never);
         }
       },
@@ -428,6 +438,11 @@
             >{/if}
         </label>
       </div>
+      <!-- (The rest of the look is set from a clue's text: Use this style elsewhere › Everything in the whole game.) -->
+      <p class="clue-look small" data-k="clueLook" data-name="Clue text look">
+        <span>{lookWords(t.clueLook)}</span>
+        {#if t.clueLook}<button class="small ghost" onclick={resetLook} title="The rest of the look back to each clue's own">✕ Reset look</button>{/if}
+      </p>
       {#if hard(readable.clue)}
         <p class="warn small" role="status"
           >⚠ The clue text color is hard to read on the tile color ({readable.clue.toFixed(1)}:1): pick one further from it, or ↺ for each clue’s own.</p
@@ -917,6 +932,14 @@
   }
   .clue-color {
     align-self: end;
+  }
+  /* The rest of the clue text's look, read-only, and its reset. */
+  .clue-look {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    margin: 8px 0 0;
   }
   @media (max-width: 900px) {
     .layout {
