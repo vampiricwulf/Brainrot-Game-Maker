@@ -15,6 +15,7 @@ import {
   partnerShares,
   partnerVerdict,
   manyVerb,
+  manyWord,
   partNames,
   partOfTo,
   partSides,
@@ -213,6 +214,18 @@ describe('in words', () => {
     setSide(t.session, t.s, 'd', 'partner');
     expect(partNames(t.session, t.s)).toMatchObject({ giver: 'Bob, Cat & Dan', guesser: 'Ann', givers: true });
     expect(['describes', 'guesses', 'has half A', 'acts it out'].map((v) => manyVerb(v, true))).toEqual(['describe', 'guess', 'have half A', 'act it out']);
+  });
+
+  it('a part’s word for several, as the ✍ box’s heading: an s only where the word ends in a small letter', () => {
+    expect(['Guesser', 'Answerer', 'Half B', 'Spy', 'Boss', 'Team 2'].map((w) => manyWord(w, true))).toEqual([
+      'Guessers',
+      'Answerers',
+      'Half B',
+      'Spies',
+      'Bosses',
+      'Team 2',
+    ]);
+    expect(manyWord('Guesser', false)).toBe('Guesser');
   });
 });
 

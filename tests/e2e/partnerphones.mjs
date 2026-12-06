@@ -6,7 +6,10 @@
 // opening through Show question the host's state holds no card and nothing is uploaded; ⇡ Get it ready uploads the
 // card's picture with no phone getting it; then 📤 Send and start gives exactly that card to exactly the describer's
 // phone, its picture as the room's file. There it waits behind Tap to see; tapped, it shows its words and its picture,
-// and the host's panel says ✓ seen. The tile closing takes it away. Needs `npm ci` in buzzer/.
+// and the host's panel says ✓ seen. The tile closing takes it away. The guesser's typed guess is in the ✍ answers box
+// inside the 🤝 box: their row while they type, then 📨; in this one window the words are absent at ✔ Got it, show once
+// the answer is up and go again when it's hidden. A second partner clue's guesser with no phone has a row too, and the
+// count says they answer out loud. Needs `npm ci` in buzzer/.
 import { pathToFileURL } from 'node:url';
 import {
   addClassicRounds,
@@ -123,6 +126,16 @@ try {
     pBox.x >= seBox.x + seBox.width - 1,
     `the preview sits beside the slide editor, not over it (preview at x ${Math.round(pBox.x)}, the editor ends at ${Math.round(seBox.x + seBox.width)})`,
   );
+  await host.getByRole('button', { name: 'Done' }).click();
+  // A second partner clue (Category 2 for $400), no card, its guesser typing: played by Player 3, who has no phone here.
+  await host.locator('[data-tile="1,1"]').click();
+  await dialog.locator('select').first().selectOption('partner');
+  await dialog.locator('[data-field="q"]').fill('Describe this animal');
+  await dialog.locator('[data-field="a"]').fill('Cat');
+  // (▸ More rules is left open on this computer now.)
+  const more = dialog.locator('[data-more-rules]');
+  if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click();
+  await dialog.getByLabel('The guesser types their guess on their phone').check();
   await host.getByRole('button', { name: 'Done' }).click();
   await playWithPlayers(host, 3);
   const card = host.getByRole('region', { name: 'Phone buzzers' });
@@ -257,14 +270,24 @@ try {
   // The guesser types their guess (from the question on): their phone only.
   await ann.getByLabel(/Your answer/).waitFor();
   assert(!(await bob.getByLabel(/Your answer/).isVisible()), 'the guesser’s phone has a ✍ box for their guess, the describer’s none');
+  // The host reads it in the ✍ answers box, inside the 🤝 box: the guesser's row while they type.
+  const guessBox = panel.locator('[data-partner-answers]');
+  const guessIn = guessBox.locator('[data-answer-in]', { hasText: 'Player 1' });
+  await guessIn.waitFor();
+  assert(
+    (await guessIn.getAttribute('title')) === 'Waiting…' &&
+      (await guessIn.innerText()).trim().endsWith('…') &&
+      (await guessBox.getByText('✍ Guesser', { exact: true }).count()) === 1 &&
+      (await guessBox.locator('[role="status"]').innerText()).startsWith('0 of 1 phone answered'),
+    `the guesser still typing has their row in the ✍ Guesser box (…), counted (${await guessBox.innerText()})`,
+  );
   await ann.getByLabel(/Your answer/).fill('Shrek-ish');
   await ann.getByRole('button', { name: 'Send answer' }).click();
   await ann.locator('#answer-state').getByText('📨 Sent').waitFor();
-  const guessLine = panel.locator('[data-partner-guess]');
-  await guessLine.waitFor();
+  await guessBox.locator('[data-answer-in]', { hasText: 'Player 1 📨' }).waitFor();
   assert(
-    (await guessLine.innerText()).includes('Player 1 sent a guess') && !(await panel.innerText()).includes('Shrek-ish'),
-    'the host hears the guess: in one window, that it came, never the words before the answer is up',
+    !(await panel.innerText()).includes('Shrek-ish') && (await guessBox.locator('[role="status"]').innerText()).startsWith('1 of 1 phone answered'),
+    'the host hears the guess: in one window, that it came (📨), never the words before the answer is up',
   );
   assert(!(await bob.locator('body').innerText()).includes('Card-only-zz'), 'the describer’s phone has no card yet');
 
@@ -352,9 +375,26 @@ try {
     'and each one’s own, in green: “✔ Got it! +$400” on the describer’s phone (over its card), “✔ Got it! +$200” over the guess',
   );
   assert(last()?.cards?.length === 1 && last().answers?.open === false, 'the card stays out after judging, and the guess box is locked');
+  assert(
+    !(await panel.innerText()).includes('Shrek-ish') &&
+      (await guessBox.locator('[data-answer-in]', { hasText: 'Player 1' }).count()) === 1 &&
+      !(await guessBox.locator('[role="status"]').innerText()).includes('locked'),
+    'at ✔ Got it, the answer not up: still no words in the ✍ box (one window), and its head never says “locked”',
+  );
   await host.keyboard.press('r');
   assert(await says(bob, '🤝 Player 2 described → Player 1 guessed'), 'the answer up: “🤝 Player 2 described → Player 1 guessed”');
-  assert((await guessLine.innerText()).includes('“Shrek-ish”'), 'and the guess shows in the panel once the answer is up');
+  const guessRow = guessBox.locator('[data-answer-row]', { hasText: 'Player 1' });
+  await guessRow.waitFor();
+  assert((await guessRow.innerText()).includes('“Shrek-ish”'), 'and the guess shows in the ✍ box once the answer is up');
+  // 🙈 Hide answer (R): the words go again, the row back to who is in.
+  await host.keyboard.press('r');
+  await guessBox.locator('[data-answer-in]', { hasText: 'Player 1 📨' }).waitFor();
+  assert(
+    !(await panel.innerText()).includes('Shrek-ish') && !(await guessBox.locator('[role="status"]').innerText()).includes('locked'),
+    'the answer hidden again: the guess’s words are gone from the panel, and nothing says “locked”',
+  );
+  await host.keyboard.press('r');
+  await guessRow.waitFor();
   await host.keyboard.press('Escape');
   assert(
     (await says(ann, 'Your pick!')) && (await says(ann, 'Tell the host which clue')),
@@ -364,6 +404,25 @@ try {
   assert(
     await until(async () => !(await bob.locator('.card').count()) && (await bob.locator('#buzz').isVisible())),
     'and the describer’s phone drops it, its button back',
+  );
+
+  // ---------- A guesser with no phone: their row in the ✍ box, counted as answering out loud ----------
+  // (Player 3 picks Category 2's partner clue, Player 1 the partner who describes: Player 3 guesses.)
+  await host.keyboard.press('p');
+  await host.keyboard.press('3');
+  await stageBoxIn(host).locator('.tile[aria-label^="Category 2 for $400"]').click();
+  await stageBoxIn(host).locator('[data-partner-up]').waitFor();
+  await host.keyboard.press('1');
+  await sleep(300);
+  await host.keyboard.press('Enter');
+  await stageBoxIn(host).locator('[data-partner-badge]').waitFor();
+  const noPhone = guessBox.locator('[data-answer-in]', { hasText: 'Player 3' });
+  await noPhone.waitFor();
+  assert(
+    (await noPhone.getAttribute('title')) === 'No phone connected' &&
+      (await guessBox.locator('[role="status"]').innerText()).startsWith('No phones here · Player 3 answers out loud') &&
+      (await guessBox.locator('[data-player-id]').count()) === 1,
+    `a guesser with no phone has their row (“No phone connected”), and the count says they answer out loud (${await guessBox.innerText()})`,
   );
 
   assert(errors.length === 0, `no page errors (${errors.join(' | ')})`);

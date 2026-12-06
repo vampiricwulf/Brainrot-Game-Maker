@@ -1012,7 +1012,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     phone is off, Peek or not (it names the card's files); a 🤫 Send
     a card button's Card words show as "••••" the same way, and its Edit card… is off (it would draw the card in full, and its 📱 On their phone). While a box viewers can read is up (a 🤝 partner clue's, a tile's or
     the Final's 🤫 cards, a Daily Double's wager, a ✍ clue's answers: on the stage too only once the answer is up, at
-    the host's 📺 Show their answers), the status line carries one ⚠ Viewers see this
+    the host's 📺 Show their answers; a 🤝 partner clue's typed guesses, in the same ✍ answers box: who is in, still
+    typing or with no phone is on stream, a guess's words only while its answer is up, gone again when it's hidden, never
+    at ✔ Got it before then: goon.ts `answersBoxWords`), the status line carries one ⚠ Viewers see this
     chip, always in view, saying in its tooltip (and to screen readers) what they can read there; the line keeps one
     line, a clue's or the Final's words cut short (…) on a narrow window, the whole of them in their tooltip. Words cut
     to a sliver (under 3 characters of them: a stray letter) are hidden instead, with the "·" before them (screen
@@ -1096,6 +1098,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
      then ▶ Move; 🎡 Spin!, then ↻ Spin again), greyed while it plays out. The box's first line says what to do next, and
      names the blue button when the next thing is the show's step. The action due now wears a ring (`.ring`, one at a
      time). No action shows twice: not in the main cell, not beside it, not in the clue's row, not in the stage's menu.
+     Answers typed on phones have one box too, the ✍ answers box (`AnswersHost.svelte`), wherever they come from: a ✍
+     tile, a question pop-up, the tiebreaker, the Final and a 🤝 partner clue's typed guesses (inside the 🤝 box, over
+     its foot, with no ✔ / ✘ of its own: the foot judges). One rule says when its words may show (`answersBoxWords`).
   2. **The main button is the show's next step: Next or Reveal.** One blue button, always in the same cell at the right,
      `N` its key, in FLOW's words only (goon.ts `mainStep`). It never spins, rolls, sends cards, starts the countdown, opens
      the buzzers, gives points or judges; it's never greyed for something the host can do (pressed with something left,

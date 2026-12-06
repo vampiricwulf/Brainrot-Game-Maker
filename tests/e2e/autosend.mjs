@@ -10,7 +10,7 @@
 // were: "when time ran out" and ⏱️ sent at time's up after the lock too (with a slow network, words typed between its
 // own 0 and the host's clock running out reaching it don't go as "when time ran out"). A partner clue whose guesser
 // types: the guess typed and not sent goes as the answer shows ("⏱️ Sent, unfinished: “…”" under the status;
-// the host's guess line ⏱️ sent at lock). Then the Final: words typed and not sent go
+// the guesser's row in the host's ✍ answers box ⏱️ sent at lock). Then the Final: words typed and not sent go
 // as its answer shows ("⏱️ Yours, unfinished: “…”" after the wager), and the reveal rows mark them ⏱️ without the words until each is revealed.
 // Along the way, small phones: a long question at 320x568 takes the room kept under the box (a line coming there
 // moves nothing; a short one keeps it); the picker's phone says "Your pick!" big, "Tell the host which clue" under it;
@@ -394,8 +394,14 @@ try {
   await p1.getByLabel(/Your answer/).waitFor();
   await p1.getByLabel(/Your answer/).fill('Shrek-ish');
   await sleep(500);
-  const guessLine = host.locator('[data-partner-guess]');
-  assertEq(await guessLine.count(), 0, 'typed and not sent: the host has no guess yet');
+  // (The guesses are in the ✍ answers box inside the 🤝 box: in one window who is in, never the words.)
+  const guessBox = host.locator('[data-partner-answers]');
+  const guessIn = guessBox.locator('[data-answer-in]', { hasText: 'Player 1' });
+  await guessIn.waitFor();
+  assert(
+    (await guessIn.innerText()).trim().endsWith('…') && !(await hostPanelIn(host).innerText()).includes('Shrek-ish'),
+    `typed and not sent: the guesser’s row in the ✍ box says still typing (…), no guess in, no words (${await guessIn.innerText()})`,
+  );
   await host.keyboard.press('r');
   await sleep(300);
   if (await goOnCheck(host).count()) {
@@ -408,10 +414,11 @@ try {
     '⏱️ Sent, unfinished: “Shrek-ish”',
     'the answer up: the guess typed and not sent goes, and the phone says so, short (under the status line)',
   );
-  await guessLine.locator('[data-auto-sent]').waitFor();
+  const guessRow = guessBox.locator('[data-answer-row]', { hasText: 'Player 1' });
+  await guessRow.locator('[data-auto-sent]').waitFor();
   assert(
-    (await guessLine.innerText()).includes('“Shrek-ish”') && (await guessLine.locator('[data-auto-sent]').innerText()) === '⏱️ sent at lock',
-    `the host’s guess line: the words (the answer is up) and ⏱️ sent at lock (${await guessLine.innerText()})`,
+    (await guessRow.innerText()).includes('“Shrek-ish”') && (await guessRow.locator('[data-auto-sent]').innerText()) === '⏱️ sent at lock',
+    `the guesser’s row in the ✍ box: the words (the answer is up) and ⏱️ sent at lock (${await guessRow.innerText()})`,
   );
   assertEq(await stageH(), before, 'the stage keeps its size');
   await host.keyboard.press('Escape');

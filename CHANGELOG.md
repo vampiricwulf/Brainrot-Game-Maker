@@ -14,6 +14,10 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ## Unreleased
 
+### Changed
+
+- A partner clue's typed guesses show in the same ✍ answers box as every other typed answer, so the host sees who is still typing and who has no phone (they answer out loud, and the count says so). In one window viewers see that too; a guess's words still wait for the answer, and go again if you hide it.
+
 ### Fixed
 
 - In a seat-order round, or when taking turns after a miss, the pick now passes to the seat after the player the host named on a Daily Double ("Who picked it?") or a partner clue ("Ann picked it · Change"), also when nobody was picking before. Before, it counted from whoever was picking as the tile opened, or went to the first seat. The ★ still doesn't move when you name someone there (b9f6b6d5).

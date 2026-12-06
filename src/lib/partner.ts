@@ -881,6 +881,16 @@ export function manyVerb(verb: string, many: boolean): string {
 }
 
 /**
+ * A part's word for several, as a heading ("Guesser" → "Guessers", "Answerer" → "Answerers"): only a word ending in a
+ * small letter takes an s (y → ies, s or x → es); one that ends otherwise ("Half B", a host's "Team 2") stays as it is.
+ */
+export function manyWord(word: string, many: boolean): string {
+  if (!many || !/[a-z]$/.test(word)) return word;
+  if (/[^aeiou]y$/.test(word)) return word.slice(0, -1) + 'ies';
+  return /(s|x|sh|ch)$/.test(word) ? word + 'es' : word + 's';
+}
+
+/**
  * The parts' names for partsLine: one each, or with sides everyone on each ("Bob, Cat & Dan"; the picker against
  * everyone: "everyone else"; each for themselves: "everyone", with `race`).
  */

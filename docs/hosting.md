@@ -322,6 +322,13 @@ On the PARTNER UP! screen, choose who picked the clue and their partner: **🎡 
 hand. Then **Show question ▶**, and **📤 Send and start** sends the card to the describer's phone (or copy it by hand,
 📋). Judge with **✔ Got it** or **✘ Missed**.
 
+If the clue says **The guesser types their guess on their phone** (under ▸ More rules), the guesses come into the same
+**✍ answers box** every typed answer has, inside the 🤝 box and headed in the game's word ("✍ Guesser", or "✍ Guessers"
+with sides): a row per guesser, saying who is still typing (…), whose guess is in (📨, ⏱️ if their phone sent it by
+itself) and who has no phone here (they answer out loud, and the count says so). There's no ✔ / ✘ on its rows: judge
+with the box's foot as always. In one window viewers see who is in too, but never a guess's words until the answer is
+up: not even at ✔ Got it, and they go again if you hide the answer.
+
 A partner clue can be played by sides, several players to a part: set **Who plays** in the clue editor. On PARTNER UP!
 each player's chip (or their number) puts them on a side, and the line under the chips says the sides ("Ann, Bob vs
 Cat, Dan").

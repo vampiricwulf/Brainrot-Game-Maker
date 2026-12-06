@@ -1,6 +1,7 @@
 <!--
-  Answers players type on their phone, which only the host sees, here: a ✍ clue's (everyone) or the Final's (its
-  players). On a ✍ clue ✔ / ✘ on each marks it right or wrong (the clue's value, as ＋ Award / − Deduct would), once per
+  Answers players type on their phone, which only the host sees, here: a ✍ clue's (everyone), the Final's (its
+  players), or a 🤝 partner clue's typed guesses (its guessers, no ✔ / ✘: the words wait for its answer, wordsUp, and
+  it never says locked). On a ✍ clue ✔ / ✘ on each marks it right or wrong (the clue's value, as ＋ Award / − Deduct would), once per
   player; Ctrl+Z takes one back. In a single window (viewers see this panel) only who has answered shows until the
   answer is up, in the rows (and with the room) the words then take, so the stage on stream keeps its size; then the
   words, to judge, in that room (long ones scroll). The Final's stay hidden there until each is revealed (hideUntilShown), on one line.
