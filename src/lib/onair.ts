@@ -7,7 +7,7 @@
 // coming" `round`; the wall, the question above the answer and the screen-reader words `tag`, `slide` and `answerUp`.
 // Pure: onair.test.ts.
 import { askedTyped } from './buzz';
-import { usableChoices, type UsableChoice } from './choices';
+import { letter, usableChoices, type UsableChoice } from './choices';
 import type { Game, Id, Session, Slide } from './model';
 import {
   askedSlide,
@@ -158,4 +158,37 @@ export function questionsOnAir(game: Game, session: Session, typing: Typing | nu
   const base = withRound(roundQuestion(game, session), typing);
   const asked = withRound(askedQuestion(session), typing);
   return asked ? { top: asked, beneath: base } : { top: base, beneath: null };
+}
+
+/** How many names the answering pill says before it counts them instead. */
+const NAMES_MOST = 3;
+
+/**
+ * The answering pill's words on the stage: "✍ Everyone answers" when everyone is asked; else the asked by name, up to
+ * three ("✍ Ann answers", "✍ Ann and Bob answer", "✍ Ann, Bob and Cy answer"), then a count ("✍ 4 players answer";
+ * teams: "✍ 4 teams answer").
+ */
+export function answeringWords(asked: 'everyone' | string[], teams = false): string {
+  if (asked === 'everyone') return '✍ Everyone answers';
+  if (asked.length > NAMES_MOST) return `✍ ${asked.length} ${teams ? 'teams' : 'players'} answer`;
+  const names = asked.length > 1 ? `${asked.slice(0, -1).join(', ')} and ${asked[asked.length - 1]}` : (asked[0] ?? '');
+  return `✍ ${names} ${asked.length === 1 ? 'answers' : 'answer'}`;
+}
+
+/**
+ * The host's Choices line, lettered as the phones letter them, the right one marked: "Choices: A Paris ✔ · B Lyon" (none:
+ * no choices). Two windows: the host's info (a tile's, the Final's, the tiebreaker's, a pop-up's). One window: a pop-up's
+ * or the tiebreaker's on the status line, once its answer is up (it marks the right one).
+ */
+export const choicesWords = (list: readonly UsableChoice[]): string =>
+  list.length ? `Choices: ${list.map((c, i) => `${letter(i)} ${c.text}${c.right ? ' ✔' : ''}`).join(' · ')}` : '';
+
+/**
+ * One window's Choices line (the panel is on stream): a question pop-up's (named as one window names it, a secret space's
+ * "? (secret)") or the tiebreaker's, the top Question's, once its answer is up; '' before (it marks the right one) and for
+ * a tile or the Final (their strip and their box say it).
+ */
+export function choicesLineOnStream(q: QuestionOnAir | null, name?: string): string {
+  if (!q || (q.home !== 'asked' && q.home !== 'tiebreaker') || !q.answerUp || !q.choices.length) return '';
+  return `${q.home === 'asked' && name ? `❓ ${name} · ` : ''}${choicesWords(q.choices)}`;
 }

@@ -633,6 +633,47 @@ describe('what’s left (3.4)', () => {
     expect([lines(mc), ringOf(mc)]).toEqual([[['loss: Not judged yet: Bob.', '✔ Judge all ▶ board ⏎ · go']], 'judgeall']);
   });
 
+  it('C: a ✍ question pop-up’s and the ✍ tiebreaker’s answers still coming in at the reveal, their asked players only', () => {
+    const { g, s } = setup();
+    s.phase = 'rpg';
+    const live = newLive();
+    s.asked = {
+      id: 'p',
+      at: 1000,
+      round: s.currentRound,
+      from: 'Space 5',
+      quiet: '? (secret)',
+      q: { questionSlide: textSlide('What has keys?'), answerSlide: textSlide('A piano'), everyone: true },
+      who: ['a', 'b'],
+    };
+    const round = (seats: Record<string, { text: string }>, open = true) => ({ tag: 'ask:p', ids: ['a', 'b'], seats, open });
+    const one = ctx(g, s, { live, round: round({ a: { text: 'Piano' } }), phones: ['a', 'b', 'c'], clockUp: true });
+    const reveal = mainStep(one)!;
+    expect(reveal.id).toBe('popreveal');
+    // One window: the pop-up by its quiet name, never the secret space's.
+    expect(lines(leftNow(one, reveal))).toEqual([['first: ❓ ? (secret): 1 of 2 phones answered (Bob hasn’t yet).', '⏱️ 10 more seconds [⇧T] ⏎ · close']]);
+    expect(JSON.stringify(leftNow(one, reveal))).not.toContain('Space 5');
+    // Two windows: its name.
+    const two = ctx(g, s, { live, dual: true, round: round({ a: { text: 'Piano' } }), phones: ['a', 'b', 'c'], clockUp: true });
+    expect(leftNow(two, mainStep(two)!)[0].text).toBe('❓ Space 5: 1 of 2 phones answered (Bob hasn’t yet).');
+    // Bob's comes in with the check open: all in. Closed (its answer up, or locked): nothing.
+    expect(doneSay(ctx(g, s, { live, round: round({ a: { text: 'Piano' }, b: { text: 'Organ' } }), phones: ['a', 'b'] }), 'answers')).toBe(
+      'All phones answered',
+    );
+    expect(leftNow(ctx(g, s, { live, round: round({}, false), phones: ['a', 'b'] }), reveal)).toEqual([]);
+    s.asked = null;
+
+    // The ✍ tiebreaker: its tied players only.
+    g.tiebreaker = { questionSlide: textSlide('Closest to 100'), answerSlide: textSlide('97'), everyone: true };
+    startTiebreaker(s);
+    const tb = ctx(g, s, { round: { tag: 'tb', ids: ['a', 'c'], seats: { c: { text: '95' } }, open: true }, phones: ['a', 'b', 'c'] });
+    const tbReveal = mainStep(tb)!;
+    expect([tbReveal.id, lines(leftNow(tb, tbReveal))]).toEqual([
+      'reveal',
+      [['first: 1 of 2 phones answered (Ann hasn’t yet).', '⏱️ Start the countdown [T] ⏎ · close']],
+    ]);
+  });
+
   it('D: a tile’s 🤫 card not sent, at the reveal: its name and who it’s for (greyed with why when the room is full)', () => {
     const { g, s } = setup();
     openClue(s, REF, g);

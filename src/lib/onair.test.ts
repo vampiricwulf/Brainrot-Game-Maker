@@ -6,7 +6,7 @@ import { setSlideText, textSlide, type Action, type BoardRound, type FinalRound 
 import { askTag, finalTag, goToRound, newSession, openClue, startTiebreaker, tbTag } from './session';
 import { newLive } from './live';
 import { runAction } from './actions';
-import { questionsOnAir } from './onair';
+import { answeringWords, choicesLineOnStream, choicesWords, questionsOnAir } from './onair';
 
 const REF = { round: 0, cat: 0, row: 1 };
 const CHOICES = [
@@ -170,5 +170,48 @@ describe('the Question on air', () => {
     openClue(session, REF, game);
     expect(questionsOnAir(game, session, { tag: 'ask:gone', open: true }).top!.round).toBeUndefined();
     expect(questionsOnAir(game, session, { tag: `${clue.id}@key`, open: true }).top!.round).toBeUndefined();
+  });
+});
+
+describe('the answering pill’s words', () => {
+  it('everyone, then the asked by name up to three, then a count', () => {
+    expect(answeringWords('everyone')).toBe('✍ Everyone answers');
+    expect(answeringWords(['Ann'])).toBe('✍ Ann answers');
+    expect(answeringWords(['Ann', 'Bob'])).toBe('✍ Ann and Bob answer');
+    expect(answeringWords(['Ann', 'Bob', 'Cy'])).toBe('✍ Ann, Bob and Cy answer');
+    expect(answeringWords(['Ann', 'Bob', 'Cy', 'Dee'])).toBe('✍ 4 players answer');
+    expect(answeringWords(['Reds', 'Blues', 'Greens', 'Golds'], true)).toBe('✍ 4 teams answer');
+  });
+});
+
+describe('the host’s Choices line', () => {
+  it('lettered as the phones letter them, the right one marked', () => {
+    expect(choicesWords(CHOICES)).toBe('Choices: A A piano ✔ · B A map');
+    expect(choicesWords([])).toBe('');
+  });
+
+  it('one window: a pop-up’s and the tiebreaker’s wait behind the answer; a secret space’s pop-up says its quiet name', () => {
+    const ctx = setup();
+    const { game, session } = ctx;
+    runAction({ ...ctx, chosen: ['b'] }, riddle, 'Space 5: Ask the question', '? (secret): Ask the question');
+    const a = session.asked!;
+    const line = () => choicesLineOnStream(questionsOnAir(game, session, null).top, a.quiet ?? a.from);
+    expect(line()).toBe('');
+    a.revealed = true;
+    expect(line()).toBe('❓ ? (secret) · Choices: A A piano ✔ · B A map');
+    expect(line()).not.toContain('Space 5');
+    session.asked = null;
+    game.tiebreaker = { questionSlide: textSlide('Closest to 100'), answerSlide: textSlide('97'), everyone: true, choices: CHOICES };
+    startTiebreaker(session);
+    expect(choicesLineOnStream(questionsOnAir(game, session, null).top)).toBe('');
+    session.tiebreakerRevealed = true;
+    expect(choicesLineOnStream(questionsOnAir(game, session, null).top)).toBe('Choices: A A piano ✔ · B A map');
+    // (A tile's: its strip and its ✍ box say them.)
+    const t = setup();
+    t.clue.everyone = true;
+    t.clue.choices = CHOICES;
+    openClue(t.session, REF, t.game);
+    t.session.revealed = true;
+    expect(choicesLineOnStream(questionsOnAir(t.game, t.session, null).top)).toBe('');
   });
 });

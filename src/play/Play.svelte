@@ -954,23 +954,24 @@
       if (f && !f.answers) f.answers = {};
     });
   });
-  // A ✍ clue: viewers see that everyone is answering, and who has (never what). The Final's question too, with its players.
-  // Only while they can: once the answers are locked (the answer shown, hidden again or not), nobody is answering.
+  // A typed answer round open on phones (a ✍ clue's, a ✍ question pop-up's, the ✍ tiebreaker's, the Final's question):
+  // viewers see who is asked and who has answered (never what), with its Question's tag (onair.ts). Only while they can:
+  // once the answers are locked (the answer shown, hidden again or not), nobody is answering.
   $effect(() => {
+    const t = typing?.open ? typing : null;
     const ans = session.remote?.answers;
-    const clueId = everyone && info ? answerRoundId(session, info.clue.id) : null;
-    const id = clueId && !(ans?.id === clueId && ans.locked) ? clueId : null;
-    const fin = !clueId && finalTyped && session.finalStep === 'question' && !session.final?.answersLocked ? session.final : undefined;
+    const fin = t && t.tag.startsWith('final:') ? session.final : undefined;
+    const ids = t ? (t.asked ?? session.players.map((p) => p.id)) : [];
     const inNow = fin
       ? fin.players.filter((p) => fin.answers?.[p])
-      : id && ans?.id === id
-        ? session.players.filter((p) => ans.seats[p.id]).map((p) => p.id)
+      : t && ans?.id === answerRoundId(session, t.tag)
+        ? session.players.filter((p) => ids.includes(p.id) && ans.seats[p.id]).map((p) => p.id)
         : [];
+    const next = t ? { in: inNow, tag: t.tag, ...(t.asked ? { asked: t.asked } : {}) } : null;
     untrack(() => {
-      if (!id && !fin) return void (app.live.answers && delete app.live.answers);
-      const was = app.live.answers?.in ?? [];
-      if (app.live.answers && was.length === inNow.length && was.every((x, i) => x === inNow[i])) return;
-      app.live.answers = { in: inNow };
+      if (!next) return void (app.live.answers && delete app.live.answers);
+      if (app.live.answers && JSON.stringify(app.live.answers) === JSON.stringify(next)) return;
+      app.live.answers = next;
     });
   });
   // A 🤝 partner clue played each for themselves, the others typing their guesses on phones: viewers see who races and
@@ -2164,6 +2165,17 @@
     if (finalTyped && finalRound && f)
       return { tag: finalTag(finalRound.id), asked: [...f.players], open: session.finalStep === 'question' && !f.answersLocked };
     return null;
+  });
+  /**
+   * A ✍ question pop-up's or the ✍ tiebreaker's typed answer round (not a tile's: `everyone`; nor the Final's), for the
+   * check at 👁 Reveal answer: who is asked, in seat order, and what their phones sent.
+   */
+  const typedRound = $derived.by(() => {
+    const t = typing;
+    if (!t || !(t.tag.startsWith('ask:') || t.tag === tbTag(session))) return null;
+    const ans = session.remote?.answers;
+    const ids = session.players.filter((p) => !t.asked || t.asked.includes(p.id)).map((p) => p.id);
+    return { tag: t.tag, ids, seats: ans?.id === answerRoundId(session, t.tag) ? ans.seats : {}, open: t.open };
   });
   /** The Questions on air (onair.ts): a pop-up on top, the one beneath it; the host's own read, with `typing`. */
   const onAir = $derived(questionsOnAir(game, session, typing));
@@ -3543,6 +3555,7 @@
       passed: passed.map((x) => x.seatId),
       everyone,
       answers: everyone ? { seats: ans?.seats ?? {}, locked: !!ans?.locked } : null,
+      round: typedRound,
       phones: app.live.phones ?? [],
       judgeAll: judgeAllNow(),
       clockUp: !!app.live.timer && !app.live.timer.expired,

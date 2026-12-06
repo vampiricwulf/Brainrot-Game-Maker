@@ -4,7 +4,9 @@
 // a secret space is “? (secret)” in all of it, its name nowhere on the page, its ⚙ Buttons… behind 🫣 Peek,
 // and a step taken on it with the audience window open says “? (secret)” once that window closes); the audience window
 // follows; 💾 Keep for next time writes the board back into the game in the editor, and without it the editor's game
-// stays as it was.
+// stays as it was. And a secret space's ✍ multiple-choice question with no phones (the Question on air, round 3
+// merges, Area Q): its strip of choices on stream and no ✍ pill; in one window the host's Choices line waits for its
+// answer and says “? (secret)”, the space's name nowhere on the page.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
@@ -1480,6 +1482,74 @@ try {
     `Bob picked (2): the check's ▶ Run takes the $100 from Bob, not from Ann who landed (Ann ${await owes('Ann')}, Bob ${await owes('Bob')})`,
   );
   await ctx3.close();
+
+  // ---------- A secret space's ✍ multiple-choice question, no phones, one window ----------
+  section('A secret space’s ✍ multiple-choice question, with no phones');
+  const vault = {
+    ...game,
+    id: 'g_boardedit_vault',
+    rounds: [
+      {
+        ...board,
+        spaces: board.spaces.map((x) =>
+          x.id === 'b2'
+            ? {
+                ...x,
+                name: 'Vault',
+                secret: true,
+                onLand: [
+                  {
+                    id: 'qv',
+                    do: 'question',
+                    question: words('Which opens a vault?'),
+                    answer: words('A key'),
+                    value: 100,
+                    everyone: true,
+                    choices: [
+                      { id: 'v1', text: 'A key', right: true },
+                      { id: 'v2', text: 'A spoon' },
+                    ],
+                  },
+                ],
+              }
+            : x,
+        ),
+      },
+    ],
+  };
+  const vaultFile = resultsPath('boardedit-vault.json');
+  writeFileSync(vaultFile, JSON.stringify(vault));
+  const ctx4 = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
+  const vp = await ctx4.newPage();
+  vp.on('pageerror', (e) => errors.push(`[vault] ${e.message}`));
+  await start(vp, false, vaultFile);
+  await vp.getByLabel('Steps').fill('1');
+  await vp.getByLabel('Steps').blur();
+  await stepButton(vp, '▶ Move Ann: 1').click();
+  await vp.locator('.acts', { hasText: 'Landed on ? (secret)' }).waitFor();
+  await vp
+    .locator('.acts')
+    .getByRole('button', { name: /Ask the question/ })
+    .click();
+  const vLayer = stageBoxIn(vp).locator('[data-asked]');
+  await vLayer.locator('[data-choices] .choice').nth(1).waitFor();
+  assert(
+    (await vLayer.locator('[data-choices] .choice').count()) === 2 &&
+      (await vLayer.locator('[data-everyone], .dots').count()) === 0 &&
+      (await vLayer.locator('[data-asked-turn]').innerText()).includes('Ann'),
+    'a ticked multiple-choice pop-up with no phones: its choices on stream, no ✍ pill or dots (its turn pill only)',
+  );
+  const vChoices = statusLineIn(vp).locator('[data-choices-line]');
+  assert((await vChoices.count()) === 0, 'one window: its Choices line waits behind the answer');
+  await vp.evaluate(() => /** @type {HTMLElement | null} */ (document.activeElement)?.blur?.());
+  await vp.keyboard.press('n');
+  await vChoices.waitFor();
+  const vLine = await vChoices.innerText();
+  assert(
+    vLine.includes('? (secret)') && vLine.includes('Choices: A A key ✔ · B A spoon') && !(await vp.content()).includes('Vault'),
+    `one window, its answer up: the Choices line says “? (secret)” (${vLine}), and the space’s name is nowhere on the page`,
+  );
+  await ctx4.close();
 
   assert(!errors.length, 'no page errors' + (errors.length ? `: ${errors.join('; ')}` : ''));
   console.log('boardedit: all passed');

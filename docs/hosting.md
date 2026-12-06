@@ -365,6 +365,13 @@ with your ✔ / ✘, and **📺 With names** says who wrote each. With multiple 
 each with how many picked it ("×2"), the right one lit. Press it again to take them off; `Ctrl+Z` takes it back
 too. They never show before the answer, and come off when you hide the answer or close the clue.
 
+A question pop-up or the tiebreaker with ✍ Everyone answers and multiple choices shows its choices on the stage as a
+clue does, with or without phones (in the pop-up's own layer, its slide drawn smaller). With phones its pill says who
+answers ("✍ Everyone answers", "✍ Ann and Bob answer", up to three names, then "✍ 4 players answer"), with a dot per
+player asked that fills in once theirs is in; in a board game it's one pill with whose turn it is. 👁 Reveal answer asks
+first while their answers are still coming, as on a clue. Your info lists the choices (with the right one marked); in a
+single window that line waits on the status line until the answer is up.
+
 ### Final Jeopardy
 
 First the wagers: players send theirs from their phone, or you type them in (on the stage, each one in puts a dot in
@@ -405,7 +412,8 @@ A tie for first isn't called a win on stream until you settle it in the tie box 
   tiebreaker with **✍ Everyone answers** (on its page in the editor) is typed on the tied players' phones instead, or
   picked from its multiple choice: their answers show under **Who won?** with ✔ / ✘ on each, the host notes wait until
   the answer is up, and **✔ Judge all** marks the wrong ones ✘ and gives the 🏆 to the one right player (when several
-  pick the right one, it says so and you pick the winner with 🏆).
+  pick the right one, it says so and you pick the winner with 🏆). With multiple choices its choices show on the stage,
+  and its pill names the tied players ("✍ Ann and Bob answer") with only their dots.
 - **🏁 Roll-off for the win** (`O`): the roll-off's winner wins.
 - **🏆 Declare co-winners**.
 

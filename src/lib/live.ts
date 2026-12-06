@@ -264,8 +264,13 @@ export interface Live {
   lineup?: { name: string; color: string; members?: string[]; phone?: boolean }[];
   /** Phone buzzers: the players (or teams) with a phone connected now; their plates show 📱. */
   phones?: string[];
-  /** A ✍ clue: everyone answers on their phone; `in`: the players whose answer is in (never the words). */
-  answers?: { in: string[] };
+  /**
+   * A typed answer round open on phones (a ✍ clue's, a ✍ question pop-up's, the ✍ tiebreaker's, the Final's): `tag`, its
+   * Question's own tag (onair.ts: the clue's id, `ask:<id>`, `tb:<tbAt>`, `final:<round>`), so the stage's read knows
+   * whose round it is; `asked`, the players asked (left out: everyone); `in`, those whose answer is in (never the
+   * words). Only while answers are open. (An older audience page reads `in` alone.)
+   */
+  answers?: { in: string[]; tag: string; asked?: string[] };
   /**
    * A 🤝 partner clue played each for themselves, the others typing their guesses on phones (buzz.ts raceGuesses): who
    * races (`of`) and whose guess is in (`in`), players' ids only, never the words. The stage's ✍ dots.

@@ -999,7 +999,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     phone, and the Final), the notes wait until the answer is up, as they may give it away: "📝 🫣 Peek" stands where they'd
     be, and holding it reads them (viewers see them too while it's held; till then they're nowhere in the panel, not
     even a tooltip); a buzz-in clue's, the
-    slides' and the tiebreaker's show at once (src/play/host/hostnotes.ts). With the audience window open they're in the host column
+    slides' and the tiebreaker's show at once (src/play/host/hostnotes.ts). A question pop-up's or the tiebreaker's
+    Choices line ("Choices: A 95 · B 90 · C 97 ✔") waits on the status line the same way, until its answer is up (it marks
+    the right one; a secret space's pop-up says "❓ ? (secret) · Choices: …", onair.ts `choicesLineOnStream`). With the audience window open they're in the host column
     instead. The editor's notes fields say so ("off stream, except in a single window"); a secret board-game space's
     notes wait for 👁 Show to viewers, as its name does (its card says “?” until then too, and so does ✎ Edit board: its
     menu, hints and undo steps say “? (secret)”, a step taken with the audience window open too once it closes (each step
@@ -2017,7 +2019,9 @@ there.
      (`tiebreakerAnswerAsk`, round id `answerRoundId(session, tbTag(session))`, the tied seats "Type your answer"):
      their answers sit under Who won? (`AnswersHost` in one-winner mode), the notes wait while they type
      (`tiebreakerNotes`), ✘ marks a wrong one, ✔ is the 🏆, and ✔ Judge all marks the wrong ones ✘ and crowns the one
-     right player (several right: it says so and leaves the 🏆 to you), or
+     right player (several right: it says so and leaves the 🏆 to you). With multiple choices its strip of choices is on
+     the stage, phones or not, as a clue's, its ✍ pill names the tied players ("✍ Ann and Bob answer") with only their
+     dots, and it never gets a 📺 wall (one winner, no points), or
    - **Tiebreaker roll-off** between only the tied players (§6.6, `O`), or
    - **Declare co-winners**.
    The same tie check runs at the end of the game when Final Jeopardy is off.
@@ -2424,7 +2428,20 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   it from its four typed tests, the stage from Live.answers). A pop-up is a layer over whatever is on air, so the read
   gives the top Question and the one beneath. Screen readers hear the top layer's words (`stagewords.ts`): a pop-up's own
   question over an open clue, never the clue under it. The pop-up's layer has its own top band, foot and slide fit
-  (the question above its answer sits inside it).
+  (the question above its answer sits inside it). Which piece reads which field: the A–F strip of choices reads `typed`
+  and `choices` (any typed Question, phones or not: the tiebreaker's and a pop-up's too, the pop-up's along the foot of
+  its own layer, its slide drawn smaller); the ✍ pill and its dots read `round` (only the asked players' dots: "✍
+  Everyone answers" when everyone is asked, else the asked by name up to three, "✍ Ann and Bob answer", then "✍ 4
+  players answer", `answeringWords`; the Final keeps "✍ Answers on phones"; a pop-up in a board game has one pill, its
+  turn with the ✍ mark and the dots beside it, `data-asked-turn` and `data-everyone`, its spoken name saying both); 👁
+  Reveal answer's "answers still coming" (goon.ts `answersItems`, GoCtx `round`) is a pop-up's and the tiebreaker's too,
+  a pop-up's named as the panel names it ("❓ ? (secret): …" in one window). The stage is told the round through
+  `Live.answers` = `{ in, tag, asked? }` (the Question's own tag; who is asked, left out for everyone), mirrored for the
+  tile, the pop-up, the tiebreaker and the Final while answers are open. The host's Choices line (onair.ts
+  `choicesWords`) is in the host's info for a tile, the Final, the tiebreaker and a pop-up; in one window a pop-up's or
+  the tiebreaker's is on the status line (`data-choices-line`) only once its answer is up (`choicesLineOnStream`, a
+  secret space's pop-up "❓ ? (secret) · Choices: …"). A 🤝 partner clue's guess never gets a `round`, a pill or a dot
+  here (its racers' own dots are `Live.guesses`).
 - The Final's reveal card keeps one width for the whole Final (its longest player name's, within the stage), so its
   frame stays put from one player to the next.
 - Can be opened, closed, and reopened without losing sync. On reopen, the full state is resent.

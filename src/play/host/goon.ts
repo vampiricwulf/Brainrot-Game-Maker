@@ -38,6 +38,7 @@ import {
   answerless,
   typedAnswer,
   askedUp,
+  askTag,
 } from '../../lib/session';
 import { isRespin, needsSource, sliceLabel } from '../../lib/tools';
 import { boardNow, decidingAction, isMover, landingRan, moverDiceName, moverResult } from '../boardgame/bgops';
@@ -346,6 +347,12 @@ export type GoCtx = {
   /** A ✍ clue: its answers from phones (the room's, for this clue), and who has a phone connected. */
   everyone: boolean;
   answers: { seats: Record<Id, { text: string; pick?: Id }>; locked: boolean } | null;
+  /**
+   * A ✍ question pop-up's or the ✍ tiebreaker's typed answer round (onair.ts' `round`): its Question's tag, who is asked
+   * (`ids`, in seat order), what their phones sent, and whether phones can still send (`open`). Left out: none (a ✍
+   * clue's is `answers`).
+   */
+  round?: { tag: string; ids: Id[]; seats: Record<Id, { text: string; pick?: Id }>; open: boolean } | null;
   phones: Id[];
   /** Who ✔ Judge all would mark now (a ✍ multiple-choice clue, locked), else null. */
   judgeAll: { right: Id[]; wrong: Id[] } | null;
@@ -864,8 +871,19 @@ function judgeItems(c: GoCtx): LeftItem[] {
   ];
 }
 
-/** A ✍ clue's answers still coming in, at 👁 Reveal answer (3.4 C). */
+/**
+ * A ✍ clue's answers still coming in, at 👁 Reveal answer (3.4 C); a ✍ question pop-up's and the ✍ tiebreaker's too
+ * (their asked players: a pop-up's Who answers, the tied). A pop-up's says which it is, as the host panel says it (one
+ * window: a secret space's quiet words, "? (secret)").
+ */
 function answersItems(c: GoCtx): LeftItem[] {
+  const r = c.round;
+  if (r) {
+    if (!r.open) return [];
+    const a = askedUp(c.session);
+    const head = a && r.tag === askTag(a) ? `❓ ${c.dual ? a.from : (a.quiet ?? a.from)}: ` : '';
+    return comingItems(c, (id) => !!r.seats[id], r.ids, FLOW.reveal.label).map((i) => ({ ...i, text: `${head}${i.text}` }));
+  }
   const ans = c.answers;
   if (!c.everyone || !ans || ans.locked || c.session.revealed) return [];
   return comingItems(
@@ -2193,18 +2211,11 @@ export function doneSay(c: GoCtx, id: string): string | undefined {
     if (f && allIn(c, (p) => !!f.answers?.[p], f.players)) return allAnswered(c);
     if (t && !t.running) return 'The countdown is paused';
   }
-  // (A ✍ clue's answers: the last one came in while the check was open.)
-  if (
-    id === 'answers' &&
-    c.session.phase !== 'final' &&
-    c.answers &&
-    allIn(
-      c,
-      (p) => !!c.answers!.seats[p],
-      c.session.players.map((p) => p.id),
-    )
-  )
-    return allAnswered(c);
+  // (A ✍ clue's answers, a pop-up's or the tiebreaker's: the last one came in while the check was open.)
+  if (id === 'answers' && c.session.phase !== 'final') {
+    const r = c.round ?? (c.answers ? { ids: c.session.players.map((p) => p.id), seats: c.answers.seats } : null);
+    if (r && allIn(c, (p) => !!r.seats[p], r.ids)) return allAnswered(c);
+  }
   const t = turnOf(c);
   if (!t?.id) return undefined;
   const who = name(c, t.id);
@@ -2231,25 +2242,27 @@ export function leftNow(c: GoCtx, step: Step): LeftItem[] {
       ? [...toolGateItems(c), ...partnerPlayItems(c), ...buzzItems(c), ...answersItems(c), ...cardItems(c)]
       : step.id === 'done'
         ? [...partnerJudgeItems(c), ...scoreItems(c), ...judgeItems(c), ...rankItems(c)]
-        : step.id === 'slide' || step.id === 'nextround'
-          ? rankItems(c)
-          : step.id === 'question'
-            ? pickItems(c)
-            : step.id === 'tool'
-              ? toolItems(c)
-              : step.id === 'finalshow'
-                ? finalWaits(c) || !c.session.final?.players.length
-                  ? []
-                  : cardItems(c, true)
-                : step.id === 'finalreveal'
-                  ? finalRevealItems(c)
-                  : step.id === 'spot' || step.id === 'finish'
-                    ? verdictItems(c, step)
-                    : step.id === 'results'
-                      ? tieItems(c)
-                      : step.id === 'turn'
-                        ? [...turnItems(c), ...rankItems(c)]
-                        : [];
+        : step.id === 'popreveal'
+          ? answersItems(c)
+          : step.id === 'slide' || step.id === 'nextround'
+            ? rankItems(c)
+            : step.id === 'question'
+              ? pickItems(c)
+              : step.id === 'tool'
+                ? toolItems(c)
+                : step.id === 'finalshow'
+                  ? finalWaits(c) || !c.session.final?.players.length
+                    ? []
+                    : cardItems(c, true)
+                  : step.id === 'finalreveal'
+                    ? finalRevealItems(c)
+                    : step.id === 'spot' || step.id === 'finish'
+                      ? verdictItems(c, step)
+                      : step.id === 'results'
+                        ? tieItems(c)
+                        : step.id === 'turn'
+                          ? [...turnItems(c), ...rankItems(c)]
+                          : [];
   return all.filter((i) => !quieted(c, i));
 }
 
