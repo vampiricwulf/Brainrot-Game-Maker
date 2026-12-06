@@ -882,7 +882,7 @@ try {
   );
   await openGameFile(page, resultsPath('lists-score.json'));
   await answerReplace(page, 'Discard');
-  await page.getByText(/^Opened “/).waitFor();
+  await page.getByText(/^Opened “Score buttons”/).waitFor();
   // The slice's row: its kind (set to), the card ticked and fixed, and when the card shows.
   await page.getByRole('button', { name: '🎡 Wheels, dice & deals' }).click();
   await page.getByRole('list', { name: 'Wheels' }).getByRole('button').filter({ hasText: 'Prizes' }).first().click();
@@ -983,7 +983,7 @@ try {
   );
   await openGameFile(page, resultsPath('lists-dice.json'));
   await answerReplace(page, 'Discard');
-  await page.getByText(/^Opened “/).waitFor();
+  await page.getByText(/^Opened “Dice by id”/).waitFor();
   const diceList = page.getByRole('list', { name: 'Dice' }).getByRole('button');
   await page.getByRole('button', { name: '🎡 Wheels, dice & deals' }).click();
   await page.getByRole('button', { name: '＋ Add dice' }).click();
