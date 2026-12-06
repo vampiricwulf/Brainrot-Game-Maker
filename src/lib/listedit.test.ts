@@ -26,6 +26,7 @@ import {
   newShowTarget,
   pasteFor,
   retargetShow,
+  rewardFits,
   setShowTarget,
   showTargetHere,
   unlinkGotos,
@@ -39,6 +40,7 @@ import { newDice } from './tools';
 import { newWorld } from './rpg';
 import { addCopied, type Held } from './roundcopy';
 import { newStatField } from './toolset';
+import { clone } from './ops';
 import { newWheel } from './tools';
 import { CARD_NAME_MAX, newGame, newImageEl, slideText, textSlide, type Action, type ItemDef, type SavedCard, type WheelSegment } from './model';
 
@@ -437,6 +439,34 @@ describe('a pasted button’s token, shop and wheel, on its settled ids (MERGES-
     expect(settled[1]).toMatchObject({ do: 'shop', shop: 'shop-here' });
     expect(settled[2]).toMatchObject({ do: 'wheel', wheel: to.wheels[0].id, also: ['players'] });
     expect(to.statFields.map((f) => f.name)).toEqual(['Tickets', 'Gold']);
+  });
+});
+
+describe('a button pasted into a 🎁 reward list (rewardFits)', () => {
+  it('one giving a game’s or an opponent’s token is left out, before its token comes along; a player’s fits', () => {
+    const from = newGame();
+    const pot = { ...newStatField('Pot'), owner: 'game' as const };
+    const tickets = newStatField('Tickets');
+    from.statFields = [pot, tickets];
+    const held: Held = { wheels: [], dice: [], statFields: clone(from.statFields), shops: [], cards: [], media: [] };
+    const list: Action[] = [
+      { id: 'p', do: 'stat', field: pot.id, op: 'add', amount: 1 },
+      { id: 't', do: 'stat', field: tickets.id, op: 'add', amount: 1 },
+      { id: 'x', do: 'stat', field: 'gone', op: 'add', amount: 1 },
+      { id: 's', do: 'stat', field: tickets.id, op: 'set', amount: 1 },
+    ];
+    // In another game, from the clipboard's tokens: only the player's token, and one to pick again here.
+    const to = newGame();
+    to.statFields = [newStatField('Tickets')];
+    const fits = list.filter((a) => rewardFits(a, to, held.statFields));
+    expect(fits.map((a) => a.id)).toEqual(['t', 'x']);
+    addCopied(to, fits, held);
+    expect(to.statFields.map((f) => f.name)).toEqual(['Tickets']);
+    // In the same game, by this game's own.
+    expect(list.filter((a) => rewardFits(a, from, [])).map((a) => a.id)).toEqual(['t', 'x']);
+    // (An opponent's, the Boss's HP, too.)
+    const boss = { ...newStatField('HP'), owner: 'opponent' as const, opponent: 'The Boss' };
+    expect(rewardFits({ id: 'b', do: 'stat', field: boss.id, op: 'add', amount: 1 }, { statFields: [boss] }, [])).toBe(false);
   });
 });
 

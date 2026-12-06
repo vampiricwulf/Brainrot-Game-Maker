@@ -6,6 +6,7 @@ import {
   CARD_NAME_MAX,
   DEAL_PART_MAX,
   isBoardGame,
+  isRewardAction,
   newId,
   PLAYER_WHEEL,
   showScreen,
@@ -170,6 +171,19 @@ export function aimPastedRefs(a: Action, game: Pick<Game, 'shops' | 'wheels'>, t
     if (!wheelHere(a.wheel)) a.wheel = game.wheels[0]?.id ?? PLAYER_WHEEL;
     if (a.also) a.also = a.also.filter(wheelHere);
   }
+}
+
+/**
+ * Whether a pasted button fits a 🎁 reward list: one that gives (isRewardAction), and when it gives a token, a token
+ * each player holds their own of. A game's or an opponent's (a pot, the Boss's HP) is no player's to be given, so the
+ * button is left out, before anything comes along with it. Its token is this game's by id, else the copied one (`held`);
+ * one in neither is picked again here (aimPastedRefs).
+ */
+export function rewardFits(a: Action, game: Pick<Game, 'statFields'>, held: readonly StatField[]): boolean {
+  if (!isRewardAction(a)) return false;
+  if (a.do !== 'stat') return true;
+  const f = (game.statFields ?? []).find((x) => x.id === a.field) ?? held.find((x) => x.id === a.field);
+  return !f || (!f.owner && f.type === 'number');
 }
 
 /** The board-game moves a list other than a space's can hold too: ↔ Move ±N spaces, ⏭ Skip next turn, 🔁 Roll again. */

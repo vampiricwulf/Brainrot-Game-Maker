@@ -30,6 +30,7 @@
     winTargetFits,
     aimPastedMove,
     aimPastedRefs,
+    rewardFits,
     type BoardPlace,
     type ShowHere,
   } from '../../lib/listedit';
@@ -42,7 +43,6 @@
   import { announce } from '../../lib/announce';
   import {
     cardPlaceholder,
-    isRewardAction,
     newId,
     PLAYER_WHEEL,
     savedCardName,
@@ -466,9 +466,10 @@
   function paste(): void {
     // (The same kinds ＋ Add button offers here; a board move also in a game with no board-game round yet.)
     // (A Show / Hide aimed at something here fits as it is.)
+    // (🎁 A reward gives only a token each player holds: one of the game's or an opponent's is left out.)
     const fits = (a: Action) =>
       reward
-        ? isRewardAction(a)
+        ? rewardFits(a, game, clipboard.statFields)
         : a.do === 'move'
           ? !board && !!firstMap
           : kindHere(a.do, false) || ((a.do === 'reveal' || a.do === 'hide') && showTargetHere(showTarget(a), a.do, showHere));
