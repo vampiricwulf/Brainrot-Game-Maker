@@ -1739,6 +1739,17 @@ try {
     await winCtx.close();
   }
   {
+    // A ticked How to win of only spaces: no empty 🏆 pill on the board, and no line (so no 🙈 Hide) in the panel.
+    const { p, winCtx } = await playWin('blank', true, { winNotes: '   ' });
+    // Anchor on the stage's top row, always drawn, so a count of 0 isn't read before the stage has drawn.
+    await stageBoxIn(p).locator('.labels').waitFor({ state: 'attached' });
+    assert(
+      (await stageBoxIn(p).locator('[data-win]').count()) === 0 && (await hostPanelIn(p).locator('[data-win-line]').count()) === 0,
+      'a ticked How to win of only spaces draws no 🏆 pill on the board, and the panel has no line for it',
+    );
+    await winCtx.close();
+  }
+  {
     // A space's 👁 Show to viewers button aimed at 🏆 How to win (W2): landing there and pressing it shows the real rule.
     const { p, winCtx } = await playWin('space', false, {
       mover: { kind: 'dice', dice: 'd6' },

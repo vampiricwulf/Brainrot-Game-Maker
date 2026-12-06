@@ -464,6 +464,14 @@ describe('board game: the host’s moves on the stage', () => {
     expect(winLine(round, session, true)).toBeNull();
     setWinShown(session, round, true);
     expect(session.actionLog ?? []).toEqual([]);
+    // Only spaces, even ticked: still no line, no step (the stage draws nothing for it either).
+    round.winNotes = '  ';
+    round.winPublic = true;
+    expect(winLine(round, session, true)).toBeNull();
+    expect(winLine(round, session, false)).toBeNull();
+    setWinShown(session, round, false);
+    expect(session.actionLog ?? []).toEqual([]);
+    round.winPublic = undefined;
     round.winNotes = rule;
     // Not ticked: hidden. Two windows: the line with “(secret)”; one window: never the rule's words.
     expect(winLine(round, session, true)).toEqual({ text: `🏆 ${rule} (secret)`, title: expect.any(String), peek: false, verb: 'show' });
