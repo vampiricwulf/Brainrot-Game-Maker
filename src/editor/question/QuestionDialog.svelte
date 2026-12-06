@@ -272,9 +272,11 @@
          or inspector.) -->
     <div class="body" bind:clientWidth={bodyWidth}>
       {#key slideKey}
+        <!-- (Its pictures can be 🙈 Hidden in play, as a clue's: covered at each firing; never on its 🤫 cards.) -->
         <SlideEditor
           slide={open}
           fill
+          coverable
           sidetop={phoneCard && !beside ? preview : undefined}
           quickfield={cardOpen ? 'card' : side === 'a' && !hide ? 'a' : 'q'}
           badge={cardOpen ? '🤫 ONLY WHO YOU SEND IT TO SEES IT' : side === 'a' && !hide ? 'ANSWER' : undefined}

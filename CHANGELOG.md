@@ -16,6 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
+- A picture on a question pop-up's slide can be 🙈 Hidden in play (in ✎ Question…) and uncovered by a click on the stage, the 🙈 Hidden here row or Q; it's covered again each time the question is asked. An older version keeps such a picture covered.
 - 📺 Show their answers on a ✍ question pop-up: once its answer is up, its box puts the typed answers on the stage, grouped (or how many picked each choice), with names if you like, in the pop-up itself; it comes down when you hide the answer or put the pop-up away.
 
 ### Changed

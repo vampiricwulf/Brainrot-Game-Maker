@@ -30,7 +30,7 @@ import { coveredItems } from './usage';
 import { applyScore, askedUp, nameList } from './session';
 import { whosUp } from './picker';
 import { activeParty, findIn, moveTo, objectIn, partyOn, screenHideable, screenSaid } from './rpg';
-import { putShown, spaceSeen, startsHidden, type SpaceSeen } from './hidden';
+import { coverSlidesAgain, putShown, spaceSeen, startsHidden, type SpaceSeen } from './hidden';
 import { addStat, clampStat, logged, setStat, statFields, statValue, holderName, uniqueHolder } from './toolset';
 import { floored, hurts, type ScoreSource } from './rules';
 import { authored, baseGame, HOST_VIEWER, liveGame, PANEL_VIEWER, STAGE_VIEWER, statSeenBy, statWords } from './visibility';
@@ -521,6 +521,8 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
         () => {
           // 🎁 Its reward, kept for the show by this firing (a ✔ after it's put away gives it too).
           if (parts.onRight?.length) session.askRewards = { ...(session.askRewards ?? {}), [askId]: parts.onRight };
+          // (Its 🙈 covered pictures start covered at every firing: an earlier one's uncovering is forgotten.)
+          coverSlidesAgain(session, [question, ...(parts.extraSlides ?? []), answer]);
           session.asked = {
             id: askId,
             at: Date.now(),

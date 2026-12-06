@@ -18,7 +18,7 @@ import {
   type Slide,
   type SlideElement,
 } from './model';
-import { clueSlideIndex, currentFinal, findClueRef, shownQuestionSlide, slidesRound } from './session';
+import { askedSlide, askedUp, clueSlideIndex, currentFinal, findClueRef, shownQuestionSlide, slidesRound } from './session';
 import { forgetShown, itemHidden, putItemShown } from './hidden';
 
 /** The key of items that show on every moment (📌 On every screen). */
@@ -75,8 +75,19 @@ function slideKey(session: Session, holder: Pick<Clue, 'questionSlide' | 'extraS
   return i === 0 ? '0' : (holder.extraSlides?.[i - 1]?.id ?? String(i));
 }
 
-/** The slide on stage now (a clue's question or answer, a slides round's, the tiebreaker's, the Final's), if any. */
+/**
+ * The slide on stage now (a question pop-up's question or answer on top; else a clue's, a slides round's, the
+ * tiebreaker's, the Final's), if any: its covered pictures are the 🙈 Hidden here row's, Q's and a click's.
+ */
 export function slideOnStage(session: Session, game: Game): Slide | undefined {
+  // (A question pop-up up: its slide is on top, over whatever the round has on air.)
+  const asked = askedUp(session);
+  if (asked) return asked.revealed ? asked.q.answerSlide : askedSlide(asked);
+  return roundSlideOnStage(session, game);
+}
+
+/** The round's slide on stage, under a question pop-up if one is up (see slideOnStage). */
+export function roundSlideOnStage(session: Session, game: Game): Slide | undefined {
   if (session.intro?.stage === 'title' && session.phase !== 'clue') return undefined;
   const sr = session.phase === 'slides' ? slidesRound(session, game) : undefined;
   if (sr) return shownQuestionSlide(session, sr);

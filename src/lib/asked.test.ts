@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { newGame, textSlide, type Action, type StatField } from './model';
+import { newGame, newImageEl, textSlide, type Action, type StatField } from './model';
+import { itemHidden, putItemShown } from './hidden';
 import { newStatField } from './toolset';
 import { HOST_VIEWER } from './visibility';
 import { newLive } from './live';
@@ -92,6 +93,26 @@ describe('a question pop-up (Session.asked)', () => {
     expect(askedUp(ctx.session)!.from).toBe('Question');
     ctx.session.currentRound++;
     expect(askedUp(ctx.session)).toBeNull();
+  });
+
+  it('its 🙈 covered pictures start covered at every firing; Undo of the asking puts what was shown back', () => {
+    const ctx = setup();
+    const pic = { ...newImageEl('m1'), cover: { look: 'card' as const } };
+    const ans = { ...newImageEl('m2'), cover: { look: 'blur' as const } };
+    const q: Q = { ...riddle, cards: undefined, question: { background: {}, elements: [pic] }, answer: { background: {}, elements: [ans] } };
+    runAction(ctx, q, 'Orb: Ask the question');
+    // (Its copy keeps the pictures' ids: uncovering one is the record's, by id.)
+    expect(ctx.session.asked!.q.questionSlide.elements[0].id).toBe(pic.id);
+    expect(itemHidden(ctx.session.reveals, pic)).toBe(true);
+    putItemShown(ctx.session, pic.id, true);
+    putItemShown(ctx.session, ans.id, true);
+    ctx.session.asked = null;
+    runAction(ctx, q, 'Orb: Ask the question');
+    expect(itemHidden(ctx.session.reveals, pic)).toBe(true);
+    expect(itemHidden(ctx.session.reveals, ans)).toBe(true);
+    undoAction(ctx.session);
+    expect(itemHidden(ctx.session.reveals, pic)).toBe(false);
+    expect(itemHidden(ctx.session.reveals, ans)).toBe(false);
   });
 
   it('says a secret space quietly, and seats whoever set it off when they answer', () => {

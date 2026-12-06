@@ -411,6 +411,20 @@ describe('button labels', () => {
       'Debate › Slide 1 › Card 2 (blurred)',
       'Debate › Slide 1 › Card Mystery',
     ]);
+    // (An "❓ Ask a question" button's question and answer slides too: a token's Spend here.)
+    const orbPic = { ...newImageEl('m3'), cover: { look: 'card' as const } };
+    const orb = { ...newStatField('Orb'), id: 'orb' };
+    const question = { background: {}, elements: [orbPic] };
+    orb.onUse = [{ id: 'oq', do: 'question', question, answer: { background: {}, elements: [] } }];
+    game.statFields = [orb];
+    expect(coveredItems(game).map((x) => x.where)).toEqual([
+      'Debate › Slide 1 › Card 1',
+      'Debate › Slide 1 › Card 2 (blurred)',
+      'Debate › Slide 1 › Card Mystery',
+      'Token: Orb › Card 1',
+    ]);
+    expect(describeAction(game, { id: 'oq2', do: 'reveal', item: orbPic.id })).toBe('Show card 1');
+    delete game.statFields;
     const show: Action = { id: '1', do: 'reveal', item: b.id };
     expect(describeAction(game, show)).toBe('Show card 2 (blurred)');
     expect(describeAction(game, { id: '2', do: 'hide', item: c.id })).toBe('Hide card Mystery');

@@ -141,9 +141,9 @@ export type CoveredItem = { el: SlideElement; slide: Slide; where: string };
 const COVER_WORDS: Record<string, string> = { card: '', blur: ' (blurred)', hidden: ' (gone)' };
 
 /**
- * Every slide item with a cover in the game (the slides that can have them: a tile's, the Final's, a slides round's and
- * the tiebreaker's), in order, each named by where it is and its card as viewers see it (its label, else its number on
- * its slide): what a 👁 Show / 🙈 Hide button can aim at.
+ * Every slide item with a cover in the game (the slides that can have them: a tile's, the Final's, a slides round's, the
+ * tiebreaker's, and an "❓ Ask a question" button's question and answer slides), in order, each named by where it is and
+ * its card as viewers see it (its label, else its number on its slide): what a 👁 Show / 🙈 Hide button can aim at.
  */
 export function coveredItems(game: Game): CoveredItem[] {
   const out: CoveredItem[] = [];
@@ -170,6 +170,10 @@ export function coveredItems(game: Game): CoveredItem[] {
     questionSlides(game.tiebreaker).forEach((slide, j) => add(slide, `Tiebreaker › question${j ? ` slide ${j + 1}` : ''}`));
     add(game.tiebreaker.answerSlide, 'Tiebreaker › answer');
   }
+  // Question buttons' slides (allSlides walks every button list: an RPG object's, a space's, a token's, a wheel slice's,
+  // a die face's). Only theirs carry covers there: a pop-up's and a 🤫 card's never do (the editor takes them off).
+  const seen = new Set(out.map((x) => x.slide));
+  for (const { slide, where } of allSlides(game)) if (!seen.has(slide) && slide.elements.some((e) => e.cover)) (seen.add(slide), add(slide, where));
   return out;
 }
 

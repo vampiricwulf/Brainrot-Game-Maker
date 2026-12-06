@@ -545,7 +545,9 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   box, and inline rich text (per-word color and bold).
 - **Effects / animations** (entrance, per element): none, fade, pop/zoom, slide from edge, typewriter
   (text), shake, and spin. Optional delay. Plays when the slide is shown.
-- **🙈 Hidden in play** (the Inspector's section on a clue's, a Final's, a slides round's and the tiebreaker's slides, and
+- **🙈 Hidden in play** (the Inspector's section on a clue's, a Final's, a slides round's and the tiebreaker's slides, an
+  "❓ Ask a question" button's question and answer slides (✎ Question…; each firing starts with them covered again: the
+  asking step forgets what the record says of them, hidden.ts `coverSlidesAgain`, so its Undo puts that back), and
   on the stage's items in play; never a 🤫 card's, nor a board's pictures, `ElementBase.cover`; an RPG screen's objects
   have the same select in their own panel, ObjectPanel, and the screen menu's 🙈 Hidden in play ▸, `coverable="screen"`:
   it writes `secret` with every hidden look, never 🏅 ranked): Not hidden · Under a numbered card ·
@@ -1563,7 +1565,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   step each, for a reveal board one key at a time; with none hidden it says "Nothing hidden on stage". An RPG object's
   are its card's steps ("Show Chest", quiet "Show a hidden object"); one never secret is in the row only while it's
   hidden (the bridge collapses), and 🙈 Hide them all again puts back only what was made hidden. Board spaces aren't
-  in the row (nor `Q`).
+  in the row (nor `Q`). With a question pop-up up, the slide on stage is its (stageitems.ts `slideOnStage`, the pop-up on
+  top; `roundSlideOnStage` the round's under it): the row, `Q` and a click on the stage reach its covered pictures (the
+  click never reveals its answer); placed stage pictures stay the moment's under it.
 - **The board-game and RPG stage by keyboard**: the host's board-game board is one Tab stop (a roving tabindex: the space
   the keys were last on, else the turn player's, else Start), the arrows go to the nearest space that way (spaceToward,
   as in the editor), `Enter` or `Space` opens its card (the controls come back for it) and `Shift+F10` its menu. A space
@@ -2283,7 +2287,7 @@ moves something adds its line there. The main keys:
 | `Shift`+click on the blue button | Its step without asking (must items still ask) |
 | `Esc` / `Shift+Esc` | Back to board (marks the tile used; with no points given and the answer not shown, ↩ Put back instead) / ↩ Put back (keep tile): the tile stays playable |
 | `K` or `B` | "Be right back" cover: the countdown and media wait under it, and so do phone buzzers (`HostState.held`: no buzz counts or is early, answers and wagers wait; off, the buzzers open on a new armId. `HostState.cover`, to a room that lists `'results'`: the card's words, in every phase, which phones show paused; a room from before gets `held` alone and its phones say "Paused") |
-| `Q` | 👁 Show next: the next hidden thing in 🙈 Hidden here, in its order (the cards 1, 2, 3…; an RPG screen's hidden objects) |
+| `Q` | 👁 Show next: the next hidden thing in 🙈 Hidden here, in its order (the cards 1, 2, 3…; a question pop-up's, when one is up; an RPG screen's hidden objects) |
 | `T` / `Shift+T` | Start/pause the countdown / 10 more seconds |
 | `Shift+M` | 🔇 Stop sounds: everything viewers hear (§6.7, Playing now): the slide's media paused, game sounds ended, the RPG music silenced until its track changes. `M` mutes the slide's media only |
 | `D` dice · `W` wheel · `O` roll-off (a buzzer tie: 🏁 Roll-off: who answers, never asking; a tie for first at the end: 🏁 Roll-off for the win) · `S` 📊 Standings on screen | Tools |

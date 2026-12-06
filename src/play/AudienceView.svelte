@@ -1433,7 +1433,7 @@
           in:fade|global={{ duration: 300 }}
         >
           <div class="slide-area" style:scale={askFit?.scale} style:transform-origin={askFit && `50% ${askFit.originY}px`} use:inkOf
-            ><SlideView slide={asked.revealed ? asked.q.answerSlide : askedSlide(asked)} {role} reveals={session.reveals} /></div
+            ><SlideView slide={asked.revealed ? asked.q.answerSlide : askedSlide(asked)} {role} reveals={session.reveals} {onuncover} /></div
           >
         </div>
       {/key}

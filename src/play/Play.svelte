@@ -442,6 +442,7 @@
     pointInBox,
     slideHolder,
     slideOnStage,
+    roundSlideOnStage,
     stageMoment,
     toStage,
   } from '../lib/stageitems';
@@ -5126,6 +5127,7 @@
   /** The moment on stage, as its items are kept (null: an RPG's or a board game's stage, or before the game starts). */
   const momentKey = $derived(app.live.pregame ? null : stageMoment(session, game));
   const itemsNow = $derived(itemsOnStage(session, momentKey));
+  // (A question pop-up's on top: Q, a click and 🙈 Hidden here reach its covered pictures.)
   const slideNow = $derived(slideOnStage(session, game));
   // A button's 👁 Show the next hidden thing does what Q does, on what's on stage when it's pressed.
   $effect(() => {
@@ -7682,7 +7684,7 @@
         id={itemsEdit.id}
         image={itemsEdit.image}
         placed={itemsEdit.placed}
-        under={slideNow}
+        under={roundSlideOnStage(session, game)}
         {dual}
         onclose={() => (itemsEdit = null)}
       />

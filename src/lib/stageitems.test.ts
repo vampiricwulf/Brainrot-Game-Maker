@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from './testgame';
 import { migrateGame, newId, newImageEl, newTextEl, SLIDE_H, SLIDE_W, type BoardRound, type SlideElement } from './model';
 import { backToBoard, newSession, openClue, rebaseSession, reveal, stepSlide } from './session';
+import { runAction } from './actions';
+import { newLive } from './live';
+import { textSlide } from './model';
 import { addClueSlide, clone, deleteClueSlide, duplicateClueSlide, insertClueSlide, moveClueSlide } from './ops';
 import { logged, redoAction, startStep, undoAction } from './toolset';
 import {
@@ -29,6 +32,8 @@ import {
   setCover,
   setUncovered,
   slideHolder,
+  slideOnStage,
+  roundSlideOnStage,
   textSized,
   TEXT_SIZES,
   STAGE_EVERY,
@@ -653,5 +658,21 @@ describe('textSized', () => {
     expect(wide.h).toBe(1080);
     const edge = textSized({ ...box, x: 1800, y: 1000 }, 1)!;
     expect(clampOnStage({ ...edge, rotation: 0 })).toEqual({ x: edge.x, y: edge.y });
+  });
+});
+
+describe('the slide on stage with a question pop-up up', () => {
+  it('the pop-up’s is on top (its answer once up), the round’s beneath; put away, the round’s again', () => {
+    const { game, clue, session } = played();
+    openClue(session, { round: 0, cat: 0, row: 0 }, game);
+    expect(slideOnStage(session, game)).toBe(clue.questionSlide);
+    runAction({ game, session, live: newLive(), selected: [] }, { id: 'q', do: 'question', question: textSlide('Riddle?'), answer: textSlide('Piano') });
+    const a = session.asked!;
+    expect(slideOnStage(session, game)).toBe(a.q.questionSlide);
+    expect(roundSlideOnStage(session, game)).toBe(clue.questionSlide);
+    a.revealed = true;
+    expect(slideOnStage(session, game)).toBe(a.q.answerSlide);
+    session.asked = null;
+    expect(slideOnStage(session, game)).toBe(clue.questionSlide);
   });
 });

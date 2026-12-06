@@ -10,7 +10,10 @@
 // with more cards out than the phones' 8 (that limit is the buzzer room's). In one window, a slice's button for a 🔒 token
 // says "a token changed". A button can hand out one of the 🤫 Cards (MERGES-2-SPEC §K): offered by name, sent by
 // reference (the 🤫 Cards list marks it · out), never twice to the same player, and after the card is changed in the
-// editor (▶ Resume with my edits), Out now offers ↻ Send again.
+// editor (▶ Resume with my edits), Out now offers ↻ Send again. A question button's picture (round 3 merges, Area Q,
+// Q4): ✎ Question… offers 🙈 Hidden in play on it; in play, spending the 🔮 Orb puts it up covered on stream, the 🙈
+// Hidden here row lists it, a click on the stage uncovers it (one step: Ctrl+Z covers it again), Q uncovers it too,
+// and the next firing starts with it covered again.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
@@ -91,8 +94,11 @@ const watch = (p, name) => {
 try {
   browser = await launchChromium();
 
-  const files = { pic: png(40, 200, 90, 300, 200) };
-  const media = [{ id: 'pic', name: 'jhxvb-map.png', mime: 'image/png', size: files.pic.length, kind: 'image' }];
+  const files = { pic: png(40, 200, 90, 300, 200), riddle: png(200, 40, 90, 300, 200) };
+  const media = [
+    { id: 'pic', name: 'jhxvb-map.png', mime: 'image/png', size: files.pic.length, kind: 'image' },
+    { id: 'riddle', name: 'riddle.png', mime: 'image/png', size: files.riddle.length, kind: 'image' },
+  ];
   const spy = {
     ...box(300),
     x: 900,
@@ -168,7 +174,26 @@ try {
       },
     ],
     items: [{ id: 'i_scroll', name: 'Secret scroll', stackable: false }],
-    statFields: [],
+    // (Spending a 🔮 Orb asks a question with a picture: ✎ Question… covers it, 🙈 Hidden in play.)
+    statFields: [
+      {
+        id: 'f_orb',
+        name: 'Orb',
+        type: 'number',
+        start: 2,
+        symbol: '🔮',
+        audience: 'sheet',
+        display: 'counter',
+        onUse: [
+          {
+            id: 'a_riddle',
+            do: 'question',
+            question: slide(text('Riddle-orb question'), { ...image('riddle', 400), id: 'el_riddle_pic' }),
+            answer: slide(text('Riddle-orb answer')),
+          },
+        ],
+      },
+    ],
     wheels: [
       {
         id: 'w_whisper',
@@ -483,6 +508,25 @@ try {
   await host.keyboard.press('Control+y');
   await until(async () => (await sound.inputValue()) === 'right', 'Ctrl+Y: Right again');
 
+  // ---------- A question button's picture: 🙈 Hidden in play, in ✎ Question… ----------
+  {
+    const orbRow = host.locator('[data-token]', { has: host.getByRole('button', { name: 'Delete Orb' }) });
+    await orbRow.getByRole('button', { name: /^▸ More/ }).click();
+    await orbRow.getByRole('button', { name: '✎ Question…' }).click();
+    const rq = host.locator('[data-question-dialog]');
+    await rq.waitFor();
+    const pic = rq.locator('.slide .el[data-el="el_riddle_pic"]').first();
+    await pic.waitFor();
+    const b = await pic.boundingBox();
+    await host.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+    const hiddenInPlay = rq.locator('select[aria-label="🙈 Hidden in play"]');
+    await hiddenInPlay.waitFor();
+    await hiddenInPlay.selectOption('card');
+    assert((await hiddenInPlay.inputValue()) === 'card', '✎ Question…: a picture on its question can be 🙈 Hidden in play, under a numbered card');
+    await rq.getByRole('button', { name: 'Done' }).click();
+    await rq.waitFor({ state: 'detached' });
+  }
+
   // ---------- Play, with phones for Ann and Bob ----------
   await host.getByRole('button', { name: '▶ Play' }).click();
   const roomCard = host.getByRole('region', { name: 'Phone buzzers' });
@@ -543,6 +587,51 @@ try {
   const ct = cardsTool(host);
   assert((await ct.button.innerText()).trim() === '🤫 Cards · 1 out', 'it is in 🤫 Cards’ Out now, counted');
   await host.keyboard.press('Escape');
+
+  // ---------- A question pop-up's covered picture (🙈 Hidden in play on a question button's slide) ----------
+  {
+    const spendOrb = async () => {
+      await host.evaluate(() => /** @type {HTMLElement | null} */ (document.activeElement)?.blur?.());
+      await host.keyboard.press('i');
+      const players = host.getByRole('dialog', { name: 'Players' });
+      await players.waitFor();
+      await players.getByRole('group', { name: "Ann's card" }).getByRole('button', { name: 'Orb: more' }).click();
+      await host.locator('.cm[role="menu"]').getByRole('menuitem', { name: '▶ Spend 1' }).click();
+      if (await players.isVisible()) await host.keyboard.press('Escape');
+      await stageBoxIn(host).locator('[data-asked]').getByText('Riddle-orb question').waitFor();
+    };
+    const audPic = aud.locator('[data-asked] [data-el="el_riddle_pic"]');
+    const audCovered = async () => (await audPic.locator('.cover-card').count()) === 1 && (await audPic.locator('img').count()) === 0;
+    const coverButton = host.locator('[data-cover-row] [data-cover="el_riddle_pic"]');
+    await spendOrb();
+    await audPic.waitFor();
+    assert(
+      (await audCovered()) && (await coverButton.count()) === 1 && (await coverButton.getAttribute('aria-label')) === 'Show 1 to viewers',
+      'spent, its question pops up with the picture covered on stream (its card, never the picture), and 🙈 Hidden here lists it',
+    );
+    // A click on it on the stage uncovers it, without revealing the answer; one step: Ctrl+Z covers it again.
+    await stageBoxIn(host).locator('[data-asked] [data-uncover="el_riddle_pic"]').click();
+    await until(async () => (await audPic.locator('.cover-card').count()) === 0, 'a click on the stage uncovers it');
+    assert(
+      (await stageBoxIn(host).locator('[data-asked] [data-slide="answer"]').count()) === 0 && (await coverButton.getAttribute('aria-label')) === 'Hide 1 again',
+      'a click on the covered picture uncovers it, the question still up (not its answer)',
+    );
+    await host.evaluate(() => /** @type {HTMLElement | null} */ (document.activeElement)?.blur?.());
+    await host.keyboard.press('Control+z');
+    await until(audCovered, 'Ctrl+Z covers it again');
+    // Q uncovers the next covered picture on the slide on stage: the pop-up's.
+    await host.keyboard.press('q');
+    await until(async () => (await audPic.locator('.cover-card').count()) === 0, 'Q uncovers the pop-up’s picture');
+    // Put away, and asked again: covered again.
+    const askedBox = hostPanelIn(host).locator('[data-tool-controls][data-asked]');
+    await askedBox.getByRole('button', { name: /Close/ }).click();
+    await stageBoxIn(host).locator('[data-asked]').waitFor({ state: 'detached' });
+    await spendOrb();
+    await audPic.waitFor();
+    assert(await audCovered(), 'the next firing starts with its picture covered again');
+    await askedBox.getByRole('button', { name: /Close/ }).click();
+    await stageBoxIn(host).locator('[data-asked]').waitFor({ state: 'detached' });
+  }
 
   // ---------- A wheel slice's: Skip sends nothing; 📤 Send to everyone else ----------
   await tools.getByRole('button', { name: '🎡 Wheel' }).click();
