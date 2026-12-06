@@ -10,9 +10,10 @@ export interface OpenOffer extends CardOffer {
   /** The round it was offered in: it's dropped when the round changes. */
   round: number;
   /**
-   * What offered it, as a place in the panel (a board game's landing box 'land', a space's card 'space:<id>', an RPG
-   * object's card 'object:<id>', the tool on the stage 'tool'): it shows under that while it's on screen, else at the
-   * top of the panel with the rest.
+   * What offered it, as a place in the panel (a board game's landing box 'land', a space's card 'space:<id>', a zone's
+   * card 'zone:<id>', the row of a zone's buttons on the turn of a player in it 'zone-turn', an RPG object's card
+   * 'object:<id>', the tool on the stage 'tool'): it shows under that while it's on screen, else at the top of the panel
+   * with the rest.
    */
   at?: string;
 }

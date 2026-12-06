@@ -779,7 +779,8 @@ one space a turn. You can also:
   who is in it, its buttons (an "Escape: roll dice", a shop, a wheel…), **📍 Send … here** and **📺 Show its screen**.
   Its buttons run for the players you picked, else whoever's turn it is, each one step for `Ctrl+Z` named with the
   zone ("Shadow Realm: Roll d6"); they never count as the turn's landing. In one window a button that sends to a secret
-  space says "?", as a space's does. `Esc` closes the card.
+  space says "?", as a space's does. `Esc` closes the card. On the turn of a player in a zone, the turn box says so
+  ("Ann is in Shadow Realm: 📍 Send them to a space first") and shows the zone's buttons under it, for that player.
 - A token's **▶ Spend** can move its player (↔ Move ±N spaces), skip their next turn or give them a roll again, as a
   space's buttons do. Spent outside a board-game round it says "This works only in board-game rounds", and the token
   is kept; so it is when the move has nowhere to go (a dead end: "Nowhere to go from here").

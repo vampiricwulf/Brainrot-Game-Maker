@@ -22,6 +22,23 @@ describe('a 🤫 card an action offers', () => {
     again();
     expect(offerShownAt(land)).toBe('top');
   });
+
+  it('a zone’s button’s offer is listed once, under the place of the button pressed, with its card open and the turn row up (MERGES-3-SPEC §Z.5)', () => {
+    cardOffers.list = [];
+    offerIn({ currentRound: 1 }, 'zone-turn')(offer('Shadow Realm: 🤫 Card for whoever’s in it'));
+    offerIn({ currentRound: 1 }, 'zone:z')(offer('Shadow Realm: 🤫 Card for whoever’s in it'));
+    const [row, card] = cardOffers.list;
+    // Both places on screen: the turn row ('zone-turn') and the zone's card ('zone:z').
+    const goes = [showPlace('zone-turn'), showPlace('zone:z')];
+    /** What a CardOffers at `at` lists (CardOffers.svelte's filter). */
+    const listedAt = (at?: string) => cardOffers.list.filter((o) => (at ? o.at === at : offerShownAt(o) === 'top')).map((o) => o.key);
+    expect([listedAt('zone-turn'), listedAt('zone:z'), listedAt()]).toEqual([[row.key], [card.key], []]);
+    // The turn row goes (Next turn ▶): its offer joins the rest at the top, still once.
+    goes[0]();
+    expect([listedAt('zone:z'), listedAt()]).toEqual([[card.key], [row.key]]);
+    goes[1]();
+    cardOffers.list = [];
+  });
 });
 
 describe('a wheel’s buttons kept under the landing box once a slice’s ↔ Move put it away (MERGES-3-SPEC §B.5)', () => {

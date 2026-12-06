@@ -1972,6 +1972,8 @@ describe('a board game’s turn (3.4 L)', () => {
 
   it('no item for a turn that ends without a move: off the board or in a zone, a slice with no number, nowhere to go; nor silenced rolling', () => {
     const { g, s, round, bs, at, setSteps } = playing();
+    // (A zone's buttons are no landing (MERGES-3-SPEC §Z.5): with none of them pressed, nothing is left either.)
+    round.zones[0].actions = [{ id: 'esc', do: 'dice', dice: 'd6' }];
     sendNow(g, s, ['a'], { zone: 'shadow' });
     expect(turn(at()).items).toEqual([]);
     setSteps(4);

@@ -915,7 +915,9 @@ RPG toolset: avatars, tokens and stats, shops, actions, wheels and the host-conf
   the one-window notes row opens it, with its notes, who is in it, its buttons, 📍 Send here and 📺 Show its screen (no
   passing row, no ▶ Run all, no Show / Hide to viewers). Its buttons run for the players picked, else whoever's turn it
   is, one step each named with the zone (`runZoneAction`), never the turn's landing; a 🤫 offer they make waits under
-  the card (`zone:<id>`). Its buttons aren't edited during the show (✎ Edit board edits spaces).
+  the card (`zone:<id>`). On the turn of a player in a zone the turn box shows its buttons too, for that player, in a
+  row of their own (`data-zone-turn`) whose offers wait under it (`'zone-turn'`), so an offer is never drawn twice with
+  the card open. Its buttons aren't edited during the show (✎ Edit board edits spaces).
 - **Win conditions:** secret or public, set by the host. They are notes plus an optional "check" the host runs by hand.
   How to win is one of the things hidden until the host shows it (`hidden.ts`, MERGES-3-SPEC §W): "Show it on the
   board" says how it starts, and during the show the host panel's 🏆 line shows or hides it for tonight (one undo

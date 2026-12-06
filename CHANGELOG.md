@@ -22,6 +22,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - A board game's How to win line in the host panel has 👁 Show to viewers and 🙈 Hide from viewers, so you can put the rule on the board, or take it off, during the show (one step for Ctrl+Z, for tonight only: the game keeps its "Show it on the board" tick) (c79e7d17).
 - A 👁 Show to viewers or 🙈 Hide from viewers button can aim at a board game's 🏆 How to win, so a space can reveal the real rule when someone lands on it. A space's list offers it, and so do a token's Spend, a wheel slice and a die face once the game has a board-game round. Its button says "Show How to win", never the rule. Pressed outside a board-game round, it says so and changes nothing (d8d57281).
 - An off-board zone has its own buttons (a shop, a wheel, an "Escape: roll dice"), run from its card: a zone's line in 📍 Spaces… and its label on the stage open the card, with its notes and buttons.
+- When the turn comes to a player in a zone, the zone's buttons show in the host panel for that player.
 
 ### Changed
 

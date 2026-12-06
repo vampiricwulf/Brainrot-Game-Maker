@@ -1,6 +1,7 @@
 // Board game rounds: build a board (a loop with a fork, a Start bonus, an off-board zone), then play it: roll, move,
 // pick the way at the fork, pass Start, take turns, send someone to the Shadow Realm, undo; a reload keeps a roll. The
-// editor shows a backdrop or zone with its background reset in the color viewers see.
+// editor shows a backdrop or zone with its background reset in the color viewers see. A zone's card (📍 Spaces…, its
+// label, the notes row) and its buttons, on its card and in the turn box on the turn of the player in it.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
@@ -1693,6 +1694,7 @@ try {
               { id: 'zs', do: 'shop', shop: 'sh_realm' },
               { id: 'zp', do: 'score', amount: 100, who: 'ask' },
               { id: 'zg', do: 'goto', space: 't2', who: 'party' },
+              { id: 'zc', do: 'card', slide: { background: { color: '#2a0845' }, elements: [] }, to: 'trigger' },
             ],
           },
         ],
@@ -1767,6 +1769,36 @@ try {
   assert(true, 'a click on the zone’s label on the stage opens its card');
   await zp.keyboard.press('Escape');
   await zoneCard.waitFor({ state: 'detached' });
+  // On the turn of the player in it (Ann's), the turn box keeps its line and shows the zone's buttons under it, for her.
+  const zoneTurn = hostPanelIn(zp).locator('[data-zone-turn]');
+  await zoneTurn.waitFor();
+  const turnSays = (await zoneTurn.innerText()).replace(/\s+/g, ' ').trim();
+  const turnLine = await hostPanelIn(zp).locator('[data-turn-next]').getAttribute('title');
+  assert(
+    turnSays.startsWith('In 🌀 Shadow Realm (Ann):') &&
+      ['Roll d6', 'Open Realm shop', '+$100'].every((n) => turnSays.includes(n)) &&
+      !!turnLine?.includes('Ann is in Shadow Realm'),
+    `Ann's turn in the zone: its line, and the zone's buttons under it for her (${turnLine} · ${turnSays})`,
+  );
+  await zoneTurn.getByRole('button', { name: '+$100' }).click();
+  await until(async () => (await annCard.innerText()).includes('$100'), 'the turn row’s +$100 gives Ann the points');
+  await zp.keyboard.press('Control+z');
+  await until(async () => !(await annCard.innerText()).includes('$100'), 'Ctrl+Z takes the turn row’s +$100 back');
+  assert(true, 'the turn row’s buttons run for Ann, and Ctrl+Z takes it back');
+  // With the zone's card open too, a 🤫 card from the turn row shows once, under the row (not under the card as well).
+  await spacesList.selectOption({ label: '🌀 Shadow Realm' });
+  await zoneCard.waitFor();
+  await zoneTurn.getByRole('button', { name: /^🤫 Card/ }).click();
+  const offers = zp.locator('[data-card-offer]');
+  await offers.first().waitFor();
+  await zp.waitForTimeout(200);
+  assert(
+    (await offers.count()) === 1 &&
+      !(await zoneCard.locator('[data-card-offer]').count()) &&
+      !(await zoneCard.evaluate((c) => !!c.parentElement?.querySelector('[data-card-offer]'))),
+    `with the zone's card open and the turn row up, the turn row's 🤫 card is offered once, under the row (${await offers.count()})`,
+  );
+  if (process.env.SHOTS) await zp.screenshot({ path: `${process.env.SHOTS}/boardgame-zone-turn.png` });
   await ctxZ.close();
 
   section('How to win: hidden until the host shows it, behind 🫣 Peek in one window (MERGES-3-SPEC §W)');

@@ -12,13 +12,13 @@
   import { app, hint, toast } from '../../lib/app.svelte';
   import { textOn } from '../../lib/colors';
   import { clickWord, keyNote, touchScreen } from '../../lib/touch.svelte';
-  import { describeAction, needsPlayers, runAction, screenTargetWords, type RunContext } from '../../lib/actions';
+  import { describeAction, needsPlayers, runAction, screenTargetWords, type ActionOn, type RunContext } from '../../lib/actions';
   import { teamsOn } from '../../lib/buzz';
   import { buzzerOn } from '../../lib/remote.svelte';
   import { clampSteps, currentPlayer, MAX_STEPS, spaceById, spaceListShown, spaceShown, unrevealed, waysOn } from '../../lib/boardgame';
   import { spaceSeen } from '../../lib/hidden';
   import { DragOrder } from '../../lib/dragorder.svelte';
-  import { type Action, type BoardSpace, type Game, type Session } from '../../lib/model';
+  import { type Action, type BoardSpace, type BoardZone, type Game, type Session } from '../../lib/model';
   import { liveGame } from '../../lib/tokens';
   import { lastAction, logged, stepText } from '../../lib/toolset';
   import { overlayDoneAt, toolOverlay } from '../../lib/live';
@@ -37,6 +37,7 @@
     revealSpace,
     rollMover,
     runLanding,
+    runZoneAction,
     sideWaits,
     sendNow,
     setTurn,
@@ -139,6 +140,15 @@
   let winHeld = $state(false);
   /** Zones with players in them, or on screen: their notes (how to escape…) are worth having at hand. */
   const zones = $derived(round && bs ? busyZones(round, bs) : []);
+  /**
+   * The off-board zone the player whose turn it is stands in, when it has buttons (MERGES-3-SPEC §Z.5): they show in the
+   * turn box, under its first line, for that player.
+   */
+  const turnZone = $derived.by(() => {
+    const at = turnId ? bs?.positions[turnId]?.zone : undefined;
+    const z = at ? round?.zones.find((x) => x.id === at) : undefined;
+    return z?.actions?.length ? z : undefined;
+  });
   /** This turn's move is made (or there's nothing to roll: a fork to pick). */
   const moved = $derived(!!bs && (!!bs.fork || (!!last && last.playerId === turnId && (last.turn ?? 0) === (bs.turns ?? 0))));
   /** A space's name here: in one window (on stream), a secret one not revealed yet is “?”, as on the board. */
@@ -147,7 +157,7 @@
   /** (A button's words, as the show has its tokens: one shown on the plates mid-show by name. A step's words, kept, go by the game's: `g`.) */
   const liveNow = $derived(liveGame(game, session));
   // (One window: a Show / Hide of a map screen names it only once the party has stood on it.)
-  const actText = (a: Action, on: 'land' | 'pass', g: Game = liveNow) =>
+  const actText = (a: Action, on: ActionOn, g: Game = liveNow) =>
     (!dual && screenTargetWords(g, session, a)) || describeAction(g, a, on, ctx.teams, dual ? undefined : seen);
   /** Goes up once the round's own dice (or movement wheel) land: the slot wakes. */
   let landedTick = $state(0);
@@ -276,6 +286,12 @@
     app.live.overlay = null;
     // Moved: the count is used up (a fork goes on with the steps left, not these).
     steps = null;
+  }
+
+  /** A button of the zone the turn's player is in, for them: its 🤫 offer waits under the row ('zone-turn'). */
+  function runTurnZone(z: BoardZone, a: Action): void {
+    if (!turnId) return;
+    toast(runZoneAction(game, session, app.live, z, a, [turnId], selected, !dual, 'zone-turn'), 3000);
   }
 
   /** A passed or landed space's button: logged with the space's name, as from its card. */
@@ -667,6 +683,16 @@
             <button class="good" onclick={() => move(fork.stepsLeft, n)}>→ {shown(n)}</button>
           {/each}
         </div>
+      {/if}
+
+      {#if turnZone && turnId}
+        <!-- The turn of a player in a zone: its buttons, for them, where a landing's show (its 🤫 offers under them, at a
+             place of their own: the zone's open card has another, so none is drawn twice). -->
+        <div class="row acts" data-zone-turn>
+          <span class="small">In <b>🌀 {turnZone.name}</b> ({turnName}):</span>
+          {#each turnZone.actions ?? [] as a (a.id)}<button class="small" onclick={() => runTurnZone(turnZone, a)}>{actText(a, 'zone')}</button>{/each}
+        </div>
+        <CardOffers {game} {session} {dual} {selected} at="zone-turn" />
       {/if}
 
       {#if last && (passed.length || landed)}
