@@ -777,7 +777,7 @@ type Action =
                                                                    //   Set to N of a token (or a stat's value)
   // (do: 'item' { item, qty, op: 'give' | 'take' } was an item's give or take: loaded as a do: 'stat' add ±qty)
   | { do: 'score'; amount: number; who: Who }
-  | { do: 'reveal' | 'hide'; object?: Id; screen?: ScreenRef; space?: Id; item?: Id; next?: true }  // one target (repair keeps the first);
+  | { do: 'reveal' | 'hide'; object?: Id; screen?: ScreenRef; space?: Id; item?: Id; next?: true; win?: true }  // one target (repair keeps the first);
                                                                    //   `screen` alone aims at a screen on the viewers' map
   | { do: 'timer'; seconds: number }
   | { do: 'shop'; shop: Id }
@@ -812,8 +812,8 @@ type Who = 'party' | 'selected' | 'picker' | 'ask' | 'all';        // 'ask' = th
   (`item`, the editor's lists only, not ⚙ Buttons… in play: **Hidden slide items**, each named by where it is and its
   card, "Round 2 › Debate #3 (question) › Card 2 (blurred)"; a Hide covers it again), or, a Show's only, **The next
   hidden thing on stage** (`next`), which does what Q does: the first still hidden in the 🙈 Hidden here row, so a wheel
-  slice or a die face can show the next card. Every list offers a Show; a Hide where there's an object, a space or an
-  item to aim at. Its button says "Show Trap Door", "Show Treasure (Start)", "Show card 3" or "Show the next hidden
+  slice or a die face can show the next card. Every list offers a Show; a Hide where there's an object, a space, an
+  item, a map screen or How to win (below) to aim at. Its button says "Show Trap Door", "Show Treasure (Start)", "Show card 3" or "Show the next hidden
   thing"; one window's words never name a secret ("Show ? (secret)", "a hidden object"). A space or item gone since is
   flagged ("That space no longer exists", "That item no longer exists"); a pasted one keeps a target that's here, else
   aims at the first one here. An older version does nothing for a space, an item or next. It can also aim at **🏆 How
