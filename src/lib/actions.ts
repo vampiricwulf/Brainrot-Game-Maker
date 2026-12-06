@@ -19,7 +19,7 @@ import {
   type World,
   type WorldState,
 } from './model';
-import { movePlayer, sendTo, skipTurns, spaceById, spaceSaid, turnKey } from './boardgame';
+import { clampSteps, movePlayer, sendTo, skipTurns, spaceById, spaceSaid, turnKey, walk } from './boardgame';
 import { blip, playSound, startTimer, type Live } from './live';
 import { BUILTIN, CUES, cueMedia, cueVolume, hasBuiltin, type CueKey } from './sounds';
 import { addWheel, openPlayerWheel, openWheel, playerWheelName, quickDice, rollDice } from './overlay';
@@ -723,21 +723,26 @@ function moveEach(board: BoardGameRound, bs: BoardGameState, who: string[], step
   // The mover's buttons from this turn (the spaces passed, and the one landed on: landing counts as passing) stay offered
   // after a "Back 3" from there, so a Start bonus passed on the way isn't lost by pressing that first.
   const kept = before && (before.turn ?? 0) === (bs.turns ?? 0) ? [...before.passed, ...(before.landed ? [before.landed] : [])] : [];
-  // (One player too: someone else's fork waiting for a way stays; a mover's own is replaced by where they get to now.)
-  let fork = bs.fork && !who.includes(bs.fork.playerId) ? bs.fork : undefined;
+  // (One player too: someone else's fork waiting for a way stays; a mover's own is replaced by where they get to now, or
+  // kept at a dead end.)
+  const waiting = bs.fork;
+  let fork = waiting && !who.includes(waiting.playerId) ? waiting : undefined;
   const lastOf: Record<string, BoardGameState['last']> = {};
   const said = who.map((id) => {
-    const was = { last: bs.last, after: bs.after, hop: bs.hop };
-    const line = movePlayer(board, bs, id, steps, undefined, hide, seen);
-    // A dead end (no way on, or nothing behind Start): nobody moved, so the board is as it was, and a token spent on it
-    // did nothing (it's kept), whoever moved last. (A stop at a fork is a move: it asks which way. A walk round a loop
-    // back to the same space is one too, so this asks whether a hop was made, not where they are.)
-    if (!bs.fork && bs.hop === was.hop) {
-      if (was.last) bs.last = was.last;
-      else delete bs.last;
-      if (was.after) bs.after = was.after;
-      return line;
+    // A dead end (no way on, or nothing behind Start): asked before moving, so the board is left exactly as it was (the
+    // mover's own fork waiting for a way, the last move, Next turn's memory) and a token spent on it did nothing (it's
+    // kept), whoever moved last. (A stop at a fork is a move: it asks which way.)
+    const from = bs.positions[id]?.space;
+    const n = clampSteps(steps);
+    if (from && n) {
+      const way = walk(board, from, n, undefined, bs.prev?.[id]);
+      if (!way.path.length && !way.fork) {
+        // (Not moved, so a fork of theirs still waits for a way.)
+        if (waiting?.playerId === id) fork ??= waiting;
+        return 'Nowhere to go from here';
+      }
     }
+    const line = movePlayer(board, bs, id, steps, undefined, hide, seen);
     if (bs.last && id === before?.playerId && kept.length) bs.last = { ...bs.last, passed: [...new Set([...kept, ...bs.last.passed])] };
     lastOf[id] = bs.last;
     fork ??= bs.fork;

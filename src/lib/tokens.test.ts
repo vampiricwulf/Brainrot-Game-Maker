@@ -5,7 +5,7 @@ import { runAction, type RunContext } from './actions';
 import { newLive } from './live';
 import { GAME_OWNER, newGame, newId, type Action, type BoardRound, type Game, type Session, type Shop, type StatField } from './model';
 import { applyScore, attachGains, goToRound, newSession, removePlayer, restorePlayer, toggleEvent } from './session';
-import { movePlayer, newBoardGameRound, sendTo } from './boardgame';
+import { movePlayer, newBoardGameRound, nextTurn, sendTo, skipTurns } from './boardgame';
 import { addStat, buy, logged, newStatField, redoAction, setShown, setStat, settleGains, stepText, undoAction } from './toolset';
 import {
   chipFacts,
@@ -323,6 +323,43 @@ describe('▶ Spend with a board move (↔ Move ±N, ⏭ Skip next turn, 🔁 Ro
     expect(bs().last).toMatchObject({ playerId: 'b', landed: end.id });
     spendToken(game, session, 'b', jail, on());
     expect([n(game, session, 'b', jail), bs().last?.landed]).toEqual([1, end.id]);
+  });
+
+  it('at a dead end the spender’s own fork waiting for a way stays, and the token is kept', () => {
+    const { game, session, round, bs, jail, on } = board();
+    // Start has two ways on and nothing behind it.
+    const [start, two, three] = round.spaces;
+    start.next = [two.id, three.id];
+    round.spaces.at(-1)!.next = [];
+    jail.onUse = [{ id: 'on1', do: 'steps', steps: -1, who: 'ask' }];
+    addStat(game, session, 'a', jail, 1, 'host');
+    expect(movePlayer(round, bs(), 'a', 4)).toBe('At Start: which way? (4 to go)');
+    const fork = JSON.stringify(bs().fork);
+    expect(spendToken(game, session, 'a', jail, on())).toBe(
+      'Get out of jail did nothing, so Ann keeps it (Ann spends 1 Get out of jail: Back 1 space: Ann · Nowhere to go from here)',
+    );
+    expect([n(game, session, 'a', jail), JSON.stringify(bs().fork)]).toEqual([1, fork]);
+  });
+
+  it('at a dead end Next turn’s memory and a skip added since are left as they were, and the token is kept', () => {
+    const { game, session, round, bs, jail, on } = board();
+    const end = round.spaces.at(-1)!;
+    end.next = [];
+    addStat(game, session, 'a', jail, 1, 'host');
+    movePlayer(round, bs(), 'a', 1);
+    nextTurn(bs());
+    movePlayer(round, bs(), 'b', 1);
+    nextTurn(bs());
+    expect(movePlayer(round, bs(), 'a', 10)).toBe(`Landed on ${end.name}`);
+    // ◀ Previous turn: Ann's move is kept for Next turn ▶; then Bob is to skip his next turn.
+    nextTurn(bs(), -1);
+    expect(bs().after?.last?.playerId).toBe('a');
+    skipTurns(bs(), ['b']);
+    const was = JSON.stringify(bs());
+    expect(spendToken(game, session, 'a', jail, on())).toBe(
+      'Get out of jail did nothing, so Ann keeps it (Ann spends 1 Get out of jail: Forward 1 space: Ann · Nowhere to go from here)',
+    );
+    expect([n(game, session, 'a', jail), JSON.stringify(bs())]).toEqual([1, was]);
   });
 
   it('outside a board-game round it says so and the token is kept', () => {
