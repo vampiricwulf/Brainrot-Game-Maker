@@ -358,25 +358,19 @@ try {
   assert(true, 'a Final’s card: F2 on its tab goes to its Card name, Enter back to its tab');
 
   // Use this style elsewhere › Everything in the whole game, from the Final's question, reaches its 🤫 cards: an outline
-  // put on the question's text is on the Leader hint's text after it. Then Ctrl+Z twice (the push, the outline). (A main
-  // text is clicked at its corner: a picture on the slide sits over its middle.)
+  // put on the question's text is on the Leader hint's text after it. Then Ctrl+Z twice (the push, the outline). (Each
+  // main text is the slide's lowest item, and the Leader hint's picture sits below it, apart.)
   {
     const insp = inspectorIn(host);
     const outline = insp.getByRole('checkbox', { name: 'Outline', exact: true });
     await main.getByRole('tab', { name: 'Question slide' }).click();
-    await main
-      .locator('.canvas .hit')
-      .first()
-      .click({ position: { x: 8, y: 8 } });
+    await main.locator('.canvas .hit').first().click();
     await outline.check();
     await host.getByRole('combobox', { name: 'Which slides get this style' }).selectOption('game-qa');
     await insp.getByRole('button', { name: 'Apply', exact: true }).click();
     await host.locator('.notice').filter({ hasText: "the game's clue text now" }).waitFor();
     await main.getByRole('tab', { name: '🤫 Leader hint' }).click();
-    await main
-      .locator('.canvas .hit')
-      .first()
-      .click({ position: { x: 8, y: 8 } });
+    await main.locator('.canvas .hit').first().click();
     await outline.waitFor();
     assert(
       await outline.isChecked(),
@@ -385,10 +379,7 @@ try {
     await host.keyboard.press('Control+z');
     await host.keyboard.press('Control+z');
     await main.getByRole('tab', { name: 'Question slide' }).click();
-    await main
-      .locator('.canvas .hit')
-      .first()
-      .click({ position: { x: 8, y: 8 } });
+    await main.locator('.canvas .hit').first().click();
     await outline.waitFor();
     assert(await until(async () => !(await outline.isChecked())), 'Ctrl+Z twice: the push and the outline are gone');
   }

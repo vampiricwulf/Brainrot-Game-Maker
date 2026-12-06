@@ -152,7 +152,10 @@ type Effect = 'stroke' | 'shadow' | 'glow' | 'background';
 /** The clue text's look: any of its fields (one left out: each clue's own). */
 export type ClueLook = { [K in ClueLookKey]?: K extends Effect ? NonNullable<TextEl[K]> | null : TextEl[K] };
 
-/** The numbers a look may hold, within the slide editor's own limits (and finite ones where it has none). */
+/**
+ * The numbers a look may hold, within the slide editor's own limits (and far past a slide's size where it has none, so a
+ * look the editor made comes back from a load unchanged).
+ */
 const LOOK_NUMBERS = {
   size: [8, 600],
   weight: [100, 900],
@@ -192,11 +195,11 @@ export function sanitizeClueLook(raw: unknown): ClueLook | undefined {
   if (raw.vAlign === 'top' || raw.vAlign === 'middle' || raw.vAlign === 'bottom') look.vAlign = raw.vAlign;
   const stroke = effect<NonNullable<TextEl['stroke']>>(raw.stroke, 'color', { width: [0, 60] });
   if (stroke !== undefined) look.stroke = stroke;
-  const shadow = effect<NonNullable<TextEl['shadow']>>(raw.shadow, 'color', { x: [-500, 500], y: [-500, 500], blur: [0, 200] });
+  const shadow = effect<NonNullable<TextEl['shadow']>>(raw.shadow, 'color', { x: [-4000, 4000], y: [-4000, 4000], blur: [0, 1000] });
   if (shadow !== undefined) look.shadow = shadow;
   const glow = effect<NonNullable<TextEl['glow']>>(raw.glow, 'color', { blur: [0, 200] });
   if (glow !== undefined) look.glow = glow;
-  const background = effect<NonNullable<TextEl['background']>>(raw.background, 'color', { padding: [0, 400], radius: [0, 400] });
+  const background = effect<NonNullable<TextEl['background']>>(raw.background, 'color', { padding: [0, 2000], radius: [0, 2000] });
   if (background !== undefined) look.background = background;
   return Object.keys(look).length ? look : undefined;
 }

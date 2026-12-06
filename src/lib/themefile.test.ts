@@ -258,6 +258,8 @@ describe('checking a theme from outside', () => {
     const t = { ...presetTheme('classic'), clueLook: { size: 72, shadow: null, background: { color: '#112233', padding: 10, radius: 4 } } };
     const file = parseThemeFile((await themeFileText('Look', t, [])).text);
     expect(file.theme.clueLook).toEqual(t.clueLook);
+    // 📥 Import theme… › 🎨 Use in this game: its files renamed, then put on the game's theme.
+    expect(withShared(presetTheme('dark'), renameThemeFiles(file.theme, new Map([['a', 'b']])), []).clueLook).toEqual(t.clueLook);
     expect((await parseThemeCode(await themeCode('Look', t))).theme.clueLook).toEqual(t.clueLook);
   });
 

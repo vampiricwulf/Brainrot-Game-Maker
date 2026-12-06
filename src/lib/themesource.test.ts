@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { addMyTheme, changeMyTheme, loadMyThemes, toSaved, withMyTheme, type MyTheme } from './mytheme';
-import { migrateGame, newGame } from './model';
+import { migrateGame, newGame, newTextEl } from './model';
+import { lookOf } from './cluetext';
 import { sameContent } from './roundcopy';
 import { presetTheme, type Theme } from './theme';
 import { compactTheme, themeFileText } from './themefile';
@@ -26,6 +27,16 @@ describe('where a game’s theme came from', () => {
     const t = withPreset({ ...presetTheme('dark'), clueFont: "'Oswald', sans-serif", clueLook }, 'neon');
     expect([t.clueFont, t.clueLook]).toEqual(["'Oswald', sans-serif", clueLook]);
     expect(themeOrigin({ ...t, source: { kind: 'preset', id: 'neon' } }, [])?.edited).toBe(false);
+  });
+
+  it('a clue text look made from a text comes back from migrateGame the same (the undo history stays at a reload)', () => {
+    const g = newGame();
+    const t = newTextEl('Who?');
+    Object.assign(t, { size: 72, weight: 400, stroke: { color: '#000000', width: 8 }, glow: { color: '#39ff14', blur: 20 } });
+    Object.assign(t, { shadow: { color: '#000000', x: 900, y: -900, blur: 500 }, background: { color: '#112233', padding: 600, radius: 600 } });
+    g.theme = { ...g.theme, clueLook: lookOf(t) };
+    const plain = JSON.stringify(g);
+    expect(sameContent(migrateGame(JSON.parse(plain)), JSON.parse(plain))).toBe(true);
   });
 
   it('a preset put on: that preset, until something changes', () => {
