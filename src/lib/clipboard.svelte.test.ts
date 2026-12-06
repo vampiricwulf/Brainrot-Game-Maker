@@ -385,7 +385,7 @@ describe('the 🗜 copy for phones of a copied thing’s picture (MERGES-3-SPEC 
       // A text box, then a plain clue: neither shows F.
       copyElements(b, [newTextEl('x')], null);
       expect(clipboard.media.map((m) => m.id)).toEqual(['vidF', 'p1']);
-      holdUsedBy(b, newClue(100));
+      holdUsedBy(b, newClue());
       expect(clipboard.media.map((m) => m.id)).toEqual(['vidF', 'p1']);
       // The buttons pasted into game C bring A's copy.
       const c = newGame();
