@@ -42,7 +42,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Typing saved dice's name in a board game's Move by box, or in a 🎲 Roll dice button's, is now one step for `Ctrl+Z`: before, the key that finished the name made a second step, so `Ctrl+Z` left the box one letter short (760283bc).
 - A pasted card button's picture, copied from another game, brings its 🗜 smaller copy for phones too: the one the game has when you copy, not one held from an earlier copy, and none once you've removed it. Copying something else in another game that has the same file keeps the copy it was held with (f4e147d7, 6403df60, f26d2731).
 - A copied category keeps its pictures when you copy a slide item afterwards, so pasting it into another game still brings them (f26d2731).
-- 📥 Import rounds… (and a copied round pasted into another game) now uses this game's own Potion, Sword and shop when it has the same ones, also where a token's Spend button gives another token (a Potion that heals HP), instead of bringing in "Potion (copy)", "Sword (copy)" and a second shop. A players' token of the same name as the game's pot or an opponent's token now comes in as a copy instead of being taken for it (9acaf5a1).
+- 📥 Import rounds… (a round or a 🎭 deal, and a copied round pasted into another game) now uses this game's own Potion, Sword and shop when it has the same ones, also where a token's Spend button gives another token (a Potion that heals HP), instead of bringing in "Potion (copy)", "Sword (copy)" and a second shop. A players' token of the same name as the game's pot or an opponent's token (one a deal's wheel slice gives, too) now comes in as a copy instead of being taken for it (9acaf5a1).
 
 ## 2026-12-05
 

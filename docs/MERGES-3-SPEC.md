@@ -167,7 +167,8 @@ accepted.
 - **G: joining the partner's typed-guess flag with the Question's ✍ flag**, multiple choice for a guess, 📺 Show their
   answers for sides, an "answers still coming" check for a guess.
 - **X: a theme row in Import rounds…**; any change to Import rounds…, 🎭 deals, 💾 Keep from the show, the tokens CSV,
-  the clue text import, 📂 Open and Save a copy.
+  the clue text import, 📂 Open and Save a copy, other than the one name rule that Import rounds… and 🎭 deals share
+  with a paste (§X.5, by the Owner's answer X(b); awaiting the owner's confirmation).
 - **T: a second, answer look in the theme, and full text controls on the Theme page.**
 - **Z: hiding a zone, a Show / Hide button aimed at a zone, "Make it a…" presets for zones, buttons offered on
   arrival, ▶ Run all on a zone's card.** A zone is never stored as a space.
@@ -1099,7 +1100,10 @@ token the panel masks.
   shop or card when the same apart from ids; an untitled 🤫 Card by id only; tokens settle before shops. What a thing
   points at is compared once that is settled, so matching goes round until nothing more matches (a Potion whose Spend
   heals HP is this game's once HP is), and only then is a copy made; two things that point at each other still don't
-  match. (Review fix, 2026-12-06: this reaches Import rounds… too, as it shares the rule.)
+  match. (Review fix, 2026-12-06: this reaches Import rounds… and 🎭 deals brought in through it too, as they share the
+  rule, by the Owner's answer X(b), "one engine and one name rule"; awaiting the owner's confirmation. Two games made
+  from the Mini quest then share one Potion, Sword and Village shop there too, and a players' Gold or a deal's wheel
+  slice giving it comes in as "Gold (copy)" where this game's only Gold is the game's.)
 - **A button pasted into a 🎁 reward list** whose token is the game's or an opponent's is left out (counted in the
   "can't work here" toast) before anything comes along with it. (Review fix, 2026-12-06.)
 - **Wheels and dice are not matched by name**, as in a round copy (`settleNames` settles tokens, stats, shops and
@@ -1111,9 +1115,9 @@ token the panel masks.
   above, as its own toast). A pasted partner clue's card copy stays.
 - **Pastes that only bring files** (board images, stage items during a show) are unchanged.
 - **Phone copies come along** (the 🗜 copy of a pasted card button's picture), which fixes the report's side note.
-- **Left as they are**: Import rounds… and its own toasts, the deal's "already in this game" check, 💾 Keep from the
-  show (the live game is a copy of the same game, so ids are the truth there), the tokens CSV, the clue text import,
-  📂 Open and Save a copy.
+- **Left as they are**, but for the one name rule above: Import rounds… and its own toasts, 🎭 deals and the deal's
+  "already in this game" check, 💾 Keep from the show (the live game is a copy of the same game, so ids are the truth
+  there), the tokens CSV, the clue text import, 📂 Open and Save a copy.
 
 ### X.6 Keys
 

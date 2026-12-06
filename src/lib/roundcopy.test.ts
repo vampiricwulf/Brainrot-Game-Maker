@@ -489,6 +489,37 @@ describe('🎭 deals between games (Import rounds…)', () => {
     expect(JSON.stringify(b)).toBe(before);
     expect([copied, merged, ids.size]).toEqual([[], [], 0]);
   });
+
+  it('a deal whose wheel slice gives the players’ Gold follows the one name rule: it isn’t this game’s pot (MERGES-3-SPEC §X.5)', () => {
+    const made = (owner?: 'game') => {
+      const g = withSpy();
+      const gold = { ...newStatField('Gold'), ...(owner ? { owner } : {}) };
+      g.statFields = [gold];
+      return { g, gold };
+    };
+    const a = made();
+    a.g.wheels[0].segments[0].actions = [{ id: newId(), do: 'stat', field: a.gold.id, op: 'add', amount: 2 }];
+    // Into a game whose only Gold is the game's pot: a copy of the players' Gold comes in.
+    const pot = made('game');
+    pot.g.deals = [];
+    pot.g.wheels = [];
+    const copied: string[] = [];
+    const merged: string[] = [];
+    const d = addDealFrom(pot.g, a.g, a.g.deals![0], copied, new Map(), merged)!;
+    expect(pot.g.statFields!.map((f) => f.name)).toEqual(['Gold', 'Gold (copy)']);
+    expect(copied).toEqual(['“Gold” token']);
+    expect(merged).toEqual([]);
+    const wheel = pot.g.wheels.find((w) => w.id === d.wheel)!;
+    expect(wheel.segments[0].actions?.[0].do === 'stat' && wheel.segments[0].actions[0].field).toBe(pot.g.statFields![1].id);
+    // Into one whose Gold is the players': this game's own.
+    const mine = made();
+    mine.g.deals = [];
+    mine.g.wheels = [];
+    const used: string[] = [];
+    addDealFrom(mine.g, a.g, a.g.deals![0], undefined, new Map(), used);
+    expect(mine.g.statFields!.map((f) => f.name)).toEqual(['Gold']);
+    expect(used).toEqual(['Gold']);
+  });
 });
 
 describe('an undo history goes on after an update (migrationKeeps)', () => {
