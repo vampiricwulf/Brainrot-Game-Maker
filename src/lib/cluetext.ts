@@ -3,6 +3,7 @@
 // whole look (size, weight, outline…: Theme.clueLook). A clue whose text was given a look of its own keeps it, field by
 // field: one with its own size still takes a new color.
 import { cardSlides, isBoard, isFinal, isSlides, newTextEl, questionSlides, slidesOfClue, type Clue, type Game, type Slide, type TextEl } from './model';
+import { cardTitle } from './phonecard';
 import { CLUE_LOOK_KEYS, type ClueLook, type ClueLookKey, type Theme } from './theme';
 
 const FACTORY = newTextEl();
@@ -26,6 +27,28 @@ export function clueSlides(game: Game): Slide[] {
 }
 
 const mainText = (s: Slide) => s.elements.find((e): e is TextEl => e.kind === 'text');
+
+/** The 🤫 cards the clue text reaches: a tile's, a Final's and the tiebreaker's. */
+function clueCards(game: Game): Slide[] {
+  const out: Slide[] = [];
+  for (const r of game.rounds) {
+    if (isBoard(r)) for (const c of r.categories) for (const cl of c.clues) out.push(...cardSlides(cl));
+    else if (isFinal(r)) out.push(...cardSlides(r));
+  }
+  if (game.tiebreaker) out.push(...cardSlides(game.tiebreaker));
+  return out;
+}
+
+/**
+ * Restyle the game's main texts (`write`) without changing a 🤫 card's title on the phones, its largest short line
+ * (phoneCard): a card whose title would move to another of its texts keeps its main text's size (it reads as a size of
+ * its own). The rest of the look still lands, and a card with one text takes the size too.
+ */
+export function keepCardTitles(game: Game, write: () => void): void {
+  const before = clueCards(game).map((s) => ({ s, t: mainText(s), size: mainText(s)?.size, title: cardTitle(s)?.id }));
+  write();
+  for (const b of before) if (b.t && b.size !== undefined && cardTitle(b.s)?.id !== b.title) b.t.size = b.size;
+}
 
 /** A style field of the clue text: its font, its color or one of its look's. */
 type Field = 'font' | 'color' | ClueLookKey;
@@ -71,19 +94,21 @@ function write(t: TextEl, k: Field, v: unknown): void {
  */
 function follow(game: Game, was: Values, now: Values, fields: readonly Field[]): number {
   let n = 0;
-  for (const s of clueSlides(game)) {
-    const t = mainText(s);
-    if (!t) continue;
-    let changed = false;
-    for (const k of fields) {
-      const v = t[k];
-      if ((same(v, was[k]) || ((k === 'font' || k === 'color') && same(v, FACTORY_VALUES[k]))) && !same(v, now[k])) {
-        write(t, k, now[k]);
-        changed = true;
+  keepCardTitles(game, () => {
+    for (const s of clueSlides(game)) {
+      const t = mainText(s);
+      if (!t) continue;
+      let changed = false;
+      for (const k of fields) {
+        const v = t[k];
+        if ((same(v, was[k]) || ((k === 'font' || k === 'color') && same(v, FACTORY_VALUES[k]))) && !same(v, now[k])) {
+          write(t, k, now[k]);
+          changed = true;
+        }
       }
+      if (changed) n++;
     }
-    if (changed) n++;
-  }
+  });
   return n;
 }
 

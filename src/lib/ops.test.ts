@@ -5,6 +5,7 @@ import {
   newClue,
   newFinalRound,
   newImageEl,
+  newTextEl,
   newRound,
   setSlideText,
   slideText,
@@ -15,7 +16,8 @@ import {
   type BoardRound,
   type Game,
 } from './model';
-import { clueSlides, followClueText, lookOf, makeClueText } from './cluetext';
+import { clueSlides, followClueText, keepCardTitles, lookOf, makeClueText } from './cluetext';
+import { ANY_SERVER, phoneCard } from './phonecard';
 import { addCard, setPartnerGame } from './partner';
 
 const board = (g: Game, i: number = 0) => g.rounds[i] as BoardRound;
@@ -88,6 +90,23 @@ describe('use this style elsewhere', () => {
     expect(whole).toHaveLength(clueSlides(game).length - 1);
     for (const scope of ['cat-q', 'cat-a', 'cat-qa', 'round-q', 'round-a', 'round-qa', 'game-q', 'game-a'])
       for (const c of cards) expect(textStyleTargets(game, round, from, scope, round.categories[0])).not.toContain(c);
+  });
+
+  it('“Everything in the whole game” keeps every 🤫 card’s title on the phones (keepCardTitles around the push)', () => {
+    const game = jeopardyGame();
+    const round = board(game, 0);
+    const card = addCard(round.categories[0].clues[1])!;
+    mainText(card).text = 'PARIS';
+    card.elements.push({ ...newTextEl('It’s the capital', { x: 100, y: 800, w: 1720, h: 200 }), size: 90 });
+    const lone = addCard(round.categories[0].clues[2])!;
+    const from = mainText(round.categories[0].clues[0].questionSlide);
+    Object.assign(from, { size: 72, italic: true });
+    keepCardTitles(game, () => {
+      restyle(from, textStyleTargets(game, round, from, 'game-qa'));
+      makeClueText(game, from);
+    });
+    expect(phoneCard(game, card, ANY_SERVER)).toMatchObject({ title: 'PARIS', text: 'It’s the capital' });
+    expect([mainText(card).size, mainText(card).italic, mainText(lone).size]).toEqual([newTextEl().size, true, 72]);
   });
 
   it('“Everything in the whole game” records the look in the theme: font, color and the rest, none as null', () => {

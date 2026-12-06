@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from './testgame';
 import { newRound, newTextEl, textSlide, type BoardRound, type Game, type TextEl } from './model';
 import { addCard } from './partner';
+import { ANY_SERVER, phoneCard } from './phonecard';
 import {
   clueSlides,
   FACTORY_FONT,
@@ -204,6 +205,30 @@ describe('the clue text, a whole look', () => {
     setClueText(g, 'font', "'Oswald', sans-serif");
     setClueLook(g, { italic: true });
     expect([(card.elements[0] as TextEl).font, (card.elements[0] as TextEl).italic]).toEqual(["'Oswald', sans-serif", true]);
+  });
+
+  it('a 🤫 card keeps its title on the phones through a new look, a theme put on and the reset; a one-text card takes the size', () => {
+    const g = jeopardyGame();
+    const clue = board(g).categories[0].clues[1];
+    const card = addCard(clue)!;
+    const cardMain = card.elements[0] as TextEl;
+    cardMain.text = 'PARIS';
+    // An added text box, smaller than the main text: the main text is the title, the box the words.
+    card.elements.push({ ...newTextEl('It’s the capital', { x: 100, y: 800, w: 1720, h: 200 }), size: 90 });
+    const lone = addCard(board(g).categories[0].clues[2])!;
+    const phone = () => phoneCard(g, card, ANY_SERVER);
+    expect(phone()).toMatchObject({ title: 'PARIS', text: 'It’s the capital' });
+    setClueLook(g, { size: 72, italic: true });
+    expect(phone()).toMatchObject({ title: 'PARIS', text: 'It’s the capital' });
+    expect([cardMain.size, cardMain.italic]).toEqual([newTextEl().size, true]);
+    expect((lone.elements[0] as TextEl).size).toBe(72);
+    setTheme(g, { ...g.theme, clueLook: { size: 60 } });
+    expect(phone()).toMatchObject({ title: 'PARIS', text: 'It’s the capital' });
+    setClueLook(g, undefined);
+    expect(phone()).toMatchObject({ title: 'PARIS', text: 'It’s the capital' });
+    // A size that keeps the pick still lands.
+    setClueLook(g, { size: 100 });
+    expect(cardMain.size).toBe(100);
   });
 
   it('the Theme page’s line', () => {

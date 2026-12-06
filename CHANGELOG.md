@@ -16,7 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Changed
 
-- Use this style elsewhere › Everything in the whole game now makes that look the game's clue text in 🎨 Theme: the whole look (size, weight, outline, shadow, glow, box, alignment), not only a font and a colour. New tiles, Finals, slides and 🤫 cards come in it, saved and shared themes carry it, and it reaches 🤫 cards. 🎨 Theme › Clue text shows the look in one line, with ✕ Reset look (cf60e2f4, 954eb8e9).
+- Use this style elsewhere › Everything in the whole game now makes that look the game's clue text in 🎨 Theme: the whole look (size, weight, outline, shadow, glow, box, alignment), not only a font and a colour. New tiles, Finals, slides and 🤫 cards come in it, saved and shared themes carry it, and it reaches 🤫 cards (each keeps its title on the phones). 🎨 Theme › Clue text shows the look in one line, with ✕ Reset look (cf60e2f4, 954eb8e9).
 - The Final's category on stream is drawn in the clue text's whole look, so it keeps matching the Final's question (56da6580).
 
 ### Fixed

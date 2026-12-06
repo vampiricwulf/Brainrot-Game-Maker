@@ -59,7 +59,7 @@
   import { isLinkProblem, isMediaHost, parseMediaLink, youtubeStart } from '../../lib/links';
   import { registerGameFonts, uploadedFamily } from '../../lib/fonts';
   import { clone, restyle } from '../../lib/ops';
-  import { followClueLook, makeClueText } from '../../lib/cluetext';
+  import { followClueLook, keepCardTitles, makeClueText } from '../../lib/cluetext';
   import { loadMyThemes } from '../../lib/mytheme';
   import { themeOrigin } from '../../lib/themesource';
   import { align as alignTo, centreOn, clampOnto, elementsAt, keepOnStage, restack, type Pt, type Restack } from '../../lib/layers';
@@ -856,8 +856,13 @@
     undoApi.step(
       `Restyled the main text on ${slides}`,
       () => {
-        restyle(el, targets);
-        if (whole) makeClueText(game, el);
+        // (Every 🤫 card keeps its title on the phones: a card the new size would re-title keeps its own size.)
+        if (whole)
+          keepCardTitles(game, () => {
+            restyle(el, targets);
+            makeClueText(game, el);
+          });
+        else restyle(el, targets);
       },
       { place: itemPlace(game, el.id) ?? undefined },
     );

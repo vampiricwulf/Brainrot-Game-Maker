@@ -216,6 +216,16 @@ function lastingLink(ref: MediaRef, kind: 'image' | 'video' | 'audio', edited: b
 /** A stored file that phones get from the link it was added from (lastingLink): a 🗜 copy wouldn't help it. */
 export const phonesGetLink = (ref: MediaRef): boolean => ref.kind !== 'font' && !ref.url && !!lastingLink(ref, ref.kind, false);
 
+/** A card's texts with words, top to bottom. */
+const cardTexts = (slide: Slide) => slide.elements.filter((e): e is TextEl => e.kind === 'text' && !!e.text.trim()).sort(byPlace);
+
+/** A card's title on the phones: its largest short line, when it has other words too (in a tie, the first by place). */
+export function cardTitle(slide: Slide): TextEl | undefined {
+  const texts = cardTexts(slide);
+  const short = texts.filter((t) => t.text.trim().length <= CARD_TITLE_MAX && !t.text.trim().includes('\n'));
+  return texts.length > 1 && short.length ? short.reduce((a, b) => (b.size > a.size ? b : a)) : undefined;
+}
+
 /**
  * A card as the phones get it (partner-clues spec §12.3): a title (its largest short line, when it has other words
  * too), its words, then each item in order. An online item goes as its link; a file from this computer goes as the
@@ -223,9 +233,8 @@ export const phonesGetLink = (ref: MediaRef): boolean => ref.kind !== 'font' && 
  * editor's 📱 preview, the host column and what the room gets all come from here.
  */
 export function phoneCard(game: Pick<Game, 'media'>, slide: Slide, can: PhoneCan): PhoneCardContent {
-  const texts = slide.elements.filter((e): e is TextEl => e.kind === 'text' && !!e.text.trim()).sort(byPlace);
-  const short = texts.filter((t) => t.text.trim().length <= CARD_TITLE_MAX && !t.text.trim().includes('\n'));
-  const head = texts.length > 1 && short.length ? short.reduce((a, b) => (b.size > a.size ? b : a)) : undefined;
+  const texts = cardTexts(slide);
+  const head = cardTitle(slide);
   const words = texts
     .filter((t) => t !== head)
     .map((t) => t.text.trim())
