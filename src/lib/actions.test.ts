@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   cardTargets,
   describeAction,
+  itemCard,
   needsPlayers,
   onCard,
   outcomeActions,
@@ -424,6 +425,8 @@ describe('button labels', () => {
       'Token: Orb › question › Card 1',
     ]);
     expect(describeAction(game, { id: 'oq2', do: 'reveal', item: orbPic.id })).toBe('Show card 1');
+    // (Its card alone, as one window's picker says it in play: never the token's name.)
+    expect(itemCard(game, orbPic.id)).toBe('card 1');
     // (Saved and opened again, its cover stays.)
     const reopened = migrateGame(JSON.parse(JSON.stringify(game)));
     const q2 = reopened.statFields?.[0].onUse?.[0];

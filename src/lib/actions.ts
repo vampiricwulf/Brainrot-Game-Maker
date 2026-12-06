@@ -350,8 +350,11 @@ export function describeAction(game: Game, a: Action, on?: ActionOn, teams = fal
  */
 export const stageHooks: { showNext?: () => number } = {};
 
-/** A slide item's card, as a button says it (“card 3”, “card 2 (blurred)”), from coveredItems. */
-function itemCard(game: Game, id: string): string | undefined {
+/**
+ * A slide item's card, as a button says it (“card 3”, “card 2 (blurred)”), from coveredItems: never where it is (its
+ * round, space, token or object), so one window may show it.
+ */
+export function itemCard(game: Game, id: string): string | undefined {
   const where = coveredItems(game).find((x) => x.el.id === id)?.where;
   return where && `card ${where.slice(where.lastIndexOf('› Card ') + '› Card '.length)}`;
 }
