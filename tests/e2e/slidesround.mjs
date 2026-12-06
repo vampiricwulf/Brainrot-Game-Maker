@@ -30,6 +30,7 @@ import {
   confirmStrip,
   finalControlsIn,
   hostPanelIn,
+  inspectorIn,
   roundTabsIn,
   stageBoxIn,
   statusLineIn,
@@ -125,6 +126,18 @@ try {
     scopes[0] === 'The other slides in this round' && scopes.filter((o) => o.includes('this round')).length === 1,
     `a slides round's Use this style elsewhere offers its other slides (${scopes.join(' / ')})`,
   );
+  // Everything in the whole game, from a slides round's slide, makes its text the game's clue text (then Undo: one step).
+  {
+    await page.getByRole('combobox', { name: 'Which slides get this style' }).selectOption('game-qa');
+    await inspectorIn(page).getByRole('button', { name: 'Apply', exact: true }).click();
+    const notice = page.locator('.notice').filter({ hasText: 'Style applied' });
+    const said = await notice.innerText();
+    assert(
+      /^Style applied to \d+ slides\. It is the game's clue text now \(🎨 Theme\)/.test(said),
+      `a slides round's slide pushed to the whole game is the game's clue text now (${said})`,
+    );
+    await notice.getByRole('button', { name: 'Undo' }).click();
+  }
   // A round name left empty: the box and the clue editor show the name it plays under, as its tab does.
   const nameBox = page.locator('main [data-round-name]');
   await nameBox.fill('');

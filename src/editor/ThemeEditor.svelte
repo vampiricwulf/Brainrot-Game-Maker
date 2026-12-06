@@ -449,9 +449,8 @@
         >
       {/if}
       <p class="muted small">
-        The main text of every question and answer, and of new ones (text you styled yourself keeps its look). With no font here, new text uses {FACTORY_FONT.split(
-          ',',
-        )[0].replace(/'/g, '')}.
+        The main text of every question and answer, and of new ones (text you styled yourself keeps its look). Use this style elsewhere › Everything in the
+        whole game, on a clue's text, makes its whole look the game's. With no font here, new text uses {FACTORY_FONT.split(',')[0].replace(/'/g, '')}.
       </p>
     </details>
 

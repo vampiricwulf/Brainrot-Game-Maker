@@ -5,6 +5,9 @@
 // to a preset), and the right-click menus (and Shift+F10) on the cards and the settings. A color box opens the app's own
 // color picker (by a click, Enter or its label; never Chromium's): Hex first and RGB beside it (kept after a reload),
 // the box changing live, a hex typed then Enter as one undo step, a bad one turned down, and Esc leaving no step.
+// The clue text is a whole look: Use this style elsewhere › Everything in the whole game makes a text's look the game's
+// (one Undo puts back both), the Theme page's line says it, new tiles and a main text brought back come in it, a theme
+// file takes it to another game, and ✕ Reset look puts each clue's own back.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
@@ -24,6 +27,7 @@ import {
   roundTabsIn,
   toastsIn,
   resultsPath,
+  inspectorIn,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -949,6 +953,142 @@ try {
   });
   assert(pixel === '0,0,255', `a file replaced in 🖼️ Media reaches the open audience window (its banner is ${pixel})`);
   await ctx2.close();
+
+  // ---------- The clue text is a whole look: set from a clue's text, kept in the theme ----------
+  // (In a window of its own, on a new game: the one above stays as it was left.)
+  {
+    const ctx3 = await browser.newContext({ viewport: { width: 1500, height: 1000 } });
+    const p = await ctx3.newPage();
+    p.on('pageerror', (e) => errors.push(`[clue look] ${e.message}`));
+    p.on('dialog', (d) => d.accept());
+    await p.goto(pathToFileURL(file).href);
+    await addClassicRounds(p);
+    const toTheme = () => p.getByRole('button', { name: '🎨 Theme' }).click();
+    const lookLine = p.locator('[data-k="clueLook"]');
+    const resetLook = p.getByRole('button', { name: '✕ Reset look' });
+    const pInsp = inspectorIn(p);
+    const outline = pInsp.getByRole('checkbox', { name: 'Outline', exact: true });
+    const bold = pInsp.getByRole('button', { name: 'Bold', exact: true });
+    const scope = p.getByRole('combobox', { name: 'Which slides get this style' });
+    const notice = p.locator('.notice');
+    /** The open slide's main text, selected: whether it has an outline and is bold. */
+    const mainLook = async () => {
+      await p.locator('.canvas .hit').first().click();
+      await outline.waitFor();
+      return { outline: await outline.isChecked(), bold: (await bold.getAttribute('aria-pressed')) === 'true' };
+    };
+    /** A board round's first tile (by its tab's words), its clue window open, its question typed. */
+    const openTile = async (round) => {
+      await roundTabsIn(p, { hasText: round }).first().click();
+      await p.locator('.grid .tile').first().click();
+      const clue = p.getByRole('dialog', { name: 'Edit clue' });
+      await clue.waitFor();
+      await clue.locator('[data-field="q"]').fill('Who is it?');
+      return clue;
+    };
+    /** The Final's question text, made the game's clue text with Use this style elsewhere › Everything in the whole game. */
+    const pushFromFinal = async () => {
+      await roundTabsIn(p, { hasText: 'Final' }).click();
+      await p.locator('.canvas .hit').first().click();
+      await scope.selectOption('game-qa');
+      await pInsp.getByText("Makes this the game's clue text in 🎨 Theme").waitFor();
+      await pInsp.getByRole('button', { name: 'Apply', exact: true }).click();
+      await notice.filter({ hasText: "the game's clue text now" }).waitFor();
+      return notice.innerText();
+    };
+
+    await toTheme();
+    await lookLine.waitFor();
+    assert(
+      (await lookLine.innerText()).startsWith('Look: each clue’s own') && (await resetLook.count()) === 0,
+      'Theme › Clue text: one line for the rest of the look, “Look: each clue’s own” in a new game, and no ✕ Reset look',
+    );
+    // The Final's question gets an outline and loses its bold, then is pushed to the whole game.
+    await roundTabsIn(p, { hasText: 'Final' }).click();
+    await p.locator('.canvas .hit').first().click();
+    await outline.check();
+    await bold.click();
+    const said = await pushFromFinal();
+    assert(
+      /^Style applied to \d+ slides\. It is the game's clue text now \(🎨 Theme\)/.test(said),
+      `Everything in the whole game says the style is the game's clue text now (${said})`,
+    );
+    // One Undo puts back both: the texts and the theme.
+    await notice.getByRole('button', { name: 'Undo' }).click();
+    await toTheme();
+    await lookLine.waitFor();
+    assert((await lookLine.innerText()).startsWith('Look: each clue’s own'), 'one Undo of the push puts the theme’s clue text back');
+    let clue = await openTile('Jeopardy!');
+    let look = await mainLook();
+    assert(!look.outline && look.bold, `and the clues it restyled (${JSON.stringify(look)})`);
+    await clue.getByRole('button', { name: 'Done' }).click();
+    // Pushed again: the Theme page's line says the look.
+    await pushFromFinal();
+    await toTheme();
+    await resetLook.waitFor();
+    const line = await lookLine.innerText();
+    assert(line.includes('outline') && line.includes('not bold'), `the Theme page's line says the pushed look (${line})`);
+    // The board's clues took it; a main text deleted and brought back comes back in it.
+    clue = await openTile('Jeopardy!');
+    look = await mainLook();
+    assert(look.outline && !look.bold, `the push reached the board's clues (${JSON.stringify(look)})`);
+    await p.locator('.itembar').getByRole('button', { name: '🗑 Delete' }).click();
+    await clue.getByRole('button', { name: '🅣 Text' }).click();
+    await outline.waitFor();
+    assert(
+      (await outline.isChecked()) && (await bold.getAttribute('aria-pressed')) === 'false',
+      'a main text deleted and brought back with 🅣 Text comes back in the whole look',
+    );
+    await clue.getByRole('button', { name: 'Done' }).click();
+    // A new round's tiles come in it.
+    await p.getByRole('button', { name: '＋ Add round' }).click();
+    await p.getByRole('menuitem', { name: /Jeopardy board/ }).click();
+    clue = await openTile('Double Jeopardy!');
+    look = await mainLook();
+    assert(look.outline && !look.bold, `a new round's tiles come in the clue text's whole look (${JSON.stringify(look)})`);
+    await clue.getByRole('button', { name: 'Done' }).click();
+    // Saved as a theme file, and put on another game: its clues take the look.
+    await toTheme();
+    await openThemeShare(p);
+    const [download] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: '⬇ Export theme' }).click()]);
+    const lookPath = resultsPath('themes-cluelook.brainrot-theme');
+    await download.saveAs(lookPath);
+    const lookData = JSON.parse(readFileSync(lookPath, 'utf8'));
+    assert(
+      !!lookData.theme.clueLook?.stroke && lookData.theme.clueLook.weight === 400,
+      `the theme file carries the clue text's look (${JSON.stringify(lookData.theme.clueLook)})`,
+    );
+    await p.getByRole('button', { name: 'New', exact: true }).click();
+    await answerReplace(p, 'Discard').catch(() => {});
+    await roundTabsIn(p).first().waitFor({ state: 'detached' });
+    await addClassicRounds(p);
+    await toTheme();
+    await lookLine.waitFor();
+    assert((await lookLine.innerText()).startsWith('Look: each clue’s own'), 'another game starts with each clue’s own look');
+    await openThemeShare(p);
+    const [chooser] = await Promise.all([p.waitForEvent('filechooser'), p.getByRole('button', { name: '📥 Import theme…' }).click()]);
+    await chooser.setFiles(lookPath);
+    const imported = p.getByRole('dialog', { name: /^Theme “/ });
+    await imported.waitFor();
+    await imported.getByRole('button', { name: '🎨 Use in this game' }).click();
+    await imported.waitFor({ state: 'detached' });
+    await resetLook.waitFor();
+    assert((await lookLine.innerText()).includes('outline'), 'the theme file put on another game brings the look');
+    clue = await openTile('Jeopardy!');
+    look = await mainLook();
+    assert(look.outline && !look.bold, `and that game's clues take it (${JSON.stringify(look)})`);
+    await clue.getByRole('button', { name: 'Done' }).click();
+    // ✕ Reset look: each clue's own again, on the clues too.
+    await toTheme();
+    await resetLook.click();
+    await resetLook.waitFor({ state: 'detached' });
+    assert((await lookLine.innerText()).startsWith('Look: each clue’s own'), '✕ Reset look: the line reads “Look: each clue’s own”');
+    clue = await openTile('Jeopardy!');
+    look = await mainLook();
+    assert(!look.outline && look.bold, `and the clues have a new text box's look again (${JSON.stringify(look)})`);
+    await clue.getByRole('button', { name: 'Done' }).click();
+    await ctx3.close();
+  }
 
   assert(errors.length === 0, `no page errors (${errors.join(' | ')})`);
   console.log('themes: all passed');

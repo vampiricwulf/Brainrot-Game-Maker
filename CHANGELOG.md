@@ -12,6 +12,12 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
+## Unreleased
+
+### Changed
+
+- Use this style elsewhere › Everything in the whole game now makes that look the game's clue text in 🎨 Theme: the whole look (size, weight, outline, shadow, glow, box, alignment), not only a font and a colour. New tiles, Finals, slides and 🤫 cards come in it, saved and shared themes carry it, and it reaches 🤫 cards. 🎨 Theme › Clue text shows the look in one line, with ✕ Reset look.
+
 ## 2026-12-05
 
 ### Added

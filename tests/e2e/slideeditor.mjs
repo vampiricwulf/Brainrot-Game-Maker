@@ -12,6 +12,8 @@
 // the same step. 🎨 Edit image on a moving GIF edits every frame, so it stays a moving GIF. New 🅣 Text boxes stay on the slide.
 // The image and drawing windows' headers in one order (↶ ↷, Reset apart, Cancel, the main button, ✕), the image editor's
 // tool keys (C, D, T, S, M; ✂ Crop pressed reads ✓ Done cropping), and the Drawpad's Keep drawing and Ctrl+Enter.
+// Use this style elsewhere: the whole game's two one-off copies say so, and Everything in the whole game's toast says it
+// is the game's clue text now.
 import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
@@ -1226,6 +1228,27 @@ try {
     assert((await band.innerText()).includes('Which meme is a cat?'), 'the Final’s answer: the note, and ▶ Preview draws its question’s band');
     await page.keyboard.press('Escape');
     await band.waitFor({ state: 'detached' });
+  }
+
+  // ---------- Use this style elsewhere: the whole game's two one-off copies, and Everything in the whole game ----------
+  {
+    await canvas.locator('.hit').first().click();
+    const scope = page.getByRole('combobox', { name: 'Which slides get this style' });
+    for (const one of ['game-q', 'game-a']) {
+      await scope.selectOption(one);
+      await insp.getByText("A one-off copy: the game's clue text stays as it is.").waitFor();
+    }
+    assert(true, '“Questions / Answers in the whole game”: their hint says they are one-off copies that leave the clue text as it is');
+    await scope.selectOption('game-qa');
+    await insp.getByText("Makes this the game's clue text in 🎨 Theme").waitFor();
+    await insp.getByRole('button', { name: 'Apply', exact: true }).click();
+    const notice = page.locator('.notice').filter({ hasText: 'Style applied' });
+    const said = await notice.innerText();
+    assert(
+      /^Style applied to \d+ slides\. It is the game's clue text now \(🎨 Theme\)/.test(said),
+      `“Everything in the whole game”: its toast says the style is the game's clue text now (${said})`,
+    );
+    await notice.getByRole('button', { name: 'Undo' }).click();
   }
 
   assert(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));

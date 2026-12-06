@@ -604,7 +604,8 @@ export function copyTextStyle(from: TextEl, to: TextEl): void {
 
 /**
  * The main text elements that "Use this style elsewhere" would restyle (never `from` itself).
- * scope: `${'cat' | 'round' | 'game'}-${'q' | 'a' | 'qa'}`; 'cat' needs the category (or finds nothing).
+ * scope: `${'cat' | 'round' | 'game'}-${'q' | 'a' | 'qa'}`; 'cat' needs the category (or finds nothing). 'game-qa',
+ * "Everything in the whole game", makes the style the game's clue text: every slide that takes it, 🤫 cards included.
  */
 export function textStyleTargets(
   game: Game,
@@ -618,15 +619,19 @@ export function textStyleTargets(
   const cats =
     where === 'cat' || slidesOnly ? (category ? [category] : []) : (where === 'game' || !round ? boardRounds(game) : [round]).flatMap((r) => r.categories);
   const slides: Slide[] = [];
+  const cards = where === 'game' && which === 'qa';
   for (const c of cats)
     for (const cl of c.clues) {
       if (which.includes('q')) slides.push(...questionSlides(cl));
       if (which.includes('a')) slides.push(cl.answerSlide);
+      if (cards) slides.push(...cardSlides(cl));
     }
   if (where === 'game')
     for (const r of [...game.rounds.filter(isFinal), ...(game.tiebreaker ? [game.tiebreaker] : [])]) {
       if (which.includes('q')) slides.push(...questionSlides(r));
       if (which.includes('a')) slides.push(r.answerSlide);
+      // (A Final's cards, as the Theme's clue text reaches them: not the tiebreaker's.)
+      if (cards && r !== game.tiebreaker) slides.push(...cardSlides(r));
     }
   // Slides rounds' slides go with the questions (the whole game's, or this slides round's own: `round` is a board).
   if (which.includes('q')) for (const r of game.rounds.filter(isSlides)) if (where === 'game' || slidesOnly?.id === r.id) slides.push(...questionSlides(r));

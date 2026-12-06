@@ -158,6 +158,12 @@ Slide items and whole slides copy and paste between clues, rounds and games, wit
 **⬇ Export theme** (a `.brainrot-theme` file) or **📋 Copy theme code** to share it, or **📥 Import theme…** /
 **⌨ Paste theme code…** to try someone else's.
 
+**Clue text** is the look of every question and answer's main text, and of new ones. Set its font and color here, or
+style one question's text in the slide editor and use **Use this style elsewhere › Everything in the whole game**: its
+whole look (size, bold, outline, shadow, glow, box, alignment…) becomes the game's clue text, 🤫 cards included. The
+Theme page shows that look in one line; **✕ Reset look** puts each clue's own back. Text you styled yourself keeps its
+own look, field by field. Saved and shared themes carry the clue text with them.
+
 ### Private cards
 
 A card can hold words, pictures, GIFs, videos, sounds or a link. Only the players you send it to see it. If you host

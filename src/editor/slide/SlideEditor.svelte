@@ -59,7 +59,9 @@
   import { isLinkProblem, isMediaHost, parseMediaLink, youtubeStart } from '../../lib/links';
   import { registerGameFonts, uploadedFamily } from '../../lib/fonts';
   import { clone, restyle } from '../../lib/ops';
-  import { followClueLook } from '../../lib/cluetext';
+  import { followClueLook, makeClueText } from '../../lib/cluetext';
+  import { loadMyThemes } from '../../lib/mytheme';
+  import { themeOrigin } from '../../lib/themesource';
   import { align as alignTo, centreOn, clampOnto, elementsAt, keepOnStage, restack, type Pt, type Restack } from '../../lib/layers';
   import {
     newAudioEl,
@@ -841,16 +843,32 @@
     if (held.length && (spacing || !free.length)) tell(lockedNote(held.length, nouns.thing));
   }
 
-  // Restyling many slides is one step, so it's done at once and offers Undo (the words stay the same).
+  // Restyling many slides is one step, so it's done at once and offers Undo (the words stay the same). Everything in the
+  // whole game makes the style the game's clue text in 🎨 Theme too, in the same step: one Undo puts both back.
   function applyStyle(el: TextEl, scope: string): void {
     const targets = styletargets?.(el, scope) ?? [];
     if (!targets.length)
       return void tell(styleslides && scope === 'round-q' ? 'This round has no other slides yet.' : 'There are no other slides in that group yet.');
     const slides = `${targets.length} slide${targets.length === 1 ? '' : 's'}`;
+    const whole = scope === 'game-qa';
     const top = undoApi.top;
     // It shows on this slide (the ones it changed may be anywhere).
-    undoApi.step(`Restyled the main text on ${slides}`, () => restyle(el, targets), { place: itemPlace(game, el.id) ?? undefined });
-    tell(`Style applied to ${slides}`, undoApi.top !== top ? undoApi.undo : undefined);
+    undoApi.step(
+      `Restyled the main text on ${slides}`,
+      () => {
+        restyle(el, targets);
+        if (whole) makeClueText(game, el);
+      },
+      { place: itemPlace(game, el.id) ?? undefined },
+    );
+    // (A preset keeps the game's clue text, so only a saved theme counts as edited by it.)
+    const edited = whole && !!themeOrigin(game.theme, loadMyThemes(), game.media)?.edited;
+    tell(
+      whole
+        ? `Style applied to ${slides}. It is the game's clue text now (🎨 Theme)${edited ? ', and the theme counts as edited' : ''}`
+        : `Style applied to ${slides}`,
+      undoApi.top !== top ? undoApi.undo : undefined,
+    );
   }
 
   /**

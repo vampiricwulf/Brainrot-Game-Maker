@@ -113,6 +113,16 @@ export function lookOf(t: TextEl): ClueLook {
 }
 
 /**
+ * Use this style elsewhere › Everything in the whole game: `from`'s font, color and whole look become the game's clue
+ * text (the caller copies it onto every main text, so all of them follow it again).
+ */
+export function makeClueText(game: Game, from: TextEl): void {
+  game.theme.clueFont = from.font;
+  game.theme.clueColor = from.color;
+  game.theme.clueLook = lookOf(from);
+}
+
+/**
  * A new main text takes the clue text (its fields still with a new text box's look). `theme` may be missing (a stage
  * drawn before a game is in).
  */

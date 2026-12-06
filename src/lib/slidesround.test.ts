@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from './testgame';
 import { gameProblem, isFinal, migrateGame, newSlidesRound, questionSlides, setSlideText, slideText, type Game, type SlidesRound } from './model';
 import { addClueSlide, clone, deleteClueSlide, moveClueSlide, reidRound, textStyleTargets } from './ops';
-import { clueSlides } from './cluetext';
+import { clueSlides, makeClueText } from './cluetext';
 import { randomizeDailyDoubles } from './session';
 import type { BoardRound, Session, TextEl } from './model';
 import { backToLastRound, clueSlideIndex, goToRound, newSession, rebaseSession, shownQuestionSlide, slidePosition, stepSlide } from './session';
@@ -192,6 +192,16 @@ describe('slides round', () => {
     const all = textStyleTargets(game, null, from, 'game-q');
     expect(all.length).toBeGreaterThan(2);
     expect(all).toEqual(expect.arrayContaining(own));
+  });
+
+  it('“Everything in the whole game” from one of its slides makes the game’s clue text, and reaches its other slides', () => {
+    const { game, intro } = withIntro();
+    const from = questionSlides(intro)[0].elements[0] as TextEl;
+    from.size = 64;
+    const all = textStyleTargets(game, null, from, 'game-qa');
+    expect(all).toEqual(expect.arrayContaining(textStyleTargets(game, null, from, 'round-q', null, intro)));
+    makeClueText(game, from);
+    expect(game.theme.clueLook?.size).toBe(64);
   });
 
   it('follows the theme’s clue text (its slides are among the clue slides)', () => {
