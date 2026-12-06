@@ -452,8 +452,7 @@
       if (a.do === 'shop' && !game.shops?.some((x) => x.id === a.shop) && !clipboard.shops.some((x) => x.id === a.shop)) a.shop = game.shops?.[0]?.id ?? '';
       if (a.do === 'wheel' && a.wheel !== PLAYER_WHEEL && !toolHere(game, a.wheel)) a.wheel = game.wheels[0]?.id ?? PLAYER_WHEEL;
       if (a.do === 'wheel' && a.also) a.also = a.also.filter((id) => id === PLAYER_WHEEL || toolHere(game, id));
-      // (Saved dice that don't come along: the button rolls what its box says, as typed.)
-      if (a.do === 'dice' && a.diceId && !toolHere(game, a.diceId)) delete a.diceId;
+      // (A 🎲 Roll dice button whose dice were deleted keeps its link, so it's still flagged: "Those dice no longer exist".)
     }
     step(`Pasted ${copies.length} button${copies.length === 1 ? '' : 's'}`, () => {
       adoptUsedBy(game, copies);

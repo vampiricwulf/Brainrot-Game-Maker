@@ -771,6 +771,17 @@ try {
   await page.locator('.canvas').getByRole('button', { name: 'Fate', exact: true }).click();
   await page.locator('.side .warn', { hasText: 'These dice were deleted' }).waitFor();
   assert(true, 'and its row says the dice were deleted');
+  // Copied and pasted on another space, the button keeps its link: flagged there too, not a box saying “Chaos dice”.
+  await page.locator('.side').getByRole('button', { name: '📋 Copy buttons' }).click();
+  await page.locator('.canvas').getByRole('button', { name: 'Finish', exact: true }).click();
+  const whenLanded = page.locator('.side .row', { has: page.getByRole('button', { name: '＋ Add button (when landed on)' }) });
+  await whenLanded.getByRole('button', { name: '📋 Paste 1 button' }).click();
+  await page.locator('.side .warn', { hasText: 'These dice were deleted' }).waitFor();
+  const bothLine = page.locator('nav .problem', { hasText: '2 buttons on spaces point nowhere' });
+  await bothLine.waitFor();
+  assert((await bothLine.count()) === 1, 'a pasted copy of a button whose dice were deleted stays flagged, in its row and the checklist');
+  await page.locator('.editor > header').getByRole('button', { name: 'Undo (Ctrl+Z)' }).click();
+  await goneLine.waitFor();
   await page.locator('.editor > header').getByRole('button', { name: 'Undo (Ctrl+Z)' }).click();
   await goneLine.waitFor({ state: 'detached' });
   // (Undo may go to where the step was taken: back to the space.)
