@@ -3,7 +3,7 @@ import { uploadedFamily } from './fonts';
 import { defaultEdits } from './imageedit';
 import { isBoard, isFinal, newImageEl, newVideoEl, textSlide, type Action, type MediaRef, type Slide } from './model';
 import { jeopardyGame } from './testgame';
-import { allCardSlides, allSlides, fileDeleted, itemFileDeleted, mediaPath, mediaPaths, mediaUsage } from './usage';
+import { allCardSlides, allSlides, coveredItems, fileDeleted, itemFileDeleted, mediaPath, mediaPaths, mediaUsage } from './usage';
 import { cardUses } from './phonecopies';
 import { newBoardGameRound, newBoardSpace } from './boardgame';
 import { newDeal } from './deals';
@@ -269,6 +269,12 @@ describe('a board game zone’s buttons (MERGES-3-SPEC §Z.5)', () => {
         { id: 'c', do: 'card', slide: card },
         { id: 'p', do: 'popup', slide: pop },
         { id: 's', do: 'sound', media: 'zsound' },
+        {
+          id: 'q',
+          do: 'question',
+          question: { background: {}, elements: [{ ...newImageEl('zq'), cover: { look: 'card' } }] },
+          answer: { background: {}, elements: [] },
+        },
       ],
     });
     game.rounds.push(bg);
@@ -276,5 +282,7 @@ describe('a board game zone’s buttons (MERGES-3-SPEC §Z.5)', () => {
     expect(allSlides(game).filter((r) => r.where === 'Race · Shadow Realm').length).toBeGreaterThanOrEqual(2);
     const used = mediaUsage(game);
     for (const id of ['zcard', 'zpop', 'zsound']) expect(used.get(id), id).toBeGreaterThan(0);
+    // (A question button's covered picture is a card a Show button can aim at.)
+    expect(coveredItems(game).map((x) => x.where)).toContain('Race · Shadow Realm › question › Card 1');
   });
 });
