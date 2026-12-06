@@ -16,8 +16,8 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
-- A token's Spend can move its player ±N spaces, skip a turn or roll again in a board game: once the game has a board-game round, its ＋ Add button offers ↔ Move ±N spaces, ⏭ Skip next turn and 🔁 Roll again, for whoever spent it. Spent outside a board-game round, it says so and the token is kept (615df25c).
-- A wheel slice or a die face can hold ↔ Move ±N, ⏭ Skip next turn and 🔁 Roll again for a board game: one press on "Back 3" puts the wheel away and moves the piece (whoever the spin was for, else whoever's turn it is). A score card of that spin not given yet is asked about first, and the slice's other buttons wait in a row under the landing box until Next turn ▶. In single-window mode a landing on a secret space still says "? (secret)" (81a20293, 23367a41).
+- A token's Spend can move its player ±N spaces, skip a turn or roll again in a board game: once the game has a board-game round, its ＋ Add button offers ↔ Move ±N spaces, ⏭ Skip next turn and 🔁 Roll again, for whoever spent it. Spent outside a board-game round, or where the move has nowhere to go, it says so and the token is kept (615df25c, a4d4cb88).
+- A wheel slice or a die face can hold ↔ Move ±N, ⏭ Skip next turn and 🔁 Roll again for a board game: one press on "Back 3" puts the wheel away and moves the piece (whoever the spin was for, else whoever's turn it is). A score card of that spin not given yet is asked about first (`Esc` there is Not yet; `N` again moves without it), and the slice's other buttons wait in a row under the landing box until Next turn ▶. A move with nowhere to go leaves the wheel up. In single-window mode a landing on a secret space still says "? (secret)" (81a20293, 23367a41, c3444bb5, f361dd23).
 
 ### Fixed
 
