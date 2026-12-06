@@ -19,8 +19,8 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - A 🚪 Go to a screen button has Arrive at, so a lever, a character, a token's Spend or a wheel slice can choose where the party arrives (2e741b2f).
 - A token's Spend can move its player ±N spaces, skip a turn or roll again in a board game: once the game has a board-game round, its ＋ Add button offers ↔ Move ±N spaces, ⏭ Skip next turn and 🔁 Roll again, for whoever spent it. Spent outside a board-game round, or where the move has nowhere to go, it says so and the token is kept, a which-way still waiting for them too (615df25c, a4d4cb88, 0682e484).
 - A wheel slice or a die face can hold ↔ Move ±N, ⏭ Skip next turn and 🔁 Roll again for a board game: one press on "Back 3" puts the wheel away and moves the piece (whoever the spin was for, else whoever's turn it is). A score card of that spin not given yet is asked about first, the check naming the move where the blue button was (`Esc` there is Not yet; `N` again moves without it), and the slice's other buttons wait in a row under the landing box until Next turn ▶. A move with nowhere to go leaves the wheel up. In single-window mode a landing on a secret space still says "? (secret)" (81a20293, 23367a41, c3444bb5, f361dd23, 6b6e9664, 9db7eda9).
-- A board game's How to win line in the host panel has 👁 Show to viewers and 🙈 Hide from viewers, so you can put the rule on the board, or take it off, during the show (one step for Ctrl+Z, for tonight only: the game keeps its "Show it on the board" tick).
-- A 👁 Show to viewers or 🙈 Hide from viewers button can aim at a board game's 🏆 How to win, so a space can reveal the real rule when someone lands on it. A space's list offers it, and so do a token's Spend, a wheel slice and a die face once the game has a board-game round. Its button says "Show How to win", never the rule. Pressed outside a board-game round, it says so and changes nothing.
+- A board game's How to win line in the host panel has 👁 Show to viewers and 🙈 Hide from viewers, so you can put the rule on the board, or take it off, during the show (one step for Ctrl+Z, for tonight only: the game keeps its "Show it on the board" tick) (c79e7d17).
+- A 👁 Show to viewers or 🙈 Hide from viewers button can aim at a board game's 🏆 How to win, so a space can reveal the real rule when someone lands on it. A space's list offers it, and so do a token's Spend, a wheel slice and a die face once the game has a board-game round. Its button says "Show How to win", never the rule. Pressed outside a board-game round, it says so and changes nothing (d8d57281).
 
 ### Changed
 
@@ -30,7 +30,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 ### Fixed
 
 - In one window a Go to a screen button no longer names a screen the party hasn't visited yet (e80ba048).
-- In one window a board game's How to win that isn't on the board no longer shows in the host panel, where viewers can read it: it says "How to win (secret)", and you hold 🫣 Peek to read it until you show it.
+- In one window a board game's How to win that isn't on the board no longer shows in the host panel, where viewers can read it: it says "How to win (secret)", and you hold 🫣 Peek to read it until you show it (c79e7d17).
 - A 🎲 Roll dice button keeps working when its saved dice are renamed, the checklist names one whose dice were deleted, and copying it to another game brings the dice (fb6021c5, 3dd6e9ef, fef2832b, e6fb754c, a1bfcd6c, 5569044c, 82cb895e).
 - Typing saved dice's name in a board game's Move by box, or in a 🎲 Roll dice button's, is now one step for `Ctrl+Z`: before, the key that finished the name made a second step, so `Ctrl+Z` left the box one letter short (760283bc).
 
