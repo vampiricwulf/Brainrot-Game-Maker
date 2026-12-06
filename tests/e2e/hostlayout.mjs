@@ -1069,7 +1069,15 @@ try {
     const rowSeen = await zoneRow.evaluate((row) =>
       [...row.querySelectorAll('button')].map((b) => {
         const r = b.getBoundingClientRect();
-        return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight + 0.5 && r.left >= 0 && r.right <= innerWidth + 0.5;
+        // (In the window, and not clipped by the panel's scrolling parts nor covered.)
+        return (
+          r.width > 0 &&
+          r.top >= 0 &&
+          r.bottom <= innerHeight + 0.5 &&
+          r.left >= 0 &&
+          r.right <= innerWidth + 0.5 &&
+          b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+        );
       }),
     );
     const stageNow = await stageBoxIn(p2).boundingBox();

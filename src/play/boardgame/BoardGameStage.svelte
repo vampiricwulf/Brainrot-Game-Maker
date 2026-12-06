@@ -310,15 +310,18 @@
           {#each round.zones as z (z.id)}
             {#if inZone(z.id).length || (mirror && drag?.moved)}
               {@const label = `🌀 ${z.name}${inZone(z.id).length ? `: ${nameList(inZone(z.id).map((p) => p.name))}` : ''}`}
-              {#if onzonecard}
+              {#if onzonecard && !boardEdit.on}
                 <!-- (The host's: a click with no piece in hand opens its card; a piece let go on it is a drop. No Tab stop:
-                     the board stays one, and 📍 Spaces… opens a zone's card from the keyboard.) -->
+                     the board stays one, and 📍 Spaces… opens a zone's card from the keyboard. A press doesn't take the
+                     keys: in one window a focus ring would show on stream once a key is pressed. While ✎ Edit board is
+                     on it is the plain label, as a space's click goes to the editing then.) -->
                 <button
                   tabindex="-1"
                   class="zone target"
                   class:drop-on={dropHover.at === `zone:${z.id}`}
                   data-zone={z.id}
                   title="{z.name}: its card"
+                  onmousedown={(e) => e.preventDefault()}
                   onclick={() => !drag && onzonecard(z.id)}>{label}</button
                 >
               {:else}

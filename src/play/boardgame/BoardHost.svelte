@@ -367,9 +367,10 @@
 
   /**
    * Open a space's card from the Spaces… list (or a zone's, `zone:<id>`), and go into it (its first button), so the
-   * keyboard carries on there.
+   * keyboard carries on there. Not while ✎ Edit board is on: the card would wait unseen and pop up when editing ends.
    */
   function openCard(id: string): void {
+    if (boardEdit.on) return;
     space = id;
     tick().then(() => cardEl?.querySelector<HTMLElement>('button')?.focus());
   }
@@ -888,6 +889,7 @@
     color: inherit;
     font-weight: normal;
     text-align: left;
+    white-space: normal;
   }
   button.zone-notes:hover {
     border-color: var(--accent);

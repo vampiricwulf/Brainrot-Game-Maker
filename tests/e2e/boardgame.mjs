@@ -1741,6 +1741,7 @@ try {
     (await zoneNotes.evaluate((b) => b.tagName)) === 'BUTTON' && (await zoneNotes.innerText()).includes('Roll a 6 to get out'),
     `one window: the zone's entry on the notes row is a button, with its notes (${await zoneNotes.innerText()})`,
   );
+  assert((await zoneNotes.evaluate((b) => getComputedStyle(b).whiteSpace)) === 'normal', 'the zone’s entry on the notes row wraps, as a note does');
   await zoneNotes.click();
   await zoneCard.waitFor();
   const cardSays = await zoneWords();
@@ -1783,8 +1784,24 @@ try {
   await zoneLabel.click();
   await zoneCard.waitFor();
   assert(true, 'a click on the zone’s label on the stage opens its card');
+  assert(
+    !(await zoneLabel.evaluate((b) => b === document.activeElement)),
+    'one window: a click on the zone’s label leaves the keys where they were (no focus ring on the stream’s stage)',
+  );
   await zp.keyboard.press('Escape');
   await zoneCard.waitFor({ state: 'detached' });
+  // While ✎ Edit board is on, the label is the plain one and the notes row's entry opens nothing: no card waits unseen to
+  // pop up when editing ends.
+  const editBoard = hostPanelIn(zp).getByRole('button', { name: /^✎ Edit board/ });
+  await editBoard.click();
+  await until(async () => (await editBoard.getAttribute('aria-pressed')) === 'true', '✎ Edit board is on');
+  assert((await zoneLabel.evaluate((e) => e.tagName)) === 'DIV', 'while editing the board, the zone’s label is no button');
+  await zoneLabel.dispatchEvent('click');
+  await zoneNotes.click();
+  await editBoard.click();
+  await until(async () => (await editBoard.getAttribute('aria-pressed')) === 'false', '✎ Edit board is off');
+  await zp.waitForTimeout(200);
+  assert((await zoneCard.count()) === 0, 'a click on a zone’s label or notes while editing the board opens no card when editing ends');
   // On the turn of the player in it (Ann's), the turn box keeps its line and shows the zone's buttons under it, for her.
   const zoneTurn = hostPanelIn(zp).locator('[data-zone-turn]');
   await zoneTurn.waitFor();
@@ -1793,8 +1810,10 @@ try {
   assert(
     turnSays.startsWith('In 🌀 Shadow Realm (Ann):') &&
       ['Roll d6', 'Open Realm shop', '+$100'].every((n) => turnSays.includes(n)) &&
+      turnSays.includes('Send to ?') &&
+      !turnSays.includes('Trap Door') &&
       !!turnLine?.includes('Ann is in Shadow Realm'),
-    `Ann's turn in the zone: its line, and the zone's buttons under it for her (${turnLine} · ${turnSays})`,
+    `Ann's turn in the zone: its line, and the zone's buttons under it for her, its Send to a secret space saying “?” (${turnLine} · ${turnSays})`,
   );
   await zoneTurn.getByRole('button', { name: '+$100' }).click();
   await until(async () => (await annCard.innerText()).includes('$100'), 'the turn row’s +$100 gives Ann the points');
@@ -1813,6 +1832,16 @@ try {
       !(await zoneCard.locator('[data-card-offer]').count()) &&
       !(await zoneCard.evaluate((c) => !!c.parentElement?.querySelector('[data-card-offer]'))),
     `with the zone's card open and the turn row up, the turn row's 🤫 card is offered once, under the row (${await offers.count()})`,
+  );
+  // The offer sits under the row itself; one pressed on the open card shows once too, under the card (not under the row).
+  assert(await zoneTurn.evaluate((r) => !!r.nextElementSibling?.matches('[data-card-offer]')), 'the turn row’s 🤫 card is under the row');
+  await zoneCard.getByRole('button', { name: /^🤫 Card/ }).click();
+  await until(async () => (await offers.count()) >= 2, 'the zone card’s 🤫 card is offered');
+  await zp.waitForTimeout(200);
+  const underCard = await zoneCard.evaluate((c) => c.parentElement?.querySelectorAll('[data-card-offer]').length ?? 0);
+  assert(
+    (await offers.count()) === 2 && underCard === 1,
+    `with the turn row up, the zone card's 🤫 card is offered once, under the card (${await offers.count()} in all, ${underCard} under the card)`,
   );
   if (process.env.SHOTS) await zp.screenshot({ path: `${process.env.SHOTS}/boardgame-zone-turn.png` });
   await ctxZ.close();
