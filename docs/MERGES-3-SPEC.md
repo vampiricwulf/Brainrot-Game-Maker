@@ -3,9 +3,10 @@
 Status: the owner chose all eleven merges of the third concept-merge report on 2026-12-05: the eight it recommended and
 the three split decisions, each in the narrow form both judges accepted. Each merge below is the one the judges
 corrected, not the one first proposed. The owner's answers are in the block right below and win over everything after
-them. Nothing here is built yet. Line numbers are those of `main` at 7aabf6c2. It follows `docs/MERGES-2-SPEC.md`'s
-shape: each area says what it is today, the one concept, the saved model and its migration, who sees what, every
-feature of every part kept or changed on purpose, keys, tests, docs and numbered build steps.
+them. Nothing here is built yet. Line numbers are those of `main` at 7aabf6c2. The spec was reviewed against the code
+before any build, and what the review found is worked in (Part 5's lane plan changed with it). It follows
+`docs/MERGES-2-SPEC.md`'s shape: each area says what it is today, the one concept, the saved model and its migration,
+who sees what, every feature of every part kept or changed on purpose, keys, tests, docs and numbered build steps.
 
 Which text wins:
 
@@ -139,7 +140,7 @@ accepted.
 | Area | Merge (as the judges corrected it) | Steps | Saved model |
 |---|---|---|---|
 | **D** | An RPG doorway's Leads to becomes a 🚪 Go to a screen entry in its Buttons list, and every Go to a screen entry gains Arrive at. On a Doorway each such entry is a way through | D1–D3 | `ObjectRole.to` and `.arrive` move into `actions`; the `move` action gains `arrive` |
-| **Q** | The Question on air: one read for the stage and the host, so the tiebreaker and a question pop-up show what a tile's question shows (choices, the answering pill and dots, the question above the answer, screen-reader words, "answers still coming", the Choices line, 📺 Show their answers for a pop-up, covered pictures on a pop-up's slides) | Q1–Q4 | None in the game. Session: `answerWall.clue` may hold an answer round's tag. `Live.answers` gains who is asked |
+| **Q** | The Question on air: one read for the stage and the host, so the tiebreaker and a question pop-up show what a tile's question shows (choices, the answering pill and dots, the question above the answer, screen-reader words, "answers still coming", the Choices line, 📺 Show their answers for a pop-up, covered pictures on a pop-up's slides) | Q1–Q4 | None in the game. Session: `answerWall.clue` may hold a Question's tag. `Live.answers` gains the round's tag and who is asked |
 | **S** | A 💯 Change the score button is one thing in every Buttons list: its kind (add, set, multiply, steal, swap) and "Host confirms as a card". Off a wheel the card waits under what ran it | S1–S2 | None: the action has both fields already |
 | **G** | A partner clue's typed guesses show in the one ✍ answers box | G1–G2 | None |
 | **X** | One walk and one add for anything copied between games: a paste follows the round's name rule, says what it did, and brings 🗜 phone copies | X1–X2 | None |
@@ -196,12 +197,12 @@ accepted.
 
 | Area | What merges | Saved model and migration | Phones and the buzzer server | One window | Cost | Steps |
 |---|---|---|---|---|---|---|
-| **D** | Two routes from a doorway to a screen become one Buttons list | Game: `to` and `arrive` become the object's first Go to a screen entry, by shape, in `objectButtons`; so the game, a show's added objects and its steps' snapshots all get it | None | A second way through names its screen only once the party has stood on it | Medium–high | D1–D3 |
+| **D** | Two routes from a doorway to a screen become one Buttons list | Game: `to` and `arrive` become the object's first Go to a screen entry, by shape, in `objectButtons`; so the game, a show's added objects and its steps' snapshots all get it | None | A second way through, and any plain Go to a screen button, names its screen only once the party has stood on it | Medium–high | D1–D3 |
 | **Q** | Six per-phase tests on the stage, and three on the host side, become one read | None. An old wall keyed by a clue id still reads | None (no protocol change) | The panel shows only who is in until the answer is up; a pop-up's or tiebreaker's Choices line waits behind the answer | Medium | Q1–Q4 |
-| **S** | Two Score rows and four guards become one row and one small rule | None | None | The card shows names and points (public); a secret space stays "? (secret)" in its heading, the Log and Undo | Medium–large | S1–S2 |
+| **S** | Two Score rows and four guards become one row and one small rule | None | None | The card shows names and points (public); a secret space, a 🔒 token and a hidden object keep their quiet words in its heading, the Log and Undo | Medium–large | S1–S2 |
 | **G** | The partner box's own guess lines become the shared answers box | None | None | A guess's words wait until the answer is on screen (a must-fix in the shared box) | Small–medium | G1–G2 |
 | **X** | Two engines for "bring what it uses" become one | None | None | During a show the toast gives a count and names nothing | Medium | X1–X2 |
-| **T** | Two places that set the clue text's look become one style in the Theme | Game and theme files: `clueLook`, read through the theme's whitelist; an older app ignores it | None | Not involved (editor only), but for the Final's category on stream | Medium–large | T1–T3 |
+| **T** | Two places that set the clue text's look become one style in the Theme | Game and theme files: `clueLook`, read through the theme's whitelist; an older app doesn't use it | None | Not involved (editor only), but for the Final's category on stream | Medium–large | T1–T3 |
 | **Z** | A zone's row, notes line and third view become the space's inspector, card and list | Game: `actions` on a zone; no migration | None | A zone's card follows the panel's rules; a button naming a secret space says "?" | Medium, high end | Z1–Z4 |
 | **W** | The "Show it on the board" tick becomes the authored half of a hidden thing | Session: `win:` keys in `reveals`; game: `win` on a Show/Hide action; no migration | None | An unshown rule waits behind 🫣 Peek (a fix: today it prints on stream) | Small | W1–W2 |
 | **O** | Three stores of who picked the tile get one read | None | None | Nothing new shown | Small | O1 |
@@ -248,8 +249,14 @@ accepted.
 - **The report and the code.** The report calls the field "Leads to"; in the file it is `role.to`, and Arrive at is
   `role.arrive`. Its line numbers for `moveTo` and `worldedit.ts` are a few lines off; the ones above are right. It
   says the button's Who menu has a "the party here" choice: it is the menu's label for `who: 'party'`
-  (`ActionListEditor.svelte:505`), which is also what a Go to a screen entry means with no Who at all. So a migrated
-  door needs no new value.
+  (`ActionListEditor.svelte:505`). The runner reads an entry with no Who the same way (`actions.ts:574`), but
+  `needsPlayers` does not (`actions.ts:255`: a `move` asks for picked players unless its Who is exactly `'party'`), and
+  every entry the editor makes writes `who: 'party'` (`ActionListEditor.svelte:241`). So a migrated door gets
+  `who: 'party'`, and needs no new value.
+- **A plain Go to a screen names its screen in one window too, today**: `describeAction`'s `move` case takes no
+  notice of the one-window flag (`actions.ts:294-299`), and an object card's words only mask a Show / Hide
+  (`hostops.ts:718-722`). A door's own button never says where it leads (`:733-734`). So moving Leads to into the list
+  would put a door's destination into an unmasked label; D.4 closes that for every Go to a screen button.
 
 ### D.2 The concept and its words
 
@@ -262,10 +269,10 @@ a plain button, as today, and gains only Arrive at.
 | Where | Today | After |
 |---|---|---|
 | A Doorway's card, one way through | 🚪 Go through (party) · 🚪 Only <names> · 🔒 Lock | The same three, first on the card, from the entry |
-| A Doorway's card, two or more | (not possible without mixing routes) | 🚪 Go through to <screen> (party), one per entry, each with its "Only" twin; the screen is named as `screenSaid` names it (`rpg.ts:1000`), so in one window one the party hasn't stood on is not named **(spec's choice: with two or more, every one says where)** |
+| A Doorway's card, two or more | (not possible without mixing routes) | 🚪 Go through to <screen> (party), one per entry, each with its "Only" twin. In one window a screen the party hasn't stood on is not named: that button reads "🚪 Go through, way 2 (party)" (its twin "🚪 Only <names>, way 2"), the number being its place among the door's ways through, so two of them can be told apart and nothing is named **(spec's choice: with two or more, every one says where; and the "way N" words)** |
 | A way through with a Who other than the party | (not possible) | One button, "🚪 Go through (<who>)", no "Only" twin; it asks "Pick who it’s for first" as any button does **(spec's choice)** |
-| The Log step | "Party through Cave door" | The same; a door with two or more adds "to <screen>", masked the same way |
-| A plain button anywhere else | "Go to Cave", silent | The same, and it lands on its Arrive at when one is set |
+| The Log step | "Party through Cave door" | The same; a door with two or more adds "to <screen>", or in one window ", way 2" for a screen not stood on |
+| A plain button anywhere else | "Go to Cave", silent | The same, and it lands on its Arrive at when one is set. In one window it reads "Go to ? (not visited)" until the party has stood on that screen (D.4: a fix, it names the screen today) |
 | The Doorway's panel | Leads to, Arrive at, Locked | Locked, and "＋ Add where it leads" while it has no way through |
 | The entry's row, in every list | Screen picker, Who | Screen picker, Arrive at, Who |
 | ▶ Run all's title on a Doorway | "Every button above but 💬 Talk and 🛒 Shop, in order" | "Every button above but 🚪 Go through, 💬 Talk and 🛒 Shop, in order" |
@@ -277,10 +284,14 @@ a plain button, as today, and gains only Arrive at.
 - **`ObjectRole.to` and `.arrive` go.** `locked` stays on the object.
 - **The migration is by shape and lives in `objectButtons`** (`model.ts:2940`), beside Talk's and Shop's:
   - its first test becomes "has `dialogue`, `shop`, `to` or `arrive`";
-  - a `to` that is a screen reference makes `{ id: idFor(`${elId}-go`), do: 'move', to, arrive? }` with no Who (so:
-    the party here), put **first**, before the Talk and Shop entries it already makes;
+  - a `to` that is a screen reference makes `{ id: idFor(`${elId}-go`), do: 'move', to, arrive?, who: 'party' }` (the
+    party here, written as the editor's own new entry writes it, `ActionListEditor.svelte:241`: with no Who at all
+    `needsPlayers`, `actions.ts:255`, would ask "Pick who it’s for first" on any other kind), put **first**, before the
+    Talk and Shop entries it already makes;
   - `arrive` comes along only as a string beside a `to`; an `arrive` with no `to` is dropped;
-  - it runs on every kind that has the fields (a stale `to` on a 🧑 Character becomes a plain Go to a screen button);
+  - it runs on every kind that has the fields: a stale `to` on a 🧑 Character becomes a plain Go to a screen button.
+    That is a button where there was none (the field did nothing on a Character), and it is part of ▶ Run all; D2's
+    changelog line says so;
   - an entry is always made, even when the list already has a plain Go to a screen to the same screen: the two differ
     (Who, arrival), and on a Doorway both are ways through now (the owner's answer (a));
   - both keys are deleted; a second run finds neither.
@@ -302,12 +313,29 @@ a plain button, as today, and gains only Arrive at.
 | | Two windows | One window |
 |---|---|---|
 | A door's one way through | "🚪 Go through (party)": no screen named | The same |
-| A door's second way through | "🚪 Go through to Cave (party)" | "to Cave" only once the party has stood on Cave; else as `screenSaid` says an unseen screen |
+| A door's second way through | "🚪 Go through to Cave (party)" | "to Cave" only once the party has stood on Cave (`screenNamed`, `rpg.ts:997`); else "🚪 Go through, way 2 (party)": never `screenSaid`'s "? (not visited)" there, which would read the same on two buttons |
 | Log, toast, Undo, the screen-reader line | The door's and the screen's names | The door's name masked while it is hidden (`objectSay`, as today); the screen masked as above |
-| A plain "Go to Cave" | As today | As today |
+| A plain "Go to Cave" | As today | "Go to Cave" once the party has stood on Cave, else "Go to ? (not visited)", in its label, its step's quiet text, its toast and Undo |
 | The lock ask | Inside the card, never a browser dialog | The same |
 
 Viewers see the party arrive, as today. Phones get nothing.
+
+**The plain button's mask, and where it is made** (D2). It is a fix to today's buttons as well as what keeps a former
+door's destination off the stream (a doorway changed into another kind, a stale `to` migrated on a Character). One
+function says it: `screenTargetWords` (`actions.ts:223`), which already words a Show / Hide of a map screen for one
+window, learns the `move` entry ("Go to Cave" / "Go to ? (not visited)", through `screenSaid`, `rpg.ts:1000`), and
+`describeAction`'s `move` case says "Go to a screen" under its one-window flag, as it says "a screen" for a Show / Hide
+it can't place. Every place that makes one window's words for a button asks `screenTargetWords` first:
+
+- an object's card: label, step and toast (`hostops.ts`, `words`, `:718-722`: it asks already, for a Show / Hide);
+- a space's card and a zone's (`SpaceCard.svelte:62-63`: it asks already), and a landing's step words (`bgops.ts`,
+  `stepWords` and `spaceActText`);
+- the tool's box: a slice's or face's button label and its step's quiet text (`ToolsControls.svelte:179-180`);
+- a token's ▶ Spend: its step's quiet words (`tokens.ts`, `spendToken`).
+
+A screen counts as stood on by the show's record for its world (`session.worlds[<world id>]`), whatever round is on:
+from a token or a slice outside an RPG round the same record is read, and a world the show hasn't entered has no
+screen stood on. **(spec's choice: mask it, where the other way was to say on stream where a former door led.)**
 
 ### D.5 Every feature of every part, and how it's kept
 
@@ -333,15 +361,28 @@ Viewers see the party arrive, as today. Phones get nothing.
 - **▶ Run all on a Doorway skips its ways through** (the owner's answer (c)): `runAllOf` takes the object's kind.
 - **Changing a doorway's kind** (the owner's answer (d)): `CLASS_KEYS.doorway` shrinks to `['locked']`, so the entry
   stays as a plain "Go to <screen>" button and the notice says only that the lock was removed. Changing another kind
-  into a Doorway makes its Go to a screen buttons ways through, by the same rule.
-- **Repairs follow Arrive at wherever it is.** `makeMainLook`, `duplicateMap`, `duplicateWorld` and `moveToMap` walk
-  every Go to a screen entry in the game that points into the world, not only objects': a token's Spend and a wheel
-  slice sit outside the world (`refs.ts`'s `allActions`, `:114`, lists them). The doorway branches in those four go;
-  the buttons branch does the work. (`makeMainLook` takes the screen and its world today, `worldedit.ts:297`; it gets
-  the game.)
-- **One list of ways out per screen** (D3): the map editor's 🚪 badge and Doorways list, `refsTo` and `refsText` read
-  every Go to a screen entry on a screen's objects. The delete warning keeps its words ("1 doorway, 1 way out and 3
-  buttons"): a Doorway counts once however many ways it has there.
+  into a Doorway makes its Go to a screen buttons ways through, by the same rule. In one window the plain button it
+  becomes is masked as any plain one (D.4).
+- **Repairs follow Arrive at wherever it is, each as far as it reaches today:**
+  - **`duplicateMap` and `duplicateWorld` re-aim the copy's own objects' entries only** (`worldObjects(copied)`,
+    `worldedit.ts:223`; `worldObjects(copy)`, `:270`): `entry.to` as today's buttons branch does, and `entry.arrive`
+    (to the copied object) where the entry led inside the copy, in place of `role.to` and `role.arrive`. A copy must
+    lead inside itself, and everything outside it keeps pointing at the original: a token's Spend, a wheel slice and
+    the other maps' objects are not part of the copy and are **not** walked. Walking them would move the original's
+    buttons onto the copy.
+  - **`makeMainLook` alone goes game-wide.** A token's Spend or a slice can hold an Arrive at aimed at an object of
+    the old picture, so it takes the game (it takes the screen and its world today, `worldedit.ts:297`; its caller is
+    `WorldEditor.svelte:693`) and walks every Go to a screen entry (`refs.ts`'s `allActions`, `:114`) that points at
+    this screen.
+  - **`moveToMap` needs no new walk**: ids don't change there, and it already re-aims every button's `to` through
+    `refsTo` → `allActions` (`worldedit.ts:106-116, 140-141`).
+  - **In D1 these gain the entries' `arrive` and keep their doorway branches** (a door still stores `role.to` and
+    `role.arrive` until D2's migration). **D2 removes the doorway branches** with the two fields.
+- **One list of ways out per screen**: `refsTo` and `refsText` (D2, with the fields they read) count a Doorway by its
+  entries; the map editor's 🚪 badge and Doorways list (D3) read every Go to a screen entry on a screen's objects,
+  through one pure function in `worldedit.ts` (`waysOut(screen)`: each object with the screens it leads to), so a
+  unit test can pin them. The delete warning keeps its words ("1 doorway, 1 way out and 3 buttons"): a Doorway counts
+  once however many ways it has there, and its entries are not counted again as buttons.
 - **Copy and paste**: a pasted Go to a screen is re-aimed as today (`ActionListEditor.svelte:420-458`); an Arrive at
   that isn't on the screen it now points at is cleared. A copied Doorway brings its entries, as any object brings its
   buttons.
@@ -355,45 +396,71 @@ None change. The card's keys, and the quick-add doorway's focus, stay.
 
 ### D.7 Tests
 
-Unit, to update: `migrate.test.ts` (`to` and `arrive` become the first entry with the id `<object>-go`; a second run
-changes nothing; a stale `to` on another kind; an `arrive` alone is dropped; a show's added objects and its steps'
-snapshots), `hostops.test.ts` (`:425-432`: the three buttons from the entry; two ways through; a Who other than the
-party; ▶ Run all skips them; a locked door asks on each), `actions.test.ts` (a Go to a screen with Arrive at lands on
-the object; without, where it did), `rpg.test.ts` (`:709-729`: flagged once, for no entry and for a screen that is
-gone), `worldedit.test.ts` (`:100-118, 143-162, 207-218, 236-247`: the counts, the repoint, both copies and "Make main
-look" from entries, a token's and a slice's included), `roundcopy.test.ts` (the history guard catches `to` and
-`arrive`), `listedit.test.ts` (a pasted entry's Arrive at), `refs.test.ts`, `rpgpresets.test.ts`, `checklist.test.ts`,
-`usage.test.ts`, `historylabel.test.ts`, `find.test.ts` where they name a door's destination.
+Unit, to update: `migrate.test.ts` (`to` and `arrive` become the first entry with the id `<object>-go` and
+`who: 'party'`; a second run changes nothing; a stale `to` on another kind; an `arrive` alone is dropped; a show's
+added objects and its steps' snapshots), `hostops.test.ts` (`:425-432`: the three buttons from the entry; two ways
+through; in one window a way to a screen not stood on reads "way 2" and one stood on is named, and two unvisited ones
+read differently; a Who other than the party, which is a Who the maker chose, not a missing one; a migrated entry on
+another kind runs for the party without "Pick who it’s for first"; ▶ Run all skips a Doorway's ways through and runs
+a plain one; a locked door asks on each, a hand-added entry included; the door sound plays for a hand-added entry on
+a Doorway and not for a plain button), `actions.test.ts` (a Go to a screen with Arrive at lands on the object;
+without, where it did; `screenTargetWords` for a `move`: named once stood on, "Go to ? (not visited)" before, and for
+a world the show hasn't entered; `describeAction` under the one-window flag says "Go to a screen"), `tokens.test.ts`
+and `bgops.test.ts` (a Spend's and a landing's quiet words for a Go to a screen), `rpg.test.ts` (`:709-729`: flagged
+once, for no entry and for a screen that is gone), `worldedit.test.ts` (`:100-118, 143-162, 207-218, 236-247`: the
+counts, with a Doorway counted once; the repoint; **both copies re-aim the copy's own entries, `to` and `arrive`, and
+a token's and a slice's entry still point at the original afterwards**; "Make main look" fixes an Arrive at held by an
+object, a token's Spend and a slice; `waysOut` lists a lever's button and lists a door with two ways once),
+`roundcopy.test.ts` (the history guard catches `to` and `arrive`), `listedit.test.ts` (a pasted entry's Arrive at),
+`refs.test.ts`, `rpgpresets.test.ts`, `checklist.test.ts`, `usage.test.ts`, `historylabel.test.ts`, `find.test.ts`
+where they name a door's destination.
 
-E2E, outdated: `rpg.mjs` (`:1087`, `:2264`, `:2538-2551`), `editorfixes.mjs` (`:601-602`). To add, in `rpg.mjs`: a
-lever's Go to a screen with Arrive at lands the party on that object; a door with two entries shows two "Go through
-to" buttons, and in one window the unvisited one isn't named; a locked door asks on a button added by hand; a game
-file with the old fields opens with the entry first and goes through as before. In `editorfixes.mjs`: "＋ Add where
-it leads" makes the entry, and changing the kind keeps it.
+E2E, outdated (the label is gone): `rpg.mjs:2264` and `editorfixes.mjs:601-602`, which pick "Leads to: screen". Must
+pass unchanged: `rpg.mjs:1087-1090` (the migrated door: "🚪 Go through (party)", the 'doorway' cue, the spoken line)
+and `:2538-2551` (the locked ask, its words and its keys), since a door with one way through keeps its words. To add,
+in `rpg.mjs`: a lever's Go to a screen with Arrive at lands the party on that object; a door with two entries to two
+screens not stood on shows "way 1" and "way 2" in one window, and names each once the party has been there; a locked
+door asks on a button added by hand, and it plays the 'doorway' cue; a lever's plain Go to a screen reads
+"Go to ? (not visited)" in one window before the party has been there; a game file with the old fields opens with the
+entry first and goes through as before. In `editorfixes.mjs`: "＋ Add where it leads" makes the entry, changing the
+kind keeps it, and (D3) a screen with a lever's Go to a screen and no Doorway has the 🚪 badge and a line in the
+Doorways list, and a Doorway with two ways has one line.
 
 ### D.8 Docs and changelog
 
 `docs/GAMES-MAKER-SPEC.md` (§7.3 "Object classes", `:418`, with its doorway lines at `:436, 455`; §7.5 at `:511,
 518`; §7.10 "Actions", `:755`; §8.2 "World editor", `:882`, with `:874` just above it), `docs/hosting.md` ("RPG rounds",
 `:697`), `docs/making-games.md` ("The RPG map", `:113`), and a line in `src/play/whatmoved.svelte.ts` (`WHAT_MOVED`,
-`:10`): a Doorway's Leads to is in its Buttons list. `docs/SPEC.md` names a doorway once (`:1632`) and needs no change.
+`:10`): a Doorway's Leads to is in its Buttons list. `docs/SPEC.md` §6.2: "The host panel's rules" gains the rule (in
+one window a Go to a screen button and a door's second way through name a screen only once the party has stood on
+it), and the card's list at `:1606-1615` ("🚪 Go through / Only …", "▶ Run all (all but 💬 Talk and 🛒 Shop)") is
+brought up to date; its one other mention of a doorway (`:1632`) stays.
 
 ### D.9 Build steps
 
 1. **D1** · **Buttons: a 🚪 Go to a screen button can choose where the party arrives** (the action's `arrive`,
-   `actions.ts:578` passes it, the row's Arrive at in every list, the four repairs walk every entry; §D.3 without the
-   migration). *Added: A 🚪 Go to a screen button has Arrive at, so a lever, a character, a token's Spend or a wheel
-   slice can choose where the party arrives.*
-2. **D2** · **RPG: a doorway's Leads to is a 🚪 Go to a screen entry in its Buttons list** (the migration, the history
-   guard, `objectActs` and `goThrough` from entries, the panel, the kind change, the checklist once, ▶ Run all). *Changed:
-   A 🚪 Doorway's Leads to and Arrive at are now a 🚪 Go to a screen entry in its Buttons list; old games are moved over
-   as they open. A door can lead two places with two entries, and changing a doorway into another kind keeps the entry
-   as a plain button. On a Doorway every Go to a screen button is a way through: it asks when the door is locked and
-   plays the door sound, also one added by hand before. A game saved now and opened in an older version shows each
-   door as "leads nowhere yet", with a plain Go to button under it.*
-3. **D3** · **Map editor: the Doorways list and the 🚪 badge count every way out of a screen, buttons included**.
-   *Changed: The map editor's Doorways list and a screen's 🚪 badge count every way to another screen, a lever's or a
-   character's button included.*
+   `actions.ts:578` passes it, the row's Arrive at in every list; the two copies re-aim their own entries' `arrive`
+   and "Make main look" goes game-wide, each **keeping** its doorway branch, §D.5; §D.3 without the migration).
+   `ObjectRole.to` and `.arrive` are still there, so every reader of them still type-checks. *Added: A 🚪 Go to a
+   screen button has Arrive at, so a lever, a character, a token's Spend or a wheel slice can choose where the party
+   arrives.*
+2. **D2** · **RPG: a doorway's Leads to is a 🚪 Go to a screen entry in its Buttons list** (the two fields go from
+   `ObjectRole`, so this step carries **every** reader of them: the migration and the history guard;
+   `ObjectPanel.svelte:24-29, 76, 140-146` (the panel, the kind change); `hostops.ts:731-745, 840-849` (`objectActs`
+   and `goThrough` from entries, ▶ Run all); `rpg.ts:1041` and `refs.ts:102` (the checklist once);
+   `worldedit.ts:107` (`refsTo`, and `refsText`'s counts), `:141` (`moveToMap`), `:225-228` and `:272` (the copies'
+   doorway branches go), `:305-311` (`makeMainLook`'s); `WorldEditor.svelte:1566` (the Doorways list's line reads the
+   entries); and the one-window mask of a plain Go to a screen, §D.4). *Changed: A 🚪 Doorway's Leads to and Arrive at
+   are now a 🚪 Go to a screen entry in its Buttons list; old games are moved over as they open. A door can lead two
+   places with two entries, and changing a doorway into another kind keeps the entry as a plain button. On a Doorway
+   every Go to a screen button is a way through: it reads "Go through", asks when the door is locked, plays the door
+   sound and is left out of ▶ Run all. This also applies to a Go to a screen button you had already added to a
+   doorway. An object of another kind that still held an old Leads to gets a Go to a screen button for it. A game
+   saved now and opened in an older version shows each door as "leads nowhere yet", with a plain Go to button under
+   it. Fixed: In one window a Go to a screen button no longer names a screen the party hasn't visited yet.*
+3. **D3** · **Map editor: the Doorways list and the 🚪 badge count every way out of a screen, buttons included**
+   (`waysOut` in `worldedit.ts`; `WorldEditor.svelte:1126, 1386, 1563-1567`). *Changed: The map editor's Doorways list
+   and a screen's 🚪 badge count every way to another screen, a lever's or a character's button included.*
 
 ## Area Q. The Question on air: the tiebreaker and a question pop-up show what a tile's question shows
 
@@ -441,7 +508,18 @@ The stage and the host do not. Each piece asks "is it a clue? is it the Final?" 
   phone's question for a tile, the Final, a pop-up and the tiebreaker in one expression, and `phoneAnswerAsk`
   (`phones.svelte.ts:455-467`) picks the answer round on now among a partner guess, a ✍ tile, a pop-up, the tiebreaker
   and the Final. Its "six places with their own phase lists" are the ones above, at the lines above. Its claim that
-  the wall's stored key can hold a round's tag as it stands is right (`session.ts:2456-2458`).
+  the wall's stored key can hold a round's tag as it stands is right (`session.ts:2456-2458`). Three things it doesn't
+  say, which shape the read:
+  - **Whether somebody types is not in the game and the session alone.** Each of the host's tests needs the buzzer
+    room (`Play.svelte:2103-2110` `everyone`, `:2116-2121` `askTyped`, `:2126-2131` `tbTyped`, `:2134-2141`
+    `finalTyped`: `remote.code && roomHasAnswers()`, host-only state, or `session.remote.answers.id`), and the stage
+    has neither: its session comes without `remote` (`Play.svelte:900-903`), and it knows only that `live.answers` is
+    there (`AudienceView.svelte:491, 1355-1365`).
+  - **A tile has two tests, not one.** Its strip of choices goes by the ✍ tick alone, with or without phones
+    (`AudienceView.svelte:522`); its pill and dots need a phone answer round (`live.answers`).
+  - **A partner clue's typed guess is an answer round to the phones** (`phoneAnswerAsk` puts it first,
+    `phones.svelte.ts:456-460`) and to nothing on the stage: every stage and host test names the Standard tile, which
+    is all that keeps a guess from a pill or a dot today.
 
 ### Q.2 The concept and its words
 
@@ -450,18 +528,39 @@ is up, its slide now, whether its answer is up, its choices, and the answer roun
 open, who is in. It is one read **per layer**: a pop-up is a layer over whatever is on air, so the read gives the top
 Question and the one beneath.
 
-- A new pure module, `src/lib/onair.ts`: `questionsOnAir(game, session)` returns `{ top, beneath }`, each `null` or
-  `{ home: 'clue' | 'final' | 'tiebreaker' | 'asked'; slide; answerUp; choices; round? }`, where `round` is `{ tag;
-  asked: Id[] | 'everyone'; open }` and is left out when nobody types (out loud, buzz-in, or a pop-up over another
-  Question). `tag` is the answer round's own: the clue's id, the Final's, `tbTag(session)` or `askTag(asked)`
-  (`session.ts:714, 717`). **(spec's choice: the module and its shape.)**
+- A new pure module, `src/lib/onair.ts`: `questionsOnAir(game, session, typing)` returns `{ top, beneath }`, each
+  `null` or `{ home: 'clue' | 'final' | 'tiebreaker' | 'asked'; tag; slide; answerUp; typed; choices; round? }`.
+  **(spec's choice: the module and its shape.)**
+  - **`tag`** is the Question's own answer-round tag: the clue's id, the Final's, `tbTag(session)` or `askTag(asked)`
+    (`session.ts:714, 717`). Every Question has one, typed or not.
+  - **`typed`** says its answers are typed, by its own ✍ setting, with or without phones: a Standard tile with the
+    ✍ tick (the test at `AudienceView.svelte:522`), the Final unless its phone answers are off, the tiebreaker by its
+    ✍ tick, a pop-up by `askedTyped` (`buzz.ts:930`: its ✍ tick, and only in the phases `ASK_TYPED_IN` lists, so
+    **never over a clue, the Final or the tiebreaker**: one rule for the stage, the host and the phones). A partner
+    clue is not a Standard tile, so it is never `typed`.
+  - **`choices`** are its usable choices, whatever `typed` says (the host's Choices line reads them).
+  - **`round`** is `{ asked: Id[] | 'everyone'; open }`: the phone answer round on now. It is there only on the
+    Question whose `tag` is `typing.tag`, and only when that Question is `typed`.
+  - **`typing`**, the third input, is the phone answer round on now as the caller knows it: `{ tag; asked?: Id[];
+    open } | null`. It can't be worked out from the game and the session (Q.1), so each side passes its own:
+    - the host builds it in `Play.svelte` from the four tests it has (`everyone`, `askTyped`, `tbTyped`,
+      `finalTyped`, in `phoneAnswerAsk`'s order, `phones.svelte.ts:462-466`) and the round's lock, with who is asked
+      from the same ask builders the phones get (left out: everyone);
+    - the stage passes what the host mirrors: `live.answers` (Q.3), there while answers are open.
+    **A partner clue's guess is never passed** (it is not one of the four), and its tag matches no Question's, so a
+    pair's guess gets no pill, no dot and no "answers still coming": it stays Area G's, and the racers' own dots
+    (`live.guesses`, `Play.svelte:975-986`) stay the only ones (§1.2).
+- **Which field each piece reads**: the strip of choices reads `typed` and `choices`; the pill, the dots and "answers
+  still coming" read `round`; the wall, the question above the answer and the screen-reader words read `tag`, `slide`
+  and `answerUp`. So a ticked multiple-choice pop-up or tiebreaker with no phones shows its strip and no pill (the
+  owner's answer (c)), and a pop-up over an open clue, the Final or the tiebreaker shows neither.
 - "Who is in" stays where it is: the host has it from the room, and the stage gets ids only through `live.answers`.
 
 | Piece | Today | After |
 |---|---|---|
-| The A–F strip | A ✍ Standard tile, the Final | Any Question with choices whose answers are typed: the tiebreaker and a pop-up too. For the pop-up it is drawn along the foot of its own layer, its slide drawn smaller |
+| The A–F strip | A ✍ Standard tile, the Final | Any `typed` Question with choices, phones or not: the tiebreaker and a pop-up too. For the pop-up it is drawn along the foot of its own layer, its slide drawn smaller |
 | The answering pill | "✍ Everyone answers" (tile), "✍ Answers on phones" (Final) | By who is asked: "✍ Everyone answers" when everyone is; "✍ Ann and Bob answer" for the tied players or a pop-up's Who answers seats (up to three names, then "✍ 4 players answer"); the Final's stays **(spec's choice: the words for a named few)** |
-| Who's-in dots | A tile, the Final | Any answer round, and only the asked players' dots |
+| Who's-in dots | A tile, the Final | Any Question with a `round`, and only the asked players' dots. Never a partner clue's guess |
 | A pop-up in a board game | "🎲 Ann’s turn" | One pill: the turn, then the ✍ mark and the dots beside it (the owner's answer (a)). Its spoken name says both |
 | The question above the answer | A clue, the Final | Also the tiebreaker and a pop-up (inside its layer), when 📺 On stream's tick is on |
 | Screen-reader words | A clue, the Final, the tiebreaker | The top layer's: a pop-up's own words when one is up |
@@ -474,12 +573,25 @@ Question and the one beneath.
 
 - **Nothing in the game file changes**, but that a question button's slide items may now carry `cover` (they pass
   `repairSlide` as any slide's do).
-- **`Live.answers`** (`live.ts:268`) gains `asked?: string[]`: the players asked, left out when everyone is. The stage
-  draws dots for those only. An older audience page ignores it.
-- **`Session.answerWall.clue`** may hold an answer round's tag (`ask:<id>`). No migration: the repair accepts any
-  non-empty string, and an old wall keyed by a clue id still reads. `answerWall` (`answerwall.ts:55`) compares with the
-  round on air's tag instead of the open clue's id; `answerWallSet` (`Play.svelte:1008`) writes that tag. **(spec's
-  choice: the field keeps its name `clue`.)**
+- **`Live.answers`** (`live.ts:268`) gains `tag: string` (the round's tag, so the stage's read can say which Question
+  the round is) and `asked?: string[]` (the players asked, left out when everyone is). It is mirrored for the
+  tiebreaker and a pop-up too, and as today only while answers are open. The stage draws dots for the asked only. An
+  older audience page ignores both.
+- **`Session.answerWall.clue`** may hold a Question's tag (`ask:<id>`). No migration: the repair accepts any
+  non-empty string, and an old wall keyed by a clue id still reads. **(spec's choice: the field keeps its name
+  `clue`.)** Five places gate the wall on the open clue's own `session.revealed` today, and each reads the Question
+  on air instead (its `tag` and its `answerUp`), failing closed as now:
+  - `answerWall` (`answerwall.ts:55-59`) looks for the wall's tag among the Questions on air (the top one, or the
+    one beneath a pop-up) and wants that Question `typed` with its answer up; the answers are the round's
+    (`answerRoundId(session, tag)`);
+  - `answerWallSet` (`Play.svelte:1008-1016`) returns unless that Question's answer is up, and writes its tag;
+  - the take-down effect (`Play.svelte:1000-1006`) deletes a wall unless a Question with that tag is on air with its
+    answer up (today: phase 'clue' and `session.revealed`);
+  - the stage (`AudienceView.svelte:508`) draws it for a clue or a pop-up whose answer is up (today: phase 'clue'
+    and `session.revealed`), inside the pop-up's layer for a pop-up;
+  - the wall row in the answers box (`AnswersHost.svelte:170`) is inert and unseen unless `session.revealed`: it
+    reads the box's own `showing` (`:123`, from `answerUp`), so a pop-up's button enables. This makes
+    `AnswersHost.svelte` a Q3 file.
 - **A pop-up's covers start covered at every firing.** The copy keeps its item ids, so the step that asks the
   question also forgets the record's entries for that question's covered items, through a new helper in `hidden.ts`
   (only `hidden.ts` touches the record), inside the same logged step, so Undo of the asking puts them back. **(spec's
@@ -503,7 +615,8 @@ Question and the one beneath.
 - **Pop-up**: still a layer that closes back to what was on air. One answer round per firing (its tag has the firing's
   id), so its wall and dots belong to that firing, come down when it is put away, and a second landing never shows
   the first's answers. **Over an open clue, the Final or the tiebreaker it plays out loud**, with no strip, pill, dots
-  or wall of its own (the read gives it no `round`). No buzz-in. A tool opened over it goes over it. The plain 🪧 Show
+  or wall of its own (the read gives it `typed: false` and no `round`). What is drawn for the Question beneath it is
+  as today. No buzz-in. A tool opened over it goes over it. The plain 🪧 Show
   a slide pop-up and slides rounds stay out of the read.
 - **Tiebreaker**: its TIEBREAKER label, only the tied players' dots, exactly one winner, no points, no reward, no wall
   (the owner's answer (b)). Buzz-in stays when ✍ is off.
@@ -529,42 +642,73 @@ covered picture, as the 🙈 Hidden here row lists it.
 
 ### Q.7 Tests
 
-Unit, to add: `onair.test.ts` (each home; a pop-up over an open ✍ tile gives two Questions and no round for the top
-one; who is asked on each; the tag of each). To update: `stagewords.test.ts` (a pop-up's words; the top layer wins),
-`answerwall.test.ts` and `session.test.ts` (a wall keyed by a round's tag; an old clue-keyed wall; down when the
-pop-up is put away), `asked.test.ts` (a second firing has its own round; covers start covered again, and Undo of the
-asking), `goon.test.ts` ("answers still coming" for a pop-up and the tiebreaker), `usage.test.ts` (`coveredItems`
-lists a question button's), `hidden.test.ts` (the forget helper), `hidden.guard.test.ts` (`src/lib/onair.ts` joins its
-`FILES`), and the tests beside `stageitems.ts` (`slideOnStage` with a pop-up on top).
+Unit, to add: `onair.test.ts`:
 
-E2E, outdated: none removed. To extend: `everyone.mjs` (`data-everyone`, `data-answer-wall`, `data-choices` for a
-multiple-choice pop-up and the tiebreaker; the wall for a pop-up, down when it is put away; no wall button on the
-tiebreaker), `questions.mjs` and `popups.mjs` (a pop-up over an open clue shows none of it; the combined turn pill in
-a board game; the question above the answer), `boardedit.mjs` and `cardrounds.mjs` (their `data-asked` checks still
-hold), `phonewager.mjs` (the Final's strip and pill unchanged), `a11y.mjs` (the stage's words with a pop-up up),
-`hostlayout.mjs` (the strip inside the pop-up's layer at 1280×720; one window's Choices line waiting), and for Q4
-`questions.mjs` (tick 🙈 Hidden in play in a question button's dialog, click to uncover in play, the row, a second
-firing covered again).
+- each home, its `tag` and its `slide`;
+- `typed` by the tick with `typing` null: a tile, the tiebreaker and a pop-up give their choices and no `round`
+  ("ticked, no phones");
+- with `typing` naming its tag, the `round`, who is asked passed through, and "everyone" when none is given;
+- a pop-up over an open ✍ tile gives two Questions: the top one `typed: false` with no `round`, the tile beneath
+  keeping its own;
+- a partner clue: `typed: false` and no `round`, also when `typing` names the guess's round;
+- a `typing` whose tag matches no Question gives no `round` anywhere.
+
+To update: `stagewords.test.ts` (a pop-up's words; the top layer wins), `answerwall.test.ts` and `session.test.ts` (a
+wall keyed by a Question's tag; an old clue-keyed wall; none before the pop-up's answer is up; down when the pop-up
+is put away), `asked.test.ts` (a second firing has its own round; covers start covered again, and Undo of the
+asking), `goon.test.ts` ("answers still coming" for a pop-up and the tiebreaker; **for a pop-up from a secret space in
+one window the item says "? (secret)" and never the space's name**, as `bgops.test.ts:300, 363` do for a move),
+`actions.test.ts` (`:409`, where `coveredItems` is tested: it lists a question button's), `hidden.test.ts` (the
+forget helper), `hidden.guard.test.ts` (`src/lib/onair.ts` joins its `FILES`), and the tests beside `stageitems.ts`
+(`slideOnStage` with a pop-up on top).
+
+E2E. Nothing is removed. Must pass unchanged: `everyone.mjs` (the ✍ tile file: its strip, pill, dots and wall),
+`phonewager.mjs` (the Final's strip and pill), `boardedit.mjs` and `cardrounds.mjs` (their `data-asked` checks).
+To extend:
+
+- `questions.mjs`, the file that already has a ✍ pop-up, a ✍ tiebreaker, a buzzer room, a board-game round and one
+  window (`:254-475`). Its fixture gains what it lacks: choices on the pop-up and on the tiebreaker, and a question
+  button that can be pressed over an open clue (a token's ▶ Spend). Then: `data-choices` and the pill with the asked
+  players' names and only their dots, for the pop-up and the tiebreaker; the combined turn pill; the wall for the
+  pop-up (its button off until the answer is up, the wall down when the pop-up is put away); no wall button on the
+  tiebreaker; the question above the answer; over an open clue the pop-up shows no strip, pill or dots; the live
+  region's words with a pop-up up; one window's Choices line waiting behind the answer; and, in a context of
+  1280×720, the strip inside the pop-up's layer with the slide and the pill in sight.
+- `boardedit.mjs` (no buzzer room; it has a secret space whose card is "?", `:516`): a ticked multiple-choice pop-up
+  shows its strip and no pill with no phones; in one window the host's Choices line for the secret space's pop-up
+  says "? (secret)" and the page holds the space's name nowhere.
+- for Q4, `cardaction.mjs` (it drives ✎ Question… in the editor and then plays): tick 🙈 Hidden in play on a picture
+  in a question button's dialog; in play the picture is covered, a click uncovers it, the 🙈 Hidden here row lists it
+  and `Q` uncovers the next; a second firing is covered again.
+
+(`popups.mjs` is about anchored menus, `a11y.mjs` has no pop-up or tiebreaker and `hostlayout.mjs` no question
+button: none of them is a home for these.)
 
 ### Q.8 Docs and changelog
 
-`docs/SPEC.md` §6.2 (the stage's pieces, and "Single window" for the Choices line), §6.3 (the tiebreaker) and §7
-(Audience View Requirements); `docs/hosting.md`
+`docs/SPEC.md` §4 (the session model: `answerWall`'s line at `:289` says "to that clue", and may now hold a
+Question's tag; the stage's `answers` gains `tag` and `asked`), §6.2 (the stage's pieces, and "Single window" for the
+Choices line), §6.3 (the tiebreaker), §7 (Audience View Requirements) and its key list (`:2267`, `Q`);
+`docs/keyboard-shortcuts.md` (`:95`: `Q` also uncovers a question pop-up's covered pictures; `:130`: 📺 Show their
+answers is on a ✍ clue and on a ✍ question pop-up); `docs/hosting.md`
 ("Everyone answers", `:353`; "Ties", `:389`); `docs/making-games.md` where it lists what can be 🙈 Hidden in play;
 `docs/CONSOLIDATION-SPEC.md` is left as it is (its §1.4 lines stay true).
 
 ### Q.9 Build steps
 
-1. **Q1** · **Questions: one read of the Question on air, and screen readers hear a question pop-up** (`onair.ts`,
-   `stageWords`, the question above the answer). *Fixed: With a question pop-up over an open clue, screen readers hear
-   the pop-up's question, not the clue under it. Changed: 📺 On stream's "Show the question above the answer" also
-   works on the tiebreaker and on question pop-ups.*
+1. **Q1** · **Questions: one read of the Question on air, and screen readers hear a question pop-up** (`onair.ts` with
+   its third input, the host's `typing` built in `Play.svelte`, `stageWords`, the question above the answer).
+   *Fixed: With a question pop-up over an open clue, screen readers hear the pop-up's question, not the clue under
+   it. Changed: 📺 On stream's "Show the question above the answer" also works on the tiebreaker and on question
+   pop-ups.*
 2. **Q2** · **Questions: the tiebreaker and a question pop-up show their choices, who is answering and who is in, on
-   stream and to the host** (the strip, the pill, the dots, `live.answers.asked`, "answers still coming", the Choices
-   line). *Changed: A multiple-choice tiebreaker or question pop-up shows its choices on stream, with the ✍ pill and
-   the dots of who is in; Reveal answer warns while answers are still coming, and the host's info lists the choices.*
-3. **Q3** · **Questions: 📺 Show their answers works for a question pop-up** (the wall keyed by the answer round).
-   *Added: 📺 Show their answers on a question pop-up.*
+   stream and to the host** (the strip by `typed`, the pill and the dots by `round`, `live.answers`' `tag` and
+   `asked`, "answers still coming", the Choices line). *Changed: A multiple-choice tiebreaker or question pop-up
+   shows its choices on stream, with the ✍ pill and the dots of who is in; Reveal answer warns while answers are
+   still coming, and the host's info lists the choices.*
+3. **Q3** · **Questions: 📺 Show their answers works for a question pop-up** (the wall keyed by the Question's tag;
+   the five gates of §Q.3, in `answerwall.ts`, `Play.svelte`, `AudienceView.svelte` and `AnswersHost.svelte`; `onwall`
+   at the pop-up's mount). *Added: 📺 Show their answers on a question pop-up.*
 4. **Q4** · **Questions: a question button's pictures can be 🙈 Hidden in play** (`coverable`, the click, the row, the
    reset per firing). *Added: A picture on a question pop-up's slide can be 🙈 Hidden in play and uncovered by a click.
    An older version keeps such a picture covered.*
@@ -612,6 +756,7 @@ everywhere. The card has two lives, and the row says which:
 |---|---|---|
 | The row, on a slice or face | Kind, number, "Host confirms as a card" | The same |
 | The row, anywhere else | Number, Who | Kind, number, "Host confirms as a card" (always on, and greyed, for steal, swap, multiply and set), then Who for a plain button, or "for whoever set it off: change it on the card" for a card |
+| A new Score button's focus | The row's first control: the kind menu on a slice or face, Points anywhere else | The same two: off a slice or face it stays on Points though the kind menu now comes first (`add`'s selector, `ActionListEditor.svelte:340`, gets a case as a card's has), so `boardgame.mjs:295-303` passes unchanged |
 | The row's hint | (none) | On a slice or face: "The card shows when it lands." Elsewhere, with the tick on: "Press the button, then confirm on the card." **(spec's choice: the words)** |
 | Dice total × N | In the kind menu of a die face | The same, nowhere else |
 | The checklist | "Only a wheel slice or die face can do that", any kind | "Only a die face can do that", for dice total × N off a slice or face |
@@ -623,7 +768,8 @@ everywhere. The card has two lives, and the row says which:
 - **One tiny change in meaning**: a hand-edited file with the card tick on a plain Score outside a slice starts
   showing a card.
 - **A waiting card off a wheel is not saved** (the owner's answer (a)): it lives in `offered.svelte.ts` beside the 🤫
-  offers, as `{ key, round, at?, button, action, reason, quiet?, targets, source? }`. It is gone on a reload or a round
+  offers, as `{ key, round, at?, button, action, reason, quiet?, targets, source?, step? }` (`step`: the Log step
+  that put it up, when there was one, §S.5 "Undo"). It is gone on a reload or a round
   change, and pressing the button again brings it back. Pressing a button whose card already waits replaces that card
   (same button, same place), never stacks a second. **(spec's choice.)** The limit of four is each kind's own.
 - **`RunContext` gains `offerScore`**, the twin of `offerCard` (`actions.ts:64`). Every place that passes `offerCard`
@@ -637,9 +783,14 @@ everywhere. The card has two lives, and the row says which:
 | | Two windows | One window |
 |---|---|---|
 | The waiting card | In the panel, under what ran it | The same: names and points are public |
-| Its heading, the Log step and Undo | "Space 5: steal $200" | A secret space not shown yet stays "? (secret)" (the button's quiet words, as a plain Score keeps them, `actions.ts:470`) |
+| Its heading, the Log step and Undo, from a space | "Space 5: steal $200" | A secret space not shown yet stays "? (secret)" (the button's quiet words, as a plain Score keeps them, `actions.ts:470`) |
+| The same, from a token's ▶ Spend (the card is at the top of the panel) | "Ann spends Lockpick: steal $200" | A 🔒 token stays "spends or uses a token" (`tokens.ts:337-340, 362-364`) |
+| The same, from an RPG object | "Old chest: halve the score" | A hidden object stays "A hidden object: …" (`hostops.ts:725-729`), also when the card has moved to the top of the panel because its object's card closed (`offered.svelte.ts:50-52`) |
 | Viewers | The scores change on Confirm | The same |
 | Phones | Nothing new | Nothing new |
+
+All three go through one field: the waiting card carries `quiet` beside `reason` (S.3), `CardOffers.svelte` picks it
+in one window as it does for a 🤫 offer (`:46`), and Confirm's score events and its Log step take the same quiet text.
 
 ### S.5 Every feature of every part, and how it's kept
 
@@ -655,20 +806,41 @@ everywhere. The card has two lives, and the row says which:
   does (`cardTargets`, `actions.ts:129`: who landed, who spent, the players picked on the object's card), and the host
   changes it on the card. A card row has no Who menu; turning the tick off puts Who back at "the player it's for".
   "Everyone" is not offered for a card.
-- **Where it waits**: under a board game's landing box (`'land'`), a space's card, a zone's card (Area Z), an RPG
-  object's card, and for a token's Spend at the top of the panel (the owner's answer (e)). `CardOffers.svelte` draws
-  both kinds in one place, so no place is mounted twice. **(spec's choice.)**
-- **▶ Start and the check's ▶ Run stop for a card** as for a roll, a spin or a question: `decidingAction`
-  (`bgops.ts:276`) counts a Score with the tick or a kind. **▶ Run all** on a space's or an object's card runs the
-  rest and puts the card up to wait; it never confirms one. **(spec's choice for the RPG's Run all, which doesn't stop
-  for a roll either.)**
+- **Where it waits**: under a board game's landing box (`'land'`), a space's card (`space:<id>`), a zone's card
+  (`zone:<id>`) and a zone's turn row (`'zone-turn'`, Area Z), an RPG object's card, and for a token's Spend at the
+  top of the panel (the owner's answer (e)). `CardOffers.svelte` draws both kinds in one place, and no place is
+  mounted twice. **(spec's choice.)**
+- **▶ Run all, ▶ Start and the check's ▶ Run never confirm a card: they put it up to wait.** That is what the
+  report's "stop for a card" asks for ("they never confirm a steal or swap unseen"), and it is one rule for a
+  space's card, the landing box, Next turn's check and an RPG object's card:
+  - **A card is not a deciding action.** `decidingAction` (`bgops.ts:276`) stays a roll, a spin or a question. In the
+    code "deciding" is one switch: `runSpace` runs only the first deciding action and nothing else
+    (`bgops.ts:203-204`), the space's card shows ▶ Start in place of ▶ Run all (`SpaceCard.svelte:109-113`), and the
+    check's ▶ Run does the same (`goon.ts:2021`). A roll earns that (the other buttons are its outcomes); a card
+    doesn't: counting it would make ▶ Start on [give a token, steal as a card] skip the token, and leave no ▶ Run
+    all to run it.
+  - **▶ Run all** (a list with no roll, spin or question) runs every button in order; a card button puts its card up
+    and the rest run. The landing is then marked run, and what is left is the waiting card (Next turn, below).
+  - **▶ Start** (a list with one) runs that roll, spin or question alone, as today, with its words and its tooltip
+    unchanged; a card button in the list stays a button the host presses, like any other outcome.
+  - **An RPG object's ▶ Run all** does the same as a space's.
+  **(spec's choice: the report says they "stop for a card the way they stop for a roll"; the spec keeps what that is
+  for, and not the skipping of the list's other buttons.)**
 - **Next turn ▶** (the owner's answer (c)): while a landing's card waits, its check says so and offers Confirm and
-  Skip. Skipped counts as dealt with. After a reload nothing waits, so nothing asks.
+  Skip. Skipped counts as dealt with. After a reload nothing waits, so nothing asks. Two things make that true:
+  - a Score with the tick or a kind is **not** `instant` (`goon.ts:1869-1870` counts every `score` today), so a
+    landing with a card not run yet is "run and left to play out", never "run and go on in one click";
+  - `goon.ts` is pure and doesn't read the offers store, so the waiting cards at `'land'`, with their Confirm and
+    Skip, come in through `GoCtx`, which `Play.svelte` builds (`:3503`).
 - **▶ Spend** (the owner's answer (d)): a waiting card counts as "did something", through the same flag a 🤫 offer
   sets, so the token is spent and stays spent if the card is skipped.
 - **Copy and paste**: `pasteFor` keeps a kind and a card in every list. It drops only dice total × N pasted anywhere
   but a die face, with the "N can't work here" toast.
-- **Undo**: pressing a card button changes nothing to undo. Confirm is one step. Skip is none.
+- **Undo**: pressing a card button on a card changes nothing to undo. Confirm is one step. Skip is none. Where the
+  press was part of a step (a ▶ Spend that spent the token, a landing run by ▶ Run all), **the waiting card belongs
+  to that step**: it keeps the step's id and shows only while the step is in the log, so Undo of the Spend or the
+  landing takes the card off with it (it can't be confirmed for a token that was given back) and Redo brings it
+  back. Offers are outside the log, so the store checks this itself.
 - **Not included**: a card for "Everyone"; 🎁 reward lists (tokens only); a slice's Score and a question's Worth stay
   two things.
 
@@ -681,17 +853,28 @@ None new. A waiting card is reached and pressed as a 🤫 offer in the same plac
 Unit, to update: `actions.test.ts` (the "Only a wheel slice…" tests become the die-only rule; a card off a wheel
 offers and changes no score until Confirm; exact below 0; quiet words on the offer; refuses without a place),
 `refs.test.ts` (the rule), `listedit.test.ts` (`pasteFor` keeps kinds and cards), `overlay.test.ts` (a wheel's cards
-through the card's new inputs, unchanged), `tokens.test.ts` (a Spend whose card waits is spent; skipped, still spent),
-`bgops.test.ts` (`decidingAction`; ▶ Start stops at a card), `goon.test.ts` (Next turn's item while a landing's card
-waits; none once skipped), `hostops.test.ts` (▶ Run all puts the card up), `tools.test.ts` (`applyAction` from an
-offer's draft). To add, in `offered.svelte.test.ts`: a score card's place, the round change, the limit, the same
-button replacing its card.
+through the card's new inputs, unchanged), `tokens.test.ts` (a Spend whose card waits is spent; skipped, still spent;
+a 🔒 token's card carries the quiet "spends or uses a token" words), `bgops.test.ts` (`decidingAction` is unchanged
+for a card Score; ▶ Run all on [give a token, steal as a card] gives the token, puts the card up and marks the
+landing run; ▶ Start on [roll, card] runs the roll alone), `goon.test.ts` (a landing with a card not run isn't "one
+click"; Next turn's item while a landing's card waits, with the quiet name for a secret space; none once skipped;
+`:1273`'s focus selector `.play .panel [data-score-card="<key>"]` still finds a wheel's card), `hostops.test.ts`
+(▶ Run all puts the card up and runs the rest; a hidden object's card carries "A hidden object: …"),
+`tools.test.ts` (`applyAction` from an offer's draft). To add, in `offered.svelte.test.ts`: a score card's place, the
+round change, the limit, the same button replacing its card, and a card whose step left the log (hidden after Undo,
+back after Redo).
 
-E2E, outdated: `smoke.mjs` (its "Host confirms as a card" check, if it reads the row's place), `cardaction.mjs`
-(`data-score-card`). To add: `boardgame.mjs` (a "Thief" space: the steal card under the landing, Confirm takes the
-points below 0, Undo; Skip, then Next turn goes on), `rpg.mjs` (an object's "halve the score" card under its card),
-`lists.mjs` (one row in a space's, an object's and a token's list; copy a Bankrupt slice's button to a space and it
-keeps its kind), `hostlayout.mjs` (the card under a landing box at 1280×720 leaves Confirm in sight).
+E2E. Nothing is outdated, and these must pass unchanged, since a slice's row and a wheel's card keep their place and
+their markup: `smoke.mjs:919-922` (the tick on a slice), `:1330-1356` and `:1619` (`.ac` Skip and Confirm, the
+check's Give; the release waits for this file), `stream.mjs:2050, 2106` (`.ac` Confirm), `cardaction.mjs:601-607`
+(`data-score-card` in the tool's box), and `boardgame.mjs:295-303` (a new 💯 Change the score on a space has the
+focus on Points, §S.2). To add: `boardgame.mjs` (a "Thief" space: the steal card under the landing, Confirm takes the
+points below 0, Undo; Skip, then Next turn goes on; ▶ Run all on a space with a token and a card gives the token and
+leaves the card waiting; a 🔒 token's Spend card at the top of the panel in one window names no token, and Undo of
+the Spend takes the card off), `rpg.mjs` (an object's "halve the score" card under its card; in one window a hidden
+object's card is headed "A hidden object"), `lists.mjs` (one row in a space's, an object's and a token's list; copy a
+Bankrupt slice's button to a space and it keeps its kind), `hostlayout.mjs` (the card under a landing box at
+1280×720 leaves Confirm in sight).
 
 ### S.8 Docs and changelog
 
@@ -701,10 +884,10 @@ keeps its kind), `hostlayout.mjs` (the card under a landing box at 1280×720 lea
 
 ### S.9 Build steps
 
-1. **S1** · **Buttons: a Score button's card can wait under what ran it** (`offerScore`, the store, `ActionCard`'s
-   two sources, the runner's card case, ▶ Start, ▶ Run all, Next turn, ▶ Spend; the checklist and runner rule
-   shrink to dice total × N). No changelog line: nothing a user can reach makes such a button until S2, but for a
-   hand-edited file.
+1. **S1** · **Buttons: a Score button's card can wait under what ran it** (`offerScore`, the store with the card's
+   step, `ActionCard`'s two sources, the runner's card case, ▶ Run all, `goon.ts`'s `instant` and its item for a
+   waiting card with `GoCtx` fed from `Play.svelte:3503`, ▶ Spend; the checklist and runner rule shrink to dice
+   total × N). No changelog line: nothing a user can reach makes such a button until S2, but for a hand-edited file.
 2. **S2** · **Buttons: one Score row in every list, with steal, swap, multiply, set and "Host confirms as a card"**
    (the row, `make`, `pasteFor`). *Added: A 💯 Change the score button on a board space, an RPG object or a token's
    Spend can set, multiply, steal or swap scores, and can ask the host to confirm as a card: press the button, then
@@ -761,6 +944,11 @@ loud.
   passes `!!session.revealed`. Left out, every other home behaves as today.
 - `neverLocks?: boolean`: the heading leaves out its "locked…" words.
 
+**The two rules become a pure function**, since "may the words show" is a host-panel secrecy rule (one window never
+shows a typed answer early) and it is inline in a component no test imports (`AnswersHost.svelte:104, 123-124`):
+`answersBoxWords({ dual, open, hideUntilShown, wordsUp, showing, neverLocks })` returns `{ words, locked }`, beside
+`phoneAnswers` in `src/play/host/goon.ts` (the box's one pure import today), and the box draws what it says.
+
 ### G.4 Who sees what
 
 | | Two windows | One window |
@@ -792,14 +980,24 @@ None change. Enter and the number keys keep judging from the partner box's foot 
 
 ### G.7 Tests
 
-Unit: `partnerjudge.test.ts` (its "guessed:" words go; the rows it expects instead). A component-level check of
-`wordsUp` and `neverLocks` goes where `AnswersHost`'s rules are tested today (the e2e files below if nowhere else).
+Unit, in `goon.test.ts`, for `answersBoxWords`: with `wordsUp` given, one window shows no words while it is false
+(also once answers have closed, which is the ✔ Got it moment) and shows them while it is true, and hides them again
+when it goes false; two windows always show them; `wordsUp` left out gives today's rule for a tile, a pop-up, the
+tiebreaker and the Final (`hideUntilShown`); `neverLocks` leaves "locked" out of the heading whatever `showing` is.
+`partnerjudge.test.ts` needs no change: the "✍ Ann guessed: …" line was markup in `PartnerControls.svelte:1401-1407`,
+and that file's "guessed" strings (`:159, 174, 307`) are `partnerReason`'s and `phoneStatus`'s, which stay.
 
-E2E, outdated: `autosend.mjs` and `partnerphones.mjs` (both read `data-partner-guess` lines). To add, in
-`partnerphones.mjs`: a guesser still typing and one with no phone have rows; in one window the words are absent at
-✔ Got it and present once the answer is up, and gone again when it is hidden; `partnersides.mjs` and
-`partnerrace.mjs`: every guesser's row, in order, with the chips still there; `hostlayout.mjs`: the partner box with
-three guessers at 1280×720 keeps its foot in sight.
+E2E, outdated: `autosend.mjs` and `partnerphones.mjs` (both read `data-partner-guess` lines). The new checks go in
+files that start a buzzer room, since the box reads `session.remote.answers` (`PartnerControls.svelte:687-697`):
+
+- `partnerphones.mjs`: a guesser still typing and one with no phone have rows; in one window the words are absent at
+  ✔ Got it and present once the answer is up, and gone again when it is hidden;
+- `partnerrace.mjs` (each for themselves, `sides: 'everyone'` and `typeGuess: true` at `:99-101`): every racer's row,
+  in order, with the Who got it? chips still there; in a context of 1280×720, the partner box with three guessers
+  keeps its foot in sight; and a second clue in its fixture played by sides, for every guesser's row on a side.
+
+(`partnersides.mjs` and `hostlayout.mjs` start no room and type no guess, so they get none of these;
+`partnerteams.mjs` has a room and no typed guess.)
 
 ### G.8 Docs and changelog
 
@@ -843,6 +1041,12 @@ partner guess too).
   `settleIds` gives a new id to a thing whose id this game uses for other content, which is the opposite of what a
   paste must do (X.2's exception), so a paste may not go through it; and `roundcopy.ts` imports
   `clipboard.svelte.ts`, so the one engine has to live in `roundcopy.ts` and the clipboard's two adders move there.
+  A third: **the clipboard never holds a 🗜 phone copy.** Its files are gathered by "this id is in the copied thing"
+  (`mediaShownBy`, `clipboard.svelte.ts:114-119`, used by `holdUsedBy`, `:150-161`, and `holdMedia`, `:128-144`, which
+  rebuilds the list down to the ids shown on every element or slide copy). A phone copy is a file of its own, found
+  only through `phoneCopy.of` (`phonecopies.ts:12-15`), and its id is in no copied thing. The round path has them
+  because `usedBy` reads the source game (`withCopies`, `roundcopy.ts:15-39`); a paste into another game has only
+  the clipboard. So the report's side note can't be fixed on the paste side alone (X.3).
 
 ### X.2 The concept and its words
 
@@ -869,6 +1073,10 @@ Nothing saved changes. In memory:
   second paste of the same copied thing reuses "Gold (copy)". It is cleared with the clipboard.
 - **`adoptUsedBy` goes; `takeCopiedSlide` moves to `roundcopy.ts`.** `holdUsedBy` and `adoptMedia` stay in
   `clipboard.svelte.ts`.
+- **The copy side holds phone copies** (X1): `holdUsedBy` and `holdMedia` also keep the 🗜 phone copies of the files
+  they keep (from the game being copied from, through `withCopies`; from the clipboard's own list for an earlier
+  copy's), and `holdMedia`'s rebuild doesn't prune a phone copy whose file it keeps. `addCopied` then brings a file's
+  phone copy with it, and nothing else changes on the copy side.
 
 ### X.4 Who sees what
 
@@ -900,18 +1108,36 @@ None change.
 
 ### X.7 Tests
 
-Unit, to update: `clipboard.svelte.test.ts` (`:183`: pasted buttons now match the card by name and content, so one
-"Treasure map"; a same-named card with other content comes in as "(copy)"; `:198` stays), `roundcopy.test.ts` (the
-"Used this game’s" words now also from a paste). To add, in `roundcopy.test.ts`: `addCopied` returns the pasted thing
-re-pointed at this game's Gold; same id with other content keeps this game's and says so; a second paste reuses the
-copy; only what the pasted thing uses comes in, though the clipboard holds more; the 🗜 phone copy comes with a
-card's picture; the count-only words during a show. `listedit.test.ts` (the repairs run on settled ids).
+Unit, to update: `clipboard.svelte.test.ts`. X2 removes `adoptUsedBy`, which that file calls in seven tests (`:40,
+60, 71, 80, 115, 160, 183`): each moves to `addCopied` and keeps what it pins (a wheel, dice, tokens, stats and files
+come along once; a second paste adds nothing). `:183` changes on purpose: pasted buttons now match the card by name
+and content, so one "Treasure map", and a same-named card with other content comes in as "(copy)". `:198` (a round)
+stays. Added there for X1: `holdUsedBy` and `holdMedia` keep a card picture's 🗜 phone copy, and a later element
+copy doesn't prune it. `roundcopy.test.ts` (the "Used this game’s" words now also from a paste). To add, in
+`roundcopy.test.ts`: `addCopied` returns the pasted thing re-pointed at this game's Gold; same id with other content
+keeps this game's and says so; a second paste reuses the copy; only what the pasted thing uses comes in, though the
+clipboard holds more; the 🗜 phone copy comes with a card's picture; the count-only words during a show.
+`listedit.test.ts` (the repairs run on settled ids).
 
-E2E, outdated: `cardaction.mjs` where it expects a second "Treasure map" after a paste. To add: `lists.mjs` (copy a
-"Give 3 Gold" button in one game, paste in another that has the same Gold: one Gold, the toast; with a different
-Gold: "Gold (copy)"), `editorfeatures.mjs` or `rounds.mjs` (a clue and a category pasted across games), `rpg.mjs` or
-`worldfixes.mjs` (a pasted screen), `slideeditor.mjs` (a pasted slide item), `dealcopy.mjs` (unchanged), and one
-paste during a show in one window (`onestage.mjs`): the toast names nothing.
+E2E. No file expects a second "Treasure map" (`cardaction.mjs` never pastes: its clipboard lines, `:804, 945`, read
+copied card words). The checks that paste across games today must keep passing, and the new ones go beside them:
+
+- `editorfixes.mjs:815-860` (the sample's Forest screen pasted into a new RPG game that already has the HP preset:
+  the name-match case, with Ctrl+Z and Ctrl+Y of the paste). Its expectations are the ones X2 changes: this game's
+  own HP is used, the toast says so, and **one Ctrl+Z still takes the screen, its files and what it brought away
+  together**, with Ctrl+Y bringing all of it back;
+- `board.mjs:703-727` (a wheel tile pasted into another game: wheels are not matched by name, so unchanged), with a
+  clue and a category whose buttons give a token this game has: one token, the toast;
+- `slideeditor.mjs:997-1018` (a picture pasted into another game: files only, unchanged), with a slide item whose
+  card button uses a 🤫 Card;
+- `lists.mjs` (copy a "Give 3 Gold" button in one game, paste in another that has the same Gold: one Gold, the
+  toast; with a different Gold: "Gold (copy)"; one Ctrl+Z takes the buttons and the copy away);
+- `boardedit.mjs` (✎ Edit board during a show, in one window: the file that drives a space's Buttons list in play,
+  `:755, 919, 995`): paste a "Give 3 Gold" button copied in another game; the toast gives a count and no name;
+- `dealcopy.mjs` (unchanged).
+
+(`onestage.mjs` has no editor and no paste, and `worldfixes.mjs` pastes nothing; the cross-game pastes that exist are
+the three above.)
 
 ### X.8 Docs and changelog
 
@@ -922,7 +1148,8 @@ owner's answer of 2026-12-05.
 ### X.9 Build steps
 
 1. **X1** · **Copying: one engine brings what a pasted thing uses** (`addCopied`, the memory of copies,
-   `takeCopiedSlide` moved; no paste calls it yet). No changelog line.
+   `takeCopiedSlide` moved, and `holdUsedBy` and `holdMedia` holding 🗜 phone copies; no paste calls the engine
+   yet). No changelog line.
 2. **X2** · **Copying: a paste between games uses this game's own token, shop or card when it has the same one, and
    says so** (the seven paste sites, the toasts, `adoptUsedBy` removed). *Changed: Pasting a clue, a category, an RPG
    screen, board spaces, buttons, a slide or slide items from another game now uses this game's own token, shop or
@@ -954,6 +1181,14 @@ owner's answer of 2026-12-05.
   two fields; and the push misses 🤫 cards (`textStyleTargets` lists none), which the Theme's change reaches.
 - **The stage** draws the Final's category straight from the two theme fields (`AudienceView.svelte`,
   `finalCategorySlide`, `:199`, the fields at `:207-208`).
+- **One editor writer goes around both functions**: a main text that was deleted and is brought back (`addText`,
+  `SlideEditor.svelte:420-428`) sets `t.font = game.theme.clueFont ?? t.font` and `t.color = game.theme.clueColor ??
+  t.color` itself.
+- **What an older app does with a theme key it doesn't know**: it keeps it. A game's theme is loaded as
+  `{ ...defaults, ...data.theme }` (`model.ts:2455`), `repairTheme` (`:3645-3654`) deletes only bad known keys, and the
+  file is the game as JSON. Only a theme file or code goes through the whitelist (`themefile.ts:79-116, 370`). A My
+  theme applied there keeps the game's other keys (`mytheme.ts:122-135`); a preset drops them (`withPreset`,
+  `themesource.ts:25-28`, which names what it keeps).
 - **The report and the code.** As the report says. Its "about fourteen new theme fields" are the sixteen less font
   and colour; this spec keeps them in one object.
 
@@ -985,7 +1220,10 @@ The game has one clue text style, kept in 🎨 Theme, and it is a whole look. It
   it on the push. A field left out means "each clue's own" for that field. **(spec's choice: one object, and `null`
   for none.)**
 - **`clueFont` and `clueColor` keep being read and written as they are.** An old game or theme file looks and behaves
-  as now. An older app ignores `clueLook` and keeps it out of what it saves.
+  as now. **An older app doesn't use `clueLook` but keeps it in the game it saves** (T.1), while its theme files and
+  codes drop it. So a game saved by the new app and edited in the old one can come back with its look intact and
+  its font, colour or texts changed there: **a look that no longer matches any text is an ordinary state** (T.5), and
+  nothing may assume the texts match it.
 - **Every field passes the theme's whitelist and its CSS-safety checks**, in `sanitizeTheme` and in `repairTheme`:
   numbers finite and within the inspector's own limits, booleans as booleans, `align` and `vAlign` from their three
   values, each colour through the check the theme's colours pass, nested objects rebuilt key by key, anything else
@@ -1005,7 +1243,12 @@ panel changes.
 
 - **Following is decided per style field**, sixteen of them now: a clue with its own size but the default colour
   still takes a colour change. `setClueText` and `followClueText` take the look as they take the font; their callers
-  don't change.
+  don't change. A text follows a field only while its own value is the theme's, so with a look no text matches (one
+  that came back through an older app, T.3) a Theme change rewrites nothing, every text reads as having its own look,
+  and a new slide still comes in the look.
+- **A main text brought back in the slide editor** (`addText`, `SlideEditor.svelte:420-428`) goes through
+  `followClueText` in place of its two assignments, so it comes back in the whole look and follows later changes
+  (T1).
 - **Theme**: "Each clue's own" and the reset back to it; plain white still draws in the theme's "text on slides"
   colour (`clueTextColor`, `theme.ts:401`); the contrast and chroma-key warnings; Reset section; copy and paste
   colour. Undo of a Clue text change stays on the Theme page.
@@ -1027,16 +1270,23 @@ None change.
 
 Unit, to add: `cluetext.test.ts` (there is none today; `setClueText`'s tests are in `checklist.test.ts`): following
 per field for each of the sixteen; a new slide comes in the look; `null` takes an outline off; `setTheme` replaces a
-look with none. To update: `themefile.test.ts` (each field's validator: a bad number, a bad colour, a string where an
-object belongs, an unknown key; a round trip through a file and a code), `mytheme.test.ts`, `themesource.test.ts`
-(a preset keeps the look), `migrate.test.ts` (`repairTheme`), `ops.test.ts` and `multislide.test.ts` (the whole-game
-scope records the look and lists card slides; the other eight don't), `slidesround.test.ts`, `historylabel.test.ts`,
-`usage.test.ts`, `theme.test.ts`, `roundtools.svelte.test.ts` and `rewards.test.ts` where they name the scope.
+look with none; a look no text matches (a Theme change rewrites nothing, a new slide still comes in it). To update:
+`themefile.test.ts` (each field's validator: a bad number, a bad colour, a string where an object belongs, an
+unknown key; a round trip through a file and a code), `mytheme.test.ts`, `themesource.test.ts` (a preset keeps the
+look), `migrate.test.ts` (`repairTheme`: a bad field of the look is dropped, a good look survives a load),
+`ops.test.ts` and `multislide.test.ts` (the whole-game scope records the look and lists card slides; the other eight
+don't), `slidesround.test.ts`, `historylabel.test.ts`, `usage.test.ts`, `theme.test.ts` and
+`roundtools.svelte.test.ts` where they name the scope (`rewards.test.ts` names neither the scope nor a clue-text
+field, and is not touched).
 
-E2E, outdated: `themes.mjs` (the Clue text section's words). To add: `themes.mjs` (push from a clue; the Theme page's
-line; a new tile comes in the look; ✕ Reset look; one Undo puts back both; save as a theme file and put it on
-another game), `slideeditor.mjs` (the toast and the two hints), `multislide.mjs` (a slides round), `finalcards.mjs`
-or `savedcards.mjs` (a card takes the push), `stream.mjs` (the Final's category in the look).
+E2E. Nothing is outdated: `themes.mjs` reads none of the Clue text section's words. Its Clue text checks (`:122-130`,
+`:278-310`: the "Clue text font" and "Clue text color" controls, "Undid Clue text font", the contrast note) must pass
+unchanged, and so must the "Style applied to N slides" toasts on category and round scopes (`smoke.mjs:731-736`,
+`editorfeatures.mjs:161`, `layers.mjs:276`), whose words T.2 leaves alone. No e2e uses the whole-game scope today.
+To add: `themes.mjs` (push from a clue; the Theme page's line; a new tile comes in the look; a main text deleted and
+brought back comes in the look; ✕ Reset look; one Undo puts back both; save as a theme file and put it on another
+game), `slideeditor.mjs` (the whole-game toast and the two hints), `multislide.mjs` (a slides round),
+`finalcards.mjs` or `savedcards.mjs` (a card takes the push), `stream.mjs` (the Final's category in the look).
 
 ### T.8 Docs and changelog
 
@@ -1046,13 +1296,13 @@ or `savedcards.mjs` (a card takes the push), `stream.mjs` (the Final's category 
 ### T.9 Build steps
 
 1. **T1** · **Theme: Clue text remembers a whole look, and new slides come in it** (`clueLook`, its validators, files,
-   codes and My themes, the follow rule, the Theme page's line and reset, history labels). *Changed: 🎨 Theme's Clue
-   text can hold a whole look (size, weight, outline, shadow, glow, box, alignment), not only a font and a colour;
-   new tiles, Finals, slides and 🤫 cards come in it, and saved and shared themes carry it.*
+   codes and My themes, the follow rule, `addText`, the Theme page's line and reset, history labels). No changelog
+   line: nothing a user can reach records a look until T2 (the Theme page's new line reads "Look: each clue's own").
 2. **T2** · **Slides: "Everything in the whole game" sets the game's clue text, 🤫 cards included** (`applyStyle`,
    the card slides, the toast, the two hints). *Changed: Use this style elsewhere › Everything in the whole game now
-   makes that look the game's clue text in 🎨 Theme, so later tiles follow it, and it reaches 🤫 cards. Theme › Reset
-   undoes it.*
+   makes that look the game's clue text in 🎨 Theme: the whole look (size, weight, outline, shadow, glow, box,
+   alignment), not only a font and a colour. New tiles, Finals, slides and 🤫 cards come in it, saved and shared
+   themes carry it, and it reaches 🤫 cards. 🎨 Theme › Clue text shows the look in one line, with ✕ Reset look.*
 3. **T3** · **Stage: the Final's category takes the clue text's whole look**. *Changed: The Final's category on
    stream is drawn in the clue text's whole look, so it keeps matching the Final's question.*
 
@@ -1100,6 +1350,8 @@ never stored as a space.
 | Piece | Today | After |
 |---|---|---|
 | Where zones are edited | A third view, "🌀 Off-board zones (N)" | A "🌀 Off-board zones" list in the Spaces view's side panel, shown while nothing is selected, above Tips. The third button goes (the owner's answer (b)) |
+| A zone's row in that list | ⋮⋮, Name, Host notes, ✎ Edit its screen…, ⋯, 🗑 | ⋮⋮, the zone's name as a button that selects it (the side panel then shows its inspector), ⋯, 🗑: the one row pattern (`RowTools.svelte`). Name and Host notes are typed in the inspector. Deselecting, as a space is deselected, shows the list again |
+| ＋ Add zone | Adds a row, the typing in its name, selected | Adds the zone and selects it: the typing is in its inspector's Name, selected |
 | A zone's inspector | Name, Host notes, ✎ Edit its screen…, in its row | The space's inspector, with Name, Host notes, **Buttons** and "✎ Edit its screen…". Colour, picture, mark, ways on, the secret look and the name switch don't show |
 | 📍 Spaces… in play | Spaces | Spaces, then "🌀 <zone>" lines; each opens its card |
 | A zone's label on the stage | A drop target | Also: a click with no piece in hand opens its card |
@@ -1141,16 +1393,31 @@ Phones get nothing new.
   landing, so Next turn's check doesn't wait for them (a waiting score card of Area S excepted: that is a card, not a
   landing).
 - **On the turn of a player in that zone** (Z4): the buttons show in the turn box, in a row of their own
-  (`data-zone-turn`) where the landing box sits (`BoardHost.svelte:633`), for that player, with the zone's 🤫 offers
-  and score cards under it (place `zone:<id>`).
+  (`data-zone-turn`) where the landing box sits (`BoardHost.svelte:633`), for that player, with the 🤫 offers and
+  score cards its buttons put up under it. **The row has a place of its own, `'zone-turn'`, as the landing box has
+  `'land'`** and the zone's card has `zone:<id>`: an offer goes to the place of the button that was pressed.
+  `CardOffers.svelte` draws every offer whose place is its own and gives the keys to each as it arrives (`:30,
+  36-41`), so one place mounted by both the row and the open card would draw each waiting card twice, with two
+  Confirm buttons. Spaces already keep the two apart (`'land'` against `space:<id>`, `bgops.ts:200`).
 - **One card, not two**: `SpaceCard.svelte` takes "a place", a space or a zone, and its helpers in `bgops.ts` with it.
   For a zone it leaves out the passing row, ▶ Start / ▶ Run all, and Show / Hide to viewers. A click on a zone's
   label reaches the panel the way a space's does: `BoardGameStage.svelte` (`onspacecard`, `:47, 214`), passed through
   `AudienceView.svelte` (`:108, 153, 1205`) from `Play.svelte` (`:7594`), each given the zone's twin.
 - **Every reader of a board round's button lists takes in the zone's list**: the checklist, Find, usage, the token
   remap, round copy and import, `reidRound`, `repairSoundCues`, `allActions`, the history labels, the Send to relink
-  (`listedit.ts:265`, `unlinkGotos`), a show's token remap (`session.ts:2666`), and Area L's dice link. The builder greps `onPass|onLand` (the list in Z.1) and
-  handles each, through one helper that yields a round's lists with their place.
+  (`listedit.ts:265`, `unlinkGotos`), a show's token remap (`session.ts:2666`), and Area L's dice link. The builder
+  greps `onPass|onLand` (the list in Z.1) and handles each, through one helper that yields a round's lists with their
+  place. Five that are easy to miss, each with a test of its own (Z.7):
+  - the checklist's 🤫 card lines for a space's buttons (`validate.ts:361`, `cardsIn(s.onLand, s.onPass)`);
+  - the cards a space's buttons send, in usage (`usage.ts:198`);
+  - deleting a space in ✎ Edit board, which unlinks Send to buttons in spaces' lists only (`boardedit.ts:136`);
+  - a show's token remap over a `board:` snapshot's lists (`session.ts:2665-2666`: it walks the snapshot's spaces,
+    and a zone's list wherever the snapshot carries zones);
+  - 🔍 Find's jump to a zone (`nav.svelte.ts:267-270`), re-aimed at the Spaces view with the zone selected.
+  **A guard keeps it so**: `boardlists.guard.test.ts`, in the style of `hidden.guard.test.ts`, lists the files that
+  may name `onPass` or `onLand` because they mean one of the two lists on purpose (the model's type and repair, the
+  helper, the space's inspector and card, `runSpace` and the landing's check, the samples) and fails for any other
+  file under `src`, so a reader of "every button of a round" can only go through the helper. **(spec's choice.)**
 - **The kinds a zone's list offers** are a space's: 📍 Send to, 🎲 Roll dice, 🎡 Spin, 🛒 Open a shop, ❓ Ask a
   question and the rest. ↔ Move ±N, ⏭ Skip next turn and 🔁 Roll again are offered too and behave as from a space's
   card for a player in a zone.
@@ -1163,38 +1430,64 @@ Phones get nothing new.
 
 ### Z.6 Keys
 
-None new. Esc closes a zone's card as it closes a space's. Alt+↑/↓ still reorders the zone list.
+None new. Esc closes a zone's card as it closes a space's. The zone list's keys work from its rows, as in every list
+of that pattern: with the focus in a row (its name button, its ⋮⋮ or its ⋯), Alt+↑/↓ reorders, Ctrl+D duplicates and
+Shift+F10 opens the row's menu, which a right-click on the row opens too, with the same five items as today
+(✎ Edit its screen…, ⧉ Duplicate, ▲ Move up, ▼ Move down, 🗑 Delete zone). In a zone's inspector those keys do what
+they do in a space's: the list isn't on screen there.
 
 ### Z.7 Tests
 
 Unit, to update: `boardgame.test.ts` (the checklist names a zone's broken button; `sendTo` unchanged), `refs.test.ts`
 (`allActions`), `find.test.ts`, `usage.test.ts`, `historylabel.test.ts`, `listedit.test.ts` (the Send to relink
 reaches a zone's own list), `roundcopy.test.ts` (a copied round brings what a zone's buttons use), `migrate.test.ts`
-(the repair: ids, cues), `ops.test.ts` (`reidRound`), `bgops.test.ts` (`:296`: a zone's button runs for the picked
-player, else the turn's; one step; it is no landing), `goon.test.ts` and `playermenu.test.ts` where they build a
-Shadow Realm.
+(the repair: ids, cues; a show's token remap reaches a zone's list in a `board:` snapshot), `ops.test.ts`
+(`reidRound`), `validate.test.ts` (a 🤫 card line for a zone's button), `usage.test.ts` (the cards a zone's buttons
+send), `boardedit.test.ts` (beside `src/play/boardgame/`: deleting a space in ✎ Edit board unlinks a zone's Send to
+it), `nav.test.ts` (Find's jump to a zone lands in the Spaces view with the zone selected), `bgops.test.ts` (`:296`:
+a zone's button runs for the picked player, else the turn's; one step; it is no landing; pressed in the turn row its
+offer goes to `'zone-turn'`, pressed on the card to `zone:<id>`), `offered.svelte.test.ts` (with the card open and
+the turn row up, an offer is listed by one of them), `goon.test.ts` and `playermenu.test.ts` where they build a
+Shadow Realm. To add: `boardlists.guard.test.ts` (§Z.5).
 
-E2E, outdated: `boardgame.mjs`, `lists.mjs` and `editorfixes.mjs` (each presses "Off-board zones"). To add, in
-`boardgame.mjs`: a Shadow Realm with "Escape: roll dice" and a shop; its line in 📍 Spaces… opens its card; on the
-turn of the player in it the buttons show in the turn box and run for them; Undo; one window: a Send to a secret
-space says "?". In `lists.mjs`: the zone list in the side panel, reorder, the shared inspector without the
-space-only fields. `hostlayout.mjs`: the turn box with a zone's buttons at 1280×720.
+E2E, outdated: `boardgame.mjs`, `lists.mjs` and `editorfixes.mjs` (each presses "Off-board zones";
+`editorfixes.mjs:1238` walks the three views, now two). What the zone-row checks become, since Name and Host notes
+move to the inspector:
+
+- `lists.mjs:617-629` (reorder): Alt+↑ with the focus on a row's name button, not in a `Zone name` field; the
+  ⋮⋮ drag, the header's ↶ and "the list has no ↶ of its own", and Delete with its note and Undo, all ported as they
+  are. The order is read from the rows' names.
+- `lists.mjs:631-636` (the row's right-click menu and its five items): ported as it is.
+- `lists.mjs:643-644` (Ctrl+D) and `:645-656` (Shift+F10): with the focus on a row, not in its name field.
+- `boardgame.mjs:450-455`: ＋ Add zone selects the new zone, and the typing is in its inspector's Name, selected;
+  "✎ Edit its screen…" is pressed in the inspector.
+
+To add, in `boardgame.mjs`: a Shadow Realm with "Escape: roll dice" and a shop; its line in 📍 Spaces… opens its
+card, and so does a click on its label on the stage with no piece in hand; on the turn of the player in it the
+buttons show in the turn box and run for them; with the card open too, a 🤫 offer from the turn row shows once;
+Undo; one window: a Send to a secret space says "?", and the zone's entry on the notes row is a button that opens its
+card. In `lists.mjs`: the zone list in the side panel, the shared inspector without the space-only fields.
+`hostlayout.mjs`: the turn box with a zone's buttons at 1280×720 (its board round has `zones: []` at `:175`: it
+gains one).
 
 ### Z.8 Docs and changelog
 
 `docs/GAMES-MAKER-SPEC.md` §7.13 ("Board game mode", `:846`), `docs/hosting.md` ("Board game rounds", `:744`),
-`docs/making-games.md` ("The board game", `:130`), and a `WHAT_MOVED` line: Off-board zones are in the Spaces view.
+`docs/making-games.md` ("The board game", `:130`), `docs/SPEC.md:345-347` (the lists' one row pattern names zones
+among the rows whose keys "work from any field in the row": a zone's row now holds a name button, and its fields are
+in the inspector), and a `WHAT_MOVED` line: Off-board zones are in the Spaces view.
 
 ### Z.9 Build steps
 
 1. **Z1** · **Board game: a zone has a Buttons list, and everything that reads a round's buttons reads it** (the
    model, the repair, the readers; nothing edits or runs it yet). No changelog line.
 2. **Z2** · **Board game editor: zones are edited in the Spaces view, in the space's inspector, with buttons** (the
-   list in the side panel, the inspector, the third view goes, Find's jump). *Added: An off-board zone has its own
-   buttons (a shop, a wheel, an "Escape: roll dice"). Changed: Off-board zones are edited in the Spaces view's side
-   panel, in the same inspector as a space.*
-3. **Z3** · **Board game: a zone's card, from 📍 Spaces… and its label** (`SpaceCard` takes a place). *Added: A zone's
-   line in 📍 Spaces… and its label on the stage open its card, with its notes and buttons.*
+   list in the side panel, the inspector, the third view goes, Find's jump). *Changed: Off-board zones are edited in
+   the Spaces view's side panel, in the same inspector as a space.* (The Buttons list is in the inspector from this
+   step, and nothing runs it until Z3: its "Added" line is Z3's, and Z2 is never pushed without Z3.)
+3. **Z3** · **Board game: a zone's card, from 📍 Spaces… and its label** (`SpaceCard` takes a place). *Added: An
+   off-board zone has its own buttons (a shop, a wheel, an "Escape: roll dice"), run from its card: a zone's line in
+   📍 Spaces… and its label on the stage open the card, with its notes and buttons.*
 4. **Z4** · **Board game: a zone's buttons show on the turn of a player in it**. *Added: When the turn comes to a
    player in a zone, the zone's buttons show in the host panel for that player.*
 
@@ -1241,10 +1534,18 @@ only.
 
 - **The record** gains a kind: `Hideable` gets `{ kind: 'win'; round: Pick<BoardGameRound, 'id' | 'winPublic'> }`;
   its key is `win:<round id>/rule`; `startsHidden` is `!round.winPublic`; `RevealKey` and `isRevealKey` learn the
-  `win` kind. `hiddenIn`, `putShown`, `revealSlice` and `slicePrefix` need no case. **(spec's choice: the fixed
+  `win` kind. `hiddenIn`, `putShown`, `revealSlice` and `slicePrefix` need no case; `hiddenLook` (`hidden.ts:87-95`)
+  does, since its last line reads `h.space` for whatever is left: a hidden rule is 'gone'. **(spec's choice: the fixed
   `/rule`.)**
 - **The action**: a Show or Hide entry may hold `win: true` as its target (`model.ts:1859`, beside `object`,
   `screen`, `space`, `item` and `next`). `showTarget` and `setShowTarget` (`listedit.ts:73, 83`) get it as `w`.
+- **The one-target repair learns it** (W2), in three places of `model.ts`:
+  - `SHOW_TARGETS` (`:3480`) gains `'win'`, so `showScreen` (`:3486-3491`) doesn't read a button aimed at How to win
+    that still carries a `screen` as a map-screen button (`refsTo` and the map copies would count and re-aim it,
+    `worldedit.ts:111-114, 232, 276`);
+  - `oneShowTarget` (`:3494-3502`) accepts `true` for `win` as it does for `next` (it wants a non-empty string from
+    every other target, so as it stands it would delete `win: true` on load);
+  - with both, a file holding `win` and `space` keeps the first in `SHOW_TARGETS`' order and drops the other.
 - **No migration**: no entry in the record means "as the tick says".
 - **One visible difference**: every board round with How to win text and no tick starts offering 👁 Show to viewers.
 - **An older app** drops the `win:` entry when it loads the show (`session.ts:2951`), so the line is as the tick
@@ -1269,12 +1570,17 @@ Phones get nothing new. Round and zone host notes stay plain notes.
 - **Out of the 🙈 Hidden here row and out of Q's order**, as map screens are.
 - **A round with no How to win text** offers nothing: no verbs, and a button aimed at it says "This round has no How
   to win".
-- **The button** (W2): offered in a Show / Hide entry's target menu in a board space's and a zone's list, and in a
+- **The button** (W2): offered in a Show / Hide entry's target menu in a board space's list and a zone's (from Z2
+  on, which mounts the same editor with the round), and in a
   token's, a slice's and a face's when the game has a board-game round. Outside a board-game round it says "How to
   win shows only in board-game rounds" and changes nothing. Its row and its step read "Show How to win" / "Hide How
   to win". **(spec's choice: the words.)**
 - **The guard** (`hidden.guard.test.ts`): `winPublic` joins the stores only `hidden.ts` may read under `src/play`
   and in the stage's files, so the stage and the panel ask `hiddenNow`.
+- **The panel's line comes from a pure function** (W1): what it prints is a host-panel secrecy rule, and today it is
+  inline markup (`BoardHost.svelte:506-511`). `winLine(round, session, dual)` in `bgops.ts` returns the text to
+  print, whether the rule's words wait behind 🫣 Peek, and which verb to offer; with a hidden rule in one window its
+  text is "How to win (secret)" and never holds the rule's words.
 - **The stage keeps its size**: the rule draws where it draws today.
 - **Copy and paste**: a pasted Show / Hide aimed at How to win keeps its target in any list that may hold it.
 
@@ -1284,20 +1590,26 @@ None new.
 
 ### W.7 Tests
 
-Unit, to update: `hidden.test.ts` (the kind: its key, starts by the tick, shown and hidden by the record, the Undo
-slice of one round), `hidden.guard.test.ts` (the new store), `session.test.ts` (a `win:` key survives the repair; a
-malformed one is dropped), `actions.test.ts` and `listedit.test.ts` (the target; outside a board-game round; no
-text), `refs.test.ts`, `historylabel.test.ts` (`winPublic`'s label unchanged), `bgops.test.ts` (the verbs' step and
-its words).
+Unit, to update: `hidden.test.ts` (the kind: its key, starts by the tick, shown and hidden by the record, its look
+while hidden, the Undo slice of one round), `hidden.guard.test.ts` (the new store), `session.test.ts` (a `win:` key
+survives the repair; a malformed one is dropped), `migrate.test.ts` (W2: `win: true` survives a load; with a `screen`
+beside it the button is not a map-screen button; with `win` and `space` one is kept), `actions.test.ts` and
+`listedit.test.ts` (the target; outside a board-game round; no text), `refs.test.ts`, `worldedit.test.ts` (a Show
+aimed at How to win is not counted or re-aimed as a screen button), `historylabel.test.ts` (`winPublic`'s label
+unchanged), `bgops.test.ts` (the verbs' step and its words; `winLine` for ticked, shown and hidden, each in one
+window and in two: hidden in one window gives "How to win (secret)" and never the rule's text).
 
-E2E, to add, in `boardgame.mjs`: an unticked rule is absent from the stage; 👁 Show to viewers puts it there; Undo
-takes it off; 🙈 Hide on a ticked one; a space's "Show How to win" button. In `hostlayout.mjs` (it reads "not on the
-board" today): one window shows "How to win (secret)", the words are nowhere in the page until Peek is held.
+E2E. Nothing is outdated: no e2e file reads `winNotes`, "How to win" or "Show it on the board" today
+(`hostlayout.mjs:415`'s "not on the board" is a comment about the countdown). To add, in `boardgame.mjs`: an unticked
+rule is absent from the stage; 👁 Show to viewers puts it there; Undo takes it off; 🙈 Hide on a ticked one; a
+space's "Show How to win" button; and in one window (its own context) the panel shows "How to win (secret)", the
+rule's words are nowhere in the page until Peek is held, and they are in the line once shown.
 `sentcards.test.ts` names "not on the board" for another thing; check it is untouched.
 
 ### W.8 Docs and changelog
 
-`docs/SPEC.md` §6.2 ("The host panel's rules": How to win is a secret until shown), `docs/GAMES-MAKER-SPEC.md` §7.13
+`docs/SPEC.md` §4 (the session model's `reveals` line, `:273-276`, lists the kinds of keys: add `win:<round>/rule`)
+and §6.2 ("The host panel's rules": How to win is a secret until shown), `docs/GAMES-MAKER-SPEC.md` §7.13
 and §9.6 ("Spoiler safety", `:997`), `docs/hosting.md` ("Board game rounds", `:744`), `docs/keyboard-shortcuts.md`
 only if it lists what Peek reads.
 
@@ -1307,8 +1619,9 @@ only if it lists what Peek reads.
    the stage and the panel through `hidden.ts`, the two verbs, Peek in one window, the guard). *Added: 👁 Show to
    viewers and 🙈 Hide from viewers on a board game's How to win line, as one undo step. Fixed: In one window a How to
    win that isn't on the board no longer prints on stream: it waits behind 🫣 Peek until shown.*
-2. **W2** · **Buttons: a Show or Hide button can aim at How to win** (the target, its row, the runner). *Added: A
-   👁 Show or 🙈 Hide button can aim at a board game's How to win ("Reach Finish: the real rule appears").*
+2. **W2** · **Buttons: a Show or Hide button can aim at How to win** (the target, its row, the runner, and the
+   one-target repair: `SHOW_TARGETS`, `oneShowTarget`, `showScreen`). *Added: A 👁 Show or 🙈 Hide button can aim at
+   a board game's How to win, so a space can reveal the real rule when someone lands on it.*
 
 ## Area O. Who picked the open tile is one read
 
@@ -1444,18 +1757,33 @@ says "? (secret)" in the toast, the Log and Undo. The three buttons themselves n
 - **Nothing moves by itself.** The host presses the button.
 - **Who it is for**: whoever the spin was for, else whose turn it is (`spinFor`, `ToolsControls.svelte:168`, then the
   runner's "party" on a board, `actions.ts:104-108`); on a token, whoever spent it.
-- **The tool's box gets the board**: `runOutcome` passes `board` and `bs` when the round on now is a board game, as
-  `BoardHost.svelte:125` does. `outcomeActions` stops filtering the three and keeps filtering `goto`.
+- **The tool's box gets the board for the three moves only**: `runOutcome` passes `board` and `bs` (and what is seen
+  of the round's spaces, for the mask) when the round on now is a board game **and the button is a Move ±N, a Skip
+  next turn or a Roll again**, as `BoardHost.svelte:125` does. Every other button of a slice or a face runs with the
+  context it has today. The runner's "the party" changes meaning with `bs` (`actions.ts:101-108`: with it, the chosen
+  players, else whoever's turn it is; without, the picked players, else everyone), so passing the board to all of
+  them would change who an existing slice's stat, token or plain Score button with Who "the party" is for.
+  `outcomeActions` stops filtering the three and keeps filtering `goto`.
 - **Putting the tool away, and losing nothing** (the owner's answer (b)). ▶ Move puts the tool away with one line
   (`BoardHost.svelte:264`), and a slice's buttons and cards live on the tool, so a move button does three things in
   order:
   1. **A score card of this spin neither given nor skipped is asked about first**, with the going-on check's own item
-     (`goon.ts:1531`, `scoreItem`: give it, or go on without it). It is never dropped unseen.
+     (`goon.ts:1531`, `scoreItem`: give it, or go on without it). It is never dropped unseen. The check's state and
+     its entry are `Play.svelte`'s (`go`, the `GoCtx` at `:3503`; `goOn`, `:3650`), and the tool's box reaches them
+     only as `onclose` (`HostPanel.svelte:2125` → `closeOverlay`, `Play.svelte:3007-3026`), which closes and gives
+     nothing back. So B2 writes **a continuation in `Play.svelte`** and passes it beside `onclose` through
+     `HostPanel.svelte:2125`: the box hands over what is to happen next (keep the row, close, move), and
+     `Play.svelte` asks exactly as `closeOverlay` does (the check's item where the blue step is the tool's,
+     `goOn('esc', mainNow)`; else its hint, with a second press going on without the card) and runs what was handed
+     over once the card is given, skipped or passed.
   2. **The slice's other buttons are kept**: they move to a row under the landing box ("From Chance → Back 3:", then
      the buttons), for the player the spin was for, until Next turn ▶, the next spin or a round change. The row is
      kept on the host's computer only, as 🤫 offers are (`offered.svelte.ts`), and the place component draws it at
      `'land'` (mounted at `BoardHost.svelte:660`), so the panel needs no new mount. In one window its buttons read as
-     they did in the tool's box.
+     they did in the tool's box. The store has only `dropOffer(key)` and `dropOffersBut(round)` today, so B2 adds
+     the row's own drop and calls it from the three ends of its life: the turn change (Next turn ▶ is the blue
+     button's step, in `Play.svelte`), a wheel or dice opening (the next spin), and inside `dropOffersBut` (the round
+     change, which `Play.svelte` already calls).
   3. **The tool closes and the piece walks.**
   ⏭ Skip next turn and 🔁 Roll again leave the tool up. **(spec's choice: the row, and where it shows.)**
 - **On a quiz tile's own wheel or dice** (no board round): the words above, the tool stays, nothing is lost.
@@ -1475,15 +1803,20 @@ None change.
 ### B.7 Tests
 
 Unit, to update: `actions.test.ts` (`outcomeActions` keeps the three and drops Send to; a slice's Move runs with the
-board and for whoever the spin was for; outside a board round the words), `listedit.test.ts` (the paste rules),
-`tokens.test.ts` (a Spend with Move ±N moves the spender; outside a board round the token is kept), `goon.test.ts`
-(a card left is asked about before the tool goes), `offered.svelte.test.ts` (the kept row: its buttons, who they are
-for, gone at Next turn, the next spin and a round change).
+board and for whoever the spin was for; **run from the tool's box in one window, a Move that lands on a secret space
+not revealed yet says "? (secret)" in its toast and in its step's quiet text**, as `bgops.test.ts:300` pins for a
+space's own Move; outside a board round the words; **a slice's stat button with Who "the party", spun in a
+board-game round with nobody tagged, is still for the picked players, else everyone**), `listedit.test.ts` (the paste
+rules), `tokens.test.ts` (a Spend with Move ±N moves the spender; outside a board round the token is kept),
+`goon.test.ts` (a card left is asked about before the tool goes), `offered.svelte.test.ts` (the kept row: its
+buttons, who they are for, gone at Next turn, the next spin and a round change).
 
 E2E, to add: `boardgame.mjs` (a Chance wheel on a space with a "Back 3" slice: press it, the wheel is gone, the
-piece is three back, the slice's other button is in the row under the landing box and still works, Undo; a "Get
-out of jail" token with Move +1), `lists.mjs` (＋ Add on a slice and a token
-offers the three only once the game has a board-game round; Send to is not there).
+piece is three back, the slice's other button is in the row under the landing box and still works, Undo; with a
+score card left on the slice, pressing "Back 3" asks about it first; in one window, a "Back 3" that lands on a
+secret space leaves "? (secret)" in the toast and the Log and the space's name nowhere in the page, and the kept
+row's buttons read as they did in the tool's box; a "Get out of jail" token with Move +1), `lists.mjs` (＋ Add on a
+slice and a token offers the three only once the game has a board-game round; Send to is not there).
 
 ### B.8 Docs and changelog
 
@@ -1495,9 +1828,10 @@ offers the three only once the game has a board-game round; Send to is not there
 1. **B1** · **Tokens: a Spend can hold Move ±N, Skip next turn and Roll again** (the editor's menu, the paste
    rule). *Added: A token's Spend can move its player ±N spaces, skip a turn or roll again in a board game.*
 2. **B2** · **Wheels and dice: a slice or a face can hold Move ±N, Skip next turn and Roll again** (the tool's box
-   gets the board, `outcomeActions`, putting the tool away). *Added: A wheel slice or a die face can hold ↔ Move ±N,
-   ⏭ Skip next turn and 🔁 Roll again for a board game: one press on "Back 3" puts the wheel away and moves the
-   piece.*
+   gets the board for the three, `outcomeActions`, putting the tool away: the continuation in `Play.svelte` passed
+   through `HostPanel.svelte:2125`, the kept row and its three drops). *Added: A wheel slice or a die face can hold
+   ↔ Move ±N, ⏭ Skip next turn and 🔁 Roll again for a board game: one press on "Back 3" puts the wheel away and
+   moves the piece.*
 
 ## Area L. A 🎲 Roll dice button remembers saved dice by id
 
@@ -1592,61 +1926,82 @@ card's button and the roll follow; delete the dice and the checklist names the b
 ### 4.1 Files two or more areas touch
 
 Read from the code at 7aabf6c2, and cross-checked by listing every file each area names against the lanes. "Lane" is
-Part 5's. A file one area changes and another only cites is not listed (`HostPanel.svelte`, `HostInfo.svelte`,
-`ClueEditor.svelte`, `Inspector.svelte`, `ScreenEditor.svelte`), and neither is a file only one lane touches (for example `src/play/host/ToolsControls.svelte`: B and S, both lane 1; `src/editor/slide/SlideEditor.svelte`:
-T and X, both lane 4; `src/play/host/AnswersHost.svelte`: G and Q, both lane 2).
+Part 5's: **lane 1** is L, B, D, W, Z, S and X in that order, **lane 2** is O, G and Q, **lane 3** is T. A file one
+area changes and another only cites is not listed (`HostInfo.svelte`, `ClueEditor.svelte`, `Inspector.svelte`,
+`ScreenEditor.svelte`). The first table is the files that cross lanes: each is a rebase and none is a wait. The second
+is the files several areas of one lane touch, where the lane's order settles it.
+
+**Across lanes** (pull and rebase before every commit; the regions are apart):
 
 | File | Who touches it, and where | Lanes | What to expect |
 |---|---|---|---|
-| `src/lib/model.ts` | L (the `dice` action `:1825`, the link beside `:3710`, the shared walk at `:3510`); D (the `move` action `:1822`, `ObjectRole` `:1992-1999`, `objectButtons` `:2940`); W2 (the Show/Hide action `:1859`); W1 (`RevealKey` `:87`); Z (`BoardZone` `:3785`, its repair `:3309`, the walk at `:3510`); T (`repairTheme` `:3645`) | 1, 3, 4 | Far-apart regions, but for the walk at `:3510`: L1 makes it one shared walk, Z1 adds zones to it. **Z1 lands after L1** |
-| `src/lib/refs.ts` | L (a dice case in `actionProblem`), D (`objectPointsNowhere` `:102`), S (the score case `:14`), W2; Z (`allActions` `:123`) | 1, 3 | Z's one line in `allActions` against lane 1's cases above it: a clean merge |
-| `src/lib/actions.ts` | L, B, D, S, W2 (the runner's cases and `describeAction`); Q4 (the question case `:504` forgets the covers) | 1, 2 | Q4 touches one case lane 1 leaves alone |
-| `src/lib/listedit.ts` | S (`pasteFor` `:141`), W2 (`showTarget` `:73`, `setShowTarget` `:83`), D (a pasted Arrive at); Z (the Send to relink `:265`) | 1, 3 | Different functions |
-| `src/editor/rpg/ActionListEditor.svelte` | L (the dice row `:694`), B (`kindHere` `:201`), D (the move row `:846`), S (the score rows `:586-667`, `make` `:212`), W2 (the Show/Hide target); X2 (`paste` `:420-458`, the add at `:455`); Z2 only mounts it | 1, 4 | X2 lands last (Part 5) and must keep the paste rules lane 1 changed: B's three moves, S's kinds, D's Arrive at |
-| `src/lib/roundcopy.ts` | D2 (`OLD_ROLE_KEYS` `:157`); X1 (the new entry point, `takeCopiedSlide` moved in) | 1, 4 | One constant against new code at the end of the file |
-| `src/lib/historylabel.ts`, `usage.ts`, `find.ts` | D (a door's destination), L (`historylabel.ts:424`); Q4 (`usage.ts:148`); Z (`usage.ts:116`, `find.ts:205`, `historylabel.ts:329-331`); T (`historylabel.ts:909-910, 1088`, `usage.ts:259`) | 1, 2, 3, 4 | Each in its own section of the file |
-| `src/lib/hidden.ts`, `hidden.guard.test.ts` | Q4 (the forget helper; `onair.ts` in the guard's `FILES`); W1 (the `win` kind; `winPublic` in the guard's stores) | 2, 3 | Small, different lines |
-| `src/play/host/goon.ts` | S (Next turn's item for a waiting card, near `:2021`), B (the card left before the tool goes, `:644`); Q2 (`answersItems` `:868`) | 1, 2 | Different functions |
-| `src/play/AudienceView.svelte` | Q (`:459-544`, `:1279-1407`); T3 (`finalCategorySlide` `:199-210`); Z3 (the zone click's pass-through beside `onspacecard`, `:108, 153, 1205`) | 2, 3, 4 | Different regions; Z3 adds one prop |
-| `src/play/Play.svelte` | Q (the mirrors `:955-1016`, the slide on stage `:5081`); Z3 (the zone click's handler beside `:7594`) | 2, 3 | Z3 adds one line, far from Q's |
-| `src/lib/session.ts` | Q3 (the wall's take-downs and its repair `:2456`); Z1 (the token remap over a round's lists, `:2666`) | 2, 3 | Different functions |
-| `src/lib/ops.ts`, `ops.test.ts` | T (`STYLE_KEYS` `:596-613`, `textStyleTargets` `:624`); Z1 (`reidRound` `:711-728`) | 3, 4 | Different functions |
-| `src/play/boardgame/BoardHost.svelte` | W1 (the 🏆 line `:506-511`); Z3, Z4 (📍 Spaces… `:474-485`, the notes row `:514-516`, the turn box `:633`); S1 (`offerScore` in its context `:125`); B2's kept row is drawn by the place component already mounted at `:660`, so B2 doesn't edit this file | 1, 3 | S1's one line against lane 3's markup |
-| `src/play/boardgame/SpaceCard.svelte`, `bgops.ts` | Z3 ("a place"); S1 (`offerScore` in the card's context `:73`, `decidingAction` `:276`) | 1, 3 | **The likeliest real conflict, so the order is fixed: S1 lands after Z3.** S1 finds the card taking a place, and passes both offers with the place's key (`space:<id>` or `zone:<id>`) |
-| `src/editor/boardgame/BoardGameEditor.svelte` | Z2 (the views `:870-872`, the zones view `:1231-1275`, the side panel `:1209`); X2 (the spaces paste `:437`) | 3, 4 | X2 lands last |
-| `src/editor/rpg/WorldEditor.svelte` | D3 (`:1126, 1386, 1563-1567`); X2 (the screen paste `:475`) | 1, 4 | X2 lands last |
-| `src/play/whatmoved.svelte.ts` | D2, Z2 (one line each in `WHAT_MOVED`) | 1, 3 | Both add at the end of one list: a trivial conflict |
+| `src/play/Play.svelte` | B2 (the continuation beside `closeOverlay` `:3007-3026`; the kept row's drop at the turn change and at a spin); S1 (`GoCtx` `:3503` gets the waiting cards); Z3 (the zone click's handler beside `:7594`). Q (the typed tests `:2103-2141` feed `typing`; the mirrors `:955-1016`; the slide on stage `:5081`) | 1, 2 | The file both lanes edit most. Lane 1's three edits are near `:3007`, `:3503` and `:7594`; Q's are before `:2141` and at `:5081` |
+| `src/play/HostPanel.svelte` | B2 (the prop through the tool's box, `:2125`). Q2, Q3 (the answers box's mounts `:2130, 2213, 2406`) | 1, 2 | Neighbouring lines in one snippet: a likely textual conflict, trivial to resolve (keep both) |
+| `src/play/AudienceView.svelte` | Z3 (the zone click's pass-through beside `onspacecard`, `:108, 153, 1205`). Q (`:459-544`, `:1279-1407`). T3 (`finalCategorySlide` `:199-210`) | 1, 2, 3 | Different regions; Z3 adds one prop |
+| `src/lib/actions.ts` | L, B, D, W2, S (the runner's cases, `describeAction`, `screenTargetWords`). Q4 (the question case `:504` forgets the covers) | 1, 2 | Q4 touches one case lane 1 leaves alone |
+| `src/lib/hidden.ts`, `hidden.guard.test.ts` | W1 (the `win` kind; `winPublic` in the guard's stores). Q4 (the forget helper; `onair.ts` in the guard's `FILES`) | 1, 2 | Small, different lines |
+| `src/play/host/goon.ts`, `goon.test.ts` | B (the card left before the tool goes, `:644`), S (`instant` `:1869`, Next turn's item for a waiting card near `:2021`). G1 (`answersBoxWords` beside `phoneAnswers`), Q2 (`answersItems` `:868`) | 1, 2 | Different functions |
+| `src/lib/session.ts` | Z1 (the token remap over a round's lists, `:2666`). Q3 (the wall's take-downs and its repair `:2456`) | 1, 2 | Different functions |
+| `src/lib/ops.ts`, `ops.test.ts` | Z1 (`reidRound` `:711-728`). T (`STYLE_KEYS` `:596-613`, `textStyleTargets` `:624`) | 1, 3 | Different functions |
+| `src/editor/slide/SlideEditor.svelte` | X2 (the pastes at `:876` and `:1166`). T1 (`addText` `:420-428`), T2 (`applyStyle` `:846-855`) | 1, 3 | Lane 3 is three steps and X2 is lane 1's last, so T is on `main` long before X2 starts |
+| `src/lib/model.ts` | L, D, W, Z (below). T (`repairTheme` `:3645`) | 1, 3 | T's function is its own |
+| `src/lib/historylabel.ts`, `usage.ts`, `find.ts` | D (a door's destination), L (`historylabel.ts:424`), Z (`usage.ts:116, 198`, `find.ts:205`, `historylabel.ts:329-331`). Q4 (`usage.ts:148`). T (`historylabel.ts:909-910, 1088`, `usage.ts:259`) | 1, 2, 3 | Each in its own section of the file |
 | `CHANGELOG.md` | Every step with a line | all | Every lane adds under `## Unreleased`: rebase, keep both lines |
-| `docs/GAMES-MAKER-SPEC.md`, `docs/hosting.md`, `docs/making-games.md`, `docs/SPEC.md` | D, S, B, L, W2 (lane 1); Q, G, O (lane 2); Z, W1 (lane 3); T, X (lane 4) | all | `hosting.md`'s "Board game rounds" and GAMES-MAKER-SPEC §7.10 and §7.13 are edited by lanes 1 and 3 |
-| Unit tests: `migrate.test.ts` (L, D, Z, T), `actions.test.ts` (L, B, D, S, W2, Q4), `refs.test.ts` and `listedit.test.ts` (lane 1, Z), `bgops.test.ts` (L, S, W1, Z), `goon.test.ts` (B, L, S, Q, Z), `roundcopy.test.ts` (D, L, Z, X), `clipboard.svelte.test.ts` (L, X), `historylabel.test.ts` (D, L, W, Z, T), `usage.test.ts` (D, Q, Z, T), `find.test.ts` (D, Z), `checklist.test.ts` (D, T), `hidden.test.ts` and `session.test.ts` (Q, W1), `offered.svelte.test.ts` (B, S: one lane) | | all | Each adds its own `describe` |
-| E2E: `boardgame.mjs` (B, S, L, Z, W), `lists.mjs` (B, S, L, Z, X), `hostlayout.mjs` (Q, G, S, Z, W), `rpg.mjs` (D, S, X), `editorfixes.mjs` (D, Z), `cardaction.mjs` (S, X) | | all | Each adds its own `section(...)`; `boardgame.mjs` and `lists.mjs` are where lanes 1 and 3 both add most. None is run while building (Part 5) |
+| `docs/SPEC.md`, `docs/hosting.md`, `docs/making-games.md`, `docs/GAMES-MAKER-SPEC.md`, `docs/keyboard-shortcuts.md` | Lane 1's areas; O, G, Q; T | all | Different sections, but SPEC.md §4 (W1's `reveals` line beside Q3's `answerWall` line) and §6.2 "The host panel's rules" (D2, W1, Q2, G2 each add a rule) |
+| Unit tests: `migrate.test.ts` (L, D, W2, Z; T), `actions.test.ts` (L, B, D, S, W2; Q4), `goon.test.ts` (B, L, S, Z; G, Q), `historylabel.test.ts` and `usage.test.ts` (lane 1; Q; T), `hidden.test.ts` and `session.test.ts` (W1; Q), `clipboard.svelte.test.ts` (L, X), `checklist.test.ts` (D; T) | | all | Each adds its own `describe` |
+| E2E: `boardedit.mjs` (X; Q), `cardaction.mjs` (Q4; S's must-pass lines), `slideeditor.mjs` (X; T), `stream.mjs` (S's must-pass lines; T3) | | all | Each adds its own `section(...)`. None is run while building (Part 5) |
+
+**Inside lane 1** (one worker, so the order is the whole answer):
+
+| File | Who touches it, in the lane's order | What to expect |
+|---|---|---|
+| `src/lib/model.ts` | L (the `dice` action `:1825`, the link beside `:3710`, the shared walk at `:3510`); D (the `move` action `:1822`, `ObjectRole` `:1992-1999`, `objectButtons` `:2940`); W1 (`RevealKey` `:87`); W2 (the Show/Hide action `:1859`, `SHOW_TARGETS` `:3480`, `oneShowTarget` `:3494`); Z (`BoardZone` `:3785`, its repair `:3309`, the walk at `:3510`) | L1 makes the walk at `:3510` one shared walk; Z1 adds zones to it, and the dice link and the sound cues follow |
+| `src/editor/rpg/ActionListEditor.svelte` | L (the dice row `:694`), B (`kindHere` `:201`), D (the move row `:846`, a pasted Arrive at `:420-458`), W2 (the Show/Hide target), Z2 (only mounts it), S (the score rows `:586-667`, `make` `:212`, `add`'s focus `:340`), X2 (`paste` `:420-458`, the add at `:455`) | X2 comes last and must keep the paste rules the others changed: B's three moves, S's kinds, D's Arrive at, W2's target |
+| `src/lib/refs.ts`, `listedit.ts` | L (a dice case in `actionProblem`), D (`objectPointsNowhere` `:102`; a pasted Arrive at), W2 (`showTarget` `:73`, `setShowTarget` `:83`), Z (`allActions` `:123`; the Send to relink `:265`), S (the score case `refs.ts:14`; `pasteFor` `:141`) | Different functions |
+| `src/play/rpg/hostops.ts` | D (`objectActs` `:731-745`, `goThrough` `:837`, `runAllOf` `:822`, the mask in `words` `:718`), S1 (`offerScore` in the card's context, ▶ Run all with a card, a Spend's card `:1567`) | D first: S1 finds the door's buttons already made from entries |
+| `src/lib/worldedit.ts`, `src/editor/rpg/WorldEditor.svelte` | D (the repairs, `refsTo`, `waysOut`; `:693`, `:1126, 1386, 1563-1567`); X2 (the screen paste `:475`) | X2 comes last |
+| `src/play/host/ToolsControls.svelte`, `ActionCard.svelte`, `CardOffers.svelte`, `offered.svelte.ts` | B2 (`runOutcome` `:171-183`, the kept row and its drops); D2 (the mask in `runOutcome`'s quiet text); S1 (`ActionCard`'s two sources, score cards in the place component, the card's step) | B first: S1 must leave the going-on check reading the wheel's cards as it does (`goon.ts:644`) |
+| `src/play/boardgame/BoardHost.svelte` | W1 (the 🏆 line `:506-511`); Z3, Z4 (📍 Spaces… `:474-485`, the notes row `:514-516`, the turn box `:633`); S1 (`offerScore` in its context `:125`). B2's kept row is drawn by the place component already mounted at `:660`, so B2 doesn't edit this file | W1 before Z3 (both change the notes row) |
+| `src/play/boardgame/SpaceCard.svelte`, `bgops.ts` | D2 (a landing's quiet words for a Go to a screen); W1 (`winLine`); Z3 ("a place"), Z4 (the turn row's own place); S1 (`offerScore` in the card's context `:73`, ▶ Run all with a card) | **The likeliest real conflict, so S comes after Z**: S1 finds the card taking a place, and passes both offers with the place's key (`space:<id>`, `zone:<id>`, `'zone-turn'`, `'land'`) |
+| `src/editor/boardgame/BoardGameEditor.svelte` | Z2 (the views `:870-872`, the zones view `:1231-1275`, the side panel `:1209`); X2 (the spaces paste `:437`) | X2 comes last |
+| `src/lib/roundcopy.ts`, `clipboard.svelte.ts` | D2 (`OLD_ROLE_KEYS` `:157`); X1 (the new entry point, `takeCopiedSlide` moved in, the copy side's phone copies) | One constant against new code |
+| `src/play/whatmoved.svelte.ts` | D2, Z2 (one line each in `WHAT_MOVED`) | Both add at the end of one list |
+| Unit tests | `refs.test.ts`, `listedit.test.ts`, `bgops.test.ts`, `tokens.test.ts`, `hostops.test.ts`, `worldedit.test.ts`, `roundcopy.test.ts`, `offered.svelte.test.ts`, `find.test.ts` | Each area adds its own `describe` |
+| E2E | `boardgame.mjs` (L, B, W, Z, S), `lists.mjs` (L, B, Z, S, X), `rpg.mjs` (D, S), `editorfixes.mjs` (D, Z, X), `hostlayout.mjs` (Z, S), `board.mjs` (X) | `boardgame.mjs` and `lists.mjs` are where lane 1 adds most |
+
+**Inside lane 2**: `src/play/host/AnswersHost.svelte` (G1's two inputs and its pure rule; Q3's wall row and `onwall`)
+and `goon.ts` (G1, Q2): G before Q. `picker.ts`, `sentcards.ts` and `toolset.ts`'s `closeClue` are O's alone.
 
 Where two areas meet in behaviour, not only in a file:
 
 - **S and B, on one slice.** A slice may hold a score card and a move button. B2's move runs the going-on check for a
   card left before the tool goes (§B.5); S1 then changes how `ActionCard` gets its draft, and must leave that check
-  reading the wheel's cards as it does (`goon.ts:644`). Same lane, B first.
-- **S and Z, on a zone.** A zone's card is one more place a card waits (`zone:<id>`). Z3 passes the 🤫 offers' place;
-  S1, which lands after Z3, adds `offerScore` there. A zone has no ▶ Start, so no "stops for a card" case.
-- **Z and L.** L's link on load must reach a zone's list. L1 lands first: Z1 adds zones to the shared walk, and the
+  reading the wheel's cards as it does (`goon.ts:644`). B first.
+- **S and Z, on a zone.** A zone's card (`zone:<id>`) and its turn row (`'zone-turn'`) are two more places a card
+  waits. Z3 and Z4 pass the 🤫 offers' place; S1, which comes after them, adds `offerScore` at each. A zone has no
+  ▶ Start and no ▶ Run all.
+- **Z and L.** L's link on load must reach a zone's list. L1 comes first: Z1 adds zones to the shared walk, and the
   link and the cues follow.
 - **B and S, in the place component.** B2 gives `CardOffers.svelte` the kept row of a slice's buttons; S1 gives it
-  score cards. Same lane, B first; at `'land'` the order is the landing's 🤫 offers, score cards, then the kept row.
+  score cards. B first; at `'land'` the order is the landing's 🤫 offers, score cards, then the kept row.
 - **Z and B, Z and W2.** A zone's list is a board round's list, so it offers the board moves and the How to win
-  target with no extra work; lane 1 owns `kindHere`, Z2 only mounts the editor with the round.
-- **Z and W, in the panel's notes row.** W1 rewrites the 🏆 entry; Z3 makes a zone's entry a button. Same lane, W1
-  first.
-- **Q and G, in the answers box.** G1 adds `wordsUp` and `neverLocks`; Q3 only passes `onwall` at the pop-up's mount.
-  Same lane, G first.
+  target with no extra work: B and W2 come before Z2, which only mounts the editor with the round.
+- **Z and W, in the panel's notes row.** W1 rewrites the 🏆 entry; Z3 makes a zone's entry a button. W1 first.
+- **D and S, on an object's card.** A Doorway's ways through are never Score buttons; S1's card waits under the
+  object's card, below the door's buttons. D first.
+- **D and B, D and Z, in one window's words.** D2's mask of a plain Go to a screen is made where each place words a
+  button for one window (§D.4). B2 is before it (D2 adds the call to the tool's box) and Z3 after it (a zone's card is
+  the space's card, which asks already).
+- **Q and G, in the answers box.** G1 adds `wordsUp`, `neverLocks` and the pure rule; Q3 makes the wall row read the
+  box's `showing` and passes `onwall` at the pop-up's mount. G first. Q's read never gives a partner clue a `round`
+  (§Q.2), so G's box is the only thing a typed guess adds to the host panel, and the stage gets nothing.
 - **Q4 and W1, in the record.** Q4's helper forgets `item:` entries; W1 adds the `win:` kind. Neither changes the
   other's kind.
 - **X and L.** With `diceId`, `usedBy` finds a button's dice, so a paste brings them by id. Dice and wheels are not
   matched by name (§X.5).
-- **X and everyone's paste.** X2 swaps the add under seven pastes. It lands after every other area, and the pastes'
-  own repairs (B, S, D, W2) run on what it returns.
+- **X and everyone's paste.** X2 swaps the add under seven pastes. It is the last step of the whole build, and the
+  pastes' own repairs (B, S, D, W2) run on what it returns.
 - **T and Q, on the stage.** T3 changes how the Final's category is drawn; Q changes the Final's nothing.
-- **D and S, on an object's card.** A Doorway's ways through are never Score buttons; S1's card waits under the
-  object's card, below the door's buttons. Same lane, D first.
 
 ### 4.2 Migrations, in one list (all by shape, idempotent, no `GAME_VERSION` bump)
 
@@ -1657,6 +2012,10 @@ Where two areas meet in behaviour, not only in a file:
   S, B, G, X, O: new optional fields or none.
 
 ### 4.3 What an older app loses on a file (or show) saved by the new one
+
+The changelog says such a loss only where something that worked in the older app stops working or gets stuck there:
+D2 (the owner's answer (e)) and Q4 (a picture that can't be uncovered). For S, B, Z, W and T the older app only lacks
+the new thing, refuses it with words or doesn't show it, and this list is the record.
 
 - **D**: each door reads "leads nowhere yet" on its card and in the checklist; the plain "Go to <screen>" button under
   it works, with no arrival point and no lock ask. `arrive` on any button is ignored.
@@ -1669,23 +2028,31 @@ Where two areas meet in behaviour, not only in a file:
 - **W**: a `win:` entry is dropped when the show loads, so How to win is as the tick says; a button aimed at it says
   "Nothing to reveal".
 - **Q**: a pop-up's wall doesn't show; a covered picture on a pop-up's slide stays covered.
-- **T**: the look is ignored and not kept when that app saves; font and colour work.
+- **T**: the look isn't used; font and colour work. A game saved there **keeps** the look (the game's theme keeps keys
+  it doesn't know, `model.ts:2455`), unless a preset is applied there (`withPreset` drops it); a theme file or code
+  written there drops it (`sanitizeTheme`). So the new app can meet a look whose texts were changed without it (§T.3).
 - **G, X, O**: nothing.
 
 ### 4.4 One window, in one list
 
-- **D**: a second way through names its screen only once the party has stood on it; the door's own name stays masked
-  while it is hidden.
+- **D**: a second way through names its screen only once the party has stood on it, and reads "way 2" until then, so
+  two unvisited ways can be told apart; a plain Go to a screen button reads "Go to ? (not visited)" until then, in
+  every list (a fix: it names the screen today), which also covers a former door's destination; the door's own name
+  stays masked while it is hidden.
 - **Q**: the panel shows only who is in until the answer is up; a pop-up's or the tiebreaker's Choices line waits
-  behind the answer; a secret space's pop-up is "? (secret)" on every new line.
-- **S**: a waiting card shows names and points; a secret space stays "? (secret)" in its heading, the Log and Undo.
+  behind the answer; a secret space's pop-up is "? (secret)" on every new line (the pill's spoken name, "answers
+  still coming", the Choices line), each with a test (§Q.7).
+- **S**: a waiting card shows names and points; its heading, its Log step, Undo and its score events keep the quiet
+  words of what ran it: a secret space "? (secret)", a 🔒 token's Spend "spends or uses a token", a hidden object
+  "A hidden object".
 - **G**: who is typing and who has no phone are on stream; a guess's words wait for the answer and hide again with
   it.
 - **X**: a paste during a show says a count and names nothing.
-- **Z**: a zone's card follows the panel's rules; a button naming a secret space says "?".
+- **Z**: a zone's card and its turn row follow the panel's rules; a button naming a secret space says "?".
 - **W**: an unshown rule is "How to win (secret)", read through 🫣 Peek; its step never quotes it. This is a fix:
   today the rule prints on stream.
-- **B**: a move's landing words keep the mask a space's Move has.
+- **B**: a move's landing words keep the mask a space's Move has, run from the tool's box too (tested, §B.7), and
+  the kept row's buttons read as they did in the tool's box.
 - **T, O, L**: nothing shown changes.
 - **The stage keeps its size** everywhere: Q's strip sits in the pop-up's layer with the slide drawn smaller; G's
   rows scroll inside the partner box; S's cards and Z's turn row sit in the panel, which scrolls.
@@ -1701,63 +2068,75 @@ keep the same "room takes answers / choices" gates.
 
 Twenty-six steps. Every step is one commit on `main` that leaves `main` releasable: it builds, passes `npm run check`,
 `npm test`, `npm run check:e2e`, `npm run format:check`, `(cd buzzer && npm run check)` and the shard check, and
-carries its changelog line under `## Unreleased` (four steps have none: S1, G1, X1 and Z1, each a base nothing reaches
-yet); a `Changelog: the hashes for …` commit adds the hashes after it. The e2e files a step names are updated with it,
-and kept clean by `npm run check:e2e`, but **not run while building** (the owner's rule from round 2: no e2e file,
-shard or smoke run per step). The full suite (`npm run gate`) runs **once, at the end**, when the owner says; pushing
-and `node scripts/version.mjs stamp` are the owner's too, after it. Every push is a release, so nothing is pushed
-between steps. The owner works only in `main`: a "lane" is a queue of commits one worker can take while another takes a
-second queue; all pull and rebase before every commit, and none leaves edits to a shared file (§4.1) uncommitted across
-steps.
+carries its changelog line under `## Unreleased` (five steps have none: S1, G1, X1, Z1 and T1, each a base nothing
+reaches yet); a `Changelog: the hashes for …` commit adds the hashes after it. The e2e files a step names are updated
+with it but **not run while building** (the owner's rule from round 2: no e2e file, shard or smoke run per step).
+`npm run check:e2e` type-checks only the files that start with `// @ts-check` (`tests/e2e/tsconfig.json`: the rest
+are only parsed). Of the files this spec has a step edit, these are **only parsed**: `board.mjs`, `boardedit.mjs`,
+`boardgame.mjs`, `editorfixes.mjs`, `hostlayout.mjs`, `lists.mjs`, `rpg.mjs`, `slideeditor.mjs`, `stream.mjs` and
+`themes.mjs`, which hold most of the new checks; a wrong helper name or locator in those edits is first caught by the
+gate. So a step that edits one of them reads the helper it calls in `helpers.mjs` and the markup it locates, and
+doesn't lean on the type check. The full suite (`npm run gate`) runs **once, at the end**, when the owner says;
+pushing and `node scripts/version.mjs stamp` are the owner's too, after it. Every push is a release, so nothing is
+pushed between steps. The owner works only in `main`: a "lane" is a queue of commits one worker can take while another
+takes a second queue; all pull and rebase before every commit, and none leaves edits to a file two lanes touch (§4.1's
+first table) uncommitted across steps.
 
-**Four lanes.** Areas that share files sit in one lane, in order.
+**Three lanes.** Every area is in exactly one lane, and areas that change the same files are in the same lane, in
+build order.
 
-| Lane | Its files | Steps, in order |
-|---|---|---|
-| **1. Buttons** | `ActionListEditor.svelte`, `actions.ts`, `refs.ts`, `listedit.ts`, the Action type in `model.ts`, `hostops.ts`, `ToolsControls.svelte`, the offers | **L1** → **B1** → **B2** → **D1** → **D2** → **D3** → **S1** → **S2** → **W2** |
-| **2. Questions** | `AudienceView.svelte`, `Play.svelte`, `HostPanel.svelte`, `AnswersHost.svelte`, `PartnerControls.svelte`, `picker.ts` | **O1** → **G1** → **G2** → **Q1** → **Q2** → **Q3** → **Q4** |
-| **3. Board game** | `BoardHost.svelte`, `BoardGameStage.svelte`, `BoardGameEditor.svelte`, `SpaceCard.svelte`, `bgops.ts`, `hidden.ts` | **W1** → **Z1** → **Z2** → **Z3** → **Z4** |
-| **4. Game maker** | the theme files, `cluetext.ts`, `ops.ts`, `SlideEditor.svelte`, `roundcopy.ts`, `clipboard.svelte.ts` | **T1** → **T2** → **T3** → **X1** → **X2** |
+| Lane | Its areas, in order | Its files | Steps, in order |
+|---|---|---|---|
+| **1. Buttons and the board game** | L, B, D, W, Z, S, X | `ActionListEditor.svelte`, `actions.ts`, `refs.ts`, `listedit.ts`, the Action type and the button walk in `model.ts`, `hostops.ts`, `worldedit.ts`, `WorldEditor.svelte`, `ToolsControls.svelte`, the offers, `BoardHost.svelte`, `BoardGameStage.svelte`, `BoardGameEditor.svelte`, `SpaceCard.svelte`, `bgops.ts`, `hidden.ts`, `roundcopy.ts`, `clipboard.svelte.ts` | **L1** → **B1** → **B2** → **D1** → **D2** → **D3** → **W1** → **W2** → **Z1** → **Z2** → **Z3** → **Z4** → **S1** → **S2** → **X1** → **X2** |
+| **2. Questions** | O, G, Q | `picker.ts`, `AnswersHost.svelte`, `PartnerControls.svelte`, `onair.ts`, `AudienceView.svelte`, `Play.svelte`'s mirrors and typed tests, `HostPanel.svelte`'s answers boxes, `answerwall.ts`, `stagewords.ts` | **O1** → **G1** → **G2** → **Q1** → **Q2** → **Q3** → **Q4** |
+| **3. Theme** | T | the theme files, `cluetext.ts`, `ops.ts`'s style functions, `ThemeEditor.svelte`, `Inspector.svelte` | **T1** → **T2** → **T3** |
+
+Why one long lane and not two: the buttons areas (L, B, D, S, W2) and the board-game areas (W1, Z) can't be pulled
+apart without waits. A first draft had them in two lanes and needed three waits between them (Z1 after L1, S1 after
+Z3, W2 after W1), put W's two steps in different lanes, and left X2 waiting for both. In one lane each of those is
+only the order.
 
 Why this order inside each lane:
 
-- **Lane 1**: L1 first (small, and it makes the shared walk Z1 extends). B before S (S rewires the card B2's check
-  reads). D before S (both change an object's card in `hostops.ts`). W2 last: it needs W1 from lane 3, and by then
-  the Show / Hide row has no other change waiting.
-- **Lane 2**: O1 is alone in its files and goes first as a fix. G before Q (G1 changes the answers box Q3 mounts).
-  Q1 is the read every later Q step uses.
-- **Lane 3**: W1 before Z (both change the panel's notes row; W1 is small). Z1 is the base Z2 to Z4 need.
-- **Lane 4**: T before X (both change `SlideEditor.svelte`; T is self-contained). **X2 is the last step of the whole
-  build**: it swaps one call in files lanes 1 and 3 change (`ActionListEditor.svelte`, `WorldEditor.svelte`,
-  `BoardGameEditor.svelte`), so it waits for D3, S2, W2 and Z2.
+- **Lane 1**:
+  - **L first**: small, and it makes the shared walk of every button list that Z1 extends.
+  - **B before D**: both change `runOutcome` in the tool's box (B2 gives it the board, D2 its one-window mask).
+  - **D before S**: both change an object's card in `hostops.ts`.
+  - **W before Z**: both change the panel's notes row, and W1 is small; W2 follows W1 at once, so a zone's list
+    offers the How to win target from the day Z2 mounts the editor.
+  - **Z before S**: both change `SpaceCard.svelte` and `bgops.ts`, and S1 passes its offer at every place a card can
+    wait, the zone's two included. B also comes before S (S rewires the card that B2's check reads).
+  - **X last, and X2 the last step of the whole build**: it swaps one call under seven pastes, in files D, W2, Z2, S
+    and T change (`ActionListEditor.svelte`, `WorldEditor.svelte`, `BoardGameEditor.svelte`, `SlideEditor.svelte`).
+- **Lane 2**: O1 is alone in its files and goes first as a fix. G before Q (G1 changes the answers box Q3 mounts and
+  gates). Q1 is the read every later Q step uses.
+- **Lane 3**: T is self-contained.
 
-Four waits across lanes (a lane stops until the other's step is on `main`):
+**No lane waits for another.** One order across lanes is wanted and holds by itself: **X2 after T2** (both edit
+`SlideEditor.svelte`), since lane 3 is three steps and X2 is lane 1's sixteenth. If lane 3 were late, X2 would rebase
+over it: the functions are apart.
 
-- **W2 (lane 1) waits for W1 (lane 3).**
-- **Z1 (lane 3) waits for L1 (lane 1)**: both change the walk of every button list in `model.ts`. L1 is lane 1's
-  first step, so lane 3 does W1 meanwhile.
-- **S1 (lane 1) waits for Z3 (lane 3)**: both change `SpaceCard.svelte` and `bgops.ts`. Lane 1 has six steps before
-  S1 and lane 3 three before Z3, so in practice nobody waits.
-- **X2 (lane 4) waits for lanes 1 and 3 to finish.**
+Files that still cross lanes are in §4.1's first table: a rebase each, never a wait. The ones to expect:
 
-Other shared files, a rebase and no wait (each is in §4.1):
+- **`Play.svelte` and `HostPanel.svelte`**: B2 (the continuation beside `closeOverlay`, the prop through the tool's
+  box), S1 (`GoCtx`) and Z3 (the zone click) in lane 1, against Q's mirrors, typed tests and answers-box mounts in
+  lane 2. `HostPanel.svelte:2125` and `:2130` are neighbours.
+- **`AudienceView.svelte`**: Z3's one prop (lane 1), Q's regions (lane 2), T3's `finalCategorySlide` (lane 3).
+- **`actions.ts` and `hidden.ts`**: Q4's question case and forget helper (lane 2) against lane 1's cases and W1's
+  kind.
+- **`goon.ts`**: B and S (lane 1) against G1's pure rule and Q2's `answersItems` (lane 2).
+- **`session.ts`, `ops.ts`, `SlideEditor.svelte`, `model.ts`'s `repairTheme`**: one function each side.
+- **Every lane** adds to `CHANGELOG.md`, the docs and the shared test files.
 
-- **Z1 (lane 3)** adds one line to `refs.ts`'s `allActions` while lane 1 edits the cases above it, edits `reidRound`
-  in `ops.ts` while lane 4 edits the style functions, and edits the token remap in `session.ts` while lane 2 edits the
-  wall's take-downs.
-- **Z3 (lane 3)** adds the zone click's prop to `AudienceView.svelte` and its handler to `Play.svelte`, both lane 2's
-  files (and `AudienceView.svelte` T3's too), far from their edits.
-- **Q4 (lane 2)** edits the question case in `actions.ts` while lane 1 edits others, and adds a helper to `hidden.ts`
-  where W1 (lane 3) adds a kind.
-- **D2 (lane 1)** adds two keys to a constant in `roundcopy.ts`, where X1 (lane 4) adds the engine.
-- **Every lane** adds to `CHANGELOG.md`, `docs/hosting.md`, `docs/making-games.md` and the shared test files.
+**What is pushed together.** Nothing is pushed between steps, so a release is a run of whole areas. Inside an area,
+a step is never the last one pushed when the next step is what makes it reachable or whole:
 
-With three lanes in place of four: fold lane 4 into lane 2 (T, then O, G, Q, then X1 and X2 last). The four waits
-stay as they are.
+- D1 without D2 (between them a door has Arrive at in two places), and D2 without D3;
+- S1, G1, X1, Z1 and T1 without the step after (each a base);
+- Z2 without Z3 (zones' buttons can be made in Z2 and nothing runs them until Z3), and Z3 without Z4.
 
-**Suggested releases**: O1, L1 and W1 (the three fixes); B1+B2; D1+D2+D3 (never D1 alone: between D1 and D2 a door
-has Arrive at in two places); S1+S2; G1+G2; Q1 to Q4; Z1 to Z4; W2; T1 to T3; X1+X2 last. Any order of those that
-respects the lanes works.
+Lane 1 is released in its order (L; B; D; W; Z; S; X last); lanes 2 and 3 in theirs (O; G; Q) and (T), in any order
+against lane 1.
 
 ---
 
@@ -1765,48 +2144,70 @@ respects the lanes works.
 
 1. **B: 📍 Send to on a slice, a face or a token is not in this build**; its picker is a build of its own (§1.2).
 2. **D: with two or more ways through, every one says where it goes** ("🚪 Go through to <screen>"), not only the
-   second (§D.2).
+   second; in one window one whose screen the party hasn't stood on reads "way N" by its place in the list (§D.2,
+   §D.4).
 3. **D: a way through with a Who other than the party** is one button with no "Only" twin (§D.2).
 4. **D: the migration always makes an entry**, also when the door already has a plain Go to a screen to the same
-   screen (§D.3).
-5. **Q: the read is a new module, `src/lib/onair.ts`**, in the shape §Q.2 gives.
+   screen, and writes `who: 'party'` on it (§D.3).
+5. **Q: the read is a new module, `src/lib/onair.ts`**, in the shape §Q.2 gives: a third input for the phone answer
+   round the caller knows, `typed` for the strip, `round` for the pill and the dots, and no `round` for a partner
+   clue's guess.
 6. **Q: the pill's words for a named few** ("✍ Ann and Bob answer", then "✍ 4 players answer") (§Q.2).
-7. **Q: the wall's field keeps its name `clue`** and may hold a round's tag (§Q.3).
+7. **Q: the wall's field keeps its name `clue`** and may hold a Question's tag (§Q.3).
 8. **Q: a pop-up's covered pictures start covered at every firing**: the asking step forgets their record entries
    (§Q.3).
 9. **S: the row's hint words**, and the checklist's new words "Only a die face can do that" (§S.2).
 10. **S: pressing a button whose card already waits replaces that card** (§S.3).
 11. **S: one place component draws 🤫 offers and score cards** (§S.5).
-12. **S: the RPG's ▶ Run all puts a card up to wait and runs the rest** (§S.5).
+12. **S: a card is not a deciding action.** ▶ Run all, on a space's card, the landing box, Next turn's check and an
+    RPG object's card, runs every button and puts a card up to wait, never confirming it; ▶ Start still runs a roll,
+    a spin or a question alone. The report says these "stop for a card the way they stop for a roll"; taken to the
+    letter that would skip the list's other buttons (§S.5). And **a waiting card belongs to the step that put it
+    up**: Undo of a Spend or a landing takes its card off (§S.5).
 13. **X: the engine lives in `roundcopy.ts` as `addCopied`**; a kept id whose content differs gets a toast; a paste
     during a show says a count (§X.2, §X.3).
 14. **T: the look is one object, `Theme.clueLook`, with `null` for "none"**, and the Theme page's line reads as §T.2
     says.
 15. **Z: a zone's notes stay where they show today and are on its card too**; the one-window notes entry becomes a
     button that opens the card (§Z.5).
-16. **Z: a zone's buttons can't be edited during the show** (§Z.5).
+16. **Z: a zone's buttons can't be edited during the show** (§Z.5); the zone list's keys work from its rows (§Z.6);
+    the turn row's own place, `'zone-turn'`; and the guard test that keeps every reader on the one helper (§Z.5).
 17. **W: the record's key is `win:<round id>/rule`**, so the Undo slices need no new case (§W.3); and the button's
     words (§W.5).
 18. **B: how a slice's move button loses nothing**: a card left is asked about, the slice's other buttons are kept in
     a row under the landing box until Next turn, then the tool goes; ⏭ Skip next turn and 🔁 Roll again leave the tool
-    up (§B.5).
+    up; and the tool's box gets the board for the three moves only, so no other slice button changes who it is for
+    (§B.5).
 19. **L: the editor's box links a typed name trimmed and ignoring case**, while the load links by exact name (§L.2);
     and one walk of every button list in `model.ts` serves the dice link and the sound cues (§L.3).
-20. **Four steps have no changelog line** (S1, G1, X1, Z1): each is a base that nothing a user can reach uses until
-    the next step.
-21. **The lane plan, its four waits (W2 after W1, Z1 after L1, S1 after Z3, X2 last)** (Part 5).
+20. **Five steps have no changelog line** (S1, G1, X1, Z1, T1): each is a base that nothing a user can reach uses
+    until the next step. Z2's line has only its "Changed" half, and an older version's loss is said in the changelog
+    for D2 and Q4 only (§4.3).
+21. **The lane plan: three lanes, each area in one, no lane waiting for another** (Part 5).
+22. **D: in one window a plain 🚪 Go to a screen button names its screen only once the party has stood on it**, in
+    every list. It names the screen today; the spec masks it rather than let a former door's destination onto the
+    stream (§D.4).
+23. **Pure functions for three rules that were inline markup**, so each has a unit test: `answersBoxWords` (§G.3),
+    `winLine` (§W.5) and `waysOut` (§D.5).
 
 Where the report and the code disagreed, and what the spec did (each is in its area's §1):
 
 - **D**: the fields are `role.to` and `role.arrive`; "the party here" is the Who menu's label for `party`, so a
-  migrated door needs no new value; nothing migrates on a paste (the third place is the editor's history guard).
-- **S**: the checklist can't tell a slice from a face, so dice total × N on a wheel slice stays unflagged, as today.
-- **X**: a paste may not go through `settleIds` (it would rename a thing whose id this game has), and the engine must
-  live in `roundcopy.ts`, which already imports the clipboard.
+  migrated door gets `who: 'party'` and needs no new value; nothing migrates on a paste (the third place is the
+  editor's history guard); a plain Go to a screen names its screen in one window today.
+- **S**: the checklist can't tell a slice from a face, so dice total × N on a wheel slice stays unflagged, as today;
+  and "stop for a card the way they stop for a roll" can't be built to the letter on a space, where stopping means
+  running one button and no other (Part 6 item 12).
+- **X**: a paste may not go through `settleIds` (it would rename a thing whose id this game has), the engine must
+  live in `roundcopy.ts`, which already imports the clipboard, and the clipboard holds no 🗜 phone copy, so the copy
+  side changes too.
+- **Q**: whether somebody types can't be read from the game and the session, a tile's strip and its pill go by two
+  different tests, and only the tests' naming of the Standard tile keeps a partner guess off the stage (§Q.1).
+- **T**: an older app keeps a theme key it doesn't know in the game it saves (§T.1).
 - **W**: a secret space's notes wait for 👁 Show to viewers, not behind 🫣 Peek; the owner's answer names Peek, so How
   to win uses the Peek a question's notes use.
 - **Z**: the report asks both that a zone's notes move into its card and that they stay visible while someone is in
   it; the spec keeps both.
 - **B**: the report's "as ▶ Move does" is one line that closes the tool (`BoardHost.svelte:264`), which would lose the
   slice's other buttons; the spec keeps them in a row of their own (§B.5).
-- **Q, O, L, G, T**: as the report says, with line numbers corrected.
+- **O, L, G**: as the report says, with line numbers corrected.
