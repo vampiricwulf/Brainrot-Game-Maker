@@ -165,7 +165,8 @@ describe('requests', () => {
 });
 
 describe('Find’s jump to a board game zone (MERGES-3-SPEC §Z.5)', () => {
-  it('goes to the zone (the editor selects it in the Spaces view), and flashes its panel; a zone deleted since: the round', () => {
+  // (The editor selecting the zone in the Spaces view, from a space selected, is lists.mjs's Find check.)
+  it('a zone’s place resolves to the zone and flashes zone:<id>; a zone deleted since: the round', () => {
     const g = sample();
     const r = newBoardGameRound('Race');
     r.zones.push({ id: 'z', name: 'Shadow Realm', slide: { background: {}, elements: [newTextEl('Stuck')] } });

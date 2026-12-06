@@ -684,8 +684,21 @@ try {
       !(await zonePanel.getByRole('button', { name: /Icon/ }).count()),
     'and none of a space’s own: no colour, picture, Make it a…, ways on, hidden in play or name on the board',
   );
+  // Its Buttons list is written to: the space's two copied buttons paste in (📍 Send to fits a zone's list, as a
+  // space's), ＋ Add button adds a third, the Who box names whoever's in the zone, and the zone's row counts them.
+  await zonePanel.getByRole('button', { name: '📋 Paste 2 buttons' }).click();
+  await zonePanel.getByRole('button', { name: '＋ Add button' }).click();
+  await page
+    .getByRole('menu')
+    .getByRole('menuitem', { name: /^💯 Change the score/ })
+    .click();
+  assert((await zonePanel.locator('.actions [data-action]').count()) === 3, 'a zone’s Buttons list takes pasted buttons and ＋ Add button’s');
+  const zoneWho = await zonePanel.getByLabel('Who', { exact: true }).first().locator('option[value="ask"]').innerText();
+  assert(zoneWho === 'Whoever’s in it', `a zone button’s Who box says “Whoever’s in it” (${zoneWho})`);
   await zonePanel.getByLabel('Zone name').press('Escape');
   assert((await zonePanel.count()) === 0 && (await zoneList.count()) === 1, 'Esc in a zone’s panel goes back to the zone list');
+  const zoneRow = await zoneList.locator('[data-zone-open]').first().innerText();
+  assert(zoneRow.endsWith('· 3 buttons'), `the zone’s row counts its buttons (${zoneRow})`);
   await zoneList.getByRole('button', { name: '＋ Add zone' }).click();
   await zonePanel.getByLabel('Zone name').press('Escape');
   const zones = zoneList.locator('[data-zone-open]');
@@ -747,8 +760,24 @@ try {
   // A click on a zone's name opens its panel; selecting a space lets go of it (the space's panel shows).
   await zones.first().click();
   assert((await zonePanel.getByLabel('Zone name').inputValue()) === 'Shadow Realm', 'a click on a zone’s name opens its panel');
+  // Esc on the board lets go of the zone, as of a space: the list shows again.
+  await page.locator('.bge .canvas').focus();
+  await page.keyboard.press('Escape');
+  assert((await zonePanel.count()) === 0 && (await zoneList.count()) === 1, 'Esc on the board lets go of a selected zone (the zone list shows)');
+  await zones.first().click();
+  await zonePanel.locator('[data-field="zone-notes"]').fill('Feed the quokka to get out');
   await space('Space 3').click();
   assert((await zonePanel.count()) === 0 && (await page.locator('.side h4').innerText()) === 'Space', 'and selecting a space shows the space’s panel instead');
+  // Find's Go there to a zone, from a space selected: the space is let go, the zone's panel shows, its notes in focus.
+  await page.keyboard.press('Control+f');
+  const findBox = page.getByRole('combobox', { name: 'Find' });
+  await findBox.fill('quokka');
+  await findBox.press('Enter');
+  await page.waitForFunction(() => document.activeElement?.getAttribute('data-field') === 'zone-notes', null, { timeout: 3000 });
+  assert(
+    (await zonePanel.getByLabel('Zone name').inputValue()) === 'Shadow Realm' && !(await page.locator('.side h4', { hasText: /^Space$/ }).count()),
+    'Find’s Go there to a zone’s notes selects the zone (its panel, not the space’s) and puts the focus in its notes',
+  );
   await page.locator('.bge .canvas').focus();
   await page.keyboard.press('Escape');
 

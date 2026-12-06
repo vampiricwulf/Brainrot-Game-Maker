@@ -470,6 +470,22 @@ try {
     `so does a zone's screen, in its own purple (${reset.bgs.join(', ')})`,
   );
   await zoneEditor.getByRole('button', { name: 'Done' }).click();
+  // Esc in a dialog opened from the zone's Buttons list (here a 🔊 Play a sound's picker) closes that dialog only: the
+  // zone's panel stays. The next Esc, in the panel, goes back to the zone list.
+  await zonePanel.getByRole('button', { name: '＋ Add button' }).click();
+  await page
+    .getByRole('menu')
+    .getByRole('menuitem', { name: /^🔊 Play a sound/ })
+    .click();
+  await zonePanel.getByRole('button', { name: 'Choose sound…' }).click();
+  const soundPicker = page.getByRole('dialog', { name: 'Choose sound' });
+  await soundPicker.waitFor();
+  await page.keyboard.press('Escape');
+  await soundPicker.waitFor({ state: 'detached', timeout: 3000 });
+  assert((await zonePanel.count()) === 1, 'Esc in a sound picker opened from a zone’s Buttons list closes the picker, not the zone’s panel');
+  await zonePanel.locator('.act .del').last().click();
+  await zonePanel.getByLabel('Zone name').press('Escape');
+  assert((await zonePanel.count()) === 0 && (await page.locator('[data-zone-list]').count()) === 1, 'and Esc in the panel then goes back to the zone list');
 
   // Play with two players, straight to the board game.
   await playWithPlayers(page, 2);

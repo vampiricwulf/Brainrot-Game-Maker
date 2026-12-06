@@ -133,7 +133,7 @@
   let zoneSlide = $state<string | null>(null);
   /**
    * The off-board zone selected (its row's name in the list beside the board): the side panel shows its settings, as a
-   * space's. Selecting a space or a link lets go of it; so do Esc in its panel and a click on the board.
+   * space's. Selecting a space or a link lets go of it; so do Esc in its panel or on the board, and a click on the board.
    */
   let zoneSel = $state<string | null>(null);
   const zonePicked = $derived(round.zones.find((z) => z.id === zoneSel));
@@ -152,11 +152,12 @@
       selectOnly(part.space);
     } else if (part.kind === 'backdrop') view = 'backdrop';
     else if (part.kind === 'zone') {
-      // (A zone is set up beside the board, in the Spaces view: selected, its panel shows.)
+      // (A zone is set up beside the board, in the Spaces view: selected, its panel shows. A step on the list itself, a
+      // zone added, deleted, moved or duplicated, shows the list, its row flashing.)
       view = 'spaces';
       selIds = [];
       linkPick = null;
-      zoneSel = part.zone;
+      zoneSel = part.inList ? null : part.zone;
       if (part.inSlide) zoneSlide = part.zone;
     }
   });
@@ -578,7 +579,7 @@
    * nearest space that way (Shift: adding it to the selection; while linking, only the focus moves and Enter links),
    * Alt+arrows move the selected spaces (Shift+Alt: further), Enter opens the selected space's settings (on an empty
    * board it adds a space), F2 renames, Ctrl+C / Ctrl+V copy and paste, Ctrl+D duplicates, Ctrl+A selects them all,
-   * Delete / Backspace deletes, Esc deselects. Tab always leaves the board. Not while a dialog or menu is open.
+   * Delete / Backspace deletes, Esc deselects (a zone too). Tab always leaves the board. Not while a dialog or menu is open.
    */
   function key(e: KeyboardEvent): void {
     if (e.defaultPrevented || document.querySelector('[role="dialog"], [role="menu"]')) return;
@@ -629,13 +630,14 @@
     } else if ((k === 'delete' || k === 'backspace') && !mod && !e.altKey && link) {
       e.preventDefault();
       disconnect(link.a.id, link.b.id);
-    } else if (k === 'escape' && (linking || wire || selIds.length || link)) {
+    } else if (k === 'escape' && (linking || wire || selIds.length || link || zoneSel)) {
       e.preventDefault();
       if (linking || wire) {
         linking = false;
         wire = null;
       } else if (link) linkPick = null;
-      else selectOnly(null);
+      else if (selIds.length) selectOnly(null);
+      else zoneSel = null; // (The focus stays on the board, as for a space.)
     }
   }
 
@@ -797,9 +799,13 @@
     if (zoneSel === z.id) openZone(copy.id);
   }
 
-  /** Esc in a zone's panel (not one a box or a menu in it took): back to the zone list. */
+  /**
+   * Esc in a zone's panel (not one a box or a menu in it took): back to the zone list. Not while a dialog or a menu is
+   * open (a button's slide, card, question or sound picker, opened from the panel): that Esc is theirs.
+   */
   function zoneKey(e: KeyboardEvent): void {
     if (e.key !== 'Escape' || e.defaultPrevented || e.target instanceof HTMLSelectElement) return;
+    if (document.querySelector('[role="dialog"], [role="menu"]')) return;
     e.preventDefault();
     closeZone();
   }

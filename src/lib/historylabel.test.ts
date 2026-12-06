@@ -1052,4 +1052,32 @@ describe('a board game zone’s buttons in the history (MERGES-3-SPEC §Z.5)', (
     (zone(typed).actions![0] as Extract<Action, { do: 'note' }>).text = 'Roll a 5 or 6';
     expect(describeStep(diff(added, typed), added, typed).undoPlace).toMatchObject({ part: { kind: 'zone', zone: 'z1' } });
   });
+
+  it('a step on the zone list itself (added, moved, deleted) shows the list, its row flashing: not the zone’s panel', () => {
+    const before = sample();
+    const race = newBoardGameRound('Race');
+    const zoneOf = (id: string, name: string) => ({ id, name, slide: { background: {}, elements: [] } });
+    race.zones.push(zoneOf('z1', 'Shadow Realm'), zoneOf('z2', 'Jail'));
+    before.rounds.push(race);
+    const zones = (g: Game) => (g.rounds.at(-1) as BoardGameRound).zones;
+    const inList = (r: ReturnType<typeof describeStep>) =>
+      [r.place, r.undoPlace].map((p) => (p?.tab === 'round' && p.part?.kind === 'zone' ? !!p.part.inList : 'not the zone'));
+    const moved = structuredClone(before);
+    zones(moved).reverse();
+    expect(describeStep(diff(before, moved), before, moved).undoPlace).toMatchObject({ part: { kind: 'zone', inList: true } });
+    expect(inList(describeStep(diff(before, moved), before, moved))).toEqual([true, true]);
+    const added = structuredClone(before);
+    zones(added).push(zoneOf('z3', 'Moon'));
+    expect(describeStep(diff(before, added), before, added).place).toMatchObject({ part: { kind: 'zone', zone: 'z3', inList: true } });
+    const deleted = structuredClone(before);
+    zones(deleted).splice(0, 1);
+    expect(describeStep(diff(before, deleted), before, deleted).undoPlace).toMatchObject({ part: { kind: 'zone', zone: 'z1', inList: true } });
+    // (A change inside a zone, its name or its buttons, opens its panel.)
+    const renamed = structuredClone(before);
+    zones(renamed)[0].name = 'Shadow Zone';
+    expect(inList(describeStep(diff(before, renamed), before, renamed))).toEqual([false, false]);
+    const button = structuredClone(before);
+    zones(button)[0].actions = [{ id: 'b1', do: 'note', text: 'Roll a 6' }];
+    expect(inList(describeStep(diff(before, button), before, button))).toEqual([false, false]);
+  });
 });

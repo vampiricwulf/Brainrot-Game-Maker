@@ -77,7 +77,8 @@ export type RoundPart =
   | { kind: 'slides'; slide?: string; element?: string }
   | { kind: 'space'; space: string }
   | { kind: 'backdrop'; element?: string }
-  | { kind: 'zone'; zone: string; inSlide?: boolean; element?: string }
+  /** `inList`: the zone's row in the list (added, deleted, moved, duplicated), without opening its panel. */
+  | { kind: 'zone'; zone: string; inList?: boolean; inSlide?: boolean; element?: string }
   | { kind: 'values' };
 
 /** What a path in the game leads to. */
@@ -890,6 +891,11 @@ export function describe(all: readonly Op[], before: Game, after: Game, explicit
   // Where it is doesn't say again what the label names ("Edited question “Who is Pepe?”" in Round 1 › Memes › $400 › Question).
   const last = crumbs[crumbs.length - 1];
   if (last?.trim() && label.includes(`“${short(last)}”`)) crumbs = crumbs.slice(0, -1);
+  // A step on a board game's zone list itself shows the list, the zone's row flashing: not that zone's panel.
+  const listStep = op.t !== 'set' && op.p.length === 3 && op.p[0] === 'rounds' && op.p[2] === 'zones';
+  const row = (p: Place | null): Place | null => (listStep && p?.tab === 'round' && p.part?.kind === 'zone' ? { ...p, part: { ...p.part, inList: true } } : p);
+  place = row(place);
+  undoPlace = row(undoPlace);
   return { label, icon: at.icon, where: crumbs.join(' › '), place, undoPlace };
 }
 
