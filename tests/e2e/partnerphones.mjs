@@ -127,11 +127,12 @@ try {
     `the preview sits beside the slide editor, not over it (preview at x ${Math.round(pBox.x)}, the editor ends at ${Math.round(seBox.x + seBox.width)})`,
   );
   await host.getByRole('button', { name: 'Done' }).click();
-  // A second partner clue (Category 2 for $400), no card, its guesser typing: played by Player 3, who has no phone here.
+  // A second partner clue (Category 2 for $400), its card in words, its guesser typing: played by Player 3, who has no phone here.
   await host.locator('[data-tile="1,1"]').click();
   await dialog.locator('select').first().selectOption('partner');
   await dialog.locator('[data-field="q"]').fill('Describe this animal');
   await dialog.locator('[data-field="a"]').fill('Cat');
+  await dialog.locator('[data-field="card"]').fill('Second card words');
   // (▸ More rules is left open on this computer now.)
   const more = dialog.locator('[data-more-rules]');
   if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click();

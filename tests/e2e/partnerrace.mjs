@@ -11,7 +11,6 @@
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
-  anyway,
   assert,
   assertEq,
   appFile,
@@ -263,11 +262,11 @@ try {
     `its count: the racers with a phone, and Dan out loud (${await tallyNow()})`,
   );
   assertEq(
-    await guessBox.locator('[data-answer-in][data-player-id="p4"]').getAttribute('title'),
+    await guessBox.locator('[data-answer-in]', { hasText: 'Dan' }).getAttribute('title'),
     'No phone connected',
     'Dan, with no phone, has his row: “No phone connected”',
   );
-  assertEq(await guessBox.locator('[data-answer-in][data-player-id="p2"]').getAttribute('title'), 'Waiting…', 'Bob, still typing, has his row: “Waiting…”');
+  assertEq(await guessBox.locator('[data-answer-in]', { hasText: 'Bob' }).getAttribute('title'), 'Waiting…', 'Bob, still typing, has his row: “Waiting…”');
   for (const name of ['Bob', 'Cat', 'Dan'])
     assert((await box.getByRole('button', { name: `${name} got it` }).count()) === 1, `Who got it?: ${name}’s chip is still there, beside the box`);
   // A laptop's 1280x720: the 🤝 box with three guessers keeps its foot (Who got it?, ✘ Missed) in sight.
@@ -338,7 +337,10 @@ try {
   // (The answer up, then back to the board.)
   await host.keyboard.press('r');
   await sleep(300);
-  if (await goOnCheck(host).count()) await anyway(host).click();
+  if (await goOnCheck(host).count()) {
+    await goOnCheck(host, { ready: true }).waitFor();
+    await host.keyboard.press('r');
+  }
   await host.keyboard.press('Escape');
   await boardIn(stage).waitFor();
   await host.keyboard.press('p');
