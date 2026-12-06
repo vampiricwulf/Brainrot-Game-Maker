@@ -1564,7 +1564,8 @@ export function closeClue(session: Session, game: Game): string | null {
   let closed: string | null = null;
   const last = session.actionLog?.at(-1);
   // Who picks next, as the round's policy has it (picker.ts): in seat order the next seat, alternately the scorer, else
-  // the seat after whoever picked it. (Before the close, which forgets who picked the tile.)
+  // the seat after whoever picked it, a Daily Double's or partner clue's player as the host named them. (Before the
+  // close, which forgets who picked the tile and clears the Daily Double and the partner clue.)
   const anyRight = Object.values(clueMarks(session, c.clueId, c.clueAt ?? 0)).some((m) => m.right);
   const next = pickerAfterClose(game, session, anyRight);
   logged(

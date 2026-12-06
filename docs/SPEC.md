@@ -937,7 +937,11 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    passes it to the seat after whoever picked the tile (the last seat wraps round to the first), the first seat picks as
    the round is first entered, and a picker who leaves passes it to the next seat (one who leaves while their tile is open: the close leaves it
    there, so no seat is skipped); `alternate`, a right answer takes
-   it, and after a clue nobody got right the seat after whoever picked it. ↩ Put back and ✓ Mark as played never move
+   it, and after a clue nobody got right the seat after whoever picked it. Whoever picked the tile is one read
+   (`src/lib/picker.ts` `whoPickedTile`, which a tile card's "whoever picked it" uses too): a Daily Double's player or a
+   🤝 partner clue's picker as the host named them ("Who picked it?", "Ann picked it · Change"), also when nobody was
+   picking as it opened; else whoever was picking as it opened (`Session.tilePicker`; nobody: the seat after the picker
+   now). Naming another player there never moves the ★ itself. ↩ Put back and ✓ Mark as played never move
    it, and Ctrl+Z on the close gives it back. The status line says the rule: "Maya picks (in seat order: Sam next)",
    "Maya picks (a right answer takes the pick, else Sam)", "Maya picks (keeps the pick)", on the ★ chip (its menu's ★
    Next seat picks passes the pick on); a seat-order round never asks "Who picks first?" (with nobody picking, its chip

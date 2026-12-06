@@ -3,7 +3,19 @@ import type { MenuItem } from './menustate.svelte';
 import { migrateGame, newGame, newRound, newSlidesRound, type Game, type PickerPolicy, type Player, type Session } from './model';
 import { ensureBoard, newBoardGameRound } from './boardgame';
 import { newSession } from './session';
-import { awardMovesPicker, firstPicker, nextInTurn, pickerAfterClose, pickerMenu, pickerPolicy, pickerSays, turnOrderOf, upKind, whosUp } from './picker';
+import {
+  awardMovesPicker,
+  firstPicker,
+  nextInTurn,
+  pickerAfterClose,
+  pickerMenu,
+  pickerPolicy,
+  pickerSays,
+  turnOrderOf,
+  upKind,
+  whoPickedTile,
+  whosUp,
+} from './picker';
 
 const PLAYERS: Player[] = [
   { id: 'a', name: 'Ann', color: '#e6194b', startScore: 0 },
@@ -26,7 +38,7 @@ function older(follows?: boolean): Game {
   if (follows !== undefined) file.settings.pickerFollowsAward = follows;
   return migrateGame(file);
 }
-const session = (over: Partial<Pick<Session, 'players' | 'currentPickerId' | 'tilePicker'>> = {}) => ({
+const session = (over: Partial<Pick<Session, 'players' | 'currentPickerId' | 'tilePicker' | 'dd' | 'partner'>> = {}) => ({
   players: PLAYERS,
   currentRound: 0,
   currentPickerId: 'a',
@@ -141,6 +153,11 @@ describe('seat order', () => {
     expect(pickerAfterClose(game('stay'), session({ tilePicker: 'a' }), true)).toBe('a');
   });
 
+  it('nobody was picking as it opened and nobody was named: the seat after the picker now, as ever (never a silent first seat)', () => {
+    expect(pickerAfterClose(game('seat'), session({ currentPickerId: 'b', tilePicker: null }), false)).toBe('c');
+    expect(pickerAfterClose(game('alternate'), session({ currentPickerId: undefined, tilePicker: null }), false)).toBe('a');
+  });
+
   it('only a seat round has a first picker: the first seat', () => {
     expect(firstPicker(game('seat'), { players: PLAYERS }, 0)).toBe('a');
     expect(firstPicker(game('seat'), { players: [] }, 0)).toBeUndefined();
@@ -253,5 +270,57 @@ describe('who’s up: the board’s picker, a board game’s turn', () => {
       s.phase = phase;
       expect([upKind(g, s), whosUp(g, s)]).toEqual(['pick', 'a']);
     }
+  });
+});
+
+describe('who picked the open tile: one read, for the close and a tile card', () => {
+  const dd = (playerId?: string): Session['dd'] => ({ stage: 'question', ...(playerId ? { playerId } : {}) });
+  const partner = (pickerId?: string): Session['partner'] => ({ clue: 'q', stage: 'live', giver: 'partner', ...(pickerId ? { pickerId } : {}) });
+
+  it('a Daily Double’s player, else a partner clue’s picker, else the tile’s note (nobody counts), else the picker now', () => {
+    expect(whoPickedTile(session({ tilePicker: 'a', dd: dd('c') }))).toBe('c');
+    expect(whoPickedTile(session({ tilePicker: 'a', partner: partner('b') }))).toBe('b');
+    expect(whoPickedTile(session({ tilePicker: 'b' }))).toBe('b');
+    expect(whoPickedTile(session({ tilePicker: null }))).toBeNull();
+    expect(whoPickedTile(session({ tilePicker: null, dd: dd('c') }))).toBe('c');
+    // (An older save, from before the note was kept: the picker now.)
+    expect(whoPickedTile(session({ currentPickerId: 'b' }))).toBe('b');
+    // A Daily Double or partner clue naming nobody (or a player who has left): the next line of the read.
+    expect(whoPickedTile(session({ tilePicker: 'a', dd: dd() }))).toBe('a');
+    expect(whoPickedTile(session({ tilePicker: 'a', dd: dd('gone'), partner: partner('gone') }))).toBe('a');
+    expect(whoPickedTile(session({ tilePicker: 'a', partner: partner() }))).toBe('a');
+  });
+
+  it('seat order: Ann picked a plain tile, the seat after Ann; a Daily Double the host gave to Cy, the seat after Cy', () => {
+    const g = game('seat');
+    expect(pickerAfterClose(g, session({ currentPickerId: 'a', tilePicker: 'a' }), false)).toBe('b');
+    expect(pickerAfterClose(g, session({ currentPickerId: 'a', tilePicker: 'a', dd: dd('c') }), true)).toBe('a');
+    expect(pickerAfterClose(g, session({ currentPickerId: 'a', tilePicker: 'b', dd: dd('c') }), false)).toBe('a');
+  });
+
+  it('nobody was picking, a Daily Double opened and the host named Bob: the seat after Bob, not the first seat', () => {
+    expect(pickerAfterClose(game('seat'), session({ currentPickerId: undefined, tilePicker: null, dd: dd('b') }), false)).toBe('c');
+    expect(pickerAfterClose(game('alternate'), session({ currentPickerId: undefined, tilePicker: null, dd: dd('b') }), false)).toBe('c');
+  });
+
+  it('a partner clue goes by its picker as the host changed it, from a plain note or nobody', () => {
+    expect(pickerAfterClose(game('seat'), session({ tilePicker: 'a', partner: partner('b') }), true)).toBe('c');
+    expect(pickerAfterClose(game('seat'), session({ currentPickerId: undefined, tilePicker: null, partner: partner('b') }), false)).toBe('c');
+  });
+
+  it('Ann picked it and left, the ★ went to Bob, the host gave the Daily Double to Cy: Bob, the pick passed on once', () => {
+    const left = PLAYERS.filter((p) => p.id !== 'a');
+    expect(pickerAfterClose(game('seat'), session({ players: left, currentPickerId: 'b', tilePicker: 'a', dd: dd('c') }), false)).toBe('b');
+  });
+
+  it('the player the host named left too: the tile’s note', () => {
+    const left = PLAYERS.filter((p) => p.id !== 'c');
+    expect(pickerAfterClose(game('seat'), session({ players: left, tilePicker: 'a', dd: dd('c') }), false)).toBe('b');
+  });
+
+  it('keeps the pick, or a right answer takes it: the ★ as it is, whoever the host named', () => {
+    expect(pickerAfterClose(game('stay'), session({ currentPickerId: 'a', tilePicker: 'a', dd: dd('c') }), false)).toBe('a');
+    expect(pickerAfterClose(game('award'), session({ currentPickerId: 'b', tilePicker: 'a', dd: dd('c') }), true)).toBe('b');
+    expect(pickerAfterClose(game('alternate'), session({ currentPickerId: 'c', tilePicker: 'a', dd: dd('c') }), true)).toBe('c');
   });
 });

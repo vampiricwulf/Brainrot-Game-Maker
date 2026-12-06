@@ -4,20 +4,27 @@
 // opens the game's rules in a window, where Who picks next is the same four-way choice (an editor step, and ▶ Play has
 // it). And the 🏫 Classroom board from the first screen: four teams that pick in seat order (the game's rule: Team 2
 // after Team 1's clue closes, Ctrl+Z gives it back, Shift+P and the ★ picker chip's ⏭ pass it on, its ★ makes another
-// team the picker), kept after a reload; mid-game ⚖ Rules opens with "This round" first, its change one step.
+// team the picker), kept after a reload; mid-game ⚖ Rules opens with "This round" first, its change one step. And who
+// picked it is who the host named: with nobody picking, a Daily Double given to Team 3 and missed passes the pick to
+// Team 4, the seat after Team 3 (not the first seat).
 import { pathToFileURL } from 'node:url';
 import {
   addClassicRounds,
   appFile,
   assert,
+  boardIn,
   failureShots,
+  flowButton,
+  hostPanelIn,
   launchChromium,
   mainButton,
   noDailyDoubles,
   openMenu,
+  playerRowsIn,
   roundRulesIn,
   section,
   setRoundRule,
+  stageBoxIn,
   statusLineIn,
   stored,
   until,
@@ -97,6 +104,10 @@ try {
     game.settings.picker === 'seat' && game.rounds[0].picker === undefined && game.rounds[0].categories.length === 4,
     'a 4 × 5 board played in seat order (the game’s rule)',
   );
+  // (One Daily Double by hand, on the last tile, which nothing opens before the last section.)
+  await cls.locator('[data-tile="3,4"]').click();
+  await cls.getByRole('combobox', { name: /^Type/ }).selectOption('dailyDouble');
+  await cls.getByRole('button', { name: 'Done' }).click();
   await cls.getByRole('button', { name: '▶ Play' }).click();
   await cls.getByRole('button', { name: 'Start game ▶' }).click();
   const skip = cls.getByRole('button', { name: 'Skip intro' });
@@ -163,6 +174,29 @@ try {
   await cls.getByRole('button', { name: 'Resume game' }).click();
   await cls.locator('.mode', { hasText: 'Single window' }).click();
   await until(async () => (await line().catch(() => '')).includes('Team 3 picks (in seat order: Team 4 next)'), { what: 'kept after a reload' });
+
+  section('Seat order counts from who the host named: nobody picking, a Daily Double given to Team 3, missed: Team 4 picks');
+  await chip.click();
+  await openMenu(cls)
+    .getByRole('menuitem', { name: /★ Team 3 picks now/ })
+    .click();
+  await until(async () => (await line()).includes('Who picks?'), { what: 'the chip’s ☆ Clear: nobody picks' });
+  await boardIn(stageBoxIn(cls)).locator('[data-board-tile][data-cat="3"][data-row="4"]').click();
+  const dd = hostPanelIn(cls).locator('[data-dd]');
+  await dd.waitFor();
+  await dd.locator('[data-dd-names] button.chip').nth(2).click();
+  await dd.locator('input[type=number]').fill('100');
+  await mainButton(cls, 'Show question ▶').click();
+  await playerRowsIn(cls)
+    .nth(2)
+    .getByRole('button', { name: /^Wrong:/ })
+    .click();
+  await playerRowsIn(cls).nth(2).locator('.mark.wrong').waitFor();
+  await flowButton(cls, 'reveal', '👁 Reveal answer').click();
+  await mainButton(cls, /Done/).click();
+  await until(async () => (await line()).includes('Team 4 picks (in seat order: Team 1 next)'), {
+    what: 'the pick passes to the seat after Team 3, who the host named (not the first seat)',
+  });
   await ctx.close();
 
   assert(errors.length === 0, `no page errors (${errors.join('; ')})`);
