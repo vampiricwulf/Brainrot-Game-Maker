@@ -1083,6 +1083,16 @@ try {
   await usedGold.waitFor({ timeout: 5000 });
   assert((await goldSide.locator('.act').count()) === 1, 'the “Give 3 Gold” button pasted into a game with the same Gold');
   assert((await goldTokens()) === 'Gold', 'it uses that game’s own Gold: one Gold, and a toast says “Used this game’s “Gold””');
+  /** The pasted button's token, as its Token picker reads. */
+  const pastedToken = async () => {
+    await openSpace('Vault');
+    return await goldSide
+      .locator('.act')
+      .getByLabel('Token')
+      .evaluate((e) => /** @type {HTMLSelectElement} */ (e).selectedOptions[0]?.text ?? '');
+  };
+  const inB = await pastedToken();
+  assert(inB.includes('Gold') && !inB.includes('⚠') && !inB.includes('(copy)'), `the pasted button gives that game’s own Gold (${inB})`);
   // Into a game whose Gold is another: it comes in as “Gold (copy)”, said; one Ctrl+Z takes the button and the copy away.
   await openGameFileAnyway(page, resultsPath('lists-gold-c.json'), 'Gold C');
   await openSpace('Vault');
@@ -1090,6 +1100,8 @@ try {
   const copiedGold = toastsIn(page, { hasText: 'Brought the pasted “Gold” token as a copy' });
   await copiedGold.waitFor({ timeout: 5000 });
   assert((await goldTokens()) === 'Gold,Gold (copy)', 'pasted into a game whose Gold differs, its Gold comes in as “Gold (copy)”, and a toast says so');
+  const inC = await pastedToken();
+  assert(inC.includes('Gold (copy)') && !inC.includes('⚠'), `the pasted button gives the copy, not this game’s other Gold (${inC})`);
   await page.locator('.editor > header').getByRole('button', { name: 'Undo (Ctrl+Z)' }).click();
   assert(await until(async () => (await goldTokens()) === 'Gold'), 'one Undo takes the copy away…');
   await openSpace('Vault');

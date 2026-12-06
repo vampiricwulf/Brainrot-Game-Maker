@@ -910,6 +910,11 @@ try {
   await key('Control+v');
   await usedTix.waitFor({ timeout: 5000 });
   assert(true, 'so does a category whose 🎁 gives Tickets');
+  // (And each gives this game's Tickets: the pasted tile's 🎁 and the category's chip name them, not a deleted token.)
+  const tileGives = (await tile(1, 1).locator('[data-tile-gives]').getAttribute('title')) ?? '';
+  assert(tileGives.includes('Tickets'), `the pasted tile’s 🎁 gives this game’s Tickets (${tileGives})`);
+  const catGives = (await page.locator('[data-cat-reward="0"]').getAttribute('aria-label')) ?? '';
+  assert(catGives.includes('Tickets') && !catGives.endsWith('also gives: nothing'), `the pasted category’s 🎁 gives this game’s Tickets (${catGives})`);
   await page.getByRole('button', { name: /^💠 Tokens & stats/ }).click();
   const tixNames = () => page.getByLabel('Token name').evaluateAll((els) => els.map((e) => e.value).join());
   assert(await until(async () => (await tixNames()) === 'Tickets'), `one Tickets after both pastes (${await tixNames()})`);

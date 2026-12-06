@@ -31,6 +31,7 @@ import {
   openGameFileAnyway,
   resultsPath,
   roundTabsIn,
+  stored,
   toastsIn,
 } from './helpers.mjs';
 import { gif } from './mediafixtures.mjs';
@@ -1338,6 +1339,16 @@ try {
     const usedMap = toast.filter({ hasText: 'Used this game’s “Treasure map”' });
     await usedMap.waitFor({ timeout: 5000 });
     assert(true, 'a chest whose button hands out a 🤫 Card, pasted in a game with the same card, uses that game’s own, and says so');
+    // (Its button hands out this game's card, as the editor's game is saved.)
+    const pastedCard = async () => {
+      const g = await stored(page, 'editorDraft');
+      const els = g?.worlds?.[0]?.maps?.[0]?.screens?.[0]?.slide?.elements ?? [];
+      return els.flatMap((/** @type {any} */ e) => e.role?.actions ?? []).find((/** @type {any} */ a) => a.do === 'card')?.saved;
+    };
+    assert(
+      await until(async () => (await pastedCard()) === 'g_se_here_map'),
+      `the pasted chest’s button hands out this game’s own “Treasure map” (${await pastedCard()})`,
+    );
     await page.getByRole('button', { name: '◀ Back to the map' }).click();
     await page.locator('nav > button', { hasText: '🤫 Cards' }).click();
     const maps = page.getByRole('list', { name: 'Cards' }).getByRole('button', { name: 'Treasure map', exact: true });
