@@ -2205,10 +2205,11 @@ there.
   and for a token's Spend at the top of the panel. It starts for whoever set it off (who landed, who spent, the
   players picked on the object's card), and the host changes it there. It isn't saved: a reload or a round change
   drops it, a landing's card goes at the next turn, and pressing the same button at the same place replaces it. At
-  most four wait in one place. Confirm is exact (no stop at 0) and one Undo step, which brings the card back; Skip is
-  none. Put up by a step (a ▶ Spend, a ▶ Run all), it shows only while that step is in the log: Undo of it takes the
-  card off, Redo brings it back. A ▶ Spend whose card waits keeps the token spent, even if it's skipped. In one window
-  its heading, Log line and toast keep the quiet words ("? (secret)", "spends or uses a token", "A hidden object").
+  most four wait at a time (the newest kept; the 🤫 offers keep their own four). Confirm is exact (no stop at 0) and
+  one Undo step, which brings the card back; Skip is none. Put up by a step (a ▶ Spend, a ▶ Run all), it shows only
+  while that step is in the log: Undo of it takes the card off, Redo brings it back. A ▶ Spend whose card waits keeps
+  the token spent, even if it's skipped. In one window its heading, Log line and toast keep the quiet words
+  ("? (secret)", "spends or uses a token", "A hidden object").
   Next turn ▶ asks about a landing's card left: "“Thief: Steal $200” for Ann isn’t confirmed yet", with ✔ Give …
   ▶ next turn (or Choose on the card for a steal or swap with nobody chosen) and Skip it ▶ next turn.
 - **Countdown** (`T`): start, pause, restart, and set a custom duration.
