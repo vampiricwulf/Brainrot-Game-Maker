@@ -701,10 +701,11 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   details text, media, custom reveal slide, and a When it lands list (below). Examples: punishments ("Talk in an accent until
   your next correct answer"), dares, "Host picks the next category", "Everyone else votes", or plain numbers.
 - **When it lands** (in ▸ More): one list, in order, of what the host gets when it lands: buttons the host presses
-  (⏱️ Start a countdown, a move, tokens, a pop-up, a 🤫 card…; not the board-game moves) and score cards the host
-  confirms. **＋ points** at its head puts a +500 score card first. A **💯 Change the score** there has a kind ("+/−
-  points", "+ dice total × N" on dice, "Multiply score", "Set score (0 = bankrupt)", "Steal points from someone", "Swap
-  scores with someone") and **Host confirms as a card** (a new one starts ticked; any kind but plain points is always a
+  (⏱️ Start a countdown, a move, tokens, a pop-up, a 🤫 card…; in a game with a board-game round also ↔ Move ±N,
+  ⏭ Skip next turn and 🔁 Roll again, GAMES-MAKER-SPEC §7.10; not 📍 Send to) and score cards the host confirms.
+  **＋ points** at its head puts a +500 score card first. A **💯 Change the score** there has a kind ("+/− points",
+  "+ dice total × N" on dice, "Multiply score", "Set score (0 = bankrupt)", "Steal points from someone", "Swap scores
+  with someone") and **Host confirms as a card** (a new one starts ticked; any kind but plain points is always a
   card, for whoever the spin or roll was for). In play the buttons are one row, in the list's order, and each card is
   its own (two cards: two, never combined).
 - Presets are saved with the game. Clue types `wheel` and `dice` link to a preset.
