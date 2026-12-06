@@ -276,7 +276,7 @@ describe('board-game buttons: which lists hold them', () => {
     expect(fits('space', plain)).toEqual(['goto', 'steps', 'skip', 'again']);
   });
 
-  it('a token’s Spend offers the three moves once the game has a board-game round, never 📍 Send to', () => {
+  it('a token’s Spend, a slice’s and a face’s offer the three moves once the game has a board-game round, never 📍 Send to', () => {
     expect(fits('moves')).toEqual(['steps', 'skip', 'again']);
     expect(fits('moves', plain)).toEqual([]);
   });

@@ -817,12 +817,23 @@ type Who = 'party' | 'selected' | 'picker' | 'ask' | 'all';        // 'ask' = th
   slice or face can have). For example, a Bad Wheel slice "Go to the Shadow Realm" carries a move action, shown as a
   button when it lands.
 - **Board moves off a space.** ↔ Move ±N spaces, ⏭ Skip next turn and 🔁 Roll again (`steps`, `skip`, `again`) are
-  a board space's buttons, and a token's Spend can hold them too: ＋ Add button offers them there in a game that has a
-  board-game round, for whoever spent it. Spent outside a board-game round, the button says "This works only in
-  board-game rounds" and the token is kept. 📍 Send to a space / zone (`goto`) stays a space's: a token's Spend never
-  offers it, nor keeps it on a paste (its picker of each board round's spaces is a build of its own). A paste keeps the
-  three moves on a token's Spend whatever rounds the game has; an RPG object's list leaves all four out ("N can't work
-  here"), as before (`boardKindFits`, listedit.ts).
+  a board space's buttons, and a token's Spend, a wheel slice and a die face can hold them too: ＋ Add button offers
+  them there in a game that has a board-game round. A token's are for whoever spent it; a slice's or a face's for
+  whoever the spin was for, else whose turn it is. Outside a board-game round the button says "This works only in
+  board-game rounds" (a spent token is kept, and the wheel stays up). 📍 Send to a space / zone (`goto`) stays a
+  space's: those lists never offer it, nor keep it on a paste, and a slice's or a face's is never shown in play
+  (`outcomeActions`; its picker of each board round's spaces is a build of its own). A paste keeps the three moves
+  there whatever rounds the game has; an RPG object's list leaves all four out ("N can't work here"), as before
+  (`boardKindFits`, listedit.ts). Run from the tool's box, only the three moves get the board (`outcomeContext`,
+  outcomerun.ts): every other slice button runs as it did, so a Who of "the party" there still means the picked
+  players, else everyone. A move's landing words are masked in one window as a space's Move ±N's are.
+- **A slice's ↔ Move puts the wheel or dice away** (the owner's answer, MERGES-3-SPEC §B.5), in three steps: a score
+  card of the spin neither given nor skipped is asked about first, in the check as Esc asks (`beforeToolGoes`,
+  goon.ts; a board game's own roll or wheel says so in the status line, and a second press goes on without it); the
+  tool's other buttons go to a row under the landing box, "From Chance → Back 3:", for the player the spin was for,
+  reading as they did in the tool's box (kept on the host's computer only, `keptRow` in offered.svelte.ts, until Next
+  turn ▶, the next spin or roll, or a round change); then the tool closes and the piece walks. ⏭ Skip next turn and
+  🔁 Roll again leave the tool up. Each press is one step for `Ctrl+Z`. "Spin again" stays the slice's own respin.
 - **Every run is logged** in the action log and can be undone (§9.5).
 
 ### 7.11 Monsters and NPC stats
@@ -867,7 +878,8 @@ RPG toolset: avatars, tokens and stats, shops, actions, wheels and the host-conf
   dice, and their avatar steps along the spaces. The move animates, and the host confirms or edits the count first.
 - **Spaces:** each carries actions. Examples: Start gives +2 gold when passed, a Goblin space costs 1 gold or a Bad
   Wheel spin, and a Shop space opens a shop. "When passed" and "when landed on" are separate action lists. A space's
-  ↔ Move ±N, ⏭ Skip next turn and 🔁 Roll again can also be a token's Spend (§7.10); 📍 Send to stays a space's.
+  ↔ Move ±N, ⏭ Skip next turn and 🔁 Roll again can also be a token's Spend, a wheel slice's or a die face's (§7.10):
+  a Chance wheel's "Back 3" is one press. 📍 Send to stays a space's.
 - **Off-board zones:** a Shadow Realm-style area where players are sent and stuck until they escape. It can be another
   board, or an RPG screen.
 - **Win conditions:** secret or public, set by the host. They are notes plus an optional "check" the host runs by hand.

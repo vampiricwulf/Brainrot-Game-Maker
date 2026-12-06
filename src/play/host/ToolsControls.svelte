@@ -35,22 +35,24 @@
   import CardOffers from './CardOffers.svelte';
   import AskedControls from './AskedControls.svelte';
   import { newId, PLAYER_WHEEL, type Action } from '../../lib/model';
-  import { describeAction, needsPlayers, outcomeActions, outcomeButtons, runAction } from '../../lib/actions';
+  import { describeAction, outcomeActions, outcomeButtons } from '../../lib/actions';
   import { teamsOn } from '../../lib/buzz';
   import { buzzerOn } from '../../lib/remote.svelte';
   import { hint, toast } from '../../lib/app.svelte';
-  import { rpgNow, talkTitle } from '../rpg/hostops';
+  import { talkTitle } from '../rpg/hostops';
   import { setPicker } from '../../lib/toolset';
   import { copyText, standingsText } from '../standings';
   import { askedUp, currentClueInfo, toolOnlyClue } from '../../lib/session';
   import { liveGame } from '../../lib/tokens';
   import { boardNow, moverUp, setTurn } from '../boardgame/bgops';
+  import { turnKey } from '../../lib/boardgame';
   import { offerMenu, step, type NextAction } from './slots.svelte';
   import { dropMenu } from '../../lib/menustate.svelte';
   import { stepItem, type StageItem } from './stagemenu';
   import { FLOW, rollOffHeading, VERBS } from './verbs';
   import StepButton from './StepButton.svelte';
-  import { offerIn } from './offered.svelte';
+  import { keepRow } from './offered.svelte';
+  import { movesAway, outcomeRefused, runOutcome as runButton, type OutcomeWhere } from './outcomerun';
   import { announce } from '../../lib/announce';
   import { wheelUp } from '../whosup';
 
@@ -61,6 +63,7 @@
     ring = false,
     dual = false,
     onclose,
+    onaway,
   }: {
     game: Game;
     session: Session;
@@ -71,6 +74,12 @@
     ring?: boolean;
     /** Esc's close (a score effect not given: the first one says so). */
     onclose: () => void;
+    /**
+     * A slice's or a face's ↔ Move pressed in a board-game round, which puts the tool away (MERGES-3-SPEC §B.5): the
+     * play screen asks about a score card of this spin left first (the check, as Esc does), then runs `then` (keep the
+     * other buttons, put the tool away, move). Without it, `then` runs at once.
+     */
+    onaway?: (then: () => void) => void;
   } = $props();
   /** Each player is a team: the 🎯 wheel picks a team. */
   const teams = $derived(buzzerOn(game.settings) && teamsOn(game.settings));
@@ -132,6 +141,9 @@
   const tagRoll = $derived([...spinRolls].reverse().find((r) => !r.picked) ?? lastRoll);
   /** The other dice whose faces have effects (the first one's is `outcome`): each gets its buttons and score card. */
   const otherFaces = $derived(o?.kind === 'dice' && o.roll ? rollOutcome(o.roll).others : []);
+  /** What another die came to: its face's label, else what it shows, else "Die 2". */
+  const faceLabel = (f: (typeof otherFaces)[number]): string =>
+    f.face.label.trim() || (o?.kind === 'dice' && o.roll?.dice[f.i] ? faceText(o.roll.dice[f.i]) : `Die ${f.i + 1}`);
   /** The other wheels spun with this one, once they've landed. */
   const extraResults = $derived(
     o?.kind === 'wheel' ? (o.extra ?? []).flatMap((w) => (w.spin && w.result !== null && w.segments[w.result] ? [{ w, seg: w.segments[w.result] }] : [])) : [],
@@ -167,26 +179,54 @@
    */
   const chosen = $derived(o ? spinFor(o, session) : []);
 
+  /** Where this box's buttons run (a 🤫 card one offers shows in this box, under what it came to). */
+  const where = (): OutcomeWhere => ({ game, session, live: app.live, selected, chosen, teams, dual, at: 'tool' });
+
+  /** Every slice's and face's buttons this box shows now, by what each came to (as their rows head them). */
+  function buttonRows(): { from: string; actions: Action[] }[] {
+    if (!o || (o.kind !== 'wheel' && o.kind !== 'dice')) return [];
+    const diceName = o.kind === 'dice' ? o.name : '';
+    return [
+      { from: `${o.name} → ${outcomeName}`, actions: outcomeButtons(outcome?.actions) },
+      ...otherFaces.map((f) => ({ from: `${diceName} → ${faceLabel(f)}`, actions: outcomeButtons(f.face.actions) })),
+      ...extraResults.map((r) => ({ from: `${r.w.name} → ${sliceLabel(r.seg, r.w.result ?? 0)}`, actions: outcomeButtons(r.seg.actions) })),
+    ];
+  }
+
+  /**
+   * A slice's ↔ Move in a board-game round (the owner's answer (b)): a score card left is asked about first (onaway), then
+   * the other buttons go to a row under the landing box, for the player the spin was for, the tool goes, and the piece
+   * walks. Refused (nobody to move, nobody tagged), nothing is put away.
+   */
+  function moveAway(a: Action, from: string): void {
+    const w = where();
+    const why = outcomeRefused(w, a);
+    if (why) return void toast(why, 3000);
+    // (As it is now: the card check may take a while, and the box is gone when it's done.)
+    const now: OutcomeWhere = { ...w, chosen: [...w.chosen], selected: [...w.selected] };
+    // (Not the one pressed: only its own row's, two dice that came to the same face each having theirs.)
+    const all = buttonRows();
+    const mine = all.findIndex((r) => r.from === from && r.actions.includes(a));
+    const rows = all.map((r, i) => (i === mine ? { ...r, actions: r.actions.filter((x) => x !== a) } : r));
+    const bs = boardNow(game, session).bs;
+    const turn = bs ? turnKey(session.currentRound, bs) : '';
+    const then = () => {
+      keepRow({ rows, chosen: now.chosen, round: session.currentRound, turn });
+      app.live.overlay = null;
+      toast(runButton(now, a, from), 3000);
+    };
+    if (onaway) onaway(then);
+    else then();
+  }
+
   /** A slice's action button: for the players it was for (see `chosen`), else the selected. `from` names it in the log. */
   function runOutcome(a: Action, from: string): void {
-    if (needsPlayers(a, game) && !chosen.length && !selected.length) return void toast('Tag who it was for first');
-    const { world, st } = rpgNow(game, session);
+    if (movesAway({ game, session }, a)) return moveAway(a, from);
     // (Its tile and the score log before it ran: the action can put something else up in the wheel's place.)
     const tile = ownTile;
     const before = new Set(session.scoreLog.map((e) => e.id));
-    // (A 🤫 card it offers shows in this box, under what it came to.)
     // (Its step says a 🔒 secret item it gives or takes both ways: one window says “an item”.)
-    const text = `${from}: ${describeAction(game, a, undefined, teams)}`;
-    const quiet = `${from}: ${describeAction(game, a, undefined, teams, undefined, true)}`;
-    toast(
-      runAction(
-        { game, session, live: app.live, world, st, selected, chosen, teams, hide: !dual, offerCard: offerIn(session, 'tool') },
-        a,
-        text,
-        quiet === text ? undefined : quiet,
-      ),
-      3000,
-    );
+    toast(runButton(where(), a, from), 3000);
     tileGave(tile, (e) => !before.has(e.id));
     // The button can go with what it did (a question pop-up replaces the wheel): the keys go to the main button, not to
     // the Amount box, where R, Esc and N mean nothing.
@@ -453,7 +493,7 @@
     {/if}
     {#if !busy}
       {#each otherFaces as f (f.i)}
-        {@const label = f.face.label.trim() || (o.kind === 'dice' && o.roll?.dice[f.i] ? faceText(o.roll.dice[f.i]) : `Die ${f.i + 1}`)}
+        {@const label = faceLabel(f)}
         {@const diceName = o.kind === 'dice' ? o.name : ''}
         <!-- (Its name heads its row, its buttons after it: a die with only cards still says which they're for.) -->
         <div class="row">

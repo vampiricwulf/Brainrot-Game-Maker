@@ -1,0 +1,77 @@
+// A wheel slice's or a die face's buttons, run from the tool's box or from the row they wait in under the landing box
+// once a ↔ Move put the tool away (MERGES-3-SPEC §B.5): one context and one set of words for both.
+import { describeAction, isBoardMove, needsPlayers, runAction, targets, type RunContext } from '../../lib/actions';
+import type { Live } from '../../lib/live';
+import type { Action, Game, Session } from '../../lib/model';
+import { boardNow } from '../boardgame/bgops';
+import { rpgNow } from '../rpg/hostops';
+import { offerIn } from './offered.svelte';
+
+/** Where a slice's or a face's button runs. */
+export interface OutcomeWhere {
+  game: Game;
+  session: Session;
+  live: Live;
+  /** The players the host has selected (1–9, the chips). */
+  selected: string[];
+  /** Who the spin was for (overlay.ts spinFor): its buttons start with them. */
+  chosen: string[];
+  /** Each player is a team (the 🎯 wheel is "Pick a team"). */
+  teams: boolean;
+  /** An audience window is open: with none, the host panel is on stream, so the words are masked (`hide`). */
+  dual: boolean;
+  /** Where a 🤫 card it offers waits: the tool's box ('tool'), or the landing box ('land') once the tool is away. */
+  at: string;
+}
+
+/**
+ * What it runs with: the RPG round's world, as ever. A board move (↔ Move ±N, ⏭ Skip next turn, 🔁 Roll again) gets the
+ * board too, in a board-game round, as a space's button has it (BoardHost): it moves whoever the spin was for, else
+ * whoever's turn it is, its landing masked in one window as a space's Move ±N is. Any other button runs without the
+ * board, so a stat, token or Score button with Who "the party" is still for the picked players, else everyone.
+ */
+export function outcomeContext(w: OutcomeWhere, a: Action): RunContext {
+  const { game, session, live, selected, chosen, teams, dual } = w;
+  const { world, st } = rpgNow(game, session);
+  const { round, bs } = isBoardMove(a) ? boardNow(game, session) : {};
+  return {
+    game,
+    session,
+    live,
+    world,
+    st,
+    ...(round && bs ? { board: round, bs } : {}),
+    selected,
+    chosen,
+    teams,
+    hide: !dual,
+    offerCard: offerIn(session, w.at),
+  };
+}
+
+/** Why the button can't run now, said before anything is put away (null: it can). */
+export function outcomeRefused(w: OutcomeWhere, a: Action): string | null {
+  if (needsPlayers(a, w.game) && !w.chosen.length && !w.selected.length) return 'Tag who it was for first';
+  if (!isBoardMove(a)) return null;
+  const ctx = outcomeContext(w, a);
+  if (!ctx.board || !ctx.bs) return 'This works only in board-game rounds';
+  return targets(ctx, a.who ?? 'party').length ? null : 'Pick who it’s for first';
+}
+
+/**
+ * Whether pressing it puts the wheel or dice away first (the owner's answer (b)): a ↔ Move ±N in a board-game round.
+ * ⏭ Skip next turn and 🔁 Roll again leave the tool up; outside a board-game round it only says so.
+ */
+export const movesAway = (w: Pick<OutcomeWhere, 'game' | 'session'>, a: Action): boolean => a.do === 'steps' && !!boardNow(w.game, w.session).bs;
+
+/**
+ * Run a slice's or a face's button, logged under what it came to (`from`: "Chance → Back 3"). Its step says it both
+ * ways: one window's words never name a 🔒 token, nor a secret space it lands on. Returns what to tell the host.
+ */
+export function runOutcome(w: OutcomeWhere, a: Action, from: string): string {
+  const why = outcomeRefused(w, a);
+  if (why) return why;
+  const text = `${from}: ${describeAction(w.game, a, undefined, w.teams)}`;
+  const quiet = `${from}: ${describeAction(w.game, a, undefined, w.teams, undefined, true)}`;
+  return runAction(outcomeContext(w, a), a, text, quiet === text ? undefined : quiet);
+}

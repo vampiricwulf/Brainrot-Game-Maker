@@ -4,17 +4,37 @@
   off → Ann"), with 📤 Send (or the 📋 copy buttons) and Skip. Nothing goes to a phone but by that 📤 Send: the same
   sending as 🤫 Cards (its Out now, ↻ Send again, ↩ Take back). In one window this is on stream: it
   names players and counts what's on the card, never says it. With `at`, the offers made there (a landing box, a
-  space's or an object's card, the tool's box), shown under it; without, the rest, at the top of the panel.
+  space's or an object's card, the tool's box), shown under it; without, the rest, at the top of the panel. At the
+  landing box ('land'), after its offers, the row of a wheel's or dice's buttons kept once a slice's ↔ Move put the tool
+  away (offered.svelte.ts keptRow), each set under what it came to, reading as they did in the tool's box.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { toast } from '../../lib/app.svelte';
-  import type { Game, Session } from '../../lib/model';
+  import { app, toast } from '../../lib/app.svelte';
+  import { describeAction } from '../../lib/actions';
+  import { teamsOn } from '../../lib/buzz';
+  import type { Action, Game, Session } from '../../lib/model';
+  import { buzzerOn } from '../../lib/remote.svelte';
   import { sentToText } from '../../lib/sentcards';
+  import { liveGame } from '../../lib/tokens';
   import CardSend from './CardSend.svelte';
-  import { arrived, cardOffers, dropOffer, dropOffersBut, offerShownAt, showPlace } from './offered.svelte';
+  import { arrived, cardOffers, dropOffer, dropOffersBut, keptRow, offerShownAt, showPlace } from './offered.svelte';
+  import { runOutcome } from './outcomerun';
 
-  let { game, session, dual = false, at }: { game: Game; session: Session; dual?: boolean; at?: string } = $props();
+  let {
+    game,
+    session,
+    dual = false,
+    at,
+    selected = [],
+  }: {
+    game: Game;
+    session: Session;
+    dual?: boolean;
+    at?: string;
+    /** The players the host has selected (a kept button with Who "Selected players" is for them). */
+    selected?: string[];
+  } = $props();
 
   // A round left: what its buttons offered goes (it was never sent).
   $effect(() => {
@@ -28,6 +48,16 @@
     if (here) return untrack(() => showPlace(here));
   });
   const list = $derived(cardOffers.list.filter((o) => o.round === session.currentRound && (at ? o.at === at : offerShownAt(o) === 'top')));
+  /** The kept row, under the landing box (this round's). */
+  const kept = $derived(at === 'land' && keptRow.now?.round === session.currentRound ? keptRow.now : null);
+  const teams = $derived(buzzerOn(game.settings) && teamsOn(game.settings));
+  /** (A button's words, as the show has its tokens: as in the tool's box.) */
+  const liveNow = $derived(liveGame(game, session));
+  /** A kept button: for the player the spin was for, as in the tool's box; a 🤫 card it offers waits here. */
+  function runKept(a: Action, from: string): void {
+    if (!kept) return;
+    toast(runOutcome({ game, session, live: app.live, selected, chosen: kept.chosen, teams, dual, at: 'land' }, a, from), 3000);
+  }
 
   /**
    * An offer comes into view (the button pressed may be far from it). A new one has its 📤 Send (or 🪟 Show) take the
@@ -63,6 +93,16 @@
     />
   </div>
 {/each}
+{#if kept}
+  {#each kept.rows as r, i (i)}
+    <div class="row kept" data-kept-row>
+      <span class="muted small">From {r.from}:</span>
+      {#each r.actions as a (a.id)}<button class="small" onclick={() => runKept(a, r.from)}
+          >{describeAction(liveNow, a, undefined, teams, undefined, !dual)}</button
+        >{/each}
+    </div>
+  {/each}
+{/if}
 
 <style>
   .offer {

@@ -365,6 +365,12 @@ try {
   );
   const more1 = page.locator('.seg').first().getByRole('button', { name: '▸ More details for slice 1', exact: true });
   assert((await more1.getAttribute('aria-expanded')) === 'false', '▸ More says whether it is open');
+  // With no board-game round in the game, a slice's ＋ Add button offers no board move (MERGES-3-SPEC §B).
+  await more1.click();
+  await page.locator('.seg').first().getByRole('button', { name: '＋ Add button' }).click();
+  assert(!(await boardKinds()).length, `a slice offers no board move while the game has no board-game round (${await boardKinds()})`);
+  await page.keyboard.press('Escape');
+  await more1.click();
   await page.locator('.seg .pct').nth(2).click({ button: 'right' });
   await page.getByRole('menuitem', { name: '▲ Move up' }).click();
   assert((await values(labels)).slice(0, 3).join() === 'Dance,Option 1,Dance', `a slice's right-click menu moves it (${await values(labels)})`);
@@ -706,6 +712,17 @@ try {
     'it adds a Move for whoever spent it',
   );
   await use.locator('.act .del').last().click();
+  // And a wheel's slice: the same three, never Send to.
+  await page.getByRole('button', { name: '🎡 Wheels, dice & deals' }).click();
+  await page.getByRole('list', { name: 'Wheels' }).getByRole('button').first().click();
+  const slice1 = page.locator('.seg').first();
+  await slice1.getByRole('button', { name: '▸ More details for slice 1', exact: true }).click();
+  await slice1.getByRole('button', { name: '＋ Add button' }).click();
+  assert(
+    (await boardKinds()).join() === '↔ Move ±N spaces,⏭ Skip next turn,🔁 Roll again',
+    `a wheel slice offers them too once the game has a board-game round, not Send to (${await boardKinds()})`,
+  );
+  await page.keyboard.press('Escape');
   // ---------- A 🎲 Roll dice button remembers its saved dice by id (MERGES-3-SPEC §L) ----------
   // A board of three spaces, from a file: “Fate” gets a Roll dice button for saved “Fate dice”, made here. (“Finish”
   // has one from an older app, which named its saved dice “Old dice”: linked by id as the file opens.)

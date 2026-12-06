@@ -138,9 +138,11 @@ Slide items and whole slides copy and paste between clues, rounds and games, wit
   play has the same select.
 - A button's **Who** can be **Whoever’s up (★ picker, 🎲 turn)**: on a board the ★ picker, in a board game whose turn it
   is.
-- A token's **Spending one does…** can move its player too: once the game has a board-game round, its ＋ Add button
-  offers **↔ Move ±N spaces**, **⏭ Skip next turn** and **🔁 Roll again**, for whoever spent it (a "Get out of jail"
-  token that moves them one space on). **📍 Send to** stays a space's own.
+- A token's **Spending one does…**, a wheel slice's and a die face's **When it lands** can move a player too: once the
+  game has a board-game round, their ＋ Add button offers **↔ Move ±N spaces**, **⏭ Skip next turn** and **🔁 Roll
+  again**, as a space's does. A token's are for whoever spent it (a "Get out of jail" token that moves them one space
+  on); a slice's for whoever the spin was for, else whose turn it is (a Chance wheel's "Back 3"). **📍 Send to** stays a
+  space's own.
 - **🖼 Board backdrop** edits the picture behind the board. The spaces and their links show faint over it, so a river or
   a castle lines up with the path; clicks go through them. **⬤ Spaces over it** hides them.
 

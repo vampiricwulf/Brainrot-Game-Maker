@@ -18,11 +18,13 @@ import {
   openMenu,
   playWithPlayers,
   png,
+  quick,
   leaveAnswer,
   startNewGame,
   stepButton,
   assert,
   launchChromium,
+  logIn,
   section,
   confirmStrip,
   hostPanelIn,
@@ -1477,6 +1479,137 @@ try {
   await paidWheel.waitFor({ state: 'detached' });
   assert(!(await four.locator('.ac').count()), 'Esc again closes it, its score effect with it');
   await ctx4.close();
+
+  section('A Chance wheel’s ↔ Move: it puts the wheel away, the slice’s other buttons wait under the landing box (MERGES-3-SPEC §B)');
+  // One window (the panel is on stream). Chance, five on from Start, spins a wheel whose slices are “Back 3”: a score card
+  // (+$100), ↔ Move −3 and +1 Coins. Back 3 from Chance is Trap Door, a secret space. Each player holds a “Get out of
+  // jail” token that moves them one on.
+  const chanceSlice = (i) => ({
+    id: `ch${i}`,
+    label: 'Back 3',
+    color: ['#f00', '#00f'][i],
+    weight: 1,
+    actions: [
+      { id: `card${i}`, do: 'score', amount: 100, card: true },
+      { id: `back${i}`, do: 'steps', steps: -3, who: 'party' },
+      { id: `coin${i}`, do: 'stat', field: 'f_coins', op: 'add', amount: 1, who: 'ask' },
+    ],
+  });
+  const chance = {
+    ...g,
+    id: 'g_board_chance',
+    title: 'Board chance',
+    statFields: [
+      { id: 'f_coins', name: 'Coins', type: 'number', start: 0, audience: 'sheet', display: 'counter', min: 0 },
+      {
+        id: 'f_jail',
+        name: 'Get out of jail',
+        type: 'number',
+        start: 1,
+        audience: 'sheet',
+        display: 'counter',
+        min: 0,
+        spendCost: 1,
+        onUse: [{ id: 'j1', do: 'steps', steps: 1, who: 'ask' }],
+      },
+    ],
+    rounds: [
+      {
+        ...board,
+        id: 'r_chance',
+        mover: { kind: 'dice', dice: 'd6' },
+        spaces: [
+          sp('c0', 'Start', 300, 300, ['c1']),
+          sp('c1', 'Space 2', 500, 300, ['c2']),
+          sp('c2', 'Trap Door', 700, 300, ['c3'], { secret: true }),
+          sp('c3', 'Space 4', 900, 300, ['c4']),
+          sp('c4', 'Space 5', 1100, 300, ['c5']),
+          sp('c5', 'Chance', 1300, 300, ['c6'], { onLand: [{ id: 'spin', do: 'wheel', wheel: 'w_chance' }] }),
+          sp('c6', 'Finish', 1500, 300, []),
+        ],
+      },
+    ],
+    wheels: [{ id: 'w_chance', name: 'Chance', segments: [0, 1].map(chanceSlice), spinDurationMs: 800, removeAfterLanding: false }],
+  };
+  const chanceFile = resultsPath('boardgame-chance.json');
+  writeFileSync(chanceFile, JSON.stringify(chance));
+  const ctx5 = await browser.newContext({ viewport: { width: 1500, height: 1000 } });
+  const five = await ctx5.newPage();
+  five.on('pageerror', (e) => errors.push(`[chance] ${e.message}`));
+  five.on('dialog', (d) => d.accept());
+  await five.goto(pathToFileURL(file).href);
+  await openGameFile(five, chanceFile);
+  await five.getByText(/^Opened “/).waitFor();
+  await five.getByRole('button', { name: '▶ Play' }).click();
+  await five.getByRole('button', { name: 'Start game ▶' }).click();
+  await five.locator('.bh').waitFor();
+  if (await stageBoxIn(five).locator('.title-card').count()) await stageBoxIn(five).locator('.title-card').click();
+  await five.getByLabel('Steps').fill('5');
+  await five.getByLabel('Steps').press('Enter');
+  const landing = five.locator('.bh [data-landing]');
+  await landing.getByRole('button', { name: 'Spin Chance' }).click();
+  const box = five.locator('[data-tool-controls]');
+  const back3 = box.getByRole('button', { name: 'Back 3 spaces', exact: true });
+  await back3.waitFor({ timeout: 8000 });
+  // For Ann (the spin's “Who was it for?”): the coin, the card and the move are hers.
+  await box.locator('.chip[data-player-id="p1"]').click();
+  const coinWords = (await box.locator('.row', { has: back3 }).getByRole('button').nth(1).innerText()).trim();
+  const wheelUp = stageBoxIn(five).locator('.ov .wheel');
+  // A score card left on the slice: asked about first, the wheel still up.
+  await back3.click();
+  await goOnCheck(five, { ready: true }).waitFor();
+  assert(
+    (await goOnCheck(five).innerText()).includes('isn’t given yet') && (await wheelUp.count()) === 1,
+    `pressing Back 3 with the slice's score card not given asks about it first (${(await goOnCheck(five).innerText()).replace(/\s+/g, ' ')})`,
+  );
+  await quick(five, /^✔ Give Ann/).click();
+  await wheelUp.waitFor({ state: 'detached', timeout: 5000 });
+  const moved = toastsIn(five, { hasText: 'Back 3 spaces: Ann' });
+  await moved.waitFor({ timeout: 5000 });
+  assert(
+    (await moved.innerText()).includes('Landed on ? (secret)') && (await landing.innerText()).includes('Landed on ?'),
+    `given, the wheel goes and Ann walks back 3, onto the secret Trap Door: “? (secret)” in one window (${await moved.innerText()})`,
+  );
+  const kept = five.locator('.bh [data-kept-row]');
+  assert(
+    (await kept.count()) === 1 &&
+      (await kept.innerText()).startsWith('From Chance → Back 3:') &&
+      (await kept.getByRole('button').count()) === 1 &&
+      (await kept.getByRole('button').innerText()).trim() === coinWords,
+    `the slice's other button waits under the landing box, reading as it did in the wheel's box (${(await kept.innerText()).replace(/\s+/g, ' ')})`,
+  );
+  await kept.getByRole('button').click();
+  const coinSaid = toastsIn(five, { hasText: `Chance → Back 3: ${coinWords}` });
+  await coinSaid.waitFor({ timeout: 5000 });
+  assert((await coinSaid.innerText()).includes('Ann'), `and it still works: for Ann, whom the spin was for (${await coinSaid.innerText()})`);
+  // The Log says the move, never the secret space's name; nowhere in the page does.
+  await five.keyboard.press('l');
+  await logIn(five).waitFor();
+  const logText = await logIn(five).innerText();
+  const named = await five.evaluate(() => document.body.innerText.includes('Trap Door'));
+  assert(logText.includes('Chance → Back 3: Back 3 spaces') && !named, `the Log has the move, and “Trap Door” is nowhere in the page (${named})`);
+  await five.keyboard.press('l');
+  // ▶ Spend on Ann's “Get out of jail”: one on, from Trap Door to Space 4.
+  await five.keyboard.press('i');
+  const players = five.getByRole('dialog', { name: 'Players' });
+  await players.getByRole('group', { name: "Ann's card" }).getByRole('button', { name: 'Get out of jail: more' }).click();
+  await openMenu(five).getByRole('menuitem', { name: '▶ Spend 1' }).click();
+  const jail = toastsIn(five, { hasText: 'Get out of jail' });
+  await jail.waitFor({ timeout: 5000 });
+  assert(
+    (await jail.innerText()).includes('Forward 1 space: Ann · Landed on Space 4'),
+    `a “Get out of jail” token with Move +1 moves Ann on (${await jail.innerText()})`,
+  );
+  await five.keyboard.press('Escape');
+  await players.waitFor({ state: 'detached' });
+  // Undo: the spend, the coin, then the move (one step each): Ann is back on Chance.
+  await five.evaluate(() => document.activeElement?.blur?.());
+  for (let i = 0; i < 3; i++) await five.keyboard.press('Control+z');
+  assert(
+    await until(async () => (await landing.innerText()).includes('Landed on Chance')),
+    `Ctrl+Z takes back the spend, the coin and the move, one each: Ann is on Chance again (${await landing.innerText()})`,
+  );
+  await ctx5.close();
 
   assert(!errors.length, 'no page errors' + (errors.length ? `: ${errors.join('; ')}` : ''));
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/boardgame.png` });

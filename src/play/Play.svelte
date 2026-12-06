@@ -131,12 +131,13 @@
   import { cardsOut, dropOverCards, finalRecipients, sendCard, sentToText, tileRecipients } from '../lib/sentcards';
   import { dropGonePhones } from '../lib/deals';
   import { closeCardWindow } from '../lib/cardwindow.svelte';
-  import { dropOffersBut } from './host/offered.svelte';
+  import { dropOffersBut, followKeptRow } from './host/offered.svelte';
   import { forgetRecipients, recipientsOf } from './host/tilecardpicks.svelte';
   import {
     anywayLabel,
     answerRow,
     asked,
+    beforeToolGoes,
     ddWaits,
     doneSay,
     doneStep,
@@ -765,6 +766,14 @@
   });
   $effect(() => {
     if (bgAmountKey) untrack(() => (amount = null));
+  });
+  // A slice's buttons kept under the landing box (its ↔ Move put the wheel away) go at the next turn, or once a wheel or
+  // dice is up again (the next spin). (A round change drops them with its offers: dropOffersBut.)
+  $effect(() => {
+    const turn = bgAmountKey;
+    const o = app.live.overlay;
+    const tool = o?.kind === 'wheel' || o?.kind === 'dice';
+    untrack(() => followKeptRow(turn, tool));
   });
   /** The roll or spin whose count already went in: S hiding or bringing it back doesn't put it back over a typed count or a new turn's empty box. */
   let bgFilledFrom: unknown = null;
@@ -2999,6 +3008,26 @@
    * for: the next one goes ahead without them.
    */
   let cardsAsked = '';
+  /**
+   * A slice's or a face's ↔ Move pressed in a board-game round (the tool's box's `onaway`, MERGES-3-SPEC §B.5): it puts
+   * the wheel or dice away, so a score card of the spin left is asked about first, as Esc asks (goon.ts beforeToolGoes:
+   * the check with the tool's step, else the status line and a second press). `then` (keep its other buttons, put the
+   * tool away, move) runs once the card is given, skipped or passed.
+   */
+  function toolAway(then: () => void): void {
+    const run = () => {
+      cardsAsked = '';
+      then();
+    };
+    const d = beforeToolGoes({ ...go, now: Date.now() }, mainNow, cardsAsked);
+    if (d.do === 'check' && mainNow) return goOn('esc', { ...mainNow, run });
+    if (d.do === 'hint') {
+      cardsAsked = d.left;
+      return hint('Score effect not given yet: Confirm or Skip it (press the move again to go without it)');
+    }
+    run();
+  }
+
   /**
    * What's over the stage goes: Esc's, a tool box's ✕ and the menu's. With a score effect not given it asks in the check
    * as the blue button does (`goOn('esc')`: only that, and Esc again there is "… without it"); `asked`: the blue
@@ -7779,6 +7808,7 @@
         onsound={() => (showSound = true)}
         onkeys={() => (showKeys = true)}
         oncloseoverlay={() => closeOverlay()}
+        ontoolaway={toolAway}
         onopenbuzzers={openBuzzers}
         bind:boxMenu
         bind:playerVerbs={boxVerbs}

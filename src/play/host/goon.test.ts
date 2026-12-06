@@ -26,6 +26,7 @@ import { describeAction } from '../../lib/actions';
 import {
   anywayLabel,
   asked,
+  beforeToolGoes,
   CHECK_GUARD_MS,
   ddWaits,
   doneSay,
@@ -2070,5 +2071,43 @@ describe('🏅 a ranked cover shown with no placements given', () => {
     expect(leftNow(c, mainStep(c)!)).toHaveLength(1);
     // None left unranked: nothing to ask.
     expect(leftNow(ctx(g, s), mainStep(ctx(g, s))!)).toEqual([]);
+  });
+});
+
+describe('a slice’s ↔ Move puts the tool away: a score card of the spin left is asked about first (MERGES-3-SPEC §B.5)', () => {
+  function chance() {
+    const { g, s } = setup();
+    const w = newWheel('Chance', ['Back 3', 'Back 3 too']);
+    for (const seg of w.segments)
+      seg.actions = [scoreCardAction({ kind: 'addPoints', amount: 100 }), { id: `m${seg.id}`, do: 'steps', steps: -3, who: 'party' }];
+    g.wheels = [w];
+    g.rounds.push(newBoardGameRound('Board'));
+    goToRound(s, g, g.rounds.length - 1);
+    s.intro = null;
+    const live = newLive();
+    openWheel(live, s, w);
+    spinWheel(live, s, g);
+    const o = live.overlay!;
+    if (o.kind !== 'wheel') throw new Error('no wheel');
+    const at = o.spin!.startedAt + o.spin!.duration + 1;
+    return { g, s, live, o, c: ctx(g, s, { live, now: at }), at };
+  }
+
+  it('over a wheel from a space: the check asks with the tool’s step (its card given, or “… without it”, then the move)', () => {
+    const { o, c, at } = chance();
+    const st = mainStep(c)!;
+    expect([st.id, beforeToolGoes(c, st, '')]).toEqual(['tool', { do: 'check' }]);
+    const key = scoreCards(o, at)[0].key;
+    expect(asked('esc', leftNow(c, st)).map((i) => i.id)).toEqual([`score:${key}`]);
+    // Given (or skipped): nothing to ask, the move goes at once.
+    o.cardsDone = { [key]: true };
+    expect(beforeToolGoes(c, st, '')).toEqual({ do: 'go' });
+  });
+
+  it('with no tool step to ask in (a board game’s own roll): the status line says so, and a second press goes on without it', () => {
+    const { o, c, at } = chance();
+    const key = scoreCards(o, at)[0].key;
+    expect(beforeToolGoes(c, null, '')).toEqual({ do: 'hint', left: key });
+    expect(beforeToolGoes(c, null, key)).toEqual({ do: 'go' });
   });
 });

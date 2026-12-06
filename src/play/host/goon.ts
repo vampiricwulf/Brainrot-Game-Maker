@@ -16,7 +16,7 @@ import { buzzNeverOpened, type BuzzState } from '../../lib/buzz';
 import { leftText, overlayDoneAt, tileToolUp, toolOverlay, type Live, type Overlay } from '../../lib/live';
 import { pickOf, rightChoice, usableChoices } from '../../lib/choices';
 import { formatPoints, isBoard, isBoardGame, roundName, type Action, type AskedQuestion, type Game, type Id, type Player, type Session } from '../../lib/model';
-import { cardDone, draftDeltas, scoreCards, scoreDraft, wheelSpentUp, type ScoreCard } from '../../lib/overlay';
+import { cardDone, draftDeltas, scoreCards, scoreCardsLeft, scoreDraft, wheelSpentUp, type ScoreCard } from '../../lib/overlay';
 import { partnerCandidates, partnerChoiceLabel, partnerPickStep, sidesOn } from '../../lib/partner';
 import {
   answerShowing,
@@ -1530,6 +1530,20 @@ function toolItems(c: GoCtx): LeftItem[] {
     : `${FLOW.next.label} without it`;
   for (const card of scoreCards(o, c.now)) if (!cardDone(o, c.session, card.key)) out.push(scoreItem(c, card, to, without));
   return out;
+}
+
+/**
+ * A slice's or a face's ↔ Move pressed in a board-game round, which puts the wheel or dice away (MERGES-3-SPEC §B.5): a
+ * score card of the spin neither given nor skipped is asked about first, never dropped unseen. 'check': the check asks,
+ * with the blue button's step over the tool (`st`, its "… without it"), and the move follows once the card is given,
+ * skipped or passed; 'hint': no tool step to ask in (a board game's own roll or movement wheel), so the status line says
+ * so, and a second press (`said`: the cards it said) goes on without it; 'go': nothing left.
+ */
+export function beforeToolGoes(c: GoCtx, st: Step | null, said: string): { do: 'go' } | { do: 'check' } | { do: 'hint'; left: string } {
+  const left = scoreCardsLeft(c.live.overlay, c.session, c.now).join();
+  if (!left) return { do: 'go' };
+  if (st?.id === 'tool') return { do: 'check' };
+  return left === said ? { do: 'go' } : { do: 'hint', left };
 }
 
 /** A score effect not given: give it to whom its box says (a steal, a swap or nobody chosen yet: choose in the box). */

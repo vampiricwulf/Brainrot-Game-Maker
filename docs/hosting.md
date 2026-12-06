@@ -766,6 +766,12 @@ one space a turn. You can also:
 - A token's **▶ Spend** can move its player (↔ Move ±N spaces), skip their next turn or give them a roll again, as a
   space's buttons do. Spent outside a board-game round it says "This works only in board-game rounds", and the token
   is kept.
+- A wheel slice or a die face can hold those three too. One press on a Chance wheel's **Back 3 spaces** puts the wheel
+  away and moves whoever the spin was for (tag them under **Who was it for?**), else whoever's turn it is. A score card
+  of that spin you haven't given or skipped is asked about first. The slice's other buttons aren't lost: they wait in
+  a row under the landing box ("From Chance → Back 3:") until **Next turn ▶**, the next spin or the next round.
+  **⏭ Skip next turn** and **🔁 Roll again** leave the wheel up. On a quiz tile's wheel they say "This works only in
+  board-game rounds".
 - A race: when the board has one end space (a space with no way on), the first player to stand on it has won. The
   status line says "🏁 Ann reached Finish", and **Next: … ▶** (or **🏆 Results ▶**) goes on without asking.
 - Change the turn order with **✎ Change** on the turn order line.

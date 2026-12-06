@@ -110,7 +110,9 @@
     viewer?: Viewer;
     /**
      * A wheel slice's or die face's When it lands list: its 💯 Change the score can be a card the host confirms (a new
-     * one starts as one), and steal, swap, set or multiply (always a card). "+ dice total × N" is a die's.
+     * one starts as one), and steal, swap, set or multiply (always a card). "+ dice total × N" is a die's. In a game with
+     * a board-game round, ＋ Add button offers ↔ Move ±N spaces, ⏭ Skip next turn and 🔁 Roll again (for whoever the spin
+     * was for, else whose turn it is), never 📍 Send to.
      */
     outcome?: 'wheel' | 'dice';
     /** In play (a board space's ⚙ Buttons…): a 👁 Show / 🙈 Hide offers no slide item there (one aimed at already keeps it). */
@@ -188,11 +190,11 @@
    */
   const covered = $derived(coveredItems(game));
   /**
-   * Which board-game buttons this list holds (listedit.ts boardKindFits): a space's all four; a token's Spend the three
-   * moves; any other none.
+   * Which board-game buttons this list holds (listedit.ts boardKindFits): a space's all four; a token's Spend, a slice's
+   * and a face's the three moves; any other none.
    */
-  const boardPlace = $derived<BoardPlace>(board ? 'space' : spend ? 'moves' : 'none');
-  /** A board move in a list that isn't a space's (a token's Spend): its Who reads as the runner has it there. */
+  const boardPlace = $derived<BoardPlace>(board ? 'space' : spend || outcome ? 'moves' : 'none');
+  /** A board move in a list that isn't a space's (a token's Spend, a slice's): its Who reads as the runner has it there. */
   const offBoardMove = (a: Action): boolean => !board && BOARD_MOVES.includes(a.do);
   /**
    * The map screens a 👁 Show / 🙈 Hide can aim at (their place on the viewers' map): this list's world's, else every
@@ -276,13 +278,14 @@
         return { id, do: 'note', text: '' };
       case 'goto':
         return board ? { id, do: 'goto', space: board.spaces[0]?.id, who: 'ask' } : null;
-      // (A space's: whoever landed or whose turn it is; a token's: whoever spent it.)
+      // (A space's: whoever landed or whose turn it is; a slice's or a face's: whoever the spin was for, else whose turn it
+      // is; a token's: whoever spent it.)
       case 'steps':
-        return boardPlace !== 'none' ? { id, do: 'steps', steps: -3, who: board ? 'party' : 'ask' } : null;
+        return boardPlace !== 'none' ? { id, do: 'steps', steps: -3, who: spend ? 'ask' : 'party' } : null;
       case 'skip':
-        return boardPlace !== 'none' ? { id, do: 'skip', turns: 1, who: board ? 'party' : 'ask' } : null;
+        return boardPlace !== 'none' ? { id, do: 'skip', turns: 1, who: spend ? 'ask' : 'party' } : null;
       case 'again':
-        return boardPlace !== 'none' ? { id, do: 'again', who: board ? 'party' : 'ask' } : null;
+        return boardPlace !== 'none' ? { id, do: 'again', who: spend ? 'ask' : 'party' } : null;
     }
   }
 
@@ -522,14 +525,15 @@
 
 <!--
   An action without a who is for `fallback` (the party, for a move): showing it doesn't fill that in. On a board space,
-  "ask" is the player the button is for: the host isn't asked. `move`: a board move in a token's Spend, where "ask" and
-  "party" are both whoever spent it (the runner's `chosen`), so "party" shows only on a row that has it.
+  "ask" is the player the button is for: the host isn't asked. `move`: a board move off a space, where "party" is whoever
+  the spin was for, else whose turn it is (a slice's, a face's); on a token's Spend "ask" and "party" are both whoever
+  spent it (the runner's `chosen`), so "party" shows only on a row that has it.
 -->
 {#snippet who(a: { who?: string }, fallback = 'ask', move = false)}
   <select bind:value={() => a.who ?? fallback, (v) => (a.who = v)} aria-label="Who">
     <option value="ask">{board ? spacePlayer : askLabel}</option>
-    {#if !move || (a.who ?? fallback) === 'party'}
-      <option value="party">{board ? 'Whoever’s turn it is' : move ? askLabel : 'The party here'}</option>
+    {#if !(move && spend) || (a.who ?? fallback) === 'party'}
+      <option value="party">{board ? 'Whoever’s turn it is' : move ? (spend ? askLabel : 'Who it was for, else whose turn it is') : 'The party here'}</option>
     {/if}
     <option value="selected">Selected players</option>
     <option value="picker" title="On a board, the ★ picker; in a board game, whose turn it is">Whoever’s up (★ picker, 🎲 turn)</option>

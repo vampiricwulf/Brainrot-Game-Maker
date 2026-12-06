@@ -656,8 +656,9 @@
           {/if}
         </div>
       {/if}
-      <!-- A 🤫 card the landing's buttons offered (sent only by its 📤 Send), under them. -->
-      <CardOffers {game} {session} {dual} at="land" />
+      <!-- A 🤫 card the landing's buttons offered (sent only by its 📤 Send), under them; then a wheel's or dice's buttons kept
+           once a slice's ↔ Move put it away. -->
+      <CardOffers {game} {session} {dual} {selected} at="land" />
     </div>
   {/if}
 {/snippet}

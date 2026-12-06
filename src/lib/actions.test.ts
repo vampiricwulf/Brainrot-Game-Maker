@@ -42,7 +42,9 @@ import { actionProblem } from './refs';
 import { logged, stepText, undoAction } from './toolset';
 import { addScreenBeside, ensureWorld, mapState, moveTo, newRpgRound, newVariant, newWorld } from './rpg';
 import { objectSeen } from './hidden';
-import { newSession } from './session';
+import { goToRound, newSession } from './session';
+import { sendNow } from '../play/boardgame/bgops';
+import { runOutcome, type OutcomeWhere } from '../play/host/outcomerun';
 import { newStatField, statNumber, statValue } from './toolset';
 
 function setup(): RunContext {
@@ -517,7 +519,7 @@ describe('button labels', () => {
     ]);
   });
 
-  it('a wheel slice or a die face has no buttons for the board-game moves only a space can run (a game file edited by hand)', () => {
+  it('a wheel slice or a die face keeps its board moves, never a 📍 Send to (only a space’s; a game file edited by hand)', () => {
     const list: Action[] = [
       { id: '1', do: 'score', amount: 100, who: 'ask' },
       { id: '2', do: 'goto', space: 'lair', who: 'ask' },
@@ -526,7 +528,7 @@ describe('button labels', () => {
       { id: '5', do: 'again' },
       { id: '6', do: 'timer', seconds: 30 },
     ];
-    expect(outcomeActions(list).map((a) => a.id)).toEqual(['1', '6']);
+    expect(outcomeActions(list).map((a) => a.id)).toEqual(['1', '3', '4', '5', '6']);
     expect(outcomeActions(undefined)).toEqual([]);
   });
 });
@@ -997,5 +999,83 @@ describe('a 💬 Talk button (a pop-up marked as Talk)', () => {
     // (A plain Show a slide on an object isn't titled.)
     runAction({ ...ctx, owner: { world: 'w', el: 'npc', name: 'Old Man' } }, { id: 'p', do: 'popup', slide: textSlide('Hi') });
     expect(ctx.live.overlay).not.toHaveProperty('title');
+  });
+});
+
+describe('a slice’s or a face’s board moves, run from the tool’s box (MERGES-3-SPEC §B)', () => {
+  /** Ann, Bob and Cat: a slides round, then a board game (on now), Ann's turn. */
+  function playing() {
+    const game = newGame();
+    game.players = ['Ann', 'Bob', 'Cat'].map((name, i) => ({ id: 'abc'[i], name, color: '#e6194b' }));
+    game.statFields = [{ ...newStatField('Coins'), id: 'coins' }];
+    const round = newBoardGameRound('Board');
+    game.rounds = [newSlidesRound(), round];
+    const session = newSession(game);
+    goToRound(session, game, 1);
+    const bs = () => session.boardgames![round.id];
+    /** The tool's box (no audience window: one window). */
+    const box = (over: Partial<OutcomeWhere> = {}): OutcomeWhere => ({
+      game,
+      session,
+      live: newLive(),
+      selected: [],
+      chosen: [],
+      teams: false,
+      dual: false,
+      at: 'tool',
+      ...over,
+    });
+    return { game, session, round, bs, box };
+  }
+  const back3: Action = { id: 'b3', do: 'steps', steps: -3, who: 'party' };
+
+  it('a Move runs with the board, for whoever the spin was for, else whose turn it is; one step for Ctrl+Z', () => {
+    const { game, session, round, bs, box } = playing();
+    sendNow(game, session, ['b', 'a'], { space: round.spaces[5].id });
+    expect(runOutcome(box({ chosen: ['b'] }), back3, 'Chance → Back 3')).toBe('Chance → Back 3: Back 3 spaces: Bob · Landed on Space 3');
+    expect([bs().positions.a.space, bs().positions.b.space]).toEqual([round.spaces[5].id, round.spaces[2].id]);
+    expect(stepText(session.actionLog!.at(-1)!, true)).toBe('Chance → Back 3: Back 3 spaces (Bob)');
+    // Nobody tagged: whose turn it is.
+    expect(runOutcome(box(), back3, 'Chance → Back 3')).toBe('Chance → Back 3: Back 3 spaces: Ann · Landed on Space 3');
+    undoAction(session, game);
+    expect(bs().positions.a.space).toBe(round.spaces[5].id);
+    // ⏭ Skip next turn and 🔁 Roll again too.
+    runOutcome(box({ chosen: ['c'] }), { id: 'sk', do: 'skip', turns: 2, who: 'party' }, 'Chance → Nap');
+    runOutcome(box(), { id: 'ag', do: 'again', who: 'party' }, 'Chance → Again');
+    expect([bs().skips?.c, bs().again]).toEqual([2, 'a']);
+  });
+
+  it('one window: a Move that lands on a secret space not revealed yet says “? (secret)”, and its step never names it', () => {
+    const { game, session, round, box } = playing();
+    Object.assign(round.spaces[2], { name: 'Trap Door', secret: true });
+    sendNow(game, session, ['b'], { space: round.spaces[5].id });
+    expect(runOutcome(box({ chosen: ['b'] }), back3, 'Chance → Back 3')).toBe('Chance → Back 3: Back 3 spaces: Bob · Landed on ? (secret)');
+    const step = session.actionLog!.at(-1)!;
+    // (A space's own Move says no landing in its step either: bgops.test's “one window: a space’s button…”.)
+    expect([stepText(step, true), stepText(step, false)].some((t) => t.includes('Trap Door'))).toBe(false);
+    // With an audience window, the name.
+    sendNow(game, session, ['b'], { space: round.spaces[5].id });
+    expect(runOutcome(box({ chosen: ['b'], dual: true }), back3, 'Chance → Back 3')).toBe('Chance → Back 3: Back 3 spaces: Bob · Landed on Trap Door');
+  });
+
+  it('outside a board-game round it says so and nothing moves', () => {
+    const { game, session, bs, box } = playing();
+    const before = JSON.stringify(bs().positions);
+    goToRound(session, game, 0);
+    expect(runOutcome(box({ chosen: ['b'] }), back3, 'Chance → Back 3')).toBe('This works only in board-game rounds');
+    expect(JSON.stringify(bs().positions)).toBe(before);
+  });
+
+  it('any other button of the slice runs as before: a token with Who “the party” is for the picked players, else everyone', () => {
+    const { game, session, box } = playing();
+    const coins: Action = { id: 'c', do: 'stat', field: 'coins', op: 'add', amount: 1, who: 'party' };
+    const has = () => ['a', 'b', 'c'].map((id) => statNumber(game, session, id, game.statFields![0]));
+    // (Not whose turn it is, Ann; nor whoever the spin was for, Bob: the board isn't passed for it.)
+    runOutcome(box({ selected: ['c'], chosen: ['b'] }), coins, 'Chance → Coin');
+    expect(has()).toEqual([0, 0, 1]);
+    runOutcome(box({ chosen: ['b'] }), coins, 'Chance → Coin');
+    expect(has()).toEqual([1, 1, 2]);
+    // (Nobody tagged nor picked: the box asks first, as ever.)
+    expect(runOutcome(box(), coins, 'Chance → Coin')).toBe('Tag who it was for first');
   });
 });

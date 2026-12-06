@@ -111,7 +111,7 @@ export function targets(ctx: RunContext, who: Who | undefined): string[] {
       return ctx.selected;
     case 'picker': {
       // Whoever's up (stored as 'picker'): the board's picker, a board game's turn (read from the session, so a wheel
-      // slice's button, which runs without the board's state, aims at the turn too).
+      // slice's button, which runs without the board's state but for its board moves, aims at the turn too).
       const up = whosUp(ctx.game, ctx.session);
       return up ? [up] : [];
     }
@@ -141,12 +141,19 @@ export function cardTargets(ctx: RunContext, who: CardWho | undefined): string[]
 }
 
 /**
- * A wheel slice's or a die face's buttons: not the board-game moves (Send to a space, ±N spaces, Skip next turn, Roll
- * again), which only a space's own buttons can run. The editor never offers them there; a game file edited by hand may
- * have them, and their button would do nothing (and, in one window, name a secret space).
+ * A board-game move a wheel slice, a die face or a token's Spend can hold, as a space's list does: ↔ Move ±N spaces,
+ * ⏭ Skip next turn, 🔁 Roll again (MERGES-3-SPEC §B). Run from a slice or face, only these get the board.
+ */
+export const isBoardMove = (a: Action): a is Extract<Action, { do: 'steps' | 'skip' | 'again' }> => a.do === 'steps' || a.do === 'skip' || a.do === 'again';
+
+/**
+ * A wheel slice's or a die face's buttons: not 📍 Send to a space / zone, which only a space's own buttons can run (its
+ * picker of each board round's spaces is a build of its own; in one window it could name a secret space). The editor
+ * never offers it there; a game file edited by hand may have it. The board moves (isBoardMove) are kept: in a
+ * board-game round they move whoever the spin was for, else whose turn it is.
  */
 export function outcomeActions(list: readonly Action[] | undefined): Action[] {
-  return (list ?? []).filter((a) => a.do !== 'goto' && a.do !== 'steps' && a.do !== 'skip' && a.do !== 'again');
+  return (list ?? []).filter((a) => a.do !== 'goto');
 }
 
 /** What a Score action does: its effect (steal, swap, set, multiply, dice total), else its plain points. */

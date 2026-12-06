@@ -3,7 +3,7 @@
 // until the host presses 📤 Send on the offer. Kept here, on the host's computer only: never in the session or the live
 // state, which the audience and scores windows get.
 import type { CardOffer } from '../../lib/actions';
-import type { Session } from '../../lib/model';
+import type { Action, Session } from '../../lib/model';
 
 export interface OpenOffer extends CardOffer {
   key: number;
@@ -58,7 +58,46 @@ export function dropOffer(key: number): void {
   cardOffers.list = cardOffers.list.filter((o) => o.key !== key);
 }
 
-/** Offers made in another round go (the round changed); none at all with no round (play ended). */
+/** Offers made in another round go (the round changed); none at all with no round (play ended). The kept row too. */
 export function dropOffersBut(round: number | null): void {
   if (cardOffers.list.some((o) => o.round !== round)) cardOffers.list = cardOffers.list.filter((o) => o.round === round);
+  if (keptRow.now && keptRow.now.round !== round) dropKeptRow();
+}
+
+/**
+ * A wheel's or dice's buttons kept once a slice's (or a face's) ↔ Move put the tool away (MERGES-3-SPEC §B.5): the
+ * other buttons it showed, each set under what it came to ("From Chance → Back 3:"), for the player the spin was for.
+ * They wait in a row under the landing box until Next turn ▶, the next spin or a round change. Kept here, on the host's
+ * computer only, as the offers are.
+ */
+export interface KeptRow {
+  /** Each slice's or face's buttons, by what it came to ("Chance → Back 3"), as the tool's box named it. */
+  rows: { from: string; actions: Action[] }[];
+  /** Who the spin was for (spinFor): the buttons are for them, as in the tool's box. */
+  chosen: string[];
+  /** The round it was kept in. */
+  round: number;
+  /** The board game's turn it was kept in (`turn.turns`): another turn and it goes. */
+  turn: string;
+}
+
+export const keptRow = $state<{ now: KeptRow | null }>({ now: null });
+
+/** Keep a tool's other buttons under the landing box (one row at a time: a newer one replaces it). Rows with none go. */
+export function keepRow(row: KeptRow): void {
+  const rows = row.rows.filter((r) => r.actions.length);
+  keptRow.now = rows.length ? { ...row, rows } : null;
+}
+
+/** The kept row goes (Next turn ▶, the next spin, a round change). */
+export function dropKeptRow(): void {
+  keptRow.now = null;
+}
+
+/**
+ * The kept row follows the board: it goes once the turn is another (`turn`, as KeptRow has it) or a wheel or dice is up
+ * again (`tool`: the next spin or roll, the board's own included).
+ */
+export function followKeptRow(turn: string, tool: boolean): void {
+  if (keptRow.now && (tool || keptRow.now.turn !== turn)) dropKeptRow();
 }
