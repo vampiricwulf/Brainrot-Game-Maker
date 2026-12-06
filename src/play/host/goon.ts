@@ -956,6 +956,30 @@ export function phoneAnswers(
 }
 
 /**
+ * The ✍ answers box (AnswersHost): whether its words may show, and what its heading adds once answers close. A
+ * host-panel secrecy rule: in one window (`dual` false) the panel is on stream, so the words wait.
+ * - `wordsUp` given (a 🤝 partner clue's guesses, whose ask closes at the verdict, before the answer is up): the words
+ *   show while it holds (the answer on screen), and hide again when it doesn't.
+ * - Left out: once answers have closed (a tile, a pop-up, the tiebreaker), never for the Final (`hideUntilShown`: each
+ *   shows as it's revealed).
+ * - `locked`: " · locked (the answer is showing)" or "… was on screen)", while closed; never with `neverLocks` (a
+ *   partner guess never locks: hiding the answer again reopens an unjudged guesser's box).
+ */
+export function answersBoxWords(o: {
+  dual: boolean;
+  open: boolean;
+  hideUntilShown?: boolean;
+  wordsUp?: boolean;
+  /** The answer is on screen now. */
+  showing: boolean;
+  neverLocks?: boolean;
+}): { words: boolean; locked: string } {
+  const words = o.dual || (o.wordsUp !== undefined ? o.wordsUp : !o.open && !o.hideUntilShown);
+  const locked = o.open || o.neverLocks ? '' : o.showing ? ' · locked (the answer is showing)' : ' · locked (the answer was on screen)';
+  return { words, locked };
+}
+
+/**
  * Answers still coming from phones, of `ids` (those with a phone here, or whose answer is in): ⏱️ 10 more seconds (or a
  * countdown). Names and counts only, never the words, counted as the ✍ box counts them (phoneAnswers).
  */

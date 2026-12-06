@@ -12,7 +12,7 @@
   import { textOn } from '../../lib/colors';
   import type { Session } from '../../lib/model';
   import { choiceCounts, countsLine, judgeAllPlan, letter, matchChoice, pickLabel, rightChoice, type UsableChoice } from '../../lib/choices';
-  import { judgedOn, phoneAnswers } from './goon';
+  import { answersBoxWords, judgedOn, phoneAnswers } from './goon';
   import { autoSentMark } from '../../lib/buzz';
   import type { AutoSent } from '../../lib/buzzproto';
   import { offerExposed } from './slots.svelte';
@@ -40,6 +40,8 @@
     answerUp,
     won = null,
     oneWinner = false,
+    wordsUp,
+    neverLocks = false,
   }: {
     session: Session;
     /** Who answers (ids), in the players' order. */
@@ -89,6 +91,13 @@
     won?: string | null;
     /** The tiebreaker: ✔ Judge all never crowns several (judgeAllPlan's oneWinner). */
     oneWinner?: boolean;
+    /**
+     * In one window the words show while this holds, and hide again when it doesn't (a 🤝 partner clue: its answer is
+     * on screen; its ask closes at the verdict, before that). Left out: once the answers close (goon.ts answersBoxWords).
+     */
+    wordsUp?: boolean;
+    /** The heading never says "locked…" (a partner guess never locks: hiding the answer again reopens it). */
+    neverLocks?: boolean;
   } = $props();
 
   const listed = $derived(session.players.filter((p) => players.includes(p.id)));
@@ -100,8 +109,16 @@
     const a = phoneAnswers(session.players, players, phones, (id) => !!answers[id], teams);
     return a.count + (a.loud ? ` · ${a.loud}` : '');
   });
-  /** The words are on this panel: off stream, or (a ✍ clue) once the answer is up. */
-  const words = $derived(dual || (!open && !hideUntilShown));
+  /** The answer is on screen now (the Final: its answer step; a ✍ clue: revealed), not hidden again. */
+  const showing = $derived(hideUntilShown ? session.finalStep === 'answer' : (answerUp ?? session.revealed));
+  /**
+   * The words are on this panel: off stream, or (a ✍ clue) once the answer is up; and the heading's "locked…" once
+   * answers close (goon.ts answersBoxWords, the one rule).
+   */
+  const shown = $derived(answersBoxWords({ dual, open, hideUntilShown, wordsUp, showing, neverLocks }));
+  const words = $derived(shown.words);
+  /** The heading's longest "locked…" words, for the room the line keeps (none with neverLocks). */
+  const lockedRoom = $derived(answersBoxWords({ dual, open: false, showing: false, neverLocks }).locked);
   /**
    * How each player was judged on this clue (from the score log): 1 right, -1 wrong. The check before going on reads
    * the same (judgedOn), and puts the keys on the first row not judged (its ✔).
@@ -119,9 +136,6 @@
         : '',
   );
   offerExposed(() => (hideUntilShown ? null : '⚠ Viewers can see this window: it says who has answered, and the answers show here once the answer is up.'));
-  /** The answer is on screen now (the Final: its answer step; a ✍ clue: revealed), not hidden again. */
-  const showing = $derived(hideUntilShown ? session.finalStep === 'answer' : (answerUp ?? session.revealed));
-  const locked = $derived(showing ? ' · locked (the answer is showing)' : ' · locked (the answer was on screen)');
   const ids = $derived(listed.map((p) => p.id));
   const right = $derived(rightChoice(choices));
   /** Who ✔ Judge all would mark (nobody while answers can still change). */
@@ -159,9 +173,7 @@
     <b>{title}{choices.length ? ' · multiple choice' : ''}</b>
     <!-- (A single window's ✍ clue: the line keeps the room it takes once locked, its longest, so it never wraps anew.) -->
     <span class="muted small slot"
-      ><span role="status">{tally}{onStream}{open ? '' : locked}</span>{#if keepRoom}<span class="room" aria-hidden="true"
-          >{tally} · locked (the answer was on screen)</span
-        >{/if}</span
+      ><span role="status">{tally}{onStream}{shown.locked}</span>{#if keepRoom}<span class="room" aria-hidden="true">{tally}{lockedRoom}</span>{/if}</span
     >
   </div>
   {#if onwall}

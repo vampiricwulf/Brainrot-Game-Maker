@@ -23,6 +23,7 @@ import { HOP_MS } from '../../lib/boardgame';
 import { moveNow, rollMover, runLanding, runSpace, sendNow } from '../boardgame/bgops';
 import { undoAction } from '../../lib/toolset';
 import {
+  answersBoxWords,
   anywayLabel,
   asked,
   CHECK_GUARD_MS,
@@ -512,6 +513,35 @@ describe('what’s left (3.4)', () => {
     const many = [...ps, { id: 'd', name: 'Dee' }, { id: 'e', name: 'Eve' }];
     expect(phoneAnswers(many, ['a', 'b', 'c', 'd', 'e'], ['a'], sent).loud).toBe('4 players answer out loud');
     expect(phoneAnswers(many, ['a', 'b', 'c', 'd'], ['a'], sent).loud).toBe('Bob, Cat & Dee answer out loud');
+  });
+
+  it('answersBoxWords: in one window the words wait (for the answer, with wordsUp); the heading says locked, or never', () => {
+    const one = { dual: false, showing: false };
+    // (wordsUp given, a partner guess: one window shows none while it's false, at ✔ Got it too (answers closed), shows
+    // them while it's true, and hides them again when it goes false.)
+    expect(answersBoxWords({ ...one, open: true, wordsUp: false }).words).toBe(false);
+    expect(answersBoxWords({ ...one, open: false, wordsUp: false }).words).toBe(false);
+    expect(answersBoxWords({ ...one, open: false, wordsUp: true, showing: true }).words).toBe(true);
+    // (The answer hidden again: judged, or reopened for a guesser not judged.)
+    expect(answersBoxWords({ ...one, open: false, wordsUp: false }).words).toBe(false);
+    expect(answersBoxWords({ ...one, open: true, wordsUp: false }).words).toBe(false);
+    // (Two windows: always.)
+    for (const wordsUp of [undefined, false, true])
+      for (const open of [true, false]) expect(answersBoxWords({ dual: true, open, showing: false, wordsUp }).words).toBe(true);
+    expect(answersBoxWords({ dual: true, open: false, showing: false, hideUntilShown: true }).words).toBe(true);
+    // (Left out: today's rule. A tile, a pop-up, the tiebreaker: once answers close. The Final: never in one window.)
+    expect(answersBoxWords({ ...one, open: true }).words).toBe(false);
+    expect(answersBoxWords({ ...one, open: false }).words).toBe(true);
+    expect(answersBoxWords({ ...one, open: false, showing: true }).words).toBe(true);
+    expect(answersBoxWords({ ...one, open: false, hideUntilShown: true }).words).toBe(false);
+    expect(answersBoxWords({ ...one, open: false, showing: true, hideUntilShown: true }).words).toBe(false);
+    // The heading: nothing while open; locked once closed, showing or not; never with neverLocks.
+    expect(answersBoxWords({ ...one, open: true }).locked).toBe('');
+    expect(answersBoxWords({ ...one, open: false, showing: true }).locked).toBe(' · locked (the answer is showing)');
+    expect(answersBoxWords({ ...one, open: false }).locked).toBe(' · locked (the answer was on screen)');
+    expect(answersBoxWords({ dual: true, open: false, showing: true }).locked).toBe(' · locked (the answer is showing)');
+    for (const showing of [true, false])
+      for (const dual of [true, false]) expect(answersBoxWords({ dual, open: false, showing, neverLocks: true, wordsUp: showing }).locked).toBe('');
   });
 
   it('C: ✍ answers still coming in at the reveal; at Done, the ones not judged (names and counts, never the words)', () => {
