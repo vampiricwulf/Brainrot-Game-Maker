@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addTalk,
+  buttonDice,
   clearOffset,
   copyActions,
   copyDealPart,
@@ -21,10 +22,12 @@ import {
   newShowTarget,
   pasteFor,
   retargetShow,
+  setButtonDice,
   showTarget,
   type ShowAction,
 } from './listedit';
 import { newBoardGameRound } from './boardgame';
+import { newDice } from './tools';
 import { CARD_NAME_MAX, newImageEl, slideText, textSlide, type Action, type ItemDef, type SavedCard, type WheelSegment } from './model';
 
 describe('list editing', () => {
@@ -297,5 +300,27 @@ describe('💬 Talk buttons in lists', () => {
     expect(role.actions!.map((a) => a.id)).toEqual([t.id, 'n']);
     expect(firstTalk(role.actions)).toBe(t);
     expect(isTalk(t) && slideText(t.slide)).toBe('');
+  });
+});
+
+describe('a 🎲 Roll dice button’s box (MERGES-3-SPEC §L.4)', () => {
+  type Roll = Extract<Action, { do: 'dice' }>;
+  it('links saved dice by their name trimmed, the first of two alike; an emptied box links none', () => {
+    const game = {
+      dice: [
+        { ...newDice(' Fate dice'), id: 'fate' },
+        { ...newDice('Fate dice'), id: 'twin' },
+        { ...newDice(''), id: 'blank' },
+      ],
+    };
+    const a: Roll = { id: 'b', do: 'dice', dice: 'd20' };
+    setButtonDice(game, a, '  FATE DICE ');
+    expect(a).toEqual({ id: 'b', do: 'dice', dice: ' Fate dice', diceId: 'fate' });
+    expect(buttonDice(game, a)).toBe(game.dice[0]);
+    for (const text of ['', '  ']) {
+      setButtonDice(game, a, text);
+      expect(a).toEqual({ id: 'b', do: 'dice', dice: text });
+      expect(buttonDice(game, a)).toBeUndefined();
+    }
   });
 });

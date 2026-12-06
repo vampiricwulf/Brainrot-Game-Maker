@@ -86,6 +86,11 @@ describe('a 🎲 Roll dice button (MERGES-3-SPEC §L)', () => {
     expect(describeAction(ctx.game, roll)).toBe('Roll Chaos dice');
     expect(runAction(ctx, roll)).toBe('Roll Chaos dice');
     expect(rolled(ctx)).toBe('fate');
+    // (Other dice given the name it had: its own still, by id.)
+    ctx.game.dice.push({ ...fate, id: 'other' });
+    ctx.live.overlay = null;
+    expect(runAction(ctx, roll)).toBe('Roll Chaos dice');
+    expect(rolled(ctx)).toBe('fate');
   });
 
   it('deleted dice say so, in play and to the checklist; nothing rolls', () => {
