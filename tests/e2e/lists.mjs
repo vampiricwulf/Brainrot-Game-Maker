@@ -726,11 +726,11 @@ try {
   await use.getByRole('button', { name: '📋 Paste 2 buttons' }).click();
   const leftOut = toastsIn(page, { hasText: 'can’t work here' });
   await leftOut.waitFor({ timeout: 5000 });
+  const leftWords = (await leftOut.innerText()).trim();
+  const pasted = await heads();
   assert(
-    (await heads()).length === had + 1 &&
-      (await heads()).at(-1) === '↔ Move ±N spaces' &&
-      (await leftOut.innerText()).trim() === '1 of them can’t work here, so it was left out',
-    `a space's Move and Send to pasted on a token's Spend: the Move only, and a note (${(await heads()).join()} / ${await leftOut.innerText()})`,
+    pasted.length === had + 1 && pasted.at(-1) === '↔ Move ±N spaces' && leftWords === '1 of them can’t work here, so it was left out',
+    `a space's Move and Send to pasted on a token's Spend: the Move only, and a note (${pasted.join()} / ${leftWords})`,
   );
   await use.locator('.act .del').last().click();
   await use.getByRole('button', { name: '＋ Add button' }).click();
