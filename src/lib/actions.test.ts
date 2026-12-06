@@ -7,6 +7,7 @@ import {
   outcomeActions,
   outcomeButtons,
   outcomeCards,
+  panelWords,
   runAction,
   screenTargetWords,
   scoreEffect,
@@ -967,6 +968,19 @@ describe('a 🚪 Go to a screen in one window’s words (MERGES-3-SPEC §D.4)', 
     expect([stepText(step, false), stepText(step, true)]).toEqual(['Go to Cave (party)', 'Go to ? (not visited) (party)']);
     // Now they've stood there: named.
     expect(runAction({ ...ctx, hide: true }, go)).toBe('Go to Cave');
+  });
+
+  it('a slice’s, a die face’s or a kept row’s: its label, its toast and its step in one window’s words (panelWords)', () => {
+    const { game, session, go } = rpg();
+    goToRound(session, game, 0);
+    expect([panelWords(game, session, go, true), panelWords(game, session, go, false)]).toEqual(['Go to ? (not visited)', 'Go to Cave']);
+    const w: OutcomeWhere = { game, session, live: newLive(), selected: [], chosen: [], teams: false, dual: false, at: 'tool' };
+    expect(runOutcome(w, go, 'Chance → Home')).toBe('Chance → Home: Go to ? (not visited)');
+    const step = session.actionLog!.at(-1)!;
+    expect([stepText(step, false), stepText(step, true)]).toEqual(['Chance → Home: Go to Cave (party)', 'Chance → Home: Go to ? (not visited) (party)']);
+    // With an audience window, the name (and by now the party has stood there, so one window names it too).
+    expect(runOutcome({ ...w, dual: true }, go, 'Chance → Home')).toBe('Chance → Home: Go to Cave');
+    expect(panelWords(game, session, go, true)).toBe('Go to Cave');
   });
 });
 
