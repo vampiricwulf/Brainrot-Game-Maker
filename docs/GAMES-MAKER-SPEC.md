@@ -938,6 +938,10 @@ RPG toolset: avatars, tokens and stats, shops, actions, wheels and the host-conf
   diagonal corners have their own toggles. Shift-clicking an edge sets a warp to any screen (pick it on any map).
 - **Doorway links** are drawn as arrows. Links to other maps end in a labeled stub; clicking the stub jumps to that
   map.
+- **A screen's ways out:** a screen with any way to another screen has a 🚪 badge on its thumbnail, and its settings
+  list them under Doorways, one line per object with the screens it leads to: a Doorway's ways through, and a lever's
+  or a character's 🚪 Go to a screen button too (a Doorway with two ways is one line; one with none says "nowhere").
+  Warps badge it as well (`waysOut` in `worldedit.ts`).
 - Map settings: grid size, audience visibility, "show exits", style, transition, music, diagonals and wrapping.
 
 **Screen editor:** the existing `SlideEditor`, opened on the screen's slide, with these additions:

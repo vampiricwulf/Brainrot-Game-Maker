@@ -23,6 +23,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 ### Changed
 
 - A 🚪 Doorway's Leads to and Arrive at are now a 🚪 Go to a screen entry in its Buttons list; old games are moved over as they open. A door can lead two places with two entries, and changing a doorway into another kind keeps the entry as a plain button. On a Doorway every Go to a screen button is a way through: it reads "Go through", asks when the door is locked, plays the door sound and is left out of ▶ Run all. This also applies to a Go to a screen button you had already added to a doorway. An object of another kind that still held an old Leads to gets a Go to a screen button for it. A game saved now and opened in an older version shows each door as "leads nowhere yet", with a plain Go to button under it.
+- The map editor's Doorways list and a screen's 🚪 badge count every way to another screen, a lever's or a character's button included.
 
 ### Fixed
 

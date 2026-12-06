@@ -136,6 +136,19 @@ export function refsText(r: ReturnType<typeof refsTo>): string {
 }
 
 /**
+ * A screen's ways out, for the map editor's 🚪 badge and Doorways list: each object on it (its main look) with the
+ * screens its 🚪 Go to a screen buttons lead to, in order: a Doorway's ways through, a lever's or a character's button
+ * (a question button's 🎁 too). A Doorway is listed once however many ways it has, and with none (leading nowhere yet).
+ */
+export function waysOut(screen: Screen): { el: SlideElement; to: ScreenRef[] }[] {
+  return screen.slide.elements.flatMap((el) => {
+    const list = el.role?.actions ?? [];
+    const to = doorWays([...list, ...list.flatMap((a) => (a.do === 'question' ? (a.onRight ?? []) : []))]).map((a) => a.to);
+    return to.length || el.role?.class === 'doorway' ? [{ el, to }] : [];
+  });
+}
+
+/**
  * Move a screen to another map of its world, to (col, row) or the first free cell (growing the map). What pointed at
  * it points at it there: the start of the rounds playing this world, ways out, doorways, and 'move' and 👁 Show / 🙈 Hide
  * buttons. Returns false when that cell is taken.

@@ -32,6 +32,7 @@
   import { type Dir8, type Screen, type ScreenRef, type ScreenVariant, type World, type WorldMap } from '../../lib/model';
   import { clone } from '../../lib/ops';
   import {
+    classLabel,
     DIR_ARROW,
     DIR_NAME,
     DIRS,
@@ -64,8 +65,8 @@
     refsTo,
     seamBlocked,
     toggleSeam,
+    waysOut,
   } from '../../lib/worldedit';
-  import { doorWays } from '../../lib/refs';
   import MediaPicker from '../slide/MediaPicker.svelte';
   import { isGameDrop, mediaDrop, wrongFile } from '../../lib/mediadrop';
   import ScreenEditor from './ScreenEditor.svelte';
@@ -1124,7 +1125,6 @@
 
   const blockedSide = (s: Screen, d: Dir8) => s.exits?.[d]?.kind === 'blocked';
   const warpSide = (s: Screen, d: Dir8) => s.exits?.[d]?.kind === 'warp';
-  const doorways = (s: Screen) => s.slide.elements.filter((e) => e.role?.class === 'doorway');
   const isStart = (s: Screen) => sameRef(start, { map: map.id, screen: s.id });
   const screenName = (ref?: { map: string; screen: string }) => {
     const m = world.maps.find((x) => x.id === ref?.map);
@@ -1384,7 +1384,10 @@
                           >{#if code}<span class="long">{'Screen '}</span>{code}{:else}{s.name}{/if}</span
                         >
                         {#if isStart(s)}<span class="start" title="The party starts here">🏁</span>{/if}
-                        {#if doorways(s).length || DIRS.some((d) => warpSide(s, d))}<span class="door" title="Has doorways or warps">🚪</span>{/if}
+                        {#if waysOut(s).length || DIRS.some((d) => warpSide(s, d))}<span
+                            class="door"
+                            title="Has ways out: doorways, Go to a screen buttons or warps">🚪</span
+                          >{/if}
                       </button>
                     {:else}
                       <button
@@ -1561,13 +1564,11 @@
                 </tbody>
               </table>
             {/if}
-            {#if doorways(sel).length}
+            {#if waysOut(sel).length}
               <h4>Doorways</h4>
-              <ul class="small">
-                {#each doorways(sel) as dw (dw.id)}<li
-                    >{dw.name || 'Doorway'} → {doorWays(dw.role?.actions)
-                      .map((a) => screenName(a.to))
-                      .join(', ') || 'nowhere'}</li
+              <ul class="small" data-doorways>
+                {#each waysOut(sel) as w (w.el.id)}<li
+                    >{w.el.name || classLabel(w.el.role?.class) || 'Object'} → {w.to.map((t) => screenName(t)).join(', ') || 'nowhere'}</li
                   >{/each}
               </ul>
             {/if}

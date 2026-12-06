@@ -18,6 +18,7 @@ import {
   refsText,
   refsTo,
   toggleSeam,
+  waysOut,
 } from './worldedit';
 
 /** A 3×2 overworld (A1 B1 C1 / A2 B2 —) plus a one-screen cave map. */
@@ -137,6 +138,43 @@ describe('world editor: between maps', () => {
     expect(sign.role.actions).toMatchObject([{ screen: there }, { screen: there }]);
     // A taken cell refuses.
     expect(moveToMap(game, world, named(over, 'A1'), over, cave, [0, 0])).toBe(false);
+  });
+
+  it('a screen’s ways out list a lever’s 🚪 Go to a screen, a doorway with two ways once, and a doorway with none', () => {
+    const { over, cave } = setup();
+    const [a1, b1, b2] = [named(over, 'A1'), named(over, 'B1'), named(over, 'B2')];
+    const mouth = named(cave, 'Mouth');
+    const to = (s: typeof a1, m: WorldMap = over) => ({ map: m.id, screen: s.id });
+    expect(waysOut(a1)).toEqual([]);
+    // A lever's button and no Doorway: still a way out.
+    const lever = newShapeEl('rect');
+    lever.role = {
+      class: 'interactable',
+      actions: [
+        { id: 'say', do: 'note', text: 'Click' },
+        { id: 'm', do: 'move', to: to(mouth, cave) },
+      ],
+    };
+    const sign = newShapeEl('rect');
+    sign.role = { class: 'interactable', actions: [{ id: 's', do: 'reveal', screen: to(b2) }] };
+    a1.slide.elements.push(lever, sign);
+    expect(waysOut(a1)).toEqual([{ el: lever, to: [to(mouth, cave)] }]);
+    // A doorway with two ways is one line with both; one with none is listed, leading nowhere yet.
+    const door = newShapeEl('rect');
+    door.role = {
+      class: 'doorway',
+      actions: [
+        { id: 'g', do: 'move', to: to(b1), who: 'party' },
+        { id: 'g2', do: 'move', to: to(b2), who: 'party' },
+      ],
+    };
+    const shut = newShapeEl('rect');
+    shut.role = { class: 'doorway', locked: true };
+    b2.slide.elements.push(door, shut);
+    expect(waysOut(b2)).toEqual([
+      { el: door, to: [to(b1), to(b2)] },
+      { el: shut, to: [] },
+    ]);
   });
 
   it('copies a screen with fresh ids and the grid’s ways out', () => {

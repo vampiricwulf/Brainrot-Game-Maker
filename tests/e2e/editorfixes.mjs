@@ -694,6 +694,50 @@ try {
   await until(async () => (await rowNames()) === '💬 Talk', 'Ctrl+Z took the class change and its 🛒 Open a shop back');
   assert((await page.getByLabel('Object class').inputValue()) === 'npc', 'one Ctrl+Z takes back the class change to 🛒 Shop with its button');
   await page.getByRole('button', { name: '◀ Back to the map' }).click();
+  // (MERGES-3-SPEC §D, D3) A screen's 🚪 badge and its Doorways list count every way to another screen. Start's doorway
+  // is its one line (its pile and character lead nowhere); B1 has none until a character's 🚪 Go to a screen gives it
+  // the badge and a line, and a doorway there with two ways is one more line, not two.
+  const doorBadge = (name) => page.getByRole('button', { name, exact: true }).locator('[title^="Has ways out"]');
+  const doorLines = () => page.locator('[data-doorways] li').allInnerTexts();
+  const startLines = await doorLines();
+  assert(
+    (await doorBadge('Screen Start').count()) === 1 &&
+      startLines.length === 1 &&
+      /→ .*B1$/.test(startLines[0]) &&
+      (await doorBadge('Screen Screen B1').count()) === 0,
+    `Start's doorway is its one Doorways line and badges it; B1 has no way out yet (${startLines.join(' | ')})`,
+  );
+  const addGoTo = async () => {
+    await buttonList.locator('[data-add-action]').click();
+    await page
+      .getByRole('menu')
+      .getByRole('menuitem', { name: /^🚪 Go to a screen/ })
+      .click();
+    await page.getByRole('menu').waitFor({ state: 'detached' });
+  };
+  await page.getByRole('button', { name: 'Screen Screen B1', exact: true }).click();
+  await page.getByRole('button', { name: '✎ Edit screen' }).click();
+  await page.getByRole('button', { name: '🧙 Character' }).click();
+  await addGoTo();
+  await buttonRows.last().getByLabel('Leads to: screen').selectOption({ label: 'Start' });
+  await page.getByRole('button', { name: '◀ Back to the map' }).click();
+  const leverLines = await doorLines();
+  assert(
+    (await doorBadge('Screen Screen B1').count()) === 1 && leverLines.length === 1 && /^Character → .*Start$/.test(leverLines[0]),
+    `a character's 🚪 Go to a screen, with no Doorway, badges its screen and is a Doorways line (${leverLines.join(' | ')})`,
+  );
+  await page.getByRole('button', { name: '✎ Edit screen' }).click();
+  await page.getByRole('button', { name: '🚪 Doorway' }).click();
+  await page.getByLabel('Leads to: screen').selectOption({ label: 'Start' });
+  await addGoTo();
+  await until(async () => (await buttonRows.count()) === 2, 'the doorway has two 🚪 Go to a screen buttons');
+  await buttonRows.last().getByLabel('Leads to: screen').selectOption({ label: 'Screen B1' });
+  await page.getByRole('button', { name: '◀ Back to the map' }).click();
+  const twoWays = await doorLines();
+  assert(
+    twoWays.length === 2 && twoWays[0] === leverLines[0] && /→ .*(Start, .*B1|B1, .*Start)$/.test(twoWays[1]),
+    `a doorway with two ways is one Doorways line naming both (${twoWays.join(' | ')})`,
+  );
   // A map renamed on its tab, then the round's name box clicked: the typing goes there, not to the tab.
   const mapTab = page.getByRole('tablist', { name: 'Maps' }).getByRole('tab');
   await mapTab.first().dblclick();
