@@ -2467,6 +2467,25 @@ try {
     () => page.getByLabel('Leads to: screen').evaluate((s) => s === document.activeElement),
     '＋ Add where it leads, pressed by keyboard, puts the focus on the screen list it opens',
   );
+  // Esc puts it away, nothing picked: the button is back, with the keys (and the door still selected).
+  await page.keyboard.press('Escape');
+  await until(
+    () => page.getByRole('button', { name: '＋ Add where it leads' }).evaluate((b) => b === document.activeElement),
+    'Esc on the screen list it opened brings ＋ Add where it leads back, focused',
+  );
+  assert(
+    (await page.getByLabel('Leads to: screen').count()) === 0 && (await page.getByPlaceholder('e.g. Old Man, Cave door').inputValue()) === 'Gate',
+    'Esc put the picker away, the door still selected',
+  );
+  // Left open, it's put away by selecting another object: back on the door, the button again.
+  await page.getByRole('button', { name: '＋ Add where it leads' }).click();
+  await page.locator('.layers .row', { hasText: 'Potion' }).locator('.txt').click();
+  await page.locator('.layers .row', { hasText: 'Gate' }).locator('.txt').click();
+  assert(
+    (await page.getByRole('button', { name: '＋ Add where it leads' }).count()) === 1 && (await page.getByLabel('Leads to: screen').count()) === 0,
+    'selecting another object and the door again shows ＋ Add where it leads, not the picker left open',
+  );
+  await page.getByRole('button', { name: '＋ Add where it leads' }).click();
   await page.getByLabel('Leads to: screen').selectOption({ label: 'Screen B1' });
   await page.getByText('Locked (you can still open it in play)').click();
   await page.locator('[data-hidden-in-play]').selectOption('gone');

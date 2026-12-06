@@ -100,6 +100,22 @@
     await tick();
     leadsBox?.querySelector<HTMLSelectElement>('select[aria-label="Leads to: screen"]')?.focus();
   }
+  /** Esc puts the picker away, nothing picked: the button is back, with the keys. */
+  async function leadsKey(e: KeyboardEvent): Promise<void> {
+    if (e.key !== 'Escape') return;
+    // (Taken here: the slide editor leaves a field on Esc unless it's prevented, and nothing further up gets it.)
+    e.preventDefault();
+    e.stopPropagation();
+    leadsFor = null;
+    await tick();
+    document.querySelector<HTMLButtonElement>('button[data-add-leads]')?.focus();
+  }
+  // Another object selected (the panel stays, with a new el) puts the picker away: back on this door, the button again.
+  const elId = $derived(el.id);
+  $effect.pre(() => {
+    void elId;
+    leadsFor = null;
+  });
   /** What a new shop made for it is called after (“Old Man’s shop”). */
   const owner = $derived(el.name?.trim() || undefined);
 
@@ -166,8 +182,9 @@
            yet, this makes the first. -->
       {#if noWay}
         {#if leadsFor === el.id}
-          <!-- (Scoped by its box: a Buttons row's screen list has the same label.) -->
-          <div bind:this={leadsBox}><ScreenPicker {world} value={undefined} onchange={(ref) => ref && addWay(ref)} /></div>
+          <!-- (Scoped by its box: a Buttons row's screen list has the same label. Its Esc comes up from the list.) -->
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <div bind:this={leadsBox} onkeydown={leadsKey}><ScreenPicker {world} value={undefined} onchange={(ref) => ref && addWay(ref)} /></div>
         {:else}
           <div class="row">
             <button class="small" onclick={openLeads} data-add-leads title="Where it leads: a 🚪 Go to a screen in its buttons">＋ Add where it leads</button>
