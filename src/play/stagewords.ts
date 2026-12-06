@@ -1,11 +1,11 @@
 // What a screen reader hears of the stage: the words of a clue's question as it shows, and of its answer once it's
-// revealed (the Final's and the tiebreaker's too). Only what's on stream, as it's on stream: never a slide still behind
-// a Daily Double's splash, PARTNER UP!, a wheel, dice, the scores or a pop-up over the stage (a tile's own too), the
-// cover or a title card, nor the host's secret
+// revealed (the Final's, the tiebreaker's and a question pop-up's too: the top layer's, onair.ts). Only what's on stream,
+// as it's on stream: never a slide still behind a Daily Double's splash, PARTNER UP!, a wheel, dice, the scores or a 🪧
+// slide pop-up over the stage (a tile's own too), the cover or a title card, nor the host's secret
 // text boxes, so it holds in one window too (viewers see the panel there). Pure: stagewords.test.ts.
 import type { Game, Reveals, Session, Slide, TextEl } from '../lib/model';
 import { itemHidden } from '../lib/hidden';
-import { clueSlideIndex, currentClueInfo, currentFinal, shownQuestionSlide } from '../lib/session';
+import { questionsOnAir } from '../lib/onair';
 import type { Live } from '../lib/live';
 
 /** Text boxes viewers can read (not a secret or see-through one), top to bottom, left to right, each a sentence. */
@@ -42,28 +42,16 @@ export function laterWords(slide: Slide, reveals?: Reveals): { after: number; wo
  * comes in later (an entrance delay) isn't in `words`: it's in `later`, to be said when viewers see it.
  */
 export function stageWords(session: Session, game: Game, live: Live): { key: string; words: string; later?: { after: number; words: string }[] } | null {
-  // (Anything over the stage hides its slide: a wheel, dice, a roll-off, the scores, a sheet, a shop, a pop-up.)
+  // (Anything over the stage hides its slide: a wheel, dice, a roll-off, the scores, a sheet, a shop, a 🪧 slide pop-up.)
   if (live.pregame || live.cover || live.overlay) return null;
-  // (A round's title card, over everything but a board's.)
-  if (session.intro?.stage === 'title' && session.phase !== 'board') return null;
-  let key: string;
-  let slide: Slide;
-  if (session.phase === 'clue') {
-    const clue = currentClueInfo(session, game)?.clue;
-    if (!clue || session.dd?.stage === 'splash' || session.partner?.stage === 'pick') return null;
-    key = `clue ${clue.id} ${session.revealed ? 'answer' : clueSlideIndex(session, clue)}`;
-    slide = session.revealed ? clue.answerSlide : shownQuestionSlide(session, clue);
-  } else if (session.phase === 'final' && (session.finalStep === 'question' || session.finalStep === 'answer')) {
-    const f = currentFinal(session, game);
-    if (!f) return null;
-    const answer = session.finalStep === 'answer';
-    key = `final ${f.id} ${answer ? 'answer' : clueSlideIndex(session, f)}`;
-    slide = answer ? f.answerSlide : shownQuestionSlide(session, f);
-  } else if (session.phase === 'tiebreaker' && game.tiebreaker) {
-    const t = game.tiebreaker;
-    key = `tiebreaker ${session.tiebreakerRevealed ? 'answer' : clueSlideIndex(session, t)}`;
-    slide = session.tiebreakerRevealed ? t.answerSlide : shownQuestionSlide(session, t);
-  } else return null;
+  // The top layer's Question (onair.ts): a question pop-up's own words when one is up, not the clue under it. (None
+  // behind a Daily Double's splash, PARTNER UP! or a round's title card.)
+  const q = questionsOnAir(game, session, null).top;
+  if (!q) return null;
+  const name =
+    q.home === 'clue' || q.home === 'final' ? `${q.home} ${q.tag.replace(/^final:/, '')}` : q.home === 'asked' ? `ask ${q.tag.slice(4)}` : 'tiebreaker';
+  let key = `${name} ${q.answerUp ? 'answer' : q.at}`;
+  const slide: Slide = q.slide;
   const words = slideWords(slide, session.reveals);
   const later = laterWords(slide, session.reveals);
   // (A covered text box uncovered is new words: the key changes, so they're said.)

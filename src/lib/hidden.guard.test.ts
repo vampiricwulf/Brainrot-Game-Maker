@@ -25,6 +25,7 @@ const FILES = [
   'src/play/AudienceView.svelte',
   'src/lib/buzz.ts',
   'src/play/stagewords.ts',
+  'src/lib/onair.ts',
   'src/lib/joinspot.ts',
   'src/lib/rpg.ts',
   'src/lib/boardgame.ts',

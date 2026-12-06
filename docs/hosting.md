@@ -816,7 +816,7 @@ Ctrl+Z never touches it). A score for several players opens with **▸ 3 players
 - **On stream options:** the pre-game screen's **📺 On stream** fold edits the "Starting soon" and cover cards (with a
   countdown: at 0 the card says "Starting now!" for about 30 seconds, then it has its own words again) and has **Reduce
   motion on stream**. **Show the question above the answer** puts the question's words in a band across the top of each
-  clue's and Final's answer, the answer slide drawn a little smaller under it, so viewers who missed it know what was
+  clue's, Final's, tiebreaker's and question pop-up's answer, the answer slide drawn a little smaller under it, so viewers who missed it know what was
   asked. It's on in a new game; a game made before it has it off until you tick it.
   During the game they're at the foot of **⚖ Rules**, under **📺 On stream** (all but the "Starting soon" card, a
   pre-game screen): a change counts at once (the cover's words change on stream while it's up) and is kept with the game,

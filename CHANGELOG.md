@@ -16,10 +16,13 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Changed
 
+- 📺 On stream's "Show the question above the answer" also works on the tiebreaker and on question pop-ups: their answer shows the question's words in a band across its top, as a clue's does.
+
 - A partner clue's typed guesses show in the same ✍ answers box as every other typed answer, so the host sees who is still typing and who has no phone (they answer out loud, and the count says so). The guessers are listed in their side's order (and the count names those answering out loud in that order too), and played each for themselves, a racer judged before sending reads as no answer. In one window viewers see that too; a guess's words still wait for the answer, show whole once it's up, and go again if you hide it (55037f69, 349142c2, ed99f612, 99b8a357, 5c34d686).
 
 ### Fixed
 
+- With a question pop-up over an open clue, screen readers hear the pop-up's question, not the clue under it (and a pop-up on a board, an RPG screen or a board game is read out too).
 - In a seat-order round, or when taking turns after a miss, the pick now passes to the seat after the player the host named on a Daily Double ("Who picked it?") or a partner clue ("Ann picked it · Change"), also when nobody was picking before. Before, it counted from whoever was picking as the tile opened, or went to the first seat. The ★ still doesn't move when you name someone there (b9f6b6d5).
 
 ## 2026-12-05

@@ -185,6 +185,7 @@
     type TimerState,
   } from '../lib/live';
   import { answerWall, fitWall } from '../lib/answerwall';
+  import { questionsOnAir, type Typing } from '../lib/onair';
   import { WALL_MOST } from './stagefit';
   import {
     answerRoundId,
@@ -2142,6 +2143,30 @@
       session.intro?.stage !== 'title' &&
       ((!!remote.code && roomHasAnswers()) || !!session.final?.answers),
   );
+  /**
+   * The phone answer round on now (onair.ts' Typing), from the four tests above in phoneAnswerAsk's order (a tile, a
+   * pop-up, the tiebreaker, the Final): its Question's tag, who is asked (the ask builders' seats; left out: everyone)
+   * and whether phones can still send. Never a 🤝 partner clue's guess: it is Area G's box, and nothing on the stage.
+   */
+  const typing = $derived.by((): Typing | null => {
+    const ans = session.remote?.answers;
+    const locked = (tag: string) => ans?.id === answerRoundId(session, tag) && !!ans.locked;
+    if (everyone && info) return { tag: info.clue.id, open: !session.revealed && !locked(info.clue.id) };
+    if (askTyped) {
+      const tag = askTag(askTyped);
+      return { tag, ...(askTyped.who?.length ? { asked: [...askTyped.who] } : {}), open: !askTyped.revealed && !locked(tag) };
+    }
+    if (tbTyped) {
+      const tag = tbTag(session);
+      return { tag, asked: tiedForFirst(session).map((p) => p.id), open: !session.tiebreakerRevealed && !locked(tag) };
+    }
+    const f = session.final;
+    if (finalTyped && finalRound && f)
+      return { tag: finalTag(finalRound.id), asked: [...f.players], open: session.finalStep === 'question' && !f.answersLocked };
+    return null;
+  });
+  /** The Questions on air (onair.ts): a pop-up on top, the one beneath it; the host's own read, with `typing`. */
+  const onAir = $derived(questionsOnAir(game, session, typing));
   /**
    * Buzzer mode, while a clue is open (a Daily Double has its one player, a partner clue its two; a ✍ clue has everyone
    * answer): players buzz in. On the tiebreaker too: the tied players only (the others locked out, tiebreakOut).

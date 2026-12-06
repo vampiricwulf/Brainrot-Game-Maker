@@ -831,8 +831,8 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    right-click or Shift+F10 on it or on the player's 📱 row: 🎨 Color… · 🖼 Picture… · ± Start score… · ✎ Rename F2 ·
    ▲ Move up · ▼ Move down · 🗑 Delete player), ⚖ Rules, 📱 Phone
    buzzers (with Teams) and On stream options (folded: "📺 On stream · “Starting soon” card · Be right back card · captions on ·
-   question over answers"; **Show the question above the answer**, decision 21: a clue's and the Final's answer slide
-   gets the question's words, as the phones get them, in a band across its top (QUESTION_BAND, under a badge's band when
+   question over answers"; **Show the question above the answer**, decision 21: a clue's, the Final's, the tiebreaker's
+   and a question pop-up's answer slide (the pop-up's inside its own layer: §7, the Question on air) gets the question's words, as the phones get them, in a band across its top (QUESTION_BAND, under a badge's band when
    one is up, clear of the countdown's corner), the slide drawn smaller under it; none for a question with no words; on
    in a new game, off in one saved before it (`stream.questionOnAnswer`); the clue editor's and the Final's answer tab say so under
    the slide ("📺 The question shows above this answer on stream … Turn off", one editor step) and its ▶ Preview
@@ -2416,6 +2416,15 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   Its heading, on the badge, the cover card and the Starting soon card alike, is "📱 Join on your phone" while new
   players can join, "📱 Players’ buzzers" once they can't (seats locked, or every seat has its phone and phones can't add
   players: phonewords.ts roomClosed); "📱 New buzzer code" stays for a room made again.
+- **The Question on air** (`lib/onair.ts`, `questionsOnAir(game, session, typing)`; round 3 merges, Area Q): one read,
+  for the stage and the host, of the Question up (a tile's, the Final's, the tiebreaker's or a question pop-up's), its
+  slide now, whether its answer is up, whether its answers are typed (`typed`: by its own ✍ tick, phones or not; a pop-up
+  only where askedTyped says, never over a clue, the Final or the tiebreaker; never a 🤝 partner clue), its usable choices,
+  and the phone answer round on now (`round`, only on the Question whose tag the caller's `typing` names: the host builds
+  it from its four typed tests, the stage from Live.answers). A pop-up is a layer over whatever is on air, so the read
+  gives the top Question and the one beneath. Screen readers hear the top layer's words (`stagewords.ts`): a pop-up's own
+  question over an open clue, never the clue under it. The pop-up's layer has its own top band, foot and slide fit
+  (the question above its answer sits inside it).
 - The Final's reveal card keeps one width for the whole Final (its longest player name's, within the stage), so its
   frame stays put from one player to the next.
 - Can be opened, closed, and reopened without losing sync. On reopen, the full state is resent.

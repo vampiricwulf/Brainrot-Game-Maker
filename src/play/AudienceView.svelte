@@ -80,6 +80,7 @@
   import { cueRow, ownFile, soundUrl } from './cues';
   import { choiceStrip, JOIN_ROOM, PILL_BAND, QUESTION_BAND, slideFit, TIMER_BAND, TIMER_CORNER, TIMER_ROOM, wallStrip } from './stagefit';
   import { questionText } from '../lib/buzz';
+  import { questionsOnAir } from '../lib/onair';
   import { letter, pickOf, rightChoice, usableChoices, type UsableChoice } from '../lib/choices';
   import { foldLines } from '../lib/buzzproto';
   import { itemsOnStage, placedPicture, stageMoment } from '../lib/stageitems';
@@ -531,23 +532,41 @@
   /** What's along the foot of a slide: the strip of choices, or the answers wall (0: nothing). */
   const bottom = $derived(strip?.h ?? wallBox?.h ?? 0);
   /**
-   * 📺 On stream › Show the question above the answer (decision 21): a clue's or the Final's answer slide has the
-   * question's words (as the phones get them: none hidden from viewers, nor still covered) in a band across its top, under
-   * a badge's band when one is up; none with no words (a picture question). The slide shrinks under it.
+   * The Questions on air (onair.ts): a question pop-up on top, the one beneath it (the tile, the Final or the tiebreaker
+   * the round has up, or none); without a pop-up, the round's alone.
    */
-  const recap = $derived.by(() => {
-    if (!stream?.questionOnAnswer || introName) return '';
-    if (session.phase === 'clue' && info && session.revealed && !own?.setup) return questionText(shownQuestionSlide(session, info.clue), session.reveals);
-    if (session.phase === 'final' && finalRound && session.finalStep === 'answer')
-      return questionText(shownQuestionSlide(session, finalRound), session.reveals);
-    return '';
-  });
+  const onAir = $derived(questionsOnAir(game, session, null));
+  /** The round's own Question (under a pop-up, the one beneath it). */
+  const baseQ = $derived(asked ? onAir.beneath : onAir.top);
+  /** A question pop-up's Question, drawn in its own layer. */
+  const askQ = $derived(asked ? onAir.top : null);
+  /** The pop-up's layer is what's on stream (no tool over it). */
+  const askUp = $derived(!!asked && !live.overlay);
+  /**
+   * 📺 On stream › Show the question above the answer (decision 21): a Question's answer slide (a clue's, the Final's, the
+   * tiebreaker's, a pop-up's in its own layer) has the question's words (as the phones get them: none hidden from
+   * viewers, nor still covered) in a band across its top, under a badge's band when one is up; none with no words (a
+   * picture question). The slide shrinks under it.
+   */
+  const recapOf = (q: typeof baseQ): string => (stream?.questionOnAnswer && q?.answerUp ? questionText(q.question, session.reveals) : '');
+  const recap = $derived(introName ? '' : recapOf(baseQ));
+  const askRecap = $derived(recapOf(askQ));
   /** What's along the top of a slide: a badge's or the countdown's band, and the question above the answer. */
   const top = $derived(band + (recap ? QUESTION_BAND : 0));
   /** The slide drawn smaller between the top band and the strip of choices or the wall (both, either or neither). */
   const fit = $derived(slideFit(top, bottom));
   /** What's along the foot (the caption, the slide dots, score pops) sits this far up: above the strip, if it's there. */
   const foot = $derived(bottom ? bottom + 8 : 0);
+  /** A question pop-up's layer has its own: its top, its foot, its slide's fit. */
+  const askTop = $derived(band + (askRecap ? QUESTION_BAND : 0));
+  const askBottom = 0;
+  const askFit = $derived(slideFit(askTop, askBottom));
+  const askFoot = $derived(askBottom ? askBottom + 8 : 0);
+  /** The layer on stream's (a pop-up's, when it's up): for what sits over it (the countdown's corner, the join code, pops). */
+  const shownTop = $derived(askUp ? askTop : top);
+  const shownBottom = $derived(askUp ? askBottom : bottom);
+  const shownFit = $derived(askUp ? askFit : fit);
+  const shownFoot = $derived(askUp ? askFoot : foot);
   const coverText = $derived(stream?.coverText?.trim() || 'Be right back');
   const keyColor = $derived(game.theme?.stageBg ? STAGE_KEYS[game.theme.stageBg] : undefined);
   /** The Daily Double and PARTNER UP! splashes' colors, clear of that key. */
@@ -684,7 +703,7 @@
    */
   const timerClear = $derived.by(() => {
     if (!shownSlide) return false;
-    const f = slideFit(0, bottom);
+    const f = slideFit(0, shownBottom);
     return clearOf(shownSlide, TIMER_CORNER, ink, f?.scale ?? 1, f?.originY ?? 1080, session.reveals);
   });
   /**
@@ -698,17 +717,17 @@
     const slide = shownSlide;
     if (!slide) return { corner: 'br' as const, small: false };
     const taken: Rect[] = [];
-    if (top) taken.push({ x: 0, y: 0, w: 1920, h: top });
+    if (shownTop) taken.push({ x: 0, y: 0, w: 1920, h: shownTop });
     else if (live.timer) taken.push(TIMER_CORNER);
     if (tb) taken.push({ x: 0, y: 24, w: 1920, h: 70 });
-    if (bottom) taken.push({ x: 0, y: 1080 - bottom, w: 1920, h: bottom });
+    if (shownBottom) taken.push({ x: 0, y: 1080 - shownBottom, w: 1920, h: shownBottom });
     if (session.phase === 'clue' && info && stream?.clueCaption) {
       const text = captionText;
-      taken.push({ x: 24, y: 1080 - (foot || 24) - 72, w: Math.min(1500, 44 + text.length * 26), h: 72 });
+      taken.push({ x: 24, y: 1080 - (shownFoot || 24) - 72, w: Math.min(1500, 44 + text.length * 26), h: 72 });
     }
     const of = session.phase === 'clue' && info ? questionSlides(info.clue).length : tb ? questionSlides(tb).length : sr ? questionSlides(sr).length : 1;
-    if (of > 1) taken.push({ x: 960 - pipsW(of) / 2, y: 1080 - (foot || 31) - 40, w: pipsW(of), h: 40 });
-    return joinSpot(slide, taken, fit?.scale ?? 1, ink, fit?.originY, { w: keptW, h: BADGE_FULL.h }, session.reveals);
+    if (of > 1) taken.push({ x: 960 - pipsW(of) / 2, y: 1080 - (shownFoot || 31) - 40, w: pipsW(of), h: 40 });
+    return joinSpot(slide, taken, shownFit?.scale ?? 1, ink, shownFit?.originY, { w: keptW, h: BADGE_FULL.h }, session.reveals);
   });
   /** Under a wheel, dice or roll-off the code goes (its room on the score bar stays: the plates don't move). */
   const codeShown = $derived(!!codeSpot && !live.overlay && (codeSpot !== 'corner' || !!spot));
@@ -752,8 +771,8 @@
 </script>
 
 <!-- Several question slides: where it is (● ● ○), so viewers know there's more to come; a long deck, as "3 / 45". -->
-{#snippet slidePips(at: number, of: number)}
-  <div class="pips" role="img" aria-label="Slide {at + 1} of {of}" data-slide-pips style:bottom={foot ? `${foot}px` : undefined}>
+{#snippet slidePips(at: number, of: number, above: number = foot)}
+  <div class="pips" role="img" aria-label="Slide {at + 1} of {of}" data-slide-pips style:bottom={above ? `${above}px` : undefined}>
     {#if of > PIPS_MAX}<b>{at + 1} / {of}</b>{:else}{#each { length: of } as _, i (i)}<span class:on={i <= at}></span>{/each}{/if}
   </div>
 {/snippet}
@@ -1231,7 +1250,7 @@
         data-slide={session.tiebreakerRevealed ? 'answer' : tbAt + 1}
         in:fade|global={{ duration: 300 }}
       >
-        <div class="slide-area" style:scale={fit?.scale} use:inkOf
+        <div class="slide-area" style:scale={fit?.scale} style:transform-origin={fit && `50% ${fit.originY}px`} use:inkOf
           ><SlideView
             slide={session.tiebreakerRevealed ? tb.answerSlide : shownQuestionSlide(session, tb)}
             {role}
@@ -1389,12 +1408,16 @@
           data-slide={asked.revealed ? 'answer' : at + 1}
           in:fade|global={{ duration: 300 }}
         >
-          <div class="slide-area" style:scale={fit?.scale} use:inkOf
+          <div class="slide-area" style:scale={askFit?.scale} style:transform-origin={askFit && `50% ${askFit.originY}px`} use:inkOf
             ><SlideView slide={asked.revealed ? asked.q.answerSlide : askedSlide(asked)} {role} reveals={session.reveals} /></div
           >
         </div>
       {/key}
-      {#if of > 1 && !asked.revealed}{@render slidePips(at, of)}{/if}
+      {#if askRecap}
+        <!-- Its question above its answer (📺 On stream's tick), in its own layer. -->
+        <QuestionBand text={askRecap} top={band + 20} right={live.timer && !band ? TIMER_ROOM : 24} fit={live.timer ? '1' : '0'} />
+      {/if}
+      {#if of > 1 && !asked.revealed}{@render slidePips(at, of, askFoot)}{/if}
       <!-- (A board game: whose turn it is, in its band, over the board it covers.) -->
       {#if askedTurnPlayer}
         <div class="everyone" data-asked-turn in:fly={{ y: -60, duration: 250 }}>
@@ -1427,7 +1450,7 @@
   <div
     class="pops"
     style:top={popsOnBar ? `${popsOnBar.top + POP_BAR_INSET}px` : undefined}
-    style:bottom={popsOnBar ? undefined : `${(foot || 40) + (captionUp ? 90 : 0)}px`}
+    style:bottom={popsOnBar ? undefined : `${(shownFoot || 40) + (captionUp ? 90 : 0)}px`}
     class:on-bar={!!popsOnBar}
   >
     {#each stagePops as p (p.id)}
