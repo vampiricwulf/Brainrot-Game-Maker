@@ -16,7 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Changed
 
-- A partner clue's typed guesses show in the same ✍ answers box as every other typed answer, so the host sees who is still typing and who has no phone (they answer out loud, and the count says so). In one window viewers see that too; a guess's words still wait for the answer, and go again if you hide it (55037f69, 349142c2).
+- A partner clue's typed guesses show in the same ✍ answers box as every other typed answer, so the host sees who is still typing and who has no phone (they answer out loud, and the count says so). The guessers are listed in their side's order, and played each for themselves, a racer judged before sending reads as no answer. In one window viewers see that too; a guess's words still wait for the answer, show whole once it's up, and go again if you hide it (55037f69, 349142c2, ed99f612).
 
 ### Fixed
 
