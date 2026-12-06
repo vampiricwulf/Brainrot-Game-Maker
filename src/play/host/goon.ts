@@ -9,13 +9,25 @@
  * No blue button (null): a board with tiles left, an RPG round, ✎ Edit board, and the end screen (a tie is settled in its
  * box). A board game's turn is Next turn ▶, and one check walks it: the roll, the move, the landing.
  */
-import { describeAction as actionWords, scoreWords } from '../../lib/actions';
+import { describeAction as actionWords, onCard, scoreWords } from '../../lib/actions';
 import { currentPlayer, HOP_MS, spaceById, spaceShown, waysOn } from '../../lib/boardgame';
 import { spaceSeen } from '../../lib/hidden';
 import { buzzNeverOpened, type BuzzState } from '../../lib/buzz';
 import { leftText, overlayDoneAt, tileToolUp, toolOverlay, type Live, type Overlay } from '../../lib/live';
 import { pickOf, rightChoice, usableChoices } from '../../lib/choices';
-import { formatPoints, isBoard, isBoardGame, roundName, type Action, type AskedQuestion, type Game, type Id, type Player, type Session } from '../../lib/model';
+import {
+  formatPoints,
+  isBoard,
+  isBoardGame,
+  roundName,
+  type Action,
+  type AskedQuestion,
+  type Game,
+  type Id,
+  type Player,
+  type ScoreAction,
+  type Session,
+} from '../../lib/model';
 import { cardDone, draftDeltas, scoreCards, scoreCardsLeft, scoreDraft, wheelSpentUp, type ScoreCard } from '../../lib/overlay';
 import { partnerCandidates, partnerChoiceLabel, partnerPickStep, sidesOn } from '../../lib/partner';
 import {
@@ -325,6 +337,22 @@ export type PartnerNow = {
   rivalWon?: boolean;
 };
 
+/** A score card waiting under the landing box, as the check reads it (GoCtx.landScores). */
+export type LandScore = {
+  /** Its key in the offers (its card is `[data-score-card="wait-<key>"]`). */
+  key: number;
+  /** What ran it, as the panel says it (one window: a secret space not shown yet is “? (secret)”). */
+  from: string;
+  action: ScoreAction;
+  /** Who it's for now, and what Confirm would change (whether it can be given yet). */
+  targets: Id[];
+  deltas: Record<Id, number>;
+  ready: boolean;
+  /** Its card's Confirm and Skip. */
+  confirm: () => void;
+  skip: () => void;
+};
+
 /** What the check reads: Play's state and lib's, never a box's. */
 export type GoCtx = {
   session: Session;
@@ -369,6 +397,11 @@ export type GoCtx = {
   final: FinalNow;
   /** A board game's turn (null outside one). */
   board: BoardNow | null;
+  /**
+   * A board game's score cards waiting under the landing box (MERGES-3-SPEC §S.5): a landing's 💯 card button put them up
+   * (offered.svelte.ts, on the host's computer only), with their Confirm and Skip. Left out: none.
+   */
+  landScores?: LandScore[];
   /** 🏅 The ranked covers shown on stage with no placements given (rankops.ts unrankedCovers; left out: none). */
   unranked?: { id: Id; label: string }[];
   /**
@@ -1885,7 +1918,8 @@ const spaceSay = (c: GoCtx, t: Turn, id: Id) => spaceShown(t.round, spaceSeen(c.
 
 /** Actions that do their all at once, with nobody to choose: they run, and the turn goes on, in one click. */
 const INSTANT = new Set<Action['do']>(['score', 'stat', 'item', 'sound', 'note', 'reveal', 'hide', 'skip', 'again']);
-const instant = (a: Action): boolean => INSTANT.has(a.do) && !('who' in a && a.who === 'selected');
+// (A Score that's a card waits for the host to confirm it: never "run and go on in one click", MERGES-3-SPEC §S.5.)
+const instant = (a: Action): boolean => INSTANT.has(a.do) && !onCard(a) && !('who' in a && a.who === 'selected');
 
 /** What a landing action gives, for its line: “+$100 to Ann”. (Never a 📝 note: host notes stay off the check.) */
 function actSay(c: GoCtx, t: Turn, a: Action, who: string): string {
@@ -2077,6 +2111,37 @@ function landingItems(c: GoCtx, t: Turn): LeftItem[] {
     : `${who} landed on ${shown}: its actions haven’t run${gives.length ? ` (${gives.join(', ')})` : ''}.`;
   return [{ ...base, text, quick: [quick()] }];
 }
+/**
+ * A landing's score card waiting under the landing box (MERGES-3-SPEC §S.5, the owner's answer (c)): Next turn ▶ asks
+ * about it, with its Confirm (once who it's for, and from whom, are chosen) and its Skip; skipped, it's dealt with. Going
+ * on anyway, it goes (a landing's card is that turn's). In one window it's said in its quiet words.
+ */
+function landScoreItems(c: GoCtx): LeftItem[] {
+  return (c.landScores ?? []).map((w): LeftItem => {
+    const sel = `.play .panel [data-score-card="wait-${w.key}"] button:not(:disabled)`;
+    const what = `“${w.from}”${w.targets.length ? ` for ${named(c, w.targets)}` : ''}`;
+    const base = { id: `wait:${w.key}`, kind: 'loss' as const, hold: true, focus: sel, lost: 'its card', anyway: `${FLOW.nextTurn.anyway}: its card goes` };
+    const skip: Quick = { label: 'Skip it ▶ next turn', then: 'go', run: w.skip, aria: 'Skip the card, then the next turn' };
+    if (!w.ready)
+      return {
+        ...base,
+        text: `${what} isn’t confirmed yet: choose who on its card.`,
+        quick: [
+          { label: 'Choose on the card', enter: true, then: 'close', run: () => c.act.focusOn(sel), aria: 'Choose who on the card: the keys go to it' },
+          skip,
+        ],
+      };
+    const gives = Object.entries(w.deltas)
+      .map(([id, v]) => `${name(c, id)} ${v > 0 ? '+' : '−'}${formatPoints(Math.abs(v), sym(c))}`)
+      .join(' · ');
+    return {
+      ...base,
+      text: `${what} isn’t confirmed yet.`,
+      quick: [{ label: `✔ Give ${gives} ▶ next turn`, enter: true, then: 'go', tone: 'good', run: w.confirm, aria: `Give ${gives}, then the next turn` }, skip],
+    };
+  });
+}
+
 const decideWord = (a: Action) => (a.do === 'dice' ? 'roll' : a.do === 'wheel' ? 'spin' : 'question');
 
 /** A question worth points that came up this turn and is put away, nobody given any since (as 3.4 A). */
@@ -2209,7 +2274,7 @@ export function leftNow(c: GoCtx, step: Step): LeftItem[] {
                     : step.id === 'results'
                       ? tieItems(c)
                       : step.id === 'turn'
-                        ? [...turnItems(c), ...rankItems(c)]
+                        ? [...turnItems(c), ...landScoreItems(c), ...rankItems(c)]
                         : [];
   return all.filter((i) => !quieted(c, i));
 }

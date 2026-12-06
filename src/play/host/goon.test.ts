@@ -65,6 +65,7 @@ import {
   type Step,
 } from './goon';
 import { FLOW } from './verbs';
+import { confirmScore, pickScore, scoreNow, scoresAt, scoreWaits, skipScore } from './offered.svelte';
 
 const REF = { round: 0, cat: 0, row: 1 };
 
@@ -1935,6 +1936,53 @@ describe('a board game’s turn (3.4 L)', () => {
     expect(turn(at()).items.map((i) => i.id)).toEqual(['landing']);
     runSpace(g, s, live, sp, ['a']);
     expect(turn(at()).items).toEqual([]);
+  });
+
+  it('a landing’s 💯 score card: not one click; while it waits Next turn ▶ asks, with Confirm and Skip; skipped, none (MERGES-3-SPEC §S.5)', () => {
+    const { g, s, round, live, at } = playing();
+    const thief = Object.assign(round.spaces[2], { name: 'Thief' });
+    thief.onLand = [{ id: 'steal', do: 'score', amount: 0, card: true, effect: { kind: 'steal', amount: 200 } }];
+    scoreWaits.list = [];
+    moveNow(g, s, 2);
+    // A Score with the tick or a kind waits for the host: run and left to play out, never run and go on in one click.
+    expect(lines(turn(at()).items)).toEqual([['first: Ann landed on Thief: its actions haven’t run.', '▶ Run Thief’s actions ⏎ · close']]);
+    thief.onLand = [{ id: 'plain', do: 'score', amount: 100, card: true }];
+    expect(turn(at()).items[0].quick[0].then).toBe('close');
+    thief.onLand = [{ id: 'steal', do: 'score', amount: 0, card: true, effect: { kind: 'steal', amount: 200 } }];
+    runSpace(g, s, live, thief, ['a'], 'onLand', true);
+    /** What Play passes (Play.svelte landScores): the cards waiting under the landing box. */
+    const waits = (dual = false): GoCtx['landScores'] =>
+      scoresAt(s, 'land').map((o) => ({
+        key: o.key,
+        from: !dual && o.quiet ? o.quiet : o.reason,
+        action: o.action,
+        targets: o.targets,
+        ...scoreNow(s, o),
+        confirm: () => void confirmScore(g, s, o.key),
+        skip: () => skipScore(o.key),
+      }));
+    const [w] = scoreWaits.list;
+    // Nobody to steal from yet: choose on the card (the keys go to it), or skip it and go on.
+    let items = turn(at({ landScores: waits(true) })).items;
+    expect(lines(items)).toEqual([
+      ['loss: “Thief: Steal $200” for Ann isn’t confirmed yet: choose who on its card.', 'Choose on the card ⏎ · close', 'Skip it ▶ next turn · go'],
+    ]);
+    expect([items[0].focus, anywayLabel(open(turn(at()).st, items))]).toEqual([
+      `.play .panel [data-score-card="wait-${w.key}"] button:not(:disabled)`,
+      'Next turn anyway: its card goes',
+    ]);
+    pickScore(w.key, 'b', true);
+    items = turn(at({ landScores: waits(true) })).items;
+    expect(lines(items)[0].slice(0, 2)).toEqual(['loss: “Thief: Steal $200” for Ann isn’t confirmed yet.', '✔ Give Ann +$200 · Bob −$200 ▶ next turn ⏎ · go']);
+    // One window, a secret space not shown yet: its quiet name.
+    Object.assign(thief, { secret: true });
+    scoreWaits.list = [];
+    runSpace(g, s, live, thief, ['a'], 'onLand', true);
+    items = turn(at({ landScores: waits() })).items;
+    expect(items[0].text).toBe('“? (secret): Steal $200” for Ann isn’t confirmed yet: choose who on its card.');
+    // Skipped: dealt with, nothing asks.
+    items[0].quick[1].run();
+    expect(turn(at({ landScores: waits() })).items).toEqual([]);
   });
 
   it('a one-space board: its ways (the only one ⏎, ringed); at a fork the ways, no keys, and it holds with the controls hidden', () => {

@@ -131,7 +131,7 @@
   import { cardsOut, dropOverCards, finalRecipients, sendCard, sentToText, tileRecipients } from '../lib/sentcards';
   import { dropGonePhones } from '../lib/deals';
   import { closeCardWindow } from '../lib/cardwindow.svelte';
-  import { dropOffersBut, followKeptRow } from './host/offered.svelte';
+  import { confirmScore, dropOffersBut, followKeptRow, scoreNow, scoresAt, skipScore } from './host/offered.svelte';
   import { forgetRecipients, recipientsOf } from './host/tilecardpicks.svelte';
   import {
     anywayLabel,
@@ -3565,9 +3565,29 @@
       // (The controls hidden: a wager missing is said in a toast, naming whose, with no box under it.)
       controlsHidden: hideControls,
       unranked: unrankedCovers(game, session, slideNow, itemsNow),
+      landScores: session.phase === 'boardgame' ? landScores() : undefined,
       act: goActs,
     };
   });
+  /**
+   * A board game's score cards waiting under the landing box (MERGES-3-SPEC §S.5): Next turn ▶ asks about them, with
+   * their card's Confirm and Skip. One window: what ran them in its quiet words.
+   */
+  function landScores(): GoCtx['landScores'] {
+    return scoresAt(session, 'land').map((o) => {
+      const { deltas, ready } = scoreNow(session, o);
+      return {
+        key: o.key,
+        from: !dual && o.quiet ? o.quiet : o.reason,
+        action: o.action,
+        targets: o.targets,
+        deltas,
+        ready,
+        confirm: () => void confirmScore(game, session, o.key),
+        skip: () => skipScore(o.key),
+      };
+    });
+  }
   /**
    * Everyone passed (or missed) with the countdown up: nobody is playing the clue any more, so it stops (no "Time's up"
    * for nobody on stream). Its own step: Ctrl+Z puts it back with the time it had left. (Started again by hand meanwhile,
