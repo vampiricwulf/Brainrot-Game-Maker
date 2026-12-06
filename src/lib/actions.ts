@@ -110,8 +110,8 @@ export interface ScoreOffer {
   /** Who it starts with (whoever set it off): the host changes it on the card. */
   targets: string[];
   /**
-   * The step the press was part of (a ▶ Spend, a landing's ▶ Run all; a landing's button pressed alone: the move that
-   * landed, offersIn): the card shows only while that step is in the log (holdScores).
+   * The step the press was part of (a ▶ Spend, a landing's ▶ Run all): the card shows only while that step is in the
+   * log (holdScores). A landing's button pressed alone has none: its card is the move's that landed (offersIn).
    */
   step?: string;
 }

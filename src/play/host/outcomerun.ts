@@ -46,7 +46,7 @@ export function outcomeContext(w: OutcomeWhere, a: Action): RunContext {
     chosen,
     teams,
     hide: !dual,
-    ...offersIn(session, w.at),
+    ...offersIn(session, w.at, boardNow(game, session).bs),
   };
 }
 

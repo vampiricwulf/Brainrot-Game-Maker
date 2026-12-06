@@ -845,7 +845,8 @@ in one window as it does for a 🤫 offer (`:46`), and Confirm's score events an
   to that step**: it keeps the step's id and shows only while the step is in the log, so Undo of the Spend or the
   landing takes the card off with it (it can't be confirmed for a token that was given back) and Redo brings it
   back. Offers are outside the log, so the store checks this itself. A landing's card with no step of its own (its
-  button pressed alone, a ▶ Run all that did nothing else) belongs to the move that landed (build review), and the
+  button pressed alone, a ▶ Run all that did nothing else) belongs to the move that landed, not to whatever step is
+  newest when it's pressed (build review: the board's last move has an id of its own, and the card keeps it), and the
   button pressed on the landed space's own card puts it under the landing box, as ▶ Run all there does.
 - **Not included**: a card for "Everyone"; 🎁 reward lists (tokens only); a slice's Score and a question's Worth stay
   two things.

@@ -129,7 +129,7 @@
     hide: !dual,
     selected,
     teams: buzzerOn(game.settings) && teamsOn(game.settings),
-    ...offersIn(session, 'land'),
+    ...offersIn(session, 'land', bs),
   });
   const recent = $derived(lastAction(session, session.currentRound));
   /** How its spaces are seen now (what the host showed: Session.reveals, hidden.ts). */

@@ -262,22 +262,38 @@ describe('a 💯 score card waiting under what ran it (MERGES-3-SPEC §S.3, §S.
     expect(scoreWaits.list.map((o) => o.button)).toEqual(['x2', 'x3', 'x4', 'x5']);
   });
 
-  it('a landing’s card pressed alone belongs to the move that landed: its Undo takes it off, Redo brings it back', () => {
+  it('a landing’s card pressed alone belongs to the move that landed, not to a step between: its Undo takes it off, Redo brings it back', () => {
     const { session } = show();
-    logged(session, 'Ann moves 1', () => void (session.used.moved = true));
-    offersIn(session, 'land').offerScore(steal());
-    // (Another place, or the top of the panel, takes no step from the log.)
-    offersIn(session, 'space:s1').offerScore(steal());
+    session.boardgames = { r: { positions: {}, order: ['a'], turn: 0 } };
+    const bs = () => session.boardgames!.r;
+    logged(session, 'Ann moves 1', () => void (bs().last = { playerId: 'a', passed: [], landed: 's1', id: 'move1' }));
+    // Another button's step after the move, then the card pressed alone.
+    logged(session, 'Coins +1', () => void (session.used.coin = true));
+    offersIn(session, 'land', bs()).offerScore(steal());
+    // (Another place, or the top of the panel, isn't a landing's.)
+    offersIn(session, 'space:s1', bs()).offerScore(steal());
     offersIn(session).offerScore(steal('free'));
-    expect(scoreWaits.list.map((o) => !!o.step)).toEqual([true, false, false]);
+    expect(scoreWaits.list.map((o) => [o.step, o.land])).toEqual([
+      [undefined, 'move1'],
+      [undefined, undefined],
+      [undefined, undefined],
+    ]);
+    // Ctrl+Z of the step between: the move still stands, so the card waits.
+    undoAction(session);
     expect(scoresAt(session, 'land')).toHaveLength(1);
+    // Ctrl+Z of the move: it goes; Redo brings it back.
     undoAction(session);
     expect(scoresAt(session, 'land')).toEqual([]);
     redoAction(session);
     expect(scoresAt(session, 'land')).toHaveLength(1);
-    // A card with a step of its own (a ▶ Run all that did something) keeps it.
-    offersIn(session, 'land').offerScore(steal('run', { step: 'own' }));
-    expect(scoreWaits.list.at(-1)!.step).toBe('own');
+    // A card with a step of its own (a ▶ Run all that did something) keeps it, and no landing.
+    offersIn(session, 'land', bs()).offerScore(steal('run', { step: 'own' }));
+    expect([scoreWaits.list.at(-1)!.step, scoreWaits.list.at(-1)!.land]).toEqual(['own', undefined]);
+    // An older save's landing has no id: its card stays up, as it was.
+    bs().last = { playerId: 'a', passed: [], landed: 's1' };
+    offersIn(session, 'land', bs()).offerScore(steal('old'));
+    expect(scoreWaits.list.at(-1)!.land).toBeUndefined();
+    expect(scoresAt(session, 'land').map((o) => o.button)).toContain('old');
   });
 
   it('a player removed while it waits counts for nothing: not ready with nobody left, a steal’s share to the rest', () => {

@@ -89,7 +89,7 @@
           chosen: who,
           teams,
           ...offersIn(session, `space:${space.id}`),
-          offerScore: offersIn(session, spacePlace(bs, space)).offerScore,
+          offerScore: offersIn(session, spacePlace(bs, space), bs).offerScore,
         },
         a,
         ...spaceActText(game, seen, space, a, on, teams, session),

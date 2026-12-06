@@ -3,7 +3,7 @@
 // until the host presses 📤 Send on the offer. Kept here, on the host's computer only: never in the session or the live
 // state, which the audience and scores windows get.
 import type { CardOffer, ScoreOffer } from '../../lib/actions';
-import type { Action, Game, Id, Session } from '../../lib/model';
+import type { Action, BoardGameState, Game, Id, Session } from '../../lib/model';
 import { cardDeltas, pickedFor } from '../../lib/overlay';
 import { applyAction } from '../../lib/tools';
 
@@ -88,6 +88,11 @@ export interface WaitingScore extends ScoreOffer {
   source?: Id;
   /** Confirmed: the score step it made. An Undo of that step brings the card back, as a wheel's does. */
   done?: string;
+  /**
+   * A landing's card with no step of its own: the landing it belongs to (the board's `last.id`, offersIn). It's up only
+   * while that's still the board's last move: an Undo of the move takes it off, a Redo brings it back.
+   */
+  land?: string;
 }
 
 /** The score cards waiting (at most MAX_OFFERS: see offerScore). */
@@ -99,7 +104,11 @@ export const scoreWaits = $state<{ list: WaitingScore[] }>({ list: [] });
  * second Spend of the same token, by anyone, adds a card. At most MAX_OFFERS are kept: one that isn't up (confirmed, or
  * its step undone: kept for an Undo or a Redo) goes first, else the oldest.
  */
-export function offerScore(offer: ScoreOffer, session: Pick<Session, 'currentRound' | 'actionLog' | 'scoreLog'>, at?: string): void {
+export function offerScore(
+  offer: ScoreOffer & Pick<WaitingScore, 'land'>,
+  session: Pick<Session, 'currentRound' | 'actionLog' | 'scoreLog' | 'boardgames'>,
+  at?: string,
+): void {
   const round = session.currentRound;
   // (Who it's for starts as whoever set it off; a swap is with one of them.)
   const targets = offer.action.kind === 'swapScores' ? offer.targets.slice(0, 1) : [...offer.targets];
@@ -114,29 +123,34 @@ export function offerScore(offer: ScoreOffer, session: Pick<Session, 'currentRou
 
 /**
  * A run's 🤫 offers and score cards, under `at` in the round being played (RunContext.offerCard and offerScore). A
- * landing's card with no step of its own (a button pressed alone, a ▶ Run all that did nothing else) belongs to the
- * newest step, the move that landed: an Undo of it takes the card off, a Redo brings it back.
+ * landing's card with no step of its own (a button pressed alone, a ▶ Run all that did nothing else) belongs to the move
+ * that landed (`bs`'s last move, read when it's put up), whatever was pressed between: an Undo of the move takes the card
+ * off, a Redo brings it back (WaitingScore.land).
  */
 export const offersIn = (
-  session: Pick<Session, 'currentRound' | 'actionLog' | 'scoreLog'>,
+  session: Pick<Session, 'currentRound' | 'actionLog' | 'scoreLog' | 'boardgames'>,
   at?: string,
+  bs?: Pick<BoardGameState, 'last'>,
 ): { offerCard: (o: CardOffer) => void; offerScore: (o: ScoreOffer) => void } => ({
   offerCard: offerIn(session, at),
   offerScore: (o: ScoreOffer) => {
-    const top = at === 'land' && !o.step ? session.actionLog?.at(-1)?.id : undefined;
-    offerScore(top ? { ...o, step: top } : o, session, at);
+    const land = at === 'land' && !o.step ? bs?.last?.id : undefined;
+    offerScore(land ? { ...o, land } : o, session, at);
   },
 });
 
 /**
- * Whether a waiting card is up: its step (a ▶ Spend, a landing's ▶ Run all, the move that landed) is in the log (an Undo
- * of it takes the card off, a Redo brings it back), and it isn't confirmed (or its score step was undone).
+ * Whether a waiting card is up: its step (a ▶ Spend, a landing's ▶ Run all) is in the log, and the landing it belongs to
+ * (`land`) is still a board's last move (an Undo of either takes the card off, a Redo brings it back), and it isn't
+ * confirmed (or its score step was undone).
  */
-export const scoreUp = (o: WaitingScore, session: Pick<Session, 'actionLog' | 'scoreLog'>): boolean =>
-  (!o.step || !!session.actionLog?.some((e) => e.id === o.step)) && (!o.done || !session.scoreLog.some((e) => e.batchId === o.done && !e.undone));
+export const scoreUp = (o: WaitingScore, session: Pick<Session, 'actionLog' | 'scoreLog' | 'boardgames'>): boolean =>
+  (!o.step || !!session.actionLog?.some((e) => e.id === o.step)) &&
+  (!o.land || Object.values(session.boardgames ?? {}).some((b) => b?.last?.id === o.land)) &&
+  (!o.done || !session.scoreLog.some((e) => e.batchId === o.done && !e.undone));
 
 /** The score cards a CardOffers at `at` draws in this round: those put up there, or (none) the rest, at the top. */
-export const scoresAt = (session: Pick<Session, 'currentRound' | 'actionLog' | 'scoreLog'>, at?: string): WaitingScore[] =>
+export const scoresAt = (session: Pick<Session, 'currentRound' | 'actionLog' | 'scoreLog' | 'boardgames'>, at?: string): WaitingScore[] =>
   scoreWaits.list.filter((o) => o.round === session.currentRound && (at ? o.at === at : offerShownAt(o) === 'top') && scoreUp(o, session));
 
 /** The host picks who a waiting card is for (`id` on or off), or who it steals from or swaps with (`source`). */

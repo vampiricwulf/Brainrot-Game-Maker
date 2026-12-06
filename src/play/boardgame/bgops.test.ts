@@ -42,7 +42,7 @@ import {
   winLine,
   zoneActText,
 } from './bgops';
-import { cardOffers, scoresAt, scoreWaits } from '../host/offered.svelte';
+import { cardOffers, offersIn, scoresAt, scoreWaits } from '../host/offered.svelte';
 import { describeStep, undo } from '../../lib/session';
 import { openDice, openPlayerWheel, openWheel, quickDice, rollDice, toggleScoreboard } from '../../lib/overlay';
 
@@ -853,16 +853,50 @@ describe('board game: the host’s moves on the stage', () => {
     });
     scoreWaits.list = [];
     moveNow(game, session, 2);
-    const move = session.actionLog!.at(-1)!.id;
+    const move = bs().last!.id;
+    expect(move).toBeTruthy();
     // (Where its buttons put a card: the landing box for the space the turn landed on, else the space's own card.)
     expect([spacePlace(bs(), thief), spacePlace(bs(), round.spaces[3])]).toEqual(['land', `space:${round.spaces[3].id}`]);
     // ▶ Run all (or the check's ▶ Run) with only the card: no step of its own, so the move's.
     runSpace(game, session, newLive(), thief, ['a']);
-    expect(scoresAt(session, 'land').map((o) => o.step)).toEqual([move]);
+    expect(scoresAt(session, 'land').map((o) => [o.step, o.land])).toEqual([[undefined, move]]);
     undoAction(session, game);
     expect(scoresAt(session, 'land')).toEqual([]);
     redoAction(session, game);
     expect(scoresAt(session, 'land')).toHaveLength(1);
+  });
+
+  it('a landing’s card pressed alone after another button’s step is still the move’s: an Undo of that step leaves it up', () => {
+    const { game, session, round, bs } = playing();
+    game.statFields = [{ ...newStatField('Coins'), id: 'coins', min: 0 }];
+    const coin: Action = { id: 'coin', do: 'stat', field: 'coins', op: 'add', amount: 1, who: 'ask' };
+    const steal: Action = { id: 'steal', do: 'score', amount: 0, card: true, effect: { kind: 'steal', amount: 200 } };
+    const treasure = Object.assign(round.spaces[2], { name: 'Treasure', onLand: [coin, steal] as Action[] });
+    /** A landing box's button pressed (BoardHost run): for Ann, as the landing's own. */
+    const press = (a: Action) =>
+      runLanding(game, session, treasure, () =>
+        runAction({ game, session, live: newLive(), board: round, bs: bs(), selected: ['a'], chosen: ['a'], ...offersIn(session, 'land', bs()) }, a),
+      );
+    scoreWaits.list = [];
+    moveNow(game, session, 2);
+    // Coins +1 (a step), then Steal $200 (none): the card is the move's, not the coin's.
+    press(coin);
+    press(steal);
+    expect(scoresAt(session, 'land').map((o) => [o.step, o.land])).toEqual([[undefined, bs().last!.id]]);
+    // Ctrl+Z of the coin: Ann is still on Treasure and nobody skipped the card, so it waits (Next turn ▶ asks).
+    undoAction(session, game);
+    expect([session.stats?.a?.coins ?? 0, bs().positions.a.space]).toEqual([0, treasure.id]);
+    expect(scoresAt(session, 'land')).toHaveLength(1);
+    // Ctrl+Z of the move: it goes; Redo: it's back.
+    undoAction(session, game);
+    expect(scoresAt(session, 'land')).toEqual([]);
+    redoAction(session, game);
+    expect(scoresAt(session, 'land')).toHaveLength(1);
+    // Undone and made again onto the same space: a new landing, so the old card stays off.
+    undoAction(session, game);
+    moveNow(game, session, 2);
+    expect(bs().positions.a.space).toBe(treasure.id);
+    expect(scoresAt(session, 'land')).toEqual([]);
   });
 
   it('a landing action that moves them on leaves the new landing still to run (and its Undo the old one)', () => {

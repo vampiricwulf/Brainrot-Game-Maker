@@ -311,7 +311,7 @@ export function runSpace(
     selected: picked ?? who,
     chosen: who,
     teams: buzzerOn(game.settings) && teamsOn(game.settings),
-    ...offersIn(session, at),
+    ...offersIn(session, at, bs),
   };
   const on = which === 'onPass' ? 'pass' : 'land';
   // (Its step says it both ways: one window shows the quiet one, whichever window ran it. Neither that nor what one
