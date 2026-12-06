@@ -2,8 +2,10 @@
 // face's or a board space's 🤫 Send a card button ran, and the host panel asks who gets the card. Nothing goes to a phone
 // until the host presses 📤 Send on the offer. Kept here, on the host's computer only: never in the session or the live
 // state, which the audience and scores windows get.
-import type { CardOffer } from '../../lib/actions';
-import type { Action, Session } from '../../lib/model';
+import type { CardOffer, ScoreOffer } from '../../lib/actions';
+import type { Action, Game, Id, Session } from '../../lib/model';
+import { cardDeltas, pickedFor } from '../../lib/overlay';
+import { applyAction } from '../../lib/tools';
 
 export interface OpenOffer extends CardOffer {
   key: number;
@@ -63,11 +65,95 @@ export function dropOffer(key: number): void {
   cardOffers.list = cardOffers.list.filter((o) => o.key !== key);
 }
 
-/** Offers made in another round go (the round changed); none at all with no round (play ended). The kept row too. */
+/** Offers made in another round go (the round changed); none at all with no round (play ended). The kept row and the waiting score cards too. */
 export function dropOffersBut(round: number | null): void {
   if (cardOffers.list.some((o) => o.round !== round)) cardOffers.list = cardOffers.list.filter((o) => o.round === round);
+  if (scoreWaits.list.some((o) => o.round !== round)) scoreWaits.list = scoreWaits.list.filter((o) => o.round === round);
   if (keptRow.now && keptRow.now.round !== round) dropKeptRow();
 }
+
+/**
+ * A 💯 Change the score button's card, waiting under what ran it (MERGES-3-SPEC §S.3): a Score with "Host confirms as a
+ * card", or a kind (steal, swap, set, multiply), pressed in a list other than a wheel slice's or a die face's. The host
+ * picks who it's for (and from whom) on it, then Confirms or Skips. Kept here, on the host's computer only, as the 🤫
+ * offers are: gone on a reload or a round change (pressing the button again brings it back).
+ */
+export interface WaitingScore extends ScoreOffer {
+  key: number;
+  /** The round it was put up in. */
+  round: number;
+  /** Where it waits, as a 🤫 offer's `at` (none: the top of the panel, a token's ▶ Spend's). */
+  at?: string;
+  /** Who it steals from or swaps with, once picked. */
+  source?: Id;
+  /** Confirmed: the score step it made. An Undo of that step brings the card back, as a wheel's does. */
+  done?: string;
+}
+
+/** The score cards waiting (at most MAX_OFFERS: the oldest goes). */
+export const scoreWaits = $state<{ list: WaitingScore[] }>({ list: [] });
+
+/**
+ * A score card put up under `at` (RunContext.offerScore). Pressing a button whose card already waits there replaces that
+ * card, never stacks a second.
+ */
+export function offerScore(offer: ScoreOffer, round: number, at?: string): void {
+  // (Who it's for starts as whoever set it off; a swap is with one of them.)
+  const targets = offer.action.kind === 'swapScores' ? offer.targets.slice(0, 1) : [...offer.targets];
+  const rest = scoreWaits.list.filter((o) => !(o.button === offer.button && o.at === at && o.round === round));
+  scoreWaits.list = [...rest, { ...offer, targets, key: next++, round, ...(at ? { at } : {}) }].slice(-MAX_OFFERS);
+}
+
+/** A run's 🤫 offers and score cards, under `at` in the round being played (RunContext.offerCard and offerScore). */
+export const offersIn = (session: Pick<Session, 'currentRound'>, at?: string): { offerCard: (o: CardOffer) => void; offerScore: (o: ScoreOffer) => void } => ({
+  offerCard: offerIn(session, at),
+  offerScore: (o: ScoreOffer) => offerScore(o, session.currentRound, at),
+});
+
+/**
+ * Whether a waiting card is up: its step (a ▶ Spend, a landing's ▶ Run all) is in the log (an Undo of it takes the card
+ * off, a Redo brings it back), and it isn't confirmed (or its score step was undone).
+ */
+export const scoreUp = (o: WaitingScore, session: Pick<Session, 'actionLog' | 'scoreLog'>): boolean =>
+  (!o.step || !!session.actionLog?.some((e) => e.id === o.step)) && (!o.done || !session.scoreLog.some((e) => e.batchId === o.done && !e.undone));
+
+/** The score cards a CardOffers at `at` draws in this round: those put up there, or (none) the rest, at the top. */
+export const scoresAt = (session: Pick<Session, 'currentRound' | 'actionLog' | 'scoreLog'>, at?: string): WaitingScore[] =>
+  scoreWaits.list.filter((o) => o.round === session.currentRound && (at ? o.at === at : offerShownAt(o) === 'top') && scoreUp(o, session));
+
+/** The host picks who a waiting card is for (`id` on or off), or who it steals from or swaps with (`source`). */
+export function pickScore(key: number, id: Id, source = false): void {
+  const o = scoreWaits.list.find((x) => x.key === key);
+  if (!o) return;
+  const d = pickedFor(o.action, o, id, source);
+  o.targets = d.targets;
+  if (d.source) o.source = d.source;
+}
+
+/** What a waiting card would change now (player → points), and whether it can be given. */
+export const scoreNow = (session: Session, o: WaitingScore): { deltas: Record<Id, number>; ready: boolean } => cardDeltas(session, o.action, o);
+
+/**
+ * Confirm a waiting card: one score step for the whole change, exact (it can go below 0: a Bankrupt or a swap works), its
+ * reason the button's words, and in one window its quiet words (a secret space, a 🔒 token, a hidden object). Returns the
+ * step, or null (not ready, or gone).
+ */
+export function confirmScore(game: Game, session: Session, key: number): string | null {
+  const o = scoreWaits.list.find((x) => x.key === key);
+  if (!o || !scoreUp(o, session) || !scoreNow(session, o).ready) return null;
+  const batch = applyAction(session, game, o.action, o.targets, o.source, o.reason);
+  if (o.quiet && o.quiet !== o.reason) for (const e of session.scoreLog) if (e.batchId === batch) e.quiet = o.quiet;
+  o.done = batch;
+  return batch;
+}
+
+/** Skip a waiting card: it goes, and nothing changes (no step). */
+export function skipScore(key: number): void {
+  scoreWaits.list = scoreWaits.list.filter((o) => o.key !== key);
+}
+
+/** The turn a landing's score cards (at 'land') were put up in: another turn, and they go (followKeptRow). */
+let landTurn: string | null = null;
 
 /**
  * A wheel's or dice's buttons kept once a slice's (or a face's) ↔ Move put the tool away (MERGES-3-SPEC §B.5): the
@@ -101,8 +187,11 @@ export function dropKeptRow(): void {
 
 /**
  * The kept row follows the board: it goes once the turn is another (`turn`, as KeptRow has it) or a wheel or dice is up
- * again (`tool`: the next spin or roll, the board's own included).
+ * again (`tool`: the next spin or roll, the board's own included). A landing's waiting score cards go at another turn.
  */
 export function followKeptRow(turn: string, tool: boolean): void {
   if (keptRow.now && (tool || keptRow.now.turn !== turn)) dropKeptRow();
+  // (A landing's score cards are that landing's: the next turn's check never asks about an older one. MERGES-3-SPEC §S.5.)
+  if (landTurn !== null && landTurn !== turn && scoreWaits.list.some((o) => o.at === 'land')) scoreWaits.list = scoreWaits.list.filter((o) => o.at !== 'land');
+  landTurn = turn;
 }

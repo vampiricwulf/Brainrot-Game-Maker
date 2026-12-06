@@ -10,9 +10,20 @@ import {
   offerIn,
   offersAt,
   offerShownAt,
+  offersIn,
+  offerScore,
+  confirmScore,
+  pickScore,
+  scoreNow,
+  scoresAt,
+  scoreWaits,
   showPlace,
+  skipScore,
 } from './offered.svelte';
-import { textSlide, type Action } from '../../lib/model';
+import { newGame, textSlide, type Action } from '../../lib/model';
+import { newSession, score, undo } from '../../lib/session';
+import { logged, redoAction, undoAction } from '../../lib/toolset';
+import type { ScoreOffer } from '../../lib/actions';
 
 const offer = (from: string) => ({ from, slide: textSlide('Psst'), to: [], until: 'round' as const });
 
@@ -102,5 +113,107 @@ describe('a wheel’s buttons kept under the landing box once a slice’s ↔ Mo
     keep();
     dropKeptRow();
     expect(keptRow.now).toBeNull();
+  });
+});
+
+describe('a 💯 score card waiting under what ran it (MERGES-3-SPEC §S.3, §S.5)', () => {
+  function show() {
+    const game = newGame();
+    game.players = ['Ann', 'Bob', 'Cy'].map((name, i) => ({ id: 'abc'[i], name, color: '#e6194b' }));
+    const session = newSession(game);
+    scoreWaits.list = [];
+    return { game, session };
+  }
+  const steal = (button = 'thief', extra: Partial<ScoreOffer> = {}): ScoreOffer => ({
+    button,
+    action: { kind: 'steal', amount: 200 },
+    reason: 'Thief: Steal $200',
+    targets: ['a'],
+    ...extra,
+  });
+
+  it('waits under its place while that is on screen, else at the top, in its round only', () => {
+    const { session } = show();
+    offersIn(session, 'space:s1').offerScore(steal());
+    offersIn(session).offerScore(steal('spend'));
+    const [space, top] = scoreWaits.list;
+    expect([space.at, space.round, top.at]).toEqual(['space:s1', 0, undefined]);
+    // The space's card isn't open: both at the top.
+    expect(scoresAt(session).map((o) => o.key)).toEqual([space.key, top.key]);
+    const gone = showPlace('space:s1');
+    expect([scoresAt(session, 'space:s1').map((o) => o.key), scoresAt(session).map((o) => o.key)]).toEqual([[space.key], [top.key]]);
+    gone();
+    // Another round's place lists nothing, and a round change drops them.
+    expect(scoresAt({ ...session, currentRound: 1 })).toEqual([]);
+    dropOffersBut(1);
+    expect(scoreWaits.list).toEqual([]);
+  });
+
+  it('pressing the same button again replaces its card there (never a second); at most four wait', () => {
+    const { session } = show();
+    const { offerScore: put } = offersIn(session, 'land');
+    put(steal());
+    pickScore(scoreWaits.list[0].key, 'b', true);
+    put(steal());
+    expect(scoreWaits.list).toHaveLength(1);
+    // (A fresh card: who it steals from is picked again.)
+    expect(scoreWaits.list[0].source).toBeUndefined();
+    // The same button in another place is another card.
+    offersIn(session, 'space:s1').offerScore(steal());
+    expect(scoreWaits.list).toHaveLength(2);
+    for (const b of ['x1', 'x2', 'x3']) put(steal(b));
+    expect(scoreWaits.list.map((o) => o.button)).toEqual(['thief', 'x1', 'x2', 'x3']);
+  });
+
+  it('a swap starts with one player; Confirm is exact (below 0), one step, with its quiet words; Undo brings it back', () => {
+    const { game, session } = show();
+    offerScore({ button: 's', action: { kind: 'swapScores' }, reason: 'Swap: Swap scores', targets: ['a', 'b'] }, 0, 'land');
+    expect(scoreWaits.list[0].targets).toEqual(['a']);
+    skipScore(scoreWaits.list[0].key);
+    expect(scoreWaits.list).toEqual([]);
+    offerScore(steal('thief', { quiet: '? (secret): Steal $200' }), 0, 'land');
+    const w = scoreWaits.list[0];
+    // Nobody to steal from yet: not ready, nothing changes.
+    expect(scoreNow(session, w).ready).toBe(false);
+    expect(confirmScore(game, session, w.key)).toBeNull();
+    pickScore(w.key, 'b', true);
+    expect(scoreNow(session, w)).toEqual({ deltas: { a: 200, b: -200 }, ready: true });
+    const batch = confirmScore(game, session, w.key);
+    expect(batch).toBeTruthy();
+    expect([score(session, 'a'), score(session, 'b')]).toEqual([200, -200]);
+    expect(session.scoreLog.map((e) => [e.reason, e.quiet, e.batchId])).toEqual([
+      ['Thief: Steal $200', '? (secret): Steal $200', batch],
+      ['Thief: Steal $200', '? (secret): Steal $200', batch],
+    ]);
+    // Confirmed: it's gone; an Undo of its step brings it back.
+    expect(scoresAt(session, 'land')).toEqual([]);
+    undo(session);
+    expect(scoresAt(session, 'land').map((o) => o.key)).toEqual([w.key]);
+  });
+
+  it('belongs to the step that put it up: an Undo of that step takes it off, a Redo brings it back', () => {
+    const { session } = show();
+    // (The step that put it up: a ▶ Spend that spent the token.)
+    logged(session, 'Ann spends Lockpick', () => void (session.used.x = true));
+    const step = session.actionLog?.at(-1)?.id;
+    expect(step).toBeTruthy();
+    offerScore(steal('spend', { step }), 0);
+    expect(scoresAt(session)).toHaveLength(1);
+    undoAction(session);
+    expect(scoresAt(session)).toEqual([]);
+    redoAction(session);
+    expect(scoresAt(session)).toHaveLength(1);
+  });
+
+  it('a landing’s card goes at another turn (the next turn’s check never asks about it); other places keep theirs', () => {
+    const { session } = show();
+    followKeptRow('t1', false);
+    offerScore(steal(), 0, 'land');
+    offerScore(steal('obj'), 0, 'object:o1');
+    followKeptRow('t1', true);
+    expect(scoreWaits.list).toHaveLength(2);
+    followKeptRow('t2', false);
+    expect(scoreWaits.list.map((o) => o.at)).toEqual(['object:o1']);
+    expect(scoresAt(session, 'land')).toEqual([]);
   });
 });

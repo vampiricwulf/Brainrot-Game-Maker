@@ -6,7 +6,9 @@
   names players and counts what's on the card, never says it. With `at`, the offers made there (a landing box, a
   space's or an object's card, the tool's box), shown under it; without, the rest, at the top of the panel. At the
   landing box ('land'), after its offers, the row of a wheel's or dice's buttons kept once a slice's ↔ Move put the tool
-  away (offered.svelte.ts keptRow), each set under what it came to, reading as they did in the tool's box.
+  away (offered.svelte.ts keptRow), each set under what it came to, reading as they did in the tool's box. After the 🤫
+  offers (before the kept row), the 💯 score cards waiting there (MERGES-3-SPEC §S.5): a button's card the host confirms
+  or skips, its names and points public, its heading in one window the quiet words of what ran it.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
@@ -17,8 +19,9 @@
   import { buzzerOn } from '../../lib/remote.svelte';
   import { sentToText } from '../../lib/sentcards';
   import { liveGame } from '../../lib/tokens';
+  import ActionCard from './ActionCard.svelte';
   import CardSend from './CardSend.svelte';
-  import { arrived, dropOffer, dropOffersBut, keptRow, offersAt, showPlace } from './offered.svelte';
+  import { arrived, dropOffer, dropOffersBut, keptRow, offersAt, scoresAt, showPlace } from './offered.svelte';
   import { runOutcome } from './outcomerun';
 
   let {
@@ -48,6 +51,8 @@
     if (here) return untrack(() => showPlace(here));
   });
   const list = $derived(offersAt(session.currentRound, at));
+  /** The score cards waiting here (up: their step in the log, not confirmed). */
+  const scores = $derived(scoresAt(session, at));
   /** The kept row, under the landing box (this round's). */
   const kept = $derived(at === 'land' && keptRow.now?.round === session.currentRound ? keptRow.now : null);
   const teams = $derived(buzzerOn(game.settings) && teamsOn(game.settings));
@@ -92,6 +97,9 @@
       }}
     />
   </div>
+{/each}
+{#each scores as o (o.key)}
+  <ActionCard wait={o} {game} {session} {dual} />
 {/each}
 {#if kept}
   {#each kept.rows as r, i (i)}

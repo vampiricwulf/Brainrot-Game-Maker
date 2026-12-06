@@ -88,6 +88,29 @@ export interface CardOffer {
   until: 'round' | 'host';
 }
 
+/**
+ * A 💯 Change the score button's card (MERGES-3-SPEC §S): a Score with "Host confirms as a card", or a kind (steal, swap,
+ * set, multiply), pressed in a list other than a wheel slice's or a die face's. It waits under what ran it until the host
+ * confirms or skips it (the host panel's score cards, offered.svelte.ts). Kept on the host's computer only.
+ */
+export interface ScoreOffer {
+  /** The button's id: pressing it again replaces its card where it waits. */
+  button: Id;
+  /** What it does to the score. */
+  action: ScoreAction;
+  /** What the score log and the card's heading call it ("Thief: Steal $200"). */
+  reason: string;
+  /** `reason` in one window's words, where that differs (a secret space, a 🔒 token, a hidden object). */
+  quiet?: string;
+  /** Who it starts with (whoever set it off): the host changes it on the card. */
+  targets: string[];
+  /**
+   * The step the press was part of (a ▶ Spend, a landing's ▶ Run all): the card shows only while that step is in the log
+   * (holdScores).
+   */
+  step?: string;
+}
+
 /** RPG rounds: the party a button's "party" means: the one standing on its object's screen, else the followed one. */
 function partyOf(ctx: RunContext) {
   if (!ctx.st) return undefined;

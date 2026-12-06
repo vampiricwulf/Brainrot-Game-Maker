@@ -274,16 +274,7 @@ export function scoreDraft(live: Live, game: Game, session: Session, card: Score
 
 /** The host picks who a score card is for (`id` on or off), or who it steals from or swaps with (`source`). */
 export function draftPick(live: Live, game: Game, session: Session, card: ScoreCard, id: Id, source = false): void {
-  const one = card.action.kind === 'swapScores';
-  const d = scoreDraft(live, game, session, card);
-  const next: ScoreDraft = source
-    ? // (The player stolen from, or swapped with, isn't one it's for.)
-      { targets: d.targets.filter((x) => x !== id), source: id, touched: true }
-    : {
-        targets: d.targets.includes(id) ? d.targets.filter((x) => x !== id) : one ? [id] : [...d.targets, id],
-        ...(d.source ? { source: d.source } : {}),
-        touched: true,
-      };
+  const next: ScoreDraft = { ...pickedFor(card.action, scoreDraft(live, game, session, card), id, source), touched: true };
   // (Only this spin's cards are kept: an older spin's go.)
   const o = toolOverlay(live);
   const keep = o ? cardsKey(o) : '';
@@ -292,9 +283,32 @@ export function draftPick(live: Live, game: Game, session: Session, card: ScoreC
 
 /** What a score card would change now (player → points), and whether it can be given (who it's for, and from whom). */
 export function draftDeltas(live: Live, game: Game, session: Session, card: ScoreCard): { deltas: Record<Id, number>; ready: boolean } {
-  const d = scoreDraft(live, game, session, card);
-  const deltas = actionDeltas(session, card.action, d.targets, d.source, card.rollTotal);
-  return { deltas, ready: d.targets.length > 0 && (!needsSource(card.action) || !!d.source) && Object.keys(deltas).length > 0 };
+  return cardDeltas(session, card.action, scoreDraft(live, game, session, card), card.rollTotal);
+}
+
+/**
+ * Who a score card is for once the host picks `id` (on or off), or picks them as who it steals from or swaps with
+ * (`source`): a wheel's card (draftPick) and a card waiting under what ran it (offered.svelte.ts) alike. A swap is with
+ * one player, and the player stolen from, or swapped with, isn't one it's for.
+ */
+export function pickedFor(action: ScoreAction, d: { targets: Id[]; source?: Id }, id: Id, source = false): { targets: Id[]; source?: Id } {
+  const one = action.kind === 'swapScores';
+  if (source) return { targets: d.targets.filter((x) => x !== id), source: id };
+  return { targets: d.targets.includes(id) ? d.targets.filter((x) => x !== id) : one ? [id] : [...d.targets, id], ...(d.source ? { source: d.source } : {}) };
+}
+
+/**
+ * What a score card would change now (player → points), and whether it can be given (who it's for, and from whom): a
+ * wheel's card and a waiting one alike.
+ */
+export function cardDeltas(
+  session: Session,
+  action: ScoreAction,
+  d: { targets: Id[]; source?: Id },
+  rollTotal = 0,
+): { deltas: Record<Id, number>; ready: boolean } {
+  const deltas = actionDeltas(session, action, d.targets, d.source, rollTotal);
+  return { deltas, ready: d.targets.length > 0 && (!needsSource(action) || !!d.source) && Object.keys(deltas).length > 0 };
 }
 
 /**
