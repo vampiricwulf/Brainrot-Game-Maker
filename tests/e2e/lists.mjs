@@ -370,7 +370,12 @@ try {
   await page.locator('.seg').first().getByRole('button', { name: '＋ Add button' }).click();
   assert(!(await boardKinds()).length, `a slice offers no board move while the game has no board-game round (${await boardKinds()})`);
   await page.keyboard.press('Escape');
-  await more1.click();
+  // (Open, it reads “▾ More”.)
+  await page
+    .locator('.seg')
+    .first()
+    .getByRole('button', { name: /More details for slice 1$/ })
+    .click();
   await page.locator('.seg .pct').nth(2).click({ button: 'right' });
   await page.getByRole('menuitem', { name: '▲ Move up' }).click();
   assert((await values(labels)).slice(0, 3).join() === 'Dance,Option 1,Dance', `a slice's right-click menu moves it (${await values(labels)})`);
@@ -716,7 +721,7 @@ try {
   await page.getByRole('button', { name: '🎡 Wheels, dice & deals' }).click();
   await page.getByRole('list', { name: 'Wheels' }).getByRole('button').first().click();
   const slice1 = page.locator('.seg').first();
-  await slice1.getByRole('button', { name: '▸ More details for slice 1', exact: true }).click();
+  if (!(await slice1.getByRole('button', { name: '＋ Add button' }).count())) await slice1.getByRole('button', { name: /More details for slice 1$/ }).click();
   await slice1.getByRole('button', { name: '＋ Add button' }).click();
   assert(
     (await boardKinds()).join() === '↔ Move ±N spaces,⏭ Skip next turn,🔁 Roll again',

@@ -1549,11 +1549,19 @@ try {
   const landing = five.locator('.bh [data-landing]');
   await landing.getByRole('button', { name: 'Spin Chance' }).click();
   const box = five.locator('[data-tool-controls]');
+  // (A space's 🎡 Spin Chance puts the wheel up: 🎡 Spin! spins it.)
+  await stepButton(box, '🎡 Spin!').click();
   const back3 = box.getByRole('button', { name: 'Back 3 spaces', exact: true });
   await back3.waitFor({ timeout: 8000 });
   // For Ann (the spin's “Who was it for?”): the coin, the card and the move are hers.
   await box.locator('.chip[data-player-id="p1"]').click();
-  const coinWords = (await box.locator('.row', { has: back3 }).getByRole('button').nth(1).innerText()).trim();
+  const coinWords = (
+    await box
+      .locator('.row', { has: five.getByRole('button', { name: 'Back 3 spaces', exact: true }) })
+      .getByRole('button')
+      .nth(1)
+      .innerText()
+  ).trim();
   const wheelUp = stageBoxIn(five).locator('.ov .wheel');
   // A score card left on the slice: asked about first, the wheel still up.
   await back3.click();
@@ -1600,7 +1608,7 @@ try {
     (await jail.innerText()).includes('Forward 1 space: Ann · Landed on Space 4'),
     `a “Get out of jail” token with Move +1 moves Ann on (${await jail.innerText()})`,
   );
-  await five.keyboard.press('Escape');
+  for (let i = 0; i < 3 && (await players.count()); i++) await five.keyboard.press('Escape');
   await players.waitFor({ state: 'detached' });
   // Undo: the spend, the coin, then the move (one step each): Ann is back on Chance.
   await five.evaluate(() => document.activeElement?.blur?.());
