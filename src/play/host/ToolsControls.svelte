@@ -35,7 +35,7 @@
   import CardOffers from './CardOffers.svelte';
   import AskedControls from './AskedControls.svelte';
   import { newId, PLAYER_WHEEL, type Action } from '../../lib/model';
-  import { describeAction, outcomeActions, outcomeButtons } from '../../lib/actions';
+  import { outcomeActions, outcomeButtons, panelWords } from '../../lib/actions';
   import { teamsOn } from '../../lib/buzz';
   import { buzzerOn } from '../../lib/remote.svelte';
   import { hint, toast } from '../../lib/app.svelte';
@@ -217,7 +217,7 @@
       toast(runButton(now, a, from), 3000);
     };
     // (Its words as the box shows them: masked in one window, as the button is.)
-    if (onaway) onaway(then, describeAction(liveNow, a, undefined, teams, undefined, !dual));
+    if (onaway) onaway(then, panelWords(liveNow, session, a, !dual, teams));
     else then();
   }
 
@@ -489,7 +489,7 @@
       <div class="row">
         <span class="muted small">{outcomeName}:</span>
         {#each outcomeButtons(outcome?.actions) as a (a.id)}<button class="small" onclick={() => runOutcome(a, `${o.name} → ${outcomeName}`)}
-            >{describeAction(liveNow, a, undefined, teams, undefined, !dual)}</button
+            >{panelWords(liveNow, session, a, !dual, teams)}</button
           >{/each}
       </div>
     {/if}
@@ -501,7 +501,7 @@
         <div class="row">
           <span class="muted small">Die {f.i + 1} → {label}:</span>
           {#each outcomeButtons(f.face.actions) as a (a.id)}<button class="small" onclick={() => runOutcome(a, `${diceName} → ${label}`)}
-              >{describeAction(liveNow, a, undefined, teams, undefined, !dual)}</button
+              >{panelWords(liveNow, session, a, !dual, teams)}</button
             >{/each}
         </div>
         {#each cardsOf(cards, `${actionKey}-die${f.i}`) as card (card.key)}
@@ -514,7 +514,7 @@
           <div class="row">
             <span class="muted small">{r.w.name} → {label}:</span>
             {#each outcomeButtons(r.seg.actions) as a (a.id)}<button class="small" onclick={() => runOutcome(a, `${r.w.name} → ${label}`)}
-                >{describeAction(liveNow, a, undefined, teams, undefined, !dual)}</button
+                >{panelWords(liveNow, session, a, !dual, teams)}</button
               >{/each}
           </div>
           {#each cardsOf(cards, `${actionKey}-${r.w.key}`) as card (card.key)}

@@ -488,7 +488,16 @@ describe('step labels', () => {
     expect(step((g) => (el(g)[0].role = { class: 'item' })).label).toBe('Made “Welcome” a pile of tokens');
     expect(step((g) => (el(g)[1].role!.class = 'interactable')).label).toBe('Made “Old Man” an interactable');
     expect(step((g) => (el(g)[1].role = undefined)).label).toBe('Made “Old Man” scenery');
-    expect(step((g) => (el(g)[1].role!.to = { map: 'm', screen: 's' })).label).toBe('Changed destination of object “Old Man”');
+    // (Where a doorway leads is its 🚪 Go to a screen's: MERGES-3-SPEC §D.)
+    const before = sample();
+    el(before)[1].role!.actions = [{ id: 'go', do: 'move', to: { map: 'm', screen: 's' }, who: 'party' }];
+    const after = structuredClone(before);
+    const go = el(after)[1].role!.actions![0] as Extract<Action, { do: 'move' }>;
+    go.to = { map: 'm', screen: 't' };
+    expect(describeStep(diff(before, after), before, after).label).toBe('Changed screen of button “Go to a screen”');
+    const arrived = structuredClone(before);
+    (el(arrived)[1].role!.actions![0] as Extract<Action, { do: 'move' }>).arrive = 'x';
+    expect(describeStep(diff(before, arrived), before, arrived).label).toBe('Changed arrival point of button “Go to a screen”');
   });
 
   it('shows a step that changed several separate things where they all are', () => {

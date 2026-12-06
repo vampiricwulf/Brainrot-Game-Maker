@@ -54,7 +54,7 @@ import { validate } from './validate';
 import type { StatField } from './model';
 import { statShows } from './visibility';
 import { actionProblem, allActions } from './refs';
-import { describeAction } from './actions';
+import { describeAction, needsPlayers } from './actions';
 import { setButtonDice } from './listedit';
 import { migrationKeeps } from './roundcopy';
 import { CUES } from './sounds';
@@ -2341,6 +2341,68 @@ describe('an RPG object’s old 💬 Talk and 🛒 Shop fields become buttons in
     expect(g.wheels.at(-1)!.segments[0].actions![0]).not.toHaveProperty('talk');
     expect(lists(g).lever).toEqual(['lever-talk:popup:talk', 'q:note', 'r:popup']);
     expect(lists(g).npc[0]).toBe('npc-talk:popup:talk');
+  });
+});
+
+describe('an RPG doorway’s old Leads to and Arrive at become its first 🚪 Go to a screen button (MERGES-3-SPEC §D.3)', () => {
+  const shape = (id: string, role: Record<string, unknown>): SlideElement => ({ ...newShapeEl('rect'), id, role }) as unknown as SlideElement;
+  /** A game saved before: a door with where it leads and its arrival object, a locked door that also has a plain Go to
+   * a screen button to the same screen and a 💬 Talk, a character with a stale `to`, and a door with an `arrive` alone. */
+  function oldGame(): Game {
+    const game = newGame();
+    game.rounds = [newRpgRound(game)];
+    const map = game.worlds![0].maps[0];
+    const screen = map.screens[0];
+    const to = { map: map.id, screen: screen.id };
+    screen.slide.elements.push(
+      shape('door', { class: 'doorway', to, arrive: 'rock' }),
+      shape('gate', { class: 'doorway', to, locked: true, dialogue: textSlide('Halt'), actions: [{ id: 'm', do: 'move', to, who: 'all' }] }),
+      shape('npc', { class: 'npc', to }),
+      shape('lost', { class: 'doorway', arrive: 'rock' }),
+    );
+    return game;
+  }
+  const objs = (g: Game) => Object.fromEntries(g.worlds![0].maps[0].screens[0].slide.elements.map((e) => [e.id, e.role]));
+
+  it('on load: first in the list, `<object>-go`, for the party here, its Arrive at beside it; on every kind; an arrive alone is dropped', () => {
+    const old = oldGame();
+    const to = { map: old.worlds![0].maps[0].id, screen: old.worlds![0].maps[0].screens[0].id };
+    const g = migrateGame(JSON.parse(JSON.stringify(old)));
+    const r = objs(g);
+    expect(r.door).toEqual({ class: 'doorway', actions: [{ id: 'door-go', do: 'move', to, arrive: 'rock', who: 'party' }] });
+    // (Made even beside a plain one to the same screen: both are ways through now. Then 💬 Talk, then the rest.)
+    expect(r.gate?.actions?.map((a) => `${a.id}:${a.do}`)).toEqual(['gate-go:move', 'gate-talk:popup', 'm:move']);
+    expect(r.gate).toMatchObject({ locked: true });
+    expect(r.npc).toEqual({ class: 'npc', actions: [{ id: 'npc-go', do: 'move', to, who: 'party' }] });
+    expect(r.lost).toEqual({ class: 'doorway' });
+    for (const role of Object.values(r)) {
+      expect(role).not.toHaveProperty('to');
+      expect(role).not.toHaveProperty('arrive');
+    }
+    // A migrated entry asks for nobody: its Who is the party.
+    expect(needsPlayers(r.npc!.actions![0])).toBe(false);
+    expect(migrateGame(JSON.parse(JSON.stringify(g)))).toEqual(g);
+  });
+
+  it('a show’s added objects and its steps’ snapshots move the same way, with the same ids', () => {
+    const old = oldGame();
+    const game = migrateGame(JSON.parse(JSON.stringify(old)));
+    const w = game.worlds![0];
+    const sc = w.maps[0].screens[0];
+    const to = { map: w.maps[0].id, screen: sc.id };
+    const session = newSession(game);
+    goToRound(session, game, 0);
+    session.worlds![w.id].added[sc.id] = [shape('trap', { class: 'doorway', to, arrive: 'x' })];
+    const s = JSON.parse(JSON.stringify(session)) as Session;
+    const oldScreen = JSON.parse(JSON.stringify(old.worlds![0].maps[0].screens[0]));
+    s.actionLog = [{ id: 'L1', ts: 1, text: 'Edit', before: JSON.stringify({ [`screen:${w.id}/${w.maps[0].id}/${sc.id}`]: oldScreen }) }];
+    migrateSession(s, game);
+    expect(s.worlds![w.id].added[sc.id][0].role).toEqual({ class: 'doorway', actions: [{ id: 'trap-go', do: 'move', to, arrive: 'x', who: 'party' }] });
+    const then = JSON.parse(s.actionLog![0].before)[`screen:${w.id}/${w.maps[0].id}/${sc.id}`];
+    expect(then.slide.elements.find((e: SlideElement) => e.id === 'door').role).toEqual(objs(game).door);
+    const again = JSON.parse(JSON.stringify(s));
+    migrateSession(again, game);
+    expect(again).toEqual(s);
   });
 });
 

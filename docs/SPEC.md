@@ -1124,6 +1124,12 @@ The mode isn't saved with the game: it's dual while the audience window is open.
      take a second click (“click again”, counted from 0.6 s on); a double-click is one click. The words show in the
      status line's start, over it (nothing in the line moves); with the controls hidden they head the moment's menu at
      the pointer. While the check is open a click on the stage only flashes it.
+  4. **In one window a button names a screen only once the party has stood on it** (MERGES-3-SPEC §D.4): a 🚪 Go to a
+     screen reads "Go to ? (not visited)" until then (`screenTargetWords`, actions.ts), in its label, its step's quiet
+     text, its toast and Undo, wherever it is (an object's card, a space's, the tool's box and its kept row, a token's
+     ▶ Spend); a 🚪 Doorway with two or more ways through reads "🚪 Go through, way 2 (party)" for one to a screen not
+     stood on (its place among the door's ways, so two of them can be told apart), and a door with one never says
+     where it leads. A screen counts as stood on by the show's record for its world, whatever round is on.
 - **Who sees tokens and stats** (Forge Phase 1, then tokens: `docs/TOKENS-SPEC.md`; `src/lib/visibility.ts`, the one
   place that reads a token's or stat's `audience`; GAMES-MAKER-SPEC §7.7–7.9). A **token** is anything someone has a
   count of (🎟 Tickets, ❤ Lives, 🪙 Gold, a 🧪 Potion, a ⛑ Helmet, the 🏦 Pot): counters and items are one thing now. A
@@ -1611,11 +1617,13 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   `.primary` button: an object's card, the minimap's 📍 Move … here and the full map's are plain. Moving a player reads one way in both
   world rounds: **📍 Send … to…** from a player (their menu) or a party (its chip's menu), **📍 Move … here** from a place
   (a space's menu and card, a screen on the map); the party's sign is 🚩 (🚩 Regroup `G`), so 🤝 means only partner clues. An object's card and its menu (hostops
-  `objectMenu`, in the list and on the stage) draw one list, `objectActs` (✋ … picks up, 🚪 Go through / Only …, 🔒 Lock,
-  then its Buttons list in order (💬 Talk and 🛒 Shop are entries in it, first by default: a pop-up marked `talk`,
+  `objectMenu`, in the list and on the stage) draw one list, `objectActs` (✋ … picks up; a door's ways through, each
+  🚪 Go to a screen in its list, first whatever their place there: 🚪 Go through / Only … for one, 🚪 Go through to
+  Cave / Only … to Cave for each of two or more, 🚪 Go through (Ann & Bob) for one whose Who isn't the party; 🔒 Lock;
+  then the rest of its Buttons list in order (💬 Talk and 🛒 Shop are entries in it, first by default: a pop-up marked `talk`,
   titled with the object's name and masked in one window while it's name-secret, `talkTitle`; an Open a shop reads
-  "🛒 Shop", "🛒 <shop>" with more than one, greyed out when its shop is gone), ▶ Run all (all but 💬 Talk and
-  🛒 Shop), in the card's words and order; in the menu, one that asks first (`asks`:
+  "🛒 Shop", "🛒 <shop>" with more than one, greyed out when its shop is gone), ▶ Run all (all but 💬 Talk,
+  🛒 Shop and a door's ways through), in the card's words and order; in the menu, one that asks first (`asks`:
   nobody to run it for, a locked door) opens the card, and after them come 🗂 Open its card, ✎ Edit (the live editor,
   `screenedit.svelte.ts`, so the stage's menu opens it too), 🙈 Hide / 👁 Reveal, 🗑 Remove (`Delete`, shown only
   while its card is open: the key takes off the object whose card is open, `cardOpen`). In one window a

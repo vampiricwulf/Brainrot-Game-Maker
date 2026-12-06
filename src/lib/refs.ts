@@ -101,7 +101,10 @@ export function worldObjects(world: World): SlideElement[] {
   return world.maps.flatMap((m) => m.screens.flatMap((s) => [s.slide, ...(s.variants ?? []).map((v) => v.slide)].flatMap((sl) => sl.elements)));
 }
 
-/** Whether an RPG object points nowhere: its pile's token, a 🛒 Shop with no shop button, or one of its buttons (a deleted shop's too). */
+/**
+ * Whether an RPG object points nowhere: its pile's token, a 🛒 Shop with no shop button, or one of its buttons (a deleted
+ * shop's too; not a doorway's ways through, which rpgProblems flags as leading nowhere).
+ */
 export function objectPointsNowhere(game: Game, el: SlideElement, world: World): boolean {
   const r = el.role;
   if (!r) return false;
@@ -110,8 +113,16 @@ export function objectPointsNowhere(game: Game, el: SlideElement, world: World):
   if (r.class === 'item' && r.item && !game.statFields?.some((f) => f.id === r.item && f.type === 'number')) return true;
   // A 🛒 Shop with no 🛒 Open a shop button has nothing to sell (its card has no 🛒).
   if (r.class === 'shop' && !(r.actions ?? []).some((a) => a.do === 'shop')) return true;
-  return (r.actions ?? []).some((a) => actionProblem(game, a, { world }) !== null);
+  // (A doorway's ways through are the checklist's "leads nowhere" line: rpg.ts, so the same door isn't listed twice.)
+  return (r.actions ?? []).some((a) => !(r.class === 'doorway' && a.do === 'move') && actionProblem(game, a, { world }) !== null);
 }
+
+type MoveAction = Extract<Action, { do: 'move' }>;
+/**
+ * A 🚪 Doorway's ways through: every 🚪 Go to a screen in its Buttons list, in their order (told by the kind, nothing
+ * stored: MERGES-3-SPEC §D.2). Any other object's are plain buttons.
+ */
+export const doorWays = (list: readonly Action[] | undefined): MoveAction[] => (list ?? []).filter((a): a is MoveAction => a.do === 'move');
 
 /** Every button in the game: objects' (every look), tokens' Spend, wheel slices', dice faces' and board spaces', and question rewards. */
 export function allActions(game: Game): Action[] {

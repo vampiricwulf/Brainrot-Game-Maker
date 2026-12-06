@@ -699,6 +699,7 @@ const FIELDS: Record<string, string> = {
   wheelId: 'wheel',
   diceId: 'dice',
   to: 'destination',
+  arrive: 'arrival point',
   next: 'links',
   onUse: 'buttons',
   spendCost: 'cost to spend one',

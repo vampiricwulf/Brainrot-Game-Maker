@@ -27,7 +27,7 @@ import {
   type WorldMap,
   type WorldState,
 } from './model';
-import { nameList, objectPointsNowhere, objectsWhere } from './refs';
+import { doorWays, nameList, objectPointsNowhere, objectsWhere } from './refs';
 import { hiddenIn, hiddenLook, neverShown, objectHidden, putShown, seeScreen, type Hideable, type ObjectSeen } from './hidden';
 import { baseGame, liveGame, pileName, STAGE_VIEWER, statSeenBy } from './visibility';
 import type { Problem } from './validate';
@@ -1038,7 +1038,12 @@ export function rpgProblems(game: Game, round: RpgRound, name: string, tab: numb
   if (!world.maps.some((m) => m.screens.length))
     out.push({ text: `${name}: ${world.name} has no screens`, tab, level: 'warn', place: { tab: 'world', world: world.id } });
   const objects = objectsWhere(world);
-  const loose = objects.filter(({ el }) => el.role?.class === 'doorway' && !(el.role.to && findIn(world, el.role.to)));
+  // (A doorway with no way through, or one whose screen is gone: its 🚪 Go to a screen entries, MERGES-3-SPEC §D.5.)
+  const loose = objects.filter(({ el }) => {
+    if (el.role?.class !== 'doorway') return false;
+    const ways = doorWays(el.role.actions);
+    return !ways.length || ways.some((a) => !findIn(world, a.to));
+  });
   if (loose.length) {
     const on = nameList(loose.map((o) => o.screen.name));
     const text = loose.length === 1 ? `the doorway on ${on} leads nowhere` : `${loose.length} doorways lead nowhere (on ${on})`;

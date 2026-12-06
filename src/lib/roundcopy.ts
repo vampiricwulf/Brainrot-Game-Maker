@@ -169,18 +169,19 @@ export function stepsBringBackOutcomes(steps: readonly { ops: readonly Op[] }[])
   );
 }
 
-/** Keys an RPG object's role had before its 💬 Talk and 🛒 Shop were buttons (model.ts objectButtons moves them). */
-const OLD_ROLE_KEYS = ['dialogue', 'shop'];
+/** Keys an RPG object's role had before its Leads to, 💬 Talk and 🛒 Shop were buttons (model.ts objectButtons moves them). */
+const OLD_ROLE_KEYS = ['dialogue', 'shop', 'to', 'arrive'];
 const oldRole = (r: Json | undefined): boolean => !!r && typeof r === 'object' && !Array.isArray(r) && OLD_ROLE_KEYS.some((k) => k in r);
 const holdsOldRole = (v: Json | undefined): boolean =>
   Array.isArray(v) ? v.some(holdsOldRole) : !!v && typeof v === 'object' && Object.entries(v).some(([k, x]) => (k === 'role' && oldRole(x)) || holdsOldRole(x));
 
 /**
- * Whether stored undo steps could bring back an RPG object's role as it was before its 💬 Talk and 🛒 Shop were buttons:
- * a `dialogue` or `shop` of its own, which nothing reads now (migrateGame moves them into its buttons, but only in the
- * draft). A history whose steps took one off (a dialogue slide deleted, a character made Scenery or deleted) would put
- * it back with Undo, out of sight, until the next load made it a button the host never saw. Only a role's own keys: a
- * button's `shop` (an Open a shop's) is its own.
+ * Whether stored undo steps could bring back an RPG object's role as it was before its Leads to, 💬 Talk and 🛒 Shop
+ * were buttons: a `to`, `arrive`, `dialogue` or `shop` of its own, which nothing reads now (migrateGame moves them into
+ * its buttons, but only in the draft). A history whose steps took one off (a dialogue slide deleted, a character made
+ * Scenery or deleted, a doorway's Leads to picked) would put it back with Undo, out of sight, until the next load made it
+ * a button the host never saw. Only a role's own keys: a button's `shop` (an Open a shop's) and `to` and `arrive` (a
+ * Go to a screen's) are its own.
  */
 export function stepsBringBackObjectFields(steps: readonly { ops: readonly Op[] }[]): boolean {
   return steps.some((s) =>

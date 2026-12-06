@@ -600,6 +600,25 @@ try {
   assert((await page.getByLabel('Object class').inputValue()) === 'doorway', 'the 🚪 Doorway button places a doorway');
   assert(await page.getByLabel('Leads to: screen').evaluate((s) => s === document.activeElement), 'and its screen list has the focus');
   await page.getByLabel('Leads to: screen').selectOption({ label: 'Screen B1' });
+  // (MERGES-3-SPEC §D: picking where it leads makes its 🚪 Go to a screen entry, and ＋ Add where it leads goes.)
+  const doorRows = page.getByRole('list', { name: 'Buttons' }).getByRole('listitem');
+  const doorRow = doorRows.filter({ has: page.locator('.head b', { hasText: '🚪 Go to a screen' }) });
+  await doorRow.waitFor();
+  assert(
+    (await doorRows.count()) === 1 &&
+      (await doorRow.getByLabel('Leads to: screen').locator('option:checked').innerText()) === 'Screen B1' &&
+      (await doorRow.getByLabel('Arrive at').count()) === 1 &&
+      (await page.getByRole('button', { name: '＋ Add where it leads' }).count()) === 0,
+    'picking where a doorway leads makes its 🚪 Go to a screen button (to Screen B1, with Arrive at), and ＋ Add where it leads goes',
+  );
+  // Made another kind, it keeps it as a plain button; made a doorway again, it leads there again.
+  await page.getByLabel('Object class').selectOption('interactable');
+  assert(
+    (await doorRow.count()) === 1 && (await doorRow.getByLabel('Leads to: screen').locator('option:checked').innerText()) === 'Screen B1',
+    'changing a doorway’s kind keeps its Go to a screen button',
+  );
+  await page.getByLabel('Object class').selectOption('doorway');
+  assert((await page.getByRole('button', { name: '＋ Add where it leads' }).count()) === 0, 'made a doorway again, it already leads somewhere');
   // 💠 Tokens ▾: a pile of any token the players hold (the HP preset above is one), or a new token made here.
   await page.getByRole('button', { name: '💠 Tokens ▾' }).click();
   const itemMenu = (await page.getByRole('menu').getByRole('menuitem').allInnerTexts()).map((t) => t.split('\n')[0].trim());

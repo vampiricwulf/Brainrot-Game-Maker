@@ -2001,10 +2001,8 @@ export type ObjectClass = 'doorway' | 'item' | 'npc' | 'shop' | 'hazard' | 'zone
 /** What an object on an RPG screen is. Fields apply by class (the rest are ignored). */
 export interface ObjectRole {
   class: ObjectClass;
-  /** doorway: where it leads. */
-  to?: ScreenRef;
-  /** doorway: arrive at this object on the other side (e.g. its spawn point); default: the screen's first spawn point. */
-  arrive?: Id;
+  // (legacy: `to` and `arrive`, where a doorway led and the object it arrived at: repairScreenSlide moves them into
+  // actions, as its first 🚪 Go to a screen button. On a doorway every Go to a screen is a way through. See objectButtons.)
   /** doorway: locked (the host can still open it). */
   locked?: boolean;
   /**
@@ -2024,7 +2022,7 @@ export interface ObjectRole {
   stats?: { name: string; value: number }[];
   /** npc: viewers see its stats as a badge over it. */
   statsShown?: boolean;
-  /** Buttons on its action card (always confirmed by the host): 💬 Talk and 🛒 Shop among them. */
+  /** Buttons on its action card (always confirmed by the host): 🚪 Go to a screen, 💬 Talk and 🛒 Shop among them. */
   actions?: Action[];
 }
 
@@ -2940,22 +2938,35 @@ function repairScreenSlide(s: unknown): Slide {
 }
 
 /**
- * An RPG object saved before its 💬 Talk and 🛒 Shop were buttons (`role.dialogue`, `role.shop`): they become the first
- * entries of its Buttons list, 💬 Talk (a 🪧 Show a slide marked `talk`) then 🛒 Open a shop, unless the list already
- * opens that shop (no second 🛒), and the two keys go. On every kind of object (play showed Talk on any). Their ids come
- * from the object's (`<id>-talk`, `<id>-shop`; a new one if the list has that id already), so the same object moved in
- * the game, in a show's added objects and in its steps' snapshots gets the same ids. Returns whether it changed it: a
- * second run finds neither key.
+ * An RPG object saved before its Leads to, 💬 Talk and 🛒 Shop were buttons (`role.to` and `role.arrive`, `role.dialogue`,
+ * `role.shop`): they become the first entries of its Buttons list, 🚪 Go to a screen (for the party here, at its Arrive
+ * at: on a doorway, its way through) then 💬 Talk (a 🪧 Show a slide marked `talk`) then 🛒 Open a shop, unless the list
+ * already opens that shop (no second 🛒), and the keys go. A Go to a screen is made even beside one to the same screen
+ * (the two may differ in Who and arrival), and an `arrive` with no screen to go to is dropped. On every kind of object
+ * (play showed Talk on any; a stale `to` on a character becomes a plain button). Their ids come from the object's
+ * (`<id>-go`, `<id>-talk`, `<id>-shop`; a new one if the list has that id already), so the same object moved in the game,
+ * in a show's added objects and in its steps' snapshots gets the same ids. Returns whether it changed it: a second run
+ * finds none of the keys.
  */
 export function objectButtons(el: unknown): boolean {
   if (!isObj(el) || !isObj(el.role)) return false;
   const role = el.role;
-  if (!('dialogue' in role) && !('shop' in role)) return false;
+  if (!('dialogue' in role) && !('shop' in role) && !('to' in role) && !('arrive' in role)) return false;
   const list: unknown[] = Array.isArray(role.actions) ? role.actions : [];
   const taken = new Set(list.flatMap((a) => (isObj(a) && typeof a.id === 'string' ? [a.id] : [])));
   const idFor = (own: string) => (taken.has(own) ? newId() : own);
   const elId = typeof el.id === 'string' ? el.id : newId();
   const first: Action[] = [];
+  // (Who: the party here, written as the editor's own new entry writes it: with none, it would ask who it's for.)
+  const to = role.to;
+  if (isObj(to) && typeof to.map === 'string' && typeof to.screen === 'string')
+    first.push({
+      id: idFor(`${elId}-go`),
+      do: 'move',
+      to: { map: to.map, screen: to.screen },
+      ...(typeof role.arrive === 'string' && role.arrive ? { arrive: role.arrive } : {}),
+      who: 'party',
+    });
   if (role.dialogue !== undefined && role.dialogue !== null)
     first.push({ id: idFor(`${elId}-talk`), do: 'popup', slide: repairSlide(role.dialogue), talk: true });
   const shop = role.shop;
@@ -2963,6 +2974,8 @@ export function objectButtons(el: unknown): boolean {
     first.push({ id: idFor(`${elId}-shop`), do: 'shop', shop });
   delete role.dialogue;
   delete role.shop;
+  delete role.to;
+  delete role.arrive;
   if (first.length) role.actions = [...first, ...list];
   return true;
 }

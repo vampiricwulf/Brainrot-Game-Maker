@@ -724,7 +724,12 @@ names (**🛒 Shop…** is on the tools row).
   of one ("Ann can't take more of that" when they're at its max). The plates (and the cards), the player sheet and the
   avatars never show a 🔒 token or stat.
 - **Objects**: click one on the stage for its card, or right-click for its menu. Both hold the same actions, such as
-  picking up, going through a door, talking or shopping. ▶ Run all runs the rest, not 💬 Talk or 🛒 Shop. A **💠 Tokens** pile (10 🪙 Gold, a 🧪 Potion) is picked up
+  picking up, going through a door, talking or shopping. ▶ Run all runs the rest, not 💬 Talk or 🛒 Shop (nor a door's
+  🚪 Go through). A door's buttons come first: **🚪 Go through (party)**, **🚪 Only Ann** while players are picked on its
+  card, and **🔒 Lock**. A door that leads two places has a 🚪 Go through for each, "🚪 Go through to Cave (party)"; in
+  one window one to a screen the party hasn't been to yet reads "🚪 Go through, way 2 (party)" until they have, and a
+  lever's 🚪 Go to a screen reads "Go to ? (not visited)". A locked door asks on its card before anyone goes through,
+  and plays the door sound. A **💠 Tokens** pile (10 🪙 Gold, a 🧪 Potion) is picked up
   up to the token's max; what's left stays on the screen. A pile of the game's own token (an old gold pile that adds
   to the 🏦 Pot) adds to that one value.
 - **Shops**: right-click a ware on the stage to buy it for a player. A shop charges points or whichever token its

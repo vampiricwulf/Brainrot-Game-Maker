@@ -1942,6 +1942,201 @@ async function screenButton() {
   }
 }
 
+/**
+ * A doorway's ways through and a lever's 🚪 Go to a screen (MERGES-3-SPEC §D), in one window. A game file with the old
+ * fields: a locked Gate whose Leads to (the Cave, arriving at its Rock) becomes its first entry, beside a Go to the Lake
+ * added by hand; a Lever's Go to the Lake arrives at its Tree. Nobody has been to the Cave or the Lake.
+ */
+async function doorWays() {
+  section('A doorway’s ways through, and a lever’s Go to a screen');
+  const shape = (id, name, x, y, role) => ({
+    id,
+    name,
+    kind: 'shape',
+    shape: 'rect',
+    x,
+    y,
+    w: 160,
+    h: 160,
+    rotation: 0,
+    opacity: 1,
+    zIndex: 1,
+    fill: '#887755',
+    stroke: '#000',
+    strokeWidth: 0,
+    radius: 0,
+    ...(role ? { role } : {}),
+  });
+  const screen = (id, name, col, elements = []) => ({ id, name, col, row: 0, slide: { background: { color: '#2f6b3a' }, elements } });
+  const game = {
+    id: 'g_door_ways',
+    version: 2,
+    title: 'Door ways',
+    settings: {
+      allowNegativeScores: true,
+      deductOnWrong: true,
+      defaultTimerSeconds: null,
+      finalTimerSeconds: 30,
+      currencySymbol: '$',
+      rollOffDie: 20,
+      pickerFollowsAward: true,
+      timerAutoStart: true,
+      roundIntro: { titleCard: false, tileFill: false, categoryReveal: 'click' },
+      maxPlayers: 8,
+    },
+    players: ['Ann', 'Bob'].map((name, i) => ({ id: `p${i + 1}`, name, color: ['#e6194b', '#3cb44b'][i] })),
+    rounds: [{ id: 'r_rpg', name: 'Adventure', mode: 'rpg', world: 'w1' }],
+    media: [],
+    audio: {},
+    wheels: [],
+    dice: [],
+    theme: {},
+    worlds: [
+      {
+        id: 'w1',
+        name: 'World',
+        maps: [
+          {
+            id: 'm1',
+            name: 'Overworld',
+            cols: 3,
+            rows: 1,
+            screens: [
+              screen('s_start', 'Start', 0, [
+                // (As an older version saved it: `to` and `arrive` on the door itself.)
+                shape('el_gate', 'Gate', 300, 300, {
+                  class: 'doorway',
+                  to: { map: 'm1', screen: 's_cave' },
+                  arrive: 'el_rock',
+                  locked: true,
+                  actions: [{ id: 'a_lake', do: 'move', to: { map: 'm1', screen: 's_lake' } }],
+                }),
+                shape('el_lever', 'Lever', 1300, 300, {
+                  class: 'interactable',
+                  actions: [{ id: 'a_lever', do: 'move', to: { map: 'm1', screen: 's_lake' }, arrive: 'el_tree', who: 'party' }],
+                }),
+              ]),
+              screen('s_cave', 'Cave', 1, [shape('el_rock', 'Rock', 1600, 150)]),
+              screen('s_lake', 'Lake', 2, [shape('el_tree', 'Tree', 150, 700)]),
+            ],
+            visibility: 'discovered',
+            showExits: true,
+            revealNeighbors: false,
+            diagonals: false,
+            wrap: false,
+            transition: 'cut',
+          },
+        ],
+      },
+    ],
+  };
+  const gameFile = resultsPath('rpg-door-ways.json');
+  writeFileSync(gameFile, JSON.stringify(game));
+  const ctx = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
+  // Every sound the window starts (a built-in cue's link ends in #its-name).
+  await ctx.addInitScript(() => {
+    window.__plays = [];
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      window.__plays.push(this.src);
+      return play.call(this);
+    };
+  });
+  try {
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errors.push(`[door ways] ${e.message}`));
+    await p.goto(pathToFileURL(file).href);
+    await openGameFile(p, gameFile);
+    await p.getByText(/^Opened “/).waitFor();
+    await editorReady(p);
+    await p.getByRole('button', { name: '▶ Play' }).click();
+    await p.getByRole('button', { name: 'Start game ▶' }).waitFor();
+    await p.locator('.mode', { hasText: 'Single window' }).click();
+    await p.getByRole('button', { name: 'Start game ▶' }).click();
+    await p.locator('.rh').waitFor();
+    const here = () => p.locator('.rh .where').innerText();
+    const cues = () => p.evaluate(() => window.__plays.filter((s) => s.includes('#')).map((s) => s.split('#').pop()));
+    /** Its card, open. */
+    const cardOf = async (name) => {
+      await p.locator('.rh .objs button', { hasText: name }).click();
+      const card = p.getByRole('dialog', { name: `Object: ${name}` });
+      await card.waitFor();
+      return card;
+    };
+    const closeCard = async (card) => {
+      await p.keyboard.press('Escape');
+      await card.waitFor({ state: 'detached' });
+    };
+    const centre = (b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
+    /** Whether Ann's avatar stands nearer the object than the stage's middle. */
+    const nextTo = async (id) => {
+      const stage = await stageBoxIn(p).locator('.rpg').first().boundingBox();
+      const ann = centre(await stageBoxIn(p).locator('.rpg .avatar[data-player-id="p1"]').boundingBox());
+      const it = centre(await stageBoxIn(p).locator(`.rpg .hit[data-object="${id}"]`).boundingBox());
+      const mid = centre(stage);
+      return Math.hypot(ann.x - it.x, ann.y - it.y) < Math.hypot(mid.x - it.x, mid.y - it.y);
+    };
+    const walkWest = async () => {
+      await p.keyboard.press('Numpad4');
+      await p.waitForTimeout(400);
+    };
+
+    // The Gate's two ways through: neither screen is named while nobody has been there ("way 1", "way 2").
+    let gate = await cardOf('Gate');
+    const ways = (await gate.getByRole('button').allInnerTexts()).filter((t) => t.startsWith('🚪'));
+    assert(
+      JSON.stringify(ways) === JSON.stringify(['🚪 Go through, way 1 (party)', '🚪 Go through, way 2 (party)']) && !/Cave|Lake/.test(await gate.innerText()),
+      `one window: a door's two ways to screens nobody has been to read “way 1” and “way 2” (${ways.join(' · ')})`,
+    );
+    await closeCard(gate);
+
+    // The Lever's Go to the Lake: "Go to ? (not visited)", and it lands the party at its Arrive at, the Tree.
+    const lever = await cardOf('Lever');
+    const go = lever.getByRole('button', { name: 'Go to ? (not visited)' });
+    await go.waitFor();
+    assert(!(await lever.innerText()).includes('Lake'), 'one window: a lever’s Go to a screen reads “Go to ? (not visited)”, never “Lake”');
+    await go.click();
+    const said = await toastsIn(p, { hasText: 'Lever' }).innerText();
+    assert(said.includes('? (not visited)') && !said.includes('Lake'), `what it tells the host doesn’t name it (${said})`);
+    await until(async () => (await here()).includes('Lake'), 'the lever takes the party to the Lake');
+    // (Moving on closes the card of an object left behind.)
+    await lever.waitFor({ state: 'detached' });
+    assert(await nextTo('el_tree'), 'a lever’s Go to a screen with Arrive at lands the party by that object (the Tree)');
+    assert(!(await cues()).includes('doorway'), 'a plain Go to a screen plays no door sound');
+
+    // Back to the Start, through the Cave: now both are named on the Gate's card, the old Leads to first.
+    await walkWest();
+    await walkWest();
+    await until(async () => (await here()).includes('Start'), 'walked back to the Start');
+    gate = await cardOf('Gate');
+    const named = (await gate.getByRole('button').allInnerTexts()).filter((t) => t.startsWith('🚪'));
+    assert(
+      JSON.stringify(named) === JSON.stringify(['🚪 Go through to Cave (party)', '🚪 Go through to Lake (party)']),
+      `once the party has been there, each way names its screen; the old file's Leads to is the first (${named.join(' · ')})`,
+    );
+    // The way added by hand asks too, the door being locked, and plays the door sound.
+    await gate.getByRole('button', { name: '🚪 Go through to Lake (party)' }).click();
+    await gate.getByText('Gate is locked. Go through anyway?').waitFor();
+    await gate.getByRole('button', { name: '🚪 Go through', exact: true }).click();
+    await until(async () => (await here()).includes('Lake'), 'through the locked door to the Lake');
+    await until(async () => (await cues()).includes('doorway'), 'a way through added by hand plays the door sound');
+
+    // The old file's own way: through to the Cave, arriving at the Rock, as before.
+    await walkWest();
+    await walkWest();
+    await until(async () => (await here()).includes('Start'), 'walked back to the Start again');
+    gate = await cardOf('Gate');
+    await gate.getByRole('button', { name: '🚪 Go through to Cave (party)' }).click();
+    await gate.getByText('Gate is locked. Go through anyway?').waitFor();
+    await gate.getByRole('button', { name: '🚪 Go through', exact: true }).click();
+    await until(async () => (await here()).includes('Cave'), 'an old file’s door goes through to where it led');
+    assert(await nextTo('el_rock'), 'and arrives at its old Arrive at (the Rock)');
+    await p.close();
+  } finally {
+    await ctx.close();
+  }
+}
+
 try {
   // (First: in its own window, before the layout checks, which measure fonts that differ from machine to machine.)
   await secretCard();
@@ -2261,6 +2456,8 @@ try {
 
   await page.getByPlaceholder('e.g. Old Man, Cave door').fill('Gate');
   await page.getByLabel('Object class').selectOption('doorway');
+  // (Where it leads is a 🚪 Go to a screen in its buttons: ＋ Add where it leads makes it.)
+  await page.getByRole('button', { name: '＋ Add where it leads' }).click();
   await page.getByLabel('Leads to: screen').selectOption({ label: 'Screen B1' });
   await page.getByText('Locked (you can still open it in play)').click();
   await page.locator('[data-hidden-in-play]').selectOption('gone');
@@ -3188,6 +3385,7 @@ try {
   await boxSelect();
   await hiddenLooks();
   await screenButton();
+  await doorWays();
   assert(!errors.length, 'no page errors with hidden objects' + (errors.length ? `: ${errors.join('; ')}` : ''));
   assert(!/Pot pile|points nowhere/.test(bigWorldChecklist), `the big world's checklist doesn't flag the pile of the game's own token (${bigWorldChecklist})`);
   console.log('rpg: all passed');

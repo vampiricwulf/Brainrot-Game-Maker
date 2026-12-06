@@ -9,6 +9,7 @@ import {
   newRound,
   newShapeEl,
   textSlide,
+  type Action,
   type Game,
   type Session,
   type SlideElement,
@@ -78,6 +79,7 @@ import {
   wayOffEdge,
 } from './hostops';
 import { newLive } from '../../lib/live';
+import { app } from '../../lib/app.svelte';
 import type { MenuEntry } from '../../lib/menustate.svelte';
 import { stepText } from '../../lib/toolset';
 import { PANEL_VIEWER, STAGE_VIEWER } from '../../lib/visibility';
@@ -425,7 +427,8 @@ describe('objects and token piles on the RPG stage', () => {
   it('a locked doorway’s Go through asks first (its menu opens its card); its Lock is a small button', () => {
     const { game, session } = setup();
     const map = game.worlds![0].maps[0];
-    const door = { ...newShapeEl('rect'), name: 'Gate', role: { class: 'doorway' as const, to: { map: map.id, screen: map.screens[0].id }, locked: true } };
+    const go = { id: 'go', do: 'move' as const, to: { map: map.id, screen: map.screens[0].id }, who: 'party' as const };
+    const door = { ...newShapeEl('rect'), name: 'Gate', role: { class: 'doorway' as const, actions: [go], locked: true } };
     map.screens[0].slide.elements.push(door);
     const acts = objectActs(game, session, door.id, { live: newLive(), selected: [] }, null);
     expect(acts.map((a) => [a.label, a.asks ?? '', !!a.small])).toEqual([
@@ -891,6 +894,169 @@ describe('dragging a selection together on the RPG stage', () => {
     expect(fillsScreen({ x: 0, y: 0, w: 1920, h: 1080, rotation: 0 })).toBe(true);
     expect(fillsScreen({ x: 10, y: 0, w: 1920, h: 1080, rotation: 0 })).toBe(false);
     expect([bigObject({ w: 960, h: 540 }), bigObject({ w: 900, h: 300 })]).toEqual([true, false]);
+  });
+});
+
+describe('a 🚪 Doorway’s ways through: its 🚪 Go to a screen buttons (MERGES-3-SPEC §D)', () => {
+  /** The cue the last button played (app.live: the door's sound goes there). */
+  const blipKey = () => app.live.blip?.key;
+  /** Ann, Bob and Cat at the start, where a door (and a lever) stands; Cave and Lake to the east, nobody's been there. */
+  function doors() {
+    const { game, session, st } = setup();
+    const map = game.worlds![0].maps[0];
+    const start = map.screens[0];
+    const cave = addScreenBeside(map, start, 'e', 'Cave')!;
+    const lake = addScreenBeside(map, cave, 'e', 'Lake')!;
+    const rock = { ...newShapeEl('rect'), name: 'Rock', x: 1600, y: 200, w: 100, h: 100 };
+    cave.slide.elements.push(rock);
+    const to = (s: { id: string }) => ({ map: map.id, screen: s.id });
+    const door = { ...newShapeEl('rect'), name: 'Gate', role: { class: 'doorway' as const, actions: [] as Action[] } as NonNullable<SlideElement['role']> };
+    start.slide.elements.push(door);
+    const run = { live: newLive(), selected: [] };
+    const acts = (picked: string[] | null = null, oneWindow = false) => objectActs(game, session, door.id, run, picked, oneWindow);
+    const press = (label: string, picked: string[] | null = null, oneWindow = false) =>
+      acts(picked, oneWindow)
+        .find((a) => a.label === label)!
+        .run();
+    return { game, session, st, map, start, cave, lake, rock, to, door, acts, press, run };
+  }
+
+  it('one way through: the three buttons, from its entry, first on the card whatever its place in the list; the step and the sound', () => {
+    const { session, st, cave, to, door, acts, press } = doors();
+    door.role!.actions = [
+      { id: 'n', do: 'note', text: 'Knock first' },
+      { id: 'g', do: 'move', to: to(cave), who: 'party' },
+    ];
+    expect(acts().map((a) => a.label)).toEqual(['🚪 Go through (party)', '🔒 Lock', '📝 Knock first']);
+    expect(acts(['p0']).map((a) => a.label)).toEqual(['🚪 Go through (party)', '🚪 Only Ann', '🔒 Lock', '📝 Knock first']);
+    app.live.blip = null;
+    expect(press('🚪 Only Ann', ['p0'])).toEqual({ close: true });
+    expect(blipKey()).toBe('doorway');
+    expect(st.positions.p0.screen).toBe(cave.id);
+    expect(st.positions.p1.screen).not.toBe(cave.id);
+    expect(session.actionLog?.at(-1)?.text).toBe('Ann through Gate');
+  });
+
+  it('a door with none says it leads nowhere yet', () => {
+    const { acts, press } = doors();
+    expect(acts().map((a) => a.label)).toEqual(['🚪 Go through (party)', '🔒 Lock']);
+    expect(press('🚪 Go through (party)')).toEqual({ text: 'This doorway leads nowhere yet' });
+  });
+
+  it('two ways through: each says where; in one window a screen the party hasn’t stood on is “way N”, until they have', () => {
+    const { session, st, cave, lake, to, door, acts, press } = doors();
+    door.role!.actions = [
+      { id: 'g1', do: 'move', to: to(cave), who: 'party' },
+      { id: 'g2', do: 'move', to: to(lake), who: 'party' },
+    ];
+    expect(acts(['p0']).map((a) => a.label)).toEqual([
+      '🚪 Go through to Cave (party)',
+      '🚪 Only Ann to Cave',
+      '🚪 Go through to Lake (party)',
+      '🚪 Only Ann to Lake',
+      '🔒 Lock',
+    ]);
+    // (Two unvisited ways read differently: never "? (not visited)" twice.)
+    expect(acts(['p0'], true).map((a) => a.label)).toEqual([
+      '🚪 Go through, way 1 (party)',
+      '🚪 Only Ann, way 1',
+      '🚪 Go through, way 2 (party)',
+      '🚪 Only Ann, way 2',
+      '🔒 Lock',
+    ]);
+    press('🚪 Go through, way 2 (party)', null, true);
+    expect(st.positions.p0.screen).toBe(lake.id);
+    // Its step names Lake for two windows, and says "way 2" for one (the party hadn't stood on it yet).
+    expect(session.actionLog?.at(-1)).toMatchObject({ text: 'Party through Gate to Lake', quiet: 'Party through Gate, way 2' });
+    // Once they've stood on Lake, one window names it; Cave still waits.
+    expect(acts(null, true).map((a) => a.label)).toEqual(['🚪 Go through, way 1 (party)', '🚪 Go through to Lake (party)', '🔒 Lock']);
+  });
+
+  it('a Who the maker chose (not the party): one button for them, no “Only” twin; with nobody, it asks who', () => {
+    const { st, cave, to, door, acts, press, run } = doors();
+    door.role!.actions = [{ id: 'g', do: 'move', to: to(cave), who: 'all' }];
+    expect(acts(['p0']).map((a) => a.label)).toEqual(['🚪 Go through (Ann, Bob & Cat)', '🔒 Lock']);
+    press('🚪 Go through (Ann, Bob & Cat)');
+    expect(['p0', 'p1', 'p2'].map((p) => st.positions[p].screen)).toEqual([cave.id, cave.id, cave.id]);
+    door.role!.actions = [{ id: 'g', do: 'move', to: to(cave), who: 'selected' }];
+    const [only] = acts();
+    expect([only.label, only.asks]).toEqual(['🚪 Go through (nobody)', 'who']);
+    expect(only.run()).toEqual({ text: 'Pick who it’s for first' });
+    expect(run.selected).toEqual([]);
+  });
+
+  it('a locked door asks on each way through, one added by hand included; each plays the door sound', () => {
+    const { cave, lake, to, door, acts, run, st } = doors();
+    door.role!.locked = true;
+    door.role!.actions = [
+      { id: 'g1', do: 'move', to: to(cave), who: 'party' },
+      // (Added by hand in the Buttons list, with no Who: the party.)
+      { id: 'g2', do: 'move', to: to(lake) },
+    ];
+    const ways = acts().filter((a) => a.label.startsWith('🚪'));
+    expect(ways.map((a) => [a.label, a.asks])).toEqual([
+      ['🚪 Go through to Cave (party)', 'locked'],
+      ['🚪 Go through to Lake (party)', 'locked'],
+    ]);
+    app.live.blip = null;
+    ways[1].run();
+    expect(blipKey()).toBe('doorway');
+    expect(st.positions.p0.screen).toBe(lake.id);
+    expect(run.selected).toEqual([]);
+  });
+
+  it('▶ Run all on a doorway skips its ways through; on a lever, a plain Go to a screen runs in it, silent, for the party with no ask', () => {
+    const { game, session, st, start, cave, to, door, acts, run } = doors();
+    door.role!.actions = [
+      { id: 'g', do: 'move', to: to(cave), who: 'party' },
+      { id: 'n', do: 'note', text: 'Knock' },
+      { id: 's', do: 'score', amount: 5, who: 'party' },
+    ];
+    const all = acts().find((a) => a.label === '▶ Run all')!;
+    expect(all.title).toBe('Every button above but 🚪 Go through, 💬 Talk and 🛒 Shop, in order');
+    all.run();
+    expect(st.positions.p0.screen).toBe(start.id);
+    // A lever's, as a migrated entry is written (Who: the party): no "Pick who it’s for first", and part of ▶ Run all.
+    const lever = {
+      ...newShapeEl('rect'),
+      name: 'Lever',
+      role: {
+        class: 'interactable' as const,
+        actions: [
+          { id: 'go', do: 'move' as const, to: to(cave), who: 'party' as const },
+          { id: 'n', do: 'note' as const, text: 'Creak' },
+        ],
+      },
+    };
+    start.slide.elements.push(lever);
+    const lacts = objectActs(game, session, lever.id, run, null);
+    expect(lacts.map((a) => [a.label, a.asks ?? ''])).toEqual([
+      ['Go to Cave', ''],
+      ['📝 Creak', ''],
+      ['▶ Run all', ''],
+    ]);
+    expect(lacts[2].title).toBe('Every button above but 💬 Talk and 🛒 Shop, in order');
+    app.live.blip = null;
+    lacts[2].run();
+    expect(st.positions.p0.screen).toBe(cave.id);
+    // (A plain Go to a screen stays silent: the owner's answer (g).)
+    expect(app.live.blip).toBeNull();
+  });
+
+  it('in one window a plain Go to a screen names it only once the party has stood on it: its label, its step and what it says', () => {
+    const { game, session, start, cave, to, run } = doors();
+    const lever = {
+      ...newShapeEl('rect'),
+      name: 'Lever',
+      role: { class: 'interactable' as const, actions: [{ id: 'go', do: 'move' as const, to: to(cave), who: 'party' as const }] },
+    };
+    start.slide.elements.push(lever);
+    const [go] = objectActs(game, session, lever.id, run, null, true);
+    expect(go.label).toBe('Go to ? (not visited)');
+    expect(go.run().text).toBe('Lever: Go to ? (not visited)');
+    expect(session.actionLog?.at(-1)).toMatchObject({ text: 'Lever: Go to Cave (party)', quiet: 'Lever: Go to ? (not visited) (party)' });
+    expect(objectActs(game, session, lever.id, run, null, true)[0].label).toBe('Go to Cave');
+    expect(objectActs(game, session, lever.id, run, null, false)[0].label).toBe('Go to Cave');
   });
 });
 

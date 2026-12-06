@@ -224,15 +224,29 @@ function screenOf(game: Game, ref: { map: string; screen: string }, first?: Worl
 }
 
 /**
- * A 👁 Show / 🙈 Hide aimed at a map screen, in one window's words with the show at hand: its name once the party has
- * stood on it, else "? (not visited)" (describeAction can't tell, so it says "a screen"). Undefined for any other button.
+ * A 🚪 Go to a screen, or a 👁 Show / 🙈 Hide aimed at a map screen, in one window's words with the show at hand: the
+ * screen's name once the party has stood on it (by the show's record of its world, whatever round is on: a world the
+ * show hasn't entered has none), else "? (not visited)" (describeAction can't tell, so it says "a screen"): "Go to
+ * ? (not visited)". Undefined for any other button.
  */
 export function screenTargetWords(game: Game, session: Pick<Session, 'worlds'>, a: Action): string | undefined {
+  if (a.do === 'move') {
+    const found = screenOf(game, a.to);
+    return `Go to ${found ? screenSaid(session.worlds?.[found.world.id], found.map, found.screen, true) : 'a screen'}`;
+  }
   const sc = showScreen(a);
   if (!sc || (a.do !== 'reveal' && a.do !== 'hide')) return undefined;
   const found = screenOf(game, sc);
   return mapWords(a.do, found ? screenSaid(session.worlds?.[found.world.id], found.map, found.screen, true) : 'a screen');
 }
+
+/**
+ * A button's words where the host panel shows them with the show at hand (the tool's box, its kept row, a slice's step):
+ * describeAction's, but in one window (`hush`) a 🚪 Go to a screen or a Show / Hide of a map screen names the screen once
+ * the party has stood on it, else "? (not visited)" (screenTargetWords).
+ */
+export const panelWords = (game: Game, session: Pick<Session, 'worlds'>, a: Action, hush: boolean, teams = false): string =>
+  (hush && screenTargetWords(game, session, a)) || describeAction(game, a, undefined, teams, undefined, hush);
 
 const names = (ctx: RunContext, ids: string[]) => nameList(ids.map((id) => ctx.session.players.find((p) => p.id === id)?.name ?? '?'));
 
@@ -300,6 +314,8 @@ export function describeAction(game: Game, a: Action, on?: ActionOn, teams = fal
       return hush ? 'Play a sound' : `Play ${game.media.find((m) => m.id === a.media)?.name ?? 'sound'}`;
     // Where it goes, and what it shows or hides and where (it may be on another screen than the stage shows).
     case 'move': {
+      // (One window: never named here, which can't tell a screen the party has stood on: screenTargetWords can.)
+      if (hush) return 'Go to a screen';
       const s = game.worlds
         ?.flatMap((w) => w.maps)
         .find((m) => m.id === a.to.map)
@@ -367,10 +383,13 @@ function itemCard(game: Game, id: string): string | undefined {
 /**
  * A button's words for one window's step (its quiet text): describeAction's with `seen`, but a 🙈 Hide of a space is
  * “Hide ? (secret)”, as setSpaceShown says it: the space is hidden after the step. (Its button's label, before it, may
- * name a space viewers see.)
+ * name a space viewers see.) With the show at hand (`session`), a 🚪 Go to a screen or a Show / Hide of a map screen
+ * names the screen once the party has stood on it (screenTargetWords).
  */
-export function stepWords(game: Game, a: Action, on: ActionOn | undefined, teams: boolean, seen: SpaceSeen): string {
-  return a.do === 'hide' && a.space && spaceRound(game, a.space) ? 'Hide ? (secret)' : describeAction(game, a, on, teams, seen);
+export function stepWords(game: Game, a: Action, on: ActionOn | undefined, teams: boolean, seen: SpaceSeen, session?: Pick<Session, 'worlds'>): string {
+  if (a.do === 'hide' && a.space && spaceRound(game, a.space)) return 'Hide ? (secret)';
+  // (A screen: named once the party has stood on it, with the show at hand.)
+  return (session && screenTargetWords(game, session, a)) || describeAction(game, a, on, teams, seen);
 }
 
 /** The board-game round a space is on. */
@@ -585,9 +604,18 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
       const who = a.who === 'party' || !a.who ? other : targets(ctx, a.who);
       const st = ctx.st;
       const world = ctx.world;
-      const [t, q] = step(` (${who ? names(ctx, who) : 'party'})`);
-      logged(session, t, () => moveTo(game, st, world, a.to, { players: who, arriveAt: a.arrive, session }), undefined, q || undefined);
-      return said;
+      // (One window: with no words of the caller's, a screen the party hasn't stood on isn't named: screenTargetWords.)
+      const masked = quiet ?? (label === undefined ? screenTargetWords(game, session, a) : undefined);
+      const whom = ` (${who ? names(ctx, who) : 'party'})`;
+      const q = masked && `${masked}${whom}`;
+      logged(
+        session,
+        `${text}${whom}`,
+        () => moveTo(game, st, world, a.to, { players: who, arriveAt: a.arrive, session }),
+        undefined,
+        q === `${text}${whom}` ? undefined : q || undefined,
+      );
+      return ctx.hide && masked ? masked : text;
     }
     case 'reveal':
     case 'hide': {

@@ -433,8 +433,10 @@ interface ElementBase {
   hostNotes?: string;         // never shown on air
 }
 type ObjectRole =
-  | { class: 'doorway'; to: ScreenRef; arrive?: 'spawn' | Id /*object id*/ | Dir8; oneWay?: boolean;
-      locked?: { note?: string; needsItem?: Id }; transition?: Transition; actions?: Action[] }
+  | { class: 'doorway'; locked?: boolean; actions?: Action[] }            // where it leads: a 🚪 Go to a screen entry
+      // in actions, each one a way through (told by the kind: nothing stored marks it). An older file's `to` and
+      // `arrive` load as the list's first entry, `<id>-go`, for the party here (MERGES-3-SPEC §D.3). Planned and not
+      // built: oneWay, a lock's note or needed item, a transition of its own.
   | { class: 'item'; item?: Id /*token*/; qty: number; nothing?: true; actions?: Action[] }  // 💠 Tokens: a pile
       // (10 Gold, a Potion; no token: one made up, named after the object; `nothing`: an old gold pile that gave
       //  nothing). The old class 'currency' { field, amount } loads as one of these (tokens spec §7)
@@ -452,7 +454,11 @@ type ObjectRole =
   stacking band: scenery lowest, then objects, then avatars, then pop-ups.
 - **What a class does in play:** clicking an object in the host view opens its **action card**: a short list of
   buttons made from its class and its `actions`. Examples:
-  - a doorway: "Go through (party)", "Go through (selected)", "Peek";
+  - a doorway: "🚪 Go through (party)" and, with players picked on the card, "🚪 Only Ann"; then "🔒 Lock". Its ways
+    through are its 🚪 Go to a screen entries, first on the card whatever their place in the list: with two or more,
+    each says where ("🚪 Go through to Cave (party)"), and one whose Who isn't the party is one button for them
+    ("🚪 Go through (Ann & Bob)"). A locked door asks on each, inside the card; each plays the Doorway sound and closes
+    the card. ▶ Run all leaves them out. With none, Go through says "This doorway leads nowhere yet";
   - a pile of tokens: "Pick up" (respecting the token's max; what's left stays as the pile's remainder; a pile of a
     game's or an opponent's token, such as an old gold pile for the Pot, adds to that one value);
   - an NPC: "💬 Talk" and "🛒 Shop" (entries in its Buttons list: reordered, copied or deleted like any other; a
@@ -508,15 +514,15 @@ interface WorldState {
   modifier (§9.4).
 - **Map click:** click any screen on the host's map to move the selected party there. **Teleport** is allowed
   anywhere, including unconnected maps and screens with no path to them.
-- **Doorway:** "Go through" on a doorway's action card.
+- **Doorway:** "Go through" on a doorway's action card (one per way through: each 🚪 Go to a screen in its list).
 - **Who moves:** the selected party (the default is everyone). Select avatars (click or Shift+click on the stage, or
   the party chips) and press "Split" to form a new party. **Regroup** (key G) brings everyone to the focused screen.
 
 **Arriving:**
 
 - **Side move:** avatars enter from the opposite edge, keeping their relative spacing.
-- **Doorway:** avatars arrive at the named spawn or object, else at the screen's first spawn point, else in the
-  middle.
+- **Doorway**, or any 🚪 Go to a screen: avatars arrive at its Arrive at (an object on that screen), else at the
+  screen's first spawn point, else in the middle.
 - Avatars are fanned out so they don't overlap, and they avoid `blocker` regions. Where there's room, they also stand
   clear of objects with a class (characters, piles of tokens, doorways…; not zones), so viewers see them and clicks reach them:
   not of the object they arrive at, nor of one viewers can't see yet (stepping around it would give it away).
@@ -783,7 +789,14 @@ type Who = 'party' | 'selected' | 'picker' | 'ask' | 'all';        // 'ask' = th
   screen, picked in the button's row: an object's, a token's Spend, a wheel slice's…), else at the screen's arrival
   point, else in the middle. Picking another screen clears it; a pasted one keeps it only while it's on the screen the
   button now goes to, and copying a map or a world aims its own buttons' Arrive at at the copied objects. "★ Make it
-  the main look" moves every Arrive at in the game aimed at an object of the old picture onto its match.
+  the main look" moves every Arrive at in the game aimed at an object of the old picture onto its match. **On a
+  🚪 Doorway every Go to a screen is a way through** (MERGES-3-SPEC §D: told by the kind): it reads "Go through", asks
+  when the door is locked, plays the Doorway sound and stays out of ▶ Run all. Anywhere else it is a plain button:
+  silent, its own Who, in ▶ Run all. Changing a doorway into another kind keeps its entries as plain buttons (only the
+  lock goes); changing another kind into a doorway makes its Go to a screen buttons ways through. **In one window** a
+  Go to a screen button, and a door's way through when it has two or more, name a screen only once the party has
+  stood on it ("Go to ? (not visited)", "🚪 Go through, way 2 (party)": its place among the door's ways), in its
+  label, its step, its toast and Undo; a door with one way through never names it.
 - **🎲 Roll dice** rolls saved dice by their id (`diceId`, as Move by's), so renaming them keeps the button, which
   says their name now ("Roll Chaos dice"); dice deleted since are flagged ("Those dice no longer exist"), in play and in
   the checklist. Without an id it rolls what `dice` says: saved dice of that name, or standard dice ("2d6"). Its box
@@ -805,7 +818,7 @@ type Who = 'party' | 'selected' | 'picker' | 'ask' | 'all';        // 'ask' = th
   flagged ("That space no longer exists", "That item no longer exists"); a pasted one keeps a target that's here, else
   aims at the first one here. An older version does nothing for a space, an item or next.
 - **The host always confirms.** An object's card lists its actions as buttons: each one runs on its own, or "Run all"
-  runs them in order (all but 💬 Talk and 🛒 Shop, which open something to stay on). The host can edit a step's numbers right there before it runs ("take 3 HP" → 5). An action
+  runs them in order (all but 💬 Talk and 🛒 Shop, which open something to stay on, and a doorway's ways through). The host can edit a step's numbers right there before it runs ("take 3 HP" → 5). An action
   never fires by itself because an avatar was dragged somewhere. This is a deliberate difference from Foundry's
   auto-triggers.
 - **A question action** shows the clue slide full-screen with the usual reveal (R), timer and award/deduct keys.
@@ -902,7 +915,8 @@ RPG toolset: avatars, tokens and stats, shops, actions, wheels and the host-conf
     world; tokens are the game's now, shared by every world).
 - The players list (on the **▶ Play** pre-game screen) gains avatars (§7.6) and starting stats.
 - The checklist gains RPG checks:
-  - a doorway with no target;
+  - a doorway with no way through (no 🚪 Go to a screen), or one whose screen is gone (flagged once, not again as a
+    button that points nowhere);
   - a screen unreachable from the start, shown as info only, because it may be intentional (e.g. the Shadow Realm);
   - shops with no stock;
   - a pile, button or shop naming a token that's gone (a pile of a game's or an opponent's token is fine: picking it
@@ -928,8 +942,10 @@ RPG toolset: avatars, tokens and stats, shops, actions, wheels and the host-conf
 
 **Screen editor:** the existing `SlideEditor`, opened on the screen's slide, with these additions:
 
-- **A Class section in the Inspector:** choose a class, fill in its data (pick doorway targets on a mini map, pick
-  a pile's token and amount, pick shops), and add actions with a small action-list editor.
+- **A Class section in the Inspector:** choose a class, fill in its data (a doorway's Locked, and "＋ Add where it
+  leads" while it has no way through, which opens the Leads to picker and makes its 🚪 Go to a screen entry, one step;
+  the 🚪 Doorway quick-add opens it at once; a pile's token and amount; shops), and add actions with a small
+  action-list editor, where each Go to a screen row has its screen, its Arrive at and its Who.
 - **Toolbar:** ⬚ Region (hotspot), ✏ Draw (path), 🚩 Spawn point, and **💠 Tokens ▾**, which puts a pile of a token
   on the screen (or makes a new token and a pile of it).
 - **Neighbor edges:** thumbnails of the neighboring screens are shown faintly around the canvas edges, so paths and

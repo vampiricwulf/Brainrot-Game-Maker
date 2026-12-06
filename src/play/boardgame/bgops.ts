@@ -121,12 +121,21 @@ export function sendNow(game: Game, session: Session, who: string[], to: { space
 
 /**
  * A space's action button as its step and points say it ("Trap Door: Send to Treasure"), and again with a secret space
- * not revealed yet as “? (secret)”, for one window (runAction keeps both).
+ * not revealed yet as “? (secret)”, for one window (runAction keeps both; with `session`, a screen the party hasn't
+ * stood on is "? (not visited)" there, stepWords).
  */
-export function spaceActText(game: Game, seen: SpaceSeen, s: BoardSpace, a: Action, on: 'land' | 'pass', teams: boolean): [text: string, quiet: string] {
+export function spaceActText(
+  game: Game,
+  seen: SpaceSeen,
+  s: BoardSpace,
+  a: Action,
+  on: 'land' | 'pass',
+  teams: boolean,
+  session?: Pick<Session, 'worlds'>,
+): [text: string, quiet: string] {
   // A space named for what it does says it once: “Roll again”, not “Roll again: Roll again”.
   const said = (name: string, what: string) => (name === what ? what : `${name}: ${what}`);
-  return [said(s.name, describeAction(game, a, on, teams)), said(spaceSaid(seen, s, true), stepWords(game, a, on, teams, seen))];
+  return [said(s.name, describeAction(game, a, on, teams)), said(spaceSaid(seen, s, true), stepWords(game, a, on, teams, seen, session))];
 }
 
 /**
@@ -221,7 +230,7 @@ export function runSpace(
   const [text, quiet] = [false, true].map(
     (h) =>
       `${spaceSaid(seen, space, h)}: ${actsShown(seen, space, run, h)
-        .map((a) => (h ? stepWords(game, a, on, ctx.teams, seen) : describeAction(game, a, on, ctx.teams)))
+        .map((a) => (h ? stepWords(game, a, on, ctx.teams, seen, session) : describeAction(game, a, on, ctx.teams)))
         .join(', ')}`,
   );
   const go = () =>
@@ -231,7 +240,7 @@ export function runSpace(
       () => {
         const shown = actsShown(seen, space, run, hide);
         said = run.flatMap((a) => {
-          const r = runAction(ctx, a, ...spaceActText(game, seen, space, a, on, ctx.teams));
+          const r = runAction(ctx, a, ...spaceActText(game, seen, space, a, on, ctx.teams, session));
           return shown.includes(a) ? [r] : [];
         });
       },

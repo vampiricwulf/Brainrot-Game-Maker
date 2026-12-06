@@ -11,7 +11,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { app, toast } from '../../lib/app.svelte';
-  import { describeAction } from '../../lib/actions';
+  import { panelWords } from '../../lib/actions';
   import { teamsOn } from '../../lib/buzz';
   import type { Action, Game, Session } from '../../lib/model';
   import { buzzerOn } from '../../lib/remote.svelte';
@@ -97,9 +97,7 @@
   {#each kept.rows as r, i (i)}
     <div class="row kept" data-kept-row>
       <span class="muted small">From {r.from}:</span>
-      {#each r.actions as a (a.id)}<button class="small" onclick={() => runKept(a, r.from)}
-          >{describeAction(liveNow, a, undefined, teams, undefined, !dual)}</button
-        >{/each}
+      {#each r.actions as a (a.id)}<button class="small" onclick={() => runKept(a, r.from)}>{panelWords(liveNow, session, a, !dual, teams)}</button>{/each}
     </div>
   {/each}
 {/if}

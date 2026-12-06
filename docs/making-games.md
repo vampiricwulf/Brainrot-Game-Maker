@@ -126,6 +126,12 @@ Slide items and whole slides copy and paste between clues, rounds and games, wit
   one shop. Changing an object's kind keeps its buttons, except to Scenery, 🚩 Arrival point or ⛔ No-go area;
   making it a 🛒 Shop adds its 🛒 Shop button (with a new shop if the game has none; not while editing a screen in play,
   where the button's ＋ New shop… makes one).
+- A 🚪 **Doorway** leads where its 🚪 **Go to a screen** buttons go: **＋ Add where it leads** (beside Locked, while it
+  leads nowhere) picks the screen and adds the first one; add another to lead two places. Each has **Arrive at**, the
+  object on that screen the party arrives at (else its 🚩 Arrival point, else the middle), and any 🚪 Go to a screen
+  button has it too: a lever's, a character's, a token's Spend, a wheel slice's. On a Doorway they are its ways
+  through: "Go through", the lock and the door sound, left out of ▶ Run all. Making a doorway something else keeps them
+  as plain buttons.
 
 ## The board game
 

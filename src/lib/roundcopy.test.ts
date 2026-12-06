@@ -572,7 +572,7 @@ describe('an undo history goes on after an update (migrationKeeps)', () => {
     });
   });
 
-  describe('…nor if its steps could bring back an RPG object’s old dialogue or shop (stepsBringBackObjectFields)', () => {
+  describe('…nor if its steps could bring back an RPG object’s old dialogue, shop, Leads to or Arrive at (stepsBringBackObjectFields)', () => {
     type Plain = Record<string, unknown> & {
       worlds: { maps: { screens: { slide: { elements: (Record<string, unknown> & { role?: Record<string, unknown> })[] } }[] }[] }[];
     };
@@ -626,6 +626,24 @@ describe('an undo history goes on after an update (migrationKeeps)', () => {
       expect(JSON.stringify(ops)).toContain('"shop":"shop-1"');
       expect(stepsBringBackObjectFields(ops)).toBe(false);
       expect(stepsBringBackObjectFields([])).toBe(false);
+    });
+
+    it('a step that took a doorway’s old Leads to or Arrive at off: refused; a 🚪 Go to a screen button’s own `to` and `arrive`: kept', () => {
+      const to = { map: 'm', screen: 's' };
+      const before = withSpider({ class: 'doorway', to, arrive: 'rock' });
+      const noTo = structuredClone(before);
+      delete spiderOf(noTo).role!.to;
+      expect(stepsBringBackObjectFields(step(before, noTo))).toBe(true);
+      const noArrive = structuredClone(before);
+      delete spiderOf(noArrive).role!.arrive;
+      expect(stepsBringBackObjectFields(step(before, noArrive))).toBe(true);
+      const plain = withSpider();
+      const button = structuredClone(plain);
+      spiderOf(button).role!.actions = [{ id: 'g', do: 'move', to, arrive: 'rock', who: 'party' }];
+      const moved = structuredClone(button);
+      (spiderOf(moved).role!.actions as { arrive?: string }[])[0].arrive = 'tree';
+      expect(stepsBringBackObjectFields(step(plain, button))).toBe(false);
+      expect(stepsBringBackObjectFields(step(button, moved))).toBe(false);
     });
   });
 });

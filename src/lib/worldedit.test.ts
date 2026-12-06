@@ -104,9 +104,18 @@ describe('world editor: between maps', () => {
     const b2 = named(over, 'B2');
     round.start = { map: over.id, screen: b2.id };
     named(over, 'A1').exits = { e: { kind: 'warp', to: { map: over.id, screen: b2.id } } };
+    // A doorway with two ways through to it (counted once), and a lever's 🚪 Go to a screen (a button).
     const door = newShapeEl('rect');
-    door.role = { class: 'doorway', to: { map: over.id, screen: b2.id }, actions: [{ id: 'm', do: 'move', to: { map: over.id, screen: b2.id } }] };
-    named(cave, 'Mouth').slide.elements.push(door);
+    door.role = {
+      class: 'doorway',
+      actions: [
+        { id: 'g', do: 'move', to: { map: over.id, screen: b2.id }, who: 'party' },
+        { id: 'g2', do: 'move', to: { map: over.id, screen: b2.id }, who: 'all' },
+      ],
+    };
+    const lever = newShapeEl('rect');
+    lever.role = { class: 'interactable', actions: [{ id: 'm', do: 'move', to: { map: over.id, screen: b2.id } }] };
+    named(cave, 'Mouth').slide.elements.push(door, lever);
     // A sign's 👁 Show / 🙈 Hide aimed at it on the viewers' map.
     const sign = newShapeEl('rect');
     sign.role = {
@@ -124,7 +133,7 @@ describe('world editor: between maps', () => {
     const there = { map: cave.id, screen: b2.id };
     expect(startRef(world, round)).toEqual(there);
     expect(named(over, 'A1').exits?.e).toEqual({ kind: 'warp', to: there });
-    expect([door.role.to, door.role.actions![0]]).toMatchObject([there, { to: there }]);
+    expect([door.role.actions![0], door.role.actions![1], lever.role.actions![0]]).toMatchObject([{ to: there }, { to: there }, { to: there }]);
     expect(sign.role.actions).toMatchObject([{ screen: there }, { screen: there }]);
     // A taken cell refuses.
     expect(moveToMap(game, world, named(over, 'A1'), over, cave, [0, 0])).toBe(false);
@@ -150,9 +159,9 @@ describe('world editor: between maps', () => {
     spawn.role = { class: 'spawn' };
     b1.slide.elements.push(spawn);
     const door = newShapeEl('rect');
-    door.role = { class: 'doorway', to: { map: over.id, screen: b1.id }, arrive: spawn.id };
+    door.role = { class: 'doorway', actions: [{ id: 'g', do: 'move', to: { map: over.id, screen: b1.id }, arrive: spawn.id, who: 'party' }] };
     const out = newShapeEl('rect');
-    out.role = { class: 'doorway', to: { map: cave.id, screen: cave.screens[0].id } };
+    out.role = { class: 'doorway', actions: [{ id: 'o', do: 'move', to: { map: cave.id, screen: cave.screens[0].id }, who: 'party' }] };
     a1.slide.elements.push(door, out);
     a1.exits = { s: { kind: 'warp', to: { map: over.id, screen: b1.id } } };
     const copy = duplicateMap(world, over);
@@ -161,12 +170,12 @@ describe('world editor: between maps', () => {
     const cb1 = named(copy, 'B1');
     expect(ca1.id).not.toBe(a1.id);
     const [cdoor, cout] = ca1.slide.elements;
-    expect(cdoor.role).toMatchObject({ to: { map: copy.id, screen: cb1.id }, arrive: cb1.slide.elements[0].id });
+    expect(cdoor.role?.actions?.[0]).toMatchObject({ to: { map: copy.id, screen: cb1.id }, arrive: cb1.slide.elements[0].id });
     expect(cb1.slide.elements[0].id).not.toBe(spawn.id);
-    expect(cout.role?.to).toEqual({ map: cave.id, screen: cave.screens[0].id });
+    expect(cout.role?.actions?.[0]).toMatchObject({ to: { map: cave.id, screen: cave.screens[0].id } });
     expect(ca1.exits?.s).toEqual({ kind: 'warp', to: { map: copy.id, screen: cb1.id } });
     // The original is untouched.
-    expect(door.role.to).toEqual({ map: over.id, screen: b1.id });
+    expect(door.role.actions?.[0]).toMatchObject({ to: { map: over.id, screen: b1.id }, arrive: spawn.id });
   });
 
   it('a copy’s own 🚪 Go to a screen buttons lead inside it and arrive at the copies; a token’s and a slice’s keep the original', () => {
@@ -259,10 +268,16 @@ describe('world editor: walls and looks', () => {
     const twin = { ...newShapeEl('rect'), name: 'Gate', role: { class: 'spawn' as const } };
     const night = { id: 'n', name: 'Night', slide: { background: {}, elements: [twin] } };
     a1.variants = [night];
-    const door = { ...newShapeEl('rect'), role: { class: 'doorway' as const, arrive: spawn.id } };
+    const door = {
+      ...newShapeEl('rect'),
+      role: {
+        class: 'doorway' as const,
+        actions: [{ id: 'g', do: 'move' as const, to: { map: over.id, screen: a1.id }, arrive: spawn.id, who: 'party' as const }],
+      },
+    };
     named(over, 'B1').slide.elements = [door];
     makeMainLook(a1, night, game);
-    expect(door.role.arrive).toBe(twin.id);
+    expect(door.role.actions[0].arrive).toBe(twin.id);
   });
 
   it('so does every 🚪 Go to a screen going there, in the whole game: an object’s, a token’s Spend and a wheel slice’s', () => {
@@ -300,7 +315,7 @@ describe('world editor: a copy of a whole world', () => {
     spawn.role = { class: 'spawn' };
     cave.screens[0].slide.elements.push(spawn);
     const door = newShapeEl('rect');
-    door.role = { class: 'doorway', to: { map: cave.id, screen: cave.screens[0].id }, arrive: spawn.id };
+    door.role = { class: 'doorway', actions: [{ id: 'g', do: 'move', to: { map: cave.id, screen: cave.screens[0].id }, arrive: spawn.id, who: 'party' }] };
     a1.slide.elements.push(door);
     a1.exits = { n: { kind: 'warp', to: { map: cave.id, screen: cave.screens[0].id } } };
     const copy = duplicateWorld(world, ['Land', 'Land (copy)']);
@@ -311,10 +326,10 @@ describe('world editor: a copy of a whole world', () => {
     const ca1 = named(cOver, 'A1');
     const cdoor = ca1.slide.elements.at(-1)!;
     expect(cdoor.id).not.toBe(door.id);
-    expect(cdoor.role).toMatchObject({ to: { map: cCave.id, screen: cCave.screens[0].id }, arrive: cCave.screens[0].slide.elements.at(-1)!.id });
+    expect(cdoor.role?.actions?.[0]).toMatchObject({ to: { map: cCave.id, screen: cCave.screens[0].id }, arrive: cCave.screens[0].slide.elements.at(-1)!.id });
     expect(ca1.exits?.n).toEqual({ kind: 'warp', to: { map: cCave.id, screen: cCave.screens[0].id } });
     // The original is untouched.
-    expect(door.role.to).toEqual({ map: cave.id, screen: cave.screens[0].id });
+    expect(door.role.actions?.[0]).toMatchObject({ to: { map: cave.id, screen: cave.screens[0].id } });
     expect(world.maps[0].id).toBe(over.id);
   });
 

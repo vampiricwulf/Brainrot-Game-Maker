@@ -65,6 +65,7 @@
     seamBlocked,
     toggleSeam,
   } from '../../lib/worldedit';
+  import { doorWays } from '../../lib/refs';
   import MediaPicker from '../slide/MediaPicker.svelte';
   import { isGameDrop, mediaDrop, wrongFile } from '../../lib/mediadrop';
   import ScreenEditor from './ScreenEditor.svelte';
@@ -1563,7 +1564,11 @@
             {#if doorways(sel).length}
               <h4>Doorways</h4>
               <ul class="small">
-                {#each doorways(sel) as dw (dw.id)}<li>{dw.name || 'Doorway'} → {screenName(dw.role?.to)}</li>{/each}
+                {#each doorways(sel) as dw (dw.id)}<li
+                    >{dw.name || 'Doorway'} → {doorWays(dw.role?.actions)
+                      .map((a) => screenName(a.to))
+                      .join(', ') || 'nowhere'}</li
+                  >{/each}
               </ul>
             {/if}
             <div class="row">

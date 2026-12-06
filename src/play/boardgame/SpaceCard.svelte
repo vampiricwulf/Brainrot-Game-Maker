@@ -71,7 +71,7 @@
       runAction(
         { game, session, live: app.live, board: round, bs, hide: !dual, selected, chosen: who, teams, offerCard: offerIn(session, `space:${space.id}`) },
         a,
-        ...spaceActText(game, seen, space, a, on, teams),
+        ...spaceActText(game, seen, space, a, on, teams, session),
       );
     // (Where the turn's move landed: its landing counts as run.)
     toast(on === 'land' ? runLanding(game, session, space, go) : go(), 3000);

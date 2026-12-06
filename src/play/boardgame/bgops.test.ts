@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { announce } from '../../lib/announce';
 import { spaceSeen } from '../../lib/hidden';
 import { newGame } from '../../lib/model';
+import { addScreenBeside, ensureWorld, newRpgRound } from '../../lib/rpg';
 import { newLive } from '../../lib/live';
 import { ensureBoard, movePlayer, newBoardGameRound, spaceSaid, spaceShown } from '../../lib/boardgame';
 import { goToRound, newSession } from '../../lib/session';
@@ -358,6 +359,23 @@ describe('board game: the host’s moves on the stage', () => {
     revealSpace(session, round, trap);
     expect(actsShown(seen(), trap, trap.onLand, true).map((a) => a.do)).toEqual(['score', 'note']);
     expect(runSpace(game, session, newLive(), trap, ['a'], 'onLand', true)).toBe('Trap Door: −$100: Ann · Trap door! They fall to the Dungeon');
+  });
+
+  it('a 🚪 Go to a screen’s words: in one window, the screen once the party has stood on it (MERGES-3-SPEC §D.4)', () => {
+    const { game, session, round, seen } = playing();
+    const rpg = newRpgRound(game);
+    game.rounds.push(rpg);
+    const world = game.worlds![0];
+    const map = world.maps[0];
+    const cave = addScreenBeside(map, map.screens[0], 'e', 'Cave')!;
+    const go: Action = { id: 'go', do: 'move', to: { map: map.id, screen: cave.id }, who: 'party' };
+    const portal = Object.assign(round.spaces[8], { name: 'Portal' });
+    // (With the show at hand; without it, never named.)
+    expect(spaceActText(game, seen(), portal, go, 'land', false, session)).toEqual(['Portal: Go to Cave', 'Portal: Go to ? (not visited)']);
+    expect(spaceActText(game, seen(), portal, go, 'land', false)).toEqual(['Portal: Go to Cave', 'Portal: Go to a screen']);
+    const st = ensureWorld(session, game, rpg)!;
+    st.knowledge[cave.id] = 'visited';
+    expect(spaceActText(game, seen(), portal, go, 'land', false, session)[1]).toBe('Portal: Go to Cave');
   });
 
   it('a step, points or a card offer made with the audience window open still say “? (secret)” once one window is left', () => {

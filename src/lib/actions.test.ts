@@ -926,6 +926,50 @@ describe('🔊 a sound button', () => {
   });
 });
 
+describe('a 🚪 Go to a screen in one window’s words (MERGES-3-SPEC §D.4)', () => {
+  function rpg() {
+    const game = newGame();
+    game.players = [{ id: 'a', name: 'Ann', color: '#e6194b' }];
+    const round = newRpgRound(game);
+    game.rounds = [round];
+    const world = game.worlds![0];
+    const map = world.maps[0];
+    const cave = addScreenBeside(map, map.screens[0], 'e', 'Cave')!;
+    const session = newSession(game);
+    const st = ensureWorld(session, game, round)!;
+    const ctx: RunContext = { game, session, live: newLive(), world, st, selected: [] };
+    return { game, session, world, map, cave, st, ctx, go: { id: 'g', do: 'move', to: { map: map.id, screen: cave.id }, who: 'party' } as Action };
+  }
+
+  it('names the screen once the party has stood on it, “? (not visited)” before; describeAction can’t tell, so says “a screen”', () => {
+    const { game, session, world, cave, go } = rpg();
+    expect(describeAction(game, go)).toBe('Go to Cave');
+    expect(describeAction(game, go, undefined, false, undefined, true)).toBe('Go to a screen');
+    expect(screenTargetWords(game, session, go)).toBe('Go to ? (not visited)');
+    session.worlds![world.id].knowledge[cave.id] = 'visited';
+    expect(screenTargetWords(game, session, go)).toBe('Go to Cave');
+  });
+
+  it('a world the show hasn’t entered has no screen stood on (a token’s Spend or a slice can aim at any world)', () => {
+    const { game, session, go } = rpg();
+    const other = newWorld('Moon');
+    game.worlds!.push(other);
+    const crater = other.maps[0].screens[0];
+    expect(session.worlds?.[other.id]).toBeUndefined();
+    expect(screenTargetWords(game, session, { ...go, to: { map: other.maps[0].id, screen: crater.id } } as Action)).toBe('Go to ? (not visited)');
+    expect(screenTargetWords(game, session, { ...go, to: { map: 'gone', screen: 'gone' } } as Action)).toBe('Go to a screen');
+  });
+
+  it('run with no words of the caller’s, one window says and logs the masked words; the step keeps both', () => {
+    const { session, ctx, go } = rpg();
+    expect(runAction({ ...ctx, hide: true }, go)).toBe('Go to ? (not visited)');
+    const step = session.actionLog!.at(-1)!;
+    expect([stepText(step, false), stepText(step, true)]).toEqual(['Go to Cave (party)', 'Go to ? (not visited) (party)']);
+    // Now they've stood there: named.
+    expect(runAction({ ...ctx, hide: true }, go)).toBe('Go to Cave');
+  });
+});
+
 describe('👁 Show / 🙈 Hide aimed at a map screen (merges spec round 2, §M.3.6)', () => {
   /** An RPG round: Start, and Cave east of it (not visited), on an "Only discovered" map; and a second world. */
   function rpg() {

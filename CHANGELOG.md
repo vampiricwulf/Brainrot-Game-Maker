@@ -20,8 +20,13 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - A token's Spend can move its player ±N spaces, skip a turn or roll again in a board game: once the game has a board-game round, its ＋ Add button offers ↔ Move ±N spaces, ⏭ Skip next turn and 🔁 Roll again, for whoever spent it. Spent outside a board-game round, or where the move has nowhere to go, it says so and the token is kept, a which-way still waiting for them too (615df25c, a4d4cb88, 0682e484).
 - A wheel slice or a die face can hold ↔ Move ±N, ⏭ Skip next turn and 🔁 Roll again for a board game: one press on "Back 3" puts the wheel away and moves the piece (whoever the spin was for, else whoever's turn it is). A score card of that spin not given yet is asked about first, the check naming the move where the blue button was (`Esc` there is Not yet; `N` again moves without it), and the slice's other buttons wait in a row under the landing box until Next turn ▶. A move with nowhere to go leaves the wheel up. In single-window mode a landing on a secret space still says "? (secret)" (81a20293, 23367a41, c3444bb5, f361dd23, 6b6e9664, 9db7eda9).
 
+### Changed
+
+- A 🚪 Doorway's Leads to and Arrive at are now a 🚪 Go to a screen entry in its Buttons list; old games are moved over as they open. A door can lead two places with two entries, and changing a doorway into another kind keeps the entry as a plain button. On a Doorway every Go to a screen button is a way through: it reads "Go through", asks when the door is locked, plays the door sound and is left out of ▶ Run all. This also applies to a Go to a screen button you had already added to a doorway. An object of another kind that still held an old Leads to gets a Go to a screen button for it. A game saved now and opened in an older version shows each door as "leads nowhere yet", with a plain Go to button under it.
+
 ### Fixed
 
+- In one window a Go to a screen button no longer names a screen the party hasn't visited yet.
 - A 🎲 Roll dice button keeps working when its saved dice are renamed, the checklist names one whose dice were deleted, and copying it to another game brings the dice (fb6021c5, 3dd6e9ef, fef2832b, e6fb754c, a1bfcd6c, 5569044c, 82cb895e).
 - Typing saved dice's name in a board game's Move by box, or in a 🎲 Roll dice button's, is now one step for `Ctrl+Z`: before, the key that finished the name made a second step, so `Ctrl+Z` left the box one letter short (760283bc).
 

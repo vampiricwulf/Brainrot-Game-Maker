@@ -1,6 +1,6 @@
 // A wheel slice's or a die face's buttons, run from the tool's box or from the row they wait in under the landing box
 // once a ↔ Move put the tool away (MERGES-3-SPEC §B.5): one context and one set of words for both.
-import { describeAction, isBoardMove, needsPlayers, runAction, targets, type RunContext } from '../../lib/actions';
+import { describeAction, isBoardMove, needsPlayers, panelWords, runAction, targets, type RunContext } from '../../lib/actions';
 import type { Live } from '../../lib/live';
 import type { Action, Game, Session } from '../../lib/model';
 import { clampSteps, walk } from '../../lib/boardgame';
@@ -86,12 +86,12 @@ export const movesAway = (w: Pick<OutcomeWhere, 'game' | 'session'>, a: Action):
 
 /**
  * Run a slice's or a face's button, logged under what it came to (`from`: "Chance → Back 3"). Its step says it both
- * ways: one window's words never name a 🔒 token, nor a secret space it lands on. Returns what to tell the host.
+ * ways: one window's words never name a 🔒 token, a secret space it lands on, nor a screen the party hasn't stood on. Returns what to tell the host.
  */
 export function runOutcome(w: OutcomeWhere, a: Action, from: string): string {
   const why = outcomeRefused(w, a);
   if (why) return why;
   const text = `${from}: ${describeAction(w.game, a, undefined, w.teams)}`;
-  const quiet = `${from}: ${describeAction(w.game, a, undefined, w.teams, undefined, true)}`;
+  const quiet = `${from}: ${panelWords(w.game, w.session, a, true, w.teams)}`;
   return runAction(outcomeContext(w, a), a, text, quiet === text ? undefined : quiet);
 }

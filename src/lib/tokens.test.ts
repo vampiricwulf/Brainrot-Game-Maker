@@ -29,6 +29,7 @@ import {
 } from './tokens';
 import { HOST_VIEWER, liveGame as tokenGame, PANEL_VIEWER } from './visibility';
 import { jeopardyGame } from './testgame';
+import { addScreenBeside, ensureWorld, newRpgRound } from './rpg';
 
 /** Ann (a), Bob (b); 🎟 Tickets (never down from play), ❤ HP, a 🧪 Potion that heals, a ⛑ Helmet, Mario, a 🔒 Ring. */
 function setup() {
@@ -613,5 +614,25 @@ describe('which chips a player’s card lists (chipShown)', () => {
     expect(chipShown(game, session, 'a', potion)).toBe(false);
     potion.audience = 'sheet';
     expect(chipShown(game, session, 'a', potion, true)).toBe(false);
+  });
+});
+
+describe('a Spend’s 🚪 Go to a screen in one window (MERGES-3-SPEC §D.4)', () => {
+  it('what it tells the host names the screen only once the party has stood on it', () => {
+    const { game, session, potion } = setup();
+    const round = newRpgRound(game);
+    game.rounds = [round];
+    goToRound(session, game, 0);
+    const world = game.worlds![0];
+    const map = world.maps[0];
+    const cave = addScreenBeside(map, map.screens[0], 'e', 'Cave')!;
+    const st = ensureWorld(session, game, round)!;
+    potion.onUse = [{ id: 'go', do: 'move', to: { map: map.id, screen: cave.id }, who: 'party' }];
+    addStat(game, session, 'a', potion, 2, 'host');
+    const w = { ...where(session), world, st, hide: true };
+    expect(spendToken(game, session, 'a', potion, w)).toBe('Ann spends 1 🧪 Potion: Go to ? (not visited)');
+    // (Its one step, the spend's, never names the screen.)
+    expect(stepText(session.actionLog!.at(-1)!, true)).not.toMatch(/Cave/);
+    expect(st.positions.a.screen).toBe(cave.id);
   });
 });

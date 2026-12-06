@@ -272,7 +272,7 @@
     // (For the players picked: nobody picked, it does nothing, and the landing isn't run.)
     if ('who' in a && a.who === 'selected' && !selected.length) return void hint('Pick who it’s for first (1–9)');
     const go = () =>
-      runAction({ ...ctx, chosen: [who] }, a, ...(bs ? spaceActText(game, seen, s, a, on, !!ctx.teams) : [`${s.name}: ${actText(a, on, game)}`]));
+      runAction({ ...ctx, chosen: [who] }, a, ...(bs ? spaceActText(game, seen, s, a, on, !!ctx.teams, session) : [`${s.name}: ${actText(a, on, game)}`]));
     // (The landing's own: it counts as run, for the check before Next turn ▶.)
     toast(on === 'land' ? runLanding(game, session, s, go) : go(), 3000);
   }
