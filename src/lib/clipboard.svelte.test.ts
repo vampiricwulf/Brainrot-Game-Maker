@@ -394,6 +394,19 @@ describe('the 🗜 copy for phones of a copied thing’s picture (MERGES-3-SPEC 
     }
   });
 
+  it('a file held with no copy for phones doesn’t take one from another game that has the same file', () => {
+    heldFromA();
+    clipboard.media = clipboard.media.filter((m) => !m.phoneCopy);
+    const b = alsoHasF(5);
+    copyElements(b, [newTextEl('x')], null);
+    expect(clipboard.media.map((m) => m.id)).toEqual(['vidF']);
+    holdUsedBy(b, newClue());
+    expect(clipboard.media.map((m) => m.id)).toEqual(['vidF']);
+    const c = newGame();
+    paste(c, clipboard.actions);
+    expect(c.media.map((m) => m.id)).toEqual(['vidF']);
+  });
+
   it('a slide copied earlier keeps its copy too, and the thing copied now that shows the file takes this game’s', () => {
     const a = heldFromA();
     const slide = textSlide('Look');
