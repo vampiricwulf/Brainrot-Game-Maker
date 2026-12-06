@@ -18,7 +18,7 @@
   import { sentToText } from '../../lib/sentcards';
   import { liveGame } from '../../lib/tokens';
   import CardSend from './CardSend.svelte';
-  import { arrived, cardOffers, dropOffer, dropOffersBut, keptRow, offerShownAt, showPlace } from './offered.svelte';
+  import { arrived, dropOffer, dropOffersBut, keptRow, offersAt, showPlace } from './offered.svelte';
   import { runOutcome } from './outcomerun';
 
   let {
@@ -47,7 +47,7 @@
     const here = at;
     if (here) return untrack(() => showPlace(here));
   });
-  const list = $derived(cardOffers.list.filter((o) => o.round === session.currentRound && (at ? o.at === at : offerShownAt(o) === 'top')));
+  const list = $derived(offersAt(session.currentRound, at));
   /** The kept row, under the landing box (this round's). */
   const kept = $derived(at === 'land' && keptRow.now?.round === session.currentRound ? keptRow.now : null);
   const teams = $derived(buzzerOn(game.settings) && teamsOn(game.settings));

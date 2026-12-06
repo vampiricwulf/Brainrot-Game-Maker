@@ -310,12 +310,13 @@ describe('board game: the host’s moves on the stage', () => {
     const card: Action = { id: 'k', do: 'card', slide: textSlide('Psst'), to: 'trigger' };
     z.actions = [pts, card];
     sendNow(game, session, ['c'], { zone: z.id });
-    const ranBefore = bs().last?.ran;
+    // (Ann's turn has a landing not run yet.)
+    moveNow(game, session, 2);
     expect(runZoneAction(game, session, newLive(), z, pts, ['c'], [], false, `zone:${z.id}`)).toContain('Shadow Realm: ');
     expect(session.scoreLog.map((e) => [e.playerId, e.delta])).toEqual([['c', 100]]);
     expect(session.scoreLog.at(-1)?.reason).toMatch(/^Shadow Realm: /);
     // Never the turn's landing: Next turn ▶'s check isn't changed by it.
-    expect(bs().last?.ran).toBe(ranBefore);
+    expect([bs().last?.landed, landingRan(session, bs().last)]).toEqual([round.spaces[2].id, false]);
     // Nobody to run it for: the host is told to pick.
     expect(runZoneAction(game, session, newLive(), z, pts, [], [], false, 'zone-turn')).toBe('Pick who it’s for first');
     // One Undo takes it back.

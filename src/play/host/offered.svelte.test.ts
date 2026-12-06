@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { cardOffers, dropKeptRow, dropOffersBut, followKeptRow, keepRow, keptRow, offerCard, offerIn, offerShownAt, showPlace } from './offered.svelte';
+import {
+  cardOffers,
+  dropKeptRow,
+  dropOffersBut,
+  followKeptRow,
+  keepRow,
+  keptRow,
+  offerCard,
+  offerIn,
+  offersAt,
+  offerShownAt,
+  showPlace,
+} from './offered.svelte';
 import { textSlide, type Action } from '../../lib/model';
 
 const offer = (from: string) => ({ from, slide: textSlide('Psst'), to: [], until: 'round' as const });
@@ -30,8 +42,9 @@ describe('a 🤫 card an action offers', () => {
     const [row, card] = cardOffers.list;
     // Both places on screen: the turn row ('zone-turn') and the zone's card ('zone:z').
     const goes = [showPlace('zone-turn'), showPlace('zone:z')];
-    /** What a CardOffers at `at` lists (CardOffers.svelte's filter). */
-    const listedAt = (at?: string) => cardOffers.list.filter((o) => (at ? o.at === at : offerShownAt(o) === 'top')).map((o) => o.key);
+    /** What a CardOffers at `at` lists (CardOffers.svelte's own filter); another round's place lists nothing. */
+    const listedAt = (at?: string) => offersAt(1, at).map((o) => o.key);
+    expect(offersAt(2, 'zone-turn')).toEqual([]);
     expect([listedAt('zone-turn'), listedAt('zone:z'), listedAt()]).toEqual([[row.key], [card.key], []]);
     // The turn row goes (Next turn ▶): its offer joins the rest at the top, still once.
     goes[0]();

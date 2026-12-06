@@ -51,6 +51,10 @@ export function showPlace(at: string): () => void {
 export const offerShownAt = (o: Pick<OpenOffer, 'at'>, places: Record<string, number> = offerPlaces): 'placed' | 'top' =>
   o.at && (places[o.at] ?? 0) > 0 ? 'placed' : 'top';
 
+/** What a CardOffers at `at` lists in this round: the offers made there, or (none) the rest, shown at the top. */
+export const offersAt = (round: number, at?: string): OpenOffer[] =>
+  cardOffers.list.filter((o) => o.round === round && (at ? o.at === at : offerShownAt(o) === 'top'));
+
 /** Offers that have come into view once (a new one takes the keys; one moving to another place doesn't). */
 export const arrived = new Set<number>();
 
