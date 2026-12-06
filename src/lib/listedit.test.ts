@@ -344,6 +344,8 @@ describe('a Show / Hide aimed at 🏆 How to win (MERGES-3-SPEC §W.5, W2)', () 
   it('a new Hide with nothing else to aim at aims at it; anything else here comes first', () => {
     expect(newShowTarget('hide', { ...none, win: true })).toBe('w');
     expect(newShowTarget('hide', { ...none, screens: ['m1/cave'], win: true })).toBe('c:m1/cave');
+    // Masked (one window, in play): the editor passes no screens, so it still aims at How to win.
+    expect(newShowTarget('hide', { ...none, screens: [], win: true })).toBe('w');
     expect(newShowTarget('hide', { ...none, spaces: ['s1'], win: true })).toBe('s:s1');
     expect(newShowTarget('reveal', { ...none, win: true })).toBe('next');
   });
