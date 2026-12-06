@@ -772,7 +772,9 @@ everywhere. The card has two lives, and the row says which:
   offers, as `{ key, round, at?, button, action, reason, quiet?, targets, source?, step? }` (`step`: the Log step
   that put it up, when there was one, §S.5 "Undo"). It is gone on a reload or a round
   change, and pressing the button again brings it back. Pressing a button whose card already waits replaces that card
-  (same button, same place), never stacks a second. **(spec's choice.)** The limit of four is each kind's own.
+  (same button, same place), never stacks a second. **(spec's choice.)** A ▶ Spend's card is its step's (build
+  review): each Spend cost a token, so a second Spend of the same token, by anyone, adds a card. The limit of four is
+  each kind's own, and counts the cards up: one confirmed, or taken off by an Undo, goes first.
 - **`RunContext` gains `offerScore`**, the twin of `offerCard` (`actions.ts:64`). Every place that passes `offerCard`
   passes it, with the same `at`. A context with neither (none is left after this area) refuses with "Open its card to
   confirm this one".
@@ -842,7 +844,9 @@ in one window as it does for a 🤫 offer (`:46`), and Confirm's score events an
   press was part of a step (a ▶ Spend that spent the token, a landing run by ▶ Run all), **the waiting card belongs
   to that step**: it keeps the step's id and shows only while the step is in the log, so Undo of the Spend or the
   landing takes the card off with it (it can't be confirmed for a token that was given back) and Redo brings it
-  back. Offers are outside the log, so the store checks this itself.
+  back. Offers are outside the log, so the store checks this itself. A landing's card with no step of its own (its
+  button pressed alone, a ▶ Run all that did nothing else) belongs to the move that landed (build review), and the
+  button pressed on the landed space's own card puts it under the landing box, as ▶ Run all there does.
 - **Not included**: a card for "Everyone"; 🎁 reward lists (tokens only); a slice's Score and a question's Worth stay
   two things.
 
@@ -2159,7 +2163,8 @@ against lane 1.
 8. **Q: a pop-up's covered pictures start covered at every firing**: the asking step forgets their record entries
    (§Q.3).
 9. **S: the row's hint words**, and the checklist's new words "Only a die face can do that" (§S.2).
-10. **S: pressing a button whose card already waits replaces that card** (§S.3).
+10. **S: pressing a button whose card already waits replaces that card** (§S.3); not a ▶ Spend's, which is its step's:
+    a second Spend adds a card.
 11. **S: one place component draws 🤫 offers and score cards** (§S.5).
 12. **S: a card is not a deciding action.** ▶ Run all, on a space's card, the landing box, Next turn's check and an
     RPG object's card, runs every button and puts a card up to wait, never confirming it; ▶ Start still runs a roll,
