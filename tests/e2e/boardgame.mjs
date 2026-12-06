@@ -1754,6 +1754,7 @@ try {
     await showWin.click();
     await onStage.waitFor({ timeout: 5000 });
     const said = toastsIn(p, { hasText: 'Show How to win' });
+    await said.first().waitFor({ timeout: 5000 });
     assert(
       (await onStage.innerText()).includes(RULE) && (await said.count()) >= 1 && !(await said.first().innerText()).includes(RULE),
       `a space’s “Show How to win” button puts the rule on the board, its words never in what it says (${(await said.first().innerText()).replace(/\s+/g, ' ')})`,
