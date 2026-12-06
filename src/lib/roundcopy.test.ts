@@ -761,6 +761,102 @@ describe('a paste between games: one rule for what comes along (addCopied, MERGE
     expect(again.pasted[0].do === 'stat' && again.pasted[0].field).toBe(copy.id);
   });
 
+  it('a second paste after a show’s copy (the same game id) still uses the editor’s first copy, never “(copy 2)”', () => {
+    const a = shopGame();
+    const b = newGame();
+    b.statFields = [{ ...newStatField('Potion'), price: 9 }];
+    const held = heldOf(a.g);
+    // (The game being played: a copy of the editor's, taken before the first paste.)
+    const live = clone(b);
+    addCopied(b, [give(a.potion.id)], held);
+    const copy = b.statFields[1];
+    addCopied(live, [give(a.potion.id)], held);
+    expect(live.statFields!.map((f) => f.name)).toEqual(['Potion', 'Potion (copy)']);
+    const again = addCopied(b, [give(a.potion.id)], held);
+    expect(b.statFields.map((f) => f.name)).toEqual(['Potion', 'Potion (copy)']);
+    expect(again.pasted[0].do === 'stat' && again.pasted[0].field).toBe(copy.id);
+  });
+
+  it('a second paste that uses an earlier copy doesn’t bring in again what that copy used when it came', () => {
+    const a = newGame();
+    const prize = newWheel('Prize');
+    a.wheels.push(prize);
+    const key = { ...newStatField('Key'), onUse: [{ id: newId(), do: 'wheel', wheel: prize.id } as Action] };
+    a.statFields = [key];
+    const b = newGame();
+    b.statFields = [{ ...newStatField('Key'), price: 9 }];
+    const held = heldOf(a);
+    addCopied(b, [give(key.id)], held);
+    expect(b.statFields.map((f) => f.name)).toEqual(['Key', 'Key (copy)']);
+    expect(b.wheels.map((w) => w.name)).toEqual(['Prize']);
+    // Its Spend button taken off here, and the wheel deleted: pasting again brings no wheel back.
+    const copy = b.statFields[1];
+    copy.onUse = [];
+    b.wheels = [];
+    const again = addCopied(b, [give(key.id)], held);
+    expect(b.wheels).toEqual([]);
+    expect(again.pasted[0].do === 'stat' && again.pasted[0].field).toBe(copy.id);
+    expect(again.said).toBe('');
+  });
+
+  it('two games made from the Mini quest: a pasted Village uses this game’s Potion, Sword and shop (their Spend buttons name its HP and Power)', () => {
+    const a = newGame();
+    a.rounds.push(miniQuestRound(a));
+    const b = newGame();
+    b.rounds.push(miniQuestRound(b));
+    const tokens = b.statFields!.map((f) => f.name);
+    const village = a.worlds![0].maps[0].screens[0];
+    const out = addCopied(b, clone(village), heldOf(a));
+    expect(b.statFields!.map((f) => f.name)).toEqual(tokens);
+    expect(b.shops!.map((x) => x.name)).toEqual(['Village shop']);
+    expect(JSON.stringify(out.pasted)).toContain(b.shops![0].id);
+    expect(out.said).toBe('Used this game’s “HP”, “Gold”, “Power”, “Potion”, “Sword” and “Village shop”');
+    // A round between them, too (Import rounds…): no copies.
+    const copied: string[] = [];
+    addBundledRound(b, bundleRound(a, a.rounds[0]), undefined, copied);
+    expect(copied).toEqual([]);
+    expect(b.statFields!.map((f) => f.name)).toEqual(tokens);
+    expect(b.shops!.map((x) => x.name)).toEqual(['Village shop']);
+  });
+
+  it('a token listed before the stat its Spend button gives is matched too; one that heals another amount comes in as a copy', () => {
+    const made = (heal: number) => {
+      const g = newGame();
+      const hp = newStatField('HP');
+      const potion = { ...newStatField('Potion'), price: 2, onUse: [{ id: newId(), do: 'stat', field: hp.id, op: 'add', amount: heal } as Action] };
+      g.statFields = [potion, hp];
+      return { g, hp, potion };
+    };
+    const a = made(3);
+    const b = made(3);
+    const out = addCopied(b.g, [give(a.potion.id, 1)], heldOf(a.g));
+    expect(b.g.statFields!.map((f) => f.name)).toEqual(['Potion', 'HP']);
+    expect(out.pasted[0].do === 'stat' && out.pasted[0].field).toBe(b.potion.id);
+    expect(out.said).toBe('Used this game’s “HP” and “Potion”');
+    const c = made(5);
+    const other = addCopied(c.g, [give(a.potion.id, 1)], heldOf(a.g));
+    expect(c.g.statFields!.map((f) => f.name)).toEqual(['Potion', 'HP', 'Potion (copy)']);
+    // (The copy heals this game's HP.)
+    expect(JSON.stringify(c.g.statFields![2].onUse)).toContain(c.hp.id);
+    expect(other.said).toBe('Used this game’s “HP”. Brought the pasted “Potion” token as a copy (this game’s is unchanged)');
+  });
+
+  it('whose a token is counts: a players’ Gold isn’t the game’s, and of two HP the one that’s the same is used', () => {
+    const a = newGame();
+    const gold = newStatField('Gold');
+    const hp = newStatField('HP');
+    a.statFields = [gold, hp];
+    const b = newGame();
+    const pot = { ...newStatField('Gold'), owner: 'game' as const };
+    const bossHp = { ...newStatField('HP'), owner: 'opponent' as const, opponent: 'The Boss' };
+    const mine = newStatField('HP');
+    b.statFields = [pot, bossHp, mine];
+    const out = addCopied(b, [give(gold.id), give(hp.id)], heldOf(a));
+    expect(b.statFields.map((f) => f.name)).toEqual(['Gold', 'HP', 'HP', 'Gold (copy)']);
+    expect(out.pasted[0].do === 'stat' && out.pasted[0].field).toBe(b.statFields[3].id);
+    expect(out.pasted[1].do === 'stat' && out.pasted[1].field).toBe(mine.id);
+  });
+
   it('wheels and dice are matched by id only, never by name', () => {
     const a = newGame();
     a.wheels.push(newWheel('Spin'));

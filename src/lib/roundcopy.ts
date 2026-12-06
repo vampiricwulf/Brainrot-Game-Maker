@@ -261,9 +261,11 @@ const ROUND_NAMES: readonly NameKind[] = ['statFields', 'shops', 'cards'];
 /**
  * Where the bundle brings a token, stat or shop (of `kinds`) this game hasn't got but has one of the same name: a stat
  * of the same type is this game's own (one HP bar, not two, as the templates do; a token only when it's the same thing
- * to hold too: its price, slot, Spend button, one of a kind), and so is a shop or wheel that's the same apart from its
- * ids. Any other comes in under a new id (`copies`: named apart and said to be a copy); a copy made
- * for an earlier round from the same place is used again. Runs before settleIds, so what's this game's own reads as the
+ * to hold too: its price, slot, Spend button, one of a kind, whose it is), and so is a shop or wheel that's the same
+ * apart from its ids. What a thing points at is compared once that is settled: a Potion whose Spend heals HP matches
+ * this game's once HP is this game's own, so matching goes round until nothing more matches. Any other comes in under a
+ * new id (`copies`: named apart and said to be a copy); a copy made for an earlier round from the same place is used
+ * again. (Two that point at each other never match.) Runs before settleIds, so what's this game's own reads as the
  * same there. Returns the bundle so changed, the names of this game's ones it now uses, and the copies' ids.
  */
 function settleNames<T extends Things>(
@@ -274,41 +276,63 @@ function settleNames<T extends Things>(
 ): { b: T; merged: string[]; copies: Set<string> } {
   type Thing = Named & { type?: string };
   let json = JSON.stringify(bundle);
-  const swap = (from: string, to: string) => (json = json.split(JSON.stringify(from)).join(JSON.stringify(to)));
+  // (The bundle as it stands, read again after each swap.)
+  let cur: T | undefined;
+  const swap = (from: string, to: string) => {
+    json = json.split(JSON.stringify(from)).join(JSON.stringify(to));
+    cur = undefined;
+  };
+  const list = (kind: NameKind) => ((cur ??= JSON.parse(json) as T)[kind] ?? []) as Thing[];
   const key = (name: string) => name.trim().toLowerCase();
   const merged: string[] = [];
   const copies = new Set<string>();
   // This game's own, used in the bundle's place.
   const ours = new Set<string>();
-  // (Tokens and stats first: a shop then matches this game's when it uses this game's tokens.)
-  for (const kind of kinds) {
-    const mine = (game[kind] ?? []) as Thing[];
-    for (const x of ((JSON.parse(json) as T)[kind] ?? []) as Thing[]) {
-      if (mine.some((y) => y.id === x.id)) continue;
-      // A copy made for an earlier round from the same place.
-      const before = ids.get(x.id);
-      if (before && mine.some((y) => y.id === before)) {
-        swap(x.id, before);
-        ours.add(before);
-        continue;
-      }
-      // (One with no name, as an untitled 🤫 Card, is matched by its id only: two untitled cards aren’t the same card.)
-      const same = key(x.name) ? mine.find((y) => key(y.name) === key(x.name)) : undefined;
-      if (!same) continue;
-      if (
-        kind === 'statFields' ? same.type === x.type && sameContent(held(same), held(x)) : sameContent(noIds({ ...same, name: '' }), noIds({ ...x, name: '' }))
-      ) {
-        swap(x.id, same.id);
-        ours.add(same.id);
-        if (!merged.includes(same.name)) merged.push(same.name);
-      } else {
-        const id = newId();
-        ids.set(x.id, id);
-        swap(x.id, id);
-        copies.add(id);
+  /**
+   * One pass over the kinds: what matches this game's is swapped for it; with `copy`, one of a name here that still
+   * doesn't is another thing, under a new id. True when anything was swapped.
+   */
+  const settle = (copy: boolean): boolean => {
+    let any = false;
+    // (Tokens and stats first: a shop then matches this game's when it uses this game's tokens.)
+    for (const kind of kinds) {
+      const mine = (game[kind] ?? []) as Thing[];
+      for (const { id } of list(kind)) {
+        const x = list(kind).find((y) => y.id === id);
+        if (!x || mine.some((y) => y.id === x.id)) continue;
+        // A copy made for an earlier round from the same place.
+        const before = ids.get(x.id);
+        if (before && mine.some((y) => y.id === before)) {
+          swap(x.id, before);
+          ours.add(before);
+          any = true;
+          continue;
+        }
+        // (One with no name, as an untitled 🤫 Card, is matched by its id only: two untitled cards aren’t the same card.)
+        const named = key(x.name) ? mine.filter((y) => key(y.name) === key(x.name)) : [];
+        const fits = (y: Thing) =>
+          kind === 'statFields' ? y.type === x.type && sameContent(held(y), held(x)) : sameContent(noIds({ ...y, name: '' }), noIds({ ...x, name: '' }));
+        // (Of two of that name here, the one that's the same: the players' HP, not the opponent's.)
+        const same = named.find(fits);
+        if (same) {
+          swap(x.id, same.id);
+          ours.add(same.id);
+          any = true;
+          if (!merged.includes(same.name)) merged.push(same.name);
+        } else if (copy && named.length) {
+          const to = newId();
+          ids.set(x.id, to);
+          swap(x.id, to);
+          copies.add(to);
+        }
       }
     }
-  }
+    return any;
+  };
+  // Until nothing more matches (a Potion that heals HP is the same thing to hold only once HP is this game's, and a
+  // token whose Spend opens a shop only once the shop is), then the copies.
+  while (settle(false));
+  settle(true);
   const b = JSON.parse(json) as Record<NameKind, Thing[] | undefined>;
   for (const kind of kinds) {
     const mine = (game[kind] ?? []) as Thing[];
@@ -317,8 +341,20 @@ function settleNames<T extends Things>(
   return { b: b as unknown as T, merged, copies };
 }
 
-/** What makes a token a thing of its own (a Potion that heals isn't one that doesn't): two of a name match only on these. */
-const held = (f: Named & Record<string, unknown>) => noIds({ price: f.price, wearable: f.wearable, onUse: f.onUse, spendCost: f.spendCost, unique: f.unique });
+/**
+ * What makes a token a thing of its own (a Potion that heals isn't one that doesn't, a players' Gold isn't the game's pot,
+ * nor the Boss's HP another opponent's): two of a name match only on these.
+ */
+const held = (f: Named & Record<string, unknown>) =>
+  noIds({
+    price: f.price,
+    wearable: f.wearable,
+    onUse: f.onUse,
+    spendCost: f.spendCost,
+    unique: f.unique,
+    owner: f.owner,
+    opponent: f.owner === 'opponent' ? f.opponent : undefined,
+  });
 
 /**
  * Add what `bundle` brings to `game` where it hasn't got it, settled first (settleNames, then settleIds): see
@@ -383,14 +419,16 @@ type PasteKind = (typeof PASTE_KINDS)[number][0];
 
 /**
  * The copies pastes made, by the game pasted into and the copied thing's id: a second paste of it uses the same copy
- * ("Gold (copy)", not "Gold (copy 2)"). It lasts as long as the clipboard does (the page).
+ * ("Gold (copy)", not "Gold (copy 2)"). Every copy made is kept: the game being played has the editor's game's id, and
+ * may hold a copy of its own that the editor's hasn't. It lasts as long as the clipboard does (the page).
  */
-const pasteCopies = new Map<string, CopyIds>();
+const pasteCopies = new Map<string, Map<string, string[]>>();
 
 /**
  * Paste `pasted` (copied from this game or another, with what it uses held on the clipboard: `held`) into `game`, with
  * the round's name rule (MERGES-3-SPEC §X.2). Of what `held` has, only what `pasted` uses comes into question, however
- * far (a token's Spend button's wheel), but not through one this game has by id: that is this game's own, whatever its
+ * far (a token's Spend button's wheel), but not through one this game has by id, nor through a copy an earlier paste
+ * made here: that is this game's own, whatever its
  * content (the clipboard holds what it was when copied), and "Kept this game’s “Gold”" is said when the two differ.
  * One this game hasn't got by id is matched by name and content (settleNames: a token when it's the same thing to hold,
  * a stat by name and type, a shop or 🤫 Card the same apart from its ids, an untitled 🤫 Card by id only; wheels and
@@ -405,18 +443,27 @@ export function addCopied<T>(game: Game, pasted: T, held: Held = clipboard, opts
   const mineOf = (kind: PasteKind, id: string) => ((game[kind] ?? []) as Named[]).find((y) => y.id === id);
   // What it uses of what's held, until nothing more comes in (a shop's tokens, a token's Spend buttons' wheels…).
   const pick = (json: string) => PASTE_KINDS.map(([k]) => heldOf(k).filter((x) => json.includes(x.id) && !mineOf(k, x.id)));
+  const made = pasteCopies.get(game.id) ?? new Map<string, string[]>();
+  pasteCopies.set(game.id, made);
+  // The copy this game has of each copied thing an earlier paste brought.
+  const ids: CopyIds = new Map();
+  for (const [from, copies] of made) {
+    const here = copies.find((id) => PASTE_KINDS.some(([k]) => mineOf(k, id)));
+    if (here) ids.set(from, here);
+  }
+  // (Nor through a copy an earlier paste made: this game's own too, whatever it uses now.)
+  const walked = (f: Named[][]) => f.map((l, i) => l.filter((x) => !mineOf(PASTE_KINDS[i][0], ids.get(x.id) ?? '')));
   let found = pick(JSON.stringify(pasted ?? null));
-  for (let more = pick(JSON.stringify([pasted, found])); more.flat().length > found.flat().length; more = pick(JSON.stringify([pasted, found]))) found = more;
+  for (let more = pick(JSON.stringify([pasted, walked(found)])); more.flat().length > found.flat().length; more = pick(JSON.stringify([pasted, walked(found)])))
+    found = more;
   // This game's own by id, where the copied one differs.
-  const uses = JSON.stringify([pasted, found]);
+  const uses = JSON.stringify([pasted, walked(found)]);
   const kept: string[] = [];
   for (const [kind, word] of PASTE_KINDS)
     for (const x of heldOf(kind)) {
       const mine = uses.includes(x.id) && mineOf(kind, x.id);
       if (mine && !sameContent(mine, x)) kept.push(thingWords(kind, mine, word));
     }
-  const ids = pasteCopies.get(game.id) ?? new Map<string, string>();
-  pasteCopies.set(game.id, ids);
   const bundle = {
     pasted: clone(pasted),
     worlds: [],
@@ -426,6 +473,7 @@ export function addCopied<T>(game: Game, pasted: T, held: Held = clipboard, opts
     pasted: T;
   };
   const named = settleNames(game, bundle, ids);
+  for (const [from, to] of ids) if (!made.get(from)?.includes(to)) made.set(from, [...(made.get(from) ?? []), to]);
   const b = named.b;
   const copied: string[] = [];
   const added = addSettled(game, b, named.copies, copied);

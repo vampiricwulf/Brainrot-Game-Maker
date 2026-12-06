@@ -1077,7 +1077,8 @@ Nothing saved changes. In memory:
   (`settleNames`, never `settleIds`), adds what is new with its files and their 🗜 phone copies, and **returns the
   pasted thing with its ids settled**, plus the words to say. Every caller uses what comes back.
 - **A memory of copies made** on the clipboard (the round path's `CopyIds`), keyed by the copied thing's own id, so a
-  second paste of the same copied thing reuses "Gold (copy)". It is cleared with the clipboard.
+  second paste of the same copied thing reuses "Gold (copy)". It is cleared with the clipboard. (As built: kept per game id, every copy made of a copied thing, since the game being played has the editor's
+  game's id; and a paste doesn't walk through an earlier copy, which is this game's own, whatever it uses now.)
 - **`adoptUsedBy` goes; `takeCopiedSlide` moves to `roundcopy.ts`.** `holdUsedBy` and `adoptMedia` stay in
   `clipboard.svelte.ts`.
 - **The copy side holds phone copies** (X1): `holdUsedBy` and `holdMedia` also keep the 🗜 phone copies of the files
@@ -1094,8 +1095,13 @@ token the panel masks.
 ### X.5 Every feature of every part, and how it's kept
 
 - **The round rule's limits become the one rule's**: a token matches only when it is the same thing to hold (price,
-  slot, Spend buttons, one of a kind); a stat by name and type; a shop or card when the same apart from ids; an
-  untitled 🤫 Card by id only; tokens settle before shops.
+  slot, Spend buttons, one of a kind, whose it is: a players' Gold is not the game's pot); a stat by name and type; a
+  shop or card when the same apart from ids; an untitled 🤫 Card by id only; tokens settle before shops. What a thing
+  points at is compared once that is settled, so matching goes round until nothing more matches (a Potion whose Spend
+  heals HP is this game's once HP is), and only then is a copy made; two things that point at each other still don't
+  match. (Review fix, 2026-12-06: this reaches Import rounds… too, as it shares the rule.)
+- **A button pasted into a 🎁 reward list** whose token is the game's or an opponent's is left out (counted in the
+  "can't work here" toast) before anything comes along with it. (Review fix, 2026-12-06.)
 - **Wheels and dice are not matched by name**, as in a round copy (`settleNames` settles tokens, stats, shops and
   🤫 Cards): one this game doesn't have by id comes in, and one it has by id is this game's own.
 - **Each paste stays one undo step** with its files and what it brought. Ctrl+V and the paste menus stay where they
