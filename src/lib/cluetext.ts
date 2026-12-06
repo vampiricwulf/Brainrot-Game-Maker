@@ -173,19 +173,38 @@ export function followClueText(game: Game, slides: Slide[] = clueSlides(game)): 
 /**
  * Make a change that may add slides (a row, a category, an import, a partner clue's cards), then give the clue text to
  * the main texts it made: the ones `slides` had before keep the look they have, one styled by hand included (a bold
- * clue in a look that isn't stays bold). By the text's id, as a step may put in copies of the slides it had.
+ * clue in a look that isn't stays bold). By the text's id, as a step may put in copies of the slides it had. A card the
+ * change made a copy of its answer (answerCopied) keeps the answer's look too.
  */
 export function followNewClueText<T>(game: Game, slides: () => Slide[], change: () => T): T {
   const had = new Set(slides().flatMap((s) => mainText(s)?.id ?? []));
-  const out = change();
+  const was = answerCopies;
+  const copies = (answerCopies = new Set());
+  let out: T;
+  try {
+    out = change();
+  } finally {
+    answerCopies = was;
+  }
   followClueText(
     game,
     slides().filter((s) => {
       const t = mainText(s);
-      return !!t && !had.has(t.id);
+      return !!t && !had.has(t.id) && !copies.has(t.id);
     }),
   );
   return out;
+}
+
+/** While followNewClueText makes its change: the ids of the texts copied from an answer then (answerCopied). */
+let answerCopies: Set<string> | null = null;
+
+/**
+ * A card made a copy of the answer (⧉ Same as the answer, a partner clue's Card 1) is new, but its texts keep the
+ * answer's look as it is, one styled by hand included: followNewClueText leaves them out.
+ */
+export function answerCopied(ids: Iterable<string>): void {
+  if (answerCopies) for (const id of ids) answerCopies.add(id);
 }
 
 /**

@@ -23,6 +23,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 - Adding a row or a category, importing clues, 🔀 Randomize partner clues or making a tile a partner clue no longer restyles the clues already on the board: only the new ones take 🎨 Theme's clue text, so a clue you styled yourself keeps its look (e3d2d53f).
 - The tiebreaker's 🤫 cards follow 🎨 Theme's clue text, as a tile's and a Final's do: a font or colour change and Everything in the whole game reach them now, not only a new card (dcefa289).
+- A 🤫 Card 1 made as a copy of the answer (making a tile a partner clue, 🔀 Randomize partner clues) is an exact copy again: it keeps the answer's look, one you set by hand included, instead of taking 🎨 Theme's clue text, so its title on the phones is the answer's.
 
 ## 2026-12-05
 

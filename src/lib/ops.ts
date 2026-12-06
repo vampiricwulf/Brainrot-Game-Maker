@@ -31,7 +31,7 @@ import {
   type TextEl,
 } from './model';
 import { cardKept, newCard, partnerRules, partnerSpot, sameAsAnswer, startingCards } from './partner';
-import { clueSlides } from './cluetext';
+import { answerCopied, clueSlides } from './cluetext';
 import { CLUE_LOOK_KEYS } from './theme';
 import { slideHasContent } from './usage';
 
@@ -130,6 +130,8 @@ export function cardFromAnswer(holder: Pick<Clue, 'answerSlide'>, card: ClueCard
   }
   card.background = copy.background;
   card.elements = copy.elements;
+  // (A copy, the answer's look and all: a new clue's clue text doesn't restyle it.)
+  answerCopied(copy.elements.map((e) => e.id));
 }
 
 // ---------- A clue's question slides ----------

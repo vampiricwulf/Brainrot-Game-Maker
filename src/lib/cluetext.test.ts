@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from './testgame';
-import { newRound, newTextEl, textSlide, type BoardRound, type Game, type TextEl } from './model';
+import { cardSlides, newRound, newTextEl, setSlideText, textSlide, type BoardRound, type Game, type TextEl } from './model';
 import { addCard } from './partner';
 import { ANY_SERVER, phoneCard } from './phonecard';
 import {
@@ -17,7 +17,7 @@ import {
   textSlidesOf,
 } from './cluetext';
 import { CLUE_LOOK_KEYS, type ClueLook } from './theme';
-import { addCategory, insertRow, STYLE_KEYS } from './ops';
+import { addCategory, insertRow, randomizePartnerTiles, setClueType, STYLE_KEYS } from './ops';
 
 const board = (g: Game) => g.rounds[0] as BoardRound;
 /** A clue's main text (category i, its first clue's question). */
@@ -229,6 +229,42 @@ describe('the clue text, a whole look', () => {
     // A size that keeps the pick still lands.
     setClueLook(g, { size: 100 });
     expect(cardMain.size).toBe(100);
+  });
+
+  it('a 🤫 card made a copy of the answer keeps the answer’s look, one styled by hand in a new box’s values included', () => {
+    const g = jeopardyGame();
+    setClueLook(g, { size: 72, weight: 400 });
+    const r = board(g);
+    const slides = () => r.categories.flatMap((c) => c.clues.flatMap(textSlidesOf));
+    // On two answers the main text is set back to bold, size 110 by hand, with a text box at 90 under it.
+    const styled = (i: number) => {
+      const clue = r.categories[i].clues[0];
+      setSlideText(clue.questionSlide, `Q${i}`);
+      const a = answer(g, i);
+      Object.assign(a, { text: 'PARIS', weight: 700, size: 110 });
+      clue.answerSlide.elements.push({ ...newTextEl('It is the capital', { x: 100, y: 800, w: 1720, h: 200 }), size: 90 });
+      return clue;
+    };
+    const same = (clue: (typeof r.categories)[0]['clues'][0]) => {
+      const main = cardSlides(clue)[0].elements[0] as TextEl;
+      expect([main.text, main.weight, main.size]).toEqual(['PARIS', 700, 110]);
+      expect(phoneCard(g, cardSlides(clue)[0], ANY_SERVER)).toMatchObject({ title: 'PARIS', text: 'It is the capital' });
+    };
+    // Made a partner clue (the tile's type), and placed by 🔀 Randomize partner clues.
+    const one = styled(0);
+    expect(followNewClueText(g, slides, () => setClueType(r, one, 'partner'))).toBe(true);
+    same(one);
+    const two = styled(1);
+    r.categories.forEach((c, i) => i !== 1 && c.clues.forEach((cl) => (cl.empty = true)));
+    followNewClueText(g, slides, () => randomizePartnerTiles(r, 2, () => 0, { keepExisting: true, cardFrom: 'answer' }));
+    expect(two.type).toBe('partner');
+    same(two);
+    // An empty starting card is new: it takes the look.
+    const three = r.categories[1].clues[1];
+    setSlideText(three.answerSlide, 'Rome');
+    r.partnerCardFrom = 'empty';
+    followNewClueText(g, slides, () => setClueType(r, three, 'partner'));
+    expect([(cardSlides(three)[0].elements[0] as TextEl).weight, (cardSlides(three)[0].elements[0] as TextEl).size]).toEqual([400, 72]);
   });
 
   it('the Theme page’s line', () => {
