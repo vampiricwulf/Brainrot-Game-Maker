@@ -44,7 +44,7 @@ import { addScreenBeside, ensureWorld, mapState, moveTo, newRpgRound, newVariant
 import { objectSeen } from './hidden';
 import { goToRound, newSession } from './session';
 import { sendNow } from '../play/boardgame/bgops';
-import { runOutcome, type OutcomeWhere } from '../play/host/outcomerun';
+import { movesAway, runOutcome, type OutcomeWhere } from '../play/host/outcomerun';
 import { newStatField, statNumber, statValue } from './toolset';
 
 function setup(): RunContext {
@@ -1088,5 +1088,40 @@ describe('a slice’s or a face’s board moves, run from the tool’s box (MERG
     expect(has()).toEqual([1, 1, 3]);
     // (Nobody tagged nor picked: the box asks first, as ever.)
     expect(runOutcome(box(), coins, 'Chance → Coin')).toBe('Tag who it was for first');
+    // In the row kept under the landing box the tag chips went with the wheel: it says to pick with 1–9.
+    expect(runOutcome(box({ at: 'land' }), coins, 'Chance → Coin')).toBe('Pick who it’s for first (1–9)');
+  });
+
+  it('a board move for Everyone or Whoever’s up needs no tag', () => {
+    const { game, session, round, bs, box } = playing();
+    sendNow(game, session, ['a', 'b', 'c'], { space: round.spaces[5].id });
+    expect(runOutcome(box(), { id: 'm', do: 'steps', steps: -1, who: 'all' }, 'Chance → Back 1')).toBe(
+      'Chance → Back 1: Back 1 space: Ann, Bob & Cat · Landed on Space 5 · Landed on Space 5 · Landed on Space 5',
+    );
+    expect(['a', 'b', 'c'].map((id) => bs().positions[id].space)).toEqual(Array(3).fill(round.spaces[4].id));
+    runOutcome(box(), { id: 'sk', do: 'skip', turns: 1, who: 'picker' }, 'Chance → Nap');
+    expect(bs().skips).toEqual({ a: 1 });
+  });
+
+  it('at a dead end (no way on) it says so and changes nothing: the wheel stays', () => {
+    const { game, session, round, bs, box } = playing();
+    const end = round.spaces.at(-1)!;
+    end.next = [];
+    sendNow(game, session, ['b'], { space: end.id });
+    const before = JSON.stringify(bs());
+    const steps = session.actionLog?.length ?? 0;
+    expect(runOutcome(box({ chosen: ['b'] }), { id: 'f', do: 'steps', steps: 1, who: 'party' }, 'Chance → On 1')).toBe('Nowhere to go from here');
+    expect([JSON.stringify(bs()), session.actionLog?.length ?? 0]).toEqual([before, steps]);
+    // (Back from there is a way: it goes.)
+    expect(runOutcome(box({ chosen: ['b'] }), back3, 'Chance → Back 3')).toContain('Landed on Space 9');
+  });
+
+  it('only a ↔ Move in a board-game round puts the tool away; ⏭ Skip and 🔁 Roll again leave it up', () => {
+    const { game, session } = playing();
+    const skip: Action = { id: 'sk', do: 'skip', who: 'party' };
+    const again: Action = { id: 'ag', do: 'again', who: 'party' };
+    expect([back3, skip, again].map((a) => movesAway({ game, session }, a))).toEqual([true, false, false]);
+    goToRound(session, game, 0);
+    expect(movesAway({ game, session }, back3)).toBe(false);
   });
 });

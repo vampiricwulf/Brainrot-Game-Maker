@@ -3,6 +3,7 @@
 import { describeAction, isBoardMove, needsPlayers, runAction, targets, type RunContext } from '../../lib/actions';
 import type { Live } from '../../lib/live';
 import type { Action, Game, Session } from '../../lib/model';
+import { clampSteps, walk } from '../../lib/boardgame';
 import { boardNow, offBoard } from '../boardgame/bgops';
 import { rpgNow } from '../rpg/hostops';
 import { offerIn } from './offered.svelte';
@@ -51,18 +52,30 @@ export function outcomeContext(w: OutcomeWhere, a: Action): RunContext {
 
 /**
  * Why the button can't run now, said before anything is put away (null: it can). A ↔ Move for nobody on a space (in a
- * zone) says so, as ▶ Move does: the wheel stays, for its other buttons.
+ * zone) says so, as ▶ Move does, and one that would take nobody anywhere (a dead end: no way on, or nothing behind
+ * Start) says "Nowhere to go from here": the wheel stays, for its other buttons.
  */
 export function outcomeRefused(w: OutcomeWhere, a: Action): string | null {
-  if (needsPlayers(a, w.game) && !w.chosen.length && !w.selected.length) return 'Tag who it was for first';
+  // (A board move for Everyone or Whoever's up needs no tag: the runner finds them itself. In the kept row the tag chips
+  // went with the wheel, so it says how to pick.)
+  const tagless = isBoardMove(a) && (a.who === 'all' || a.who === 'picker');
+  if (!tagless && needsPlayers(a, w.game) && !w.chosen.length && !w.selected.length)
+    return w.at === 'land' ? 'Pick who it’s for first (1–9)' : 'Tag who it was for first';
   if (!isBoardMove(a)) return null;
   const ctx = outcomeContext(w, a);
   const { board, bs } = ctx;
   if (!board || !bs) return 'This works only in board-game rounds';
   const who = targets(ctx, a.who ?? 'party');
   if (!who.length) return 'Pick who it’s for first';
-  const off = a.do === 'steps' ? who.map((id) => offBoard(w.session, board, bs, id)) : [];
-  return off.length && off.every(Boolean) ? off[0] : null;
+  if (a.do !== 'steps') return null;
+  const off = who.map((id) => offBoard(w.session, board, bs, id));
+  if (off.every(Boolean)) return off[0];
+  const steps = clampSteps(Math.round(a.steps) || 0);
+  const stuck = (id: string): boolean => {
+    const way = walk(board, bs.positions[id]!.space!, steps, undefined, bs.prev?.[id]);
+    return !way.path.length && !way.fork;
+  };
+  return steps !== 0 && who.every((id, i) => off[i] || stuck(id)) ? 'Nowhere to go from here' : null;
 }
 
 /**
