@@ -184,7 +184,7 @@ export function coveredItems(game: Game): CoveredItem[] {
 
 /**
  * Every Buttons list in the game, named as allSlides names where its slides are: an RPG object's (every look), a board
- * space's, a wheel slice's or die face's (allOutcomes), an old item's and a token's Spend.
+ * space's or zone's, a wheel slice's or die face's (allOutcomes), an old item's and a token's Spend.
  */
 function buttonLists(game: Game): { actions: Action[] | undefined; where: string }[] {
   const out: { actions: Action[] | undefined; where: string }[] = [];
@@ -195,8 +195,7 @@ function buttonLists(game: Game): { actions: Action[] | undefined; where: string
           for (const el of look.slide.elements)
             out.push({ actions: el.role?.actions, where: `${w.name} · ${m.name} · ${sc.name}${look.name ? ` (${look.name})` : ''} · ${el.name || 'object'}` });
   game.rounds.forEach((r, ri) => {
-    if (isBoardGame(r))
-      for (const sp of r.spaces) out.push({ actions: [...(sp.onPass ?? []), ...(sp.onLand ?? [])], where: `${roundName(r, ri)} · ${sp.name}` });
+    if (isBoardGame(r)) for (const p of placeButtons(r)) out.push({ actions: p.actions, where: `${roundName(r, ri)} · ${p.name}` });
   });
   for (const { name, outcome: o } of allOutcomes(game)) out.push({ actions: o.actions, where: `${name}: ${o.label}` });
   for (const it of game.items ?? []) out.push({ actions: it.onUse, where: `Item: ${it.name}` });
