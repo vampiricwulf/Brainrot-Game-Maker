@@ -16,13 +16,13 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Changed
 
-- Use this style elsewhere › Everything in the whole game now makes that look the game's clue text in 🎨 Theme: the whole look (size, weight, outline, shadow, glow, box, alignment), not only a font and a colour. New tiles, Finals, slides and 🤫 cards come in it, saved and shared themes carry it, and it reaches 🤫 cards (each keeps its title on the phones). 🎨 Theme › Clue text shows the look in one line, with ✕ Reset look (cf60e2f4, 954eb8e9).
-- The Final's category on stream is drawn in the clue text's whole look, so it keeps matching the Final's question; a long one still shrinks to fit its place (56da6580).
+- Use this style elsewhere › Everything in the whole game now makes that look the game's clue text in 🎨 Theme: the whole look (size, weight, outline, shadow, glow, box, alignment), not only a font and a colour. New tiles, Finals, slides and 🤫 cards come in it, saved and shared themes carry it, and it reaches 🤫 cards (each keeps its title on the phones). 🎨 Theme › Clue text shows the look in one line, with ✕ Reset look (cf60e2f4, 954eb8e9, d27391ad, a18c9c46).
+- The Final's category on stream is drawn in the clue text's whole look, so it keeps matching the Final's question; a long one still shrinks to fit its place (56da6580, 41419b44).
 
 ### Fixed
 
-- Adding a row or a category, importing clues, 🔀 Randomize partner clues or making a tile a partner clue no longer restyles the clues already on the board: only the new ones take 🎨 Theme's clue text, so a clue you styled yourself keeps its look.
-- The tiebreaker's 🤫 cards follow 🎨 Theme's clue text, as a tile's and a Final's do: a font or colour change and Everything in the whole game reach them now, not only a new card.
+- Adding a row or a category, importing clues, 🔀 Randomize partner clues or making a tile a partner clue no longer restyles the clues already on the board: only the new ones take 🎨 Theme's clue text, so a clue you styled yourself keeps its look (e3d2d53f).
+- The tiebreaker's 🤫 cards follow 🎨 Theme's clue text, as a tile's and a Final's do: a font or colour change and Everything in the whole game reach them now, not only a new card (dcefa289).
 
 ## 2026-12-05
 
