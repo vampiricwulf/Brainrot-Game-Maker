@@ -88,7 +88,7 @@
     sidesOn,
     sidesText,
     raceVerb,
-    manyWord,
+    partHeading,
     rivalIds,
     rivalPart,
     rivalsOn,
@@ -696,6 +696,11 @@
     const seats = (sidesOn(s) ? partSides(s).guessers : roles.guesser ? [roles.guesser] : []).filter((id) => session.players.some((p) => p.id === id));
     return seats.length && ((room && roomHasAnswers()) || session.remote?.answers?.id === partnerAnswerId(s)) ? seats : [];
   });
+  /**
+   * Each for themselves: the racers judged already, whose phone box has closed (as partnerAnswerAsk closes it) while
+   * the others race on.
+   */
+  const guessClosed = $derived(rivalsOn(s) ? guessSeats.filter((id) => !!marks[id]) : []);
   /** This play's guesses (a tile played again starts with none). */
   const guessed = $derived(session.remote?.answers?.id === partnerAnswerId(s) ? session.remote.answers.seats : {});
 
@@ -1411,11 +1416,13 @@
           {session}
           {dual}
           players={guessSeats}
+          asGiven
           answers={guessed}
-          title="✍ {manyWord(words.guesser, guessSeats.length > 1)}"
+          title="✍ {partHeading(rules, 'guesser', guessSeats.length > 1)}"
           phones={answerPhones}
           teams={buzzerOn(game.settings) && teamsOn(game.settings)}
           open={!session.revealed && !verdict.judged}
+          closed={guessClosed}
           answerUp={!!session.revealed}
           wordsUp={!!session.revealed}
           neverLocks

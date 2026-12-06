@@ -882,12 +882,21 @@ export function manyVerb(verb: string, many: boolean): string {
 
 /**
  * A part's word for several, as a heading ("Guesser" → "Guessers", "Answerer" → "Answerers"): only a word ending in a
- * small letter takes an s (y → ies, s or x → es); one that ends otherwise ("Half B", a host's "Team 2") stays as it is.
+ * small letter takes an s (y → ies, s or x → es); one that ends otherwise ("Half B") stays as it is. For a game's own
+ * word only: a host's own word stays as they typed it (partHeading).
  */
 export function manyWord(word: string, many: boolean): string {
   if (!many || !/[a-z]$/.test(word)) return word;
   if (/[^aeiou]y$/.test(word)) return word.slice(0, -1) + 'ies';
   return /(s|x|sh|ch)$/.test(word) ? word + 'es' : word + 's';
+}
+
+/**
+ * A part's word as the ✍ box's heading: the game's own, for several its plural (manyWord); a host's own word as they
+ * typed it, for one or several ("Guessers", "Everyone else", a word in another language: no rule can tell those apart).
+ */
+export function partHeading(rules: PartnerRules, part: PartnerRole, many: boolean): string {
+  return manyWord(partWords(rules)[part], many && !rules.words?.[part]?.trim());
 }
 
 /**

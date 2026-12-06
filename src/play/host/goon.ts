@@ -956,6 +956,22 @@ export function phoneAnswers(
 }
 
 /**
+ * The ✍ answers box's rows: of `ids`, those still in the game, in the players' order; or `asGiven`, in the order given
+ * (a 🤝 partner clue's guessers: the side's lead first, as the parts line names them).
+ */
+export function answerRows<P extends { id: Id }>(players: readonly P[], ids: readonly Id[], asGiven = false): P[] {
+  return asGiven ? ids.flatMap((id) => players.find((p) => p.id === id) ?? []) : players.filter((p) => ids.includes(p.id));
+}
+
+/**
+ * Who the ✍ box's count still counts (phoneAnswers' `ids`): a seat whose phone box has closed already while the box is
+ * open (`closed`: a 🤝 racer judged) with no answer in is left out, so the count stops waiting for them.
+ */
+export function stillAnswering(ids: readonly Id[], sent: (id: Id) => boolean, closed: readonly Id[]): Id[] {
+  return ids.filter((id) => sent(id) || !closed.includes(id));
+}
+
+/**
  * The ✍ answers box (AnswersHost): whether its words may show, and what its heading adds once answers close. A
  * host-panel secrecy rule: in one window (`dual` false) the panel is on stream, so the words wait.
  * - `wordsUp` given (a 🤝 partner clue's guesses, whose ask closes at the verdict, before the answer is up): the words

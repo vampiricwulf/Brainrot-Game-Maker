@@ -306,6 +306,16 @@ try {
   await host.getByRole('button', { name: /^Right: Cat( |$)/ }).click();
   assert(await says(cat, '✔ Right! +$400'), 'Cat’s phone: “✔ Right! +$400”');
   assert(!(await cat.getByLabel(/Your answer/).isVisible()), 'Cat’s ✍ box has closed');
+  const catIn = guessBox.locator('[data-answer-in]', { hasText: 'Cat' });
+  assert(
+    await until(async () => (await catIn.getAttribute('title')) === 'No answer' && (await catIn.locator('.text').innerText()).trim() === '—'),
+    `the ✍ box: Cat’s row says no guess came (“—”, “No answer”), not that he’s still typing (${await catIn.innerText()})`,
+  );
+  assert(
+    (await guessBox.locator('[data-answer-in]', { hasText: 'Bob 📨' }).count()) === 1 &&
+      (await tallyNow()).startsWith('1 of 1 phone answered · Dan answers out loud'),
+    `Bob’s row still says his guess is in, and the count no longer waits for Cat (${await tallyNow()})`,
+  );
   assert(
     await until(async () => (await dots.count()) === 2 && (await stage.locator('[data-race-guesses] .dot.in').count()) === 1),
     'the stage keeps Bob’s filled dot and Dan’s hollow one, and none for Cat (judged, no guess in)',
@@ -349,10 +359,24 @@ try {
   await box.waitFor();
   const picked2 = box.getByRole('button', { name: 'Ann picked it' });
   if (await picked2.count()) await picked2.click();
+  // Bob off the side and back on: Cat leads it now, Bob last ("Cat, Dan, Bob"), not the players' order.
+  const sidesLine = box.locator('[data-partner-sides-line]');
+  const bobChip = box.locator('[data-partner-sides] button', { hasText: 'Bob' });
+  await bobChip.click();
+  assert(await until(async () => (await sidesLine.innerText()).trim() === 'Ann vs Cat, Dan'), `Bob is off the side (${await sidesLine.innerText()})`);
+  await bobChip.click();
+  assert(
+    await until(async () => (await sidesLine.innerText()).trim() === 'Ann vs everyone else' && (await bobChip.getAttribute('aria-pressed')) === 'true'),
+    `and back on it, last (${await sidesLine.innerText()})`,
+  );
   await host.keyboard.press('n');
   await stage.locator('[data-partner-badge]').waitFor();
   await guessBox.waitFor();
-  assertEq(JSON.stringify(await rowNames()), JSON.stringify(['Bob', 'Cat', 'Dan']), 'the box has every guesser on the side, in order');
+  assertEq(
+    JSON.stringify(await rowNames()),
+    JSON.stringify(['Cat', 'Dan', 'Bob']),
+    'the box has every guesser on the side, in the side’s order (its lead first), not the players’',
+  );
   assert((await guessBox.getByText('✍ Guessers', { exact: true }).count()) === 1, 'headed “✍ Guessers”');
   for (const [p, name] of /** @type {const} */ ([
     [bob, 'Bob'],

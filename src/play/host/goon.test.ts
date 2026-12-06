@@ -44,6 +44,8 @@ import {
   mergeItems,
   onVerb,
   phoneAnswers,
+  answerRows,
+  stillAnswering,
   quietKinds,
   revealStep,
   ringNow,
@@ -513,6 +515,35 @@ describe('what’s left (3.4)', () => {
     const many = [...ps, { id: 'd', name: 'Dee' }, { id: 'e', name: 'Eve' }];
     expect(phoneAnswers(many, ['a', 'b', 'c', 'd', 'e'], ['a'], sent).loud).toBe('4 players answer out loud');
     expect(phoneAnswers(many, ['a', 'b', 'c', 'd'], ['a'], sent).loud).toBe('Bob, Cat & Dee answer out loud');
+  });
+
+  it('the ✍ box’s rows: in the players’ order, or a partner clue’s guessers as given (the side’s lead first)', () => {
+    const ps = [
+      { id: 'a', name: 'Ann' },
+      { id: 'b', name: 'Bob' },
+      { id: 'c', name: 'Cat' },
+    ];
+    expect(answerRows(ps, ['c', 'a']).map((p) => p.name)).toEqual(['Ann', 'Cat']);
+    expect(answerRows(ps, ['c', 'a'], true).map((p) => p.name)).toEqual(['Cat', 'Ann']);
+    // (One no longer in the game has no row, either way.)
+    expect(answerRows(ps, ['c', 'x', 'b'], true).map((p) => p.name)).toEqual(['Cat', 'Bob']);
+  });
+
+  it('the ✍ box’s count leaves out a racer judged with no answer in (their phone box closed), and keeps one whose answer is in', () => {
+    const ps = [
+      { id: 'b', name: 'Bob' },
+      { id: 'c', name: 'Cat' },
+      { id: 'd', name: 'Dan' },
+    ];
+    const sent = (id: string) => id === 'b';
+    // Bob's guess is in, Cat (a phone) judged before he sent his, Dan with no phone.
+    const ids = stillAnswering(['b', 'c', 'd'], sent, ['c']);
+    expect(ids).toEqual(['b', 'd']);
+    expect(phoneAnswers(ps, ids, ['b', 'c'], sent)).toMatchObject({ count: '1 of 1 phone answered', loud: 'Dan answers out loud' });
+    // Bob judged too: his answer in, he's still counted.
+    expect(stillAnswering(['b', 'c', 'd'], sent, ['b', 'c'])).toEqual(['b', 'd']);
+    // Nothing closed: as before.
+    expect(stillAnswering(['b', 'c', 'd'], sent, [])).toEqual(['b', 'c', 'd']);
   });
 
   it('answersBoxWords: in one window the words wait (for the answer, with wordsUp); the heading says locked, or never', () => {

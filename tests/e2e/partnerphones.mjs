@@ -387,6 +387,21 @@ try {
   const guessRow = guessBox.locator('[data-answer-row]', { hasText: 'Player 1' });
   await guessRow.waitFor();
   assert((await guessRow.innerText()).includes('“Shrek-ish”'), 'and the guess shows in the ✍ box once the answer is up');
+  // Whole: not capped to the one row's height it had while hidden (the 🤝 box scrolls instead), the lone row as wide as the box.
+  const guessFit = await guessRow.evaluate((li) => {
+    const ul = /** @type {HTMLElement} */ (li.parentElement);
+    return {
+      cap: ul.style.maxHeight,
+      scroll: ul.scrollHeight,
+      client: ul.clientHeight,
+      li: Math.round(li.getBoundingClientRect().width),
+      ul: Math.round(ul.clientWidth),
+    };
+  });
+  assert(
+    guessFit.cap === '' && guessFit.scroll <= guessFit.client && guessFit.li >= guessFit.ul - 1,
+    `a lone guesser's guess shows whole, its row the box's width (${JSON.stringify(guessFit)})`,
+  );
   // 🙈 Hide answer (R): the words go again, the row back to who is in.
   await host.keyboard.press('r');
   await guessBox.locator('[data-answer-in]', { hasText: 'Player 1 📨' }).waitFor();

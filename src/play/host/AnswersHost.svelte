@@ -1,7 +1,8 @@
 <!--
   Answers players type on their phone, which only the host sees, here: a ✍ clue's (everyone), the Final's (its
-  players), or a 🤝 partner clue's typed guesses (its guessers, no ✔ / ✘: the words wait for its answer, wordsUp, and
-  it never says locked). On a ✍ clue ✔ / ✘ on each marks it right or wrong (the clue's value, as ＋ Award / − Deduct would), once per
+  players), or a 🤝 partner clue's typed guesses (its guessers in their side's order, no ✔ / ✘: the words wait for its
+  answer, wordsUp, then show whole, the 🤝 box scrolling; a racer judged with no guess in reads as none; it never says
+  locked). On a ✍ clue ✔ / ✘ on each marks it right or wrong (the clue's value, as ＋ Award / − Deduct would), once per
   player; Ctrl+Z takes one back. In a single window (viewers see this panel) only who has answered shows until the
   answer is up, in the rows (and with the room) the words then take, so the stage on stream keeps its size; then the
   words, to judge, in that room (long ones scroll). The Final's stay hidden there until each is revealed (hideUntilShown), on one line.
@@ -13,7 +14,7 @@
   import { textOn } from '../../lib/colors';
   import type { Session } from '../../lib/model';
   import { choiceCounts, countsLine, judgeAllPlan, letter, matchChoice, pickLabel, rightChoice, type UsableChoice } from '../../lib/choices';
-  import { answersBoxWords, judgedOn, phoneAnswers } from './goon';
+  import { answerRows, answersBoxWords, judgedOn, phoneAnswers, stillAnswering } from './goon';
   import { autoSentMark } from '../../lib/buzz';
   import type { AutoSent } from '../../lib/buzzproto';
   import { offerExposed } from './slots.svelte';
@@ -43,9 +44,11 @@
     oneWinner = false,
     wordsUp,
     neverLocks = false,
+    closed = [],
+    asGiven = false,
   }: {
     session: Session;
-    /** Who answers (ids), in the players' order. */
+    /** Who answers (ids), in the players' order (or, `asGiven`, in the order wanted). */
     players: string[];
     /**
      * What their phones sent, by player (teams: `by`, who on it sent it; `pick`: the choice picked; `auto`: typed and
@@ -99,15 +102,23 @@
     wordsUp?: boolean;
     /** The heading never says "locked…" (a partner guess never locks: hiding the answer again reopens it). */
     neverLocks?: boolean;
+    /**
+     * Seats whose phone box has closed already while the box is open (a 🤝 racer judged): with no answer in, their row
+     * says none came (not "waiting"), and the count stops waiting for them.
+     */
+    closed?: string[];
+    /** The rows follow `players` as given (a 🤝 partner clue's guessers: the side's lead first), not the players' order. */
+    asGiven?: boolean;
   } = $props();
 
-  const listed = $derived(session.players.filter((p) => players.includes(p.id)));
+  const listed = $derived(answerRows(session.players, players, asGiven));
   /**
    * “1 of 2 phones answered · Cat answers out loud”: those with a phone here (or whose answer is in) counted, as the check
    * at 👁 Reveal answer counts them.
    */
   const tally = $derived.by(() => {
-    const a = phoneAnswers(session.players, players, phones, (id) => !!answers[id], teams);
+    const sent = (id: string) => !!answers[id];
+    const a = phoneAnswers(session.players, stillAnswering(players, sent, closed), phones, sent, teams);
     return a.count + (a.loud ? ` · ${a.loud}` : '');
   });
   /** The answer is on screen now (the Final: its answer step; a ✍ clue: revealed), not hidden again. */
@@ -153,18 +164,24 @@
   $effect(() => {
     if (keepRoom && !words && rowsBox) rowsH = rowsBox.height;
   });
-  const capH = $derived(keepRoom && words && rowsH > 0 ? rowsH : 0);
+  /**
+   * (Not a 🤝 partner clue's, `wordsUp` given: its box sits in the 🤝 box, which scrolls above its fixed foot, so a
+   * guess shows whole.)
+   */
+  const capH = $derived(keepRoom && wordsUp === undefined && words && rowsH > 0 ? rowsH : 0);
+  /** This player can still send (the box is open and their own phone box hasn't closed). */
+  const waits = (id: string) => open && !closed.includes(id);
   /** Where the words aren't shown: whether this player's is in (and once locked, that none came). */
   const inTitle = (id: string) =>
     answers[id]
       ? `Answer in${answers[id].auto ? ` (${autoSentMark(answers[id].auto)!.title})` : ''}`
       : !phones.includes(id)
         ? 'No phone connected'
-        : open
+        : waits(id)
           ? 'Waiting…'
           : 'No answer';
   // (In: 📨, sent; ✔ means right.)
-  const inMark = (id: string) => (answers[id] ? `📨${answers[id].auto ? ' ⏱️' : ''}` : open ? '…' : '—');
+  const inMark = (id: string) => (answers[id] ? `📨${answers[id].auto ? ' ⏱️' : ''}` : waits(id) ? '…' : '—');
   /** 📺 Show their answers: what's on the stage now for this clue (none: null). */
   const wall = $derived(clueId && session.answerWall?.clue === clueId ? session.answerWall : null);
 </script>
@@ -225,7 +242,7 @@
     <p class="judge-all" aria-hidden="true"></p>
   {/if}
   {#if words || keepRoom}
-    <ul class:dense={!dual} class:capped={capH > 0} style:max-height={capH ? `${capH}px` : null} bind:contentRect={rowsBox}>
+    <ul class:dense={!dual} class:whole={wordsUp !== undefined} class:capped={capH > 0} style:max-height={capH ? `${capH}px` : null} bind:contentRect={rowsBox}>
       {#each listed as p (p.id)}
         {#if !words}
           <!-- Single window, the words not to be seen yet: who has answered (📨), never the words. -->
@@ -250,7 +267,7 @@
                     class="auto small"
                     data-auto-sent={p.id}
                     title={m.title}>{m.text}</span
-                  >{/if}{:else if phones.includes(p.id)}{open ? 'waiting…' : 'no answer'}{:else}no phone connected{/if}</span
+                  >{/if}{:else if phones.includes(p.id)}{waits(p.id) ? 'waiting…' : 'no answer'}{:else}no phone connected{/if}</span
             >
             {#if j}
               <span class="mark" class:right={j > 0} class:wrong={j < 0}>{j > 0 ? '✔ Right' : '✘ Wrong'}</span>
@@ -331,6 +348,10 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
     gap: 4px 16px;
+  }
+  /* (A 🤝 partner clue's lone guesser: their row takes the box's width, the guess, its name and its ⏱️ on one line.) */
+  ul.dense.whole > li:only-child {
+    grid-column: 1 / -1;
   }
   /* (Rows of a few lines start at their top, name and ✔ / ✘ by the first line: in sight before any scrolling.) */
   ul.capped {
