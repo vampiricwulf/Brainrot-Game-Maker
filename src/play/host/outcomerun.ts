@@ -3,7 +3,7 @@
 import { describeAction, isBoardMove, needsPlayers, runAction, targets, type RunContext } from '../../lib/actions';
 import type { Live } from '../../lib/live';
 import type { Action, Game, Session } from '../../lib/model';
-import { boardNow } from '../boardgame/bgops';
+import { boardNow, offBoard } from '../boardgame/bgops';
 import { rpgNow } from '../rpg/hostops';
 import { offerIn } from './offered.svelte';
 
@@ -49,13 +49,20 @@ export function outcomeContext(w: OutcomeWhere, a: Action): RunContext {
   };
 }
 
-/** Why the button can't run now, said before anything is put away (null: it can). */
+/**
+ * Why the button can't run now, said before anything is put away (null: it can). A ↔ Move for nobody on a space (in a
+ * zone) says so, as ▶ Move does: the wheel stays, for its other buttons.
+ */
 export function outcomeRefused(w: OutcomeWhere, a: Action): string | null {
   if (needsPlayers(a, w.game) && !w.chosen.length && !w.selected.length) return 'Tag who it was for first';
   if (!isBoardMove(a)) return null;
   const ctx = outcomeContext(w, a);
-  if (!ctx.board || !ctx.bs) return 'This works only in board-game rounds';
-  return targets(ctx, a.who ?? 'party').length ? null : 'Pick who it’s for first';
+  const { board, bs } = ctx;
+  if (!board || !bs) return 'This works only in board-game rounds';
+  const who = targets(ctx, a.who ?? 'party');
+  if (!who.length) return 'Pick who it’s for first';
+  const off = a.do === 'steps' ? who.map((id) => offBoard(w.session, board, bs, id)) : [];
+  return off.length && off.every(Boolean) ? off[0] : null;
 }
 
 /**

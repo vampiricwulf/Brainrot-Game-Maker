@@ -1058,6 +1058,14 @@ describe('a slice’s or a face’s board moves, run from the tool’s box (MERG
     expect(runOutcome(box({ chosen: ['b'], dual: true }), back3, 'Chance → Back 3')).toBe('Chance → Back 3: Back 3 spaces: Bob · Landed on Trap Door');
   });
 
+  it('for a player in a zone it says so, as ▶ Move does, and nothing moves', () => {
+    const { game, session, round, bs, box } = playing();
+    round.zones.push({ id: 'jail', name: 'Jail', slide: textSlide('') });
+    sendNow(game, session, ['b'], { zone: 'jail' });
+    expect(runOutcome(box({ chosen: ['b'] }), back3, 'Chance → Back 3')).toBe('Bob is in Jail: 📍 Send them to a space first');
+    expect(bs().positions.b).toEqual({ zone: 'jail' });
+  });
+
   it('outside a board-game round it says so and nothing moves', () => {
     const { game, session, bs, box } = playing();
     const before = JSON.stringify(bs().positions);
@@ -1073,8 +1081,11 @@ describe('a slice’s or a face’s board moves, run from the tool’s box (MERG
     // (Not whose turn it is, Ann; nor whoever the spin was for, Bob: the board isn't passed for it.)
     runOutcome(box({ selected: ['c'], chosen: ['b'] }), coins, 'Chance → Coin');
     expect(has()).toEqual([0, 0, 1]);
+    // Nobody tagged, Cat picked: Cat.
+    runOutcome(box({ selected: ['c'] }), coins, 'Chance → Coin');
+    expect(has()).toEqual([0, 0, 2]);
     runOutcome(box({ chosen: ['b'] }), coins, 'Chance → Coin');
-    expect(has()).toEqual([1, 1, 2]);
+    expect(has()).toEqual([1, 1, 3]);
     // (Nobody tagged nor picked: the box asks first, as ever.)
     expect(runOutcome(box(), coins, 'Chance → Coin')).toBe('Tag who it was for first');
   });
