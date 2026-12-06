@@ -9,6 +9,7 @@
   import { buzzersReopened } from './stagewords';
   import type { ScaleParams, TransitionConfig } from 'svelte/transition';
   import { textOn } from '../lib/colors';
+  import { followClueLook } from '../lib/cluetext';
   import {
     categoryLabel,
     finalName,
@@ -195,7 +196,7 @@
 
   const info = $derived(currentClueInfo(session, game));
   const finalRound = $derived(currentFinal(session, game));
-  /** The Final's category, in the theme's clue text (🎨 Theme → Clue text) like its question and answer. */
+  /** The Final's category, in the theme's clue text (🎨 Theme → Clue text), its whole look, like its question and answer. */
   const finalCategorySlide = $derived.by(() => {
     // (In the room between the Final's label and "Make your wagers…", not the whole slide: a long one ran under both.)
     const slide: Slide = {
@@ -203,10 +204,8 @@
       elements: [newTextEl(finalRound ? finalRound.category || finalName(finalRound) : '', { x: 120, y: 170, w: 1680, h: 540 })],
     };
     const t = slide.elements[0];
-    if (t?.kind === 'text') {
-      if (game.theme?.clueFont) t.font = game.theme.clueFont;
-      if (game.theme?.clueColor) t.color = game.theme.clueColor;
-    }
+    // (Its own box: where it goes isn't part of the look.)
+    if (t?.kind === 'text') followClueLook(game.theme, t);
     return slide;
   });
   const finalLabel = $derived(finalRound ? finalName(finalRound).toUpperCase() : '');

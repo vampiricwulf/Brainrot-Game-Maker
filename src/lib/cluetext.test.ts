@@ -134,6 +134,16 @@ describe('the clue text, a whole look', () => {
     expect(main(g).font).toBe(FACTORY_FONT);
   });
 
+  it('the Final’s category on stream (a text in a box of its own) takes the whole look, and keeps its box', () => {
+    const g = jeopardyGame();
+    setClueText(g, 'font', "'Anton', Impact, sans-serif");
+    setClueLook(g, { italic: true, size: 72, stroke: { color: '#000000', width: 4 } });
+    const box = { x: 120, y: 170, w: 1680, h: 540 };
+    const cat = newTextEl('Famous Brainrot', box);
+    followClueLook(g.theme, cat);
+    expect(cat).toMatchObject({ ...box, font: "'Anton', Impact, sans-serif", italic: true, size: 72, stroke: { color: '#000000', width: 4 } });
+  });
+
   it('the Theme page’s line', () => {
     expect(lookWords(undefined)).toBe('Look: each clue’s own');
     expect(lookWords({})).toBe('Look: each clue’s own');
