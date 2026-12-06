@@ -75,8 +75,8 @@
     /** ✔ Judge all (once the answers are locked, with a choice marked ✔ Right). */
     onjudgeall?: () => void;
     /**
-     * A ✍ clue: 📺 Show their answers on the stage once the answer is up (names: with who wrote each), or, null, off it again.
-     * (Not the Final's: its answers go up one by one.)
+     * A ✍ clue or a ✍ question pop-up: 📺 Show their answers on the stage once the answer is up (`showing`; names: with who
+     * wrote each), or, null, off it again. (Not the Final's: its answers go up one by one; nor the tiebreaker's.)
      */
     onwall?: (names: boolean | null) => void;
     /** Nobody is selected: Enter is ✔ Judge all (its button shows ⏎). */
@@ -193,7 +193,7 @@
   {#if onwall}
     <!-- 📺 Show their answers, once the answer is up (never before): its row keeps its room until then, so in one window the stage
          on stream doesn't move as it comes. -->
-    <p class="wall-row" class:unseen={!session.revealed} aria-hidden={!session.revealed || undefined} inert={!session.revealed}>
+    <p class="wall-row" class:unseen={!showing} aria-hidden={!showing || undefined} inert={!showing}>
       <button
         class="small"
         aria-pressed={!!wall && !wall.names}

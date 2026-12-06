@@ -127,7 +127,7 @@ board-game space, or the stage. Each item shows its key. A tile's or a space's o
 - **A game's or an opponent's token on its own plate** (a 🏦 Pot, the Boss's HP), or its card of its own in an
   RPG or board game round: − 1, ＋ 1, ✎ Set… and Hide from the plates (for this show). All of them, plated or not, are under the **🏦** chip on the tools row too: − 1, ＋ 1, ✎
   Set… and 👁 Show on the plates.
-- On a ✍ clue, once the answer is up, **📺 Show their answers** puts the typed answers on the stage (never who wrote which;
+- On a ✍ clue or a ✍ question pop-up, once the answer is up, **📺 Show their answers** puts the typed answers on the stage (never who wrote which;
   **📺 With names** adds who). **🛒 Shop…** on the tools row puts a shop on the stage, for the selected player.
 
 ## In the check

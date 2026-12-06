@@ -360,7 +360,7 @@ one loses it.
 ### Everyone answers
 
 Everyone types an answer on their phone (or taps a multiple choice); only you see them. Judge each with ✔ / ✘, or
-**✔ Judge all**. Once the answer is up, **📺 Show their answers** puts them on the stage for everyone, grouped ("Persian ×2")
+**✔ Judge all**. Once the answer is up, **📺 Show their answers** (on a clue, and on a ✍ question pop-up's box) puts them on the stage for everyone, grouped ("Persian ×2")
 with your ✔ / ✘, and **📺 With names** says who wrote each. With multiple choices, the choices stay on the stage,
 each with how many picked it ("×2"), the right one lit. Press it again to take them off; `Ctrl+Z` takes it back
 too. They never show before the answer, and come off when you hide the answer or close the clue.

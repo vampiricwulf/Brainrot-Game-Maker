@@ -14,6 +14,10 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ## Unreleased
 
+### Added
+
+- 📺 Show their answers on a ✍ question pop-up: once its answer is up, its box puts the typed answers on the stage, grouped (or how many picked each choice), with names if you like, in the pop-up itself; it comes down when you hide the answer or put the pop-up away.
+
 ### Changed
 
 - A multiple-choice tiebreaker or question pop-up with ✍ Everyone answers shows its choices on stream, as a clue does (with or without phones), with the ✍ pill naming who answers ("✍ Ann and Bob answer") and the dots of who is in; a pop-up in a board game has one pill with whose turn it is. 👁 Reveal answer warns while their answers are still coming, and the host's info lists the choices (in a single window, on the status line once the answer is up).

@@ -287,7 +287,8 @@ Session {
   liveSlides?: string[]             // the slides (and boards' pictures) changed in play, by their moment's key: the
                                     //   action log keeps each as it was, so Undo puts it back. Only ever added to.
   answerWall?: { clue, names?: true } | null,  // 📺 Show their answers after the reveal: players' typed answers to that clue
-                                    //   on stage (names: with who wrote each); set only by the host's press, one step
+                                    //   on stage (names: with who wrote each); set only by the host's press, one step.
+                                    //   `clue` is the Question's tag: a clue's id, or a question pop-up's `ask:<firing>`
   stats?: Record<playerId | '*', Record<fieldId, StatValue>>  // every token's count and stat's value; '*' (GAME_OWNER):
                                     //   a game or opponent token's one value
   worn?: Record<playerId, Record<tokenId, number>>  // how many of a token a player wears (read as min(worn, count))
@@ -1864,7 +1865,11 @@ there.
      ("Stockholm ×2", 0 too; with names, who, under it), the right one still lit; answers that name no choice aren't
      shown. Each press is one step (pressed again: off the stage); a clue opening or closing, or R
      hiding the answer, takes it down (Session.answerWall; src/lib/answerwall.ts; viewers get only the grouped words,
-     live.wall). The buttons keep their room, unseen, until the answer is up, so the stage on stream doesn't move. With **multiple choice** (2–6 choices
+     live.wall). A ✍ question pop-up's box has the same two buttons: its wall is keyed by the Question's tag
+     (`ask:<firing>`, so a second landing never shows the first's), drawn along the foot of the pop-up's own layer, its
+     marks counted since it came up; 🙈 Hide answer or putting the pop-up away takes it down (answerwall.ts
+     `wallQuestion`: the Question on air it names, with its answer up, else none). Never the Final's nor the
+     tiebreaker's. The buttons keep their room, unseen, until the answer is up, so the stage on stream doesn't move. With **multiple choice** (2–6 choices
      under ✍ in the editor, one marked right: its **Mark right** reads ✔ Right once pressed; **＋ Multiple choice** starts A to D, A being the answer, marked right, when the answer is one line of up to 80 characters), players tap one instead, and ✔ Judge all marks everyone by the right
      choice in one step (`Enter` too, with nobody selected; its button shows ⏎ then). The stream shows the choices under the question (the slide drawn smaller over them, the right
      one lit with the answer). Without phone buzzers it plays as a normal clue, the choices still on stream.

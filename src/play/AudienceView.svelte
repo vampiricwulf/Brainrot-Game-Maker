@@ -528,10 +528,16 @@
    * 📺 Show their answers: the open ✍ clue's typed answers, grouped, in a strip along the foot of its answer (only what the
    * host put up, after the reveal: Play mirrors it to live.wall). It takes the choices' place there.
    */
-  const wall = $derived(session.phase === 'clue' && session.revealed && !!info && !own && !introName && live.wall ? live.wall : null);
+  const wall = $derived(
+    session.phase === 'clue' && session.revealed && !!info && !own && !introName && live.wall && session.answerWall?.clue === baseQ?.tag ? live.wall : null,
+  );
   const wallBox = $derived(wall && !wall.picks ? wallStrip(wall.rows.length + (wall.more ? 1 : 0)) : null);
   /** 📺 Show their answers on a clue with multiple choices: how many picked each (and who), on the strip of choices. */
   const picks = $derived(session.phase === 'clue' ? wall?.picks : undefined);
+  /** A ✍ question pop-up's 📺 wall (its tag the wall's, its answer up), in its own layer, along its foot. */
+  const askWall = $derived(askQ?.typed && askQ.answerUp && live.wall && session.answerWall?.clue === askQ.tag ? live.wall : null);
+  const askWallBox = $derived(askWall && !askWall.picks ? wallStrip(askWall.rows.length + (askWall.more ? 1 : 0)) : null);
+  const askPicks = $derived(askWall?.picks);
   type Strip = { key: string; list: UsableChoice[]; right?: string; cols: number; h: number };
   /**
    * A typed Question's multiple choices (onair.ts `typed`: a ✍ clue's, a typed Final's, a ✍ tiebreaker's, a ✍ question
@@ -548,7 +554,7 @@
   }
   const strip = $derived(introName ? null : stripOf(baseQ, wall, picks));
   /** A question pop-up's strip, along the foot of its own layer (its slide drawn smaller over it). */
-  const askStrip = $derived(stripOf(askQ, null, undefined));
+  const askStrip = $derived(stripOf(askQ, askWall, askPicks));
   /** What's along the foot of a slide: the strip of choices, or the answers wall (0: nothing). */
   const bottom = $derived(strip?.h ?? wallBox?.h ?? 0);
   /**
@@ -568,7 +574,7 @@
   const foot = $derived(bottom ? bottom + 8 : 0);
   /** A question pop-up's layer has its own: its top, its foot, its slide's fit. */
   const askTop = $derived(band + (askRecap ? QUESTION_BAND : 0));
-  const askBottom = $derived(askStrip?.h ?? 0);
+  const askBottom = $derived(askStrip?.h ?? askWallBox?.h ?? 0);
   const askFit = $derived(slideFit(askTop, askBottom));
   const askFoot = $derived(askBottom ? askBottom + 8 : 0);
   /** The layer on stream's (a pop-up's, when it's up): for what sits over it (the countdown's corner, the join code, pops). */
@@ -824,6 +830,27 @@
         {/if}
       </div>
     {/each}
+  </div>
+{/snippet}
+{#snippet wallView(w: NonNullable<typeof wall>, box: NonNullable<typeof wallBox>, key: string)}
+  <!-- 📺 Show their answers: what the players typed, grouped ("Doge ×2"), most written first, ✔ / ✘ once judged; names only
+       when the host chose them (the players' or teams', never who on a team typed it). -->
+  <div class="choices wall" data-answer-wall style:--cols={box.cols} style:height="{box.h - 40}px" in:fade={{ duration: 300 }}>
+    {#each w.rows as r, i (i)}
+      <div class="choice" class:right={r.mark === 'right'} class:wrong={r.mark === 'wrong'} data-wall-row>
+        {#if r.mark}<span class="mark" aria-label={r.mark === 'right' ? 'right' : 'wrong'}>{r.mark === 'right' ? '✔' : '✘'}</span>{/if}
+        <span class="said">
+          <span class="words" dir="auto" use:autofit={{ size: 48, min: 22, enabled: true, group: `wall:${key}`, text: `${r.text}|${box.cols}` }}
+            ><span
+              >{r.text}{#if r.count > 1}<span class="times">{` ×${r.count}`}</span>{/if}</span
+            ></span
+          >
+          {#if r.names}<span class="names" dir="auto">{r.names.join(', ')}</span>{/if}
+        </span>
+      </div>
+    {/each}
+    {#if w.more}<div class="choice more" data-wall-more>+{w.more} more</div>{/if}
+    {#if !w.rows.length && !w.more}<div class="choice more" data-wall-none>No answers came in</div>{/if}
   </div>
 {/snippet}
 {#snippet answerDots(list: Player[], ins: string[], label: string)}
@@ -1339,25 +1366,7 @@
   {#if strip}
     {@render choicesView(strip, picks)}
   {:else if wall && wallBox}
-    <!-- 📺 Show their answers: what the players typed, grouped ("Doge ×2"), most written first, ✔ / ✘ once judged; names only
-         when the host chose them (the players' or teams', never who on a team typed it). -->
-    <div class="choices wall" data-answer-wall style:--cols={wallBox.cols} style:height="{wallBox.h - 40}px" in:fade={{ duration: 300 }}>
-      {#each wall.rows as r, i (i)}
-        <div class="choice" class:right={r.mark === 'right'} class:wrong={r.mark === 'wrong'} data-wall-row>
-          {#if r.mark}<span class="mark" aria-label={r.mark === 'right' ? 'right' : 'wrong'}>{r.mark === 'right' ? '✔' : '✘'}</span>{/if}
-          <span class="said">
-            <span class="words" dir="auto" use:autofit={{ size: 48, min: 22, enabled: true, group: `wall:${info?.clue.id}`, text: `${r.text}|${wallBox.cols}` }}
-              ><span
-                >{r.text}{#if r.count > 1}<span class="times">{` ×${r.count}`}</span>{/if}</span
-              ></span
-            >
-            {#if r.names}<span class="names" dir="auto">{r.names.join(', ')}</span>{/if}
-          </span>
-        </div>
-      {/each}
-      {#if wall.more}<div class="choice more" data-wall-more>+{wall.more} more</div>{/if}
-      {#if !wall.rows.length && !wall.more}<div class="choice more" data-wall-none>No answers came in</div>{/if}
-    </div>
+    {@render wallView(wall, wallBox, info?.clue.id ?? '')}
   {/if}
 
   {#if recap}
@@ -1428,7 +1437,7 @@
           >
         </div>
       {/key}
-      {#if askStrip}{@render choicesView(askStrip, undefined)}{/if}
+      {#if askStrip}{@render choicesView(askStrip, askPicks)}{:else if askWall && askWallBox}{@render wallView(askWall, askWallBox, askQ?.tag ?? '')}{/if}
       {#if askRecap}
         <!-- Its question above its answer (📺 On stream's tick), in its own layer. -->
         <QuestionBand text={askRecap} top={band + 20} right={live.timer && !band ? TIMER_ROOM : 24} fit={live.timer ? '1' : '0'} />

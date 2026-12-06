@@ -14,7 +14,8 @@
 // played out loud there (no strip, pill or dots on its layer; screen readers hear it, not the clue; one window's Choices
 // line waits for its answer), then in the board game typed on the phones: its strip of choices in its own layer (in
 // sight with its slide and its one pill, the turn with ✍ and a dot per player, at 1280×720), 👁 Reveal answer asking
-// while one is still coming, the question above its answer. The tiebreaker's multiple choices show on stream with
+// while one is still coming, the question above its answer, 📺 Show their answers (off until its answer is up, then
+// "×N" on its choices, down when it's put away). The tiebreaker's multiple choices show on stream with
 // "✍ Ann and Bob answer" and the tied players' dots only.
 // Needs `npm ci` in buzzer/.
 import { writeFileSync } from 'node:fs';
@@ -492,6 +493,12 @@ try {
     () => document.querySelector('.stage-box [data-asked] [data-everyone] [role="img"]')?.getAttribute('aria-label') === '2 of 3 answers in',
   );
   assert(true, 'two picks in: two of its three dots fill (never what they picked)');
+  // (📺 Show their answers is in its box, unseen and off until its answer is up.)
+  const popWallRow = answersBox.locator('.wall-row');
+  assert(
+    (await popWallRow.count()) === 1 && (await popWallRow.getAttribute('inert')) !== null && (await popWallRow.getAttribute('aria-hidden')) === 'true',
+    'the pop-up’s box has 📺 Show their answers, off (inert, unseen) before its answer is up',
+  );
   // 👁 Reveal answer with Cy's still coming: it asks first, naming the pop-up and who hasn't answered.
   await blur();
   await host.keyboard.press('n');
@@ -509,6 +516,17 @@ try {
       (await askedLayer.locator('[data-everyone]').count()) === 0,
     'its answer up: the right choice lit, the Choices line on the status line, the question above its answer; the ✍ dots gone',
   );
+  // 📺 Show their answers on the pop-up: how many picked each, on its strip in its own layer (never who, without names).
+  assert((await popWallRow.getAttribute('inert')) === null, 'its answer up: 📺 Show their answers can be pressed');
+  const popCounts = () => strip.locator('.choice').evaluateAll((els) => els.map((e) => e.getAttribute('data-choice-pick')));
+  await answersBox.getByRole('button', { name: '📺 Show their answers' }).click();
+  await until(async () => (await popCounts()).every((n) => n !== null), { timeout: 3000, what: 'the counts on the pop-up’s choices' });
+  assert(
+    JSON.stringify(await popCounts()) === JSON.stringify(['1', '1']) &&
+      (await strip.locator('.choice.right').innerText()).includes('×1') &&
+      (await stageBoxIn(host).locator('[data-answer-wall]').count()) === 0,
+    `📺 Show their answers on a multiple-choice pop-up: “×N” on each of its choices (${await popCounts()}), the right one still lit`,
+  );
   await blur();
   await host.keyboard.press('n');
   if (await until(async () => (await goOnCheck(host, { ready: true }).count()) > 0, { timeout: 1500 })) {
@@ -516,6 +534,10 @@ try {
     await goOnCheck(host).waitFor({ state: 'detached' });
   }
   await askedLayer.waitFor({ state: 'detached' });
+  assert(
+    (await stageBoxIn(host).locator('[data-choice-pick], [data-answer-wall]').count()) === 0,
+    'put away, its wall comes down with it (none left on the board)',
+  );
 
   // ---------- The Final, to a tie for first; then the ✍ tiebreaker ----------
   section('A ✍ tiebreaker');

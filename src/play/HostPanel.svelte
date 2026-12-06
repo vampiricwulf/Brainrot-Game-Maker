@@ -2147,6 +2147,7 @@
         choices={usableChoices(a.q.choices)}
         note={choicesNote}
         onjudgeall={onaskjudgeall}
+        onwall={onanswerwall}
         worth={formatPoints(Math.abs(amount ?? a.value ?? 0), sym)}
         loses={missFree ? formatPoints(0, sym) : ''}
       />

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { answerWall, fitWall, normAnswer } from './answerwall';
+import { runAction } from './actions';
+import { answerWall, fitWall, normAnswer, wallQuestion } from './answerwall';
 import { answerRoundId } from './buzz';
-import { getClue, type Session } from './model';
-import { applyScore, logZero, newSession, openClue } from './session';
+import { newLive } from './live';
+import { getClue, textSlide, type Session } from './model';
+import { applyScore, askTag, logZero, newSession, openClue, startTiebreaker, tbTag } from './session';
 import { jeopardyGame } from './testgame';
 
 const NAMES = ['Ann', 'Bob', 'Cy', 'Dee', 'Eve'];
@@ -154,5 +156,96 @@ describe('fitWall: the wall in so many boxes, "+N more" in the last', () => {
     expect(fitWall({ rows: rows(8), more: 0 }, 8)).toEqual({ rows: rows(8), more: 0 });
     expect(fitWall({ rows: rows(8), more: 3 }, 8)).toEqual({ rows: rows(7), more: 4 });
     expect(fitWall({ rows: rows(2), more: 0 }, 8)).toEqual({ rows: rows(2), more: 0 });
+  });
+});
+
+describe('the answers wall on a ✍ question pop-up: keyed by its tag (the Question on air)', () => {
+  /** A ✍ question pop-up up on a board, its answers in (`texts`), with its wall up once `revealed`. */
+  function popWall(texts: Record<string, string>, { revealed = true, everyone = true, choices = false } = {}) {
+    const game = jeopardyGame();
+    game.players = NAMES.map((name, i) => ({ id: name.toLowerCase(), name, color: `#00000${i}` }));
+    const session = newSession(game);
+    session.intro = null;
+    runAction(
+      { game, session, live: newLive(), selected: [] },
+      {
+        id: 'q1',
+        do: 'question',
+        question: textSlide('Name a good boy'),
+        answer: textSlide('Doge'),
+        everyone,
+        ...(choices
+          ? {
+              choices: [
+                { id: 'a', text: 'Doge', right: true },
+                { id: 'b', text: 'Cheems' },
+              ],
+            }
+          : {}),
+      },
+      'Riddle cat: Ask the question',
+    );
+    const asked = session.asked!;
+    asked.revealed = revealed;
+    const tag = askTag(asked);
+    session.remote = {
+      code: 'ROOM',
+      hostToken: 't',
+      base: 'https://example.test',
+      answers: {
+        id: answerRoundId(session, tag),
+        seats: Object.fromEntries(Object.entries(texts).map(([id, text], n) => [id, { text, n }])),
+      },
+    };
+    session.answerWall = { clue: tag };
+    return { game, session, asked, tag };
+  }
+
+  it('its answers grouped, its marks counted since it came up', () => {
+    const { game, session, asked, tag } = popWall({ ann: 'Doge', bob: 'doge', cy: 'Cheems' });
+    // (A mark from before it came up, under the same tag, doesn't count.)
+    session.scoreLog.push({ id: 'old', ts: asked.at - 1, playerId: 'cy', delta: 100, reason: 'old', clueId: tag });
+    applyScore(session, game, ['ann', 'bob'], 100, 'Riddle cat', tag);
+    expect(wallQuestion(game, session, tag)).toMatchObject({ home: 'asked', tag });
+    expect(answerWall(game, session)).toEqual({
+      rows: [
+        { text: 'Doge', count: 2, mark: 'right' },
+        { text: 'Cheems', count: 1 },
+      ],
+      more: 0,
+    });
+  });
+
+  it('with multiple choices: how many picked each', () => {
+    const { game, session } = popWall({ ann: 'Doge', bob: 'Cheems', cy: 'doge' }, { choices: true });
+    expect(answerWall(game, session)).toEqual({ rows: [], more: 0, picks: { a: { count: 2 }, b: { count: 1 } } });
+  });
+
+  it('fail closed: none before its answer is up, on a pop-up played out loud, once it’s put away, or for another firing', () => {
+    expect(answerWall(...pair(popWall({ ann: 'Doge' }, { revealed: false })))).toBeNull();
+    expect(answerWall(...pair(popWall({ ann: 'Doge' }, { everyone: false })))).toBeNull();
+    const away = popWall({ ann: 'Doge' });
+    away.session.asked = null;
+    expect(answerWall(away.game, away.session)).toBeNull();
+    const other = popWall({ ann: 'Doge' });
+    other.session.answerWall = { clue: 'ask:an-earlier-firing' };
+    expect(answerWall(other.game, other.session)).toBeNull();
+  });
+
+  it('a clue’s wall still reads with a pop-up over it; never the tiebreaker’s', () => {
+    const w = wall({ ann: 'Doge' });
+    runAction(
+      { game: w.game, session: w.session, live: newLive(), selected: [] },
+      { id: 'q2', do: 'question', question: textSlide('?'), answer: textSlide('!') },
+    );
+    expect(wallQuestion(w.game, w.session, w.clue)).toMatchObject({ home: 'clue', tag: w.clue });
+    expect(answerWall(w.game, w.session)).toEqual({ rows: [{ text: 'Doge', count: 1 }], more: 0 });
+    const t = wall({ ann: '97' });
+    t.game.tiebreaker = { questionSlide: textSlide('Closest to 100'), answerSlide: textSlide('97'), everyone: true };
+    startTiebreaker(t.session);
+    t.session.tiebreakerRevealed = true;
+    t.session.answerWall = { clue: tbTag(t.session) };
+    expect(wallQuestion(t.game, t.session, tbTag(t.session))).toBeNull();
+    expect(answerWall(t.game, t.session)).toBeNull();
   });
 });

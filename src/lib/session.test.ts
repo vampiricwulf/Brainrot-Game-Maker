@@ -20,6 +20,8 @@ import {
 const board = (g: Game, i: number = 0) => g.rounds[i] as BoardRound;
 import { setRowCount, addCategory, removeCategory, clone } from './ops';
 import {
+  askTag,
+  hideAskedAnswer,
   giveTo,
   switchPast,
   applyScore,
@@ -2294,11 +2296,29 @@ describe('Forge Phase 1 session fields in saved games', () => {
     expect(wall({ clue: 'c1' })).toEqual({ clue: 'c1' });
     expect(wall({ clue: 'c1', names: true })).toEqual({ clue: 'c1', names: true });
     expect(wall({ clue: 'c1', names: 'yes' })).toEqual({ clue: 'c1' });
+    // (A question pop-up's wall names its Question's tag, its firing's.)
+    expect(wall({ clue: 'ask:f1', names: true })).toEqual({ clue: 'ask:f1', names: true });
     expect(wall(null)).toBeNull();
     for (const bad of [{ clue: 5 }, { clue: '' }, { names: true }, 'c1', true]) {
       expect(wall(bad)).toBeUndefined();
       expect('answerWall' in session).toBe(false);
     }
+  });
+});
+
+describe('a question pop-up’s 📺 wall', () => {
+  it('🙈 Hide answer takes it down with the answer; a clue’s wall beneath stays', () => {
+    const session = newSession(jeopardyGame());
+    const asked = { id: 'f1', at: 0, round: 0, from: 'Riddle cat', q: { questionSlide: textSlide('?'), answerSlide: textSlide('!') }, revealed: true };
+    session.asked = asked;
+    session.answerWall = { clue: askTag(asked) };
+    hideAskedAnswer(session, asked);
+    expect(asked.revealed).toBe(false);
+    expect(session.answerWall).toBeUndefined();
+    asked.revealed = true;
+    session.answerWall = { clue: 'c1' };
+    hideAskedAnswer(session, asked);
+    expect(session.answerWall).toEqual({ clue: 'c1' });
   });
 });
 

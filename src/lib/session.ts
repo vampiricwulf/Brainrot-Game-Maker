@@ -713,6 +713,12 @@ export function stepAsked(a: AskedQuestion, d: 1 | -1): boolean {
 /** Its score-log tag and answer round's key: `ask:<id>`. */
 export const askTag = (a: Pick<AskedQuestion, 'id'>): string => `ask:${a.id}`;
 
+/** 🙈 Hide answer on a question pop-up (R, its box's button): its answer off the stage, and its 📺 wall with it. */
+export function hideAskedAnswer(session: Pick<Session, 'answerWall'>, a: AskedQuestion): void {
+  a.revealed = false;
+  if (session.answerWall?.clue === askTag(a)) delete session.answerWall;
+}
+
 /** The tiebreaker's score-log tag this play: `tb:<tbAt>` (an older save paused in it, with no `tbAt`: `tb`). */
 export const tbTag = (session: Pick<Session, 'tbAt'>): string => (session.tbAt !== undefined ? `tb:${session.tbAt}` : 'tb');
 

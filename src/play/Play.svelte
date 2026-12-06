@@ -106,6 +106,7 @@
     askTag,
     askedSlide,
     askedSlides,
+    hideAskedAnswer,
     stepAsked,
   } from '../lib/session';
   import {
@@ -184,7 +185,7 @@
     type StageAction,
     type TimerState,
   } from '../lib/live';
-  import { answerWall, fitWall } from '../lib/answerwall';
+  import { answerWall, fitWall, wallQuestion } from '../lib/answerwall';
   import { questionsOnAir, type Typing } from '../lib/onair';
   import { WALL_MOST } from './stagefit';
   import {
@@ -998,18 +999,22 @@
       app.live.wall = next;
     });
   });
-  // The wall goes with its clue's answer (session.ts takes it down as a clue opens or closes, or R hides the answer): one
-  // left up any other way comes down here. Never put up here, nor a step: Undo and Redo put it back as they were.
+  // The wall goes with its Question's answer (session.ts takes it down as a clue opens or closes, or R hides the answer;
+  // askAway and 🙈 Hide answer for a pop-up): one left up any other way (its Question not on air with its answer up,
+  // answerwall.ts wallQuestion) comes down here. Never put up here, nor a step: Undo and Redo put it back as they were.
   $effect(() => {
     const w = session.answerWall;
     if (!w) return;
-    const open = session.phase === 'clue' && session.revealed && !!info && info.clue.id === w.clue;
-    if (!open) untrack(() => delete session.answerWall);
+    if (!wallQuestion(game, session, w.clue)) untrack(() => delete session.answerWall);
   });
-  /** 📺 Show their answers (names: with who wrote each) or, null, off the stage: one step. */
+  /**
+   * 📺 Show their answers (names: with who wrote each) or, null, off the stage: one step. For the Question in front (the
+   * open clue, or a ✍ question pop-up), once its answer is up; its tag is the wall's.
+   */
   function answerWallSet(names: boolean | null): void {
-    const id = info?.clue.id;
-    if (!id || !session.revealed) return;
+    const q = onAir.top;
+    const id = q && wallQuestion(game, session, q.tag) ? q.tag : null;
+    if (!id) return;
     logged(
       session,
       names === null ? 'Answers off the stage' : names ? 'Answers on stage, with names' : 'Answers on stage',
@@ -1488,6 +1493,8 @@
 
   /** A question pop-up is put away: it goes, and its 🤫 cards come off the phones. */
   function askAway(): void {
+    // (Its 📺 wall goes with it.)
+    if (session.asked && session.answerWall?.clue === askTag(session.asked)) delete session.answerWall;
     session.asked = null;
     dropOverCards(game, session);
   }
@@ -2781,8 +2788,11 @@
     // A question pop-up (from an RPG object, a space or a wheel slice) reveals its own answer, with no tool over it.
     const asked = !app.live.overlay ? askedUp(session) : null;
     if (asked) {
-      asked.revealed = !asked.revealed;
-      if (asked.revealed) playCue(app.live, game, 'reveal');
+      if (asked.revealed) hideAskedAnswer(session, asked);
+      else {
+        asked.revealed = true;
+        playCue(app.live, game, 'reveal');
+      }
       return;
     }
     // A wheel or dice tile with nothing to ask has no answer: no "Answer is showing", reveal sound or "Clue over" on the
