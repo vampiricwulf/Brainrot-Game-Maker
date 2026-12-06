@@ -64,6 +64,11 @@ export interface RunContext {
    */
   offerCard?: (offer: CardOffer) => void;
   /**
+   * Where a 💯 Change the score button's card waits for the host to confirm it (MERGES-3-SPEC §S): passed wherever
+   * `offerCard` is, with the same place. Without it, a card button refuses ("Open its card to confirm this one").
+   */
+  offerScore?: (offer: ScoreOffer) => void;
+  /**
    * Where the buttons' changes come from (rules.ts): spending (a token's "Spending one does…"), where a token that never
    * goes down from play still goes down and no hurt sound plays. Left out, a button is a rule, which doesn't lower one.
    */
@@ -180,14 +185,30 @@ export function outcomeActions(list: readonly Action[] | undefined): Action[] {
   return (list ?? []).filter((a) => a.do !== 'goto');
 }
 
+/**
+ * Run `run` as a step that may put score cards up (a ▶ Spend, a landing's or an object's ▶ Run all), holding them until
+ * the step is taken: each then belongs to it (ScoreOffer.step), so an Undo of the step takes the card off with it. With
+ * no step taken (nothing else changed), they're put up as they are. `offer`: where they wait (RunContext.offerScore).
+ */
+export function holdScores<T>(session: Session, offer: RunContext['offerScore'], run: (offer: RunContext['offerScore']) => T): T {
+  if (!offer) return run(undefined);
+  const top = session.actionLog?.at(-1)?.id;
+  const held: ScoreOffer[] = [];
+  const out = run((o) => void held.push(o));
+  const now = session.actionLog?.at(-1)?.id;
+  for (const o of held) offer(now && now !== top ? { ...o, step: now } : o);
+  return out;
+}
+
 /** What a Score action does: its effect (steal, swap, set, multiply, dice total), else its plain points. */
 export function scoreEffect(a: Extract<Action, { do: 'score' }>): ScoreAction {
   return a.effect ?? { kind: 'addPoints', amount: a.amount };
 }
 
 /**
- * Whether an action is a score card on a wheel slice or die face (Host confirms as a card, or an effect, which is always
- * one): the host confirms it in the tool's box, it's never a button.
+ * Whether a Score action is a card (Host confirms as a card, or an effect, which is always one): on a wheel slice or die
+ * face the host confirms it in the tool's box, it's never a button; in any other list its button puts the card up to
+ * wait under what ran it (MERGES-3-SPEC §S).
  */
 export function onCard(a: Action): a is Extract<Action, { do: 'score' }> {
   return a.do === 'score' && (!!a.card || !!a.effect);
@@ -307,6 +328,8 @@ export function typedSteps(steps: number, typed: number): number {
 export function needsPlayers(a: Action, game?: Game): boolean {
   // (A game's or an opponent's token has one value: nobody to pick.)
   if (a.do === 'stat' && game?.statFields?.find((f) => f.id === a.field)?.owner) return false;
+  // (A score card starts with whoever set it off, maybe nobody: the host picks on the card.)
+  if (a.do === 'score' && (a.card || a.effect)) return false;
   if (a.do === 'steps' || a.do === 'skip' || a.do === 'again') return !!a.who && a.who !== 'party';
   return a.do === 'stat' || a.do === 'item' || a.do === 'score' || ((a.do === 'move' || a.do === 'goto') && a.who !== 'party');
 }
@@ -528,6 +551,19 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
       return one ? `${shown}${skipped}` : `${shown}: ${names(ctx, who)}${skipped}`;
     }
     case 'score': {
+      if (a.card || a.effect) {
+        // A card (MERGES-3-SPEC §S): it waits under what ran it for the host to pick who (whoever set it off to start
+        // with) and confirm. Nothing changes until then.
+        if (!ctx.offerScore) return 'Open its card to confirm this one';
+        ctx.offerScore({
+          button: a.id,
+          action: scoreEffect(a),
+          reason: text,
+          ...(quiet && quiet !== text ? { quiet } : {}),
+          targets: cardTargets(ctx, 'trigger'),
+        });
+        return `${said}: confirm it on its card`;
+      }
       const who = targets(ctx, a.who);
       if (!who.length) return 'Pick who it’s for first';
       // (Its quiet reason too: the 📜 Log and Undo say it in one window.)

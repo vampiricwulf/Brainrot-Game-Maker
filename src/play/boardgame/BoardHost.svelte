@@ -52,7 +52,7 @@
   import { stepItem, type StageItem } from '../host/stagemenu';
   import StepButton from '../host/StepButton.svelte';
   import { VERBS } from '../host/verbs';
-  import { offerIn } from '../host/offered.svelte';
+  import { offersIn } from '../host/offered.svelte';
   import { boardEdit, setEditing } from './boardedit.svelte';
   import BoardEditPanel from './BoardEditPanel.svelte';
   import CardOffers from '../host/CardOffers.svelte';
@@ -129,7 +129,7 @@
     hide: !dual,
     selected,
     teams: buzzerOn(game.settings) && teamsOn(game.settings),
-    offerCard: offerIn(session, 'land'),
+    ...offersIn(session, 'land'),
   });
   const recent = $derived(lastAction(session, session.currentRound));
   /** How its spaces are seen now (what the host showed: Session.reveals, hidden.ts). */

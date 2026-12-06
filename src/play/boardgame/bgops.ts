@@ -1,6 +1,6 @@
 // The board-game host's moves, shared by the host panel, the stage and the keyboard shortcuts. Every change is one
 // undoable step.
-import { describeAction, needsPlayers, runAction, stepWords } from '../../lib/actions';
+import { describeAction, holdScores, needsPlayers, runAction, stepWords, type RunContext } from '../../lib/actions';
 import {
   clampSteps,
   currentPlayer,
@@ -24,7 +24,7 @@ import { openWheel, quickDice, rollDice, spinWheel, wheelSpentUp } from '../../l
 import { isRespin, parseDice, sliceLabel } from '../../lib/tools';
 import { overlayDoneAt, toolOverlay, type Live, type Overlay } from '../../lib/live';
 import { announce } from '../../lib/announce';
-import { offerIn } from '../host/offered.svelte';
+import { offersIn } from '../host/offered.svelte';
 import { teamsOn } from '../../lib/buzz';
 import { buzzerOn } from '../../lib/remote.svelte';
 
@@ -182,7 +182,7 @@ export function runZoneAction(
   if ('who' in a && a.who === 'selected' && !selected.length) return 'Pick who it’s for first (1–9)';
   const teams = buzzerOn(game.settings) && teamsOn(game.settings);
   return runAction(
-    { game, session, live, board: round, bs, hide, selected, chosen: who, teams, offerCard: offerIn(session, at) },
+    { game, session, live, board: round, bs, hide, selected, chosen: who, teams, ...offersIn(session, at) },
     a,
     ...zoneActText(game, seen, z, a, teams, session),
   );
@@ -301,7 +301,7 @@ export function runSpace(
   const decides = list.find(decidingAction);
   const run = decides ? [decides] : list;
   let said: string[] = [];
-  const ctx = {
+  const ctx: RunContext = {
     game,
     session,
     live,
@@ -311,7 +311,7 @@ export function runSpace(
     selected: picked ?? who,
     chosen: who,
     teams: buzzerOn(game.settings) && teamsOn(game.settings),
-    offerCard: offerIn(session, at),
+    ...offersIn(session, at),
   };
   const on = which === 'onPass' ? 'pass' : 'land';
   // (Its step says it both ways: one window shows the quiet one, whichever window ran it. Neither that nor what one
@@ -319,7 +319,7 @@ export function runSpace(
   const [text, quiet] = [false, true].map(
     (h) =>
       `${spaceSaid(seen, space, h)}: ${actsShown(seen, space, run, h)
-        .map((a) => (h ? stepWords(game, a, on, ctx.teams, seen, session) : describeAction(game, a, on, ctx.teams)))
+        .map((a) => (h ? stepWords(game, a, on, !!ctx.teams, seen, session) : describeAction(game, a, on, !!ctx.teams)))
         .join(', ')}`,
   );
   const go = () =>
@@ -329,15 +329,19 @@ export function runSpace(
       () => {
         const shown = actsShown(seen, space, run, hide);
         said = run.flatMap((a) => {
-          const r = runAction(ctx, a, ...spaceActText(game, seen, space, a, on, ctx.teams, session));
+          const r = runAction(ctx, a, ...spaceActText(game, seen, space, a, on, !!ctx.teams, session));
           return shown.includes(a) ? [r] : [];
         });
       },
       undefined,
       quiet,
     );
-  if (which === 'onLand') runLanding(game, session, space, go);
-  else go();
+  // (A score card a button puts up waits with the step: an Undo of the run takes it off too.)
+  holdScores(session, ctx.offerScore, (offerScore) => {
+    ctx.offerScore = offerScore;
+    if (which === 'onLand') runLanding(game, session, space, go);
+    else go();
+  });
   return decides ? `${said.join(' · ')}: then press the outcome` : said.join(' · ');
 }
 

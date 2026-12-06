@@ -134,3 +134,15 @@ describe('every button of a board round, its zones’ too (MERGES-3-SPEC §Z.5)'
     expect(allActions(game).map((a) => a.id)).toEqual(['pass', 'land', 'escape']);
   });
 });
+
+describe('a 💯 Change the score button’s kind (MERGES-3-SPEC §S.2)', () => {
+  it('steal, swap, set and multiply work in every list; only + dice total × N needs a slice or a face (a die’s)', () => {
+    const game = newGame();
+    const score = (effect: NonNullable<Extract<Action, { do: 'score' }>['effect']>): Action => ({ id: 'x', do: 'score', amount: 0, card: true, effect });
+    for (const e of [{ kind: 'steal', amount: 300 }, { kind: 'swapScores' }, { kind: 'setScore', amount: 0 }, { kind: 'multiplyScore', factor: 2 }] as const)
+      expect([actionProblem(game, score(e)), actionProblem(game, score(e), { outcome: true })]).toEqual([null, null]);
+    const dice = score({ kind: 'addRollTimes', multiplier: 100 });
+    expect([actionProblem(game, dice), actionProblem(game, dice, { outcome: true })]).toEqual(['Only a die face can do that', null]);
+    expect(actionProblem(game, { id: 'c', do: 'score', amount: 100, card: true })).toBeNull();
+  });
+});

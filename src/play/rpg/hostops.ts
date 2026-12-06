@@ -92,12 +92,12 @@ import {
 } from '../../lib/tokens';
 import { addMediaFile } from '../../lib/media.svelte';
 import { app, toast } from '../../lib/app.svelte';
-import { describeAction, needsPlayers, runAction, screenTargetWords, targets, type CardOffer, type RunContext } from '../../lib/actions';
+import { describeAction, holdScores, needsPlayers, runAction, screenTargetWords, targets, type CardOffer, type RunContext } from '../../lib/actions';
 import { authored, HOST_VIEWER, maskedTokenLabel, PANEL_VIEWER, panelViewer, statSeenBy, statWords, type Viewer } from '../../lib/visibility';
 import { boardNow } from '../boardgame/bgops';
 import { teamsOn } from '../../lib/buzz';
 import { buzzerOn } from '../../lib/remote.svelte';
-import { offerIn } from '../host/offered.svelte';
+import { offersIn } from '../host/offered.svelte';
 import { blip } from '../../lib/live';
 import { announce } from '../../lib/announce';
 import { menuOf, type MenuEntry, type MenuItem } from '../../lib/menustate.svelte';
@@ -708,7 +708,7 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
     teams,
     chosen: who,
     at: screen.id,
-    offerCard: offerIn(session, `object:${el.id}`),
+    ...offersIn(session, `object:${el.id}`),
     hide: oneWindow,
     owner: { world: world.id, el: el.id, name: title },
   };
@@ -839,7 +839,10 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
         let out: string[] = [];
         // One undoable step for all of them.
         const [text, quiet] = say((q) => runnable.map((a) => words(a, q)).join(', '));
-        logged(session, text, () => (out = runnable.map((a) => runAction(ctx, a, ...said(a)))), undefined, quiet);
+        // (A score card a button puts up waits with the step: an Undo of it takes the card off too.)
+        holdScores(session, ctx.offerScore, (offerScore) =>
+          logged(session, text, () => (out = runnable.map((a) => runAction({ ...ctx, offerScore }, a, ...said(a)))), undefined, quiet),
+        );
         return { text: out.join(' · ') };
       },
     });
@@ -1643,6 +1646,6 @@ export function useToken(game: Game, session: Session, playerId: string, tokenId
     selected: w.selected,
     teams: w.teams,
     viewer: w.viewer,
-    offerCard: offerIn(session),
+    ...offersIn(session),
   });
 }

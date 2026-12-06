@@ -6,7 +6,7 @@ import type { Action, Game, Session } from '../../lib/model';
 import { clampSteps, walk } from '../../lib/boardgame';
 import { boardNow, offBoard } from '../boardgame/bgops';
 import { rpgNow } from '../rpg/hostops';
-import { offerIn } from './offered.svelte';
+import { offersIn } from './offered.svelte';
 
 /** Where a slice's or a face's button runs. */
 export interface OutcomeWhere {
@@ -46,7 +46,7 @@ export function outcomeContext(w: OutcomeWhere, a: Action): RunContext {
     chosen,
     teams,
     hide: !dual,
-    offerCard: offerIn(session, w.at),
+    ...offersIn(session, w.at),
   };
 }
 

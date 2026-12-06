@@ -1,7 +1,7 @@
 // 💠 Tokens (tokens spec §4, §10): the host's verbs on a token, where a change comes from (judging, rules, spending, a
 // shop, a drag), one of a kind, undo after spending, and 👁 showing one on the plates for the show.
 import { describe, expect, it } from 'vitest';
-import { runAction, type RunContext } from './actions';
+import { runAction, type RunContext, type ScoreOffer } from './actions';
 import { newLive } from './live';
 import { GAME_OWNER, newGame, newId, type Action, type BoardRound, type Game, type Session, type Shop, type StatField } from './model';
 import { applyScore, attachGains, goToRound, newSession, removePlayer, restorePlayer, toggleEvent } from './session';
@@ -635,5 +635,48 @@ describe('a Spend’s 🚪 Go to a screen in one window (MERGES-3-SPEC §D.4)', 
     const last = session.actionLog!.at(-1)!;
     expect(stepText(last, false)).toBe(stepText(last, true));
     expect(st.positions.a.screen).toBe(cave.id);
+  });
+});
+
+describe('a Spend whose 💯 score card waits (MERGES-3-SPEC §S.5, the owner’s answer (d))', () => {
+  const lockpick = (audience?: StatField['audience']) => {
+    const { game, session, potion, ring } = setup();
+    const f = audience === 'hidden' ? ring : potion;
+    f.onUse = [{ id: 'steal', do: 'score', amount: 0, card: true, effect: { kind: 'steal', amount: 200 } }];
+    addStat(game, session, 'a', f, 2, 'host');
+    const offers: ScoreOffer[] = [];
+    const w = { ...where(session), offerScore: (o: ScoreOffer) => void offers.push(o) };
+    return { game, session, f, offers, w };
+  };
+
+  it('is spent: the card counts as doing something, and it belongs to the Spend’s step', () => {
+    const { game, session, f, offers, w } = lockpick();
+    expect(spendToken(game, session, 'a', f, w)).toBe('Ann spends 1 🧪 Potion: Steal $200: confirm it on its card');
+    expect(n(game, session, 'a', f)).toBe(1);
+    expect(offers).toEqual([
+      {
+        button: 'steal',
+        action: { kind: 'steal', amount: 200 },
+        reason: 'Ann spends 1 🧪 Potion: Steal $200',
+        targets: ['a'],
+        step: session.actionLog!.at(-1)!.id,
+      },
+    ]);
+    // Nothing changed in the scores until the host confirms; skipped (the card simply goes), the token stays spent.
+    expect(session.scoreLog).toEqual([]);
+    expect(n(game, session, 'a', f)).toBe(1);
+  });
+
+  it('a 🔒 token’s card carries the quiet “spends or uses a token” words', () => {
+    const { game, session, f, offers, w } = lockpick('hidden');
+    expect(spendToken(game, session, 'a', f, w)).toBe('Ann spends or uses a token');
+    expect(offers[0]).toMatchObject({ reason: 'Ann spends 1 Ring: Steal $200', quiet: 'Ann spends or uses a token: Steal $200' });
+    expect(stepText(session.actionLog!.at(-1)!, true)).toBe('Ann spends or uses a token');
+  });
+
+  it('with nowhere for its card, it did nothing: kept', () => {
+    const { game, session, f } = lockpick();
+    expect(spendToken(game, session, 'a', f, where(session))).toBe('🧪 Potion did nothing, so Ann keeps it (Open its card to confirm this one)');
+    expect(n(game, session, 'a', f)).toBe(2);
   });
 });

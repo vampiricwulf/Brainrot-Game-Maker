@@ -7,13 +7,13 @@ import { boardLists } from './boardlists';
 
 /**
  * Why an action can't run as set up (what it points at was deleted, or nothing is chosen), or null. `outcome`: it's in a
- * wheel slice's or die face's When it lands list, the only place a score effect (steal, swap, set, multiply, dice
- * total) means something yet.
+ * wheel slice's or die face's When it lands list. A Score's "+ dice total × N" counts a roll: off a slice or a face
+ * there's none (a wheel slice with it says so on its card).
  */
 export function actionProblem(game: Game, a: Action, where: { world?: World; board?: BoardGameRound; outcome?: boolean } = {}): string | null {
   switch (a.do) {
     case 'score':
-      return a.effect && !where.outcome ? 'Only a wheel slice or die face can do that' : null;
+      return a.effect?.kind === 'addRollTimes' && !where.outcome ? 'Only a die face can do that' : null;
     case 'stat': {
       const f = game.statFields?.find((x) => x.id === a.field);
       if (!f) return a.field ? 'That token no longer exists' : 'No token chosen';

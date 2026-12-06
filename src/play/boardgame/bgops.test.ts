@@ -7,12 +7,13 @@ import { newLive } from '../../lib/live';
 import { ensureBoard, movePlayer, newBoardGameRound, spaceSaid, spaceShown } from '../../lib/boardgame';
 import { goToRound, newSession } from '../../lib/session';
 import { newWheel } from '../../lib/tools';
-import { forgetGameParts, redoAction, stepText, undoAction } from '../../lib/toolset';
+import { forgetGameParts, newStatField, redoAction, stepText, undoAction } from '../../lib/toolset';
 import { runAction, type CardOffer } from '../../lib/actions';
 import { PLAYER_WHEEL, textSlide, type Action } from '../../lib/model';
 import { prefs } from '../../lib/prefs.svelte';
 import {
   askedTurn,
+  decidingAction,
   actsShown,
   landingRan,
   moveCounts,
@@ -40,7 +41,7 @@ import {
   winLine,
   zoneActText,
 } from './bgops';
-import { cardOffers } from '../host/offered.svelte';
+import { cardOffers, scoresAt, scoreWaits } from '../host/offered.svelte';
 import { describeStep, undo } from '../../lib/session';
 import { openDice, openPlayerWheel, openWheel, quickDice, rollDice, toggleScoreboard } from '../../lib/overlay';
 
@@ -810,6 +811,37 @@ describe('board game: the host’s moves on the stage', () => {
     undoAction(session, game);
     runSpace(game, session, newLive(), thief, ['a']);
     expect([got('a'), got('b')]).toEqual([-50, 0]);
+  });
+
+  it('▶ Run all with a score card gives the rest, puts the card up under the landing and marks it run; ▶ Start leaves it a button (MERGES-3-SPEC §S.5)', () => {
+    const { game, session, round, bs } = playing();
+    game.statFields = [{ ...newStatField('Coins'), id: 'coins', min: 0 }];
+    const thief = Object.assign(round.spaces[2], {
+      name: 'Thief',
+      onLand: [
+        { id: 'coin', do: 'stat', field: 'coins', op: 'add', amount: 1, who: 'ask' },
+        { id: 'steal', do: 'score', amount: 0, card: true, effect: { kind: 'steal', amount: 200 } },
+      ] as Action[],
+    });
+    // A card isn't a deciding action: no ▶ Start for it.
+    expect(thief.onLand.some(decidingAction)).toBe(false);
+    scoreWaits.list = [];
+    moveNow(game, session, 2);
+    expect(runSpace(game, session, newLive(), thief, ['a'])).toBe('Thief: Coins +1: Ann · Thief: Steal $200: confirm it on its card');
+    expect(session.stats?.a?.coins).toBe(1);
+    expect(scoresAt(session, 'land').map((o) => [o.reason, o.targets, o.step])).toEqual([['Thief: Steal $200', ['a'], session.actionLog!.at(-1)!.id]]);
+    expect(landingRan(session, bs().last)).toBe(true);
+    expect(session.scoreLog).toEqual([]);
+    // The card belongs to the run: its Undo takes the card off with the token, a Redo brings both back.
+    undoAction(session, game);
+    expect([scoresAt(session, 'land'), landingRan(session, bs().last)]).toEqual([[], false]);
+    redoAction(session, game);
+    expect(scoresAt(session, 'land')).toHaveLength(1);
+    // ▶ Start on [roll, card]: the roll alone, the card stays a button the host presses.
+    scoreWaits.list = [];
+    thief.onLand = [{ id: 'd', do: 'dice', dice: 'd6' }, thief.onLand[1]];
+    expect(runSpace(game, session, newLive(), thief, ['a'])).toBe('Thief: Roll d6: then press the outcome');
+    expect(scoreWaits.list).toEqual([]);
   });
 
   it('a landing action that moves them on leaves the new landing still to run (and its Undo the old one)', () => {

@@ -17,7 +17,7 @@
   import { spaceSeen } from '../../lib/hidden';
   import { nameList } from '../../lib/session';
   import { actsShown, decidingAction, playerName, runLanding, runSpace, runZoneAction, sendNow, setSpaceShown, spaceActText } from './bgops';
-  import { offerIn } from '../host/offered.svelte';
+  import { offersIn } from '../host/offered.svelte';
 
   let {
     game,
@@ -77,7 +77,7 @@
     if ('who' in a && a.who === 'selected' && !selected.length) return void toast('Pick who it’s for first (1–9)');
     const go = () =>
       runAction(
-        { game, session, live: app.live, board: round, bs, hide: !dual, selected, chosen: who, teams, offerCard: offerIn(session, `space:${space.id}`) },
+        { game, session, live: app.live, board: round, bs, hide: !dual, selected, chosen: who, teams, ...offersIn(session, `space:${space.id}`) },
         a,
         ...spaceActText(game, seen, space, a, on, teams, session),
       );

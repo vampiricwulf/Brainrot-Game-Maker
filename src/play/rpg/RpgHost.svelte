@@ -16,7 +16,7 @@
   import type { RunContext } from '../../lib/actions';
   import { teamsOn } from '../../lib/buzz';
   import { buzzerOn } from '../../lib/remote.svelte';
-  import { offerIn } from '../host/offered.svelte';
+  import { offersIn } from '../host/offered.svelte';
   import { newImageEl, type Dir8, type Game, type Party, type Screen, type ScreenRef, type Session } from '../../lib/model';
   import {
     activeParty,
@@ -154,7 +154,7 @@
     st,
     selected,
     teams: buzzerOn(game.settings) && teamsOn(game.settings),
-    offerCard: offerIn(session),
+    ...offersIn(session),
   });
   const obj = $derived(object ? objectAt(game, session, object) : null);
   /** How the world's objects are seen now (what the host showed: Session.reveals, hidden.ts). */

@@ -83,6 +83,7 @@ import { app } from '../../lib/app.svelte';
 import type { MenuEntry } from '../../lib/menustate.svelte';
 import { stepText } from '../../lib/toolset';
 import { PANEL_VIEWER, STAGE_VIEWER } from '../../lib/visibility';
+import { scoreWaits } from '../host/offered.svelte';
 
 // (What screen readers are told.)
 vi.mock('../../lib/announce', async (real) => ({ ...(await real<typeof import('../../lib/announce')>()), announce: vi.fn() }));
@@ -422,6 +423,40 @@ describe('objects and token piles on the RPG stage', () => {
     expect(session.actionLog?.at(-1)?.quiet).not.toMatch(/Cursed/);
     expect(session.actionLog?.at(-1)?.text).toMatch(/Cursed ring/);
     expect(statNumber(game, session, 'p0', game.statFields[0])).toBe(1);
+  });
+
+  it('a 💯 card button waits under its card; ▶ Run all puts it up and runs the rest; a hidden object’s says “A hidden object” (MERGES-3-SPEC §S)', () => {
+    const { game, session } = setup();
+    const screen = game.worlds![0].maps[0].screens[0];
+    game.statFields = [{ ...newStatField('HP'), id: 'hp' }];
+    const chest = {
+      ...newShapeEl('rect'),
+      name: 'Old chest',
+      secret: true,
+      role: {
+        class: 'hazard' as const,
+        actions: [
+          { id: 'h', do: 'stat' as const, field: 'hp', op: 'add' as const, amount: -1, who: 'ask' as const },
+          { id: 'half', do: 'score' as const, amount: 0, card: true as const, effect: { kind: 'multiplyScore' as const, factor: 0.5 } },
+        ],
+      },
+    };
+    screen.slide.elements.push(chest);
+    scoreWaits.list = [];
+    const run = { live: newLive(), selected: [] };
+    const acts = objectActs(game, session, chest.id, run, ['p0'], true);
+    expect(acts.map((a) => a.label)).toEqual(['HP −1', 'Halve score', '▶ Run all']);
+    // Pressed alone: the card waits under the object's card, for the players picked on it; no score changes.
+    expect(acts[1].run().text).toBe('A hidden object: Halve score: confirm it on its card');
+    expect(scoreWaits.list.map((o) => [o.at, o.reason, o.quiet, o.targets, o.step])).toEqual([
+      [`object:${chest.id}`, 'Old chest: Halve score', 'A hidden object: Halve score', ['p0'], undefined],
+    ]);
+    expect(session.scoreLog).toEqual([]);
+    // ▶ Run all: HP −1 runs, the card is put up again (the same button: it replaces the one waiting), with the step.
+    acts[2].run();
+    expect(stepText(session.actionLog!.at(-1)!, true)).toBe('A hidden object: HP −1, Halve score');
+    expect(scoreWaits.list.map((o) => [o.button, o.step])).toEqual([['half', session.actionLog!.at(-1)!.id]]);
+    expect(statNumber(game, session, 'p0', game.statFields[0])).toBe(-1);
   });
 
   it('a locked doorway’s Go through asks first (its menu opens its card); its Lock is a small button', () => {

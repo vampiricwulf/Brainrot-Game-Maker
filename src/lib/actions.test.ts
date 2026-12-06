@@ -17,6 +17,8 @@ import {
   typedSteps,
   type CardOffer,
   type RunContext,
+  type ScoreOffer,
+  holdScores,
 } from './actions';
 import { ensureBoard, movePlayer, newBoardGameRound, nextTurn } from './boardgame';
 import { newLive } from './live';
@@ -658,15 +660,83 @@ describe('a slice’s When it lands list: buttons and score cards', () => {
     expect(describeAction(newGame(), { id: 't', do: 'timer', seconds: 30 })).toBe('⏱️ Start 30 s');
   });
 
-  it('a score effect outside a slice or face does nothing and says why; a plain card there is a plain button', () => {
+  it('only + dice total × N is refused off a slice or a face, by the checklist and the runner (MERGES-3-SPEC §S.2)', () => {
     const ctx = setup();
-    const steal: Action = { id: 'x', do: 'score', amount: 0, card: true, effect: { kind: 'steal', amount: 300 } };
-    expect(actionProblem(ctx.game, steal)).toBe('Only a wheel slice or die face can do that');
-    expect(actionProblem(ctx.game, steal, { outcome: true })).toBeNull();
-    expect(runAction(ctx, steal)).toBe('Only a wheel slice or die face can do that');
-    expect(ctx.session.scoreLog).toEqual([]);
-    expect(runAction(ctx, { id: 'y', do: 'score', amount: 100, card: true, who: 'selected' })).toBe('+$100: Ann');
-    expect(ctx.session.scoreLog.map((e) => e.delta)).toEqual([100]);
+    const dice: Action = { id: 'x', do: 'score', amount: 0, card: true, effect: { kind: 'addRollTimes', multiplier: 100 } };
+    expect(actionProblem(ctx.game, dice)).toBe('Only a die face can do that');
+    expect(actionProblem(ctx.game, dice, { outcome: true })).toBeNull();
+    const offers: ScoreOffer[] = [];
+    expect(runAction({ ...ctx, offerScore: (o) => offers.push(o) }, dice)).toBe('Only a die face can do that');
+    expect([offers, ctx.session.scoreLog]).toEqual([[], []]);
+    // Steal, swap, set and multiply are fine anywhere.
+    for (const effect of [
+      { kind: 'steal', amount: 300 },
+      { kind: 'swapScores' },
+      { kind: 'setScore', amount: 0 },
+      { kind: 'multiplyScore', factor: 2 },
+    ] as const)
+      expect(actionProblem(ctx.game, { id: 'y', do: 'score', amount: 0, card: true, effect })).toBeNull();
+  });
+});
+
+describe('💯 a Score button’s card off a wheel (MERGES-3-SPEC §S.5)', () => {
+  function table() {
+    const game = newGame();
+    game.players = ['Ann', 'Bob', 'Cy'].map((name, i) => ({ id: 'abc'[i], name, color: '#e6194b' }));
+    const session = newSession(game);
+    const offers: ScoreOffer[] = [];
+    const ctx: RunContext = { game, session, live: newLive(), selected: [], offerScore: (o) => offers.push(o) };
+    return { game, session, ctx, offers };
+  }
+  const steal: Action = { id: 'st', do: 'score', amount: 0, card: true, effect: { kind: 'steal', amount: 200 } };
+
+  it('puts its card up for whoever set it off and changes no score until Confirm; says to confirm it there', () => {
+    const { session, ctx, offers } = table();
+    expect(runAction({ ...ctx, chosen: ['b'] }, steal, 'Thief: Steal $200')).toBe('Thief: Steal $200: confirm it on its card');
+    expect(offers).toEqual([{ button: 'st', action: { kind: 'steal', amount: 200 }, reason: 'Thief: Steal $200', targets: ['b'] }]);
+    expect(session.scoreLog).toEqual([]);
+    // A plain card (the tick on +/− points) does the same, its points as an add.
+    const card: Action = { id: 'pc', do: 'score', amount: 100, card: true };
+    runAction({ ...ctx, selected: ['a', 'c'] }, card);
+    expect(offers[1]).toMatchObject({ button: 'pc', action: { kind: 'addPoints', amount: 100 }, reason: '+$100', targets: ['a', 'c'] });
+    expect(session.scoreLog).toEqual([]);
+  });
+
+  it('needs nobody picked (the host picks on the card), and a plain Score is as it was', () => {
+    const { ctx, offers } = table();
+    expect(needsPlayers(steal)).toBe(false);
+    expect(needsPlayers({ id: 'p', do: 'score', amount: 100, who: 'ask' })).toBe(true);
+    runAction(ctx, steal);
+    expect(offers[0].targets).toEqual([]);
+    expect(runAction({ ...ctx, selected: ['a'] }, { id: 'p', do: 'score', amount: 100, card: undefined, who: 'selected' })).toBe('+$100: Ann');
+  });
+
+  it('keeps its quiet words for one window: the card’s heading, the Log and Undo say them', () => {
+    const { ctx, offers } = table();
+    const said = runAction({ ...ctx, hide: true, chosen: ['a'] }, steal, 'Vault: Steal $200', '? (secret): Steal $200');
+    expect(said).toBe('? (secret): Steal $200: confirm it on its card');
+    expect(offers[0]).toMatchObject({ reason: 'Vault: Steal $200', quiet: '? (secret): Steal $200' });
+  });
+
+  it('refuses where there is no place for its card', () => {
+    const { ctx, session } = table();
+    expect(runAction({ ...ctx, offerScore: undefined }, steal)).toBe('Open its card to confirm this one');
+    expect(session.scoreLog).toEqual([]);
+  });
+
+  it('a card put up during a step belongs to it (holdScores); with no step taken it is put up as it is', () => {
+    const { session, ctx, offers } = table();
+    holdScores(session, ctx.offerScore, (offerScore) =>
+      logged(session, 'Ann spends Lockpick', () => {
+        runAction({ ...ctx, offerScore, chosen: ['a'] }, steal);
+        session.used.x = true;
+        // (Held until the step is taken.)
+        expect(offers).toEqual([]);
+      }),
+    );
+    expect(offers[0].step).toBe(session.actionLog?.at(-1)?.id);
+    holdScores(session, ctx.offerScore, (offerScore) => logged(session, 'Nothing else', () => void runAction({ ...ctx, offerScore }, steal)));
+    expect(offers[1].step).toBeUndefined();
   });
 });
 
