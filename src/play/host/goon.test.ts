@@ -2104,6 +2104,24 @@ describe('a slice’s ↔ Move puts the tool away: a score card of the spin left
     expect(beforeToolGoes(c, st, '')).toEqual({ do: 'go' });
   });
 
+  it('asked by the Move (a click, not Esc): the score card only; Esc is Not yet, N again the move without it, in its words', () => {
+    const { c, at } = chance();
+    const st = mainStep(c)!;
+    const step: Step = { ...st, away: 'Back 3 spaces' };
+    const items = asked('away', leftNow(c, st));
+    expect(items.map((i) => i.id)).toEqual(asked('esc', leftNow(c, st)).map((i) => i.id));
+    expect(items).toHaveLength(1);
+    const ck = { step, items, at, openedBy: 'away' as const };
+    expect(inside({ key: 'Escape' }, ck, at + CHECK_GUARD_MS)).toEqual({ do: 'notyet' });
+    expect(inside({ key: 'Escape' }, ck, at)).toEqual({ do: 'notyet' });
+    expect(inside({ key: 'n' }, ck, at + CHECK_GUARD_MS)).toEqual({ do: 'anyway' });
+    expect(anywayLabel(ck)).toBe('Back 3 spaces without it');
+    // (No key skips it, and Shift+click on the blue button would put the wheel away with no move.)
+    expect(teachLine(ck)).toBe('');
+    // (Opened by Esc, as before: Esc again goes on without it.)
+    expect(inside({ key: 'Escape' }, { ...ck, step: st, openedBy: 'esc' }, at + CHECK_GUARD_MS)).toEqual({ do: 'anyway' });
+  });
+
   it('with no tool step to ask in (a board game’s own roll): the status line says so, and a second press goes on without it', () => {
     const { o, c, at } = chance();
     const key = scoreCards(o, at)[0].key;

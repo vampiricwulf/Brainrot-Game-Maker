@@ -8,11 +8,13 @@ import {
   failureShots,
   addClassicRounds,
   answerReplace,
+  anyway,
   checkItem,
   dragBy,
   goOnCheck,
   mainButton,
   mainLabel,
+  notYet,
   menuLines,
   openGameFile,
   openMenu,
@@ -1570,6 +1572,20 @@ try {
     (await goOnCheck(five).innerText()).includes('isn’t given yet') && (await wheelUp.count()) === 1,
     `pressing Back 3 with the slice's score card not given asks about it first (${(await goOnCheck(five).innerText()).replace(/\s+/g, ' ')})`,
   );
+  // A click opened it, not Esc: Esc is Not yet, and N again is the move without the card, in the move's own words.
+  const goOnWords = (await anyway(five).innerText()).replace(/\s+/g, ' ').trim();
+  const notYetWords = (await notYet(five).innerText()).replace(/\s+/g, ' ').trim();
+  assert(goOnWords === 'Back 3 spaces without it N again' && notYetWords.endsWith('Esc'), `the check's buttons: “${goOnWords}” and “${notYetWords}”`);
+  await five.keyboard.press('Escape');
+  await goOnCheck(five).waitFor({ state: 'detached', timeout: 5000 });
+  assert(
+    (await wheelUp.count()) === 1 &&
+      (await box.locator('[data-score-card]').count()) === 1 &&
+      !(await toastsIn(five, { hasText: 'Back 3 spaces: Ann' }).count()),
+    'Esc in it is Not yet: the wheel and its score card stay, and Ann hasn’t moved',
+  );
+  await back3.click();
+  await goOnCheck(five, { ready: true }).waitFor();
   await quick(five, /^✔ Give Ann/).click();
   await wheelUp.waitFor({ state: 'detached', timeout: 5000 });
   const moved = toastsIn(five, { hasText: 'Back 3 spaces: Ann' });

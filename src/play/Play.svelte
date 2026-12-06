@@ -3010,17 +3010,18 @@
   let cardsAsked = '';
   /**
    * A slice's or a face's ↔ Move pressed in a board-game round (the tool's box's `onaway`, MERGES-3-SPEC §B.5): it puts
-   * the wheel or dice away, so a score card of the spin left is asked about first, as Esc asks (goon.ts beforeToolGoes:
-   * the check with the tool's step, else the status line and a second press). `then` (keep its other buttons, put the
-   * tool away, move) runs once the card is given, skipped or passed.
+   * the wheel or dice away, so a score card of the spin left is asked about first, the score card only (goon.ts
+   * beforeToolGoes: the check with the tool's step, else the status line and a second press). In the check Esc is Not yet
+   * and N again is "<label> without it" (`away`: the button's words, "Back 3 spaces"). `then` (keep its other buttons,
+   * put the tool away, move) runs once the card is given, skipped or passed.
    */
-  function toolAway(then: () => void): void {
+  function toolAway(then: () => void, label: string): void {
     const run = () => {
       cardsAsked = '';
       then();
     };
     const d = beforeToolGoes({ ...go, now: Date.now() }, mainNow, cardsAsked);
-    if (d.do === 'check' && mainNow) return goOn('esc', { ...mainNow, run });
+    if (d.do === 'check' && mainNow) return goOn('away', { ...mainNow, run, away: label });
     if (d.do === 'hint') {
       cardsAsked = d.left;
       return hint('Score effect not given yet: Confirm or Skip it (press the move again to go without it)');

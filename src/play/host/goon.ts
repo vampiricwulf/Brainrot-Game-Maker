@@ -162,6 +162,8 @@ export type Step = {
   also?: { verb: Verb; run: () => void }[];
   /** The check's heading once nothing's left, where it isn't "✓ Nothing left": "✓ Ann’s turn is played". */
   nothing?: string;
+  /** A slice's or a face's ↔ Move that puts the tool away, in its button's words ("Back 3 spaces"): its "… without it". */
+  away?: string;
 };
 
 /** What the host's own functions do, for the steps and the fixes. */
@@ -380,9 +382,11 @@ export type GoCtx = {
 /**
  * Where going on was asked from. `esc`: Esc (or a tool box's ✕) on a wheel or dice with its score effect not given: it
  * asks about that only, and a second Esc in it is "… without it". `r`: R on a wheel or dice tile before its question:
- * it asks about that only (the tool first), and R again is 👁 Reveal anyway.
+ * it asks about that only (the tool first), and R again is 👁 Reveal anyway. `away`: a slice's or a face's ↔ Move in the
+ * tool's box, which puts the tool away (MERGES-3-SPEC §B.5): it asks about the score effect only, as Esc does, but it
+ * was a click, so Esc there is Not yet and N again is the move without it.
  */
-export type GoSource = 'main' | 'shift' | 'n' | 'enter' | 'stage' | 'menu' | 'flow' | 'esc' | 'r';
+export type GoSource = 'main' | 'shift' | 'n' | 'enter' | 'stage' | 'menu' | 'flow' | 'esc' | 'r' | 'away';
 
 /** The open check. */
 export type Check = {
@@ -2279,14 +2283,14 @@ export function goOnDecision(source: GoSource, step: Step, items: LeftItem[], hi
 }
 
 /**
- * The items the check asks about for this press: Shift+click, the must ones only; Esc, a score effect not given only (a
+ * The items the check asks about for this press: Shift+click, the must ones only; Esc (and a slice's ↔ Move), a score effect not given only (a
  * wheel not spun yet never asks on Esc); R, the tool before the question only (the reveal's own items, the buzzers or
  * answers, never ask on R).
  */
 export const asked = (source: GoSource, items: LeftItem[]): LeftItem[] =>
   source === 'shift'
     ? items.filter((i) => i.must)
-    : source === 'esc'
+    : source === 'esc' || source === 'away'
       ? items.filter((i) => i.id.startsWith('score:'))
       : source === 'r'
         ? items.filter((i) => i.id === 'toolgate')
@@ -2328,6 +2332,8 @@ export const mainQuick = (items: LeftItem[]): Quick | null => todo(items)[0]?.qu
 
 /** "… anyway": the step's words and what it loses ("▦ Done anyway: no points"). */
 export function anywayLabel(check: Pick<Check, 'step' | 'items'>): string {
+  // (A slice's ↔ Move: the move goes, not the step over the tool: "Back 3 spaces without it".)
+  if (check.step.away) return `${check.step.away} without it`;
   // (The first item's own words, where it has them: "Show question without it".)
   const own = todo(check.items).find((i) => !i.must)?.anyway;
   if (own) return own;
@@ -2344,6 +2350,8 @@ export const quietKinds = (items: LeftItem[]): QuietKind[] => [...new Set(todo(i
  * again: Show question without it").
  */
 export function teachLine(check: Pick<Check, 'step' | 'items'> & Partial<Pick<Check, 'openedBy'>>): string {
+  // (A slice's ↔ Move: no key skips it, and Shift+click on the blue button would close the wheel with no move.)
+  if (check.openedBy === 'away') return '';
   const parts: string[] = [];
   if (check.step.reveals) parts.push('R reveals at once');
   // (Esc on the clue or on what's over the stage, with no card open: on this card Esc is Not yet, or opened by Esc, "…

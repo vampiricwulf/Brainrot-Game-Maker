@@ -412,7 +412,7 @@
     onkeys?: () => void;
     oncloseoverlay: () => void;
     /** A slice's ↔ Move puts the tool away: a score card left is asked about first, then `then` (ToolsControls `onaway`). */
-    ontoolaway?: (then: () => void) => void;
+    ontoolaway?: (then: () => void, label: string) => void;
     /** Buzzer mode: open the buzzers (U), or for everyone (`all`, 0). */
     onopenbuzzers?: (all?: boolean) => void;
     /** Buzzer mode: phones tied for the fastest buzz (their names), left to the host. */

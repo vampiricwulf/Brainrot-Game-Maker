@@ -76,10 +76,11 @@
     onclose: () => void;
     /**
      * A slice's or a face's ↔ Move pressed in a board-game round, which puts the tool away (MERGES-3-SPEC §B.5): the
-     * play screen asks about a score card of this spin left first (the check, as Esc does), then runs `then` (keep the
-     * other buttons, put the tool away, move). Without it, `then` runs at once.
+     * play screen asks about a score card of this spin left first (the check: Esc there is Not yet, N again the move
+     * without it, `label` naming it as its button does), then runs `then` (keep the other buttons, put the tool away,
+     * move). Without it, `then` runs at once.
      */
-    onaway?: (then: () => void) => void;
+    onaway?: (then: () => void, label: string) => void;
   } = $props();
   /** Each player is a team: the 🎯 wheel picks a team. */
   const teams = $derived(buzzerOn(game.settings) && teamsOn(game.settings));
@@ -196,7 +197,7 @@
   /**
    * A slice's ↔ Move in a board-game round (the owner's answer (b)): a score card left is asked about first (onaway), then
    * the other buttons go to a row under the landing box, for the player the spin was for, the tool goes, and the piece
-   * walks. Refused (nobody to move, nobody tagged), nothing is put away.
+   * walks. Refused (nobody to move, nobody tagged, nowhere to go), nothing is put away.
    */
   function moveAway(a: Action, from: string): void {
     const w = where();
@@ -215,7 +216,8 @@
       app.live.overlay = null;
       toast(runButton(now, a, from), 3000);
     };
-    if (onaway) onaway(then);
+    // (Its words as the box shows them: masked in one window, as the button is.)
+    if (onaway) onaway(then, describeAction(liveNow, a, undefined, teams, undefined, !dual));
     else then();
   }
 
