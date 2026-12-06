@@ -1088,7 +1088,7 @@ try {
     await openSpace('Vault');
     return await goldSide
       .locator('.act')
-      .getByLabel('Token')
+      .getByLabel('Token', { exact: true })
       .evaluate((e) => /** @type {HTMLSelectElement} */ (e).selectedOptions[0]?.text ?? '');
   };
   const inB = await pastedToken();

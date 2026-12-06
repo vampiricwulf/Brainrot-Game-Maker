@@ -841,6 +841,25 @@ describe('a paste between games: one rule for what comes along (addCopied, MERGE
     expect(other.said).toBe('Used this game’s “HP”. Brought the pasted “Potion” token as a copy (this game’s is unchanged)');
   });
 
+  it('a token whose Spend button opens a shop matches this game’s once the shop does', () => {
+    const made = () => {
+      const g = newGame();
+      const gold = newStatField('Gold');
+      const shop = { id: newId(), name: 'Shop', currency: gold.id, stock: [] };
+      const scroll = { ...newStatField('Scroll'), onUse: [{ id: newId(), do: 'shop', shop: shop.id } as Action] };
+      g.statFields = [scroll, gold];
+      g.shops = [shop];
+      return { g, scroll };
+    };
+    const a = made();
+    const b = made();
+    const out = addCopied(b.g, [give(a.scroll.id, 1)], heldOf(a.g));
+    expect(b.g.statFields!.map((f) => f.name)).toEqual(['Scroll', 'Gold']);
+    expect(b.g.shops!.map((x) => x.name)).toEqual(['Shop']);
+    expect(out.pasted[0].do === 'stat' && out.pasted[0].field).toBe(b.scroll.id);
+    expect(out.said).toBe('Used this game’s “Gold”, “Shop” and “Scroll”');
+  });
+
   it('whose a token is counts: a players’ Gold isn’t the game’s, and of two HP the one that’s the same is used', () => {
     const a = newGame();
     const gold = newStatField('Gold');
