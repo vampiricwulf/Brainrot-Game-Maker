@@ -330,11 +330,27 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   text selected on the page still copies as text. Leaving a ▶ Test this round puts the keys back where it was started
   (the page's ▶ Test this round, or the round's tab when its tab's menu started it), so Enter tests it again.
 - **A category's menu** (a right-click on it, its ⋯, or Shift+F10 in its name): 🖼 Image… · ⧉ Duplicate · 📋 Copy category ·
-  📋 Paste category here (its name, picture and clues over this column, with the files, wheels and dice they use from
-  another game; one step, with the bottom note's Undo, also over an empty column; clues past this board's rows
+  📋 Paste category here (its name, picture and clues over this column, with what they use from another game, by the
+  rule below; one step, with the bottom note's Undo, also over an empty column; clues past this board's rows
   don't fit, and a toast says how many) · 📋 Paste as new category right (a new column right of it, the copied category
   in it, one step with the note's Undo, the keys on its ⋯; greyed at 10 columns) · ◀ ▶ moves · ＋ Insert… · ⌫ Clear its clues · 🗑 Delete category. Ctrl+C / Ctrl+V
   on its ⋯ copy and paste it; in its name box they stay the browser's text copy and paste, so the menu shows those keys only when it drops from the ⋯.
+- **What comes along when something is copied between games: one rule** (MERGES-3-SPEC §X; `roundcopy.ts`: a round's
+  `addBundledRound`, everything smaller's `addCopied`). A round, a clue, a category, an RPG screen, board spaces,
+  buttons, a slide or slide items bring the wheels, dice, tokens, stats, shops and 🤫 Cards they use (however far: a
+  shop's tokens, a token's Spend buttons' wheels), their files and those files' 🗜 copies for phones (the clipboard
+  holds a copy with its file). A thing this game has by id is this game's own, whatever its content (the clipboard
+  holds it as it was when copied; when the two differ a paste says "Kept this game’s “Gold” token (the copied one was
+  different)"). Otherwise a token matches one of its name that is the same thing to hold (price, slot, Spend buttons,
+  one of a kind), a stat one of its name and type, a shop or 🤫 Card one the same apart from its ids, an untitled 🤫
+  Card by id only: this game's own is used ("Used this game’s “Gold”"). One of a name here with other content comes in
+  as a copy named apart ("Gold (copy)", "Brought the pasted “Gold” token as a copy (this game’s is unchanged)"); a
+  second paste of the same copied thing uses that copy. Wheels and dice match by id only. Anything else comes in
+  quietly. During a show (a paste into the game being played) the toast is a count that names nothing ("Pasted: 1
+  thing matched one this game has"), since in one window the panel is on stream. Each paste is one undo step with what
+  it brought; its own repairs (a button aimed at a screen, space, shop, wheel or token that isn't here is re-aimed or
+  left out) run on the settled ids, and their toast follows in the same one. Board images and stage items during a show
+  bring only their files.
 - **Every editor menu, one order** (menustate.svelte.ts `menuOf`, with `menuItem`'s standard items, unit-tested): a heading
   naming the thing, then ✎ Edit / ▶ Open (what a click does), what it can do or be set to and its kinds (Make it a…),
   ✎ Rename F2 · ⧉ Duplicate Ctrl+D · ✂ Cut · 📋 Copy Ctrl+C · 📋 Paste Ctrl+V, ▲ ▼ (Alt+↑/↓) or ◀ ▶ (Alt+←/→) and

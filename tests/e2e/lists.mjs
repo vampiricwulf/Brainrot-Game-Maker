@@ -1,6 +1,7 @@
 // The editor's lists: tokens, stats, shops and what they sell, buttons, wheel slices, the wheels & dice list, dice
 // faces, players, and a board game's spaces and zones. Reorder (drag, Alt+↑/↓), duplicate, delete with Undo. And a 🎲 Roll
-// dice button's saved dice, linked by id: renamed and deleted.
+// dice button's saved dice, linked by id: renamed and deleted. And buttons pasted into another game, which use its own
+// Gold when it has the same one, and bring theirs in as “Gold (copy)” when it has another.
 import { pathToFileURL } from 'node:url';
 import { writeFileSync } from 'node:fs';
 import {
@@ -1006,6 +1007,104 @@ try {
       (await spend.getByLabel('Points to steal', { exact: true }).count()) === 1,
     'with no Who, the card’s hint and its points to steal',
   );
+
+  // ---------- Buttons pasted into another game use its own Gold when it has the same one (MERGES-3-SPEC §X) ----------
+  // Three games, each a board of two spaces and a Gold token: “Bank” in the first gives 3 Gold. The second's Gold is
+  // the same but for its id; the third's is another thing to hold (it has a price: a token matches only when it's the
+  // same to hold, its price, slot, Spend buttons, one of a kind).
+  /** @param {string} id @param {string} title @param {object} more @param {object[]} onLand */
+  const goldGame = (id, title, more, onLand) => ({
+    id,
+    version: 2,
+    title,
+    settings: {
+      allowNegativeScores: true,
+      deductOnWrong: true,
+      defaultTimerSeconds: null,
+      finalTimerSeconds: 30,
+      currencySymbol: '$',
+      rollOffDie: 20,
+      pickerFollowsAward: true,
+      timerAutoStart: true,
+      roundIntro: { titleCard: false, tileFill: false, categoryReveal: 'click' },
+      maxPlayers: 8,
+    },
+    players: [
+      { id: 'p1', name: 'Ann', color: '#e6194b' },
+      { id: 'p2', name: 'Bob', color: '#3cb44b' },
+    ],
+    statFields: [{ id: `${id}_gold`, name: 'Gold', type: 'number', start: 10, min: 0, audience: 'sheet', display: 'counter', ...more }],
+    rounds: [
+      {
+        id: `${id}_r`,
+        name: 'Gold board',
+        mode: 'boardgame',
+        slide: { background: { color: '#1d5e3a' }, elements: [] },
+        spaces: [
+          { id: 's1', name: 'Bank', x: 500, y: 500, color: '#4363d8', next: ['s2'], onLand },
+          { id: 's2', name: 'Vault', x: 1200, y: 500, color: '#4363d8', next: [] },
+        ],
+        mover: { kind: 'step' },
+        zones: [],
+      },
+    ],
+    media: [],
+    audio: {},
+    dice: [],
+    theme: {},
+    wheels: [],
+  });
+  writeFileSync(
+    resultsPath('lists-gold-a.json'),
+    JSON.stringify(goldGame('g_gold_a', 'Gold A', {}, [{ id: 'give3', do: 'stat', field: 'g_gold_a_gold', op: 'add', amount: 3 }])),
+  );
+  writeFileSync(resultsPath('lists-gold-b.json'), JSON.stringify(goldGame('g_gold_b', 'Gold B', {}, [])));
+  writeFileSync(resultsPath('lists-gold-c.json'), JSON.stringify(goldGame('g_gold_c', 'Gold C', { price: 4 }, [])));
+  /** Open… a game file, through the ask when there's one (a game unchanged since it opened asks nothing). @param {string} name @param {string} title */
+  const openGold = async (name, title) => {
+    await openGameFile(page, resultsPath(name));
+    const asked = page.getByRole('dialog', { name: /^(Open|Reopen)/ });
+    const opened = page.getByText(new RegExp(`^Opened “${title}”`));
+    await asked.or(opened).first().waitFor();
+    if (await asked.isVisible()) await answerReplace(page, 'Discard');
+    await opened.waitFor();
+  };
+  const goldSide = page.locator('.side');
+  const vaultButtons = page.locator('.side .row', { has: page.getByRole('button', { name: '＋ Add button (when landed on)' }) });
+  /** The space's side panel. @param {string} name */
+  const openSpace = async (name) => {
+    await roundTabsIn(page, { hasText: 'Gold board' }).click();
+    await page.locator('.canvas').getByRole('button', { name, exact: true }).click();
+  };
+  const goldTokens = async () => {
+    await page.getByRole('button', { name: /^💠 Tokens & stats/ }).click();
+    return (await values(tokenNames)).join();
+  };
+  await openGold('lists-gold-a.json', 'Gold A');
+  await openSpace('Bank');
+  await goldSide.getByRole('button', { name: '📋 Copy buttons' }).click();
+  // Into a game with the same Gold: its own Gold, and a toast says so.
+  await openGold('lists-gold-b.json', 'Gold B');
+  await openSpace('Vault');
+  await vaultButtons.getByRole('button', { name: '📋 Paste 1 button' }).click();
+  const usedGold = toastsIn(page, { hasText: 'Used this game’s “Gold”' });
+  await usedGold.waitFor({ timeout: 5000 });
+  assert((await goldSide.locator('.act').count()) === 1, 'the “Give 3 Gold” button pasted into a game with the same Gold');
+  assert((await goldTokens()) === 'Gold', 'it uses that game’s own Gold: one Gold, and a toast says “Used this game’s “Gold””');
+  // Into a game whose Gold is another: it comes in as “Gold (copy)”, said; one Ctrl+Z takes the button and the copy away.
+  await openGold('lists-gold-c.json', 'Gold C');
+  await openSpace('Vault');
+  await vaultButtons.getByRole('button', { name: '📋 Paste 1 button' }).click();
+  const copiedGold = toastsIn(page, { hasText: 'Brought the pasted “Gold” token as a copy' });
+  await copiedGold.waitFor({ timeout: 5000 });
+  assert((await goldTokens()) === 'Gold,Gold (copy)', 'pasted into a game whose Gold differs, its Gold comes in as “Gold (copy)”, and a toast says so');
+  await page.locator('.editor > header').getByRole('button', { name: 'Undo (Ctrl+Z)' }).click();
+  assert(await until(async () => (await goldTokens()) === 'Gold'), 'one Undo takes the copy away…');
+  await openSpace('Vault');
+  assert(await until(async () => (await goldSide.locator('.act').count()) === 0), '…and the pasted button with it');
+  // (Redo brings both back: the game is changed, so the next Open… asks.)
+  await page.locator('.editor > header').getByRole('button', { name: 'Redo (Ctrl+Y)' }).click();
+  assert(await until(async () => (await goldTokens()) === 'Gold,Gold (copy)'), 'Redo brings the button and the copy back together');
 
   // ---------- A 🎲 Roll dice button remembers its saved dice by id (MERGES-3-SPEC §L) ----------
   // A board of three spaces, from a file: “Fate” gets a Roll dice button for saved “Fate dice”, made here. (“Finish”

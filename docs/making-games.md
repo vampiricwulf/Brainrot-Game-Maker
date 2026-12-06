@@ -30,6 +30,14 @@ video, audio or YouTube, arranged freely.
 
 - Drag round tabs to reorder them. Right-click a tab for its menu, including **Copy round**.
 - `Ctrl+C` on a tab copies the round; `Ctrl+V` pastes after it.
+- Anything copied into another game follows one rule, a whole round or something smaller (a clue, a category, an RPG
+  screen, board spaces, buttons, a slide or slide items): what it uses comes along (wheels, dice, tokens, stats, shops,
+  🤫 Cards and their files, with a picture's 🗜 smaller copy for phones). Where this game already has the same token,
+  shop or 🤫 Card (the same name and content), it uses this game's own and says so ("Used this game’s “Gold”"); one of
+  the same name but different comes in as a named copy ("Gold (copy)"). A pasted thing that names one this game has by
+  its id uses this game's, even when it was changed since the copy (a toast says the copied one was different). Wheels
+  and dice are matched by id only. During a show the toast gives only a count ("Pasted: 1 thing matched one this game
+  has"), as the host panel may be on stream. One Undo takes the paste and what it brought away together.
 - **＋ Add round** offers the five kinds of round first, then 📥 Import rounds… and 📋 Paste round, then the templates
   to start from (each one's tooltip says what it is). New rounds go before the Final. A game's first slides round is its
   introduction, so **📽️ Slides (an introduction, at the start)** puts it first; with a round open, **📽️ Slides after
@@ -38,8 +46,8 @@ video, audio or YouTube, arranged freely.
   (beside ✨ Try a sample game) makes a whole game of it: four teams (Team 1–4, rename them on ▶ Play) and no phones needed.
 - **📥 Import rounds…** brings rounds in from a `.brainrot` file or from a game exported as a web page. The worlds,
   wheels, dice, tokens, stats, shops and files a round uses come along with it, and so do the 🤫 Cards its buttons
-  hand out (copied buttons bring them too). If something with the same name already exists but differs, it comes in
-  as a copy (for example "Potion (copy)"). The other game's 🎭 deals are listed too: one ticked comes with the wheel it
+  hand out (copied buttons bring them too, by the same rule). If something with the same name already exists but
+  differs, it comes in as a copy (for example "Potion (copy)"). The other game's 🎭 deals are listed too: one ticked comes with the wheel it
   draws from (this game's own when it has the same wheel). The rest of that game's 🤫 Cards tab, its sounds and theme
   stay in it.
 - **＋ Add tiebreaker (optional)**, at the end of the round list, adds a tiebreaker clue. Its page's **✍ Everyone

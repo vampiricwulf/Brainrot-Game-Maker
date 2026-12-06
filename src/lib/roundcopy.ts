@@ -2,7 +2,7 @@
 // it uses from its game (an RPG round its world; any round the wheels, dice, tokens, stats, shops and 🤫 Cards its
 // tiles, objects and spaces point at, and the files it all shows), and the game it goes into adds the ones it hasn't got.
 // Import rounds… brings 🎭 deals the same way, each with the wheel it draws from (and the files its cards show).
-import { adoptMedia, adoptUsedBy, clipboard, elementMediaIds, mediaShownBy, type RoundBundle } from './clipboard.svelte';
+import { clipboard, mediaShownBy, type RoundBundle } from './clipboard.svelte';
 import { uniqueMediaName } from './medianame';
 import { uploadedFamily } from './fonts';
 import type { Json, Op } from './historyops';
@@ -617,16 +617,15 @@ export function addMedia(game: Game, refs: readonly MediaRef[]): void {
 }
 
 /**
- * The copied slide to paste, made afresh (new ids), with its files and what it uses brought into `game` that it
- * hasn't: inside the paste's step, so one Ctrl+Z takes them out too. Null with none copied.
+ * The copied slide to paste, made afresh (new ids), with its files and what it uses brought into `game` (addCopied, so
+ * this game's own where it has the same one; `live`: during a show): inside the paste's step, so one Ctrl+Z takes them
+ * out too. Null with none copied.
  */
-export function takeCopiedSlide(game: Game): Slide | null {
+export function takeCopiedSlide(game: Game, live = false): Copied<Slide> | null {
   if (!clipboard.slide) return null;
   const s = clone(clipboard.slide);
   for (const e of s.elements) e.id = newId();
-  adoptMedia(game, elementMediaIds(s.elements, s.background));
-  adoptUsedBy(game, s);
-  return { background: s.background, elements: s.elements };
+  return addCopied(game, { background: s.background, elements: s.elements } as Slide, clipboard, { live });
 }
 
 /** Where a new round goes: at the end, before any Final rounds there (so the Final stays last), unless it's a Final. */

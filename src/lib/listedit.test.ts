@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addTalk,
   aimPastedMove,
+  aimPastedRefs,
   BOARD_KINDS,
   boardKindFits,
   buttonDice,
@@ -36,6 +37,9 @@ import {
 import { newBoardGameRound } from './boardgame';
 import { newDice } from './tools';
 import { newWorld } from './rpg';
+import { addCopied, type Held } from './roundcopy';
+import { newStatField } from './toolset';
+import { newWheel } from './tools';
 import { CARD_NAME_MAX, newGame, newImageEl, slideText, textSlide, type Action, type ItemDef, type SavedCard, type WheelSegment } from './model';
 
 describe('list editing', () => {
@@ -404,6 +408,35 @@ describe('a pasted 🚪 Go to a screen (MERGES-3-SPEC §D.5)', () => {
     const stale: Extract<Action, { do: 'move' }> = { id: 's', do: 'move', to: { map: map.id, screen: a1.id }, arrive: 'gone' };
     aimPastedMove(stale, world);
     expect(stale.arrive).toBeUndefined();
+  });
+});
+
+describe('a pasted button’s token, shop and wheel, on its settled ids (MERGES-3-SPEC §X.5)', () => {
+  it('keep this game’s own one the paste settled on, and pick again one this game still hasn’t got', () => {
+    const from = newGame();
+    const gold = newStatField('Gold');
+    from.statFields = [gold];
+    from.wheels.push(newWheel('Spin'));
+    // (Held: the Gold, not the wheel or the shop the buttons name.)
+    const held: Held = { wheels: [], dice: [], statFields: [gold], shops: [], cards: [], media: [] };
+    const to = newGame();
+    const first = newStatField('Tickets');
+    const mine = newStatField('Gold');
+    to.statFields = [first, mine];
+    to.wheels.push(newWheel('Here'));
+    to.shops = [{ id: 'shop-here', name: 'Market', currency: first.id, stock: [] }];
+    const list: Action[] = [
+      { id: 'g', do: 'stat', field: gold.id, op: 'add', amount: 3 },
+      { id: 's', do: 'shop', shop: 'their-shop' },
+      { id: 'w', do: 'wheel', wheel: from.wheels[0].id, also: [from.wheels[0].id, 'players'] },
+    ];
+    const settled = addCopied(to, list, held).pasted;
+    for (const a of settled) aimPastedRefs(a, to, to.statFields);
+    // The Gold is this game's own (same name and content), not re-aimed at the first token.
+    expect(settled[0]).toMatchObject({ do: 'stat', field: mine.id });
+    expect(settled[1]).toMatchObject({ do: 'shop', shop: 'shop-here' });
+    expect(settled[2]).toMatchObject({ do: 'wheel', wheel: to.wheels[0].id, also: ['players'] });
+    expect(to.statFields.map((f) => f.name)).toEqual(['Tickets', 'Gold']);
   });
 });
 

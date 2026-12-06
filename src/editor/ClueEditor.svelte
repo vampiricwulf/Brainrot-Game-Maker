@@ -307,16 +307,25 @@
     if (!clipboard.slide) return void toast('Copy a slide first (📋 Copy slide, or Ctrl+C on its tab)');
     if (!over) {
       const after = shown === 'q' ? at : qslides.length - 1;
-      slides(`Pasted a slide as question slide ${after + 2} of ${tileName()}`, () => insertClueSlide(clue, after, takeCopiedSlide(app.game)!));
+      let said = '';
+      slides(`Pasted a slide as question slide ${after + 2} of ${tileName()}`, () => {
+        const t = takeCopiedSlide(app.game, !!app.editGame)!;
+        said = t.said;
+        return insertClueSlide(clue, after, t.pasted);
+      });
+      if (said) toast(said);
       return void focusQuestion();
     }
     const target = openSlide();
     const here: Place = { tab: 'round', round: round.id, part: openPart() };
     const overCard = !!(shown === 'card' && card);
+    let said = '';
     record(
       `Pasted a slide over ${openName()} of ${tileName()}`,
       () => {
-        const s = takeCopiedSlide(app.game)!;
+        const t = takeCopiedSlide(app.game, !!app.editGame)!;
+        const s = t.pasted;
+        said = t.said;
         // (Over a card: its covers stay behind, as nothing can take them off a card in play.)
         if (overCard) for (const e of s.elements) delete e.cover;
         target.background = s.background;
@@ -324,6 +333,7 @@
       },
       { place: here, undoPlace: here, notify: true },
     );
+    if (said) toast(said);
   }
   /** A card's ⧉ Duplicate card, ◀ ▶ and 🗑 Delete card; else the question slide's (none on the Answer). */
   const duplicateOpen = () => (shown === 'card' ? duplicateCardTab() : shown === 'q' ? duplicateSlide() : undefined);

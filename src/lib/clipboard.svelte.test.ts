@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adoptUsedBy, clipboard, copyElements, holdMedia, holdUsedBy, pastingGone, toolHere } from './clipboard.svelte';
+import { clipboard, copyElements, holdMedia, holdUsedBy, pastingGone } from './clipboard.svelte';
 import {
   newCategory,
   newClue,
@@ -17,13 +17,16 @@ import {
 } from './model';
 import { copyActions } from './listedit';
 import { actionProblem } from './refs';
-import { addBundledRound, bundleRound } from './roundcopy';
+import { addBundledRound, addCopied, bundleRound } from './roundcopy';
 import { newBoardGameRound } from './boardgame';
 import { pasteCategory } from './ops';
 import { jeopardyGame } from './testgame';
 import { newScreen } from './rpg';
 import { newStatField } from './toolset';
 import { newDice, newWheel } from './tools';
+
+/** Paste `x` into `g` with what the clipboard holds (addCopied): the pasted thing, settled. */
+const paste = <T>(g: Game, x: T): T => addCopied(g, x).pasted;
 
 /** A game with a wheel whose slice shows a picture, and a dice preset. */
 function withTools(): Game {
@@ -47,13 +50,12 @@ describe('copying a wheel or dice clue into another game', () => {
     holdUsedBy(a, wheelClue);
     holdUsedBy(a, diceClue);
     const b = newGame();
-    expect(toolHere(b, wheelClue.wheelId)).toBe(true);
-    adoptUsedBy(b, wheelClue);
-    adoptUsedBy(b, wheelClue);
+    expect(paste(b, wheelClue).wheelId).toBe(a.wheels[0].id);
+    paste(b, wheelClue);
     expect(b.wheels.map((w) => w.id)).toEqual([a.wheels[0].id]);
     expect(b.media.map((m) => m.id)).toEqual(['m1']);
     expect(b.dice).toEqual([]);
-    adoptUsedBy(b, diceClue);
+    paste(b, diceClue);
     expect(b.dice.map((d) => d.id)).toEqual([a.dice[0].id]);
   });
 
@@ -64,7 +66,7 @@ describe('copying a wheel or dice clue into another game', () => {
     clipboard.wheels = [];
     copyElements(a, [obj], null);
     const b = newGame();
-    adoptUsedBy(b, clipboard.elements);
+    paste(b, clipboard.elements);
     expect(b.wheels.map((w) => w.name)).toEqual(['Punishments']);
   });
 
@@ -78,18 +80,16 @@ describe('copying a wheel or dice clue into another game', () => {
     holdUsedBy(a, clipboard.actions);
     expect(clipboard.dice.map((d) => d.name)).toEqual(['Two dice']);
     const b = newGame();
-    expect(toolHere(b, a.dice[0].id)).toBe(true);
-    adoptUsedBy(b, clipboard.actions);
-    adoptUsedBy(b, clipboard.actions);
+    const pasted = paste(b, copyActions(clipboard.actions));
+    paste(b, copyActions(clipboard.actions));
     expect(b.dice.map((d) => d.id)).toEqual([a.dice[0].id]);
-    expect(actionProblem(b, clipboard.actions[0])).toBeNull();
+    expect(actionProblem(b, pasted[0])).toBeNull();
   });
 
   it('adds nothing for a clue that uses no wheel', () => {
     const b = newGame();
-    adoptUsedBy(b, newClue());
+    expect(addCopied(b, newClue()).said).toBe('');
     expect(b.wheels).toEqual([]);
-    expect(toolHere(b, 'nope')).toBe(false);
   });
 });
 
@@ -120,8 +120,8 @@ describe('copying an RPG screen into another game', () => {
     holdMedia(a);
     expect(clipboard.media.map((m) => m.id)).toEqual(['m2']);
     const b = newGame();
-    adoptUsedBy(b, screen);
-    adoptUsedBy(b, screen);
+    paste(b, screen);
+    paste(b, screen);
     expect(b.shops?.map((x) => x.name)).toEqual(['Shop']);
     expect(b.statFields?.map((x) => x.name).sort()).toEqual(['Gold', 'HP', 'Potion']);
     expect(b.media.map((m) => m.id)).toEqual(['m2']);
@@ -147,13 +147,13 @@ describe('copying a category that gives tokens into another game', () => {
     b.statFields = [];
     const round = b.rounds[0] as BoardRound;
     pasteCategory(round, 0, cat);
-    adoptUsedBy(b, round.categories[0]);
+    round.categories[0] = paste(b, round.categories[0]);
     expect(b.statFields?.map((x) => x.name)).toEqual(['Tickets', 'Key']);
     expect(round.categories[0].onRight?.map((x) => (x.do === 'stat' ? x.field : ''))).toEqual([tix.id, key.id]);
   });
 });
 
-describe('buttons that hand out a 🤫 Card, into another game (MERGES-2-SPEC §K.5)', () => {
+describe('buttons that hand out a 🤫 Card, into another game (MERGES-2-SPEC §K.5, by name since MERGES-3-SPEC §X)', () => {
   /** A game whose 🤫 Card “Treasure map” (with a picture) the Map token's Spend and a board space's landing hand out. */
   function withCard() {
     const a = newGame();
@@ -182,9 +182,8 @@ describe('buttons that hand out a 🤫 Card, into another game (MERGES-2-SPEC §
     expect(clipboard.cards.map((c) => c.name)).toEqual(['Treasure map']);
     const b = newGame();
     expect(b.cards).toBeUndefined();
-    const pasted = copyActions(clipboard.actions);
-    adoptUsedBy(b, pasted);
-    adoptUsedBy(b, copyActions(clipboard.actions));
+    const pasted = paste(b, copyActions(clipboard.actions));
+    paste(b, copyActions(clipboard.actions));
     expect(b.cards?.map((c) => c.name)).toEqual(['Treasure map']);
     expect(b.media.map((m) => m.id)).toEqual(['m3']);
     for (const x of pasted) expect(actionProblem(b, x)).toBeNull();
@@ -193,23 +192,30 @@ describe('buttons that hand out a 🤫 Card, into another game (MERGES-2-SPEC §
     const c = newGame();
     clear();
     holdUsedBy(a, [{ id: 'n', do: 'note', text: 'Hi' }]);
-    adoptUsedBy(c, [{ id: 'n', do: 'note', text: 'Hi' }]);
+    paste(c, [{ id: 'n', do: 'note', text: 'Hi' }]);
     expect(c.cards).toBeUndefined();
   });
 
-  it('pasted buttons match the card by its id only: one of the same name and content there with another id stays apart', () => {
+  it('pasted buttons match the card by name and content, as a round does: one the same there is that game’s own (MERGES-3-SPEC §X.2)', () => {
     const { a, map, point } = withCard();
     clear();
     clipboard.actions = [point()];
     holdUsedBy(a, clipboard.actions);
     const b = newGame();
     const mine: SavedCard = { ...JSON.parse(JSON.stringify(map)), id: newId() };
+    mine.elements = mine.elements.map((e) => ({ ...e, id: newId() }));
     b.cards = [mine];
-    const pasted = copyActions(clipboard.actions);
-    adoptUsedBy(b, pasted);
-    expect(b.cards.map((c) => c.name)).toEqual(['Treasure map', 'Treasure map']);
-    expect(b.cards.map((c) => c.id)).toEqual([mine.id, map.id]);
-    expect(pasted.every((x) => x.do === 'card' && x.saved === map.id && actionProblem(b, x) === null)).toBe(true);
+    const out = addCopied(b, copyActions(clipboard.actions));
+    expect(b.cards.map((c) => c.name)).toEqual(['Treasure map']);
+    expect(out.pasted.every((x) => x.do === 'card' && x.saved === mine.id && actionProblem(b, x) === null)).toBe(true);
+    expect(out.said).toBe('Used this game’s “Treasure map”');
+    // One of that name but other content: the pasted card comes in named apart, as a copy.
+    const c = newGame();
+    c.cards = [{ id: newId(), name: 'Treasure map', ...textSlide('Somewhere else') }];
+    const other = addCopied(c, copyActions(clipboard.actions));
+    expect(c.cards.map((x) => x.name)).toEqual(['Treasure map', 'Treasure map (copy)']);
+    expect(other.pasted.every((x) => x.do === 'card' && x.saved === c.cards![1].id)).toBe(true);
+    expect(other.said).toBe('Brought the pasted “Treasure map” card as a copy (this game’s is unchanged)');
   });
 
   it('a round copied into another game brings the card; one of the same name and content there is that game’s own', () => {

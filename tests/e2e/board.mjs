@@ -1,10 +1,24 @@
 // The board editor by hand and by keyboard: round tabs drag, move, rename, copy and delete; clue tiles drag onto
 // each other to swap (Ctrl: copy), the arrows walk the board and a clue copies, pastes and clears; categories and
 // rows go in, out and around anywhere; the clue editor's Alt+arrows match the board; and the Final and the
-// Tiebreaker have the quick Question / Answer fields. Every gesture is one named step, and nothing asks first.
-import { mkdirSync } from 'node:fs';
+// Tiebreaker have the quick Question / Answer fields. Every gesture is one named step, and nothing asks first. A clue
+// and a category pasted into another game use its own token when it has the same one.
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { appFile, addClassicRounds, answerReplace, dragBy, failureShots, assert, launchChromium, roundTabsIn, toastsIn } from './helpers.mjs';
+import {
+  appFile,
+  addClassicRounds,
+  answerReplace,
+  dragBy,
+  failureShots,
+  assert,
+  launchChromium,
+  openGameFile,
+  resultsPath,
+  roundTabsIn,
+  toastsIn,
+  until,
+} from './helpers.mjs';
 
 const file = appFile();
 const shots = process.env.SHOTS;
@@ -827,6 +841,87 @@ try {
       .locator('.board')
       .first()
       .screenshot({ path: `${shots}/one-word-category.png` });
+
+  // ---------- Pasted into another game: its own token when it has the same one ----------
+  // A clue and a category whose 🎁 rewards give Tickets, pasted into a game with the same Tickets: that game's own is
+  // used (one Tickets), and a toast says so (MERGES-3-SPEC §X.2).
+  const tixGame = (id, title, round, rewards) => {
+    const slide = { background: {}, elements: [] };
+    const plain = (cid, onRight) => ({ id: cid, value: null, type: 'standard', questionSlide: slide, answerSlide: slide, ...(onRight ? { onRight } : {}) });
+    const give = (aid, amount) => [{ id: aid, do: 'stat', field: `${id}_tix`, op: 'add', amount }];
+    return {
+      id,
+      version: 2,
+      title,
+      settings: {
+        allowNegativeScores: true,
+        deductOnWrong: true,
+        defaultTimerSeconds: null,
+        finalTimerSeconds: 30,
+        currencySymbol: '$',
+        rollOffDie: 20,
+        pickerFollowsAward: true,
+        timerAutoStart: true,
+        roundIntro: { titleCard: false, tileFill: false, categoryReveal: 'click' },
+        maxPlayers: 8,
+      },
+      players: [
+        { id: 'p1', name: 'Ann', color: '#e6194b' },
+        { id: 'p2', name: 'Bob', color: '#3cb44b' },
+      ],
+      statFields: [{ id: `${id}_tix`, name: 'Tickets', type: 'number', start: 0, min: 0, audience: 'sheet', display: 'counter' }],
+      rounds: [
+        {
+          id: `${id}_r`,
+          name: round,
+          mode: 'board',
+          values: [200, 400],
+          dailyDoubleCount: 0,
+          categories: [
+            { id: `${id}_c0`, title: 'Rewards', ...(rewards ? { onRight: give(`${id}_a0`, 2) } : {}), clues: [plain(`${id}_q0`), plain(`${id}_q1`)] },
+            { id: `${id}_c1`, title: 'Plain', clues: [plain(`${id}_q2`, rewards ? give(`${id}_a1`, 1) : undefined), plain(`${id}_q3`)] },
+          ],
+        },
+      ],
+      media: [],
+      audio: {},
+      dice: [],
+      theme: {},
+      wheels: [],
+    };
+  };
+  writeFileSync(resultsPath('board-tix-from.json'), JSON.stringify(tixGame('g_tix_from', 'Tickets from', 'Token board', true)));
+  writeFileSync(resultsPath('board-tix-here.json'), JSON.stringify(tixGame('g_tix_here', 'Tickets here', 'Here board', false)));
+  /** Open… a game file, through the ask when there's one. */
+  const openTix = async (name, title) => {
+    await openGameFile(page, resultsPath(name));
+    const asked = page.getByRole('dialog', { name: /^(Open|Reopen)/ });
+    const opened = page.getByText(new RegExp(`^Opened “${title}”`));
+    await asked.or(opened).first().waitFor();
+    if (await asked.isVisible()) await answerReplace(page, 'Discard');
+    await opened.waitFor();
+  };
+  await openTix('board-tix-from.json', 'Tickets from');
+  await tabs.filter({ hasText: 'Token board' }).click();
+  await page.getByRole('button', { name: /^More for category 1/ }).focus();
+  await key('Control+c');
+  await tile(1, 0).focus();
+  await key('Control+c');
+  await openTix('board-tix-here.json', 'Tickets here');
+  await tabs.filter({ hasText: 'Here board' }).click();
+  await tile(1, 1).focus();
+  await key('Control+v');
+  const usedTix = toastsIn(page, { hasText: 'Used this game’s “Tickets”' });
+  await usedTix.waitFor({ timeout: 5000 });
+  assert(true, 'a clue whose 🎁 gives Tickets, pasted in a game with the same Tickets, uses that game’s own, and says so');
+  await usedTix.waitFor({ state: 'detached', timeout: 10000 });
+  await page.getByRole('button', { name: /^More for category 1/ }).focus();
+  await key('Control+v');
+  await usedTix.waitFor({ timeout: 5000 });
+  assert(true, 'so does a category whose 🎁 gives Tickets');
+  await page.getByRole('button', { name: /^💠 Tokens & stats/ }).click();
+  const tixNames = () => page.getByLabel('Token name').evaluateAll((els) => els.map((e) => e.value).join());
+  assert(await until(async () => (await tixNames()) === 'Tickets'), `one Tickets after both pastes (${await tixNames()})`);
 
   assert(!errors.length, 'no page errors' + (errors.length ? `: ${errors.join(' | ')}` : ''));
   console.log('Board editor E2E passed.');

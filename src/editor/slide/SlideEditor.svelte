@@ -34,18 +34,8 @@
   import { getContext, onDestroy, onMount, setContext, tick, untrack, type Snippet } from 'svelte';
   import { app, toast, editedGame } from '../../lib/app.svelte';
   import type { FitResult } from '../../lib/autofit';
-  import {
-    adoptMedia,
-    adoptUsedBy,
-    clipboard,
-    copyElements,
-    copyFromMenu,
-    copySlide as copyWholeSlide,
-    elementMediaIds,
-    pastingGone,
-    pastingOurs,
-  } from '../../lib/clipboard.svelte';
-  import { takeCopiedSlide } from '../../lib/roundcopy';
+  import { clipboard, copyElements, copyFromMenu, copySlide as copyWholeSlide, pastingGone, pastingOurs } from '../../lib/clipboard.svelte';
+  import { addCopied, takeCopiedSlide } from '../../lib/roundcopy';
   import { announce } from '../../lib/announce';
   import { copyIsTheBrowsers } from '../../lib/undokeys';
   import { dropdown } from '../../lib/menustate.svelte';
@@ -872,8 +862,11 @@
   function pasteSlide(): void {
     if (!clipboard.slide) return;
     // (Its files, wheels and dice from another game come in the same step: one Ctrl+Z takes them out too.)
+    let said = '';
     undoApi.step(`Pasted a ${nouns.page}`, () => {
-      const s = takeCopiedSlide(game)!;
+      const t = takeCopiedSlide(game, !!app.editGame)!;
+      const s = t.pasted;
+      said = t.said;
       // (Its covers stay behind where nothing can take them off, as for pasted items.)
       if (!coverable || onCard) for (const e of s.elements) delete e.cover;
       if (coverable === 'screen') for (const e of s.elements) repairScreenCover(e);
@@ -882,6 +875,7 @@
       selected = [];
     });
     tell(`Pasted the copied ${nouns.page}`, undoApi.undo);
+    if (said) toast(said);
   }
 
   /**
@@ -1161,12 +1155,15 @@
     copies.sort((a, b) => a.zIndex - b.zIndex).forEach((c, i) => (c.zIndex = z + i));
     // (Their files, wheels and dice from another game come in the same step: one Ctrl+Z takes them out too. They're
     // named by those files, not in this game yet.)
+    let said = '';
     undoApi.step(`Pasted ${itemsNamed(copies, { ...game, media: [...game.media, ...clipboard.media] }, onCard, nouns.things, quiet)}`, () => {
-      adoptMedia(game, elementMediaIds(copies));
-      adoptUsedBy(game, copies);
-      slide.elements.push(...copies);
+      // (This game's own token, shop or 🤫 Card where it has the same one: MERGES-3-SPEC §X.2.)
+      const settled = addCopied(game, copies, clipboard, { live: !!app.editGame });
+      said = settled.said;
+      slide.elements.push(...settled.pasted);
       selected = copies.map((c) => c.id);
     });
+    if (said) toast(said);
   }
 
   function onpaste(e: ClipboardEvent): void {

@@ -11,7 +11,8 @@
   import { app, toast } from '../../lib/app.svelte';
   import { take } from '../../lib/nav.svelte';
   import { begin, step } from '../../lib/history.svelte';
-  import { adoptUsedBy, clipboard, holdUsedBy } from '../../lib/clipboard.svelte';
+  import { clipboard, holdUsedBy } from '../../lib/clipboard.svelte';
+  import { addCopied } from '../../lib/roundcopy';
   import { DragOrder, rowKeys } from '../../lib/dragorder.svelte';
   import { clearOffset, copyActions, copySpaces, copyZone, moveTo, unlinkGotos } from '../../lib/listedit';
   import { menuItem, menuOf, showMenu, type MenuEntry } from '../../lib/menustate.svelte';
@@ -449,12 +450,16 @@
     if (!src.length) return void toast('Copy a space first (right-click it, or Ctrl+C)');
     const d = clearOffset(round, src);
     const copies = copySpaces(round, src, at ? at.x - src[0].x : d, at ? at.y - src[0].y : d);
+    let said = '';
     step(copies.length === 1 ? `Pasted space “${copies[0].name}”` : `Pasted ${copies.length} spaces`, () => {
-      adoptUsedBy(game, copies);
-      round.spaces.push(...copies);
+      // (What their buttons use comes along: this game's own where it has the same one, MERGES-3-SPEC §X.2.)
+      const settled = addCopied(game, copies, clipboard, { live: !!app.editGame });
+      said = settled.said;
+      round.spaces.push(...settled.pasted);
     });
     selIds = copies.map((c) => c.id);
     refocus(copies.at(-1)?.id, true);
+    if (said) toast(said);
   }
 
   /** F2 or Enter: the settings beside the board (F2: the name, selected to type over). */

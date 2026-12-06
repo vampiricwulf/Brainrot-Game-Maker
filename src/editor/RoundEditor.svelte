@@ -7,7 +7,8 @@
   import { kindIcon } from '../lib/layerlabel';
   import { app } from '../lib/app.svelte';
   import { announce } from '../lib/announce';
-  import { adoptUsedBy, clipboard, holdUsedBy } from '../lib/clipboard.svelte';
+  import { clipboard, holdUsedBy } from '../lib/clipboard.svelte';
+  import { addCopied } from '../lib/roundcopy';
   import { copyIsTheBrowsers } from '../lib/undokeys';
   import {
     categoryLabel,
@@ -410,17 +411,21 @@
     const notify = clueHasContent(round.categories[p.cat].clues[p.row]);
     // (A partner clue with its card empty gets a copy of its answer there, as one made by hand does.)
     const card = pastedCardDue(round, c);
+    let said = '';
     step(
       `Pasted a clue on ${tileName(p)}${card ? ' (card: a copy of the answer)' : ''}`,
       () => {
-        adoptUsedBy(game, c);
-        pastedPartnerCard(round, c);
-        round.categories[p.cat].clues[p.row] = c;
+        // (What it uses comes along: this game's own where it has the same one, MERGES-3-SPEC §X.2.)
+        const settled = addCopied(game, c, clipboard, { live: !!app.editGame });
+        said = settled.said;
+        pastedPartnerCard(round, settled.pasted);
+        round.categories[p.cat].clues[p.row] = settled.pasted;
         followDailyDoubles(round);
       },
       { notify, place: tilePlace(p.cat, c.id) },
     );
-    if (card) toast(CARD_COPIED);
+    // (One toast at a time: what came along, then the card's copy.)
+    if (said || card) toast([said, card ? CARD_COPIED : ''].filter(Boolean).join('. '));
   }
 
   const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -755,16 +760,29 @@
     toast(`Copied category “${categoryLabel(cat)}”: paste it over any category (Ctrl+V on its ⋯), or as a new one, from its ⋯ menu`);
   }
 
-  /** The copied category into the one at `ci`: ids, files, wheels and dice of its own. The clues that didn't fit. */
+  /** What the last category paste brought along said (addCopied), for its toast. */
+  let catSaid = '';
+  /**
+   * The copied category into the one at `ci`: ids, files, wheels and dice of its own (this game's own where it has the
+   * same one: MERGES-3-SPEC §X.2). The clues that didn't fit.
+   */
   function pasteInto(ci: number, from: Category): number {
     const cat = round.categories[ci];
     const left = pasteCategory(round, ci, from);
-    adoptUsedBy(app.game, cat);
+    // (Only the clues that fit bring what they use.)
+    const settled = addCopied(app.game, $state.snapshot(cat) as Category, clipboard, { live: !!app.editGame });
+    catSaid = settled.said;
+    Object.assign(cat, settled.pasted);
     for (const c of cat.clues) pastedPartnerCard(round, c);
     followDailyDoubles(round);
     return left;
   }
-  const didntFit = (left: number) => left && toast(`${left} of its clue${left === 1 ? '' : 's'} didn’t fit: add rows first`);
+  /** What a category paste brought along, and the clues that didn't fit (one toast at a time: both in it). */
+  const didntFit = (left: number) => {
+    const said = [catSaid, left ? `${left} of its clue${left === 1 ? '' : 's'} didn’t fit: add rows first` : ''].filter(Boolean).join('. ');
+    catSaid = '';
+    if (said) toast(said);
+  };
 
   /**
    * Paste the copied category over this one: its name, picture and clues, with ids of their own (and the files, wheels

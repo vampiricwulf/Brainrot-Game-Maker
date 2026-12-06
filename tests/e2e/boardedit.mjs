@@ -4,7 +4,7 @@
 // a secret space is “? (secret)” in all of it, its name nowhere on the page, its ⚙ Buttons… behind 🫣 Peek,
 // and a step taken on it with the audience window open says “? (secret)” once that window closes); the audience window
 // follows; 💾 Keep for next time writes the board back into the game in the editor, and without it the editor's game
-// stays as it was.
+// stays as it was. A button copied in another game and pasted in ⚙ Buttons… during the show says a count, no names.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
@@ -1283,6 +1283,74 @@ try {
     `a click on a space with the dice up picks it, and moves nobody (${await lastD()})`,
   );
   await ctxD.close();
+
+  // ---------- A button copied in another game, pasted in ⚙ Buttons… during the show (one window, MERGES-3-SPEC §X.4) ----------
+  // A “Give 3 Gold” copied in a game whose Gold is the same as this one's: pasted on a space while the show runs, it uses
+  // this game's Gold, and the toast gives a count, naming nothing (the panel is on stream).
+  section('A button from another game pasted during the show');
+  const ctxG = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
+  const gp = await ctxG.newPage();
+  gp.on('pageerror', (e) => errors.push(`[paste] ${e.message}`));
+  const goldField = (id) => ({ id, name: 'Gold', type: 'number', start: 10, min: 0, audience: 'sheet', display: 'counter' });
+  const give3 = [{ id: 'give3', do: 'stat', field: 'gold_from', op: 'add', amount: 3 }];
+  const goldFrom = {
+    ...game,
+    id: 'g_boardedit_gold_from',
+    title: 'Gold from',
+    statFields: [goldField('gold_from')],
+    rounds: [{ ...board, spaces: board.spaces.map((x) => (x.id === 'b4' ? { ...x, onLand: give3 } : x)) }],
+  };
+  writeFileSync(resultsPath('boardedit-gold-from.json'), JSON.stringify(goldFrom));
+  writeFileSync(
+    resultsPath('boardedit-gold.json'),
+    JSON.stringify({ ...game, id: 'g_boardedit_gold', title: 'Gold here', statFields: [goldField('gold_here')] }),
+  );
+  await gp.goto(pathToFileURL(file).href);
+  await openGameFile(gp, resultsPath('boardedit-gold-from.json'));
+  await gp.getByText(/^Opened “Gold from”/).waitFor();
+  await roundTabsIn(gp, { hasText: 'Board game' }).click();
+  await gp.locator('.canvas').getByRole('button', { name: 'Nap time', exact: true }).click();
+  await gp.locator('.side').getByRole('button', { name: '📋 Copy buttons' }).click();
+  // (Opened without a reload, which would empty the clipboard: start() reloads.)
+  await openGameFile(gp, resultsPath('boardedit-gold.json'));
+  const goldAsked = gp.getByRole('dialog', { name: /^(Open|Reopen)/ });
+  const goldOpened = gp.getByText(/^Opened “Gold here”/);
+  await goldAsked.or(goldOpened).first().waitFor();
+  if (await goldAsked.isVisible()) await goldAsked.getByRole('button', { name: / anyway$/ }).click();
+  await goldOpened.waitFor();
+  await gp.getByRole('button', { name: '▶ Play' }).click();
+  const goldFresh = gp.getByRole('alertdialog').getByRole('button', { name: 'Start a new game' });
+  await goldFresh
+    .or(gp.getByRole('button', { name: 'Start game ▶' }))
+    .first()
+    .waitFor();
+  if (await goldFresh.isVisible()) await goldFresh.click();
+  await gp.getByRole('button', { name: 'Start game ▶' }).click();
+  await gp.locator('.bh').waitFor();
+  await gp
+    .locator('.bh')
+    .getByRole('button', { name: /Edit board/ })
+    .click();
+  await gp.locator('[data-board-editing]').waitFor();
+  const gl = await box(stageBoxIn(gp).locator('[data-board-edit]'));
+  await gp.mouse.click(gl.x + (1400 * gl.width) / 1920, gl.y + (300 * gl.height) / 1080);
+  await gp.waitForFunction(() => document.querySelector('[data-edit-name]')?.value === 'Nap time');
+  await gp
+    .locator('[data-board-editing]')
+    .getByRole('button', { name: /⚙ Buttons/ })
+    .click();
+  const goldBtns = gp.getByRole('dialog', { name: 'Buttons on Nap time' });
+  await goldBtns.waitFor();
+  await goldBtns.getByRole('button', { name: '📋 Paste 1 button' }).click();
+  const counted = toastsIn(gp, { hasText: /^Pasted: / });
+  await counted.waitFor({ timeout: 5000 });
+  const countWords = (await counted.innerText()).trim();
+  assert(
+    countWords === 'Pasted: 1 thing matched one this game has' && !countWords.includes('Gold'),
+    `one window: a button from another game pasted during the show says a count, naming no token (${countWords})`,
+  );
+  assert((await goldBtns.locator('.act').count()) === 1, 'the button is pasted on the space');
+  await ctxG.close();
 
   // ---------- A phone (390×844): the check's lines and its “Don't ask” tick get the card's whole width ----------
   section('The check on a phone');

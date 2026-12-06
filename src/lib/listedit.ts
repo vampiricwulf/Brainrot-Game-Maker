@@ -7,6 +7,7 @@ import {
   DEAL_PART_MAX,
   isBoardGame,
   newId,
+  PLAYER_WHEEL,
   showScreen,
   type Action,
   type ActionKind,
@@ -154,6 +155,21 @@ export function aimPastedMove(a: Extract<Action, { do: 'move' }>, world: World |
     if (m) a.to = { map: m.id, screen: m.screens[0].id };
   }
   if (a.arrive && !screenOf()?.slide.elements.some((e) => e.id === a.arrive)) delete a.arrive;
+}
+
+/**
+ * A pasted button's token, shop and wheels, once addCopied has settled its ids (this game's own, or what came in with
+ * it): one this game still hasn't got is picked again here. `tokens`: the ones this list gives (a 🎁 reward's, those
+ * each player holds their own of).
+ */
+export function aimPastedRefs(a: Action, game: Pick<Game, 'shops' | 'wheels'>, tokens: readonly Pick<StatField, 'id'>[]): void {
+  const wheelHere = (id: string) => id === PLAYER_WHEEL || game.wheels.some((w) => w.id === id);
+  if (a.do === 'stat' && !tokens.some((f) => f.id === a.field)) a.field = tokens[0]?.id ?? '';
+  else if (a.do === 'shop' && !game.shops?.some((x) => x.id === a.shop)) a.shop = game.shops?.[0]?.id ?? '';
+  else if (a.do === 'wheel') {
+    if (!wheelHere(a.wheel)) a.wheel = game.wheels[0]?.id ?? PLAYER_WHEEL;
+    if (a.also) a.also = a.also.filter(wheelHere);
+  }
 }
 
 /** The board-game moves a list other than a space's can hold too: ↔ Move ±N spaces, ⏭ Skip next turn, 🔁 Roll again. */

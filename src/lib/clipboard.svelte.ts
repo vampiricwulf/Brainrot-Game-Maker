@@ -184,35 +184,6 @@ export function holdUsedBy(game: Game, x: unknown): void {
   clipboard.media = clone(withPhoneCopies(media, [...game.media, ...clipboard.media]));
 }
 
-/** A wheel or dice id the pasted thing can use here: this game's, or one that comes along with it (adoptUsedBy). */
-export const toolHere = (game: Game, id: string | undefined): boolean =>
-  !!id && [...game.wheels, ...game.dice, ...clipboard.wheels, ...clipboard.dice].some((t) => t.id === id);
-
-/**
- * Pasting `x` (held with holdUsedBy) in another game: add the wheels, dice, tokens, stats, shops, 🤫 Cards and files it
- * uses (and those use) that this game doesn't have.
- */
-export function adoptUsedBy(game: Game, x: unknown): void {
-  const missing = (json: string) => USED.map((k) => listOf(clipboard, k).filter((t) => json.includes(t.id) && !listOf(game, k).some((y) => y.id === t.id)));
-  let add = missing(JSON.stringify(x ?? null));
-  for (let n = -1; n !== add.flat().length;) {
-    n = add.flat().length;
-    add = missing(JSON.stringify([x, add]));
-  }
-  USED.forEach((k, i) => {
-    if (add[i].length) (game as Record<Used, { id: string }[]>)[k] = [...listOf(game, k), ...clone(add[i])];
-  });
-  for (const m of mediaShownBy([x, add], clipboard.media))
-    if (!game.media.some((y) => y.id === m.id))
-      game.media.push({
-        ...clone(m),
-        name: uniqueMediaName(
-          game.media.map((y) => y.name),
-          m.name,
-        ),
-      });
-}
-
 /** Pasting what was copied in another game: add the files it shows that this game doesn't have. */
 export function adoptMedia(game: Game, ids: string[]): void {
   for (const m of clipboard.media)

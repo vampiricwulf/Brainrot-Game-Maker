@@ -7,7 +7,8 @@
   import { app, editedGame, toast } from '../../lib/app.svelte';
   import { goTo } from '../../lib/nav.svelte';
   import { cardSummary } from '../../lib/partner';
-  import { adoptUsedBy, clipboard, holdUsedBy, toolHere } from '../../lib/clipboard.svelte';
+  import { clipboard, holdUsedBy } from '../../lib/clipboard.svelte';
+  import { addCopied } from '../../lib/roundcopy';
   import { DragOrder, rowKeys } from '../../lib/dragorder.svelte';
   import { step } from '../../lib/history.svelte';
   import { keepNum, shown } from '../tools/numbox';
@@ -28,6 +29,7 @@
     showTargetHere,
     winTargetFits,
     aimPastedMove,
+    aimPastedRefs,
     type BoardPlace,
     type ShowHere,
   } from '../../lib/listedit';
@@ -484,20 +486,21 @@
       if (a.do === 'goto' && !board?.spaces.some((s) => s.id === a.space) && !board?.zones.some((z) => z.id === a.zone)) a.space = a.zone = undefined;
       if (a.do === 'reveal' || a.do === 'hide') retargetShow(a, showHere);
       if (a.do === 'move') aimPastedMove(a, world);
-      // (From another game: the tokens, shops and wheels copied with them come along, see adoptUsedBy. Any other is
-      // picked again here.)
-      if (a.do === 'stat' && !numbers.some((f) => f.id === a.field) && !clipboard.statFields.some((f) => f.id === a.field && f.type === 'number'))
-        a.field = numbers[0]?.id ?? '';
-      if (a.do === 'shop' && !game.shops?.some((x) => x.id === a.shop) && !clipboard.shops.some((x) => x.id === a.shop)) a.shop = game.shops?.[0]?.id ?? '';
-      if (a.do === 'wheel' && a.wheel !== PLAYER_WHEEL && !toolHere(game, a.wheel)) a.wheel = game.wheels[0]?.id ?? PLAYER_WHEEL;
-      if (a.do === 'wheel' && a.also) a.also = a.also.filter((id) => id === PLAYER_WHEEL || toolHere(game, id));
-      // (A 🎲 Roll dice button whose dice were deleted keeps its link, so it's still flagged: "Those dice no longer exist".)
     }
+    let said = '';
     step(`Pasted ${copies.length} button${copies.length === 1 ? '' : 's'}`, () => {
-      adoptUsedBy(game, copies);
-      actions = [...(actions ?? []), ...copies];
+      // The tokens, shops, wheels and 🤫 Cards they use come along: this game's own where it has the same one (by id,
+      // or by name and content), else what was copied (MERGES-3-SPEC §X.2). Any still not here is picked again here.
+      const settled = addCopied(game, copies, clipboard, { live: !!app.editGame });
+      const tokens = reward ? playerTokens(game) : statFields(game).filter((f) => f.type === 'number');
+      // (A 🎲 Roll dice button whose dice were deleted keeps its link, so it's still flagged: "Those dice no longer exist".)
+      for (const a of settled.pasted) aimPastedRefs(a, game, tokens);
+      said = settled.said;
+      actions = [...(actions ?? []), ...settled.pasted];
     });
-    if (left) toast(`${left} of them can’t work here, so ${left === 1 ? 'it was' : 'they were'} left out`);
+    // (One toast at a time: what came along first, then what was left out.)
+    const out = left ? `${left} of them can’t work here, so ${left === 1 ? 'it was' : 'they were'} left out` : '';
+    if (said || out) toast([said, out].filter(Boolean).join('. '));
   }
 
   /** The kinds of button, under ＋ Add button (a second click, Esc or a click elsewhere closes it). */

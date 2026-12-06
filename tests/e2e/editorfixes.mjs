@@ -3,7 +3,8 @@
 // characters, the world's menu, one set of ↶ ↷, and the theme's clue text and preview. Also: Enter in a category's
 // name, the last clue's Ctrl+Enter, Import clues keeping what was pasted, slice weights, ＋ buttons that put the
 // focus on what they add, and a board's six columns fitting a narrower window. Also: an RPG screen pasted into
-// another game bringing the tokens and stats its objects use, and undone where it was pasted. And the sample game's
+// another game bringing the tokens and stats its objects use (that game's own Gold, the same as the screen's), undone
+// where it was pasted, one Undo taking what it brought too. And the sample game's
 // sidebar at 1280×720, pages opening at their top, and a round's name on a tablet; its round pages at 1920 (one header
 // width; the slide of a slides round, a Final and the tiebreaker filling it, and the clue editor the window), the slide's
 // buttons all one size, and the board's two count lines level. And a reload mid-edit coming back on the page, round and
@@ -876,6 +877,7 @@ try {
   assert(true, 'New asks before replacing a game with only a title and theme changes, and keeps it in Recent games');
 
   // ---------- An RPG screen pasted into another game brings the tokens and stats its objects use ----------
+  // (One the game has the same of is its own: MERGES-3-SPEC §X.2.)
   await page.getByRole('button', { name: /Try a sample game/ }).click();
   await tabs.filter({ hasText: 'Adventure' }).click();
   await page.getByRole('button', { name: 'Screen Forest' }).click();
@@ -886,9 +888,17 @@ try {
   await page.locator('.data-notice', { hasText: '“Sample game” was replaced.' }).waitFor();
   await editorReady(page);
   await page.locator('.first-round .mode', { hasText: 'RPG' }).click();
-  // (A game with a token already: the ones the screen brings are added to it.)
+  // (A game with tokens already: the ones the screen brings are added to it, but for the Gold, which this game has the
+  // same of, so the screen uses this game's own.)
   await page.getByRole('button', { name: '💠 Tokens & stats' }).click();
   await page.getByRole('button', { name: /HP \(bar/ }).click();
+  await page.getByRole('button', { name: '＋ 🪙 Gold', exact: true }).click();
+  const tokenNames = async () => {
+    await page.getByRole('button', { name: /^💠 Tokens & stats/ }).click();
+    return await page.getByLabel('Token name').evaluateAll((els) => els.map((e) => /** @type {HTMLInputElement} */ (e).value));
+  };
+  /** @param {string[]} names @param {string} name */
+  const count = (names, name) => names.filter((n) => n === name).length;
   const adventure = tabs.filter({ hasText: 'Adventure' });
   await adventure.click();
   const cell = page.getByRole('button', { name: 'Add a screen at column 2, row 1' });
@@ -896,6 +906,8 @@ try {
   await page.keyboard.press('Control+v');
   const forest = page.getByRole('button', { name: 'Screen Forest' });
   await forest.waitFor();
+  await toastsIn(page, { hasText: 'Used this game’s “Gold”' }).waitFor({ timeout: 5000 });
+  assert(true, 'a screen pasted into a game with the same Gold uses that game’s own, and a toast says so');
   // Undone and redone, it shows on the map it was pasted on (not on 💠 Tokens & stats with what it brought).
   const onMap = async (shown) => (await adventure.getAttribute('aria-current')) === 'page' && (await shown.isVisible());
   await page.keyboard.press('Control+z');
@@ -922,6 +934,22 @@ try {
     picks[0].includes('Potion') && picks[1].includes('Gold') && !picks.join().includes('Deleted') && !picks.join().includes('⚠'),
     `a screen pasted into another game keeps its Potion and Gold (${picks.join(' | ')})`,
   );
+  await page.getByRole('button', { name: '◀ Back to the map' }).click();
+  const brought = await tokenNames();
+  assert(
+    count(brought, 'Potion') === 1 && count(brought, 'Gold') === 1 && count(brought, 'HP') === 1,
+    `it brought its Potion, and no second Gold (${brought})`,
+  );
+  // One Undo takes the screen and what it brought away together; Redo brings all of it back.
+  await header.getByRole('button', { name: 'Undo (Ctrl+Z)' }).click();
+  assert(await until(async () => count(await tokenNames(), 'Potion') === 0), 'one Undo takes the Potion away…');
+  await adventure.click();
+  await forest.waitFor({ state: 'detached' });
+  assert(true, '…and the screen with it');
+  await header.getByRole('button', { name: 'Redo (Ctrl+Y)' }).click();
+  await adventure.click();
+  await forest.waitFor();
+  assert(await until(async () => count(await tokenNames(), 'Potion') === 1), 'Redo brings the screen and its Potion back together');
 
   // ---------- The sample game: its sidebar, scrolling and a round's name on a tablet ----------
   // (On a page of its own: no notice over the editor.) With the sample's five rounds the sidebar fits at 1280×720,

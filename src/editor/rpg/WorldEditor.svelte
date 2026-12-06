@@ -25,7 +25,8 @@
   import Stage from '../../lib/Stage.svelte';
   import SlideView from '../../lib/slide/SlideView.svelte';
   import { app, toast } from '../../lib/app.svelte';
-  import { adoptUsedBy, clipboard, holdUsedBy } from '../../lib/clipboard.svelte';
+  import { clipboard, holdUsedBy } from '../../lib/clipboard.svelte';
+  import { addCopied } from '../../lib/roundcopy';
   import { copyIsTheBrowsers } from '../../lib/undokeys';
   import { nameStep, step, stepAsync } from '../../lib/history.svelte';
   import { addMediaFile } from '../../lib/media.svelte';
@@ -472,14 +473,19 @@
     const src = clipboard.screen;
     if (!src) return void toast('Copy a screen first (right-click it, or Ctrl+C)');
     if (full(map)) return;
-    const copy = copyScreen(src, src.name);
+    let copy = copyScreen(src, src.name);
+    let said = '';
     step(`Pasted screen “${copy.name}”`, () => {
-      adoptUsedBy(game, copy);
+      // (What its objects use comes along: this game's own where it has the same one, MERGES-3-SPEC §X.2.)
+      const settled = addCopied(game, copy, clipboard, { live: !!app.editGame });
+      copy = settled.pasted;
+      said = settled.said;
       // (On a ＋ past the edge: a free cell on the map, which doesn't grow for a paste.)
       [[copy.col, copy.row]] = cell && cell[0] < map.cols && cell[1] < map.rows && !screenAt(map, ...cell) ? [cell] : freeCells(map, 1);
       map.screens.push(copy);
     });
     selectOnly(copy);
+    if (said) toast(said);
   }
 
   // ---------- Rows and columns ----------
