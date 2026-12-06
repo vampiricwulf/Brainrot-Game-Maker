@@ -56,7 +56,8 @@
   import { dealHeld, dealOut } from '../lib/deals';
   import { sidesOn, sidesText, toKey } from '../lib/partner';
   import ShrinkButton from './host/ShrinkButton.svelte';
-  import { letter, usableChoices } from '../lib/choices';
+  import { usableChoices } from '../lib/choices';
+  import { choicesWords } from '../lib/onair';
 
   let { game, session }: { game: Game; session: Session } = $props();
   const info = $derived(currentClueInfo(session, game));
@@ -163,7 +164,9 @@
   // The question pop-up up now (two windows: this column is the host's own), with its notes.
   const ask = $derived.by(() => {
     const a = askedUp(session);
-    return a ? { q: askedSlide(a), a: a.q.answerSlide, revealed: !!a.revealed, value: a.value, notes: a.q.hostNotes?.trim() } : null;
+    return a
+      ? { q: askedSlide(a), a: a.q.answerSlide, revealed: !!a.revealed, value: a.value, notes: a.q.hostNotes?.trim(), choices: usableChoices(a.q.choices) }
+      : null;
   });
 </script>
 
@@ -218,6 +221,10 @@
     <div class="q">{slideText(ask.q) || '—'}</div>
     <div class="label">Answer {ask.revealed ? '(on screen)' : '(hidden from viewers)'}</div>
     <div class="a">{slideText(ask.a) || '—'}</div>
+    {#if ask.choices.length}
+      <!-- (Lettered as the phones letter them: those with words only.) -->
+      <div class="notes" data-choices-info>{choicesWords(ask.choices)}</div>
+    {/if}
     {@render hostNote('📝 Host notes', ask.notes)}
   {/if}
   {#if deal}
@@ -291,9 +298,7 @@
     {#if info.clue.everyone && info.clue.type === 'standard' && usableChoices(info.clue.choices).length}
       <!-- (Lettered as the phones letter them: those with words only.) -->
       <div class="notes" data-choices-info>
-        Choices: {usableChoices(info.clue.choices)
-          .map((c, i) => `${letter(i)} ${c.text}${c.right ? ' ✔' : ''}`)
-          .join(' · ')}
+        {choicesWords(usableChoices(info.clue.choices))}
       </div>
     {/if}
     {#if info.clue.hostNotes}
@@ -333,9 +338,7 @@
     {#if !finalRound.phoneAnswersOff && usableChoices(finalRound.choices).length}
       <!-- (Lettered as the phones letter them: those with words only.) -->
       <div class="notes" data-choices-info>
-        Choices: {usableChoices(finalRound.choices)
-          .map((c, i) => `${letter(i)} ${c.text}${c.right ? ' ✔' : ''}`)
-          .join(' · ')}
+        {choicesWords(usableChoices(finalRound.choices))}
       </div>
     {/if}
     {#if finalRound.hostNotes}
@@ -385,6 +388,10 @@
     {/if}
     <div class="label">Answer</div>
     <div class="a">{slideText(game.tiebreaker.answerSlide) || '—'}</div>
+    {#if usableChoices(game.tiebreaker.choices).length}
+      <!-- (Lettered as the phones letter them: those with words only.) -->
+      <div class="notes" data-choices-info>{choicesWords(usableChoices(game.tiebreaker.choices))}</div>
+    {/if}
     {@render hostNote('Notes', game.tiebreaker.hostNotes?.trim() ? game.tiebreaker.hostNotes : undefined)}
   {:else if session.phase === 'rpg' && rpg.round}
     <div class="meta"><span class="cat">{rpg.round.name}</span></div>

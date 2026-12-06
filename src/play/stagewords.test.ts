@@ -6,6 +6,7 @@ import { goToRound, newSession, openClue, startTiebreaker } from '../lib/session
 import { newLive } from '../lib/live';
 import { openWheel, toggleScoreboard } from '../lib/overlay';
 import { newWheel } from '../lib/tools';
+import { runAction } from '../lib/actions';
 import { buzzersReopened, rollOffWords, slideWords, stageWords } from './stagewords';
 
 const REF = { round: 0, cat: 0, row: 1 };
@@ -102,6 +103,32 @@ describe('the words on stream, for screen readers', () => {
     expect(stageWords(s, g, live)).toEqual({ key: 'tiebreaker 0', words: 'Closest to 100.' });
     s.tiebreakerRevealed = true;
     expect(stageWords(s, g, live)).toEqual({ key: 'tiebreaker answer', words: '97.' });
+  });
+  it('a question pop-up: its own words, the top layer’s, also over an open clue; its answer once up; none under a tool', () => {
+    const { g, s, clue, live } = setup();
+    const ask = () =>
+      runAction(
+        { game: g, session: s, live, selected: [] },
+        { id: 'q', do: 'question', question: textSlide('What has keys but no locks?'), answer: textSlide('A piano') },
+        'Riddle cat: Ask the question',
+      );
+    // On the board: the pop-up's question.
+    ask();
+    const a = s.asked!;
+    expect(stageWords(s, g, live)).toEqual({ key: `ask ${a.id} 0`, words: 'What has keys but no locks?' });
+    a.revealed = true;
+    expect(stageWords(s, g, live)).toEqual({ key: `ask ${a.id} answer`, words: 'A piano.' });
+    s.asked = null;
+    // Over an open clue: the pop-up's words, never the clue's under it; the clue's again once it's put away.
+    openClue(s, REF, g);
+    ask();
+    expect(stageWords(s, g, live)).toEqual({ key: `ask ${s.asked!.id} 0`, words: 'What has keys but no locks?' });
+    expect(stageWords(s, g, live)?.words).not.toContain('Never gonna');
+    toggleScoreboard(live);
+    expect(stageWords(s, g, live)).toBeNull();
+    live.overlay = null;
+    s.asked = null;
+    expect(stageWords(s, g, live)).toEqual({ key: `clue ${clue.id} 0`, words: '“Never gonna give you up” is the song of this prank.' });
   });
   it('a text box with an entrance delay is said when it comes in, not before', () => {
     const { g, s, clue, live } = setup();

@@ -92,7 +92,7 @@ screen):
 | `Ctrl+C` | Copy it: `Ctrl+V` on another screen (the answer, the board…) puts a copy there |
 | Arrow keys / `Shift`+arrows | Move it 10 / 50 pixels |
 | `Ctrl+V` | Put a copied picture, or an item copied with `Ctrl+C`, on the stage (nothing needs to be picked) |
-| `Q` | 👁 Show next: the next hidden thing in the 🙈 Hidden here row, in its order (a slide's cards 1, 2, 3…; on an RPG screen, its hidden objects; nothing needs to be picked) |
+| `Q` | 👁 Show next: the next hidden thing in the 🙈 Hidden here row, in its order (a slide's cards 1, 2, 3…, a question pop-up's when one is up; on an RPG screen, its hidden objects; nothing needs to be picked) |
 | `Shift` while dragging | Move in a straight line; turn in 15° steps; a picture's corner stretches it (a text box's keeps its shape) |
 | `Alt` while dragging | Move freely (without it, it snaps to the stage's middle and edges and to the other items) |
 
@@ -127,7 +127,7 @@ board-game space, or the stage. Each item shows its key. A tile's or a space's o
 - **A game's or an opponent's token on its own plate** (a 🏦 Pot, the Boss's HP), or its card of its own in an
   RPG or board game round: − 1, ＋ 1, ✎ Set… and Hide from the plates (for this show). All of them, plated or not, are under the **🏦** chip on the tools row too: − 1, ＋ 1, ✎
   Set… and 👁 Show on the plates.
-- On a ✍ clue, once the answer is up, **📺 Show their answers** puts the typed answers on the stage (never who wrote which;
+- On a ✍ clue or a ✍ question pop-up, once the answer is up, **📺 Show their answers** puts the typed answers on the stage (never who wrote which;
   **📺 With names** adds who). **🛒 Shop…** on the tools row puts a shop on the stage, for the selected player.
 
 ## In the check

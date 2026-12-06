@@ -33,6 +33,7 @@ import {
   type TeamMember,
 } from './model';
 import { cardHash, cardId, toKey } from './partner';
+import { whoPickedTile } from './picker';
 import { askedUp, tbTag } from './session';
 
 /** A card's id on the wire: `sc:<id>:<when>`. ↻ Send again gives it a new when: a new card for the room's late rule. */
@@ -345,11 +346,13 @@ export function takeBackCard(session: Session, id: Id): void {
 }
 
 /**
- * Who a tile's card goes to by default on any tile but a partner clue (TILE_GOES_TO): whoever picked it (a Daily
- * Double's player; never whoever answered right since, who picks next), everyone else, or nobody yet.
+ * Who a tile's card goes to by default on any tile but a partner clue (TILE_GOES_TO): whoever picked it (picker.ts
+ * whoPickedTile; never whoever answered right since, who picks next), everyone else, or nobody yet. On an open Daily
+ * Double it's its player as the host named them, and with nobody named (none yet, or they left), nobody: not the read's
+ * fall-through to whoever was picking as it opened, so its player's card waits for "Who picked it?".
  */
-export function tileRecipients(session: Pick<Session, 'players' | 'dd' | 'currentPickerId' | 'tilePicker'>, card: Pick<ClueCard, 'to'>): CardTo[] {
-  const who = session.dd ? session.dd.playerId : session.tilePicker !== undefined ? session.tilePicker : session.currentPickerId;
+export function tileRecipients(session: Pick<Session, 'players' | 'dd' | 'partner' | 'currentPickerId' | 'tilePicker'>, card: Pick<ClueCard, 'to'>): CardTo[] {
+  const who = session.dd ? session.dd.playerId : whoPickedTile(session);
   if (card.to === 'picker') return session.players.filter((p) => p.id === who).map((p) => ({ seat: p.id }));
   if (card.to === 'others') return session.players.filter((p) => p.id !== who).map((p) => ({ seat: p.id }));
   return [];

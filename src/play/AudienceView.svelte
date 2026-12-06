@@ -80,7 +80,8 @@
   import CuePlayer from './CuePlayer.svelte';
   import { cueRow, ownFile, soundUrl } from './cues';
   import { choiceStrip, JOIN_ROOM, PILL_BAND, QUESTION_BAND, slideFit, TIMER_BAND, TIMER_CORNER, TIMER_ROOM, wallStrip } from './stagefit';
-  import { questionText } from '../lib/buzz';
+  import { questionText, teamsOn } from '../lib/buzz';
+  import { answeringWords, questionsOnAir, roundAskingSomeone, roundPlayers, type RoundOnAir } from '../lib/onair';
   import { letter, pickOf, rightChoice, usableChoices, type UsableChoice } from '../lib/choices';
   import { foldLines } from '../lib/buzzproto';
   import { itemsOnStage, placedPicture, stageMoment } from '../lib/stageitems';
@@ -476,6 +477,28 @@
     const id = askedTurn(game, session, live.overlay);
     return id ? byId[id] : undefined;
   });
+  /**
+   * The Questions on air (onair.ts): a question pop-up on top, the one beneath it (the tile, the Final or the tiebreaker
+   * the round has up, or none); without a pop-up, the round's alone. The answer round on now is what the host mirrors
+   * (Live.answers, there while answers are open), so `round` is on the Question it's for.
+   */
+  const onAir = $derived(questionsOnAir(game, session, live.answers?.tag ? { tag: live.answers.tag, asked: live.answers.asked, open: true } : null));
+  /** The round's own Question (under a pop-up, the one beneath it). */
+  const baseQ = $derived(asked ? onAir.beneath : onAir.top);
+  /** A question pop-up's Question, drawn in its own layer. */
+  const askQ = $derived(asked ? onAir.top : null);
+  /** The pop-up's layer is what's on stream (no tool over it). */
+  const askUp = $derived(!!asked && !live.overlay);
+  /**
+   * The round's own Question's answer round on phones (a ✍ clue's, the tiebreaker's: the pill and dots; the Final has its
+   * own). None when it asks nobody still in the game (a tiebreaker whose tie points have settled).
+   */
+  const baseRound = $derived(baseQ?.home !== 'final' && !baseQ?.answerUp ? roundAskingSomeone(baseQ?.round, session.players) : undefined);
+  /** A ✍ question pop-up's answer round on phones: its ✍ pill and dots, in its own layer (none when it asks nobody left). */
+  const askRound = $derived(askQ && !askQ.answerUp ? roundAskingSomeone(askQ.round, session.players) : undefined);
+  /** Who a round asks, as players (everyone: all of them), and the pill's words. */
+  const roundWho = (r: RoundOnAir): Player[] => roundPlayers(r, session.players);
+  const roundWords = (r: RoundOnAir): string => answeringWords(r.asked === 'everyone' ? 'everyone' : roundWho(r).map((p) => p.name), teamsOn(game.settings));
   const band = $derived.by(() => {
     const onSlide =
       (session.phase === 'clue' && !own?.setup) ||
@@ -491,9 +514,10 @@
       (session.phase === 'clue' && session.dd?.stage === 'question' && ddPlayer) ||
       ptBadge ||
       privateFor.length ||
-      (live.answers && session.phase === 'clue' && !session.revealed) ||
+      baseRound ||
       finalAnswering.length ||
-      askedTurnPlayer;
+      askedTurnPlayer ||
+      askRound;
     if (live.timer) return timerClear && !pill ? 0 : TIMER_BAND;
     return pill ? PILL_BAND : 0;
   });
@@ -508,49 +532,60 @@
    * 📺 Show their answers: the open ✍ clue's typed answers, grouped, in a strip along the foot of its answer (only what the
    * host put up, after the reveal: Play mirrors it to live.wall). It takes the choices' place there.
    */
-  const wall = $derived(session.phase === 'clue' && session.revealed && !!info && !own && !introName && live.wall ? live.wall : null);
+  const wall = $derived(
+    session.phase === 'clue' && session.revealed && !!info && !own && !introName && live.wall && session.answerWall?.clue === baseQ?.tag ? live.wall : null,
+  );
   const wallBox = $derived(wall && !wall.picks ? wallStrip(wall.rows.length + (wall.more ? 1 : 0)) : null);
   /** 📺 Show their answers on a clue with multiple choices: how many picked each (and who), on the strip of choices. */
   const picks = $derived(session.phase === 'clue' ? wall?.picks : undefined);
+  /** A ✍ question pop-up's 📺 wall (its tag the wall's, its answer up), in its own layer, along its foot. */
+  const askWall = $derived(askQ?.typed && askQ.answerUp && live.wall && session.answerWall?.clue === askQ.tag ? live.wall : null);
+  const askWallBox = $derived(askWall && !askWall.picks ? wallStrip(askWall.rows.length + (askWall.more ? 1 : 0)) : null);
+  const askPicks = $derived(askWall?.picks);
+  type Strip = { key: string; list: UsableChoice[]; right?: string; cols: number; h: number };
   /**
-   * A ✍ clue's (or a typed Final's) multiple choices, in a strip under the question from its first slide (the phones
-   * get them as it opens: never before viewers do), with or without phone buzzers. With the answer it stays only while
-   * one is marked ✔ Right, that one lit (`right`), or while 📺 Show their answers is up (`picks`: how many picked each, and with
-   * names on who). Never who picked what otherwise.
+   * A typed Question's multiple choices (onair.ts `typed`: a ✍ clue's, a typed Final's, a ✍ tiebreaker's, a ✍ question
+   * pop-up's), in a strip under the question from its first slide (the phones get them as it opens: never before
+   * viewers do), with or without phone buzzers. With the answer it stays only while one is marked ✔ Right, that one lit
+   * (`right`), or while 📺 Show their answers is up (`picks`: how many picked each, and with names on who). Never who
+   * picked what otherwise.
    */
-  const strip = $derived.by((): { key: string; list: UsableChoice[]; right?: string; cols: number; h: number } | null => {
-    let key = '';
-    let list: UsableChoice[] = [];
-    let answer = false;
-    if (session.phase === 'clue' && info && !own && info.clue.type === 'standard' && info.clue.everyone) {
-      [key, list, answer] = [info.clue.id, usableChoices(info.clue.choices), session.revealed];
-    } else if (session.phase === 'final' && finalRound && !finalRound.phoneAnswersOff && (session.finalStep === 'question' || session.finalStep === 'answer')) {
-      [key, list, answer] = [finalRound.id, usableChoices(finalRound.choices), session.finalStep === 'answer'];
-    }
-    const right = rightChoice(list)?.id;
-    if (introName || !list.length || (answer && !right && !picks) || (wall && !picks && session.phase === 'clue')) return null;
-    return { key, list, ...(answer ? { right } : {}), ...choiceStrip(list.length) };
-  });
+  function stripOf(q: typeof baseQ, w: typeof wall, pk: typeof picks): Strip | null {
+    if (!q?.typed || !q.choices.length) return null;
+    const right = rightChoice(q.choices)?.id;
+    if ((q.answerUp && !right && !pk) || (w && !pk)) return null;
+    return { key: q.tag, list: q.choices, ...(q.answerUp ? { right } : {}), ...choiceStrip(q.choices.length) };
+  }
+  const strip = $derived(introName ? null : stripOf(baseQ, wall, picks));
+  /** A question pop-up's strip, along the foot of its own layer (its slide drawn smaller over it). */
+  const askStrip = $derived(stripOf(askQ, askWall, askPicks));
   /** What's along the foot of a slide: the strip of choices, or the answers wall (0: nothing). */
   const bottom = $derived(strip?.h ?? wallBox?.h ?? 0);
   /**
-   * 📺 On stream › Show the question above the answer (decision 21): a clue's or the Final's answer slide has the
-   * question's words (as the phones get them: none hidden from viewers, nor still covered) in a band across its top, under
-   * a badge's band when one is up; none with no words (a picture question). The slide shrinks under it.
+   * 📺 On stream › Show the question above the answer (decision 21): a Question's answer slide (a clue's, the Final's, the
+   * tiebreaker's, a pop-up's in its own layer) has the question's words (as the phones get them: none hidden from
+   * viewers, nor still covered) in a band across its top, under a badge's band when one is up; none with no words (a
+   * picture question). The slide shrinks under it.
    */
-  const recap = $derived.by(() => {
-    if (!stream?.questionOnAnswer || introName) return '';
-    if (session.phase === 'clue' && info && session.revealed && !own?.setup) return questionText(shownQuestionSlide(session, info.clue), session.reveals);
-    if (session.phase === 'final' && finalRound && session.finalStep === 'answer')
-      return questionText(shownQuestionSlide(session, finalRound), session.reveals);
-    return '';
-  });
+  const recapOf = (q: typeof baseQ): string => (stream?.questionOnAnswer && q?.answerUp ? questionText(q.question, session.reveals) : '');
+  const recap = $derived(introName ? '' : recapOf(baseQ));
+  const askRecap = $derived(recapOf(askQ));
   /** What's along the top of a slide: a badge's or the countdown's band, and the question above the answer. */
   const top = $derived(band + (recap ? QUESTION_BAND : 0));
   /** The slide drawn smaller between the top band and the strip of choices or the wall (both, either or neither). */
   const fit = $derived(slideFit(top, bottom));
   /** What's along the foot (the caption, the slide dots, score pops) sits this far up: above the strip, if it's there. */
   const foot = $derived(bottom ? bottom + 8 : 0);
+  /** A question pop-up's layer has its own: its top, its foot, its slide's fit. */
+  const askTop = $derived(band + (askRecap ? QUESTION_BAND : 0));
+  const askBottom = $derived(askStrip?.h ?? askWallBox?.h ?? 0);
+  const askFit = $derived(slideFit(askTop, askBottom));
+  const askFoot = $derived(askBottom ? askBottom + 8 : 0);
+  /** The layer on stream's (a pop-up's, when it's up): for what sits over it (the countdown's corner, the join code, pops). */
+  const shownTop = $derived(askUp ? askTop : top);
+  const shownBottom = $derived(askUp ? askBottom : bottom);
+  const shownFit = $derived(askUp ? askFit : fit);
+  const shownFoot = $derived(askUp ? askFoot : foot);
   const coverText = $derived(stream?.coverText?.trim() || 'Be right back');
   const keyColor = $derived(game.theme?.stageBg ? STAGE_KEYS[game.theme.stageBg] : undefined);
   /** The Daily Double and PARTNER UP! splashes' colors, clear of that key. */
@@ -687,7 +722,7 @@
    */
   const timerClear = $derived.by(() => {
     if (!shownSlide) return false;
-    const f = slideFit(0, bottom);
+    const f = slideFit(0, shownBottom);
     return clearOf(shownSlide, TIMER_CORNER, ink, f?.scale ?? 1, f?.originY ?? 1080, session.reveals);
   });
   /**
@@ -701,17 +736,17 @@
     const slide = shownSlide;
     if (!slide) return { corner: 'br' as const, small: false };
     const taken: Rect[] = [];
-    if (top) taken.push({ x: 0, y: 0, w: 1920, h: top });
+    if (shownTop) taken.push({ x: 0, y: 0, w: 1920, h: shownTop });
     else if (live.timer) taken.push(TIMER_CORNER);
-    if (tb) taken.push({ x: 0, y: 24, w: 1920, h: 70 });
-    if (bottom) taken.push({ x: 0, y: 1080 - bottom, w: 1920, h: bottom });
+    if (tb) taken.push({ x: 0, y: 24 + top, w: 1920, h: 70 });
+    if (shownBottom) taken.push({ x: 0, y: 1080 - shownBottom, w: 1920, h: shownBottom });
     if (session.phase === 'clue' && info && stream?.clueCaption) {
       const text = captionText;
-      taken.push({ x: 24, y: 1080 - (foot || 24) - 72, w: Math.min(1500, 44 + text.length * 26), h: 72 });
+      taken.push({ x: 24, y: 1080 - (shownFoot || 24) - 72, w: Math.min(1500, 44 + text.length * 26), h: 72 });
     }
     const of = session.phase === 'clue' && info ? questionSlides(info.clue).length : tb ? questionSlides(tb).length : sr ? questionSlides(sr).length : 1;
-    if (of > 1) taken.push({ x: 960 - pipsW(of) / 2, y: 1080 - (foot || 31) - 40, w: pipsW(of), h: 40 });
-    return joinSpot(slide, taken, fit?.scale ?? 1, ink, fit?.originY, { w: keptW, h: BADGE_FULL.h }, session.reveals);
+    if (of > 1) taken.push({ x: 960 - pipsW(of) / 2, y: 1080 - (shownFoot || 31) - 40, w: pipsW(of), h: 40 });
+    return joinSpot(slide, taken, shownFit?.scale ?? 1, ink, shownFit?.originY, { w: keptW, h: BADGE_FULL.h }, session.reveals);
   });
   /** Under a wheel, dice or roll-off the code goes (its room on the score bar stays: the plates don't move). */
   const codeShown = $derived(!!codeSpot && !live.overlay && (codeSpot !== 'corner' || !!spot));
@@ -755,8 +790,8 @@
 </script>
 
 <!-- Several question slides: where it is (● ● ○), so viewers know there's more to come; a long deck, as "3 / 45". -->
-{#snippet slidePips(at: number, of: number)}
-  <div class="pips" role="img" aria-label="Slide {at + 1} of {of}" data-slide-pips style:bottom={foot ? `${foot}px` : undefined}>
+{#snippet slidePips(at: number, of: number, above: number = foot)}
+  <div class="pips" role="img" aria-label="Slide {at + 1} of {of}" data-slide-pips style:bottom={above ? `${above}px` : undefined}>
     {#if of > PIPS_MAX}<b>{at + 1} / {of}</b>{:else}{#each { length: of } as _, i (i)}<span class:on={i <= at}></span>{/each}{/if}
   </div>
 {/snippet}
@@ -768,6 +803,59 @@
   {:else}
     <div class="pu-plate unknown" class:waiting>?</div>
   {/if}
+{/snippet}
+{#snippet choicesView(st: Strip, pk: typeof picks)}
+  <!-- The question's multiple choices, A to F as the phones letter them; with the answer, the right one lit. -->
+  <div class="choices" data-choices style:--cols={st.cols} style:height="{st.h - 40}px" in:fade={{ duration: 300 }}>
+    {#each st.list as c, i (c.id)}
+      {@const got = pk?.[c.id]}
+      <div class="choice" class:right={st.right === c.id} class:dim={!!st.right && st.right !== c.id} data-choice-pick={got ? got.count : undefined}>
+        <span class="letter" style:background={chipBg} style:color={chipInk}>{st.right === c.id ? '✔' : letter(i)}</span>
+        {#if got}
+          <!-- 📺 Show their answers: how many picked it ("×2"), and with names on, who (never who on a team). -->
+          <span class="said">
+            <span
+              class="words"
+              dir="auto"
+              use:autofit={{
+                size: 56,
+                min: 24,
+                enabled: true,
+                group: `choices:${st.key}`,
+                text: `${c.text}|${st.cols}|${got.count}|${got.names?.length ?? -1}`,
+              }}><span>{c.text}<span class="times">{` ×${got.count}`}</span></span></span
+            >
+            {#if got.names?.length}<span class="names" dir="auto">{got.names.join(', ')}</span>{/if}
+          </span>
+        {:else}
+          <span class="words" dir="auto" use:autofit={{ size: 56, min: 24, enabled: true, group: `choices:${st.key}`, text: `${c.text}|${st.cols}` }}
+            ><span>{c.text}</span></span
+          >
+        {/if}
+      </div>
+    {/each}
+  </div>
+{/snippet}
+{#snippet wallView(w: NonNullable<typeof wall>, box: NonNullable<typeof wallBox>, key: string)}
+  <!-- 📺 Show their answers: what the players typed, grouped ("Doge ×2"), most written first, ✔ / ✘ once judged; names only
+       when the host chose them (the players' or teams', never who on a team typed it). -->
+  <div class="choices wall" data-answer-wall style:--cols={box.cols} style:height="{box.h - 40}px" in:fade={{ duration: 300 }}>
+    {#each w.rows as r, i (i)}
+      <div class="choice" class:right={r.mark === 'right'} class:wrong={r.mark === 'wrong'} data-wall-row>
+        {#if r.mark}<span class="mark" aria-label={r.mark === 'right' ? 'right' : 'wrong'}>{r.mark === 'right' ? '✔' : '✘'}</span>{/if}
+        <span class="said">
+          <span class="words" dir="auto" use:autofit={{ size: 48, min: 22, enabled: true, group: `wall:${key}`, text: `${r.text}|${box.cols}` }}
+            ><span
+              >{r.text}{#if r.count > 1}<span class="times">{` ×${r.count}`}</span>{/if}</span
+            ></span
+          >
+          {#if r.names}<span class="names" dir="auto">{r.names.join(', ')}</span>{/if}
+        </span>
+      </div>
+    {/each}
+    {#if w.more}<div class="choice more" data-wall-more>+{w.more} more</div>{/if}
+    {#if !w.rows.length && !w.more}<div class="choice more" data-wall-none>No answers came in</div>{/if}
+  </div>
 {/snippet}
 {#snippet answerDots(list: Player[], ins: string[], label: string)}
   <!-- A dot per player, filled in once theirs is in (never the words). -->
@@ -1234,7 +1322,7 @@
         data-slide={session.tiebreakerRevealed ? 'answer' : tbAt + 1}
         in:fade|global={{ duration: 300 }}
       >
-        <div class="slide-area" style:scale={fit?.scale} use:inkOf
+        <div class="slide-area" style:scale={fit?.scale} style:transform-origin={fit && `50% ${fit.originY}px`} use:inkOf
           ><SlideView
             slide={session.tiebreakerRevealed ? tb.answerSlide : shownQuestionSlide(session, tb)}
             {role}
@@ -1242,7 +1330,8 @@
             {onuncover}
           />{@render placedHandles(session.tiebreakerRevealed ? tb.answerSlide : shownQuestionSlide(session, tb))}</div
         >
-        <div class="final-label small">TIEBREAKER</div>
+        <!-- Over the top of the slide: under a pill's or the question's band when one is up, as the slide shrinks under it. -->
+        <div class="final-label small" style:top="{24 + top}px">TIEBREAKER</div>
       </div>
     {/key}
     <!-- Several question slides: where it is (● ● ○), as on a clue. -->
@@ -1280,56 +1369,9 @@
   {/if}
 
   {#if strip}
-    <!-- The question's multiple choices, A to F as the phones letter them; with the answer, the right one lit. -->
-    <div class="choices" data-choices style:--cols={strip.cols} style:height="{strip.h - 40}px" in:fade={{ duration: 300 }}>
-      {#each strip.list as c, i (c.id)}
-        {@const got = picks?.[c.id]}
-        <div class="choice" class:right={strip.right === c.id} class:dim={!!strip.right && strip.right !== c.id} data-choice-pick={got ? got.count : undefined}>
-          <span class="letter" style:background={chipBg} style:color={chipInk}>{strip.right === c.id ? '✔' : letter(i)}</span>
-          {#if got}
-            <!-- 📺 Show their answers: how many picked it ("×2"), and with names on, who (never who on a team). -->
-            <span class="said">
-              <span
-                class="words"
-                dir="auto"
-                use:autofit={{
-                  size: 56,
-                  min: 24,
-                  enabled: true,
-                  group: `choices:${strip.key}`,
-                  text: `${c.text}|${strip.cols}|${got.count}|${got.names?.length ?? -1}`,
-                }}><span>{c.text}<span class="times">{` ×${got.count}`}</span></span></span
-              >
-              {#if got.names?.length}<span class="names" dir="auto">{got.names.join(', ')}</span>{/if}
-            </span>
-          {:else}
-            <span class="words" dir="auto" use:autofit={{ size: 56, min: 24, enabled: true, group: `choices:${strip.key}`, text: `${c.text}|${strip.cols}` }}
-              ><span>{c.text}</span></span
-            >
-          {/if}
-        </div>
-      {/each}
-    </div>
+    {@render choicesView(strip, picks)}
   {:else if wall && wallBox}
-    <!-- 📺 Show their answers: what the players typed, grouped ("Doge ×2"), most written first, ✔ / ✘ once judged; names only
-         when the host chose them (the players' or teams', never who on a team typed it). -->
-    <div class="choices wall" data-answer-wall style:--cols={wallBox.cols} style:height="{wallBox.h - 40}px" in:fade={{ duration: 300 }}>
-      {#each wall.rows as r, i (i)}
-        <div class="choice" class:right={r.mark === 'right'} class:wrong={r.mark === 'wrong'} data-wall-row>
-          {#if r.mark}<span class="mark" aria-label={r.mark === 'right' ? 'right' : 'wrong'}>{r.mark === 'right' ? '✔' : '✘'}</span>{/if}
-          <span class="said">
-            <span class="words" dir="auto" use:autofit={{ size: 48, min: 22, enabled: true, group: `wall:${info?.clue.id}`, text: `${r.text}|${wallBox.cols}` }}
-              ><span
-                >{r.text}{#if r.count > 1}<span class="times">{` ×${r.count}`}</span>{/if}</span
-              ></span
-            >
-            {#if r.names}<span class="names" dir="auto">{r.names.join(', ')}</span>{/if}
-          </span>
-        </div>
-      {/each}
-      {#if wall.more}<div class="choice more" data-wall-more>+{wall.more} more</div>{/if}
-      {#if !wall.rows.length && !wall.more}<div class="choice more" data-wall-none>No answers came in</div>{/if}
-    </div>
+    {@render wallView(wall, wallBox, info?.clue.id ?? '')}
   {/if}
 
   {#if recap}
@@ -1355,11 +1397,14 @@
           >{/if}
       {/each}
     </div>
-  {:else if live.answers && session.phase === 'clue' && !session.revealed}
-    <!-- A ✍ clue: everyone answers on their phone; a dot per player fills in once theirs is in (never the words). -->
+  {:else if baseRound}
+    <!-- A ✍ clue (everyone answers) or the ✍ tiebreaker (its tied players, by name): who answers on their phone; a dot per
+         player asked fills in once theirs is in (never the words). -->
+    {@const who = roundWho(baseRound)}
+    {@const ins = live.answers?.in ?? []}
     <div class="everyone" data-everyone in:fly={{ y: -60, duration: 250 }}>
-      <span>✍ Everyone answers</span>
-      {@render answerDots(session.players, live.answers.in, `${live.answers.in.length} of ${session.players.length} answers in`)}
+      <span>{roundWords(baseRound)}</span>
+      {@render answerDots(who, ins, `${ins.length} of ${who.length} answers in`)}
     </div>
   {:else if live.answers && finalAnswering.length}
     <!-- The Final's question: its players type their answer on their phone (not "everyone": some may sit it out). -->
@@ -1392,18 +1437,38 @@
           data-slide={asked.revealed ? 'answer' : at + 1}
           in:fade|global={{ duration: 300 }}
         >
-          <div class="slide-area" style:scale={fit?.scale} use:inkOf
-            ><SlideView slide={asked.revealed ? asked.q.answerSlide : askedSlide(asked)} {role} reveals={session.reveals} /></div
+          <div class="slide-area" style:scale={askFit?.scale} style:transform-origin={askFit && `50% ${askFit.originY}px`} use:inkOf
+            ><SlideView slide={asked.revealed ? asked.q.answerSlide : askedSlide(asked)} {role} reveals={session.reveals} {onuncover} /></div
           >
         </div>
       {/key}
-      {#if of > 1 && !asked.revealed}{@render slidePips(at, of)}{/if}
-      <!-- (A board game: whose turn it is, in its band, over the board it covers.) -->
-      {#if askedTurnPlayer}
-        <div class="everyone" data-asked-turn in:fly={{ y: -60, duration: 250 }}>
-          <span>🎲</span><span class="who" dir="auto" style:background={askedTurnPlayer.color} style:color={textOn(askedTurnPlayer.color)}
-            >{askedTurnPlayer.name}</span
-          ><span>’s turn</span>
+      {#if askStrip}{@render choicesView(askStrip, askPicks)}{:else if askWall && askWallBox}{@render wallView(askWall, askWallBox, askQ?.tag ?? '')}{/if}
+      {#if askRecap}
+        <!-- Its question above its answer (📺 On stream's tick), in its own layer. -->
+        <QuestionBand text={askRecap} top={band + 20} right={live.timer && !band ? TIMER_ROOM : 24} fit={live.timer ? '1' : '0'} />
+      {/if}
+      {#if of > 1 && !asked.revealed}{@render slidePips(at, of, askFoot)}{/if}
+      <!-- (A board game: whose turn it is, in its band, over the board it covers. A ✍ pop-up: who answers on their phone
+           and a dot per player asked, filled in once theirs is in; in a board game beside the turn, in one pill.) -->
+      {#if askedTurnPlayer || askRound}
+        {@const who = askRound ? roundWho(askRound) : []}
+        {@const ins = live.answers?.in ?? []}
+        {@const said = askRound ? `${roundWords(askRound).slice(2)}, ${ins.length} of ${who.length} answers in` : ''}
+        <div
+          class="everyone"
+          role="group"
+          aria-label={[askedTurnPlayer ? `${askedTurnPlayer.name}’s turn` : '', said].filter(Boolean).join(': ')}
+          data-asked-turn={askedTurnPlayer ? '' : undefined}
+          data-everyone={askRound ? '' : undefined}
+          in:fly={{ y: -60, duration: 250 }}
+        >
+          {#if askedTurnPlayer}<span>🎲</span><span class="who" dir="auto" style:background={askedTurnPlayer.color} style:color={textOn(askedTurnPlayer.color)}
+              >{askedTurnPlayer.name}</span
+            ><span>’s turn</span>{/if}
+          {#if askRound}
+            {#if askedTurnPlayer}<span>✍</span>{:else}<span>{roundWords(askRound)}</span>{/if}
+            {@render answerDots(who, ins, `${ins.length} of ${who.length} answers in`)}
+          {/if}
         </div>
       {/if}
     </div>
@@ -1430,7 +1495,7 @@
   <div
     class="pops"
     style:top={popsOnBar ? `${popsOnBar.top + POP_BAR_INSET}px` : undefined}
-    style:bottom={popsOnBar ? undefined : `${(foot || 40) + (captionUp ? 90 : 0)}px`}
+    style:bottom={popsOnBar ? undefined : `${(shownFoot || 40) + (captionUp ? 90 : 0)}px`}
     class:on-bar={!!popsOnBar}
   >
     {#each stagePops as p (p.id)}

@@ -3,16 +3,22 @@
 // buzzers against the real buzzer room (buzzer/ under `wrangler dev`, local; needs `npm ci` in buzzer/). The picker's
 // phone says what's theirs ("🗣️ You're describing!", their part's word under it) while the racers' say "🎯 Race to guess!",
 // each with a ✍ box. The stage's parts badge gets a ✍ dot per racer, filled once their guess is in: names and colours
-// only, never the words (nor does the host panel show them before the answer). A ✔ on one racer's score chip gives that
-// phone its own "✔ Right! +$400" while the other racer types on; ✔ Got it then gives the rest "✘ Wrong" on theirs.
+// only, never the words (nor does the host panel show them before the answer). The host reads the guesses in the ✍
+// answers box inside the 🤝 box, a row per racer in order (Dan has no phone: "answers out loud"), Who got it? still at
+// its foot, which stays in sight at 1280x720. A ✔ on one racer's score chip gives that phone its own "✔ Right! +$400"
+// while the others type on; ✔ Got it then gives the rest "✘ Wrong" on theirs. A second clue played by sides (the
+// picker against everyone else, who guess together) has a row for every guesser on that side.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   assert,
+  assertEq,
   appFile,
+  boardIn,
   boardTilesIn,
   editorReady,
   failureShots,
+  goOnCheck,
   hostPanelIn,
   launchChromium,
   openGameFile,
@@ -73,7 +79,8 @@ const game = {
     roundIntro: { titleCard: false, tileFill: false, categoryReveal: 'off' },
     maxPlayers: 8,
   },
-  players: ['Ann', 'Bob', 'Cat'].map((name, i) => ({ id: `p${i + 1}`, name, color: ['#e6194b', '#3cb44b', '#4363d8'][i] })),
+  // (Dan joins no phone: a racer, and a guesser, who answers out loud.)
+  players: ['Ann', 'Bob', 'Cat', 'Dan'].map((name, i) => ({ id: `p${i + 1}`, name, color: ['#e6194b', '#3cb44b', '#4363d8', '#f58231'][i] })),
   rounds: [
     {
       id: 'r1',
@@ -102,6 +109,30 @@ const game = {
               },
               questionSlide: { background: {}, elements: [text('q1q', 'Describe a cat')] },
               answerSlide: { background: {}, elements: [text('q1a', 'Cat')] },
+              cards: [],
+            },
+          ],
+        },
+        {
+          id: 'c2',
+          title: 'Sides',
+          clues: [
+            {
+              id: 'q2',
+              value: null,
+              type: 'partner',
+              // (The picker against everyone else, who guess together: one side of three guessers.)
+              partner: {
+                game: 'describe',
+                giver: 'picker',
+                got: { giver: 100, guesser: 50 },
+                missed: { giver: 0, guesser: 0 },
+                points: 'custom',
+                sides: 'everyone',
+                typeGuess: true,
+              },
+              questionSlide: { background: {}, elements: [text('q2q', 'Describe a dog')] },
+              answerSlide: { background: {}, elements: [text('q2a', 'Dog')] },
               cards: [],
             },
           ],
@@ -212,12 +243,47 @@ try {
   ]))
     assert(await until(() => p.getByLabel(/Your answer/).isVisible()), `${name}’s phone: a ✍ box for their guess`);
   const dots = stage.locator('[data-race-guesses] .dot');
-  assert(await until(async () => (await dots.count()) === 2), 'the stage’s badge: a ✍ dot per racer');
+  assert(await until(async () => (await dots.count()) === 3), 'the stage’s badge: a ✍ dot per racer');
   assert((await stage.locator('[data-race-guesses] .dot.in').count()) === 0, 'none filled before a guess is in');
   assert(
-    (await stage.locator('[data-race-guesses] .dots').getAttribute('aria-label')) === '0 of 2 guesses in',
-    'and in words for a screen reader: “0 of 2 guesses in”',
+    (await stage.locator('[data-race-guesses] .dots').getAttribute('aria-label')) === '0 of 3 guesses in',
+    'and in words for a screen reader: “0 of 3 guesses in”',
   );
+
+  section('The ✍ answers box: a row per racer, in order, Who got it? still at the foot');
+  const guessBox = box.locator('[data-partner-answers]');
+  await guessBox.waitFor();
+  const rowNames = async () => (await guessBox.locator('[data-player-id] .who').allInnerTexts()).map((t) => t.trim());
+  assertEq(JSON.stringify(await rowNames()), JSON.stringify(['Bob', 'Cat', 'Dan']), 'the box has every racer’s row, in order');
+  assert((await guessBox.getByText('✍ Guessers', { exact: true }).count()) === 1, 'headed in the game’s guesser word, for several: “✍ Guessers”');
+  const tallyNow = () => guessBox.locator('[role="status"]').innerText();
+  assert(
+    (await tallyNow()).startsWith('0 of 2 phones answered · Dan answers out loud') && !(await tallyNow()).includes('locked'),
+    `its count: the racers with a phone, and Dan out loud (${await tallyNow()})`,
+  );
+  assertEq(
+    await guessBox.locator('[data-answer-in]', { hasText: 'Dan' }).getAttribute('title'),
+    'No phone connected',
+    'Dan, with no phone, has his row: “No phone connected”',
+  );
+  assertEq(await guessBox.locator('[data-answer-in]', { hasText: 'Bob' }).getAttribute('title'), 'Waiting…', 'Bob, still typing, has his row: “Waiting…”');
+  for (const name of ['Bob', 'Cat', 'Dan'])
+    assert((await box.getByRole('button', { name: `${name} got it` }).count()) === 1, `Who got it?: ${name}’s chip is still there, beside the box`);
+  // A laptop's 1280x720: the 🤝 box with three guessers keeps its foot (Who got it?, ✘ Missed) in sight.
+  await host.setViewportSize({ width: 1280, height: 720 });
+  await sleep(400);
+  const foot = box.locator('[data-partner-foot]');
+  const footSeen = await foot.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + Math.min(40, r.width / 2), r.top + r.height / 2);
+    return { top: Math.round(r.top), bottom: Math.round(r.bottom), h: innerHeight, mine: !!hit && el.contains(hit) };
+  });
+  assert(
+    footSeen.top >= 0 && footSeen.bottom <= footSeen.h && footSeen.mine,
+    `1280x720, three guessers: the 🤝 box's foot is in sight, nothing over it (${JSON.stringify(footSeen)})`,
+  );
+  await host.screenshot({ path: resultsPath('partner-race-box-720.png') });
+  await host.setViewportSize({ width: 1400, height: 900 });
 
   section('A guess comes in: its dot fills, its words show nowhere');
   await bob.getByLabel(/Your answer/).fill(GUESS);
@@ -229,15 +295,30 @@ try {
     !(await stage.innerText()).includes(GUESS) && !(await panel.innerText()).includes(GUESS),
     'the guess’s words are on neither the stage nor the host panel',
   );
+  assert(
+    await until(async () => (await guessBox.locator('[data-answer-in]', { hasText: 'Bob 📨' }).count()) === 1),
+    'the ✍ box: Bob’s row says his guess is in (📨), never its words',
+  );
+  assert((await tallyNow()).startsWith('1 of 2 phones answered'), `its count: 1 of 2 (${await tallyNow()})`);
   await host.screenshot({ path: resultsPath('partner-race-dots.png') });
 
   section('One racer judged: their phone says how, the other types on');
   await host.getByRole('button', { name: /^Right: Cat( |$)/ }).click();
   assert(await says(cat, '✔ Right! +$400'), 'Cat’s phone: “✔ Right! +$400”');
   assert(!(await cat.getByLabel(/Your answer/).isVisible()), 'Cat’s ✍ box has closed');
+  const catIn = guessBox.locator('[data-answer-in]', { hasText: 'Cat' });
   assert(
-    await until(async () => (await dots.count()) === 1 && (await stage.locator('[data-race-guesses] .dot.in').count()) === 1),
-    'the stage keeps Bob’s filled dot, and none for Cat (judged, no guess in)',
+    await until(async () => (await catIn.getAttribute('title')) === 'No answer' && (await catIn.locator('.text').innerText()).trim() === '—'),
+    `the ✍ box: Cat’s row says no guess came (“—”, “No answer”), not that he’s still typing (${await catIn.innerText()})`,
+  );
+  assert(
+    (await guessBox.locator('[data-answer-in]', { hasText: 'Bob 📨' }).count()) === 1 &&
+      (await tallyNow()).startsWith('1 of 1 phone answered · Dan answers out loud'),
+    `Bob’s row still says his guess is in, and the count no longer waits for Cat (${await tallyNow()})`,
+  );
+  assert(
+    await until(async () => (await dots.count()) === 2 && (await stage.locator('[data-race-guesses] .dot.in').count()) === 1),
+    'the stage keeps Bob’s filled dot and Dan’s hollow one, and none for Cat (judged, no guess in)',
   );
   assert(
     await until(async () => (await bob.getByLabel(/Your answer/).isVisible()) || (await bob.locator('#answer-state').isVisible())),
@@ -256,7 +337,60 @@ try {
   assert(await says(ann, '✔ Got it! +$200', '✔ Cat got it! Cat +$400 · Ann +$200'), 'the picker’s phone: their own share, “✔ Got it! +$200”, over how it went');
   assert(await says(cat, '✔ Right! +$400'), 'Cat’s phone still says his own');
   assert(await until(async () => (await stage.locator('[data-race-guesses]').count()) === 0), 'judged: the dots go');
+  assert(
+    !(await panel.innerText()).includes(GUESS) && !(await tallyNow()).includes('locked'),
+    'judged, the answer not up: still no words in the ✍ box (one window), and its head never says “locked”',
+  );
   await bob.screenshot({ path: resultsPath('partner-race-phone.png') });
+
+  section('A clue played by sides: a row for every guesser on the side');
+  // (The answer up, then back to the board.)
+  await host.keyboard.press('r');
+  await sleep(300);
+  if (await goOnCheck(host).count()) {
+    await goOnCheck(host, { ready: true }).waitFor();
+    await host.keyboard.press('r');
+  }
+  await host.keyboard.press('Escape');
+  await boardIn(stage).waitFor();
+  await host.keyboard.press('p');
+  await host.keyboard.press('1');
+  await stage.locator('.tile[aria-label^="Sides for $400"]').click();
+  await box.waitFor();
+  const picked2 = box.getByRole('button', { name: 'Ann picked it' });
+  // (A chip click on the spot of "Ann picked it" within a second would be taken for the rest of that click: wait it out.)
+  if (await picked2.count()) {
+    await picked2.click();
+    await sleep(1100);
+  }
+  // Bob off the side and back on: Cat leads it now, Bob last ("Cat, Dan, Bob"), not the players' order.
+  const sidesLine = box.locator('[data-partner-sides-line]');
+  const bobChip = box.locator('[data-partner-sides] button', { hasText: 'Bob' });
+  await bobChip.click();
+  assert(await until(async () => (await sidesLine.innerText()).trim() === 'Ann vs Cat, Dan'), `Bob is off the side (${await sidesLine.innerText()})`);
+  await bobChip.click();
+  assert(
+    await until(async () => (await sidesLine.innerText()).trim() === 'Ann vs everyone else' && (await bobChip.getAttribute('aria-pressed')) === 'true'),
+    `and back on it, last (${await sidesLine.innerText()})`,
+  );
+  await host.keyboard.press('n');
+  await stage.locator('[data-partner-badge]').waitFor();
+  await guessBox.waitFor();
+  assertEq(
+    JSON.stringify(await rowNames()),
+    JSON.stringify(['Cat', 'Dan', 'Bob']),
+    'the box has every guesser on the side, in the side’s order (its lead first), not the players’',
+  );
+  assert((await guessBox.getByText('✍ Guessers', { exact: true }).count()) === 1, 'headed “✍ Guessers”');
+  for (const [p, name] of /** @type {const} */ ([
+    [bob, 'Bob'],
+    [cat, 'Cat'],
+  ]))
+    assert(await until(() => p.getByLabel(/Your answer/).isVisible()), `${name}’s phone: a ✍ box for the side’s guess`);
+  await cat.getByLabel(/Your answer/).fill('Doggo-zz');
+  await cat.getByRole('button', { name: 'Send answer' }).click();
+  assert(await until(async () => (await guessBox.locator('[data-answer-in]', { hasText: 'Cat 📨' }).count()) === 1), 'Cat’s guess is in: his row says so (📨)');
+  assert(!(await panel.innerText()).includes('Doggo-zz'), 'one window: never the words before the answer');
 
   assert(errors.length === 0, `no page errors (${errors.join(' | ')})`);
   console.log('Partner race phones E2E passed.');

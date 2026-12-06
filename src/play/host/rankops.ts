@@ -3,7 +3,7 @@
 // gives the points.
 import { roundName, type Game, type Id, type Session } from '../../lib/model';
 import { placementPoints, placementTable, rankKey, type Ranked } from '../../lib/rank';
-import { clueName, stepOf } from '../../lib/session';
+import { askedSlides, askedUp, clueName, stepOf } from '../../lib/session';
 import { coverablesNow, coverLabel, findItem, isCovered } from '../../lib/stageitems';
 import type { Slide, SlideElement } from '../../lib/model';
 
@@ -50,10 +50,14 @@ export function rankFor(game: Game, session: Session, cover?: { id: Id; label: s
 /**
  * What a ranking of `cover` (else the open clue, else the round) is kept as now (rank.ts rankKey). An item the host put
  * on the stage is kept by its own id in any phase (it can stay on stage after its clue closes, and is still the same
- * thing); a cover on the clue's slide by the clue and its id.
+ * thing); a cover on a question pop-up's slides by that firing and its id (each firing covers it again: its own ranking,
+ * never replacing an earlier firing's); a cover on the clue's slide by the clue and its id.
  */
 export function rankKeyNow(game: Game, session: Session, cover?: Id): string {
   if (cover && findItem(session, cover)) return rankKey({ cover });
+  const asked = askedUp(session);
+  if (cover && asked && [...askedSlides(asked), asked.q.answerSlide].some((s) => s?.elements.some((e) => e.id === cover)))
+    return rankKey({ clue: `ask:${asked.id}`, cover });
   const ref = session.phase === 'clue' ? session.currentClue : null;
   const clue = ref ? (game.rounds[ref.round] as { categories?: { clues: { id: Id }[] }[] })?.categories?.[ref.cat]?.clues[ref.row]?.id : undefined;
   return rankKey({ clue, cover, round: session.currentRound });

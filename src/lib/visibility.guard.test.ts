@@ -82,6 +82,9 @@ describe('the editor’s buttons in play (one window: viewers see them)', () => 
     expect(read('src/editor/rpg/ActionListEditor.svelte')).toMatch(
       /<option value=\{f\.id\}>\{maskedTokenLabel\(game, f, viewer, tokenHeading\(f\)\)\}<\/option>/,
     );
+    // (A 👁 Show aimed at a covered picture says only its card when masked: never its `where`, which may name a secret
+    // space, a 🔒 token or an RPG object.)
+    expect(read('src/editor/rpg/ActionListEditor.svelte')).toMatch(/<option value=\{t\}>\{masked \? itemCard\(game, t\.slice\(2\)\) : /);
   });
 });
 

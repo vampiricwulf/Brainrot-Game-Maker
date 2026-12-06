@@ -113,6 +113,7 @@
   import { buzzerOn, remote, roomHasCards, roomMembers } from '../lib/remote.svelte';
   import { answerRoundId, buzzAnswerUp, buzzedAgain, teamsOn, tiebreakerRoundId, tiebreakOut } from '../lib/buzz';
   import { usableChoices } from '../lib/choices';
+  import { choicesLineOnStream, questionsOnAir } from '../lib/onair';
   import { clockFits as fitsClock } from './host/clock';
   import { scoresWindow } from '../lib/sync.svelte';
   import { tileToolUp, timerRemaining, toolOverlay } from '../lib/live';
@@ -925,6 +926,8 @@
   const cancelBlocked = $derived.by(() => (!setup || (!!partner && Object.keys(marks).length > 0)) && !!info && clueScored(session, info.clue.id));
   /** A question pop-up up now (Session.asked): judged as a clue is, at its worth, wherever it's up. */
   const popQ = $derived(askedUp(session));
+  /** One window's Choices line on the status line (onair.ts choicesLineOnStream): a pop-up's or the tiebreaker's. */
+  const choicesSay = $derived(dual ? '' : choicesLineOnStream(questionsOnAir(game, session, null).top, popQ ? (popQ.quiet ?? popQ.from) : undefined));
   const quickValue = $derived(popQ ? (popQ.value ?? 0) : session.dd?.stage === 'question' ? (session.dd.wager ?? 0) : (info?.value ?? 0));
   /**
    * One window: a Daily Double wager its player sent from their phone stays hidden in this panel (viewers see it) until
@@ -1812,6 +1815,9 @@
           data-asked-notes
           title="Host notes (viewers can see them in this window): {popQ.q.hostNotes}">📝 {popQ.q.hostNotes}</span
         >{:else}{@render notesPeek(popQ.q.hostNotes)}{/if}{/if}
+    <!-- One window: a question pop-up's or the tiebreaker's multiple choices, once its answer is up (they mark the right one;
+         two windows: the host's info has them). -->
+    {#if choicesSay}<span class="notes" data-choices-line title={choicesSay}>{choicesSay}</span>{/if}
     {#if viewersSee.length}
       <!-- One window: the boxes open say viewers can read them (a card's name, never what's on it; the wager as it's
            typed): one chip, always in view, its whole sentence in its tooltip and for screen readers. -->
@@ -2141,6 +2147,7 @@
         choices={usableChoices(a.q.choices)}
         note={choicesNote}
         onjudgeall={onaskjudgeall}
+        onwall={onanswerwall}
         worth={formatPoints(Math.abs(amount ?? a.value ?? 0), sym)}
         loses={missFree ? formatPoints(0, sym) : ''}
       />
@@ -2196,6 +2203,7 @@
             {clockSecs}
             {selected}
             onpick={(id) => (selected = [id])}
+            {answerPhones}
           />
         {/key}
       {/if}

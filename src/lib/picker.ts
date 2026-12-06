@@ -67,22 +67,40 @@ export function awardMovesPicker(game: Game, roundIdx: number): boolean {
 }
 
 /**
+ * Who picked the open tile, as one read over the three stores the ★ fills as it opens (each kept where it is): a Daily
+ * Double's player, when one is open and names a player still in the game (the host can correct it: "Who picked it?");
+ * else a 🤝 partner clue's picker, the same way ("Ann picked it · Change"); else the tile's own note (Session.tilePicker,
+ * null: nobody was picking, which counts as an answer; it may name a player who has left since); else, in a save from
+ * before the note was kept, the picker now. The close (pickerAfterClose) goes by it, and a tile card's "whoever picked
+ * it" (sentcards.ts tileRecipients) too, except that a Daily Double with nobody named gives a card nobody.
+ */
+export function whoPickedTile(session: Pick<Session, 'players' | 'currentPickerId' | 'tilePicker' | 'dd' | 'partner'>): Id | null | undefined {
+  const here = (id: Id | undefined): id is Id => !!id && session.players.some((p) => p.id === id);
+  if (here(session.dd?.playerId)) return session.dd.playerId;
+  if (here(session.partner?.pickerId)) return session.partner.pickerId;
+  return session.tilePicker !== undefined ? session.tilePicker : session.currentPickerId;
+}
+
+/**
  * Who picks once the open clue closes (`anyRight`: someone got it right on it). 'seat': the seat after whoever picked
- * this tile (Session.tilePicker; in an older save, the picker now). 'alternate': the scorer picks (the award moved the
+ * this tile (whoPickedTile: a Daily Double's or partner clue's player as the host named them, else the tile's note;
+ * nobody: the seat after the picker now, the first seat with none). 'alternate': the scorer picks (the award moved the
  * pick already), and when nobody got it right, the seat after whoever picked it. 'award' and 'stay': the picker now.
- * Whoever picked it gone (removePlayer passed the pick on to the seat after them): the picker now, so no seat is skipped.
+ * Whoever picked it as it opened gone (removePlayer passed the pick on to the seat after them): the picker now, so no
+ * seat is skipped.
  */
 export function pickerAfterClose(
   game: Game,
-  session: Pick<Session, 'players' | 'currentRound' | 'currentPickerId' | 'tilePicker'>,
+  session: Pick<Session, 'players' | 'currentRound' | 'currentPickerId' | 'tilePicker' | 'dd' | 'partner'>,
   anyRight: boolean,
 ): Id | undefined {
   const policy = pickerPolicy(game, session.currentRound);
   if (policy !== 'seat' && !(policy === 'alternate' && !anyRight)) return session.currentPickerId;
   const order = turnOrderOf(session);
-  // (Whoever picked it left while it was open: their leaving passed the pick to the seat after them already.)
+  // (Whoever picked it left while it was open: their leaving passed the pick to the seat after them already. The tile's
+  // own note, not the read: a Daily Double given to another player since doesn't pass it on a second time.)
   if (session.tilePicker && !order.includes(session.tilePicker)) return session.currentPickerId;
-  return nextInTurn(order, session.tilePicker ?? session.currentPickerId);
+  return nextInTurn(order, whoPickedTile(session) ?? session.currentPickerId);
 }
 
 /** Who picks first in round `roundIdx` when its policy says so (the first seat, in a 'seat' round), else nobody yet. */

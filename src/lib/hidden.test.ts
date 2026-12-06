@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { newGame, newImageEl, newShapeEl, newTextEl, type BoardSpace, type Session } from './model';
 import { newSession } from './session';
 import {
+  coverSlidesAgain,
   hiddenLeft,
   hiddenLook,
   hiddenNow,
@@ -217,5 +218,18 @@ describe('hidden.ts: an RPG map screen’s place on the viewers’ map (merges s
     const s = session();
     s.reveals = { 'screen:w/cave': true };
     expect([nameSecret(s, scr('discovered')), nameSecret(s, scr('discovered', true))]).toEqual([true, false]);
+  });
+});
+
+describe('coverSlidesAgain: a question pop-up’s pictures covered again at each firing', () => {
+  it('forgets only what the record says of those slides’ covered items', () => {
+    const covered = { ...newImageEl('m1'), cover: { look: 'card' as const } };
+    const plain = newTextEl('Plain');
+    const elsewhere = { ...newImageEl('m2'), cover: { look: 'card' as const } };
+    const session = { reveals: { [`item:${covered.id}`]: true, [`item:${elsewhere.id}`]: true } } as Pick<Session, 'reveals'>;
+    coverSlidesAgain(session, [{ background: {}, elements: [plain, covered] }, undefined]);
+    expect(session.reveals).toEqual({ [`item:${elsewhere.id}`]: true });
+    coverSlidesAgain(session, [{ background: {}, elements: [elsewhere] }]);
+    expect(session.reveals).toBeUndefined();
   });
 });

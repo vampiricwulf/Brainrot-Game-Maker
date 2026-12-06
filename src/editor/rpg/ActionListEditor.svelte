@@ -52,7 +52,7 @@
   import { CUES, type CueKey } from '../../lib/sounds';
   import { playerTokens, statFields } from '../../lib/toolset';
   import { HOST_VIEWER, maskedTokenLabel, tokenHeading, type Viewer } from '../../lib/visibility';
-  import { typedSteps } from '../../lib/actions';
+  import { itemCard, typedSteps } from '../../lib/actions';
   import { layerLabel } from '../../lib/layerlabel';
   import MediaPicker from '../slide/MediaPicker.svelte';
   import { mediaDrop } from '../../lib/mediadrop';
@@ -877,7 +877,8 @@
                 {#each covered as x (x.el.id)}<option value="i:{x.el.id}">{x.where}</option>{/each}
               </optgroup>
             {:else if here && t.startsWith('i:')}
-              <option value={t}>{covered.find((x) => `i:${x.el.id}` === t)?.where}</option>
+              <!-- (Masked, in play in one window: only its card, as its button says it, never where it is: a secret space, a 🔒 token.) -->
+              <option value={t}>{masked ? itemCard(game, t.slice(2)) : covered.find((x) => `i:${x.el.id}` === t)?.where}</option>
             {/if}
             <!-- (Masked, in play in one window: no screen is named, as one nobody has found yet would be on stream.) -->
             {#if mapScreens.length && !masked}

@@ -8,6 +8,7 @@ import {
   PARTNER_GAMES,
   setSlideText,
   textSlide,
+  type BoardRound,
   type Clue,
   type PartnerGame,
   type PartnerRules,
@@ -34,11 +35,15 @@ import {
   setPartnerPoints,
   setCardName,
   setPartnerShare,
+  setPartnerPicker,
   setPartWord,
   startingCards,
   tilePoints,
   typedShare,
 } from './partner';
+import { newSession, openClue } from './session';
+import { closeClue, undoAction } from './toolset';
+import { jeopardyGame } from './testgame';
 import { cardFromAnswer } from './ops';
 import { slideHasContent } from './usage';
 
@@ -425,5 +430,41 @@ describe('what viewers see', () => {
   it('the audience and scores windows and the tool overlay never touch cards (`.cards`, cardSlides, ClueCard or SentCard)', () => {
     expect(Object.keys(viewers)).toHaveLength(3);
     for (const [path, src] of Object.entries(viewers)) expect(/\.cards\b|cardSlides|ClueCard|SentCard|sentcards/.test(src), path).toBe(false);
+  });
+});
+
+describe('who picked it, at the close', () => {
+  /** Ann, Bob, Cat and Dan in seat order; the first tile a partner clue. */
+  function seats() {
+    const g = jeopardyGame();
+    g.players = ['Ann', 'Bob', 'Cat', 'Dan'].map((name, i) => ({ id: name[0].toLowerCase(), name, color: ['#e6194b', '#3cb44b', '#4363d8', '#f58231'][i] }));
+    const board = g.rounds[0] as BoardRound;
+    board.picker = 'seat';
+    board.categories[0].clues[0] = { ...partnerClue(), id: board.categories[0].clues[0].id };
+    return { g, session: newSession(g) };
+  }
+  const REF = { round: 0, cat: 0, row: 0 };
+
+  it('a partner clue’s picker as the host changed it ("Ann picked it · Change") passes the pick to the seat after them', () => {
+    const { g, session } = seats();
+    session.currentPickerId = 'a';
+    openClue(session, REF, g);
+    setPartnerPicker(session, session.partner!, 'b');
+    closeClue(session, g);
+    // (Before, the seat after Ann, whose tile it was as it opened.)
+    expect(session.currentPickerId).toBe('c');
+    undoAction(session, g);
+    expect(session.partner?.pickerId).toBe('b');
+    closeClue(session, g);
+    expect(session.currentPickerId).toBe('c');
+  });
+
+  it('nobody was picking and the host named Cat: the seat after Cat, not the first seat', () => {
+    const { g, session } = seats();
+    session.currentPickerId = undefined;
+    openClue(session, REF, g);
+    setPartnerPicker(session, session.partner!, 'c');
+    closeClue(session, g);
+    expect(session.currentPickerId).toBe('d');
   });
 });

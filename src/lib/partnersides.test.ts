@@ -2,7 +2,7 @@
 // the host makes. Each side has several players; either side can be the giver.
 import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from './testgame';
-import { migrateGame, newTextEl, setSlideText, type BoardRound, type PartnerRules } from './model';
+import { gameRules, migrateGame, newTextEl, setSlideText, type BoardRound, type PartnerRules } from './model';
 import { buzzVerdicts, hostState, legacyVerdicts, newBuzz, partnerAnswerAsk, phoneStatus, questionText, raceGuesses, seatResults } from './buzz';
 import { phoneView } from './buzzproto';
 import { slideWords } from '../play/stagewords';
@@ -15,6 +15,8 @@ import {
   partnerShares,
   partnerVerdict,
   manyVerb,
+  manyWord,
+  partHeading,
   partNames,
   partOfTo,
   partSides,
@@ -213,6 +215,33 @@ describe('in words', () => {
     setSide(t.session, t.s, 'd', 'partner');
     expect(partNames(t.session, t.s)).toMatchObject({ giver: 'Bob, Cat & Dan', guesser: 'Ann', givers: true });
     expect(['describes', 'guesses', 'has half A', 'acts it out'].map((v) => manyVerb(v, true))).toEqual(['describe', 'guess', 'have half A', 'act it out']);
+  });
+
+  it('a part’s word for several, as the ✍ box’s heading: an s only where the word ends in a small letter', () => {
+    expect(['Guesser', 'Answerer', 'Half B', 'Spy', 'Boss', 'Team 2'].map((w) => manyWord(w, true))).toEqual([
+      'Guessers',
+      'Answerers',
+      'Half B',
+      'Spies',
+      'Bosses',
+      'Team 2',
+    ]);
+    expect(manyWord('Guesser', false)).toBe('Guesser');
+  });
+
+  it('the ✍ box’s heading: the game’s own guesser word, its plural for several; a host’s own word as typed', () => {
+    const own = (guesser: string): PartnerRules => ({ ...gameRules('describe'), words: { guesser } });
+    expect(partHeading(gameRules('describe'), 'guesser', true)).toBe('Guessers');
+    expect(partHeading(gameRules('describe'), 'guesser', false)).toBe('Guesser');
+    // (A host's word that is plural already, a phrase, another language: never "Guesserses".)
+    expect(['Guessers', 'Everyone else', 'Detectives', 'Spy'].map((w) => partHeading(own(w), 'guesser', true))).toEqual([
+      'Guessers',
+      'Everyone else',
+      'Detectives',
+      'Spy',
+    ]);
+    // (A blank one is the game's.)
+    expect(partHeading(own('  '), 'guesser', true)).toBe('Guessers');
   });
 });
 

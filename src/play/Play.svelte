@@ -106,6 +106,7 @@
     askTag,
     askedSlide,
     askedSlides,
+    hideAskedAnswer,
     stepAsked,
   } from '../lib/session';
   import {
@@ -184,7 +185,8 @@
     type StageAction,
     type TimerState,
   } from '../lib/live';
-  import { answerWall, fitWall } from '../lib/answerwall';
+  import { answerWall, fitWall, wallQuestion } from '../lib/answerwall';
+  import { questionsOnAir, type Typing } from '../lib/onair';
   import { WALL_MOST } from './stagefit';
   import {
     answerRoundId,
@@ -440,6 +442,7 @@
     pointInBox,
     slideHolder,
     slideOnStage,
+    roundSlideOnStage,
     stageMoment,
     toStage,
   } from '../lib/stageitems';
@@ -953,23 +956,24 @@
       if (f && !f.answers) f.answers = {};
     });
   });
-  // A ✍ clue: viewers see that everyone is answering, and who has (never what). The Final's question too, with its players.
-  // Only while they can: once the answers are locked (the answer shown, hidden again or not), nobody is answering.
+  // A typed answer round open on phones (a ✍ clue's, a ✍ question pop-up's, the ✍ tiebreaker's, the Final's question):
+  // viewers see who is asked and who has answered (never what), with its Question's tag (onair.ts). Only while they can:
+  // once the answers are locked (the answer shown, hidden again or not), nobody is answering.
   $effect(() => {
+    const t = typing?.open ? typing : null;
     const ans = session.remote?.answers;
-    const clueId = everyone && info ? answerRoundId(session, info.clue.id) : null;
-    const id = clueId && !(ans?.id === clueId && ans.locked) ? clueId : null;
-    const fin = !clueId && finalTyped && session.finalStep === 'question' && !session.final?.answersLocked ? session.final : undefined;
+    const fin = t && t.tag.startsWith('final:') ? session.final : undefined;
+    const ids = t ? (t.asked ?? session.players.map((p) => p.id)) : [];
     const inNow = fin
       ? fin.players.filter((p) => fin.answers?.[p])
-      : id && ans?.id === id
-        ? session.players.filter((p) => ans.seats[p.id]).map((p) => p.id)
+      : t && ans?.id === answerRoundId(session, t.tag)
+        ? session.players.filter((p) => ids.includes(p.id) && ans.seats[p.id]).map((p) => p.id)
         : [];
+    const next = t ? { in: inNow, tag: t.tag, ...(t.asked ? { asked: t.asked } : {}) } : null;
     untrack(() => {
-      if (!id && !fin) return void (app.live.answers && delete app.live.answers);
-      const was = app.live.answers?.in ?? [];
-      if (app.live.answers && was.length === inNow.length && was.every((x, i) => x === inNow[i])) return;
-      app.live.answers = { in: inNow };
+      if (!next) return void (app.live.answers && delete app.live.answers);
+      if (app.live.answers && JSON.stringify(app.live.answers) === JSON.stringify(next)) return;
+      app.live.answers = next;
     });
   });
   // A 🤝 partner clue played each for themselves, the others typing their guesses on phones: viewers see who races and
@@ -996,18 +1000,22 @@
       app.live.wall = next;
     });
   });
-  // The wall goes with its clue's answer (session.ts takes it down as a clue opens or closes, or R hides the answer): one
-  // left up any other way comes down here. Never put up here, nor a step: Undo and Redo put it back as they were.
+  // The wall goes with its Question's answer (session.ts takes it down as a clue opens or closes, or R hides the answer;
+  // askAway and 🙈 Hide answer for a pop-up): one left up any other way (its Question not on air with its answer up,
+  // answerwall.ts wallQuestion) comes down here. Never put up here, nor a step: Undo and Redo put it back as they were.
   $effect(() => {
     const w = session.answerWall;
     if (!w) return;
-    const open = session.phase === 'clue' && session.revealed && !!info && info.clue.id === w.clue;
-    if (!open) untrack(() => delete session.answerWall);
+    if (!wallQuestion(game, session, w.clue)) untrack(() => delete session.answerWall);
   });
-  /** 📺 Show their answers (names: with who wrote each) or, null, off the stage: one step. */
+  /**
+   * 📺 Show their answers (names: with who wrote each) or, null, off the stage: one step. For the Question in front (a ✍
+   * question pop-up, or the open clue; a pop-up played out loud over a clue: the clue's), once its answer is up; its tag
+   * is the wall's.
+   */
   function answerWallSet(names: boolean | null): void {
-    const id = info?.clue.id;
-    if (!id || !session.revealed) return;
+    const id = [onAir.top, onAir.beneath].find((q) => q && wallQuestion(game, session, q.tag))?.tag;
+    if (!id) return;
     logged(
       session,
       names === null ? 'Answers off the stage' : names ? 'Answers on stage, with names' : 'Answers on stage',
@@ -1486,6 +1494,8 @@
 
   /** A question pop-up is put away: it goes, and its 🤫 cards come off the phones. */
   function askAway(): void {
+    // (Its 📺 wall goes with it.)
+    if (session.asked && session.answerWall?.clue === askTag(session.asked)) delete session.answerWall;
     session.asked = null;
     dropOverCards(game, session);
   }
@@ -2143,6 +2153,41 @@
       ((!!remote.code && roomHasAnswers()) || !!session.final?.answers),
   );
   /**
+   * The phone answer round on now (onair.ts' Typing), from the four tests above in phoneAnswerAsk's order (a tile, a
+   * pop-up, the tiebreaker, the Final): its Question's tag, who is asked (the ask builders' seats; left out: everyone)
+   * and whether phones can still send. Never a 🤝 partner clue's guess: it is Area G's box, and nothing on the stage.
+   */
+  const typing = $derived.by((): Typing | null => {
+    const ans = session.remote?.answers;
+    const locked = (tag: string) => ans?.id === answerRoundId(session, tag) && !!ans.locked;
+    if (everyone && info) return { tag: info.clue.id, open: !session.revealed && !locked(info.clue.id) };
+    if (askTyped) {
+      const tag = askTag(askTyped);
+      return { tag, ...(askTyped.who?.length ? { asked: [...askTyped.who] } : {}), open: !askTyped.revealed && !locked(tag) };
+    }
+    if (tbTyped) {
+      const tag = tbTag(session);
+      return { tag, asked: tiedForFirst(session).map((p) => p.id), open: !session.tiebreakerRevealed && !locked(tag) };
+    }
+    const f = session.final;
+    if (finalTyped && finalRound && f)
+      return { tag: finalTag(finalRound.id), asked: [...f.players], open: session.finalStep === 'question' && !f.answersLocked };
+    return null;
+  });
+  /**
+   * A ✍ question pop-up's or the ✍ tiebreaker's typed answer round (not a tile's: `everyone`; nor the Final's), for the
+   * check at 👁 Reveal answer: who is asked, in seat order, and what their phones sent.
+   */
+  const typedRound = $derived.by(() => {
+    const t = typing;
+    if (!t || !(t.tag.startsWith('ask:') || t.tag === tbTag(session))) return null;
+    const ans = session.remote?.answers;
+    const ids = session.players.filter((p) => !t.asked || t.asked.includes(p.id)).map((p) => p.id);
+    return { tag: t.tag, ids, seats: ans?.id === answerRoundId(session, t.tag) ? ans.seats : {}, open: t.open };
+  });
+  /** The Questions on air (onair.ts): a pop-up on top, the one beneath it; the host's own read, with `typing`. */
+  const onAir = $derived(questionsOnAir(game, session, typing));
+  /**
    * Buzzer mode, while a clue is open (a Daily Double has its one player, a partner clue its two; a ✍ clue has everyone
    * answer): players buzz in. On the tiebreaker too: the tied players only (the others locked out, tiebreakOut).
    */
@@ -2744,8 +2789,11 @@
     // A question pop-up (from an RPG object, a space or a wheel slice) reveals its own answer, with no tool over it.
     const asked = !app.live.overlay ? askedUp(session) : null;
     if (asked) {
-      asked.revealed = !asked.revealed;
-      if (asked.revealed) playCue(app.live, game, 'reveal');
+      if (asked.revealed) hideAskedAnswer(session, asked);
+      else {
+        asked.revealed = true;
+        playCue(app.live, game, 'reveal');
+      }
       return;
     }
     // A wheel or dice tile with nothing to ask has no answer: no "Answer is showing", reveal sound or "Clue over" on the
@@ -3518,6 +3566,7 @@
       passed: passed.map((x) => x.seatId),
       everyone,
       answers: everyone ? { seats: ans?.seats ?? {}, locked: !!ans?.locked } : null,
+      round: typedRound,
       phones: app.live.phones ?? [],
       judgeAll: judgeAllNow(),
       clockUp: !!app.live.timer && !app.live.timer.expired,
@@ -5078,6 +5127,7 @@
   /** The moment on stage, as its items are kept (null: an RPG's or a board game's stage, or before the game starts). */
   const momentKey = $derived(app.live.pregame ? null : stageMoment(session, game));
   const itemsNow = $derived(itemsOnStage(session, momentKey));
+  // (A question pop-up's on top: Q, a click and 🙈 Hidden here reach its covered pictures.)
   const slideNow = $derived(slideOnStage(session, game));
   // A button's 👁 Show the next hidden thing does what Q does, on what's on stage when it's pressed.
   $effect(() => {
@@ -7634,7 +7684,7 @@
         id={itemsEdit.id}
         image={itemsEdit.image}
         placed={itemsEdit.placed}
-        under={slideNow}
+        under={roundSlideOnStage(session, game)}
         {dual}
         onclose={() => (itemsEdit = null)}
       />

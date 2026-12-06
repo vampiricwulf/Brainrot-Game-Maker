@@ -38,6 +38,7 @@ import {
   answerless,
   typedAnswer,
   askedUp,
+  askTag,
 } from '../../lib/session';
 import { isRespin, needsSource, sliceLabel } from '../../lib/tools';
 import { boardNow, decidingAction, isMover, landingRan, moverDiceName, moverResult } from '../boardgame/bgops';
@@ -346,6 +347,12 @@ export type GoCtx = {
   /** A ✍ clue: its answers from phones (the room's, for this clue), and who has a phone connected. */
   everyone: boolean;
   answers: { seats: Record<Id, { text: string; pick?: Id }>; locked: boolean } | null;
+  /**
+   * A ✍ question pop-up's or the ✍ tiebreaker's typed answer round (onair.ts' `round`): its Question's tag, who is asked
+   * (`ids`, in seat order), what their phones sent, and whether phones can still send (`open`). Left out: none (a ✍
+   * clue's is `answers`).
+   */
+  round?: { tag: string; ids: Id[]; seats: Record<Id, { text: string; pick?: Id }>; open: boolean } | null;
   phones: Id[];
   /** Who ✔ Judge all would mark now (a ✍ multiple-choice clue, locked), else null. */
   judgeAll: { right: Id[]; wrong: Id[] } | null;
@@ -663,7 +670,8 @@ export function toolGateItems(c: GoCtx): LeftItem[] {
  * A step the check can ask before (the others never do: an intro, a slide, the next round, a Daily Double's question,
  * the Final's reveals starting).
  */
-export const mayAsk = (st: Step): boolean => ['reveal', 'done', 'tool', 'finalshow', 'finalreveal', 'spot', 'finish', 'results', 'turn'].includes(st.id);
+export const mayAsk = (st: Step): boolean =>
+  ['reveal', 'popreveal', 'done', 'tool', 'finalshow', 'finalreveal', 'spot', 'finish', 'results', 'turn'].includes(st.id);
 
 /**
  * ▦ Done ▶ board as a skip (the clue's row, while the blue button is 👁 Reveal answer), or the tiebreaker's ↩ Back to
@@ -864,8 +872,19 @@ function judgeItems(c: GoCtx): LeftItem[] {
   ];
 }
 
-/** A ✍ clue's answers still coming in, at 👁 Reveal answer (3.4 C). */
+/**
+ * A ✍ clue's answers still coming in, at 👁 Reveal answer (3.4 C); a ✍ question pop-up's and the ✍ tiebreaker's too
+ * (their asked players: a pop-up's Who answers, the tied). A pop-up's says which it is, as the host panel says it (one
+ * window: a secret space's quiet words, "? (secret)").
+ */
 function answersItems(c: GoCtx): LeftItem[] {
+  const r = c.round;
+  if (r) {
+    if (!r.open) return [];
+    const a = askedUp(c.session);
+    const head = a && r.tag === askTag(a) ? `❓ ${c.dual ? a.from : (a.quiet ?? a.from)}: ` : '';
+    return comingItems(c, (id) => !!r.seats[id], r.ids, FLOW.reveal.label).map((i) => ({ ...i, text: `${head}${i.text}` }));
+  }
   const ans = c.answers;
   if (!c.everyone || !ans || ans.locked || c.session.revealed) return [];
   return comingItems(
@@ -874,6 +893,15 @@ function answersItems(c: GoCtx): LeftItem[] {
     c.session.players.map((p) => p.id),
     FLOW.reveal.label,
   );
+}
+
+/**
+ * A ✍ question pop-up's answers still coming in, at its 👁 Reveal answer: only its own round's. A pop-up asked out loud
+ * over a ✍ clue or the ✍ tiebreaker asks nothing (revealing its answer locks nothing of theirs).
+ */
+function popAnswersItems(c: GoCtx): LeftItem[] {
+  const a = askedUp(c.session);
+  return a && c.round?.tag === askTag(a) ? answersItems(c) : [];
 }
 
 /**
@@ -953,6 +981,63 @@ export function phoneAnswers(
           : `${nameList(out.map((p) => p.name))} ${out.length === 1 ? 'answers' : 'answer'} out loud`,
     missing: can.filter((p) => !sent(p.id)).map((p) => p.name),
   };
+}
+
+/**
+ * The ✍ answers box's rows: of `ids`, those still in the game, in the players' order; or `asGiven`, in the order given
+ * (a 🤝 partner clue's guessers: the side's lead first, as the parts line names them).
+ */
+export function answerRows<P extends { id: Id }>(players: readonly P[], ids: readonly Id[], asGiven = false): P[] {
+  return asGiven ? ids.flatMap((id) => players.find((p) => p.id === id) ?? []) : players.filter((p) => ids.includes(p.id));
+}
+
+/**
+ * The ✍ box's count, “1 of 2 phones answered · Cat answers out loud”: of `ids` (its rows, in answerRows' order, so the
+ * names said out loud follow the rows, a 🤝 partner clue's in their side's order), those stillAnswering, as phoneAnswers
+ * counts them.
+ */
+export function answersTally(
+  players: readonly { id: Id; name: string }[],
+  ids: readonly Id[],
+  o: { asGiven?: boolean; sent: (id: Id) => boolean; closed: readonly Id[]; open: boolean; phones: readonly Id[]; teams?: boolean },
+): string {
+  const a = phoneAnswers(answerRows(players, ids, o.asGiven), stillAnswering(ids, o.sent, o.closed, o.open, o.phones), o.phones, o.sent, o.teams);
+  return a.count + (a.loud ? ` · ${a.loud}` : '');
+}
+
+/**
+ * Who the ✍ box's count still counts (phoneAnswers' `ids`): while the box is `open`, a seat whose phone box has closed
+ * already (`closed`: a 🤝 racer judged) with no answer in is left out, so the count stops waiting for them. Closed, or
+ * with no phone and no answer left among the rest, all of them (never "No phones here" with phones connected).
+ */
+export function stillAnswering(ids: readonly Id[], sent: (id: Id) => boolean, closed: readonly Id[], open: boolean, phones: readonly Id[]): Id[] {
+  if (!open) return [...ids];
+  const left = ids.filter((id) => sent(id) || !closed.includes(id));
+  return left.some((id) => sent(id) || phones.includes(id)) ? left : [...ids];
+}
+
+/**
+ * The ✍ answers box (AnswersHost): whether its words may show, and what its heading adds once answers close. A
+ * host-panel secrecy rule: in one window (`dual` false) the panel is on stream, so the words wait.
+ * - `wordsUp` given (a 🤝 partner clue's guesses, whose ask closes at the verdict, before the answer is up): the words
+ *   show while it holds (the answer on screen), and hide again when it doesn't.
+ * - Left out: once answers have closed (a tile, a pop-up, the tiebreaker), never for the Final (`hideUntilShown`: each
+ *   shows as it's revealed).
+ * - `locked`: " · locked (the answer is showing)" or "… was on screen)", while closed; never with `neverLocks` (a
+ *   partner guess never locks: hiding the answer again reopens an unjudged guesser's box).
+ */
+export function answersBoxWords(o: {
+  dual: boolean;
+  open: boolean;
+  hideUntilShown?: boolean;
+  wordsUp?: boolean;
+  /** The answer is on screen now. */
+  showing: boolean;
+  neverLocks?: boolean;
+}): { words: boolean; locked: string } {
+  const words = o.dual || (o.wordsUp !== undefined ? o.wordsUp : !o.open && !o.hideUntilShown);
+  const locked = o.open || o.neverLocks ? '' : o.showing ? ' · locked (the answer is showing)' : ' · locked (the answer was on screen)';
+  return { words, locked };
 }
 
 /**
@@ -2136,18 +2221,11 @@ export function doneSay(c: GoCtx, id: string): string | undefined {
     if (f && allIn(c, (p) => !!f.answers?.[p], f.players)) return allAnswered(c);
     if (t && !t.running) return 'The countdown is paused';
   }
-  // (A ✍ clue's answers: the last one came in while the check was open.)
-  if (
-    id === 'answers' &&
-    c.session.phase !== 'final' &&
-    c.answers &&
-    allIn(
-      c,
-      (p) => !!c.answers!.seats[p],
-      c.session.players.map((p) => p.id),
-    )
-  )
-    return allAnswered(c);
+  // (A ✍ clue's answers, a pop-up's or the tiebreaker's: the last one came in while the check was open.)
+  if (id === 'answers' && c.session.phase !== 'final') {
+    const r = c.round ?? (c.answers ? { ids: c.session.players.map((p) => p.id), seats: c.answers.seats } : null);
+    if (r && allIn(c, (p) => !!r.seats[p], r.ids)) return allAnswered(c);
+  }
   const t = turnOf(c);
   if (!t?.id) return undefined;
   const who = name(c, t.id);
@@ -2174,25 +2252,27 @@ export function leftNow(c: GoCtx, step: Step): LeftItem[] {
       ? [...toolGateItems(c), ...partnerPlayItems(c), ...buzzItems(c), ...answersItems(c), ...cardItems(c)]
       : step.id === 'done'
         ? [...partnerJudgeItems(c), ...scoreItems(c), ...judgeItems(c), ...rankItems(c)]
-        : step.id === 'slide' || step.id === 'nextround'
-          ? rankItems(c)
-          : step.id === 'question'
-            ? pickItems(c)
-            : step.id === 'tool'
-              ? toolItems(c)
-              : step.id === 'finalshow'
-                ? finalWaits(c) || !c.session.final?.players.length
-                  ? []
-                  : cardItems(c, true)
-                : step.id === 'finalreveal'
-                  ? finalRevealItems(c)
-                  : step.id === 'spot' || step.id === 'finish'
-                    ? verdictItems(c, step)
-                    : step.id === 'results'
-                      ? tieItems(c)
-                      : step.id === 'turn'
-                        ? [...turnItems(c), ...rankItems(c)]
-                        : [];
+        : step.id === 'popreveal'
+          ? popAnswersItems(c)
+          : step.id === 'slide' || step.id === 'nextround'
+            ? rankItems(c)
+            : step.id === 'question'
+              ? pickItems(c)
+              : step.id === 'tool'
+                ? toolItems(c)
+                : step.id === 'finalshow'
+                  ? finalWaits(c) || !c.session.final?.players.length
+                    ? []
+                    : cardItems(c, true)
+                  : step.id === 'finalreveal'
+                    ? finalRevealItems(c)
+                    : step.id === 'spot' || step.id === 'finish'
+                      ? verdictItems(c, step)
+                      : step.id === 'results'
+                        ? tieItems(c)
+                        : step.id === 'turn'
+                          ? [...turnItems(c), ...rankItems(c)]
+                          : [];
   return all.filter((i) => !quieted(c, i));
 }
 

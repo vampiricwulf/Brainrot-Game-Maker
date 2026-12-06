@@ -150,6 +150,15 @@ export function forgetShown(session: Pick<Session, 'reveals'>, key: RevealKey): 
   if (!Object.keys(session.reveals).length) delete session.reveals;
 }
 
+/**
+ * Cover again what the record says the host showed on these slides (a question pop-up's, as it's asked: its copy keeps its
+ * pictures' ids, so each firing starts with them covered, as made). No step of its own: inside the asking's, so its Undo
+ * puts them back as they were.
+ */
+export function coverSlidesAgain(session: Pick<Session, 'reveals'>, slides: readonly (Slide | undefined)[]): void {
+  for (const s of slides) for (const el of s?.elements ?? []) if (el.cover) forgetShown(session, `item:${el.id}`);
+}
+
 /** Forget what the record says of a board round's spaces that aren't there any more (the game was edited). */
 export function forgetSpaces(session: Pick<Session, 'reveals'>, round: Id, has: (id: Id) => boolean): void {
   const prefix = `space:${round}/`;

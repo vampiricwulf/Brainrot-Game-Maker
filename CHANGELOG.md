@@ -14,16 +14,26 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ## Unreleased
 
+### Added
+
+- A picture on a question pop-up's slide can be 🙈 Hidden in play (in ✎ Question…) and uncovered by a click on the stage, the 🙈 Hidden here row or Q; it's covered again each time the question is asked, and one ticked 🏅 Ranked when uncovered is ranked afresh each time (an earlier time's placement points stay). A 👁 Show button aimed at such a picture names it in play in one window by its card only ("card 1"), never the secret space, 🔒 token or object it's on. An older version keeps such a picture covered (57b30327, 36c731f5, b2ceb529, 1ebfdd12).
+- 📺 Show their answers on a ✍ question pop-up: once its answer is up, its box puts the typed answers on the stage, grouped (or how many picked each choice), with names if you like, in the pop-up itself; it comes down when you hide the answer or put the pop-up away (efcc413b, 36c731f5).
+
 ### Changed
 
 - Use this style elsewhere › Everything in the whole game now makes that look the game's clue text in 🎨 Theme: the whole look (size, weight, outline, shadow, glow, box, alignment), not only a font and a colour. New tiles, Finals, slides and 🤫 cards come in it, saved and shared themes carry it, and it reaches 🤫 cards (each keeps its title on the phones). 🎨 Theme › Clue text shows the look in one line, with ✕ Reset look (cf60e2f4, 954eb8e9, d27391ad, a18c9c46).
 - The Final's category on stream is drawn in the clue text's whole look, so it keeps matching the Final's question; a long one still shrinks to fit its place (56da6580, 41419b44).
+- A multiple-choice tiebreaker or question pop-up with ✍ Everyone answers shows its choices on stream, as a clue does (with or without phones), with the ✍ pill naming who answers ("✍ Ann and Bob answer") and the dots of who is in (no pill once nobody asked is left, as when points settle the tie); a pop-up in a board game has one pill with whose turn it is. 👁 Reveal answer warns while their answers are still coming (a pop-up's only about its own: asked out loud over a ✍ clue or the ✍ tiebreaker, it doesn't warn about theirs), and the host's info lists the choices (in a single window, on the status line once the answer is up) (dac830f9, a3573fce, 3a2c4e67).
+- 📺 On stream's "Show the question above the answer" also works on the tiebreaker and on question pop-ups: their answer shows the question's words in a band across its top, as a clue's does. The tiebreaker's TIEBREAKER label moves down under that band, and under the ✍ pill, onto the top of the slide drawn smaller (993cc66e, 3a2c4e67).
+- A partner clue's typed guesses show in the same ✍ answers box as every other typed answer, so the host sees who is still typing and who has no phone (they answer out loud, and the count says so). The guessers are listed in their side's order (and the count names those answering out loud in that order too), and played each for themselves, a racer judged before sending reads as no answer. In one window viewers see that too; a guess's words still wait for the answer, show whole once it's up, and go again if you hide it (55037f69, 349142c2, ed99f612, 99b8a357, 5c34d686).
 
 ### Fixed
 
 - Adding a row or a category, importing clues, 🔀 Randomize partner clues or making a tile a partner clue no longer restyles the clues already on the board: only the new ones take 🎨 Theme's clue text, so a clue you styled yourself keeps its look (e3d2d53f).
 - The tiebreaker's 🤫 cards follow 🎨 Theme's clue text, as a tile's and a Final's do: a font or colour change and Everything in the whole game reach them now, not only a new card (dcefa289).
 - A 🤫 Card 1 made as a copy of the answer (making a tile a partner clue, 🔀 Randomize partner clues) is an exact copy again: it keeps the answer's look, one you set by hand included, instead of taking 🎨 Theme's clue text, so its title on the phones is the answer's (fc9aed0d).
+- With a question pop-up over an open clue, screen readers hear the pop-up's question, not the clue under it (and a pop-up on a board, an RPG screen or a board game is read out too) (993cc66e).
+- In a seat-order round, or when taking turns after a miss, the pick now passes to the seat after the player the host named on a Daily Double ("Who picked it?") or a partner clue ("Ann picked it · Change"), also when nobody was picking before. Before, it counted from whoever was picking as the tile opened, or went to the first seat. The ★ still doesn't move when you name someone there (b9f6b6d5).
 
 ## 2026-12-05
 

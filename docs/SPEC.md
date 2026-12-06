@@ -287,7 +287,8 @@ Session {
   liveSlides?: string[]             // the slides (and boards' pictures) changed in play, by their moment's key: the
                                     //   action log keeps each as it was, so Undo puts it back. Only ever added to.
   answerWall?: { clue, names?: true } | null,  // 📺 Show their answers after the reveal: players' typed answers to that clue
-                                    //   on stage (names: with who wrote each); set only by the host's press, one step
+                                    //   on stage (names: with who wrote each); set only by the host's press, one step.
+                                    //   `clue` is the Question's tag: a clue's id, or a question pop-up's `ask:<firing>`
   stats?: Record<playerId | '*', Record<fieldId, StatValue>>  // every token's count and stat's value; '*' (GAME_OWNER):
                                     //   a game or opponent token's one value
   worn?: Record<playerId, Record<tokenId, number>>  // how many of a token a player wears (read as min(worn, count))
@@ -544,7 +545,9 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   box, and inline rich text (per-word color and bold).
 - **Effects / animations** (entrance, per element): none, fade, pop/zoom, slide from edge, typewriter
   (text), shake, and spin. Optional delay. Plays when the slide is shown.
-- **🙈 Hidden in play** (the Inspector's section on a clue's, a Final's, a slides round's and the tiebreaker's slides, and
+- **🙈 Hidden in play** (the Inspector's section on a clue's, a Final's, a slides round's and the tiebreaker's slides, an
+  "❓ Ask a question" button's question and answer slides (✎ Question…; each firing starts with them covered again: the
+  asking step forgets what the record says of them, hidden.ts `coverSlidesAgain`, so its Undo puts that back), and
   on the stage's items in play; never a 🤫 card's, nor a board's pictures, `ElementBase.cover`; an RPG screen's objects
   have the same select in their own panel, ObjectPanel, and the screen menu's 🙈 Hidden in play ▸, `coverable="screen"`:
   it writes `secret` with every hidden look, never 🏅 ranked): Not hidden · Under a numbered card ·
@@ -848,8 +851,8 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    right-click or Shift+F10 on it or on the player's 📱 row: 🎨 Color… · 🖼 Picture… · ± Start score… · ✎ Rename F2 ·
    ▲ Move up · ▼ Move down · 🗑 Delete player), ⚖ Rules, 📱 Phone
    buzzers (with Teams) and On stream options (folded: "📺 On stream · “Starting soon” card · Be right back card · captions on ·
-   question over answers"; **Show the question above the answer**, decision 21: a clue's and the Final's answer slide
-   gets the question's words, as the phones get them, in a band across its top (QUESTION_BAND, under a badge's band when
+   question over answers"; **Show the question above the answer**, decision 21: a clue's, the Final's, the tiebreaker's
+   and a question pop-up's answer slide (the pop-up's inside its own layer: §7, the Question on air) gets the question's words, as the phones get them, in a band across its top (QUESTION_BAND, under a badge's band when
    one is up, clear of the countdown's corner), the slide drawn smaller under it; none for a question with no words; on
    in a new game, off in one saved before it (`stream.questionOnAnswer`); the clue editor's and the Final's answer tab say so under
    the slide ("📺 The question shows above this answer on stream … Turn off", one editor step) and its ▶ Preview
@@ -954,7 +957,12 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    passes it to the seat after whoever picked the tile (the last seat wraps round to the first), the first seat picks as
    the round is first entered, and a picker who leaves passes it to the next seat (one who leaves while their tile is open: the close leaves it
    there, so no seat is skipped); `alternate`, a right answer takes
-   it, and after a clue nobody got right the seat after whoever picked it. ↩ Put back and ✓ Mark as played never move
+   it, and after a clue nobody got right the seat after whoever picked it. Whoever picked the tile is one read
+   (`src/lib/picker.ts` `whoPickedTile`, which a tile card's "whoever picked it" uses too, except that a Daily Double with
+   nobody named gives the card nobody): a Daily Double's player or a
+   🤝 partner clue's picker as the host named them ("Who picked it?", "Ann picked it · Change"), also when nobody was
+   picking as it opened; else whoever was picking as it opened (`Session.tilePicker`; nobody: the seat after the picker
+   now). Naming another player there never moves the ★ itself. ↩ Put back and ✓ Mark as played never move
    it, and Ctrl+Z on the close gives it back. The status line says the rule: "Maya picks (in seat order: Sam next)",
    "Maya picks (a right answer takes the pick, else Sam)", "Maya picks (keeps the pick)", on the ★ chip (its menu's ★
    Next seat picks passes the pick on); a seat-order round never asks "Who picks first?" (with nobody picking, its chip
@@ -1011,7 +1019,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     phone, and the Final), the notes wait until the answer is up, as they may give it away: "📝 🫣 Peek" stands where they'd
     be, and holding it reads them (viewers see them too while it's held; till then they're nowhere in the panel, not
     even a tooltip); a buzz-in clue's, the
-    slides' and the tiebreaker's show at once (src/play/host/hostnotes.ts). With the audience window open they're in the host column
+    slides' and the tiebreaker's show at once (src/play/host/hostnotes.ts). A question pop-up's or the tiebreaker's
+    Choices line ("Choices: A 95 · B 90 · C 97 ✔") waits on the status line the same way, until its answer is up (it marks
+    the right one; a secret space's pop-up says "❓ ? (secret) · Choices: …", onair.ts `choicesLineOnStream`). With the audience window open they're in the host column
     instead. The editor's notes fields say so ("off stream, except in a single window"); a secret board-game space's
     notes wait for 👁 Show to viewers, as its name does (its card says “?” until then too, and so does ✎ Edit board: its
     menu, hints and undo steps say “? (secret)”, a step taken with the audience window open too once it closes (each step
@@ -1024,7 +1034,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     phone is off, Peek or not (it names the card's files); a 🤫 Send
     a card button's Card words show as "••••" the same way, and its Edit card… is off (it would draw the card in full, and its 📱 On their phone). While a box viewers can read is up (a 🤝 partner clue's, a tile's or
     the Final's 🤫 cards, a Daily Double's wager, a ✍ clue's answers: on the stage too only once the answer is up, at
-    the host's 📺 Show their answers), the status line carries one ⚠ Viewers see this
+    the host's 📺 Show their answers; a 🤝 partner clue's typed guesses, in the same ✍ answers box: who is in, still
+    typing or with no phone is on stream, a guess's words only while its answer is up, gone again when it's hidden, never
+    at ✔ Got it before then: goon.ts `answersBoxWords`), the status line carries one ⚠ Viewers see this
     chip, always in view, saying in its tooltip (and to screen readers) what they can read there; the line keeps one
     line, a clue's or the Final's words cut short (…) on a narrow window, the whole of them in their tooltip. Words cut
     to a sliver (under 3 characters of them: a stray letter) are hidden instead, with the "·" before them (screen
@@ -1108,6 +1120,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
      then ▶ Move; 🎡 Spin!, then ↻ Spin again), greyed while it plays out. The box's first line says what to do next, and
      names the blue button when the next thing is the show's step. The action due now wears a ring (`.ring`, one at a
      time). No action shows twice: not in the main cell, not beside it, not in the clue's row, not in the stage's menu.
+     Answers typed on phones have one box too, the ✍ answers box (`AnswersHost.svelte`), wherever they come from: a ✍
+     tile, a question pop-up, the tiebreaker, the Final and a 🤝 partner clue's typed guesses (inside the 🤝 box, over
+     its foot, with no ✔ / ✘ of its own: the foot judges). One rule says when its words may show (`answersBoxWords`).
   2. **The main button is the show's next step: Next or Reveal.** One blue button, always in the same cell at the right,
      `N` its key, in FLOW's words only (goon.ts `mainStep`). It never spins, rolls, sends cards, starts the countdown, opens
      the buzzers, gives points or judges; it's never greyed for something the host can do (pressed with something left,
@@ -1567,7 +1582,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   step each, for a reveal board one key at a time; with none hidden it says "Nothing hidden on stage". An RPG object's
   are its card's steps ("Show Chest", quiet "Show a hidden object"); one never secret is in the row only while it's
   hidden (the bridge collapses), and 🙈 Hide them all again puts back only what was made hidden. Board spaces aren't
-  in the row (nor `Q`).
+  in the row (nor `Q`). With a question pop-up up, the slide on stage is its (stageitems.ts `slideOnStage`, the pop-up on
+  top; `roundSlideOnStage` the round's under it): the row, `Q` and a click on the stage reach its covered pictures (the
+  click never reveals its answer); placed stage pictures stay the moment's under it.
 - **The board-game and RPG stage by keyboard**: the host's board-game board is one Tab stop (a roving tabindex: the space
   the keys were last on, else the turn player's, else Start), the arrows go to the nearest space that way (spaceToward,
   as in the editor), `Enter` or `Space` opens its card (the controls come back for it) and `Shift+F10` its menu. A space
@@ -1869,7 +1886,11 @@ there.
      ("Stockholm ×2", 0 too; with names, who, under it), the right one still lit; answers that name no choice aren't
      shown. Each press is one step (pressed again: off the stage); a clue opening or closing, or R
      hiding the answer, takes it down (Session.answerWall; src/lib/answerwall.ts; viewers get only the grouped words,
-     live.wall). The buttons keep their room, unseen, until the answer is up, so the stage on stream doesn't move. With **multiple choice** (2–6 choices
+     live.wall). A ✍ question pop-up's box has the same two buttons: its wall is keyed by the Question's tag
+     (`ask:<firing>`, so a second landing never shows the first's), drawn along the foot of the pop-up's own layer, its
+     marks counted since it came up; 🙈 Hide answer or putting the pop-up away takes it down (answerwall.ts
+     `wallQuestion`: the Question on air it names, with its answer up, else none). Never the Final's nor the
+     tiebreaker's. The buttons keep their room, unseen, until the answer is up, so the stage on stream doesn't move. With **multiple choice** (2–6 choices
      under ✍ in the editor, one marked right: its **Mark right** reads ✔ Right once pressed; **＋ Multiple choice** starts A to D, A being the answer, marked right, when the answer is one line of up to 80 characters), players tap one instead, and ✔ Judge all marks everyone by the right
      choice in one step (`Enter` too, with nobody selected; its button shows ⏎ then). The stream shows the choices under the question (the slide drawn smaller over them, the right
      one lit with the answer). Without phone buzzers it plays as a normal clue, the choices still on stream.
@@ -2024,7 +2045,9 @@ there.
      (`tiebreakerAnswerAsk`, round id `answerRoundId(session, tbTag(session))`, the tied seats "Type your answer"):
      their answers sit under Who won? (`AnswersHost` in one-winner mode), the notes wait while they type
      (`tiebreakerNotes`), ✘ marks a wrong one, ✔ is the 🏆, and ✔ Judge all marks the wrong ones ✘ and crowns the one
-     right player (several right: it says so and leaves the 🏆 to you), or
+     right player (several right: it says so and leaves the 🏆 to you). With multiple choices its strip of choices is on
+     the stage, phones or not, as a clue's, its ✍ pill names the tied players ("✍ Ann and Bob answer") with only their
+     dots, and it never gets a 📺 wall (one winner, no points), or
    - **Tiebreaker roll-off** between only the tied players (§6.6, `O`), or
    - **Declare co-winners**.
    The same tie check runs at the end of the game when Final Jeopardy is off.
@@ -2129,7 +2152,7 @@ there.
   ✔ / ✘ leave its events alone. Each ranked plate gets a pop with its medal ("🥇 Cy +4"; a place worth nothing: "Di 4th").
   A cover marked 🏅 Ranked when uncovered (`Cover.ranked`, the editor's tick under 🙈 Hidden in play, one history step)
   opens the Rank row on it when it's uncovered on its own (a click, its 🙈 Hidden here button, its menu, `Q`; never ✨
-  Show all, an Undo or a Redo), keyed `clue#cover` on a clue's slide, else `cover#id` (an item put on the stage always, so one still there after
+  Show all, an Undo or a Redo), keyed `clue#cover` on a clue's slide, `ask:<firing>#cover` on a question pop-up's (rankops.ts rankKeyNow: each firing covers its picture again and ranks it afresh, so a second landing doesn't take back the first's placements), else `cover#id` (an item put on the stage always, so one still there after
   its clue closes is the same ranking), and headed with its card's
   label ("Card 2" for a numbered one); covered again, its row closes. The check before going on (`slide`, `nextround`,
   `done`, and a board game's Next turn ▶, `turn`) asks about each shown ranked cover on stage with no ranking counted:
@@ -2281,7 +2304,7 @@ moves something adds its line there. The main keys:
 | `Shift`+click on the blue button | Its step without asking (must items still ask) |
 | `Esc` / `Shift+Esc` | Back to board (marks the tile used; with no points given and the answer not shown, ↩ Put back instead) / ↩ Put back (keep tile): the tile stays playable |
 | `K` or `B` | "Be right back" cover: the countdown and media wait under it, and so do phone buzzers (`HostState.held`: no buzz counts or is early, answers and wagers wait; off, the buzzers open on a new armId. `HostState.cover`, to a room that lists `'results'`: the card's words, in every phase, which phones show paused; a room from before gets `held` alone and its phones say "Paused") |
-| `Q` | 👁 Show next: the next hidden thing in 🙈 Hidden here, in its order (the cards 1, 2, 3…; an RPG screen's hidden objects) |
+| `Q` | 👁 Show next: the next hidden thing in 🙈 Hidden here, in its order (the cards 1, 2, 3…; a question pop-up's, when one is up; an RPG screen's hidden objects) |
 | `T` / `Shift+T` | Start/pause the countdown / 10 more seconds |
 | `Shift+M` | 🔇 Stop sounds: everything viewers hear (§6.7, Playing now): the slide's media paused, game sounds ended, the RPG music silenced until its track changes. `M` mutes the slide's media only |
 | `D` dice · `W` wheel · `O` roll-off (a buzzer tie: 🏁 Roll-off: who answers, never asking; a tie for first at the end: 🏁 Roll-off for the win) · `S` 📊 Standings on screen | Tools |
@@ -2423,6 +2446,28 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   Its heading, on the badge, the cover card and the Starting soon card alike, is "📱 Join on your phone" while new
   players can join, "📱 Players’ buzzers" once they can't (seats locked, or every seat has its phone and phones can't add
   players: phonewords.ts roomClosed); "📱 New buzzer code" stays for a room made again.
+- **The Question on air** (`lib/onair.ts`, `questionsOnAir(game, session, typing)`; round 3 merges, Area Q): one read,
+  for the stage and the host, of the Question up (a tile's, the Final's, the tiebreaker's or a question pop-up's), its
+  slide now, whether its answer is up, whether its answers are typed (`typed`: by its own ✍ tick, phones or not; a pop-up
+  only where askedTyped says, never over a clue, the Final or the tiebreaker; never a 🤝 partner clue), its usable choices,
+  and the phone answer round on now (`round`, only on the Question whose tag the caller's `typing` names: the host builds
+  it from its four typed tests, the stage from Live.answers). A pop-up is a layer over whatever is on air, so the read
+  gives the top Question and the one beneath. Screen readers hear the top layer's words (`stagewords.ts`): a pop-up's own
+  question over an open clue, never the clue under it. The pop-up's layer has its own top band, foot and slide fit
+  (the question above its answer sits inside it). Which piece reads which field: the A–F strip of choices reads `typed`
+  and `choices` (any typed Question, phones or not: the tiebreaker's and a pop-up's too, the pop-up's along the foot of
+  its own layer, its slide drawn smaller); the ✍ pill and its dots read `round` (only the asked players' dots: "✍
+  Everyone answers" when everyone is asked, else the asked by name up to three, "✍ Ann and Bob answer", then "✍ 4
+  players answer", `answeringWords`; the Final keeps "✍ Answers on phones"; a pop-up in a board game has one pill, its
+  turn with the ✍ mark and the dots beside it, `data-asked-turn` and `data-everyone`, its spoken name saying both); 👁
+  Reveal answer's "answers still coming" (goon.ts `answersItems`, GoCtx `round`) is a pop-up's and the tiebreaker's too,
+  a pop-up's named as the panel names it ("❓ ? (secret): …" in one window). The stage is told the round through
+  `Live.answers` = `{ in, tag, asked? }` (the Question's own tag; who is asked, left out for everyone), mirrored for the
+  tile, the pop-up, the tiebreaker and the Final while answers are open. The host's Choices line (onair.ts
+  `choicesWords`) is in the host's info for a tile, the Final, the tiebreaker and a pop-up; in one window a pop-up's or
+  the tiebreaker's is on the status line (`data-choices-line`) only once its answer is up (`choicesLineOnStream`, a
+  secret space's pop-up "❓ ? (secret) · Choices: …"). A 🤝 partner clue's guess never gets a `round`, a pill or a dot
+  here (its racers' own dots are `Live.guesses`).
 - The Final's reveal card keeps one width for the whole Final (its longest player name's, within the stage), so its
   frame stays put from one player to the next.
 - Can be opened, closed, and reopened without losing sync. On reopen, the full state is resent.

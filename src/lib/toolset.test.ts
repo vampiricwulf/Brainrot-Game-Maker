@@ -1501,6 +1501,36 @@ describe('Who picks after a clue closes: the round’s picker policy', () => {
     expect(session.currentPickerId).toBe('a');
   });
 
+  it('in seat order, a Daily Double the host gave to Bob passes the pick to the seat after Bob; Undo and ↶ Reopen keep it', () => {
+    const { game, session, board, id } = seats('seat');
+    board.categories[0].clues[0].type = 'dailyDouble';
+    // Nobody picking as it opens; the host names Bob ("Who picked it?"), who misses it.
+    session.currentPickerId = undefined;
+    play(game, session, 0);
+    expect([session.dd?.playerId, session.tilePicker]).toEqual([undefined, null]);
+    session.dd!.playerId = 'b';
+    ddShowQuestion(session, game, 'b', 100);
+    applyScore(session, game, ['b'], -100, 'x', id(0));
+    closeClue(session, game);
+    // (Before, the first seat: nobody had picked it.)
+    expect(session.currentPickerId).toBe('c');
+    undoAction(session, game);
+    expect([session.phase, session.dd?.playerId, session.currentPickerId]).toEqual(['clue', 'b', undefined]);
+    closeClue(session, game);
+    expect(session.currentPickerId).toBe('c');
+    expect(reopenClue(session, game, id(0))).toBe(true);
+    expect(session.dd?.playerId).toBe('b');
+    closeClue(session, game);
+    expect(session.currentPickerId).toBe('c');
+    // Cat picked one, the host gave it to Ann: the seat after Ann (before, after Cat: Ann).
+    board.categories[1].clues[0].type = 'dailyDouble';
+    play(game, session, 1);
+    expect(session.dd?.playerId).toBe('c');
+    session.dd!.playerId = 'a';
+    closeClue(session, game);
+    expect(session.currentPickerId).toBe('b');
+  });
+
   it('an old game picks as today: "Scorer picks next" on or off, the close never moves the pick', () => {
     for (const follows of [true, false]) {
       const { game, session, id } = seats(undefined, follows);

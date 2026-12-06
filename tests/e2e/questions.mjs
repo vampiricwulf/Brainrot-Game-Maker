@@ -10,6 +10,13 @@
 // (never its words in the panel) and comes off the phones at ↩ Back to results, ✘ marks a tied player wrong, and ✔ in
 // the answers box crowns the other, whose phone says so. The stage keeps the clue's size with each one's answers in the
 // host panel (the pop-up's box under the turn box, the tiebreaker's under its 🏆 row).
+// The Question on air (round 3 merges, Area Q): a token's ▶ Spend asks a multiple-choice question over an open clue,
+// played out loud there (no strip, pill or dots on its layer; screen readers hear it, not the clue; one window's Choices
+// line waits for its answer), then in the board game typed on the phones: its strip of choices in its own layer (in
+// sight with its slide and its one pill, the turn with ✍ and a dot per player, at 1280×720), 👁 Reveal answer asking
+// while one is still coming, the question above its answer, 📺 Show their answers (off until its answer is up, then
+// "×N" on its choices, down when it's put away). The tiebreaker's multiple choices show on stream with
+// "✍ Ann and Bob answer" and the tied players' dots only.
 // Needs `npm ci` in buzzer/.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -34,6 +41,9 @@ import {
   boardIn,
   finalControlsIn,
   hostPanelIn,
+  checkItem,
+  openMenu,
+  playerRowsIn,
   roundNavIn,
   stageBoxIn,
   statusLineIn,
@@ -75,6 +85,16 @@ const QUESTION = 'What colour is the sky?';
 const QUESTION_2 = 'Hint: look up';
 const TB_NOTES = 'Closest wins, over or under';
 const TB_CARD = 'Tb-qzxw hint';
+const ORB_Q = 'Which one has no keys?';
+const ORB_CHOICES = [
+  { id: 'o1', text: 'A piano' },
+  { id: 'o2', text: 'A map', right: true },
+];
+const TB_CHOICES = [
+  { id: 'tb1', text: '95' },
+  { id: 'tb2', text: '90' },
+  { id: 'tb3', text: '97', right: true },
+];
 const sp = (id, name, x, next, more = {}) => ({ id, name, x, y: 500, color: '#4363d8', next, ...more });
 const game = {
   id: 'g_questions',
@@ -93,6 +113,8 @@ const game = {
     roundIntro: { titleCard: false, tileFill: false, categoryReveal: 'click' },
     maxPlayers: 8,
     buzzer: true,
+    // (The question above the answer: the tiebreaker's and a pop-up's too.)
+    stream: { questionOnAnswer: true },
   },
   // (Cy plays too, and isn't in the tiebreaker: Ann's ✔ on the question puts her ahead, Bob's Final wager levels them.)
   players: ['Ann', 'Bob', 'Cy'].map((name, i) => ({ id: `p${i + 1}`, name, color: ['#e6194b', '#3cb44b', '#4363d8'][i], startScore: 500 })),
@@ -157,12 +179,26 @@ const game = {
   theme: {},
   wheels: [],
   dice: [{ id: 'dp1', name: 'Move die', dice: [{ id: 'd1', sides: 6, count: 1 }], showTotal: true }],
-  statFields: [{ id: 'f_tix', name: 'Tickets', type: 'number', start: 0, symbol: '🎟', audience: 'sheet', display: 'counter', onPlates: true }],
+  statFields: [
+    { id: 'f_tix', name: 'Tickets', type: 'number', start: 0, symbol: '🎟', audience: 'sheet', display: 'counter', onPlates: true },
+    // (Spending one asks a ✍ multiple-choice question: out loud over an open clue, typed on the phones in the board game.)
+    {
+      id: 'f_orb',
+      name: 'Orb',
+      type: 'number',
+      start: 2,
+      symbol: '🔮',
+      audience: 'sheet',
+      display: 'counter',
+      onUse: [{ id: 'a_orb', do: 'question', question: slide(ORB_Q), answer: slide('A map'), value: 100, everyone: true, choices: ORB_CHOICES }],
+    },
+  ],
   items: [],
   tiebreaker: {
     questionSlide: slide('Closest to 100?'),
     answerSlide: slide('97'),
     everyone: true,
+    choices: TB_CHOICES,
     hostNotes: TB_NOTES,
     timerSeconds: 120,
     cards: [{ id: 'k_tb', to: 'playing', ...slide(TB_CARD) }],
@@ -244,6 +280,44 @@ try {
   await boardIn(stageBoxIn(host)).locator('.tile[data-cat="0"][data-row="0"]').click();
   await host.waitForFunction(() => document.querySelector('.panel .status')?.textContent?.includes('Answer hidden'));
   await measure('clue');
+
+  // ---------- A question pop-up over the open clue (Ann's 🔮 Orb spent): played out loud ----------
+  section('A question pop-up over an open clue');
+  const askedLayer = stageBoxIn(host).locator('[data-asked]');
+  /** Ann's 🔮 Orb spent from her menu (`at`: what opens it), and its question up. */
+  const spendOrb = async (at) => {
+    await at.click({ button: 'right' });
+    await openMenu(host).getByRole('menuitem', { name: '🔮 Orb', exact: true }).click();
+    await openMenu(host).getByRole('menuitem', { name: '▶ Spend 1' }).click();
+    await askedLayer.getByText(ORB_Q).waitFor();
+  };
+  await spendOrb(playerRowsIn(host).first().locator('.sel'));
+  await sleep(400);
+  assert(
+    (await askedLayer.locator('[data-choices]').count()) === 0 && (await askedLayer.locator('[data-everyone], .dots').count()) === 0,
+    'over an open clue the ✍ pop-up is played out loud: no strip of choices, no ✍ pill and no dots on its layer',
+  );
+  const said = async () => (await host.locator('#live-region').getAttribute('data-said')) ?? '';
+  await until(async () => (await said()).includes(ORB_Q), { what: 'the pop-up’s question in the live region' });
+  assert(!(await said()).includes('A clue'), `screen readers hear the pop-up’s question, not the clue under it (“${await said()}”)`);
+  const choicesLine = statusLineIn(host).locator('[data-choices-line]');
+  assert((await choicesLine.count()) === 0, 'one window: its Choices line waits behind the answer (it marks the right one)');
+  await blur();
+  await host.keyboard.press('n');
+  await choicesLine.waitFor();
+  assert(
+    (await choicesLine.innerText()).includes('Choices: A A piano · B A map ✔') &&
+      (await askedLayer.locator('[data-question-recap]').innerText()).includes(ORB_Q),
+    `its answer up: the Choices line on the status line (${await choicesLine.innerText()}), and its question above its answer in its layer`,
+  );
+  await blur();
+  await host.keyboard.press('n');
+  if (await until(async () => (await goOnCheck(host, { ready: true }).count()) > 0, { timeout: 1500 })) {
+    await anyway(host).click();
+    await goOnCheck(host).waitFor({ state: 'detached' });
+  }
+  await askedLayer.waitFor({ state: 'detached' });
+  assert((await choicesLine.count()) === 0, 'Next ▶ puts it away, its Choices line with it');
   await host.keyboard.press('Escape');
   await boardIn(stageBoxIn(host)).waitFor();
 
@@ -274,10 +348,15 @@ try {
       (await p.locator('#answer-form').isHidden()) && !(await p.getByLabel(/Your answer/).isVisible()),
       `Who answers is Whoever set it off: ${who}’s phone gets no box`,
     );
-  // (Its band names whose turn it is: the pop-up covers the board and its turn banner.)
+  // (Its band names whose turn it is: the pop-up covers the board and its turn banner. Only Ann answers: her dot alone.)
+  const quizPill = stageBoxIn(host).locator('[data-asked] [data-asked-turn][data-everyone]');
+  await quizPill.waitFor();
   assert(
-    (await stageBoxIn(host).locator('[data-asked] [data-asked-turn]').innerText()).includes('Ann'),
-    'the question pop-up’s band names whose turn it is (Ann)',
+    (await quizPill.innerText()).includes('Ann') &&
+      (await quizPill.locator('.dot').count()) === 1 &&
+      (await quizPill.locator('.dot').getAttribute('title')) === 'Ann' &&
+      ((await quizPill.getAttribute('aria-label')) ?? '').includes('Ann answers, 0 of 1 answers in'),
+    `the question pop-up’s band names whose turn it is (Ann), with ✍ and only her dot (Whoever set it off: none for Bob or Cy) (${await quizPill.getAttribute('aria-label')})`,
   );
   // In one window its notes wait while she types (the panel is on stream): 🫣 Peek in their place, the words nowhere.
   const peek = statusLineIn(host).locator('.notes[data-notes-peek]');
@@ -354,10 +433,21 @@ try {
     .getByText(/^✔ Right!.* · 🎟 \+1$/)
     .waitFor();
   assert(true, '✔ on Ann: her phone says she was right, with the question’s 🎁 (🎟 +1)');
-  // Next ▶ puts it away.
+  // 📺 Show their answers on a typed pop-up (no choices): its wall in its own layer, grouped and marked.
+  await answersBox.getByRole('button', { name: '📺 Show their answers' }).click();
+  const quizWall = stageBoxIn(host).locator('[data-asked] [data-answer-wall] [data-wall-row]');
+  await quizWall.first().waitFor();
+  assert(
+    (await quizWall.count()) === 1 &&
+      (await quizWall.first().innerText()).includes('Sky blue') &&
+      (await stageBoxIn(host).locator('[data-asked] [data-answer-wall] [data-wall-row].right').count()) === 1,
+    `📺 Show their answers on a typed pop-up: its wall in its own layer, Ann’s answer marked ✔ (${(await quizWall.allInnerTexts()).join(' | ').replace(/\s+/g, ' ')})`,
+  );
+  // Next ▶ puts it away, its wall with it.
   await blur();
   await host.keyboard.press('n');
   await stageBoxIn(host).locator('[data-asked]').waitFor({ state: 'detached' });
+  assert((await stageBoxIn(host).locator('[data-answer-wall]').count()) === 0, 'put away, its typed wall comes down with it');
 
   // A second landing on the same space: its own round, Ann's box empty again.
   for (const who of ['Bob', 'Cy', 'Ann']) {
@@ -376,6 +466,102 @@ try {
     .getByRole('button', { name: /^✕ Close/ })
     .click();
   await stageBoxIn(host).locator('[data-asked]').waitFor({ state: 'detached' });
+
+  // ---------- A ✍ multiple-choice pop-up typed on the phones (Ann's other 🔮 Orb, in the board game) ----------
+  section('A ✍ multiple-choice question pop-up on the phones');
+  await spendOrb(stageBoxIn(host).locator('.on-board[data-player="Ann"]'));
+  for (const p of [ann, bob, cy]) await p.locator('#answer-choices .choice').nth(1).waitFor();
+  const strip = askedLayer.locator('[data-choices]');
+  await strip.locator('.choice').nth(1).waitFor();
+  const askPill = askedLayer.locator('[data-asked-turn][data-everyone]');
+  await askPill.waitFor();
+  assert(
+    (await strip.locator('.choice').count()) === 2 &&
+      (await askPill.innerText()).includes('Ann') &&
+      (await askPill.innerText()).includes('✍') &&
+      (await askPill.locator('.dot').count()) === 3 &&
+      (await askedLayer.locator('[data-everyone]').count()) === 1,
+    `its choices along the foot of its layer, and one pill: Ann’s turn with ✍ and a dot per player (${(await askPill.innerText()).replace(/\s+/g, ' ')})`,
+  );
+  // (At 1280×720: the strip, the slide drawn smaller over it and the pill, all in sight on the stage.)
+  await host.setViewportSize({ width: 1280, height: 720 });
+  await host.waitForTimeout(600);
+  const fits = await host.evaluate(() => {
+    const at = (q) => document.querySelector(`.stage-box [data-asked] ${q}`)?.getBoundingClientRect();
+    const stage = document.querySelector('.stage-box [data-stage]').getBoundingClientRect();
+    const [stripBox, slideBox, pillBox] = [at('[data-choices]'), at('.slide-area'), at('[data-everyone]')];
+    const inside = (r) => !!r && r.height > 0 && r.top >= stage.top - 1 && r.bottom <= stage.bottom + 1;
+    return {
+      strip: inside(stripBox),
+      pill: inside(pillBox),
+      slide: !!slideBox && !!stripBox && !!pillBox && slideBox.top >= pillBox.bottom - 2 && slideBox.bottom <= stripBox.top + 2,
+    };
+  });
+  assert(fits.strip && fits.pill && fits.slide, `at 1280×720 the pop-up’s strip, its slide over it and its pill are all in sight (${JSON.stringify(fits)})`);
+  await host.setViewportSize({ width: 1400, height: 900 });
+  await host.waitForTimeout(400);
+  const choice = (p, words) => p.locator('#answer-choices .choice', { hasText: words });
+  await choice(ann, 'A map').click();
+  await ann.locator('#answer-state').getByText('📨 Sent: B').waitFor();
+  await choice(bob, 'A piano').click();
+  await bob.locator('#answer-state').getByText('📨 Sent: A').waitFor();
+  await host.waitForFunction(
+    () => document.querySelector('.stage-box [data-asked] [data-everyone] [role="img"]')?.getAttribute('aria-label') === '2 of 3 answers in',
+  );
+  assert(true, 'two picks in: two of its three dots fill (never what they picked)');
+  // (📺 Show their answers is in its box, unseen and off until its answer is up.)
+  const popWallRow = answersBox.locator('.wall-row');
+  assert(
+    (await popWallRow.count()) === 1 && (await popWallRow.getAttribute('inert')) !== null && (await popWallRow.getAttribute('aria-hidden')) === 'true',
+    'the pop-up’s box has 📺 Show their answers, off (inert, unseen) before its answer is up',
+  );
+  // 👁 Reveal answer with Cy's still coming: it asks first, naming the pop-up and who hasn't answered.
+  await blur();
+  await host.keyboard.press('n');
+  await goOnCheck(host).waitFor();
+  const coming = await checkItem(host, 'answers').innerText();
+  assert(coming.includes('❓') && coming.includes('Cy hasn’t yet'), `👁 Reveal answer asks while Cy’s answer is still coming (${coming.replace(/\s+/g, ' ')})`);
+  await anyway(host).click();
+  await goOnCheck(host).waitFor({ state: 'detached' });
+  await strip.locator('.choice.right').waitFor();
+  await choicesLine.waitFor();
+  assert(
+    (await strip.locator('.choice.right').innerText()).includes('A map') &&
+      (await choicesLine.innerText()).includes('Choices: A A piano · B A map ✔') &&
+      (await askedLayer.locator('[data-question-recap]').innerText()).includes(ORB_Q) &&
+      (await askedLayer.locator('[data-everyone]').count()) === 0,
+    'its answer up: the right choice lit, the Choices line on the status line, the question above its answer; the ✍ dots gone',
+  );
+  // 📺 Show their answers on the pop-up: how many picked each, on its strip in its own layer (never who, without names).
+  assert((await popWallRow.getAttribute('inert')) === null, 'its answer up: 📺 Show their answers can be pressed');
+  const popCounts = () => strip.locator('.choice').evaluateAll((els) => els.map((e) => e.getAttribute('data-choice-pick')));
+  await answersBox.getByRole('button', { name: '📺 Show their answers' }).click();
+  await until(async () => (await popCounts()).every((n) => n !== null), { timeout: 3000, what: 'the counts on the pop-up’s choices' });
+  assert(
+    JSON.stringify(await popCounts()) === JSON.stringify(['1', '1']) &&
+      (await strip.locator('.choice.right').innerText()).includes('×1') &&
+      (await stageBoxIn(host).locator('[data-answer-wall]').count()) === 0,
+    `📺 Show their answers on a multiple-choice pop-up: “×N” on each of its choices (${await popCounts()}), the right one still lit`,
+  );
+  await blur();
+  await host.keyboard.press('n');
+  if (await until(async () => (await goOnCheck(host, { ready: true }).count()) > 0, { timeout: 1500 })) {
+    await anyway(host).click();
+    await goOnCheck(host).waitFor({ state: 'detached' });
+  }
+  await askedLayer.waitFor({ state: 'detached' });
+  assert(
+    (await stageBoxIn(host).locator('[data-choice-pick], [data-answer-wall]').count()) === 0,
+    'put away, its wall comes down with it (none left on the board)',
+  );
+
+  /** The stage's TIEBREAKER label is in sight and clear of what's drawn along the top (`sel`, in the stage). */
+  const tbLabelClear = (/** @type {string} */ sel) =>
+    host.evaluate((sel) => {
+      const l = document.querySelector('.stage-box .final-label')?.getBoundingClientRect();
+      const o = document.querySelector(`.stage-box ${sel}`)?.getBoundingClientRect();
+      return !!l && !!o && l.height > 0 && (l.bottom <= o.top || l.top >= o.bottom || l.right <= o.left || l.left >= o.right);
+    }, sel);
 
   // ---------- The Final, to a tie for first; then the ✍ tiebreaker ----------
   section('A ✍ tiebreaker');
@@ -412,7 +598,7 @@ try {
   const tbClock = (await stageBoxIn(host).locator('.timer').innerText()).trim();
   const tbLeft = tbClock.includes(':') ? Number(tbClock.split(':')[0]) * 60 + Number(tbClock.split(':')[1]) : Number(tbClock);
   assert(tbLeft > 30, `the tiebreaker’s own countdown starts on its own as it opens (Start the countdown when a question shows): ${tbClock}`);
-  for (const p of [ann, bob]) await p.getByLabel(/Your answer/).waitFor();
+  for (const p of [ann, bob]) await p.locator('#answer-choices .choice').nth(2).waitFor();
   await sleep(500);
   assert(
     (await cy.locator('#answer-form').isHidden()) && !(await cy.getByLabel(/Your answer/).isVisible()),
@@ -427,16 +613,31 @@ try {
     'in one window the ✍ tiebreaker’s 📝 notes wait while the tied players type (“📝 🫣 Peek”, the words nowhere in the panel)',
   );
   // (Both answer, so nothing is left to ask about before its answer shows.)
-  for (const [p, said] of /** @type {const} */ ([
+  for (const [p, picked] of /** @type {const} */ ([
     [ann, '95'],
     [bob, '90'],
   ])) {
-    await p.getByLabel(/Your answer/).fill(said);
-    await p.getByRole('button', { name: 'Send answer' }).click();
+    await choice(p, picked).click();
+    await p.locator('#answer-state').getByText('📨 Sent').waitFor();
   }
   await answersBox.locator('[data-answer-in]', { hasText: 'Ann 📨' }).waitFor();
   await answersBox.locator('[data-answer-in]', { hasText: 'Bob 📨' }).waitFor();
   assert((await answersBox.locator('[data-answer-in]').count()) === 2, 'the answers box lists the tied players only (not Cy)');
+  // On stream: its choices, and a pill naming the tied players with only their dots; no 📺 Show their answers for it.
+  const tbPill = stageBoxIn(host).locator('[data-everyone]');
+  await host.waitForFunction(() => document.querySelector('.stage-box [data-everyone] [role="img"]')?.getAttribute('aria-label') === '2 of 2 answers in');
+  assert(
+    (await stageBoxIn(host).locator('[data-choices] .choice').count()) === 3 &&
+      (await tbPill.innerText()).includes('✍ Ann and Bob answer') &&
+      (await tbPill.locator('.dot').count()) === 2 &&
+      (await answersBox.locator('[data-box="wall"]').count()) === 0 &&
+      (await choicesLine.count()) === 0,
+    `the ✍ tiebreaker: its 3 choices on stream, “✍ Ann and Bob answer” with their 2 dots, no wall button, its Choices line not yet (${(await tbPill.innerText()).replace(/\s+/g, ' ')})`,
+  );
+  assert(
+    await until(() => tbLabelClear('[data-everyone]'), { timeout: 2000 }),
+    'its TIEBREAKER label sits under the ✍ pill (over the slide drawn smaller), never under it',
+  );
   const under = await host.evaluate(() => {
     const who = document.querySelector('.panel [data-tb-who]').getBoundingClientRect();
     const box = document.querySelector('.panel [aria-label="Answers from phones"]').getBoundingClientRect();
@@ -457,6 +658,16 @@ try {
     .locator('.notes', { hasText: `📝 ${TB_NOTES}` })
     .waitFor();
   assert(true, 'its answer shown: the tiebreaker’s notes are on the status line');
+  await choicesLine.waitFor();
+  assert(
+    (await choicesLine.innerText()).includes('Choices: A 95 · B 90 · C 97 ✔') &&
+      (await stageBoxIn(host).locator('[data-question-recap]').innerText()).includes('Closest to 100?'),
+    'its answer up: its Choices line on the status line, and its question above its answer',
+  );
+  assert(
+    await until(() => tbLabelClear('[data-question-recap]'), { timeout: 2000 }),
+    'its TIEBREAKER label sits under the question above its answer, never under it',
+  );
   await blur();
   await host.keyboard.press('r');
   await host.waitForTimeout(800);

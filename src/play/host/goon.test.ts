@@ -23,6 +23,7 @@ import { HOP_MS } from '../../lib/boardgame';
 import { moveNow, rollMover, runLanding, runSpace, sendNow } from '../boardgame/bgops';
 import { undoAction } from '../../lib/toolset';
 import {
+  answersBoxWords,
   anywayLabel,
   asked,
   CHECK_GUARD_MS,
@@ -37,12 +38,16 @@ import {
   headingOf,
   inside,
   leftNow,
+  mayAsk,
   likelyVerdict,
   mainQuick,
   mainStep,
   mergeItems,
   onVerb,
   phoneAnswers,
+  answerRows,
+  answersTally,
+  stillAnswering,
   quietKinds,
   revealStep,
   ringNow,
@@ -514,6 +519,89 @@ describe('what’s left (3.4)', () => {
     expect(phoneAnswers(many, ['a', 'b', 'c', 'd'], ['a'], sent).loud).toBe('Bob, Cat & Dee answer out loud');
   });
 
+  it('the ✍ box’s rows: in the players’ order, or a partner clue’s guessers as given (the side’s lead first)', () => {
+    const ps = [
+      { id: 'a', name: 'Ann' },
+      { id: 'b', name: 'Bob' },
+      { id: 'c', name: 'Cat' },
+    ];
+    expect(answerRows(ps, ['c', 'a']).map((p) => p.name)).toEqual(['Ann', 'Cat']);
+    expect(answerRows(ps, ['c', 'a'], true).map((p) => p.name)).toEqual(['Cat', 'Ann']);
+    // (One no longer in the game has no row, either way.)
+    expect(answerRows(ps, ['c', 'x', 'b'], true).map((p) => p.name)).toEqual(['Cat', 'Bob']);
+  });
+
+  it('the ✍ box’s count leaves out a racer judged with no answer in (their phone box closed), and keeps one whose answer is in', () => {
+    const ps = [
+      { id: 'b', name: 'Bob' },
+      { id: 'c', name: 'Cat' },
+      { id: 'd', name: 'Dan' },
+    ];
+    const sent = (id: string) => id === 'b';
+    // Bob's guess is in, Cat (a phone) judged before he sent his, Dan with no phone.
+    const phones = ['b', 'c'];
+    const ids = stillAnswering(['b', 'c', 'd'], sent, ['c'], true, phones);
+    expect(ids).toEqual(['b', 'd']);
+    expect(phoneAnswers(ps, ids, phones, sent)).toMatchObject({ count: '1 of 1 phone answered', loud: 'Dan answers out loud' });
+    // Bob judged too: his answer in, he's still counted.
+    expect(stillAnswering(['b', 'c', 'd'], sent, ['b', 'c'], true, phones)).toEqual(['b', 'd']);
+    // Nothing closed: as before.
+    expect(stillAnswering(['b', 'c', 'd'], sent, [], true, phones)).toEqual(['b', 'c', 'd']);
+    // Both phones judged with nothing in: never "No phones here" with phones connected, the count as before.
+    const none = () => false;
+    expect(stillAnswering(['b', 'c', 'd'], none, ['b', 'c'], true, phones)).toEqual(['b', 'c', 'd']);
+    expect(phoneAnswers(ps, stillAnswering(['b', 'c', 'd'], none, ['b', 'c'], true, phones), phones, none).count).toBe('0 of 2 phones answered');
+    // The box closed (everyone judged, the answer up): all counted, as before.
+    expect(stillAnswering(['b', 'c', 'd'], none, ['b', 'c', 'd'], false, phones)).toEqual(['b', 'c', 'd']);
+    expect(stillAnswering(['b', 'c', 'd'], sent, ['b', 'c', 'd'], false, phones)).toEqual(['b', 'c', 'd']);
+  });
+
+  it('the ✍ box’s count names those answering out loud in the rows’ order (a partner clue’s: the side’s)', () => {
+    const ps = [
+      { id: 'a', name: 'Ann' },
+      { id: 'b', name: 'Bob' },
+      { id: 'c', name: 'Cat' },
+      { id: 'd', name: 'Dan' },
+    ];
+    // Cat, Dan, Bob guess (Bob put back on the side last), only Cat with a phone: the names follow the rows.
+    const o = { sent: () => false, closed: [], open: true, phones: ['c'] };
+    expect(answerRows(ps, ['c', 'd', 'b'], true).map((p) => p.name)).toEqual(['Cat', 'Dan', 'Bob']);
+    expect(answersTally(ps, ['c', 'd', 'b'], { ...o, asGiven: true })).toBe('0 of 1 phone answered · Dan & Bob answer out loud');
+    // (Elsewhere, the players' order, as the rows.)
+    expect(answersTally(ps, ['c', 'd', 'b'], o)).toBe('0 of 1 phone answered · Bob & Dan answer out loud');
+    // (A racer judged with no answer in is still left out of the count.)
+    expect(answersTally(ps, ['c', 'd', 'b'], { ...o, asGiven: true, phones: ['c', 'b'], closed: ['b'] })).toBe('0 of 1 phone answered · Dan answers out loud');
+  });
+
+  it('answersBoxWords: in one window the words wait (for the answer, with wordsUp); the heading says locked, or never', () => {
+    const one = { dual: false, showing: false };
+    // (wordsUp given, a partner guess: one window shows none while it's false, at ✔ Got it too (answers closed), shows
+    // them while it's true, and hides them again when it goes false.)
+    expect(answersBoxWords({ ...one, open: true, wordsUp: false }).words).toBe(false);
+    expect(answersBoxWords({ ...one, open: false, wordsUp: false }).words).toBe(false);
+    expect(answersBoxWords({ ...one, open: false, wordsUp: true, showing: true }).words).toBe(true);
+    // (The answer hidden again: judged, or reopened for a guesser not judged.)
+    expect(answersBoxWords({ ...one, open: false, wordsUp: false }).words).toBe(false);
+    expect(answersBoxWords({ ...one, open: true, wordsUp: false }).words).toBe(false);
+    // (Two windows: always.)
+    for (const wordsUp of [undefined, false, true])
+      for (const open of [true, false]) expect(answersBoxWords({ dual: true, open, showing: false, wordsUp }).words).toBe(true);
+    expect(answersBoxWords({ dual: true, open: false, showing: false, hideUntilShown: true }).words).toBe(true);
+    // (Left out: today's rule. A tile, a pop-up, the tiebreaker: once answers close. The Final: never in one window.)
+    expect(answersBoxWords({ ...one, open: true }).words).toBe(false);
+    expect(answersBoxWords({ ...one, open: false }).words).toBe(true);
+    expect(answersBoxWords({ ...one, open: false, showing: true }).words).toBe(true);
+    expect(answersBoxWords({ ...one, open: false, hideUntilShown: true }).words).toBe(false);
+    expect(answersBoxWords({ ...one, open: false, showing: true, hideUntilShown: true }).words).toBe(false);
+    // The heading: nothing while open; locked once closed, showing or not; never with neverLocks.
+    expect(answersBoxWords({ ...one, open: true }).locked).toBe('');
+    expect(answersBoxWords({ ...one, open: false, showing: true }).locked).toBe(' · locked (the answer is showing)');
+    expect(answersBoxWords({ ...one, open: false }).locked).toBe(' · locked (the answer was on screen)');
+    expect(answersBoxWords({ dual: true, open: false, showing: true }).locked).toBe(' · locked (the answer is showing)');
+    for (const showing of [true, false])
+      for (const dual of [true, false]) expect(answersBoxWords({ dual, open: false, showing, neverLocks: true, wordsUp: showing }).locked).toBe('');
+  });
+
   it('C: ✍ answers still coming in at the reveal; at Done, the ones not judged (names and counts, never the words)', () => {
     const { g, s } = setup();
     openClue(s, REF, g);
@@ -544,6 +632,73 @@ describe('what’s left (3.4)', () => {
     // Multiple choice: ✔ Judge all ▶ board, ringed.
     const mc = leftNow(ctx(g, s, { everyone: true, answers: { seats, locked: true }, judgeAll: { right: ['b'], wrong: [] } }), mainStep(done)!);
     expect([lines(mc), ringOf(mc)]).toEqual([[['loss: Not judged yet: Bob.', '✔ Judge all ▶ board ⏎ · go']], 'judgeall']);
+  });
+
+  it('C: a ✍ question pop-up’s and the ✍ tiebreaker’s answers still coming in at the reveal, their asked players only', () => {
+    const { g, s } = setup();
+    s.phase = 'rpg';
+    const live = newLive();
+    s.asked = {
+      id: 'p',
+      at: 1000,
+      round: s.currentRound,
+      from: 'Space 5',
+      quiet: '? (secret)',
+      q: { questionSlide: textSlide('What has keys?'), answerSlide: textSlide('A piano'), everyone: true },
+      who: ['a', 'b'],
+    };
+    const round = (seats: Record<string, { text: string }>, open = true) => ({ tag: 'ask:p', ids: ['a', 'b'], seats, open });
+    const one = ctx(g, s, { live, round: round({ a: { text: 'Piano' } }), phones: ['a', 'b', 'c'], clockUp: true });
+    const reveal = mainStep(one)!;
+    expect(reveal.id).toBe('popreveal');
+    // One window: the pop-up by its quiet name, never the secret space's.
+    expect(lines(leftNow(one, reveal))).toEqual([['first: ❓ ? (secret): 1 of 2 phones answered (Bob hasn’t yet).', '⏱️ 10 more seconds [⇧T] ⏎ · close']]);
+    expect(JSON.stringify(leftNow(one, reveal))).not.toContain('Space 5');
+    // Two windows: its name.
+    const two = ctx(g, s, { live, dual: true, round: round({ a: { text: 'Piano' } }), phones: ['a', 'b', 'c'], clockUp: true });
+    expect(leftNow(two, mainStep(two)!)[0].text).toBe('❓ Space 5: 1 of 2 phones answered (Bob hasn’t yet).');
+    // Bob's comes in with the check open: all in. Closed (its answer up, or locked): nothing.
+    expect(doneSay(ctx(g, s, { live, round: round({ a: { text: 'Piano' }, b: { text: 'Organ' } }), phones: ['a', 'b'] }), 'answers')).toBe(
+      'All phones answered',
+    );
+    expect(leftNow(ctx(g, s, { live, round: round({}, false), phones: ['a', 'b'] }), reveal)).toEqual([]);
+    s.asked = null;
+
+    // The ✍ tiebreaker: its tied players only.
+    g.tiebreaker = { questionSlide: textSlide('Closest to 100'), answerSlide: textSlide('97'), everyone: true };
+    startTiebreaker(s);
+    const tb = ctx(g, s, { round: { tag: 'tb', ids: ['a', 'c'], seats: { c: { text: '95' } }, open: true }, phones: ['a', 'b', 'c'] });
+    const tbReveal = mainStep(tb)!;
+    expect([tbReveal.id, lines(leftNow(tb, tbReveal))]).toEqual([
+      'reveal',
+      [['first: 1 of 2 phones answered (Ann hasn’t yet).', '⏱️ Start the countdown [T] ⏎ · close']],
+    ]);
+  });
+
+  it('C: a pop-up asked out loud over a ✍ clue or the ✍ tiebreaker asks nothing about their answers at its reveal', () => {
+    const { g, s } = setup();
+    const popup = () => ({
+      id: 'p',
+      at: 1000,
+      round: s.currentRound,
+      from: 'Token',
+      q: { questionSlide: textSlide('What has keys?'), answerSlide: textSlide('A piano') },
+    });
+    // Over an open ✍ clue, Cat's answer still coming: the clue's answers, not the pop-up's.
+    openClue(s, REF, g);
+    s.asked = popup();
+    const seats = { a: { text: 'Paris' }, b: { text: 'Lyon' } };
+    const overClue = ctx(g, s, { everyone: true, answers: { seats, locked: false }, phones: ['a', 'b', 'c'], clockUp: true });
+    const reveal = mainStep(overClue)!;
+    expect([reveal.id, leftNow(overClue, reveal), mayAsk(reveal)]).toEqual(['popreveal', [], true]);
+    s.asked = null;
+    // Over the ✍ tiebreaker, Ann's answer still coming: the tiebreaker's round, not the pop-up's.
+    g.tiebreaker = { questionSlide: textSlide('Closest to 100'), answerSlide: textSlide('97'), everyone: true };
+    startTiebreaker(s);
+    s.asked = popup();
+    const overTb = ctx(g, s, { round: { tag: 'tb', ids: ['a', 'c'], seats: { c: { text: '95' } }, open: true }, phones: ['a', 'b', 'c'] });
+    const tbReveal = mainStep(overTb)!;
+    expect([tbReveal.id, leftNow(overTb, tbReveal)]).toEqual(['popreveal', []]);
   });
 
   it('D: a tile’s 🤫 card not sent, at the reveal: its name and who it’s for (greyed with why when the room is full)', () => {

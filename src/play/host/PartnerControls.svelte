@@ -7,6 +7,8 @@
   presses, and never more cards than the room takes (↩ Take one back first). In one window this panel is on stream: it
   names a card (its name is the host's, "Card 2" when it has none) and counts what's on it, never says it, nor names a
   card's pictures (a file name is often the answer), uploads included. The cards themselves are in the editor's 🤫 Card tabs, and the two-window host column.
+  With the guesser typing their guess on their phone, the guesses are in the one ✍ answers box (AnswersHost), over the
+  foot: in one window who is in, still typing or with no phone, the words only while the answer is up.
   The box holds every action of it, once, beside the choices it's an alternative to: its first line says what's next,
   🎡 Spin for a partner comes in front of the players to choose from by hand (↻ Spin again in its place after), and its
   bottom row, always in view, has ✔ Got it / ✘ Missed, then at its right end, while the cards are handed out, 📋 for the
@@ -16,7 +18,6 @@
 -->
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import { foldLines } from '../../lib/buzzproto';
   import { keyNote } from '../../lib/touch.svelte';
   import { app, toast } from '../../lib/app.svelte';
   import { textOn } from '../../lib/colors';
@@ -87,15 +88,16 @@
     sidesOn,
     sidesText,
     raceVerb,
+    partHeading,
     rivalIds,
     rivalPart,
     rivalsOn,
   } from '../../lib/partner';
   import { cardItems, cardLinks, cardWords, phoneCard } from '../../lib/phonecard';
   import { clueName, nameList, partnerSteal, stealersLeft } from '../../lib/session';
-  import { buzzerOn, remote, roomHasCards, roomHasFiles, roomMembers } from '../../lib/remote.svelte';
+  import { buzzerOn, remote, roomHasAnswers, roomHasCards, roomHasFiles, roomMembers } from '../../lib/remote.svelte';
   import { cardFileCounts, filesCounted, phoneCan, retryFiles, unputGone } from '../../lib/cardfiles.svelte';
-  import { autoSentMark, cardsFullText, partnerAnswerId, roomCardsFull, sendOf, teamsOn } from '../../lib/buzz';
+  import { cardsFullText, partnerAnswerId, roomCardsFull, sendOf, teamsOn } from '../../lib/buzz';
   import { cardWindow } from '../../lib/cardwindow.svelte';
   import { cardsOut, sendCard, wireId } from '../../lib/sentcards';
   import { missesFreeNow } from '../../lib/rules';
@@ -104,6 +106,7 @@
   import { copyText } from '../standings';
   import { canCopyPicture, copyCardPicture } from './cardcopy';
   import { leftLine, pctText, slowKinds, slowLine } from './cardrow';
+  import AnswersHost from './AnswersHost.svelte';
   import ShrinkButton from './ShrinkButton.svelte';
   import StepButton from './StepButton.svelte';
   import { hostConfirm, offerExposed, offerMenu, panelGuard, step as nextStep, type NextAction } from './slots.svelte';
@@ -127,6 +130,7 @@
     onpick = () => {},
     clockSecs = 30,
     ring = null,
+    answerPhones = [],
   }: {
     game: Game;
     session: Session;
@@ -158,6 +162,8 @@
     clockSecs?: number;
     /** The action due now ('partnerspin', 'describerspin', 'handout'): its button wears the ring (goon.ts ringOf). */
     ring?: string | null;
+    /** The players (or teams) with a phone connected now, as every ✍ answers box counts them. */
+    answerPhones?: string[];
   } = $props();
 
   // (Mounted only while there's one; a stand-in for the moment it goes, before this part does.)
@@ -681,19 +687,22 @@
   const slowOf = (card: ClueCard): string => (cardsOn ? slowLine(slowKinds(phoneOf(card).items)) : '');
 
   /**
-   * The guess the guesser typed on their phone (PartnerRules.typeGuess): the guesser's now (after ⇄ Swap, not the old
-   * guesser's), from this play of the tile.
+   * The guesses typed on phones (PartnerRules.typeGuess), in the one ✍ answers box: who guesses now (after ⇄ Swap, the
+   * new guesser; sides and each for themselves, every guesser), from the question on (never during PARTNER UP!), with
+   * phone buzzers in a room that takes answers (or this play's guesses already in), as a ✍ tile's box shows.
    */
-  const guesses = $derived.by(() => {
-    const a = session.remote?.answers;
-    // (Sides: every guesser's, in their order.)
-    const seats = sidesOn(s) ? partSides(s).guessers : roles.guesser ? [roles.guesser] : [];
-    if (!rules.typeGuess || s.stage === 'pick' || !seats.length || a?.id !== partnerAnswerId(s)) return [];
-    return seats.flatMap((seat) => {
-      const g = a.seats[seat];
-      return g && typeof g.text === 'string' ? [{ seat, text: g.text, by: g.by, auto: autoSentMark(g.auto) }] : [];
-    });
+  const guessSeats = $derived.by(() => {
+    if (!rules.typeGuess || s.stage === 'pick' || !buzzerOn(game.settings)) return [];
+    const seats = (sidesOn(s) ? partSides(s).guessers : roles.guesser ? [roles.guesser] : []).filter((id) => session.players.some((p) => p.id === id));
+    return seats.length && ((room && roomHasAnswers()) || session.remote?.answers?.id === partnerAnswerId(s)) ? seats : [];
   });
+  /**
+   * Each for themselves: the racers judged already, whose phone box has closed (as partnerAnswerAsk closes it) while
+   * the others race on.
+   */
+  const guessClosed = $derived(rivalsOn(s) ? guessSeats.filter((id) => !!marks[id]) : []);
+  /** This play's guesses (a tile played again starts with none). */
+  const guessed = $derived(session.remote?.answers?.id === partnerAnswerId(s) ? session.remote.answers.seats : {});
 
   /** 📋 Copy words: the card's words and links, named for who they're for. Nothing of it shows on screen. */
   function copyWords(card: ClueCard, n: number): void {
@@ -1398,14 +1407,28 @@
       {#if older}<span class="muted small" data-partner-readiness>{readiness}</span>{/if}
       {@render filesRow()}
     {/if}
-    {#each guesses as guess (guess.seat)}
-      <div class="row small" data-partner-guess>
-        ✍ {name(guess.seat)}{guess.by ? ` (${guess.by})` : ''}
-        {#if dual || session.revealed}guessed: <b dir="auto" class:selectable={dual}>“{foldLines(guess.text)}”</b>{:else}sent a guess (viewers can see this
-          window: it shows here once the answer is up){/if}
-        {#if guess.auto}<span class="auto" data-auto-sent={guess.seat} title={guess.auto.title}>{guess.auto.text}</span>{/if}
+    <!-- The guesses typed on phones: the ✍ answers box every typed answer has (who is in, still typing, or with no phone;
+         the words in one window only while the answer is up, hidden again with it), headed in the guesser's word. No
+         ✔ / ✘ on its rows: the verdict is the foot's. -->
+    {#if guessSeats.length}
+      <div data-partner-answers>
+        <AnswersHost
+          {session}
+          {dual}
+          players={guessSeats}
+          asGiven
+          answers={guessed}
+          title="✍ {partHeading(rules, 'guesser', guessSeats.length > 1)}"
+          phones={answerPhones}
+          teams={buzzerOn(game.settings) && teamsOn(game.settings)}
+          open={!session.revealed && !verdict.judged}
+          closed={guessClosed}
+          answerUp={!!session.revealed}
+          wordsUp={!!session.revealed}
+          neverLocks
+        />
       </div>
-    {/each}
+    {/if}
     <!-- The box's foot, in view as the rows above scroll: ✔ Got it / ✘ Missed, quiet until the clock runs, with what each
          gives (a click judges while handing out the cards too; the keys wait for the countdown), and while the cards are
          handed out, the next step at its right end (📋 for the cards to copy by hand, then 📤 Send and start or ⏱️ Start
@@ -1535,11 +1558,6 @@
 </div>
 
 <style>
-  /* (A guess typed and not sent, sent by the phone itself: amber, as the phone's "Not sent yet".) */
-  .auto {
-    color: var(--warn, var(--muted));
-    font-weight: 600;
-  }
   .partner {
     display: flex;
     flex-direction: column;

@@ -1,6 +1,8 @@
 <!--
-  Answers players type on their phone, which only the host sees, here: a ✍ clue's (everyone) or the Final's (its
-  players). On a ✍ clue ✔ / ✘ on each marks it right or wrong (the clue's value, as ＋ Award / − Deduct would), once per
+  Answers players type on their phone, which only the host sees, here: a ✍ clue's (everyone), the Final's (its
+  players), or a 🤝 partner clue's typed guesses (its guessers in their side's order, no ✔ / ✘: the words wait for its
+  answer, wordsUp, then show whole, the 🤝 box scrolling; a racer judged with no guess in reads as none; it never says
+  locked). On a ✍ clue ✔ / ✘ on each marks it right or wrong (the clue's value, as ＋ Award / − Deduct would), once per
   player; Ctrl+Z takes one back. In a single window (viewers see this panel) only who has answered shows until the
   answer is up, in the rows (and with the room) the words then take, so the stage on stream keeps its size; then the
   words, to judge, in that room (long ones scroll). The Final's stay hidden there until each is revealed (hideUntilShown), on one line.
@@ -12,7 +14,7 @@
   import { textOn } from '../../lib/colors';
   import type { Session } from '../../lib/model';
   import { choiceCounts, countsLine, judgeAllPlan, letter, matchChoice, pickLabel, rightChoice, type UsableChoice } from '../../lib/choices';
-  import { judgedOn, phoneAnswers } from './goon';
+  import { answerRows, answersBoxWords, answersTally, judgedOn } from './goon';
   import { autoSentMark } from '../../lib/buzz';
   import type { AutoSent } from '../../lib/buzzproto';
   import { offerExposed } from './slots.svelte';
@@ -40,9 +42,13 @@
     answerUp,
     won = null,
     oneWinner = false,
+    wordsUp,
+    neverLocks = false,
+    closed = [],
+    asGiven = false,
   }: {
     session: Session;
-    /** Who answers (ids), in the players' order. */
+    /** Who answers (ids), in the players' order (or, `asGiven`, in the order wanted). */
     players: string[];
     /**
      * What their phones sent, by player (teams: `by`, who on it sent it; `pick`: the choice picked; `auto`: typed and
@@ -69,8 +75,8 @@
     /** ✔ Judge all (once the answers are locked, with a choice marked ✔ Right). */
     onjudgeall?: () => void;
     /**
-     * A ✍ clue: 📺 Show their answers on the stage once the answer is up (names: with who wrote each), or, null, off it again.
-     * (Not the Final's: its answers go up one by one.)
+     * A ✍ clue or a ✍ question pop-up: 📺 Show their answers on the stage once the answer is up (`showing`; names: with who
+     * wrote each), or, null, off it again. (Not the Final's: its answers go up one by one; nor the tiebreaker's.)
      */
     onwall?: (names: boolean | null) => void;
     /** Nobody is selected: Enter is ✔ Judge all (its button shows ⏎). */
@@ -89,19 +95,38 @@
     won?: string | null;
     /** The tiebreaker: ✔ Judge all never crowns several (judgeAllPlan's oneWinner). */
     oneWinner?: boolean;
+    /**
+     * In one window the words show while this holds, and hide again when it doesn't (a 🤝 partner clue: its answer is
+     * on screen; its ask closes at the verdict, before that). Left out: once the answers close (goon.ts answersBoxWords).
+     */
+    wordsUp?: boolean;
+    /** The heading never says "locked…" (a partner guess never locks: hiding the answer again reopens it). */
+    neverLocks?: boolean;
+    /**
+     * Seats whose phone box has closed already while the box is open (a 🤝 racer judged): with no answer in, their row
+     * says none came (not "waiting"), and the count stops waiting for them.
+     */
+    closed?: string[];
+    /** The rows follow `players` as given (a 🤝 partner clue's guessers: the side's lead first), not the players' order. */
+    asGiven?: boolean;
   } = $props();
 
-  const listed = $derived(session.players.filter((p) => players.includes(p.id)));
+  const listed = $derived(answerRows(session.players, players, asGiven));
   /**
    * “1 of 2 phones answered · Cat answers out loud”: those with a phone here (or whose answer is in) counted, as the check
    * at 👁 Reveal answer counts them.
    */
-  const tally = $derived.by(() => {
-    const a = phoneAnswers(session.players, players, phones, (id) => !!answers[id], teams);
-    return a.count + (a.loud ? ` · ${a.loud}` : '');
-  });
-  /** The words are on this panel: off stream, or (a ✍ clue) once the answer is up. */
-  const words = $derived(dual || (!open && !hideUntilShown));
+  const tally = $derived(answersTally(session.players, players, { asGiven, sent: (id) => !!answers[id], closed, open, phones, teams }));
+  /** The answer is on screen now (the Final: its answer step; a ✍ clue: revealed), not hidden again. */
+  const showing = $derived(hideUntilShown ? session.finalStep === 'answer' : (answerUp ?? session.revealed));
+  /**
+   * The words are on this panel: off stream, or (a ✍ clue) once the answer is up; and the heading's "locked…" once
+   * answers close (goon.ts answersBoxWords, the one rule).
+   */
+  const shown = $derived(answersBoxWords({ dual, open, hideUntilShown, wordsUp, showing, neverLocks }));
+  const words = $derived(shown.words);
+  /** The heading's longest "locked…" words, for the room the line keeps (none with neverLocks). */
+  const lockedRoom = $derived(answersBoxWords({ dual, open: false, showing: false, neverLocks }).locked);
   /**
    * How each player was judged on this clue (from the score log): 1 right, -1 wrong. The check before going on reads
    * the same (judgedOn), and puts the keys on the first row not judged (its ✔).
@@ -119,9 +144,6 @@
         : '',
   );
   offerExposed(() => (hideUntilShown ? null : '⚠ Viewers can see this window: it says who has answered, and the answers show here once the answer is up.'));
-  /** The answer is on screen now (the Final: its answer step; a ✍ clue: revealed), not hidden again. */
-  const showing = $derived(hideUntilShown ? session.finalStep === 'answer' : (answerUp ?? session.revealed));
-  const locked = $derived(showing ? ' · locked (the answer is showing)' : ' · locked (the answer was on screen)');
   const ids = $derived(listed.map((p) => p.id));
   const right = $derived(rightChoice(choices));
   /** Who ✔ Judge all would mark (nobody while answers can still change). */
@@ -138,18 +160,24 @@
   $effect(() => {
     if (keepRoom && !words && rowsBox) rowsH = rowsBox.height;
   });
-  const capH = $derived(keepRoom && words && rowsH > 0 ? rowsH : 0);
+  /**
+   * (Not a 🤝 partner clue's, `wordsUp` given: its box sits in the 🤝 box, which scrolls above its fixed foot, so a
+   * guess shows whole.)
+   */
+  const capH = $derived(keepRoom && wordsUp === undefined && words && rowsH > 0 ? rowsH : 0);
+  /** This player can still send (the box is open and their own phone box hasn't closed). */
+  const waits = (id: string) => open && !closed.includes(id);
   /** Where the words aren't shown: whether this player's is in (and once locked, that none came). */
   const inTitle = (id: string) =>
     answers[id]
       ? `Answer in${answers[id].auto ? ` (${autoSentMark(answers[id].auto)!.title})` : ''}`
       : !phones.includes(id)
         ? 'No phone connected'
-        : open
+        : waits(id)
           ? 'Waiting…'
           : 'No answer';
   // (In: 📨, sent; ✔ means right.)
-  const inMark = (id: string) => (answers[id] ? `📨${answers[id].auto ? ' ⏱️' : ''}` : open ? '…' : '—');
+  const inMark = (id: string) => (answers[id] ? `📨${answers[id].auto ? ' ⏱️' : ''}` : waits(id) ? '…' : '—');
   /** 📺 Show their answers: what's on the stage now for this clue (none: null). */
   const wall = $derived(clueId && session.answerWall?.clue === clueId ? session.answerWall : null);
 </script>
@@ -159,15 +187,13 @@
     <b>{title}{choices.length ? ' · multiple choice' : ''}</b>
     <!-- (A single window's ✍ clue: the line keeps the room it takes once locked, its longest, so it never wraps anew.) -->
     <span class="muted small slot"
-      ><span role="status">{tally}{onStream}{open ? '' : locked}</span>{#if keepRoom}<span class="room" aria-hidden="true"
-          >{tally} · locked (the answer was on screen)</span
-        >{/if}</span
+      ><span role="status">{tally}{onStream}{shown.locked}</span>{#if keepRoom}<span class="room" aria-hidden="true">{tally}{lockedRoom}</span>{/if}</span
     >
   </div>
   {#if onwall}
     <!-- 📺 Show their answers, once the answer is up (never before): its row keeps its room until then, so in one window the stage
          on stream doesn't move as it comes. -->
-    <p class="wall-row" class:unseen={!session.revealed} aria-hidden={!session.revealed || undefined} inert={!session.revealed}>
+    <p class="wall-row" class:unseen={!showing} aria-hidden={!showing || undefined} inert={!showing}>
       <button
         class="small"
         aria-pressed={!!wall && !wall.names}
@@ -212,7 +238,7 @@
     <p class="judge-all" aria-hidden="true"></p>
   {/if}
   {#if words || keepRoom}
-    <ul class:dense={!dual} class:capped={capH > 0} style:max-height={capH ? `${capH}px` : null} bind:contentRect={rowsBox}>
+    <ul class:dense={!dual} class:whole={wordsUp !== undefined} class:capped={capH > 0} style:max-height={capH ? `${capH}px` : null} bind:contentRect={rowsBox}>
       {#each listed as p (p.id)}
         {#if !words}
           <!-- Single window, the words not to be seen yet: who has answered (📨), never the words. -->
@@ -237,7 +263,7 @@
                     class="auto small"
                     data-auto-sent={p.id}
                     title={m.title}>{m.text}</span
-                  >{/if}{:else if phones.includes(p.id)}{open ? 'waiting…' : 'no answer'}{:else}no phone connected{/if}</span
+                  >{/if}{:else if phones.includes(p.id)}{waits(p.id) ? 'waiting…' : 'no answer'}{:else}no phone connected{/if}</span
             >
             {#if j}
               <span class="mark" class:right={j > 0} class:wrong={j < 0}>{j > 0 ? '✔ Right' : '✘ Wrong'}</span>
@@ -318,6 +344,10 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
     gap: 4px 16px;
+  }
+  /* (A 🤝 partner clue's lone guesser: their row takes the box's width, the guess, its name and its ⏱️ on one line.) */
+  ul.dense.whole > li:only-child {
+    grid-column: 1 / -1;
   }
   /* (Rows of a few lines start at their top, name and ✔ / ✘ by the first line: in sight before any scrolling.) */
   ul.capped {

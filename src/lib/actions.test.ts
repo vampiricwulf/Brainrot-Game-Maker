@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   cardTargets,
   describeAction,
+  itemCard,
   needsPlayers,
   onCard,
   outcomeActions,
@@ -411,6 +412,38 @@ describe('button labels', () => {
       'Debate › Slide 1 › Card 2 (blurred)',
       'Debate › Slide 1 › Card Mystery',
     ]);
+    // (An "❓ Ask a question" button's question and answer slides too: a token's Spend here.)
+    const orbPic = { ...newImageEl('m3'), cover: { look: 'card' as const } };
+    const orb = { ...newStatField('Orb'), id: 'orb' };
+    const question = { background: {}, elements: [orbPic] };
+    orb.onUse = [{ id: 'oq', do: 'question', question, answer: { background: {}, elements: [] } }];
+    game.statFields = [orb];
+    expect(coveredItems(game).map((x) => x.where)).toEqual([
+      'Debate › Slide 1 › Card 1',
+      'Debate › Slide 1 › Card 2 (blurred)',
+      'Debate › Slide 1 › Card Mystery',
+      'Token: Orb › question › Card 1',
+    ]);
+    expect(describeAction(game, { id: 'oq2', do: 'reveal', item: orbPic.id })).toBe('Show card 1');
+    // (Its card alone, as one window's picker says it in play: never the token's name.)
+    expect(itemCard(game, orbPic.id)).toBe('card 1');
+    // (Saved and opened again, its cover stays.)
+    const reopened = migrateGame(JSON.parse(JSON.stringify(game)));
+    const q2 = reopened.statFields?.[0].onUse?.[0];
+    expect(q2?.do === 'question' && q2.question.elements[0].cover).toEqual({ look: 'card' });
+    // (An RPG object hidden under a card is the object's own 🙈, never a slide item a Show can aim at.)
+    const world = newWorld('Caves');
+    const obj: SlideElement = { ...newImageEl('m4'), name: 'Bat', secret: true, cover: { look: 'card' }, role: { class: 'npc', actions: [] } };
+    world.maps[0].screens[0].slide.elements.push(obj);
+    game.worlds = [world];
+    expect(coveredItems(game).map((x) => x.where)).toEqual([
+      'Debate › Slide 1 › Card 1',
+      'Debate › Slide 1 › Card 2 (blurred)',
+      'Debate › Slide 1 › Card Mystery',
+      'Token: Orb › question › Card 1',
+    ]);
+    delete game.worlds;
+    delete game.statFields;
     const show: Action = { id: '1', do: 'reveal', item: b.id };
     expect(describeAction(game, show)).toBe('Show card 2 (blurred)');
     expect(describeAction(game, { id: '2', do: 'hide', item: c.id })).toBe('Hide card Mystery');

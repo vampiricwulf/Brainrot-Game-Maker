@@ -183,8 +183,33 @@ describe('a tile’s own cards (🤫 Just you, 💡 Insider tip)', () => {
     expect(tileRecipients(session, { to: 'giver' })).toEqual([]);
     session.dd = { stage: 'splash', playerId: 'c' };
     expect(tileRecipients(session, { to: 'picker' })).toEqual([{ seat: 'c' }]);
+    // (A Daily Double opened with nobody picking: nobody, until the host names who picked it.)
     session.dd = { stage: 'splash' };
     expect(tileRecipients(session, { to: 'picker' })).toEqual([]);
+  });
+
+  it('go by who picked it as the close does (picker.ts whoPickedTile): a Daily Double’s player as the host named them', () => {
+    const { g, session, clue } = setup();
+    clue.type = 'dailyDouble';
+    openClue(session, REF, g);
+    expect(session.dd?.playerId).toBe('a');
+    expect(tileRecipients(session, { to: 'picker' })).toEqual([{ seat: 'a' }]);
+    // The host gave it to Cat ("Who picked it?"): Cat's, the others' are Ann and Bob.
+    session.dd!.playerId = 'c';
+    expect(tileRecipients(session, { to: 'picker' })).toEqual([{ seat: 'c' }]);
+    expect(tileRecipients(session, { to: 'others' })).toEqual([{ seat: 'a' }, { seat: 'b' }]);
+    // Cat left (removePlayer clears the Daily Double's player): nobody until the host names someone, not Ann who opened
+    // it, and the others' go to everyone left.
+    removePlayer(session, 'c', g);
+    expect(tileRecipients(session, { to: 'picker' })).toEqual([]);
+    expect(tileRecipients(session, { to: 'others' })).toEqual([{ seat: 'a' }, { seat: 'b' }]);
+    // Opened with nobody picking: nobody, until the host names someone.
+    backToBoard(session, g, { markUsed: false });
+    session.currentPickerId = undefined;
+    openClue(session, REF, g);
+    expect(tileRecipients(session, { to: 'picker' })).toEqual([]);
+    session.dd!.playerId = 'b';
+    expect(tileRecipients(session, { to: 'picker' })).toEqual([{ seat: 'b' }]);
   });
 
   it('“whoever picked it” stays the one who picked the tile when a right answer moves the picker on', () => {

@@ -6,7 +6,7 @@
 <script lang="ts">
   import type { AskedQuestion, Game, Session } from '../../lib/model';
   import { oneShot } from '../../lib/oneshot';
-  import { askedHead } from '../../lib/session';
+  import { askedHead, hideAskedAnswer } from '../../lib/session';
   import { VERBS } from './verbs';
   import CardOffers from './CardOffers.svelte';
 
@@ -18,7 +18,7 @@
     <b>{askedHead(asked, dual)}</b>
     {#if asked.value}<span class="muted small">worth {asked.value}</span>{/if}
     <!-- (Its 👁 Reveal answer is the blue button's.) -->
-    {#if asked.revealed}<button onclick={() => (asked.revealed = false)} title="R">🙈 Hide answer</button>{/if}
+    {#if asked.revealed}<button onclick={() => hideAskedAnswer(session, asked)} title="R">🙈 Hide answer</button>{/if}
     <span class="spacer"></span>
     <!-- No Close once its answer is up: putting it away is the blue button's (Next ▶), or Esc. Before it, ✕ Close puts
          the question away unseen. -->

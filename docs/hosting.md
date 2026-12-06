@@ -322,6 +322,13 @@ On the PARTNER UP! screen, choose who picked the clue and their partner: **🎡 
 hand. Then **Show question ▶**, and **📤 Send and start** sends the card to the describer's phone (or copy it by hand,
 📋). Judge with **✔ Got it** or **✘ Missed**.
 
+If the clue says **The guesser types their guess on their phone** (under ▸ More rules), the guesses come into the same
+**✍ answers box** every typed answer has, inside the 🤝 box and headed in the game's word ("✍ Guesser", or "✍ Guessers"
+with sides): a row per guesser, saying who is still typing (…), whose guess is in (📨, ⏱️ if their phone sent it by
+itself) and who has no phone here (they answer out loud, and the count says so). There's no ✔ / ✘ on its rows: judge
+with the box's foot as always. In one window viewers see who is in too, but never a guess's words until the answer is
+up: not even at ✔ Got it, and they go again if you hide the answer.
+
 A partner clue can be played by sides, several players to a part: set **Who plays** in the clue editor. On PARTNER UP!
 each player's chip (or their number) puts them on a side, and the line under the chips says the sides ("Ann, Bob vs
 Cat, Dan").
@@ -353,10 +360,17 @@ one loses it.
 ### Everyone answers
 
 Everyone types an answer on their phone (or taps a multiple choice); only you see them. Judge each with ✔ / ✘, or
-**✔ Judge all**. Once the answer is up, **📺 Show their answers** puts them on the stage for everyone, grouped ("Persian ×2")
+**✔ Judge all**. Once the answer is up, **📺 Show their answers** (on a clue, and on a ✍ question pop-up's box) puts them on the stage for everyone, grouped ("Persian ×2")
 with your ✔ / ✘, and **📺 With names** says who wrote each. With multiple choices, the choices stay on the stage,
 each with how many picked it ("×2"), the right one lit. Press it again to take them off; `Ctrl+Z` takes it back
 too. They never show before the answer, and come off when you hide the answer or close the clue.
+
+A question pop-up or the tiebreaker with ✍ Everyone answers and multiple choices shows its choices on the stage as a
+clue does, with or without phones (in the pop-up's own layer, its slide drawn smaller). With phones its pill says who
+answers ("✍ Everyone answers", "✍ Ann and Bob answer", up to three names, then "✍ 4 players answer"), with a dot per
+player asked that fills in once theirs is in; in a board game it's one pill with whose turn it is. 👁 Reveal answer asks
+first while their answers are still coming, as on a clue. Your info lists the choices (with the right one marked); in a
+single window that line waits on the status line until the answer is up.
 
 ### Final Jeopardy
 
@@ -398,7 +412,8 @@ A tie for first isn't called a win on stream until you settle it in the tie box 
   tiebreaker with **✍ Everyone answers** (on its page in the editor) is typed on the tied players' phones instead, or
   picked from its multiple choice: their answers show under **Who won?** with ✔ / ✘ on each, the host notes wait until
   the answer is up, and **✔ Judge all** marks the wrong ones ✘ and gives the 🏆 to the one right player (when several
-  pick the right one, it says so and you pick the winner with 🏆).
+  pick the right one, it says so and you pick the winner with 🏆). With multiple choices its choices show on the stage,
+  and its pill names the tied players ("✍ Ann and Bob answer") with only their dots.
 - **🏁 Roll-off for the win** (`O`): the roll-off's winner wins.
 - **🏆 Declare co-winners**.
 
@@ -809,7 +824,7 @@ Ctrl+Z never touches it). A score for several players opens with **▸ 3 players
 - **On stream options:** the pre-game screen's **📺 On stream** fold edits the "Starting soon" and cover cards (with a
   countdown: at 0 the card says "Starting now!" for about 30 seconds, then it has its own words again) and has **Reduce
   motion on stream**. **Show the question above the answer** puts the question's words in a band across the top of each
-  clue's and Final's answer, the answer slide drawn a little smaller under it, so viewers who missed it know what was
+  clue's, Final's, tiebreaker's and question pop-up's answer, the answer slide drawn a little smaller under it, so viewers who missed it know what was
   asked. It's on in a new game; a game made before it has it off until you tick it.
   During the game they're at the foot of **⚖ Rules**, under **📺 On stream** (all but the "Starting soon" card, a
   pre-game screen): a change counts at once (the cover's words change on stream while it's up) and is kept with the game,
