@@ -16,7 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
-- A 🎲 Roll dice button keeps working when its saved dice are renamed, the checklist names one whose dice were deleted, and copying it to another game brings the dice.
+- A 🎲 Roll dice button keeps working when its saved dice are renamed, the checklist names one whose dice were deleted, and copying it to another game brings the dice (fb6021c5).
 
 ## 2026-12-05
 
