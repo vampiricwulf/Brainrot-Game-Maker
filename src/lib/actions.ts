@@ -3,6 +3,7 @@
 import {
   formatPoints,
   GAME_OWNER,
+  isBoardGame,
   newId,
   PLAYER_WHEEL,
   showScreen,
@@ -19,7 +20,7 @@ import {
   type World,
   type WorldState,
 } from './model';
-import { movePlayer, sendTo, skipTurns, spaceById, spaceSaid, turnKey } from './boardgame';
+import { clampSteps, movePlayer, sendTo, skipTurns, spaceById, spaceSaid, turnKey, walk } from './boardgame';
 import { blip, playSound, startTimer, type Live } from './live';
 import { BUILTIN, CUES, cueMedia, cueVolume, hasBuiltin, type CueKey } from './sounds';
 import { addWheel, openPlayerWheel, openWheel, playerWheelName, quickDice, rollDice } from './overlay';
@@ -63,6 +64,11 @@ export interface RunContext {
    */
   offerCard?: (offer: CardOffer) => void;
   /**
+   * Where a 💯 Change the score button's card waits for the host to confirm it (MERGES-3-SPEC §S): passed wherever
+   * `offerCard` is, with the same place. Without it, a card button refuses ("Open its card to confirm this one").
+   */
+  offerScore?: (offer: ScoreOffer) => void;
+  /**
    * Where the buttons' changes come from (rules.ts): spending (a token's "Spending one does…"), where a token that never
    * goes down from play still goes down and no hurt sound plays. Left out, a button is a rule, which doesn't lower one.
    */
@@ -85,6 +91,29 @@ export interface CardOffer {
   /** Who it starts with (the host can change it): players' ids. */
   to: string[];
   until: 'round' | 'host';
+}
+
+/**
+ * A 💯 Change the score button's card (MERGES-3-SPEC §S): a Score with "Host confirms as a card", or a kind (steal, swap,
+ * set, multiply), pressed in a list other than a wheel slice's or a die face's. It waits under what ran it until the host
+ * confirms or skips it (the host panel's score cards, offered.svelte.ts). Kept on the host's computer only.
+ */
+export interface ScoreOffer {
+  /** The button's id: pressing it again replaces its card where it waits (a ▶ Spend's never: each is its own step). */
+  button: Id;
+  /** What it does to the score. */
+  action: ScoreAction;
+  /** What the score log and the card's heading call it ("Thief: Steal $200"). */
+  reason: string;
+  /** `reason` in one window's words, where that differs (a secret space, a 🔒 token, a hidden object). */
+  quiet?: string;
+  /** Who it starts with (whoever set it off): the host changes it on the card. */
+  targets: string[];
+  /**
+   * The step the press was part of (a ▶ Spend, a landing's ▶ Run all): the card shows only while that step is in the
+   * log (holdScores). A landing's button pressed alone has none: its card is the move's that landed (offersIn).
+   */
+  step?: string;
 }
 
 /** RPG rounds: the party a button's "party" means: the one standing on its object's screen, else the followed one. */
@@ -111,7 +140,7 @@ export function targets(ctx: RunContext, who: Who | undefined): string[] {
       return ctx.selected;
     case 'picker': {
       // Whoever's up (stored as 'picker'): the board's picker, a board game's turn (read from the session, so a wheel
-      // slice's button, which runs without the board's state, aims at the turn too).
+      // slice's button, which runs without the board's state but for its board moves, aims at the turn too).
       const up = whosUp(ctx.game, ctx.session);
       return up ? [up] : [];
     }
@@ -141,12 +170,34 @@ export function cardTargets(ctx: RunContext, who: CardWho | undefined): string[]
 }
 
 /**
- * A wheel slice's or a die face's buttons: not the board-game moves (Send to a space, ±N spaces, Skip next turn, Roll
- * again), which only a space's own buttons can run. The editor never offers them there; a game file edited by hand may
- * have them, and their button would do nothing (and, in one window, name a secret space).
+ * A board-game move a wheel slice, a die face or a token's Spend can hold, as a space's list does: ↔ Move ±N spaces,
+ * ⏭ Skip next turn, 🔁 Roll again (MERGES-3-SPEC §B). Run from a slice or face, only these get the board.
+ */
+export const isBoardMove = (a: Action): a is Extract<Action, { do: 'steps' | 'skip' | 'again' }> => a.do === 'steps' || a.do === 'skip' || a.do === 'again';
+
+/**
+ * A wheel slice's or a die face's buttons: not 📍 Send to a space / zone, which only a space's own buttons can run (its
+ * picker of each board round's spaces is a build of its own; in one window it could name a secret space). The editor
+ * never offers it there; a game file edited by hand may have it. The board moves (isBoardMove) are kept: in a
+ * board-game round they move whoever the spin was for, else whose turn it is.
  */
 export function outcomeActions(list: readonly Action[] | undefined): Action[] {
-  return (list ?? []).filter((a) => a.do !== 'goto' && a.do !== 'steps' && a.do !== 'skip' && a.do !== 'again');
+  return (list ?? []).filter((a) => a.do !== 'goto');
+}
+
+/**
+ * Run `run` as a step that may put score cards up (a ▶ Spend, a landing's or an object's ▶ Run all), holding them until
+ * the step is taken: each then belongs to it (ScoreOffer.step), so an Undo of the step takes the card off with it. With
+ * no step taken (nothing else changed), they're put up as they are. `offer`: where they wait (RunContext.offerScore).
+ */
+export function holdScores<T>(session: Session, offer: RunContext['offerScore'], run: (offer: RunContext['offerScore']) => T): T {
+  if (!offer) return run(undefined);
+  const top = session.actionLog?.at(-1)?.id;
+  const held: ScoreOffer[] = [];
+  const out = run((o) => void held.push(o));
+  const now = session.actionLog?.at(-1)?.id;
+  for (const o of held) offer(now && now !== top ? { ...o, step: now } : o);
+  return out;
 }
 
 /** What a Score action does: its effect (steal, swap, set, multiply, dice total), else its plain points. */
@@ -155,8 +206,9 @@ export function scoreEffect(a: Extract<Action, { do: 'score' }>): ScoreAction {
 }
 
 /**
- * Whether an action is a score card on a wheel slice or die face (Host confirms as a card, or an effect, which is always
- * one): the host confirms it in the tool's box, it's never a button.
+ * Whether a Score action is a card (Host confirms as a card, or an effect, which is always one): on a wheel slice or die
+ * face the host confirms it in the tool's box, it's never a button; in any other list its button puts the card up to
+ * wait under what ran it (MERGES-3-SPEC §S).
  */
 export function onCard(a: Action): a is Extract<Action, { do: 'score' }> {
   return a.do === 'score' && (!!a.card || !!a.effect);
@@ -186,8 +238,11 @@ export function scoreWords(e: ScoreAction, sym: string): string {
   }
 }
 
-/** Where an action's button is: a board space's landing or passing list, or a token's Spend (the words for who it's for). */
-export type ActionOn = 'land' | 'pass' | 'use';
+/**
+ * Where an action's button is: a board space's landing or passing list, an off-board zone's list, or a token's Spend
+ * (the words for who it's for).
+ */
+export type ActionOn = 'land' | 'pass' | 'zone' | 'use';
 
 /**
  * What a card action's button says: who it's for, never what's on the card (the panel may be on stream). The same words
@@ -196,9 +251,17 @@ export type ActionOn = 'land' | 'pass' | 'use';
 function cardFor(who: CardWho, on?: ActionOn): string {
   switch (who) {
     case 'trigger':
-      return on === 'land' ? 'whoever landed there' : on === 'pass' ? 'whoever passes it' : on === 'use' ? 'whoever uses it' : 'whoever set it off';
+      return on === 'land'
+        ? 'whoever landed there'
+        : on === 'pass'
+          ? 'whoever passes it'
+          : on === 'zone'
+            ? 'whoever’s in it'
+            : on === 'use'
+              ? 'whoever uses it'
+              : 'whoever set it off';
     case 'party':
-      return on === 'land' || on === 'pass' ? 'whoever’s turn it is' : 'the party';
+      return on === 'land' || on === 'pass' || on === 'zone' ? 'whoever’s turn it is' : 'the party';
     case 'ask':
       return 'a player you pick';
     case 'others':
@@ -217,15 +280,29 @@ function screenOf(game: Game, ref: { map: string; screen: string }, first?: Worl
 }
 
 /**
- * A 👁 Show / 🙈 Hide aimed at a map screen, in one window's words with the show at hand: its name once the party has
- * stood on it, else "? (not visited)" (describeAction can't tell, so it says "a screen"). Undefined for any other button.
+ * A 🚪 Go to a screen, or a 👁 Show / 🙈 Hide aimed at a map screen, in one window's words with the show at hand: the
+ * screen's name once the party has stood on it (by the show's record of its world, whatever round is on: a world the
+ * show hasn't entered has none), else "? (not visited)" (describeAction can't tell, so it says "a screen"): "Go to
+ * ? (not visited)". Undefined for any other button.
  */
 export function screenTargetWords(game: Game, session: Pick<Session, 'worlds'>, a: Action): string | undefined {
+  if (a.do === 'move') {
+    const found = screenOf(game, a.to);
+    return `Go to ${found ? screenSaid(session.worlds?.[found.world.id], found.map, found.screen, true) : 'a screen'}`;
+  }
   const sc = showScreen(a);
   if (!sc || (a.do !== 'reveal' && a.do !== 'hide')) return undefined;
   const found = screenOf(game, sc);
   return mapWords(a.do, found ? screenSaid(session.worlds?.[found.world.id], found.map, found.screen, true) : 'a screen');
 }
+
+/**
+ * A button's words where the host panel shows them with the show at hand (the tool's box, its kept row, a slice's step):
+ * describeAction's, but in one window (`hush`) a 🚪 Go to a screen or a Show / Hide of a map screen names the screen once
+ * the party has stood on it, else "? (not visited)" (screenTargetWords).
+ */
+export const panelWords = (game: Game, session: Pick<Session, 'worlds'>, a: Action, hush: boolean, teams = false): string =>
+  (hush && screenTargetWords(game, session, a)) || describeAction(game, a, undefined, teams, undefined, hush);
 
 const names = (ctx: RunContext, ids: string[]) => nameList(ids.map((id) => ctx.session.players.find((p) => p.id === id)?.name ?? '?'));
 
@@ -251,6 +328,8 @@ export function typedSteps(steps: number, typed: number): number {
 export function needsPlayers(a: Action, game?: Game): boolean {
   // (A game's or an opponent's token has one value: nobody to pick.)
   if (a.do === 'stat' && game?.statFields?.find((f) => f.id === a.field)?.owner) return false;
+  // (A score card starts with whoever set it off, maybe nobody: the host picks on the card.)
+  if (a.do === 'score' && (a.card || a.effect)) return false;
   if (a.do === 'steps' || a.do === 'skip' || a.do === 'again') return !!a.who && a.who !== 'party';
   return a.do === 'stat' || a.do === 'item' || a.do === 'score' || ((a.do === 'move' || a.do === 'goto') && a.who !== 'party');
 }
@@ -281,7 +360,8 @@ export function describeAction(game: Game, a: Action, on?: ActionOn, teams = fal
       return `Spin ${[a.wheel, ...(a.also ?? [])].map(name).join(' + ')}`;
     }
     case 'dice':
-      return `Roll ${a.dice}`;
+      // (Saved dice by their name now: renaming them renames the button.)
+      return `Roll ${(a.diceId && game.dice.find((d) => d.id === a.diceId)?.name) || a.dice}`;
     case 'popup':
       return a.talk ? '💬 Talk' : 'Show slide';
     case 'question':
@@ -292,6 +372,8 @@ export function describeAction(game: Game, a: Action, on?: ActionOn, teams = fal
       return hush ? 'Play a sound' : `Play ${game.media.find((m) => m.id === a.media)?.name ?? 'sound'}`;
     // Where it goes, and what it shows or hides and where (it may be on another screen than the stage shows).
     case 'move': {
+      // (One window: never named here, which can't tell a screen the party has stood on: screenTargetWords can.)
+      if (hush) return 'Go to a screen';
       const s = game.worlds
         ?.flatMap((w) => w.maps)
         .find((m) => m.id === a.to.map)
@@ -302,6 +384,8 @@ export function describeAction(game: Game, a: Action, on?: ActionOn, teams = fal
     case 'hide': {
       const verb = a.do === 'reveal' ? 'Show' : 'Hide';
       if (a.next) return `${verb} the next hidden thing`;
+      // (The board game's How to win: never its words, which may be a secret.)
+      if (a.win) return `${verb} How to win`;
       // (A map screen: never named in one window's words, which can't tell a visited one from one nobody has found:
       // callers with the show at hand name a visited one, screenTargetWords.)
       const sc = showScreen(a);
@@ -362,10 +446,13 @@ export function itemCard(game: Game, id: string): string | undefined {
 /**
  * A button's words for one window's step (its quiet text): describeAction's with `seen`, but a 🙈 Hide of a space is
  * “Hide ? (secret)”, as setSpaceShown says it: the space is hidden after the step. (Its button's label, before it, may
- * name a space viewers see.)
+ * name a space viewers see.) With the show at hand (`session`), a 🚪 Go to a screen or a Show / Hide of a map screen
+ * names the screen once the party has stood on it (screenTargetWords).
  */
-export function stepWords(game: Game, a: Action, on: ActionOn | undefined, teams: boolean, seen: SpaceSeen): string {
-  return a.do === 'hide' && a.space && spaceRound(game, a.space) ? 'Hide ? (secret)' : describeAction(game, a, on, teams, seen);
+export function stepWords(game: Game, a: Action, on: ActionOn | undefined, teams: boolean, seen: SpaceSeen, session?: Pick<Session, 'worlds'>): string {
+  if (a.do === 'hide' && a.space && spaceRound(game, a.space)) return 'Hide ? (secret)';
+  // (A screen: named once the party has stood on it, with the show at hand.)
+  return (session && screenTargetWords(game, session, a)) || describeAction(game, a, on, teams, seen);
 }
 
 /** The board-game round a space is on. */
@@ -467,6 +554,20 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
       return one ? `${shown}${skipped}` : `${shown}: ${names(ctx, who)}${skipped}`;
     }
     case 'score': {
+      if (a.card || a.effect) {
+        // A card (MERGES-3-SPEC §S): it waits under what ran it for the host to pick who (whoever set it off to start
+        // with) and confirm. Nothing changes until then.
+        if (!ctx.offerScore) return 'Open its card to confirm this one';
+        ctx.offerScore({
+          button: a.id,
+          // (A copy: the button edited in play, ⚙ Buttons…, never changes a card already up.)
+          action: { ...scoreEffect(a) },
+          reason: text,
+          ...(quiet && quiet !== text ? { quiet } : {}),
+          targets: cardTargets(ctx, 'trigger'),
+        });
+        return `${said}: confirm it on its card`;
+      }
       const who = targets(ctx, a.who);
       if (!who.length) return 'Pick who it’s for first';
       // (Its quiet reason too: the 📜 Log and Undo say it in one window.)
@@ -484,7 +585,10 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
       return said;
     }
     case 'dice': {
-      const preset = game.dice.find((d) => d.id === a.dice || d.name === a.dice);
+      // Linked saved dice by their id (renamed, they still roll); else as typed: saved dice of that name, or standard
+      // dice ("2d6").
+      const preset = a.diceId ? game.dice.find((d) => d.id === a.diceId) : game.dice.find((d) => d.id === a.dice || d.name === a.dice);
+      if (a.diceId && !preset) return 'Those dice no longer exist';
       if (preset) rollDice(live, session, preset);
       else {
         const d = parseDice(a.dice);
@@ -579,9 +683,18 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
       const who = a.who === 'party' || !a.who ? other : targets(ctx, a.who);
       const st = ctx.st;
       const world = ctx.world;
-      const [t, q] = step(` (${who ? names(ctx, who) : 'party'})`);
-      logged(session, t, () => moveTo(game, st, world, a.to, { players: who, session }), undefined, q || undefined);
-      return said;
+      // (One window: with no words of the caller's, a screen the party hasn't stood on isn't named: screenTargetWords.)
+      const masked = quiet ?? (label === undefined ? screenTargetWords(game, session, a) : undefined);
+      const whom = ` (${who ? names(ctx, who) : 'party'})`;
+      const q = masked && `${masked}${whom}`;
+      logged(
+        session,
+        `${text}${whom}`,
+        () => moveTo(game, st, world, a.to, { players: who, arriveAt: a.arrive, session }),
+        undefined,
+        q === `${text}${whom}` ? undefined : q || undefined,
+      );
+      return ctx.hide && masked ? masked : text;
     }
     case 'reveal':
     case 'hide': {
@@ -591,6 +704,15 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
         if (!shown) return 'Only 👁 Show can aim at the next hidden thing';
         const left = stageHooks.showNext?.() ?? -1;
         return left < 0 ? 'Nothing hidden on stage' : said;
+      }
+      if (a.win) {
+        // The board-game round being played's How to win (MERGES-3-SPEC §W): tonight only, as the panel's 🏆 line does.
+        const r = game.rounds[session.currentRound];
+        const board = ctx.board ?? (session.phase === 'boardgame' && isBoardGame(r) ? r : undefined);
+        if (!board) return 'How to win shows only in board-game rounds';
+        if (!board.winNotes?.trim()) return 'This round has no How to win';
+        logged(session, text, () => putShown(session, { kind: 'win', round: board }, shown), undefined, quiet);
+        return said;
       }
       if (a.item) {
         const found = coveredItems(game).find((x) => x.el.id === a.item);
@@ -717,10 +839,25 @@ function moveEach(board: BoardGameRound, bs: BoardGameState, who: string[], step
   // The mover's buttons from this turn (the spaces passed, and the one landed on: landing counts as passing) stay offered
   // after a "Back 3" from there, so a Start bonus passed on the way isn't lost by pressing that first.
   const kept = before && (before.turn ?? 0) === (bs.turns ?? 0) ? [...before.passed, ...(before.landed ? [before.landed] : [])] : [];
-  // (One player too: someone else's fork waiting for a way stays; a mover's own is replaced by where they get to now.)
-  let fork = bs.fork && !who.includes(bs.fork.playerId) ? bs.fork : undefined;
+  // (One player too: someone else's fork waiting for a way stays; a mover's own is replaced by where they get to now, or
+  // kept at a dead end.)
+  const waiting = bs.fork;
+  let fork = waiting && !who.includes(waiting.playerId) ? waiting : undefined;
   const lastOf: Record<string, BoardGameState['last']> = {};
   const said = who.map((id) => {
+    // A dead end (no way on, or nothing behind Start): asked before moving, so the board is left exactly as it was (the
+    // mover's own fork waiting for a way, the last move, Next turn's memory) and a token spent on it did nothing (it's
+    // kept), whoever moved last. (A stop at a fork is a move: it asks which way.)
+    const from = bs.positions[id]?.space;
+    const n = clampSteps(steps);
+    if (from && n) {
+      const way = walk(board, from, n, undefined, bs.prev?.[id]);
+      if (!way.path.length && !way.fork) {
+        // (Not moved, so a fork of theirs still waits for a way.)
+        if (waiting?.playerId === id) fork ??= waiting;
+        return 'Nowhere to go from here';
+      }
+    }
     const line = movePlayer(board, bs, id, steps, undefined, hide, seen);
     if (bs.last && id === before?.playerId && kept.length) bs.last = { ...bs.last, passed: [...new Set([...kept, ...bs.last.passed])] };
     lastOf[id] = bs.last;

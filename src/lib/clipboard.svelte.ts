@@ -118,11 +118,42 @@ export function mediaShownBy(x: unknown, refs: readonly MediaRef[]): MediaRef[] 
   return refs.filter((m, i) => shown(m) && refs.findIndex((r) => r.id === m.id) === i);
 }
 
+/**
+ * The 🗜 copies for phones in `pool` of the files `ids` (one a file at most: the first). A copy is a file of its own,
+ * found only by the file it is a copy of (MediaRef.phoneCopy), so it is held beside its file, never by being shown.
+ */
+function phoneCopiesOf(pool: readonly MediaRef[], ids: ReadonlySet<string>): MediaRef[] {
+  const seen = new Set<string>();
+  return pool.filter((m) => {
+    const of = m.phoneCopy?.of;
+    if (!of || !ids.has(of) || seen.has(of)) return false;
+    seen.add(of);
+    return true;
+  });
+}
+
+/** `files` with the 🗜 copies for phones of those of them that have one (from `pool`: the game copied from, the clipboard). */
+function withPhoneCopies(files: MediaRef[], pool: readonly MediaRef[]): MediaRef[] {
+  const ids = new Set(files.filter((m) => !m.phoneCopy).map((m) => m.id));
+  const has = new Set(files.flatMap((m) => (m.phoneCopy ? [m.phoneCopy.of] : [])));
+  return once([...files, ...phoneCopiesOf(pool, ids).filter((m) => !has.has(m.phoneCopy!.of))]);
+}
+
 /** The media files items show (and a slide's background picture). */
 export function elementMediaIds(els: SlideElement[], background?: Slide['background']): string[] {
   const ids = els.flatMap((x) => (x.kind === 'image' ? [x.media, x.editedMedia] : x.kind === 'video' || x.kind === 'audio' ? [x.media] : []));
   return [...ids, background?.image].filter((id): id is string => !!id);
 }
+
+/**
+ * Where a copy's 🗜 copies for phones come from: for the files `taken` from `game` by what is copied now, the game's own
+ * (or none, once removed or made again there); for the rest, the one the clipboard holds (an earlier copy's: the
+ * clipboard's other things may be from another game, which a file of the same id here says nothing about).
+ */
+const poolFor = (game: Game, taken: ReadonlySet<string>): MediaRef[] => [
+  ...game.media.filter((m) => m.phoneCopy && taken.has(m.phoneCopy.of)),
+  ...clipboard.media.filter((m) => !(m.phoneCopy && taken.has(m.phoneCopy.of))),
+];
 
 /** Keep the files of what's copied with it (from this game, or an earlier copy's), so it pastes into another game. */
 export function holdMedia(game: Game): void {
@@ -131,16 +162,20 @@ export function holdMedia(game: Game): void {
   const refs = [...game.media, ...clipboard.media].filter((m) => ids.has(m.id));
   // (And the uploaded fonts their text uses.)
   const fonts = mediaShownBy([clipboard.elements, s], [...game.media, ...clipboard.media]).filter((m) => m.kind === 'font');
-  // (A screen copied on the map, a clue on the board, or a set of buttons, keeps its files too.)
+  // (A screen copied on the map, a clue or a category on the board, or a set of buttons, keeps its files too.)
   const all = [
     ...refs,
     ...fonts,
     ...mediaShownBy(
-      [clipboard.screen, clipboard.clue, clipboard.spaces, clipboard.actions, ...USED.map((k) => clipboard[k]), clipboard.round],
+      [clipboard.screen, clipboard.clue, clipboard.category, clipboard.spaces, clipboard.actions, ...USED.map((k) => clipboard[k]), clipboard.round],
       clipboard.media,
     ),
   ];
-  clipboard.media = clone(once(all));
+  // (With their 🗜 copies for phones, which no copied thing names: kept while their file is. The items or slide copied
+  // now take this game's own; the slot copied earlier keeps the copy it was held with.)
+  const now = clipboard.slideNewest && s ? elementMediaIds(s.elements, s.background) : elementMediaIds(clipboard.elements);
+  const taken = new Set(now.filter((id) => game.media.some((m) => m.id === id)));
+  clipboard.media = clone(withPhoneCopies(once(all), poolFor(game, taken)));
 }
 
 /**
@@ -157,36 +192,12 @@ export function holdUsedBy(game: Game, x: unknown): void {
     found = pick(JSON.stringify([x, found]));
   }
   USED.forEach((k, i) => ((clipboard as Record<Used, { id: string }[]>)[k] = clone(once([...found[i], ...listOf(clipboard, k)]))));
-  clipboard.media = clone(once([...clipboard.media, ...mediaShownBy([x, ...USED.map((k) => clipboard[k])], game.media)]));
-}
-
-/** A wheel or dice id the pasted thing can use here: this game's, or one that comes along with it (adoptUsedBy). */
-export const toolHere = (game: Game, id: string | undefined): boolean =>
-  !!id && [...game.wheels, ...game.dice, ...clipboard.wheels, ...clipboard.dice].some((t) => t.id === id);
-
-/**
- * Pasting `x` (held with holdUsedBy) in another game: add the wheels, dice, tokens, stats, shops, 🤫 Cards and files it
- * uses (and those use) that this game doesn't have.
- */
-export function adoptUsedBy(game: Game, x: unknown): void {
-  const missing = (json: string) => USED.map((k) => listOf(clipboard, k).filter((t) => json.includes(t.id) && !listOf(game, k).some((y) => y.id === t.id)));
-  let add = missing(JSON.stringify(x ?? null));
-  for (let n = -1; n !== add.flat().length;) {
-    n = add.flat().length;
-    add = missing(JSON.stringify([x, add]));
-  }
-  USED.forEach((k, i) => {
-    if (add[i].length) (game as Record<Used, { id: string }[]>)[k] = [...listOf(game, k), ...clone(add[i])];
-  });
-  for (const m of mediaShownBy([x, add], clipboard.media))
-    if (!game.media.some((y) => y.id === m.id))
-      game.media.push({
-        ...clone(m),
-        name: uniqueMediaName(
-          game.media.map((y) => y.name),
-          m.name,
-        ),
-      });
+  // (And their 🗜 copies for phones: this game's own for the files `x` and what it uses here show, an earlier copy's for
+  // the rest.)
+  const taken = new Set(mediaShownBy([x, found], game.media).map((m) => m.id));
+  const held = clipboard.media.filter((m) => !(m.phoneCopy && taken.has(m.phoneCopy.of)));
+  const media = once([...held, ...mediaShownBy([x, ...USED.map((k) => clipboard[k])], game.media)]);
+  clipboard.media = clone(withPhoneCopies(media, poolFor(game, taken)));
 }
 
 /** Pasting what was copied in another game: add the files it shows that this game doesn't have. */
@@ -227,19 +238,6 @@ export function copySlide(game: Game, slide: Slide): void {
   clipboard.slideNewest = true;
   holdMedia(game);
   holdUsedBy(game, clipboard.slide);
-}
-
-/**
- * The copied slide to paste, made afresh (new ids), with its files and what it uses brought into `game` that it
- * hasn't: inside the paste's step, so one Ctrl+Z takes them out too. Null with none copied.
- */
-export function takeCopiedSlide(game: Game): Slide | null {
-  if (!clipboard.slide) return null;
-  const s = clone(clipboard.slide);
-  for (const e of s.elements) e.id = newId();
-  adoptMedia(game, elementMediaIds(s.elements, s.background));
-  adoptUsedBy(game, s);
-  return { background: s.background, elements: s.elements };
 }
 
 /** A paste is of our own copied items, unless something newer (a link, some text) was copied since. */

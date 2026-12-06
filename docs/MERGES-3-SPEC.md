@@ -167,7 +167,8 @@ accepted.
 - **G: joining the partner's typed-guess flag with the Question's ✍ flag**, multiple choice for a guess, 📺 Show their
   answers for sides, an "answers still coming" check for a guess.
 - **X: a theme row in Import rounds…**; any change to Import rounds…, 🎭 deals, 💾 Keep from the show, the tokens CSV,
-  the clue text import, 📂 Open and Save a copy.
+  the clue text import, 📂 Open and Save a copy, other than the one name rule that Import rounds… and 🎭 deals share
+  with a paste (§X.5, by the Owner's answer X(b); awaiting the owner's confirmation).
 - **T: a second, answer look in the theme, and full text controls on the Theme page.**
 - **Z: hiding a zone, a Show / Hide button aimed at a zone, "Make it a…" presets for zones, buttons offered on
   arrival, ▶ Run all on a zone's card.** A zone is never stored as a space.
@@ -269,9 +270,9 @@ a plain button, as today, and gains only Arrive at.
 | Where | Today | After |
 |---|---|---|
 | A Doorway's card, one way through | 🚪 Go through (party) · 🚪 Only <names> · 🔒 Lock | The same three, first on the card, from the entry |
-| A Doorway's card, two or more | (not possible without mixing routes) | 🚪 Go through to <screen> (party), one per entry, each with its "Only" twin. In one window a screen the party hasn't stood on is not named: that button reads "🚪 Go through, way 2 (party)" (its twin "🚪 Only <names>, way 2"), the number being its place among the door's ways through, so two of them can be told apart and nothing is named **(spec's choice: with two or more, every one says where; and the "way N" words)** |
+| A Doorway's card, two or more | (not possible without mixing routes) | 🚪 Go through to <screen> (party), one per entry, each with its "Only" twin. In one window a screen the party hasn't stood on is not named: that button reads "🚪 Go through, way 2 (party)" (its twin "🚪 Only <names>, way 2"), the number being its place among the door's ways through, so two of them can be told apart and nothing is named. Two that go to the same screen (with other Arrive at objects) add their place to its name too: "🚪 Go through to Cave, way 2 (party)" (never the Arrive at object, which can be hidden) **(spec's choice: with two or more, every one says where; and the "way N" words)** |
 | A way through with a Who other than the party | (not possible) | One button, "🚪 Go through (<who>)", no "Only" twin; it asks "Pick who it’s for first" as any button does **(spec's choice)** |
-| The Log step | "Party through Cave door" | The same; a door with two or more adds "to <screen>", or in one window ", way 2" for a screen not stood on |
+| The Log step | "Party through Cave door" | The same; a door with two or more adds "to <screen>" ("to <screen>, way 2" when two go there), or in one window ", way 2" for a screen not stood on |
 | A plain button anywhere else | "Go to Cave", silent | The same, and it lands on its Arrive at when one is set. In one window it reads "Go to ? (not visited)" until the party has stood on that screen (D.4: a fix, it names the screen today) |
 | The Doorway's panel | Leads to, Arrive at, Locked | Locked, and "＋ Add where it leads" while it has no way through |
 | The entry's row, in every list | Screen picker, Who | Screen picker, Arrive at, Who |
@@ -772,7 +773,9 @@ everywhere. The card has two lives, and the row says which:
   offers, as `{ key, round, at?, button, action, reason, quiet?, targets, source?, step? }` (`step`: the Log step
   that put it up, when there was one, §S.5 "Undo"). It is gone on a reload or a round
   change, and pressing the button again brings it back. Pressing a button whose card already waits replaces that card
-  (same button, same place), never stacks a second. **(spec's choice.)** The limit of four is each kind's own.
+  (same button, same place), never stacks a second. **(spec's choice.)** A ▶ Spend's card is its step's (build
+  review): each Spend cost a token, so a second Spend of the same token, by anyone, adds a card. The limit of four is
+  each kind's own, and counts the cards up: one confirmed, or taken off by an Undo, goes first.
 - **`RunContext` gains `offerScore`**, the twin of `offerCard` (`actions.ts:64`). Every place that passes `offerCard`
   passes it, with the same `at`. A context with neither (none is left after this area) refuses with "Open its card to
   confirm this one".
@@ -842,7 +845,10 @@ in one window as it does for a 🤫 offer (`:46`), and Confirm's score events an
   press was part of a step (a ▶ Spend that spent the token, a landing run by ▶ Run all), **the waiting card belongs
   to that step**: it keeps the step's id and shows only while the step is in the log, so Undo of the Spend or the
   landing takes the card off with it (it can't be confirmed for a token that was given back) and Redo brings it
-  back. Offers are outside the log, so the store checks this itself.
+  back. Offers are outside the log, so the store checks this itself. A landing's card with no step of its own (its
+  button pressed alone, a ▶ Run all that did nothing else) belongs to the move that landed, not to whatever step is
+  newest when it's pressed (build review: the board's last move has an id of its own, and the card keeps it), and the
+  button pressed on the landed space's own card puts it under the landing box, as ▶ Run all there does.
 - **Not included**: a card for "Everyone"; 🎁 reward lists (tokens only); a slice's Score and a question's Worth stay
   two things.
 
@@ -1072,12 +1078,15 @@ Nothing saved changes. In memory:
   (`settleNames`, never `settleIds`), adds what is new with its files and their 🗜 phone copies, and **returns the
   pasted thing with its ids settled**, plus the words to say. Every caller uses what comes back.
 - **A memory of copies made** on the clipboard (the round path's `CopyIds`), keyed by the copied thing's own id, so a
-  second paste of the same copied thing reuses "Gold (copy)". It is cleared with the clipboard.
+  second paste of the same copied thing reuses "Gold (copy)". It is cleared with the clipboard. (As built: kept per game id, every copy made of a copied thing, since the game being played has the editor's
+  game's id; and a paste doesn't walk through an earlier copy, which is this game's own, whatever it uses now.)
 - **`adoptUsedBy` goes; `takeCopiedSlide` moves to `roundcopy.ts`.** `holdUsedBy` and `adoptMedia` stay in
   `clipboard.svelte.ts`.
 - **The copy side holds phone copies** (X1): `holdUsedBy` and `holdMedia` also keep the 🗜 phone copies of the files
   they keep (from the game being copied from, through `withCopies`; from the clipboard's own list for an earlier
-  copy's), and `holdMedia`'s rebuild doesn't prune a phone copy whose file it keeps. `addCopied` then brings a file's
+  copy's), and `holdMedia`'s rebuild doesn't prune a phone copy whose file it keeps. (Review fix, 2026-12-06: the
+  game's own copy is taken only for the files the thing copied now takes from it; a file the clipboard's other things
+  show keeps the copy it was held with, or none, though the game has a file of that id.) `addCopied` then brings a file's
   phone copy with it, and nothing else changes on the copy side.
 
 ### X.4 Who sees what
@@ -1089,8 +1098,16 @@ token the panel masks.
 ### X.5 Every feature of every part, and how it's kept
 
 - **The round rule's limits become the one rule's**: a token matches only when it is the same thing to hold (price,
-  slot, Spend buttons, one of a kind); a stat by name and type; a shop or card when the same apart from ids; an
-  untitled 🤫 Card by id only; tokens settle before shops.
+  slot, Spend buttons, one of a kind, whose it is: a players' Gold is not the game's pot); a stat by name and type; a
+  shop or card when the same apart from ids; an untitled 🤫 Card by id only; tokens settle before shops. What a thing
+  points at is compared once that is settled, so matching goes round until nothing more matches (a Potion whose Spend
+  heals HP is this game's once HP is), and only then is a copy made; two things that point at each other still don't
+  match. (Review fix, 2026-12-06: this reaches Import rounds… and 🎭 deals brought in through it too, as they share the
+  rule, by the Owner's answer X(b), "one engine and one name rule"; awaiting the owner's confirmation. Two games made
+  from the Mini quest then share one Potion, Sword and Village shop there too, and a players' Gold or a deal's wheel
+  slice giving it comes in as "Gold (copy)" where this game's only Gold is the game's.)
+- **A button pasted into a 🎁 reward list** whose token is the game's or an opponent's is left out (counted in the
+  "can't work here" toast) before anything comes along with it. (Review fix, 2026-12-06.)
 - **Wheels and dice are not matched by name**, as in a round copy (`settleNames` settles tokens, stats, shops and
   🤫 Cards): one this game doesn't have by id comes in, and one it has by id is this game's own.
 - **Each paste stays one undo step** with its files and what it brought. Ctrl+V and the paste menus stay where they
@@ -1100,9 +1117,9 @@ token the panel masks.
   above, as its own toast). A pasted partner clue's card copy stays.
 - **Pastes that only bring files** (board images, stage items during a show) are unchanged.
 - **Phone copies come along** (the 🗜 copy of a pasted card button's picture), which fixes the report's side note.
-- **Left as they are**: Import rounds… and its own toasts, the deal's "already in this game" check, 💾 Keep from the
-  show (the live game is a copy of the same game, so ids are the truth there), the tokens CSV, the clue text import,
-  📂 Open and Save a copy.
+- **Left as they are**, but for the one name rule above: Import rounds… and its own toasts, 🎭 deals and the deal's
+  "already in this game" check, 💾 Keep from the show (the live game is a copy of the same game, so ids are the truth
+  there), the tokens CSV, the clue text import, 📂 Open and Save a copy.
 
 ### X.6 Keys
 
@@ -2159,7 +2176,8 @@ against lane 1.
 8. **Q: a pop-up's covered pictures start covered at every firing**: the asking step forgets their record entries
    (§Q.3).
 9. **S: the row's hint words**, and the checklist's new words "Only a die face can do that" (§S.2).
-10. **S: pressing a button whose card already waits replaces that card** (§S.3).
+10. **S: pressing a button whose card already waits replaces that card** (§S.3); not a ▶ Spend's, which is its step's:
+    a second Spend adds a card.
 11. **S: one place component draws 🤫 offers and score cards** (§S.5).
 12. **S: a card is not a deciding action.** ▶ Run all, on a space's card, the landing box, Next turn's check and an
     RPG object's card, runs every button and puts a card up to wait, never confirming it; ▶ Start still runs a roll,

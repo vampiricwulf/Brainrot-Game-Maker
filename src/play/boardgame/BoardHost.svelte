@@ -12,13 +12,13 @@
   import { app, hint, toast } from '../../lib/app.svelte';
   import { textOn } from '../../lib/colors';
   import { clickWord, keyNote, touchScreen } from '../../lib/touch.svelte';
-  import { describeAction, needsPlayers, runAction, screenTargetWords, type RunContext } from '../../lib/actions';
+  import { describeAction, needsPlayers, runAction, screenTargetWords, type ActionOn, type RunContext } from '../../lib/actions';
   import { teamsOn } from '../../lib/buzz';
   import { buzzerOn } from '../../lib/remote.svelte';
   import { clampSteps, currentPlayer, MAX_STEPS, spaceById, spaceListShown, spaceShown, unrevealed, waysOn } from '../../lib/boardgame';
   import { spaceSeen } from '../../lib/hidden';
   import { DragOrder } from '../../lib/dragorder.svelte';
-  import { type Action, type BoardSpace, type Game, type Session } from '../../lib/model';
+  import { type Action, type BoardSpace, type BoardZone, type Game, type Session } from '../../lib/model';
   import { liveGame } from '../../lib/tokens';
   import { lastAction, logged, stepText } from '../../lib/toolset';
   import { overlayDoneAt, toolOverlay } from '../../lib/live';
@@ -37,11 +37,14 @@
     revealSpace,
     rollMover,
     runLanding,
+    runZoneAction,
     sideWaits,
     sendNow,
     setTurn,
+    setWinShown,
     spaceActText,
     turnOrder,
+    winLine,
   } from './bgops';
   import SpaceCard from './SpaceCard.svelte';
   import { START_FIRST } from '../rpg/hostops';
@@ -49,12 +52,13 @@
   import { stepItem, type StageItem } from '../host/stagemenu';
   import StepButton from '../host/StepButton.svelte';
   import { VERBS } from '../host/verbs';
-  import { offerIn } from '../host/offered.svelte';
+  import { offersIn } from '../host/offered.svelte';
   import { boardEdit, setEditing } from './boardedit.svelte';
   import BoardEditPanel from './BoardEditPanel.svelte';
   import CardOffers from '../host/CardOffers.svelte';
   import { RememberedFold } from '../../lib/fold.svelte';
   import { oneShot } from '../../lib/oneshot';
+  import Peek from '../host/Peek.svelte';
 
   let {
     game,
@@ -74,7 +78,10 @@
     selected: string[];
     /** The steps to move, typed or rolled (Enter moves them too). The play screen fills and empties it (H hides this panel). */
     steps?: number | null;
-    /** The space whose card is open (clicked on the stage). */
+    /**
+     * The space whose card is open (clicked on the stage), or `zone:<id>` for an off-board zone's (its label on the stage,
+     * its line in 📍 Spaces…, its entry on the notes row): one card at a time, Esc closing either.
+     */
     space?: string | null;
     dual: boolean;
     /** The box button that wears the ring (the check's first thing left): 'turnslot', the slot or the only way on. */
@@ -122,13 +129,26 @@
     hide: !dual,
     selected,
     teams: buzzerOn(game.settings) && teamsOn(game.settings),
-    offerCard: offerIn(session, 'land'),
+    ...offersIn(session, 'land', bs),
   });
   const recent = $derived(lastAction(session, session.currentRound));
   /** How its spaces are seen now (what the host showed: Session.reveals, hidden.ts). */
   const seen = $derived(spaceSeen(session, round?.id ?? ''));
+  /** The 🏆 How to win line: its words (one window, hidden: behind 🫣 Peek) and its 👁 Show / 🙈 Hide (bgops winLine). */
+  const win = $derived(round ? winLine(round, session, dual) : null);
+  /** Its 🫣 Peek is held (one window, a rule viewers don't see yet). */
+  let winHeld = $state(false);
   /** Zones with players in them, or on screen: their notes (how to escape…) are worth having at hand. */
   const zones = $derived(round && bs ? busyZones(round, bs) : []);
+  /**
+   * The off-board zone the player whose turn it is stands in, when it has buttons (MERGES-3-SPEC §Z.5): they show in the
+   * turn box, under its first line, for that player.
+   */
+  const turnZone = $derived.by(() => {
+    const at = turnId ? bs?.positions[turnId]?.zone : undefined;
+    const z = at ? round?.zones.find((x) => x.id === at) : undefined;
+    return z?.actions?.length ? z : undefined;
+  });
   /** This turn's move is made (or there's nothing to roll: a fork to pick). */
   const moved = $derived(!!bs && (!!bs.fork || (!!last && last.playerId === turnId && (last.turn ?? 0) === (bs.turns ?? 0))));
   /** A space's name here: in one window (on stream), a secret one not revealed yet is “?”, as on the board. */
@@ -137,7 +157,7 @@
   /** (A button's words, as the show has its tokens: one shown on the plates mid-show by name. A step's words, kept, go by the game's: `g`.) */
   const liveNow = $derived(liveGame(game, session));
   // (One window: a Show / Hide of a map screen names it only once the party has stood on it.)
-  const actText = (a: Action, on: 'land' | 'pass', g: Game = liveNow) =>
+  const actText = (a: Action, on: ActionOn, g: Game = liveNow) =>
     (!dual && screenTargetWords(g, session, a)) || describeAction(g, a, on, ctx.teams, dual ? undefined : seen);
   /** Goes up once the round's own dice (or movement wheel) land: the slot wakes. */
   let landedTick = $state(0);
@@ -232,7 +252,9 @@
     return out;
   });
 
-  const card = $derived(round && space ? spaceById(round, space) : undefined);
+  const card = $derived(round && space && !space.startsWith('zone:') ? spaceById(round, space) : undefined);
+  /** The off-board zone whose card is open (MERGES-3-SPEC §Z.2). */
+  const zoneCard = $derived(round && space?.startsWith('zone:') ? round.zones.find((z) => `zone:${z.id}` === space) : undefined);
   /**
    * The spaces' names in the lists below (a name that repeats says where it is: “Bonus (after Space 6)”). In one window
    * (on stream) a secret one not revealed yet is “? (secret)”, as on the board.
@@ -266,13 +288,19 @@
     steps = null;
   }
 
+  /** A button of the zone the turn's player is in, for them: its 🤫 offer waits under the row ('zone-turn'). */
+  function runTurnZone(z: BoardZone, a: Action): void {
+    if (!turnId) return;
+    toast(runZoneAction(game, session, app.live, z, a, [turnId], selected, !dual, 'zone-turn'), 3000);
+  }
+
   /** A passed or landed space's button: logged with the space's name, as from its card. */
   function run(s: BoardSpace, a: Action, who: string, on: 'land' | 'pass'): void {
     if (needsPlayers(a, game) && !who) return void hint('Pick who it’s for first');
     // (For the players picked: nobody picked, it does nothing, and the landing isn't run.)
     if ('who' in a && a.who === 'selected' && !selected.length) return void hint('Pick who it’s for first (1–9)');
     const go = () =>
-      runAction({ ...ctx, chosen: [who] }, a, ...(bs ? spaceActText(game, seen, s, a, on, !!ctx.teams) : [`${s.name}: ${actText(a, on, game)}`]));
+      runAction({ ...ctx, chosen: [who] }, a, ...(bs ? spaceActText(game, seen, s, a, on, !!ctx.teams, session) : [`${s.name}: ${actText(a, on, game)}`]));
     // (The landing's own: it counts as run, for the check before Next turn ▶.)
     toast(on === 'land' ? runLanding(game, session, s, go) : go(), 3000);
   }
@@ -337,8 +365,12 @@
     if (forkEl) forkEl.scrollIntoView({ block: 'nearest' });
   });
 
-  /** Open a space's card from the Spaces… list, and go into it (its first button), so the keyboard carries on there. */
+  /**
+   * Open a space's card from the Spaces… list (or a zone's, `zone:<id>`), and go into it (its first button), so the
+   * keyboard carries on there. Not while ✎ Edit board is on: the card would wait unseen and pop up when editing ends.
+   */
   function openCard(id: string): void {
+    if (boardEdit.on) return;
     space = id;
     tick().then(() => cardEl?.querySelector<HTMLElement>('button')?.focus());
   }
@@ -365,6 +397,14 @@
         {/key}
         <!-- (A 🤫 card its buttons offer shows here, under it.) -->
         <CardOffers {game} {session} {dual} at="space:{card.id}" />
+      </div>
+    {:else if zoneCard && !boardEdit.on}
+      <div bind:this={cardEl} {@attach (el) => el.scrollIntoView({ block: 'nearest' })}>
+        {#key zoneCard.id}
+          <SpaceCard {game} {session} zone={zoneCard} {round} {bs} {selected} {turnId} {dual} onclose={() => (space = null)} />
+        {/key}
+        <!-- (A 🤫 card its buttons offer shows here, under it: the turn row's go under the turn, 'zone-turn'.) -->
+        <CardOffers {game} {session} {dual} at="zone:{zoneCard.id}" />
       </div>
     {/if}
 
@@ -482,6 +522,8 @@
         >
           <option value="">📍 Spaces…</option>
           {#each round.spaces as s (s.id)}<option value={s.id}>{listNames.get(s.id)}{dual && unrevealed(seen, s) ? ' (secret)' : ''}</option>{/each}
+          <!-- (Then the off-board zones: each opens its card.) -->
+          {#each round.zones as z (z.id)}<option value="zone:{z.id}">🌀 {z.name}</option>{/each}
         </select>
         <select
           class="small"
@@ -503,16 +545,33 @@
         >{/if}
     </div>
 
-    {#if round.winNotes || (round.hostNotes && !dual) || (!dual && zones.some((z) => z.hostNotes))}
+    {#if win || (round.hostNotes && !dual) || (!dual && zones.some((z) => z.hostNotes))}
       <div class="row">
-        {#if round.winNotes}<span
-            class="notes"
-            title={round.winPublic ? 'Shown on the board' : dual ? 'Only you see this' : 'Not on the board (viewers can see it here, in this window)'}
-            >🏆 {round.winNotes}{round.winPublic ? '' : dual ? ' (secret)' : ' (not on the board)'}</span
-          >{/if}
+        <!-- 🏆 How to win, with 👁 Show / 🙈 Hide (one undo step, tonight only). One window, while viewers don't see it:
+             "How to win (secret)", its words not in the page (no tooltip, nothing for screen readers) till 🫣 Peek is held. -->
+        {#if win}<span class="notes" title={win.title} data-win-line
+            >{win.text}{#if win.peek}{' '}<Peek
+                mode="hold"
+                bind:on={winHeld}
+                what="Hold to read How to win (🫣 Peek)"
+                title="Hold to read How to win: viewers see it too while you hold it"
+              />{#if winHeld}{' '}{round.winNotes}{/if}{/if}</span
+          >{#if win.verb === 'show'}<button class="small ghost" data-win-verb="show" onclick={() => setWinShown(session, round, true)}>👁 Show to viewers</button
+            >{:else}<button
+              class="small ghost"
+              data-win-verb="hide"
+              onclick={() => setWinShown(session, round, false)}
+              title="Takes it off the board for tonight (Ctrl+Z puts it back)">🙈 Hide from viewers</button
+            >{/if}{/if}
         {#if round.hostNotes && !dual}<span class="notes">📝 {round.hostNotes}</span>{/if}
         {#if !dual}
-          {#each zones.filter((z) => z.hostNotes) as z (z.id)}<span class="notes">🌀 {z.name}: 📝 {z.hostNotes}</span>{/each}
+          <!-- (A zone's entry opens its card: its buttons are there.) -->
+          {#each zones.filter((z) => z.hostNotes) as z (z.id)}<button
+              class="notes zone-notes"
+              data-zone-notes={z.id}
+              onclick={() => openCard(`zone:${z.id}`)}
+              title="Open {z.name}’s card">🌀 {z.name}: 📝 {z.hostNotes}</button
+            >{/each}
         {/if}
       </div>
     {/if}
@@ -627,6 +686,16 @@
         </div>
       {/if}
 
+      {#if turnZone && turnId}
+        <!-- The turn of a player in a zone: its buttons, for them, where a landing's show (its 🤫 offers under them, at a
+             place of their own: the zone's open card has another, so none is drawn twice). -->
+        <div class="row acts" data-zone-turn>
+          <span class="small">In <b>🌀 {turnZone.name}</b> ({turnName}):</span>
+          {#each turnZone.actions ?? [] as a (a.id)}<button class="small" onclick={() => runTurnZone(turnZone, a)}>{actText(a, 'zone')}</button>{/each}
+        </div>
+        <CardOffers {game} {session} {dual} {selected} at="zone-turn" />
+      {/if}
+
       {#if last && (passed.length || landed)}
         <!-- The landing box: the spaces passed and landed on, their buttons (in sight after each move: in one window under
              the stage the panel keeps one height, and this part scrolls). -->
@@ -656,8 +725,9 @@
           {/if}
         </div>
       {/if}
-      <!-- A 🤫 card the landing's buttons offered (sent only by its 📤 Send), under them. -->
-      <CardOffers {game} {session} {dual} at="land" />
+      <!-- A 🤫 card the landing's buttons offered (sent only by its 📤 Send), under them; then a wheel's or dice's buttons kept
+           once a slice's ↔ Move put it away. -->
+      <CardOffers {game} {session} {dual} {selected} at="land" />
     </div>
   {/if}
 {/snippet}
@@ -812,6 +882,17 @@
     padding: 2px 8px;
     border-radius: 6px;
     font-size: 12px;
+  }
+  /* A zone's entry is a button (it opens the zone's card), and still reads as a note. */
+  button.zone-notes {
+    border: 1px solid transparent;
+    color: inherit;
+    font-weight: normal;
+    text-align: left;
+    white-space: normal;
+  }
+  button.zone-notes:hover {
+    border-color: var(--accent);
   }
   .last {
     padding: 0;

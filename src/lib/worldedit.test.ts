@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { newGame, newShapeEl, type Game, type RpgRound, type World, type WorldMap } from './model';
 import { exitOf, newRpgRound, newScreen, newWorld, screenAt, startRef } from './rpg';
+import { newStatField } from './toolset';
+import { newWheel } from './tools';
 import {
   copyScreen,
   deleteLine,
@@ -16,6 +18,7 @@ import {
   refsText,
   refsTo,
   toggleSeam,
+  waysOut,
 } from './worldedit';
 
 /** A 3×2 overworld (A1 B1 C1 / A2 B2 —) plus a one-screen cave map. */
@@ -102,9 +105,18 @@ describe('world editor: between maps', () => {
     const b2 = named(over, 'B2');
     round.start = { map: over.id, screen: b2.id };
     named(over, 'A1').exits = { e: { kind: 'warp', to: { map: over.id, screen: b2.id } } };
+    // A doorway with two ways through to it (counted once), and a lever's 🚪 Go to a screen (a button).
     const door = newShapeEl('rect');
-    door.role = { class: 'doorway', to: { map: over.id, screen: b2.id }, actions: [{ id: 'm', do: 'move', to: { map: over.id, screen: b2.id } }] };
-    named(cave, 'Mouth').slide.elements.push(door);
+    door.role = {
+      class: 'doorway',
+      actions: [
+        { id: 'g', do: 'move', to: { map: over.id, screen: b2.id }, who: 'party' },
+        { id: 'g2', do: 'move', to: { map: over.id, screen: b2.id }, who: 'all' },
+      ],
+    };
+    const lever = newShapeEl('rect');
+    lever.role = { class: 'interactable', actions: [{ id: 'm', do: 'move', to: { map: over.id, screen: b2.id } }] };
+    named(cave, 'Mouth').slide.elements.push(door, lever);
     // A sign's 👁 Show / 🙈 Hide aimed at it on the viewers' map.
     const sign = newShapeEl('rect');
     sign.role = {
@@ -122,10 +134,50 @@ describe('world editor: between maps', () => {
     const there = { map: cave.id, screen: b2.id };
     expect(startRef(world, round)).toEqual(there);
     expect(named(over, 'A1').exits?.e).toEqual({ kind: 'warp', to: there });
-    expect([door.role.to, door.role.actions![0]]).toMatchObject([there, { to: there }]);
+    expect([door.role.actions![0], door.role.actions![1], lever.role.actions![0]]).toMatchObject([{ to: there }, { to: there }, { to: there }]);
     expect(sign.role.actions).toMatchObject([{ screen: there }, { screen: there }]);
     // A taken cell refuses.
     expect(moveToMap(game, world, named(over, 'A1'), over, cave, [0, 0])).toBe(false);
+  });
+
+  it('a screen’s ways out list a lever’s 🚪 Go to a screen, a doorway with two ways once, and a doorway with none', () => {
+    const { over, cave } = setup();
+    const [a1, b1, b2] = [named(over, 'A1'), named(over, 'B1'), named(over, 'B2')];
+    const mouth = named(cave, 'Mouth');
+    const to = (s: typeof a1, m: WorldMap = over) => ({ map: m.id, screen: s.id });
+    expect(waysOut(a1)).toEqual([]);
+    // A lever's button and no Doorway: still a way out.
+    const lever = newShapeEl('rect');
+    lever.role = {
+      class: 'interactable',
+      actions: [
+        { id: 'say', do: 'note', text: 'Click' },
+        { id: 'm', do: 'move', to: to(mouth, cave) },
+      ],
+    };
+    const sign = newShapeEl('rect');
+    sign.role = { class: 'interactable', actions: [{ id: 's', do: 'reveal', screen: to(b2) }] };
+    // (A move in a question button's 🎁, which only a hand-edited file could hold, is no way out: the card never runs it.)
+    const quiz = newShapeEl('rect');
+    quiz.role = { class: 'interactable', actions: [{ id: 'q', do: 'question', onRight: [{ id: 'm2', do: 'move', to: to(b1) }] } as never] };
+    a1.slide.elements.push(lever, sign, quiz);
+    expect(waysOut(a1)).toEqual([{ el: lever, to: [to(mouth, cave)] }]);
+    // A doorway with two ways is one line with both; one with none is listed, leading nowhere yet.
+    const door = newShapeEl('rect');
+    door.role = {
+      class: 'doorway',
+      actions: [
+        { id: 'g', do: 'move', to: to(b1), who: 'party' },
+        { id: 'g2', do: 'move', to: to(b2), who: 'party' },
+      ],
+    };
+    const shut = newShapeEl('rect');
+    shut.role = { class: 'doorway', locked: true };
+    b2.slide.elements.push(door, shut);
+    expect(waysOut(b2)).toEqual([
+      { el: door, to: [to(b1), to(b2)] },
+      { el: shut, to: [] },
+    ]);
   });
 
   it('copies a screen with fresh ids and the grid’s ways out', () => {
@@ -148,9 +200,9 @@ describe('world editor: between maps', () => {
     spawn.role = { class: 'spawn' };
     b1.slide.elements.push(spawn);
     const door = newShapeEl('rect');
-    door.role = { class: 'doorway', to: { map: over.id, screen: b1.id }, arrive: spawn.id };
+    door.role = { class: 'doorway', actions: [{ id: 'g', do: 'move', to: { map: over.id, screen: b1.id }, arrive: spawn.id, who: 'party' }] };
     const out = newShapeEl('rect');
-    out.role = { class: 'doorway', to: { map: cave.id, screen: cave.screens[0].id } };
+    out.role = { class: 'doorway', actions: [{ id: 'o', do: 'move', to: { map: cave.id, screen: cave.screens[0].id }, who: 'party' }] };
     a1.slide.elements.push(door, out);
     a1.exits = { s: { kind: 'warp', to: { map: over.id, screen: b1.id } } };
     const copy = duplicateMap(world, over);
@@ -159,12 +211,57 @@ describe('world editor: between maps', () => {
     const cb1 = named(copy, 'B1');
     expect(ca1.id).not.toBe(a1.id);
     const [cdoor, cout] = ca1.slide.elements;
-    expect(cdoor.role).toMatchObject({ to: { map: copy.id, screen: cb1.id }, arrive: cb1.slide.elements[0].id });
+    expect(cdoor.role?.actions?.[0]).toMatchObject({ to: { map: copy.id, screen: cb1.id }, arrive: cb1.slide.elements[0].id });
     expect(cb1.slide.elements[0].id).not.toBe(spawn.id);
-    expect(cout.role?.to).toEqual({ map: cave.id, screen: cave.screens[0].id });
+    expect(cout.role?.actions?.[0]).toMatchObject({ to: { map: cave.id, screen: cave.screens[0].id } });
     expect(ca1.exits?.s).toEqual({ kind: 'warp', to: { map: copy.id, screen: cb1.id } });
     // The original is untouched.
-    expect(door.role.to).toEqual({ map: over.id, screen: b1.id });
+    expect(door.role.actions?.[0]).toMatchObject({ to: { map: over.id, screen: b1.id }, arrive: spawn.id });
+  });
+
+  it('a copy’s own 🚪 Go to a screen buttons lead inside it and arrive at the copies; a token’s and a slice’s keep the original', () => {
+    const { game, world, over, cave } = setup();
+    const a1 = named(over, 'A1');
+    const b1 = named(over, 'B1');
+    const spawn = newShapeEl('ellipse');
+    spawn.role = { class: 'spawn' };
+    b1.slide.elements.push(spawn);
+    const to = { map: over.id, screen: b1.id };
+    const lever = newShapeEl('rect');
+    lever.role = { class: 'interactable', actions: [{ id: 'l', do: 'move', to: { ...to }, arrive: spawn.id }] };
+    const out = newShapeEl('rect');
+    const mouth = cave.screens[0];
+    const rock = newShapeEl('rect');
+    mouth.slide.elements.push(rock);
+    out.role = { class: 'interactable', actions: [{ id: 'o', do: 'move', to: { map: cave.id, screen: mouth.id }, arrive: rock.id }] };
+    a1.slide.elements.push(lever, out);
+    const potion = { ...newStatField('Potion'), onUse: [{ id: 't', do: 'move' as const, to: { ...to }, arrive: spawn.id }] };
+    game.statFields = [potion];
+    const fate = newWheel('Fate', ['Home']);
+    const slice = { ...fate.segments[0], actions: [{ id: 'w', do: 'move' as const, to: { ...to }, arrive: spawn.id }] };
+    game.wheels = [{ ...fate, segments: [slice] }];
+    const copy = duplicateMap(world, over);
+    const cb1 = named(copy, 'B1');
+    const [clever, cout] = named(copy, 'A1').slide.elements.slice(-2);
+    expect(clever.role?.actions?.[0]).toMatchObject({ to: { map: copy.id, screen: cb1.id }, arrive: cb1.slide.elements.at(-1)!.id });
+    expect(cb1.slide.elements.at(-1)!.id).not.toBe(spawn.id);
+    // (One leading outside the copy keeps its screen and its object.)
+    expect(cout.role?.actions?.[0]).toMatchObject({ to: { map: cave.id, screen: mouth.id }, arrive: rock.id });
+    expect([lever.role.actions?.[0], potion.onUse[0], slice.actions[0]]).toMatchObject([
+      { to, arrive: spawn.id },
+      { to, arrive: spawn.id },
+      { to, arrive: spawn.id },
+    ]);
+    // A copy of the whole world does the same with its own.
+    const wcopy = duplicateWorld(world);
+    const wb1 = named(wcopy.maps[0], 'B1');
+    const wlever = named(wcopy.maps[0], 'A1').slide.elements.at(-2)!;
+    expect(wlever.role?.actions?.[0]).toMatchObject({ to: { map: wcopy.maps[0].id, screen: wb1.id }, arrive: wb1.slide.elements.at(-1)!.id });
+    expect(wb1.slide.elements.at(-1)!.id).not.toBe(spawn.id);
+    expect([potion.onUse[0], slice.actions[0]]).toMatchObject([
+      { to, arrive: spawn.id },
+      { to, arrive: spawn.id },
+    ]);
   });
 });
 
@@ -205,17 +302,43 @@ describe('world editor: walls and looks', () => {
   });
 
   it('a doorway arriving at an object of the old main look arrives at its match in the new one', () => {
-    const { world, over } = setup();
+    const { game, over } = setup();
     const a1 = named(over, 'A1');
     const spawn = { ...newShapeEl('rect'), name: 'Gate', role: { class: 'spawn' as const } };
     a1.slide.elements = [spawn];
     const twin = { ...newShapeEl('rect'), name: 'Gate', role: { class: 'spawn' as const } };
     const night = { id: 'n', name: 'Night', slide: { background: {}, elements: [twin] } };
     a1.variants = [night];
-    const door = { ...newShapeEl('rect'), role: { class: 'doorway' as const, arrive: spawn.id } };
+    const door = {
+      ...newShapeEl('rect'),
+      role: {
+        class: 'doorway' as const,
+        actions: [{ id: 'g', do: 'move' as const, to: { map: over.id, screen: a1.id }, arrive: spawn.id, who: 'party' as const }],
+      },
+    };
     named(over, 'B1').slide.elements = [door];
-    makeMainLook(a1, night, world);
-    expect(door.role.arrive).toBe(twin.id);
+    makeMainLook(a1, night, game);
+    expect(door.role.actions[0].arrive).toBe(twin.id);
+  });
+
+  it('so does every 🚪 Go to a screen going there, in the whole game: an object’s, a token’s Spend and a wheel slice’s', () => {
+    const { game, over } = setup();
+    const a1 = named(over, 'A1');
+    const spawn = { ...newShapeEl('rect'), name: 'Gate', role: { class: 'spawn' as const } };
+    a1.slide.elements = [spawn];
+    const twin = { ...newShapeEl('rect'), name: 'Gate', role: { class: 'spawn' as const } };
+    const night = { id: 'n', name: 'Night', slide: { background: {}, elements: [twin] } };
+    a1.variants = [night];
+    const to = { map: over.id, screen: a1.id };
+    const lever = { ...newShapeEl('rect'), role: { class: 'interactable' as const, actions: [{ id: 'l', do: 'move' as const, to, arrive: spawn.id }] } };
+    named(over, 'B1').slide.elements = [lever];
+    const potion = { ...newStatField('Potion'), onUse: [{ id: 't', do: 'move' as const, to: { ...to }, arrive: spawn.id }] };
+    game.statFields = [potion];
+    const fate = newWheel('Fate', ['Home']);
+    const slice = { ...fate.segments[0], actions: [{ id: 'w', do: 'move' as const, to: { ...to }, arrive: spawn.id }] };
+    game.wheels = [{ ...fate, segments: [slice] }];
+    makeMainLook(a1, night, game);
+    expect([lever.role.actions[0].arrive, potion.onUse[0].arrive, slice.actions[0].arrive]).toEqual([twin.id, twin.id, twin.id]);
   });
 
   it('with the main map left empty, the party starts on the first map that has screens', () => {
@@ -233,7 +356,7 @@ describe('world editor: a copy of a whole world', () => {
     spawn.role = { class: 'spawn' };
     cave.screens[0].slide.elements.push(spawn);
     const door = newShapeEl('rect');
-    door.role = { class: 'doorway', to: { map: cave.id, screen: cave.screens[0].id }, arrive: spawn.id };
+    door.role = { class: 'doorway', actions: [{ id: 'g', do: 'move', to: { map: cave.id, screen: cave.screens[0].id }, arrive: spawn.id, who: 'party' }] };
     a1.slide.elements.push(door);
     a1.exits = { n: { kind: 'warp', to: { map: cave.id, screen: cave.screens[0].id } } };
     const copy = duplicateWorld(world, ['Land', 'Land (copy)']);
@@ -244,10 +367,10 @@ describe('world editor: a copy of a whole world', () => {
     const ca1 = named(cOver, 'A1');
     const cdoor = ca1.slide.elements.at(-1)!;
     expect(cdoor.id).not.toBe(door.id);
-    expect(cdoor.role).toMatchObject({ to: { map: cCave.id, screen: cCave.screens[0].id }, arrive: cCave.screens[0].slide.elements.at(-1)!.id });
+    expect(cdoor.role?.actions?.[0]).toMatchObject({ to: { map: cCave.id, screen: cCave.screens[0].id }, arrive: cCave.screens[0].slide.elements.at(-1)!.id });
     expect(ca1.exits?.n).toEqual({ kind: 'warp', to: { map: cCave.id, screen: cCave.screens[0].id } });
     // The original is untouched.
-    expect(door.role.to).toEqual({ map: cave.id, screen: cave.screens[0].id });
+    expect(door.role.actions?.[0]).toMatchObject({ to: { map: cave.id, screen: cave.screens[0].id } });
     expect(world.maps[0].id).toBe(over.id);
   });
 
@@ -262,5 +385,20 @@ describe('world editor: a copy of a whole world', () => {
       { id: 'x', do: 'reveal', screen: { map: cCave.id, screen: cCave.screens[0].id } },
     ]);
     expect(sign.role.actions).toEqual([{ id: 'x', do: 'reveal', screen: { map: cave.id, screen: cave.screens[0].id } }]);
+  });
+
+  it('a 👁 Show aimed at How to win with a `screen` beside it is not counted or re-aimed as a screen button (MERGES-3-SPEC §W.3)', () => {
+    const { game, world, cave } = setup();
+    const ref = { map: cave.id, screen: cave.screens[0].id };
+    const sign = newShapeEl('rect');
+    sign.role = { class: 'interactable', actions: [{ id: 'x', do: 'reveal', win: true, screen: { ...ref } }] };
+    named(cave, 'Mouth').slide.elements.push(sign);
+    expect(refsText(refsTo(game, world, new Set([ref.screen])))).toBe('');
+    // (A copy of the world, or of the map it's on: the copy's sign keeps it as it was.)
+    const copy = duplicateWorld(world, ['Land']);
+    expect(named(copy.maps[1], 'Mouth').slide.elements.at(-1)!.role?.actions).toEqual([{ id: 'x', do: 'reveal', win: true, screen: ref }]);
+    const mapCopy = duplicateMap(world, cave);
+    expect(named(mapCopy, 'Mouth').slide.elements.at(-1)!.role?.actions).toEqual([{ id: 'x', do: 'reveal', win: true, screen: ref }]);
+    expect(sign.role.actions).toEqual([{ id: 'x', do: 'reveal', win: true, screen: ref }]);
   });
 });

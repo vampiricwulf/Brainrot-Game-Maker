@@ -221,7 +221,8 @@ New tools that every mode can use (built for RPG mode, but not tied to it):
 - **Pop-up slide:** show any slide full-screen over whatever is on air, then close it and return. This is how a sign,
   an NPC's dialogue or a surprise is shown.
 - **Action runner:** runs a list of actions (§7.10), always shown to the host first. Wheel and dice score effects
-  are actions too: a slice's or face's When it lands list holds its Score actions as cards the host confirms.
+  are actions too: a slice's or face's When it lands list holds its Score actions as cards the host confirms, and
+  any other list's Score button can put up the same card (§7.10).
 - **Global action log:** one undo/redo history for everything the host does in play (§9.5).
 - **Cover:** a panic key that puts a cover card over the audience view (§9.6).
 
@@ -433,8 +434,10 @@ interface ElementBase {
   hostNotes?: string;         // never shown on air
 }
 type ObjectRole =
-  | { class: 'doorway'; to: ScreenRef; arrive?: 'spawn' | Id /*object id*/ | Dir8; oneWay?: boolean;
-      locked?: { note?: string; needsItem?: Id }; transition?: Transition; actions?: Action[] }
+  | { class: 'doorway'; locked?: boolean; actions?: Action[] }            // where it leads: a 🚪 Go to a screen entry
+      // in actions, each one a way through (told by the kind: nothing stored marks it). An older file's `to` and
+      // `arrive` load as the list's first entry, `<id>-go`, for the party here (MERGES-3-SPEC §D.3). Planned and not
+      // built: oneWay, a lock's note or needed item, a transition of its own.
   | { class: 'item'; item?: Id /*token*/; qty: number; nothing?: true; actions?: Action[] }  // 💠 Tokens: a pile
       // (10 Gold, a Potion; no token: one made up, named after the object; `nothing`: an old gold pile that gave
       //  nothing). The old class 'currency' { field, amount } loads as one of these (tokens spec §7)
@@ -452,7 +455,11 @@ type ObjectRole =
   stacking band: scenery lowest, then objects, then avatars, then pop-ups.
 - **What a class does in play:** clicking an object in the host view opens its **action card**: a short list of
   buttons made from its class and its `actions`. Examples:
-  - a doorway: "Go through (party)", "Go through (selected)", "Peek";
+  - a doorway: "🚪 Go through (party)" and, with players picked on the card, "🚪 Only Ann"; then "🔒 Lock". Its ways
+    through are its 🚪 Go to a screen entries, first on the card whatever their place in the list: with two or more,
+    each says where ("🚪 Go through to Cave (party)"), and one whose Who isn't the party is one button for them
+    ("🚪 Go through (Ann & Bob)"). A locked door asks on each, inside the card; each plays the Doorway sound and closes
+    the card. ▶ Run all leaves them out. With none, Go through says "This doorway leads nowhere yet";
   - a pile of tokens: "Pick up" (respecting the token's max; what's left stays as the pile's remainder; a pile of a
     game's or an opponent's token, such as an old gold pile for the Pot, adds to that one value);
   - an NPC: "💬 Talk" and "🛒 Shop" (entries in its Buttons list: reordered, copied or deleted like any other; a
@@ -508,15 +515,15 @@ interface WorldState {
   modifier (§9.4).
 - **Map click:** click any screen on the host's map to move the selected party there. **Teleport** is allowed
   anywhere, including unconnected maps and screens with no path to them.
-- **Doorway:** "Go through" on a doorway's action card.
+- **Doorway:** "Go through" on a doorway's action card (one per way through: each 🚪 Go to a screen in its list).
 - **Who moves:** the selected party (the default is everyone). Select avatars (click or Shift+click on the stage, or
   the party chips) and press "Split" to form a new party. **Regroup** (key G) brings everyone to the focused screen.
 
 **Arriving:**
 
 - **Side move:** avatars enter from the opposite edge, keeping their relative spacing.
-- **Doorway:** avatars arrive at the named spawn or object, else at the screen's first spawn point, else in the
-  middle.
+- **Doorway**, or any 🚪 Go to a screen: avatars arrive at its Arrive at (an object on that screen), else at the
+  screen's first spawn point, else in the middle.
 - Avatars are fanned out so they don't overlap, and they avoid `blocker` regions. Where there's room, they also stand
   clear of objects with a class (characters, piles of tokens, doorways…; not zones), so viewers see them and clicks reach them:
   not of the object they arrive at, nor of one viewers can't see yet (stepping around it would give it away).
@@ -758,9 +765,9 @@ The action runner is part of the toolset (§5.1), used by object classes, a toke
 
 ```ts
 type Action =
-  | { do: 'move'; to: ScreenRef; who: 'party' | 'selected' | 'picker'; arrive?: ... }
+  | { do: 'move'; to: ScreenRef; arrive?: Id /*an object on that screen*/; who?: Who }  // 🚪 Go to a screen
   | { do: 'wheel'; wheel: Id | typeof PLAYER_WHEEL; edit?: boolean }
-  | { do: 'dice'; dice: Id | string /*"2d6"*/ }
+  | { do: 'dice'; dice: string /*"2d6", or the saved dice's name*/; diceId?: Id }  // diceId: saved dice, by id
   | { do: 'popup'; slide: Slide | Id; closeAfter?: number; talk?: true } // sign, dialogue (talk: an object's 💬 Talk), jump-scare
   | ({ do: 'question'; question: Slide; answer: Slide; value?: number; answers?: 'trigger' } & QuestionParts)  // a Jeopardy-style clue
                                                                    //   (QuestionParts: extraSlides, hostNotes, timerSeconds,
@@ -770,8 +777,9 @@ type Action =
   | { do: 'stat'; field: Id; op: 'add' | 'set'; amount: number; who: Who }  // 💠 Give or take tokens: Give / Take /
                                                                    //   Set to N of a token (or a stat's value)
   // (do: 'item' { item, qty, op: 'give' | 'take' } was an item's give or take: loaded as a do: 'stat' add ±qty)
-  | { do: 'score'; amount: number; who: Who }
-  | { do: 'reveal' | 'hide'; object?: Id; screen?: ScreenRef; space?: Id; item?: Id; next?: true }  // one target (repair keeps the first);
+  | { do: 'score'; amount: number; who?: Who; card?: true; effect?: ScoreAction }  // 💯 Change the score: a kind and
+                                                                   //   "Host confirms as a card", in every list
+  | { do: 'reveal' | 'hide'; object?: Id; screen?: ScreenRef; space?: Id; item?: Id; next?: true; win?: true }  // one target (repair keeps the first);
                                                                    //   `screen` alone aims at a screen on the viewers' map
   | { do: 'timer'; seconds: number }
   | { do: 'shop'; shop: Id }
@@ -779,6 +787,34 @@ type Action =
 type Who = 'party' | 'selected' | 'picker' | 'ask' | 'all';        // 'ask' = the host picks when it runs
 ```
 
+- **🚪 Go to a screen** moves the party (its Who) to a screen, at its **Arrive at** (`arrive`: an object on that
+  screen, picked in the button's row: an object's, a token's Spend, a wheel slice's…), else at the screen's arrival
+  point, else in the middle. Picking another screen clears it; a pasted one keeps it only while it's on the screen the
+  button now goes to, and copying a map or a world aims its own buttons' Arrive at at the copied objects. "★ Make it
+  the main look" moves every Arrive at in the game aimed at an object of the old picture onto its match. **On a
+  🚪 Doorway every Go to a screen is a way through** (MERGES-3-SPEC §D: told by the kind): it reads "Go through", asks
+  when the door is locked, plays the Doorway sound and stays out of ▶ Run all. Anywhere else it is a plain button:
+  silent, its own Who, in ▶ Run all. Changing a doorway into another kind keeps its entries as plain buttons (only the
+  lock goes); changing another kind into a doorway makes its Go to a screen buttons ways through. **In one window** a
+  Go to a screen button, and a door's way through when it has two or more, name a screen only once the party has
+  stood on it ("Go to ? (not visited)", "🚪 Go through, way 2 (party)": its place among the door's ways), in its
+  label, its step, its toast and Undo; a door with one way through never names it.
+- **💯 Change the score** is one row in every list (MERGES-3-SPEC §S): a kind ("+/− points", "Multiply score",
+  "Set score (0 = bankrupt)", "Steal points from someone", "Swap scores with someone"; "+ dice total × N" on a die
+  face only), its number and **Host confirms as a card** (always on, greyed, for any kind but plain points). A plain
+  one gives its points to its Who at once. A card off a wheel slice or die face (a space's, a zone's, an object's, a
+  token's Spend) has no Who: pressing it says "Space 5: Steal $200: confirm it on its card", and the wheel's card
+  (For, Steal from / Swap with, the preview, Confirm, Skip) waits under what ran it, for whoever set it off, changed
+  there. ▶ Run all puts it up and runs the rest; ▶ Start runs only the roll, spin or question; a card is never a
+  deciding action, and nothing confirms it but the host. It isn't saved (a reload or a round change drops it).
+  Confirm is exact and one step; a card put up by a step (a ▶ Spend, a ▶ Run all) goes with that step's Undo. The
+  checklist flags "+ dice total × N" off a die face: "Only a die face can do that".
+- **🎲 Roll dice** rolls saved dice by their id (`diceId`, as Move by's), so renaming them keeps the button, which
+  says their name now ("Roll Chaos dice"); dice deleted since are flagged ("Those dice no longer exist"), in play and in
+  the checklist. Without an id it rolls what `dice` says: saved dice of that name, or standard dice ("2d6"). Its box
+  links saved dice typed in any case; a load links older buttons by id or exact name. A load and every file written
+  (Save, the pack, the HTML export, autosave) keep `dice` as the dice's name now, for an older app (`diceNamesNow`);
+  that refresh alone keeps the undo history over a reload (`migrationKeeps`). A copied button brings its dice along.
 - **🔊 Play a sound** plays a file of the game's, or one of 🔊 Sounds' sounds (`cue`): its file there, else the
   built-in sound, at its volume ("Play the Right sound"); one switched off in 🔊 Sounds plays nothing and says so. A
   file that's gone, or none chosen, is flagged in the checklist. In one window the button and its step say "Play a
@@ -788,13 +824,19 @@ type Who = 'party' | 'selected' | 'picker' | 'ask' | 'all';        // 'ask' = th
   (`item`, the editor's lists only, not ⚙ Buttons… in play: **Hidden slide items**, each named by where it is and its
   card, "Round 2 › Debate #3 (question) › Card 2 (blurred)"; a Hide covers it again), or, a Show's only, **The next
   hidden thing on stage** (`next`), which does what Q does: the first still hidden in the 🙈 Hidden here row, so a wheel
-  slice or a die face can show the next card. Every list offers a Show; a Hide where there's an object, a space or an
-  item to aim at. Its button says "Show Trap Door", "Show Treasure (Start)", "Show card 3" or "Show the next hidden
-  thing"; one window's words never name a secret ("Show ? (secret)", "a hidden object"). A space or item gone since is
-  flagged ("That space no longer exists", "That item no longer exists"); a pasted one keeps a target that's here, else
-  aims at the first one here. An older version does nothing for a space, an item or next.
+  slice or a die face can show the next card. Every list offers a Show; a Hide where there's an object, a space, an
+  item, a map screen or How to win (below) to aim at. Its button says "Show Trap Door", "Show Treasure (Start)",
+  "Show card 3" or "Show the next hidden thing"; one window's words never name a secret ("Show ? (secret)",
+  "a hidden object"). A space or item gone since is flagged ("That space no longer exists", "That item no longer
+  exists"); a pasted one keeps a target that's here, else
+  aims at the first one here. An older version does nothing for a space, an item or next. It can also aim at **🏆 How
+  to win** (`win`, MERGES-3-SPEC §W): offered on a board space's list (and a zone's), and on a token's, a wheel slice's
+  or a die face's once the game has a board-game round; it shows or hides the round being played's How to win
+  ("Show How to win", never its words). Outside a board-game round it says "How to win shows only in board-game
+  rounds", and on a round with no How to win, "This round has no How to win"; an older version reads it as nothing to
+  reveal.
 - **The host always confirms.** An object's card lists its actions as buttons: each one runs on its own, or "Run all"
-  runs them in order (all but 💬 Talk and 🛒 Shop, which open something to stay on). The host can edit a step's numbers right there before it runs ("take 3 HP" → 5). An action
+  runs them in order (all but 💬 Talk and 🛒 Shop, which open something to stay on, and a doorway's ways through). The host can edit a step's numbers right there before it runs ("take 3 HP" → 5). An action
   never fires by itself because an avatar was dragged somewhere. This is a deliberate difference from Foundry's
   auto-triggers.
 - **A question action** shows the clue slide full-screen with the usual reveal (R), timer and award/deduct keys.
@@ -810,6 +852,24 @@ type Who = 'party' | 'selected' | 'picker' | 'ask' | 'all';        // 'ask' = th
   cards (a Score action with Host confirms as a card, or a steal, swap, set, multiply or dice-total effect, which only a
   slice or face can have). For example, a Bad Wheel slice "Go to the Shadow Realm" carries a move action, shown as a
   button when it lands.
+- **Board moves off a space.** ↔ Move ±N spaces, ⏭ Skip next turn and 🔁 Roll again (`steps`, `skip`, `again`) are
+  a board space's buttons, and a token's Spend, a wheel slice and a die face can hold them too: ＋ Add button offers
+  them there in a game that has a board-game round. A token's are for whoever spent it; a slice's or a face's for
+  whoever the spin was for, else whose turn it is. Outside a board-game round the button says "This works only in
+  board-game rounds" (a spent token is kept, and the wheel stays up). 📍 Send to a space / zone (`goto`) stays a
+  space's: those lists never offer it, nor keep it on a paste, and a slice's or a face's is never shown in play
+  (`outcomeActions`; its picker of each board round's spaces is a build of its own). A paste keeps the three moves
+  there whatever rounds the game has; an RPG object's list leaves all four out ("N can't work here"), as before
+  (`boardKindFits`, listedit.ts). Run from the tool's box, only the three moves get the board (`outcomeContext`,
+  outcomerun.ts): every other slice button runs as it did, so a Who of "the party" there still means the picked
+  players, else everyone. A move's landing words are masked in one window as a space's Move ±N's are.
+- **A slice's ↔ Move puts the wheel or dice away** (the owner's answer, MERGES-3-SPEC §B.5), in three steps: a score
+  card of the spin neither given nor skipped is asked about first, in the check as Esc asks (`beforeToolGoes`,
+  goon.ts; a board game's own roll or wheel says so in the status line, and a second press goes on without it); the
+  tool's other buttons go to a row under the landing box, "From Chance → Back 3:", for the player the spin was for,
+  reading as they did in the tool's box (kept on the host's computer only, `keptRow` in offered.svelte.ts, until Next
+  turn ▶, the next spin or roll, or a round change); then the tool closes and the piece walks. ⏭ Skip next turn and
+  🔁 Roll again leave the tool up. Each press is one step for `Ctrl+Z`. "Spin again" stays the slice's own respin.
 - **Every run is logged** in the action log and can be undone (§9.5).
 
 ### 7.11 Monsters and NPC stats
@@ -853,10 +913,27 @@ RPG toolset: avatars, tokens and stats, shops, actions, wheels and the host-conf
 - **Turns:** a turn order (roll-off or set by hand: a click on a name, or `P` then their number; `Shift+P` is Next turn ▶). On a turn, the active player spins a movement wheel or rolls
   dice, and their avatar steps along the spaces. The move animates, and the host confirms or edits the count first.
 - **Spaces:** each carries actions. Examples: Start gives +2 gold when passed, a Goblin space costs 1 gold or a Bad
-  Wheel spin, and a Shop space opens a shop. "When passed" and "when landed on" are separate action lists.
+  Wheel spin, and a Shop space opens a shop. "When passed" and "when landed on" are separate action lists. A space's
+  ↔ Move ±N, ⏭ Skip next turn and 🔁 Roll again can also be a token's Spend, a wheel slice's or a die face's (§7.10):
+  a Chance wheel's "Back 3" is one press. 📍 Send to stays a space's.
 - **Off-board zones:** a Shadow Realm-style area where players are sent and stuck until they escape. It can be another
-  board, or an RPG screen.
+  board, or an RPG screen. A zone is a place as a space is (MERGES-3-SPEC §Z): a name, notes, its own screen and one
+  plain **Buttons list** (`BoardZone.actions`; no When passed or When landed on, as nobody walks into a zone), edited in
+  the space's panel: the editor lists the zones beside the board, in the Spaces view, while nothing is selected. Zones
+  stay their own saved list; a zone is never stored as a space. Every reader of a round's buttons (the checklist, 🔍
+  Find, usage, round copy, the token remap, the dice link, the sound cues…) goes through `boardlists.ts`, so a zone's
+  list is never left out (`boardlists.guard.test.ts`). In play a zone has a card, as a space has (`SpaceCard.svelte`
+  takes a space or a zone): its line in 📍 Spaces…, a click on its label on the stage (no piece in hand) or its entry on
+  the one-window notes row opens it, with its notes, who is in it, its buttons, 📍 Send here and 📺 Show its screen (no
+  passing row, no ▶ Run all, no Show / Hide to viewers). Its buttons run for the players picked, else whoever's turn it
+  is, one step each named with the zone (`runZoneAction`), never the turn's landing; a 🤫 offer they make waits under
+  the card (`zone:<id>`). On the turn of a player in a zone the turn box shows its buttons too, for that player, in a
+  row of their own (`data-zone-turn`) whose offers wait under it (`'zone-turn'`), so an offer is never drawn twice with
+  the card open. Its buttons aren't edited during the show (✎ Edit board edits spaces).
 - **Win conditions:** secret or public, set by the host. They are notes plus an optional "check" the host runs by hand.
+  How to win is one of the things hidden until the host shows it (`hidden.ts`, MERGES-3-SPEC §W): "Show it on the
+  board" says how it starts, and during the show the host panel's 🏆 line shows or hides it for tonight (one undo
+  step).
 
 ## 8. Editor changes
 
@@ -871,7 +948,8 @@ RPG toolset: avatars, tokens and stats, shops, actions, wheels and the host-conf
     world; tokens are the game's now, shared by every world).
 - The players list (on the **▶ Play** pre-game screen) gains avatars (§7.6) and starting stats.
 - The checklist gains RPG checks:
-  - a doorway with no target;
+  - a doorway with no way through (no 🚪 Go to a screen), or one whose screen is gone (flagged once, not again as a
+    button that points nowhere);
   - a screen unreachable from the start, shown as info only, because it may be intentional (e.g. the Shadow Realm);
   - shops with no stock;
   - a pile, button or shop naming a token that's gone (a pile of a game's or an opponent's token is fine: picking it
@@ -893,12 +971,18 @@ RPG toolset: avatars, tokens and stats, shops, actions, wheels and the host-conf
   diagonal corners have their own toggles. Shift-clicking an edge sets a warp to any screen (pick it on any map).
 - **Doorway links** are drawn as arrows. Links to other maps end in a labeled stub; clicking the stub jumps to that
   map.
+- **A screen's ways out:** a screen with any way to another screen has a 🚪 badge on its thumbnail, and its settings
+  list them under Doorways, one line per object with the screens it leads to: a Doorway's ways through, and a lever's
+  or a character's 🚪 Go to a screen button too (a Doorway with two ways is one line; one with none says "nowhere").
+  Warps badge it as well (`waysOut` in `worldedit.ts`).
 - Map settings: grid size, audience visibility, "show exits", style, transition, music, diagonals and wrapping.
 
 **Screen editor:** the existing `SlideEditor`, opened on the screen's slide, with these additions:
 
-- **A Class section in the Inspector:** choose a class, fill in its data (pick doorway targets on a mini map, pick
-  a pile's token and amount, pick shops), and add actions with a small action-list editor.
+- **A Class section in the Inspector:** choose a class, fill in its data (a doorway's Locked, and "＋ Add where it
+  leads" while it has no way through, which opens the Leads to picker and makes its 🚪 Go to a screen entry, one step;
+  the 🚪 Doorway quick-add opens it at once; a pile's token and amount; shops), and add actions with a small
+  action-list editor, where each Go to a screen row has its screen, its Arrive at and its Who.
 - **Toolbar:** ⬚ Region (hotspot), ✏ Draw (path), 🚩 Spawn point, and **💠 Tokens ▾**, which puts a pile of a token
   on the screen (or makes a new token and a pile of it).
 - **Neighbor edges:** thumbnails of the neighboring screens are shown faintly around the canvas edges, so paths and
@@ -1000,6 +1084,8 @@ Every action also has a button, so a Stream Deck or other hotkey device can send
   `audienceProjection(state)`.
 - **Hidden objects, regions, spawn points, host notes, undiscovered screens and 🔒 tokens and stats are never
   drawn** in the audience window or the host's mirror of it. Tests check each of these (§13).
+- **A board game's How to win** is on the board only while shown (its tick, or the host's 👁 Show to viewers), and in
+  one window the host panel keeps an unshown rule as "How to win (secret)", its words behind 🫣 Peek.
 - **Tokens and stats ask one module** (Forge Phase 1, then tokens): `src/lib/visibility.ts` decides who sees each one
   for four viewers (the host's own window, the host panel in one window, the stage, a player's phone) from its
   `audience` alone ('sheet' is everyone's, 'holder' its holder's phone and the host's, anything else host

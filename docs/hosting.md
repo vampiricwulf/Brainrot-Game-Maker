@@ -739,7 +739,12 @@ names (**🛒 Shop…** is on the tools row).
   of one ("Ann can't take more of that" when they're at its max). The plates (and the cards), the player sheet and the
   avatars never show a 🔒 token or stat.
 - **Objects**: click one on the stage for its card, or right-click for its menu. Both hold the same actions, such as
-  picking up, going through a door, talking or shopping. ▶ Run all runs the rest, not 💬 Talk or 🛒 Shop. A **💠 Tokens** pile (10 🪙 Gold, a 🧪 Potion) is picked up
+  picking up, going through a door, talking or shopping. ▶ Run all runs the rest, not 💬 Talk or 🛒 Shop (nor a door's
+  🚪 Go through). A door's buttons come first: **🚪 Go through (party)**, **🚪 Only Ann** while players are picked on its
+  card, and **🔒 Lock**. A door that leads two places has a 🚪 Go through for each, "🚪 Go through to Cave (party)"; in
+  one window one to a screen the party hasn't been to yet reads "🚪 Go through, way 2 (party)" until they have, and a
+  lever's 🚪 Go to a screen reads "Go to ? (not visited)". A locked door asks on its card before anyone goes through,
+  and plays the door sound. A **💠 Tokens** pile (10 🪙 Gold, a 🧪 Potion) is picked up
   up to the token's max; what's left stays on the screen. A pile of the game's own token (an old gold pile that adds
   to the 🏦 Pot) adds to that one value.
 - **Shops**: right-click a ware on the stage to buy it for a player. A shop charges points or whichever token its
@@ -777,7 +782,38 @@ one space a turn. You can also:
   its right-click menu (one step for `Ctrl+Z`). **🙈 Hide from viewers** (its card, its right-click menu) hides any
   space again, or one that was never secret: viewers see a "?" in its place, and in one window your panel calls it
   "?" too. Its card says **👁 Viewers see it** or **🙈 Hidden from viewers**.
+- **🏆 How to win** shows on the board's top row when its "Show it on the board" is ticked. During the show the
+  How to win line in your panel has **👁 Show to viewers** or **🙈 Hide from viewers** (one step for `Ctrl+Z`; for
+  tonight only, the game keeps its tick). In one window, while viewers don't see it, the line says **🏆 How to win
+  (secret)**: hold its **🫣 Peek** to read it (viewers see it too while you hold it). A space's, a token's Spend or a
+  wheel slice's **👁 Show to viewers** button can aim at **🏆 How to win** too ("Show How to win"), so landing on an
+  Oracle can reveal the real rule.
 - Send players to any space with **📍 Send … to…**.
+- An off-board zone (a Shadow Realm) has a card of its own: its line at the end of **📍 Spaces…**, a click on its label
+  on the stage while someone is in it, or (in one window) its entry on the notes row opens it. The card shows its notes,
+  who is in it, its buttons (an "Escape: roll dice", a shop, a wheel…), **📍 Send … here** and **📺 Show its screen**.
+  Its buttons run for the players you picked, else whoever's turn it is, each one step for `Ctrl+Z` named with the
+  zone ("Shadow Realm: Roll d6"); they never count as the turn's landing. In one window a button that sends to a secret
+  space says "?", as a space's does. `Esc` closes the card. On the turn of a player in a zone, the turn box says so
+  ("Ann is in Shadow Realm: 📍 Send them to a space first") and shows the zone's buttons under it, for that player.
+- A token's **▶ Spend** can move its player (↔ Move ±N spaces), skip their next turn or give them a roll again, as a
+  space's buttons do. Spent outside a board-game round it says "This works only in board-game rounds", and the token
+  is kept; so it is when the move has nowhere to go (a dead end: "Nowhere to go from here").
+- A wheel slice or a die face can hold those three too. One press on a Chance wheel's **Back 3 spaces** puts the wheel
+  away and moves whoever the spin was for (tag them under **Who was it for?**), else whoever's turn it is. A score card
+  of that spin you haven't given or skipped is asked about first: `Esc` there is **Not yet** (the wheel and its card
+  stay), and `N` again moves without it ("Back 3 spaces without it"). The slice's other buttons aren't lost: they wait
+  in a row under the landing box ("From Chance → Back 3:") until **Next turn ▶**, the next spin or the next round.
+  **⏭ Skip next turn** and **🔁 Roll again** leave the wheel up, and so does a move with nowhere to go (a dead end).
+  On a quiz tile's wheel they say "This works only in board-game rounds".
+- The same score card can come from a space, a zone, an RPG object or a token's **▶ Spend**: a **💯 Change the score**
+  button set to steal, swap, multiply or set the score (or ticked **Host confirms as a card**) says "Thief: Steal $200:
+  confirm it on its card" when pressed (or run by **▶ Run all**), and its card waits under what ran it (a Spend's at
+  the top of the panel), for whoever set it off: change **For** or **Steal from** there, then **Confirm** or
+  **Skip**. Confirm is one Undo step, and Undo brings the card back; undoing the Spend or the landing takes it off.
+  **Next turn ▶** asks about a landing's card left ("“Thief: Steal $200” for Ann isn’t confirmed yet": give it or
+  skip it, then next turn). A waiting card isn't saved: a reload, the next round or the next turn (a landing's) drops it.
+  In one window it keeps a secret space's, a 🔒 token's and a hidden object's quiet words.
 - A race: when the board has one end space (a space with no way on), the first player to stand on it has won. The
   status line says "🏁 Ann reached Finish", and **Next: … ▶** (or **🏆 Results ▶**) goes on without asking.
 - Change the turn order with **✎ Change** on the turn order line.

@@ -9,12 +9,12 @@
 // new crop starting Free, a caption's font drawn once it loads, and Ctrl+V of items or a picture in the clue's Question
 // box (words with a picture stay words; the Answer box doesn't put a picture on the open Question slide). Ctrl+C with
 // words selected with the mouse copies them, not the selected item; items pasted into another game bring their file in
-// the same step. 🎨 Edit image on a moving GIF edits every frame, so it stays a moving GIF. New 🅣 Text boxes stay on the slide.
+// the same step, and use its own 🤫 Card when it has the same one. 🎨 Edit image on a moving GIF edits every frame, so it stays a moving GIF. New 🅣 Text boxes stay on the slide.
 // The image and drawing windows' headers in one order (↶ ↷, Reset apart, Cancel, the main button, ✕), the image editor's
 // tool keys (C, D, T, S, M; ✂ Crop pressed reads ✓ Done cropping), and the Drawpad's Keep drawing and Ctrl+Enter.
 // Use this style elsewhere: the whole game's two one-off copies say so, and Everything in the whole game's toast says it
 // is the game's clue text now.
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import {
@@ -30,7 +30,10 @@ import {
   launchChromium,
   until,
   inspectorIn,
+  openGameFileAnyway,
+  resultsPath,
   roundTabsIn,
+  stored,
   toastsIn,
 } from './helpers.mjs';
 import { gif } from './mediafixtures.mjs';
@@ -1249,6 +1252,130 @@ try {
       `“Everything in the whole game”: its toast says the style is the game's clue text now (${said})`,
     );
     await notice.getByRole('button', { name: 'Undo' }).click();
+  }
+
+  // ---------- A slide item whose card button hands out a 🤫 Card, pasted into a game with the same card (MERGES-3-SPEC §X) ----------
+  // Two games, each an RPG screen with an Old chest and a 🤫 Card “Treasure map”, the same but for its ids; the first
+  // game's chest has a 🤫 Send a card button handing it out. Pasted in the second, the chest's button uses that game's
+  // own card: one “Treasure map”, and a toast says so.
+  {
+    /** @param {string} id @param {string} title @param {object[]} actions */
+    const cardGame = (id, title, actions) => ({
+      id,
+      version: 2,
+      title,
+      settings: {
+        allowNegativeScores: true,
+        deductOnWrong: true,
+        defaultTimerSeconds: null,
+        finalTimerSeconds: 30,
+        currencySymbol: '$',
+        rollOffDie: 20,
+        pickerFollowsAward: true,
+        timerAutoStart: true,
+        roundIntro: { titleCard: false, tileFill: false, categoryReveal: 'click' },
+        maxPlayers: 8,
+      },
+      players: [
+        { id: 'p1', name: 'Ann', color: '#e6194b' },
+        { id: 'p2', name: 'Bob', color: '#3cb44b' },
+      ],
+      cards: [{ id: `${id}_map`, name: 'Treasure map', background: { color: '#663300' }, elements: [] }],
+      rounds: [{ id: `${id}_r`, name: 'Adventure', mode: 'rpg', world: `${id}_w` }],
+      worlds: [
+        {
+          id: `${id}_w`,
+          name: 'World',
+          maps: [
+            {
+              id: `${id}_m`,
+              name: 'Overworld',
+              cols: 1,
+              rows: 1,
+              screens: [
+                {
+                  id: `${id}_s`,
+                  name: 'Start',
+                  col: 0,
+                  row: 0,
+                  slide: {
+                    background: { color: '#2f6b3a' },
+                    elements: [
+                      {
+                        id: `${id}_chest`,
+                        name: 'Old chest',
+                        kind: 'shape',
+                        shape: 'rect',
+                        x: 300,
+                        y: 300,
+                        w: 160,
+                        h: 160,
+                        rotation: 0,
+                        opacity: 1,
+                        zIndex: 1,
+                        fill: '#887755',
+                        stroke: '#000',
+                        strokeWidth: 0,
+                        radius: 0,
+                        role: { class: 'interactable', actions },
+                      },
+                    ],
+                  },
+                },
+              ],
+              visibility: 'discovered',
+              showExits: true,
+              revealNeighbors: false,
+              diagonals: false,
+              wrap: false,
+              transition: 'cut',
+            },
+          ],
+        },
+      ],
+      media: [],
+      audio: {},
+      dice: [],
+      theme: {},
+      wheels: [],
+    });
+    const send = { id: 'sendmap', do: 'card', slide: { background: {}, elements: [] }, saved: 'g_se_from_map', to: 'trigger' };
+    writeFileSync(resultsPath('slideeditor-card-from.json'), JSON.stringify(cardGame('g_se_from', 'Card from', [send])));
+    writeFileSync(resultsPath('slideeditor-card-here.json'), JSON.stringify(cardGame('g_se_here', 'Card here', [])));
+    /** The screen Start's slide, open in the screen editor. */
+    const editStart = async () => {
+      await roundTabsIn(page, { hasText: 'Adventure' }).click();
+      await page.getByRole('button', { name: 'Screen Start' }).click();
+      await page.getByRole('button', { name: '✎ Edit screen' }).click();
+      await canvas.locator('.slide .el').first().waitFor();
+    };
+    await openGameFileAnyway(page, resultsPath('slideeditor-card-from.json'), 'Card from');
+    await editStart();
+    await click(380, 380);
+    await page.keyboard.press('Control+c');
+    await toast.filter({ hasText: /^Copied/ }).waitFor();
+    await openGameFileAnyway(page, resultsPath('slideeditor-card-here.json'), 'Card here');
+    await editStart();
+    await canvas.focus();
+    await page.keyboard.press('Control+v');
+    await canvas.locator('.slide .el').nth(1).waitFor();
+    const usedMap = toast.filter({ hasText: 'Used this game’s “Treasure map”' });
+    await usedMap.waitFor({ timeout: 5000 });
+    assert(true, 'a chest whose button hands out a 🤫 Card, pasted in a game with the same card, uses that game’s own, and says so');
+    // (Its button hands out this game's card, as the editor's game is saved.)
+    const pastedCard = async () => {
+      const g = await stored(page, 'editorDraft');
+      const els = g?.worlds?.[0]?.maps?.[0]?.screens?.[0]?.slide?.elements ?? [];
+      return els.flatMap((/** @type {any} */ e) => e.role?.actions ?? []).find((/** @type {any} */ a) => a.do === 'card')?.saved;
+    };
+    assert(
+      await until(async () => (await pastedCard()) === 'g_se_here_map'),
+      `the pasted chest’s button hands out this game’s own “Treasure map” (${await pastedCard()})`,
+    );
+    await page.getByRole('button', { name: '◀ Back to the map' }).click();
+    await page.locator('nav > button', { hasText: '🤫 Cards' }).click();
+    const maps = page.getByRole('list', { name: 'Cards' }).getByRole('button', { name: 'Treasure map', exact: true });
+    assert(await until(async () => (await maps.count()) === 1), `one “Treasure map” in 🤫 Cards after the paste (${await maps.count()})`);
   }
 
   assert(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));

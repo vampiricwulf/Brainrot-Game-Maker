@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from './testgame';
 import { newId } from './model';
-import { applyScore, newSession, score } from './session';
+import { applyScore, newSession, removePlayer, restorePlayer, score } from './session';
 import {
   actionDeltas,
   activeSegments,
@@ -162,6 +162,20 @@ describe('score actions', () => {
     expect(Object.values(d).reduce((a, b) => a + b, 0)).toBe(0);
     // Only the victim: nothing happens.
     expect(actionDeltas(session, { kind: 'steal', amount: 200 }, ['p0'], 'p0')).toEqual({});
+  });
+
+  it('counts a player removed from the show for nothing: a steal’s share goes to the others; no source, nothing changes', () => {
+    const { game, session } = setup();
+    removePlayer(session, 'p2', game);
+    // Steal for [P2 removed, P1] from P0: P1 gets all of it, nothing is lost.
+    expect(actionDeltas(session, { kind: 'steal', amount: 200 }, ['p2', 'p1'], 'p0')).toEqual({ p1: 200, p0: -200 });
+    // P2 removed as the one stolen from or swapped with, or the only one it's for: nothing changes.
+    expect(actionDeltas(session, { kind: 'steal', amount: 200 }, ['p1'], 'p2')).toEqual({});
+    expect(actionDeltas(session, { kind: 'swapScores' }, ['p1'], 'p2')).toEqual({});
+    expect(actionDeltas(session, { kind: 'addPoints', amount: 100 }, ['p2'], undefined)).toEqual({});
+    // Brought back, they count again.
+    restorePlayer(session, 'p2');
+    expect(actionDeltas(session, { kind: 'addPoints', amount: 100 }, ['p2'], undefined)).toEqual({ p2: 100 });
   });
 
   it('swaps with one player', () => {

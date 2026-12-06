@@ -7,6 +7,7 @@ import {
   getClue,
   newId,
   ownerKey,
+  type Action,
   type ActionEvent,
   type BoardSpace,
   type FinalState,
@@ -1146,8 +1147,15 @@ function capture(session: Session, game?: Game): Record<string, string> {
     for (const [k, v] of Object.entries(game.settings)) if (v !== undefined) out[`setting:${k}`] = JSON.stringify({ v });
     for (const r of game.rounds) out[`rules:${r.id}`] = JSON.stringify(roundRulesOf(r));
   }
-  // Board-game boards edited during play (✎ Edit board): their spaces and Start.
-  for (const r of game?.rounds ?? []) if (r.mode === 'boardgame') out[`board:${r.id}`] = JSON.stringify({ spaces: r.spaces, start: r.start ?? null });
+  // Board-game boards edited during play (✎ Edit board): their spaces and Start, and their zones' buttons (deleting a
+  // space unlinks a zone's Send to it, and its Undo links it back).
+  for (const r of game?.rounds ?? [])
+    if (r.mode === 'boardgame')
+      out[`board:${r.id}`] = JSON.stringify({
+        spaces: r.spaces,
+        start: r.start ?? null,
+        zones: r.zones.map((z) => ({ id: z.id, actions: z.actions ?? null })),
+      });
   // Slides (and boards' pictures) the host changed during play: each one's items.
   if (game) for (const k of session.liveSlides ?? []) out[`slide:${k}`] = JSON.stringify(slideHolder(game, k)?.get() ?? null);
   // What the host showed or hid (Session.reveals), slice by slice: the items, each world's objects, each board's
@@ -1184,7 +1192,7 @@ function restore(session: Session, json: string, game?: Game): void {
     else if (k.startsWith('pass:')) putPass(session, k.slice(5), v as number | null);
     else if (k.startsWith('pair:')) putPair(session, k.slice(5), v as Pair | null);
     else if (k.startsWith('map:') || k.startsWith('screen:')) putBack(game, k, v as WorldMap | Screen | null);
-    else if (k.startsWith('board:')) putBoard(game, k.slice(6), v as { spaces: BoardSpace[]; start: string | null } | null);
+    else if (k.startsWith('board:')) putBoard(game, k.slice(6), v as BoardPart | null);
     else if (k.startsWith('setting:')) putSetting(game, k.slice(8), v);
     else if (k.startsWith('rules:')) putRoundRules(game, k.slice(6), v as Record<string, unknown> | null);
     else if (k.startsWith('slide:') && game && Array.isArray(v)) slideHolder(game, k.slice(6))?.set(v as SlideElement[]);
@@ -1310,11 +1318,21 @@ function putSlice(session: Session, slice: string, v: unknown): void {
 }
 
 /** A board-game board as it was (its spaces and Start). */
-function putBoard(game: Game | undefined, roundId: string, v: { spaces: BoardSpace[]; start: string | null } | null): void {
+/** A board's part of a step: its spaces and Start, and its zones' buttons by zone (a step kept before zones had buttons: none). */
+type BoardPart = { spaces: BoardSpace[]; start: string | null; zones?: { id: string; actions: Action[] | null }[] };
+
+function putBoard(game: Game | undefined, roundId: string, v: BoardPart | null): void {
   const r = game?.rounds.find((x) => x.id === roundId);
   if (!v || r?.mode !== 'boardgame') return;
   r.spaces = v.spaces;
   r.start = v.start ?? undefined;
+  // (Each zone still there gets its buttons back; one the step didn't keep is left as it is.)
+  for (const z of Array.isArray(v.zones) ? v.zones : []) {
+    const zone = r.zones.find((x) => x.id === z.id);
+    if (!zone) continue;
+    if (z.actions) zone.actions = z.actions;
+    else delete zone.actions;
+  }
 }
 
 /** Every round rule (RoundRules, and a board's picker): what a round can set apart from the game's settings. */

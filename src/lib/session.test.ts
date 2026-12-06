@@ -2611,3 +2611,14 @@ describe('🏅 Rank: placement points as one step, ranking again replaces', () =
     expect(score(session, a)).toBe(1);
   });
 });
+
+describe('the record as saved keeps a board game’s How to win (MERGES-3-SPEC §W.3)', () => {
+  it('a `win:<round>/rule` entry survives the repair; a malformed one is dropped', () => {
+    const game = newGame();
+    const s = JSON.parse(JSON.stringify(newSession(game))) as Session;
+    s.reveals = { 'win:r1/rule': true, 'win:r2/rule': false } as Session['reveals'];
+    Object.assign(s.reveals!, { 'win:r3': true, 'win:r4/other': true, 'win:/rule': true, 'win:r5/rule': 'yes' });
+    migrateSession(s, game);
+    expect(s.reveals).toEqual({ 'win:r1/rule': true, 'win:r2/rule': false });
+  });
+});

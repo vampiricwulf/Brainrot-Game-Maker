@@ -21,6 +21,7 @@
   import StatsStrip from '../rpg/StatsStrip.svelte';
   import { dropHover, dropTarget } from '../dragdrop.svelte';
   import { boardNow } from './bgops';
+  import { winHidden } from '../../lib/hidden';
   import { aboveStrip } from '../stagefit';
   import BoardEditLayer from './BoardEditLayer.svelte';
   import { boardEdit } from './boardedit.svelte';
@@ -33,6 +34,7 @@
     ontoken,
     onspace,
     onspacecard,
+    onzonecard,
   }: {
     game: Game;
     session: Session;
@@ -45,6 +47,8 @@
     onspace?: (spaceId: string) => void;
     /** Host: Enter (or Space) on a space the keys went to: its card. */
     onspacecard?: (spaceId: string) => void;
+    /** Host: a zone's label was clicked (no piece in hand): its card (MERGES-3-SPEC §Z.2). */
+    onzonecard?: (zoneId: string) => void;
   } = $props();
   const now_ = $derived(boardNow(game, session));
   const round = $derived(now_.round);
@@ -297,16 +301,32 @@
           {round.mover.kind === 'dice' ? '🎲 ' : round.mover.kind === 'wheel' ? '🎡 ' : ''}{turn.name}’s turn
         </div>
       {/if}
-      {#if round.winPublic && round.winNotes}<div class="win">🏆 {round.winNotes}</div>{/if}
+      <!-- (How to win: shown as the editor's tick says, or the host showed or hid it tonight: hidden.ts.) -->
+      {#if round.winNotes?.trim() && !winHidden(session, round)}<div class="win" data-win>🏆 {round.winNotes}</div>{/if}
       <span class="spacer"></span>
       <!-- While the host drags a token in their own copy (dual mode), every zone is there to drop it on. -->
       {#if (round.zones.some((z) => inZone(z.id).length) || (mirror && drag?.moved)) && !zone}
         <div class="zones">
           {#each round.zones as z (z.id)}
             {#if inZone(z.id).length || (mirror && drag?.moved)}
-              <div class="zone" class:target={!!ontoken} class:drop-on={dropHover.at === `zone:${z.id}`} data-zone={z.id}>
-                🌀 {z.name}{inZone(z.id).length ? `: ${nameList(inZone(z.id).map((p) => p.name))}` : ''}
-              </div>
+              {@const label = `🌀 ${z.name}${inZone(z.id).length ? `: ${nameList(inZone(z.id).map((p) => p.name))}` : ''}`}
+              {#if onzonecard && !boardEdit.on}
+                <!-- (The host's: a click with no piece in hand opens its card; a piece let go on it is a drop. No Tab stop:
+                     the board stays one, and 📍 Spaces… opens a zone's card from the keyboard. A press doesn't take the
+                     keys: in one window a focus ring would show on stream once a key is pressed, and so would a tooltip
+                     (no title). While ✎ Edit board is on it is the plain label, as a space's click goes to the editing
+                     then.) -->
+                <button
+                  tabindex="-1"
+                  class="zone target"
+                  class:drop-on={dropHover.at === `zone:${z.id}`}
+                  data-zone={z.id}
+                  onmousedown={(e) => e.preventDefault()}
+                  onclick={() => !drag && onzonecard(z.id)}>{label}</button
+                >
+              {:else}
+                <div class="zone" class:target={!!ontoken} class:drop-on={dropHover.at === `zone:${z.id}`} data-zone={z.id}>{label}</div>
+              {/if}
             {/if}
           {/each}
         </div>
@@ -443,8 +463,18 @@
     outline: 5px dashed #ffcc00;
     outline-offset: 3px;
   }
+  /* The host's zone label is a button (it opens the zone's card): it looks and wraps as the viewers' label does, with no
+     hover change (in one window viewers see it). */
+  button.zone {
+    white-space: normal;
+    text-align: inherit;
+  }
+  button.zone:hover {
+    background: rgba(42, 8, 69, 0.9);
+  }
   .zone,
   .win {
+    margin: 0;
     padding: 6px 18px;
     border-radius: 12px;
     background: rgba(42, 8, 69, 0.9);

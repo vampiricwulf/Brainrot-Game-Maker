@@ -27,7 +27,8 @@ import {
 import { jeopardyGame } from './testgame';
 import { addSampleGame } from './samples';
 import { newRpgRound, newScreen, newVariant } from './rpg';
-import { newWheel } from './tools';
+import { newDice, newWheel } from './tools';
+import { setButtonDice } from './listedit';
 import { DEAL_TEMPLATES, dealFromTemplate } from './deals';
 import { newBoardGameRound } from './boardgame';
 import { newStatField } from './toolset';
@@ -490,7 +491,16 @@ describe('step labels', () => {
     expect(step((g) => (el(g)[0].role = { class: 'item' })).label).toBe('Made “Welcome” a pile of tokens');
     expect(step((g) => (el(g)[1].role!.class = 'interactable')).label).toBe('Made “Old Man” an interactable');
     expect(step((g) => (el(g)[1].role = undefined)).label).toBe('Made “Old Man” scenery');
-    expect(step((g) => (el(g)[1].role!.to = { map: 'm', screen: 's' })).label).toBe('Changed destination of object “Old Man”');
+    // (Where a doorway leads is its 🚪 Go to a screen's: MERGES-3-SPEC §D.)
+    const before = sample();
+    el(before)[1].role!.actions = [{ id: 'go', do: 'move', to: { map: 'm', screen: 's' }, who: 'party' }];
+    const after = structuredClone(before);
+    const go = el(after)[1].role!.actions![0] as Extract<Action, { do: 'move' }>;
+    go.to = { map: 'm', screen: 't' };
+    expect(describeStep(diff(before, after), before, after).label).toBe('Changed screen of button “Go to a screen”');
+    const arrived = structuredClone(before);
+    (el(arrived)[1].role!.actions![0] as Extract<Action, { do: 'move' }>).arrive = 'x';
+    expect(describeStep(diff(before, arrived), before, arrived).label).toBe('Changed arrival point of button “Go to a screen”');
   });
 
   it('shows a step that changed several separate things where they all are', () => {
@@ -569,6 +579,32 @@ describe('step labels', () => {
     gone.statFields!.pop();
     gone.wheels[0].segments[0].actions![0] = { id: 'b1', do: 'stat', field: '', op: 'add', amount: 1 };
     expect(describeStep(diff(giving, gone), giving, gone)).toMatchObject({ label: 'Deleted token “Potion”', place: { tab: 'stats' } });
+  });
+
+  it('a 🎲 Roll dice button’s row is named by its saved dice’s name now (MERGES-3-SPEC §L)', () => {
+    const fate = (g: Game) => g.dice.push({ ...newDice('Fate dice'), id: 'fate' });
+    const roll = (g: Game) => g.wheels[0].segments[0].actions![0] as Extract<Action, { do: 'dice' }>;
+    const linked = (g: Game) => {
+      fate(g);
+      g.wheels[0].segments[0].actions = [{ id: 'b1', do: 'dice', dice: 'd20' }];
+    };
+    const before = sample();
+    linked(before);
+    const typed = structuredClone(before);
+    setButtonDice(typed, roll(typed), 'fate dice');
+    expect(roll(typed)).toEqual({ id: 'b1', do: 'dice', dice: 'Fate dice', diceId: 'fate' });
+    expect(describeStep(diff(before, typed), before, typed).label).toBe('Changed dice of button “Roll Fate dice”');
+    const renamed = structuredClone(typed);
+    renamed.dice[0].name = 'Chaos dice';
+    expect(describeStep(diff(typed, renamed), typed, renamed).label).toBe('Renamed dice “Chaos dice”');
+    const gone = structuredClone(renamed);
+    gone.wheels[0].segments[0].actions = [];
+    expect(describeStep(diff(renamed, gone), renamed, gone).label).toBe('Deleted button “Roll Chaos dice”');
+    // (Typed again as standard dice: the link goes.)
+    const plain = structuredClone(renamed);
+    setButtonDice(plain, roll(plain), '2d6');
+    expect(roll(plain)).toEqual({ id: 'b1', do: 'dice', dice: '2d6' });
+    expect(describeStep(diff(renamed, plain), renamed, plain).label).toBe('Changed dice of button “Roll 2d6”');
   });
 
   it('shows buttons pasted on a wheel slice or a token, with the tokens they bring, where they were pasted', () => {
@@ -999,5 +1035,52 @@ describe('a question button’s ✎ Question… dialog', () => {
     expect(edit((q) => ((q.cards![0].elements[0] as TextEl).text = 'Shhh')).where).toContain('question › Hint');
     expect(edit((q) => (q.choices![1].text = 'Bacon')).label).toContain('choice B');
     expect(edit((q) => (q.hostNotes = 'Be kind')).where).toContain('question');
+  });
+});
+
+describe('a board game zone’s buttons in the history (MERGES-3-SPEC §Z.5)', () => {
+  it('names a zone’s button as a space’s is named, and its Undo goes to the zone', () => {
+    const before = sample();
+    const race = newBoardGameRound('Race');
+    race.zones.push({ id: 'z1', name: 'Shadow Realm', slide: { background: {}, elements: [] } });
+    before.rounds.push(race);
+    const zone = (g: Game) => (g.rounds.at(-1) as BoardGameRound).zones[0];
+    const added = structuredClone(before);
+    zone(added).actions = [{ id: 'b1', do: 'note', text: 'Roll a 6 to escape' }];
+    const r = describeStep(diff(before, added), before, added);
+    expect(r.label).toBe('Added button “📝 Roll a 6 to escape”');
+    expect(r.undoPlace).toMatchObject({ tab: 'round', round: race.id, part: { kind: 'zone', zone: 'z1' } });
+    // (Its words changed: the button, named.)
+    const typed = structuredClone(added);
+    (zone(typed).actions![0] as Extract<Action, { do: 'note' }>).text = 'Roll a 5 or 6';
+    expect(describeStep(diff(added, typed), added, typed).undoPlace).toMatchObject({ part: { kind: 'zone', zone: 'z1' } });
+  });
+
+  it('a step on the zone list itself (added, moved, deleted) shows the list, its row flashing: not the zone’s panel', () => {
+    const before = sample();
+    const race = newBoardGameRound('Race');
+    const zoneOf = (id: string, name: string) => ({ id, name, slide: { background: {}, elements: [] } });
+    race.zones.push(zoneOf('z1', 'Shadow Realm'), zoneOf('z2', 'Jail'));
+    before.rounds.push(race);
+    const zones = (g: Game) => (g.rounds.at(-1) as BoardGameRound).zones;
+    const inList = (r: ReturnType<typeof describeStep>) =>
+      [r.place, r.undoPlace].map((p) => (p?.tab === 'round' && p.part?.kind === 'zone' ? !!p.part.inList : 'not the zone'));
+    const moved = structuredClone(before);
+    zones(moved).reverse();
+    expect(describeStep(diff(before, moved), before, moved).undoPlace).toMatchObject({ part: { kind: 'zone', inList: true } });
+    expect(inList(describeStep(diff(before, moved), before, moved))).toEqual([true, true]);
+    const added = structuredClone(before);
+    zones(added).push(zoneOf('z3', 'Moon'));
+    expect(describeStep(diff(before, added), before, added).place).toMatchObject({ part: { kind: 'zone', zone: 'z3', inList: true } });
+    const deleted = structuredClone(before);
+    zones(deleted).splice(0, 1);
+    expect(describeStep(diff(before, deleted), before, deleted).undoPlace).toMatchObject({ part: { kind: 'zone', zone: 'z1', inList: true } });
+    // (A change inside a zone, its name or its buttons, opens its panel.)
+    const renamed = structuredClone(before);
+    zones(renamed)[0].name = 'Shadow Zone';
+    expect(inList(describeStep(diff(before, renamed), before, renamed))).toEqual([false, false]);
+    const button = structuredClone(before);
+    zones(button)[0].actions = [{ id: 'b1', do: 'note', text: 'Roll a 6' }];
+    expect(inList(describeStep(diff(before, button), before, button))).toEqual([false, false]);
   });
 });

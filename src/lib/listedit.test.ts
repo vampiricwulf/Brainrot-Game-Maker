@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   addTalk,
+  aimPastedMove,
+  aimPastedRefs,
+  BOARD_KINDS,
+  boardKindFits,
+  buttonDice,
   clearOffset,
   copyActions,
   copyDealPart,
@@ -21,11 +26,23 @@ import {
   newShowTarget,
   pasteFor,
   retargetShow,
+  rewardFits,
+  setShowTarget,
+  showTargetHere,
+  unlinkGotos,
+  winTargetFits,
+  setButtonDice,
   showTarget,
   type ShowAction,
 } from './listedit';
 import { newBoardGameRound } from './boardgame';
-import { CARD_NAME_MAX, newImageEl, slideText, textSlide, type Action, type ItemDef, type SavedCard, type WheelSegment } from './model';
+import { newDice } from './tools';
+import { newWorld } from './rpg';
+import { addCopied, type Held } from './roundcopy';
+import { newStatField } from './toolset';
+import { clone } from './ops';
+import { newWheel } from './tools';
+import { CARD_NAME_MAX, newGame, newImageEl, slideText, textSlide, type Action, type ItemDef, type SavedCard, type WheelSegment } from './model';
 
 describe('list editing', () => {
   it('moves an entry to its new place, the others closing up', () => {
@@ -98,6 +115,31 @@ describe('list editing', () => {
     expect(c.slide.elements[0].id).not.toBe(z.slide.elements[0].id);
     c.slide.elements.length = 0;
     expect(z.slide.elements).toHaveLength(1);
+  });
+
+  it('copies a zone’s buttons with ids of their own (MERGES-3-SPEC §Z.5)', () => {
+    const z = { id: 'z1', name: 'Shadow Realm', slide: textSlide('Stuck'), actions: [{ id: 'a1', do: 'dice', dice: 'd6' } as const] };
+    const c = copyZone(z, ['Shadow Realm']);
+    expect(c.actions).toMatchObject([{ do: 'dice', dice: 'd6' }]);
+    expect(c.actions![0].id).not.toBe('a1');
+    c.actions!.length = 0;
+    expect(z.actions).toHaveLength(1);
+    // (None: none.)
+    expect(copyZone({ id: 'z2', name: 'Void', slide: textSlide('') }, []).actions).toBeUndefined();
+  });
+
+  it('a deleted space or zone: every Send to it points nowhere, a zone’s own buttons’ too (MERGES-3-SPEC §Z.5)', () => {
+    const round = newBoardGameRound('Board');
+    const [a, b] = round.spaces;
+    round.zones.push({ id: 'z', name: 'Shadow Realm', slide: textSlide(''), actions: [{ id: 'e', do: 'goto', space: a.id, who: 'ask' }] });
+    b.onLand = [{ id: 'g', do: 'goto', zone: 'z', who: 'ask' }];
+    b.onPass = [{ id: 'p', do: 'goto', space: a.id, who: 'ask' }];
+    unlinkGotos(round, { space: a.id });
+    expect(round.zones[0].actions![0]).toMatchObject({ do: 'goto', space: undefined });
+    expect(b.onPass[0]).toMatchObject({ do: 'goto', space: undefined });
+    expect(b.onLand[0]).toMatchObject({ do: 'goto', zone: 'z' });
+    unlinkGotos(round, { zone: 'z' });
+    expect(b.onLand[0]).toMatchObject({ do: 'goto', zone: undefined });
   });
 
   it('copies a 🤫 card made ahead: its own id and items’ ids, the same words, named “… (copy)”', () => {
@@ -238,26 +280,47 @@ describe('copying a deal’s part and a die', () => {
   });
 });
 
-describe('pasting buttons: score cards and effects are a slice’s or face’s', () => {
+describe('pasting buttons: a Score keeps its kind and its card in every list (MERGES-3-SPEC §S.5)', () => {
   const copied: Action[] = [
     { id: 'c1', do: 'score', amount: 100, card: true },
     { id: 's1', do: 'score', amount: 0, card: true, effect: { kind: 'steal', amount: 300 } },
+    { id: 'b1', do: 'score', amount: 0, card: true, effect: { kind: 'setScore', amount: 0 } },
+    { id: 'd1', do: 'score', amount: 0, card: true, effect: { kind: 'addRollTimes', multiplier: 100 } },
     { id: 'p1', do: 'score', amount: -50, who: 'all' },
     { id: 't1', do: 'timer', seconds: 10 },
   ];
 
-  it('a slice or face keeps them as they are', () => {
-    expect(pasteFor(copied, true)).toEqual(copied);
+  it('a die face keeps them all as they are', () => {
+    expect(pasteFor(copied, 'dice')).toEqual(copied);
   });
 
-  it('any other list leaves out an effect and makes a card a plain button for the host to pick who, never changing the copy', () => {
+  it('a wheel slice, a space, an object or a token keeps a kind and a card; only + dice total × N is left out, never changing the copy', () => {
     const before = JSON.stringify(copied);
-    expect(pasteFor(copied, false)).toEqual([
-      { id: 'c1', do: 'score', amount: 100, who: 'ask' },
-      { id: 'p1', do: 'score', amount: -50, who: 'all' },
-      { id: 't1', do: 'timer', seconds: 10 },
-    ]);
+    const kept = copied.filter((a) => a.id !== 'd1');
+    expect([pasteFor(copied, 'wheel'), pasteFor(copied), pasteFor(copied, undefined, true)]).toEqual([kept, kept, kept]);
     expect(JSON.stringify(copied)).toBe(before);
+  });
+});
+
+describe('board-game buttons: which lists hold them', () => {
+  const plain = newGame();
+  const withBoard = newGame();
+  withBoard.rounds.push(newBoardGameRound('Board'));
+  const fits = (place: 'space' | 'moves' | 'none', game = withBoard, adding = true) => BOARD_KINDS.filter((k) => boardKindFits(k, place, game, adding));
+
+  it('a space holds all four, in any game', () => {
+    expect(fits('space', plain)).toEqual(['goto', 'steps', 'skip', 'again']);
+  });
+
+  it('a token’s Spend, a slice’s and a face’s offer the three moves once the game has a board-game round, never 📍 Send to', () => {
+    expect(fits('moves')).toEqual(['steps', 'skip', 'again']);
+    expect(fits('moves', plain)).toEqual([]);
+  });
+
+  it('a paste keeps the three there whatever the game has; Send to stays out, and an RPG object’s list takes none', () => {
+    expect(fits('moves', plain, false)).toEqual(['steps', 'skip', 'again']);
+    expect(fits('none', withBoard, false)).toEqual([]);
+    expect(fits('none')).toEqual([]);
   });
 });
 
@@ -283,12 +346,136 @@ describe('a new or pasted 🙈 Hide where map screens are the only target (a tok
   });
 });
 
+describe('a Show / Hide aimed at 🏆 How to win (MERGES-3-SPEC §W.5, W2)', () => {
+  const none = { objects: [], spaces: [] };
+
+  it('the editor’s select: `w` round trips as `win: true`, one target, the others go', () => {
+    const a: ShowAction = { id: '1', do: 'hide', space: 's1', screen: { map: 'm', screen: 'x' } };
+    setShowTarget(a, 'w');
+    expect(a).toEqual({ id: '1', do: 'hide', win: true });
+    expect(showTarget(a)).toBe('w');
+    setShowTarget(a, 's:s2');
+    expect(a).toEqual({ id: '1', do: 'hide', space: 's2' });
+  });
+
+  it('is here only where the list may hold it (a space’s or zone’s; a token’s, a slice’s or a face’s with a board-game round)', () => {
+    expect([showTargetHere('w', 'reveal', { ...none, win: true }), showTargetHere('w', 'hide', { ...none, win: true })]).toEqual([true, true]);
+    expect([showTargetHere('w', 'reveal', none), showTargetHere('w', 'hide', { ...none, win: false })]).toEqual([false, false]);
+  });
+
+  it('the editor offers it on a space’s list in any game, a token’s, a slice’s or a face’s only with a board-game round, and nowhere else', () => {
+    const plain = newGame();
+    const withBoard = newGame();
+    withBoard.rounds.push(newBoardGameRound('Board'));
+    const places = ['space', 'moves', 'none'] as const;
+    expect(places.map((p) => winTargetFits(p, plain))).toEqual([true, false, false]);
+    expect(places.map((p) => winTargetFits(p, withBoard))).toEqual([true, true, false]);
+  });
+
+  it('a new Hide with nothing else to aim at aims at it; anything else here comes first', () => {
+    expect(newShowTarget('hide', { ...none, win: true })).toBe('w');
+    expect(newShowTarget('hide', { ...none, screens: ['m1/cave'], win: true })).toBe('c:m1/cave');
+    // Masked (one window, in play): the editor passes no screens, so it still aims at How to win.
+    expect(newShowTarget('hide', { ...none, screens: [], win: true })).toBe('w');
+    expect(newShowTarget('hide', { ...none, spaces: ['s1'], win: true })).toBe('s:s1');
+    expect(newShowTarget('reveal', { ...none, win: true })).toBe('next');
+  });
+
+  it('a pasted one keeps it where it may be held, else aims again', () => {
+    const keep: ShowAction = { id: '1', do: 'reveal', win: true };
+    retargetShow(keep, { ...none, spaces: ['s1'], win: true });
+    expect(keep).toEqual({ id: '1', do: 'reveal', win: true });
+    const moved: ShowAction = { id: '2', do: 'reveal', win: true };
+    retargetShow(moved, { objects: ['chest'], spaces: [] });
+    expect(moved).toEqual({ id: '2', do: 'reveal', object: 'chest' });
+  });
+});
+
+describe('a pasted 🚪 Go to a screen (MERGES-3-SPEC §D.5)', () => {
+  it('keeps an Arrive at that is on the screen it goes to, and clears one that isn’t', () => {
+    const world = newWorld('Land');
+    const map = world.maps[0];
+    const [a1] = map.screens;
+    const rock = newImageEl('x');
+    a1.slide.elements.push(rock);
+    const kept: Extract<Action, { do: 'move' }> = { id: 'k', do: 'move', to: { map: map.id, screen: a1.id }, arrive: rock.id, who: 'party' };
+    aimPastedMove(kept, world);
+    expect(kept).toMatchObject({ to: { map: map.id, screen: a1.id }, arrive: rock.id });
+    // From another world: aimed at this one's first screen, and its object there is gone.
+    const moved: Extract<Action, { do: 'move' }> = { id: 'm', do: 'move', to: { map: 'elsewhere', screen: 'x' }, arrive: 'their-rock', who: 'party' };
+    aimPastedMove(moved, world);
+    expect(moved.to).toEqual({ map: map.id, screen: a1.id });
+    expect('arrive' in moved).toBe(false);
+    // An object of the right world, but not on that screen.
+    const stale: Extract<Action, { do: 'move' }> = { id: 's', do: 'move', to: { map: map.id, screen: a1.id }, arrive: 'gone' };
+    aimPastedMove(stale, world);
+    expect(stale.arrive).toBeUndefined();
+  });
+});
+
+describe('a pasted button’s token, shop and wheel, on its settled ids (MERGES-3-SPEC §X.5)', () => {
+  it('keep this game’s own one the paste settled on, and pick again one this game still hasn’t got', () => {
+    const from = newGame();
+    const gold = newStatField('Gold');
+    from.statFields = [gold];
+    from.wheels.push(newWheel('Spin'));
+    // (Held: the Gold, not the wheel or the shop the buttons name.)
+    const held: Held = { wheels: [], dice: [], statFields: [gold], shops: [], cards: [], media: [] };
+    const to = newGame();
+    const first = newStatField('Tickets');
+    const mine = newStatField('Gold');
+    to.statFields = [first, mine];
+    to.wheels.push(newWheel('Here'));
+    to.shops = [{ id: 'shop-here', name: 'Market', currency: first.id, stock: [] }];
+    const list: Action[] = [
+      { id: 'g', do: 'stat', field: gold.id, op: 'add', amount: 3 },
+      { id: 's', do: 'shop', shop: 'their-shop' },
+      { id: 'w', do: 'wheel', wheel: from.wheels[0].id, also: [from.wheels[0].id, 'players'] },
+    ];
+    const settled = addCopied(to, list, held).pasted;
+    for (const a of settled) aimPastedRefs(a, to, to.statFields);
+    // The Gold is this game's own (same name and content), not re-aimed at the first token.
+    expect(settled[0]).toMatchObject({ do: 'stat', field: mine.id });
+    expect(settled[1]).toMatchObject({ do: 'shop', shop: 'shop-here' });
+    expect(settled[2]).toMatchObject({ do: 'wheel', wheel: to.wheels[0].id, also: ['players'] });
+    expect(to.statFields.map((f) => f.name)).toEqual(['Tickets', 'Gold']);
+  });
+});
+
+describe('a button pasted into a 🎁 reward list (rewardFits)', () => {
+  it('one giving a game’s or an opponent’s token is left out, before its token comes along; a player’s fits', () => {
+    const from = newGame();
+    const pot = { ...newStatField('Pot'), owner: 'game' as const };
+    const tickets = newStatField('Tickets');
+    from.statFields = [pot, tickets];
+    const held: Held = { wheels: [], dice: [], statFields: clone(from.statFields), shops: [], cards: [], media: [] };
+    const list: Action[] = [
+      { id: 'p', do: 'stat', field: pot.id, op: 'add', amount: 1 },
+      { id: 't', do: 'stat', field: tickets.id, op: 'add', amount: 1 },
+      { id: 'x', do: 'stat', field: 'gone', op: 'add', amount: 1 },
+      { id: 's', do: 'stat', field: tickets.id, op: 'set', amount: 1 },
+    ];
+    // In another game, from the clipboard's tokens: only the player's token, and one to pick again here.
+    const to = newGame();
+    to.statFields = [newStatField('Tickets')];
+    const fits = list.filter((a) => rewardFits(a, to, held.statFields));
+    expect(fits.map((a) => a.id)).toEqual(['t', 'x']);
+    addCopied(to, fits, held);
+    expect(to.statFields.map((f) => f.name)).toEqual(['Tickets']);
+    // In the same game, by this game's own.
+    expect(list.filter((a) => rewardFits(a, from, [])).map((a) => a.id)).toEqual(['t', 'x']);
+    // (An opponent's, the Boss's HP, too.)
+    const boss = { ...newStatField('HP'), owner: 'opponent' as const, opponent: 'The Boss' };
+    expect(rewardFits({ id: 'b', do: 'stat', field: boss.id, op: 'add', amount: 1 }, { statFields: [boss] }, [])).toBe(false);
+  });
+});
+
 describe('💬 Talk buttons in lists', () => {
   const talk: Action = { id: 't', do: 'popup', slide: textSlide('Hello'), talk: true };
   it('pasted onto an RPG object’s list it stays a 💬 Talk; anywhere else it’s a plain Show a slide', () => {
-    expect(pasteFor([talk], false, true)).toEqual([talk]);
-    expect(pasteFor([talk], false)).toEqual([{ id: 't', do: 'popup', slide: talk.slide }]);
-    expect(pasteFor([talk], true)).toEqual([{ id: 't', do: 'popup', slide: talk.slide }]);
+    expect(pasteFor([talk], undefined, true)).toEqual([talk]);
+    expect(pasteFor([talk])).toEqual([{ id: 't', do: 'popup', slide: talk.slide }]);
+    expect(pasteFor([talk], 'wheel')).toEqual([{ id: 't', do: 'popup', slide: talk.slide }]);
   });
   it('the editor’s dialogue slide is the first 💬 Talk; ＋ Add dialogue slide puts a new one first', () => {
     const role: { actions?: Action[] } = { actions: [{ id: 'n', do: 'note', text: 'x' }] };
@@ -297,5 +484,27 @@ describe('💬 Talk buttons in lists', () => {
     expect(role.actions!.map((a) => a.id)).toEqual([t.id, 'n']);
     expect(firstTalk(role.actions)).toBe(t);
     expect(isTalk(t) && slideText(t.slide)).toBe('');
+  });
+});
+
+describe('a 🎲 Roll dice button’s box (MERGES-3-SPEC §L.4)', () => {
+  type Roll = Extract<Action, { do: 'dice' }>;
+  it('links saved dice by their name trimmed, the first of two alike; an emptied box links none', () => {
+    const game = {
+      dice: [
+        { ...newDice(' Fate dice'), id: 'fate' },
+        { ...newDice('Fate dice'), id: 'twin' },
+        { ...newDice(''), id: 'blank' },
+      ],
+    };
+    const a: Roll = { id: 'b', do: 'dice', dice: 'd20' };
+    setButtonDice(game, a, '  FATE DICE ');
+    expect(a).toEqual({ id: 'b', do: 'dice', dice: ' Fate dice', diceId: 'fate' });
+    expect(buttonDice(game, a)).toBe(game.dice[0]);
+    for (const text of ['', '  ']) {
+      setButtonDice(game, a, text);
+      expect(a).toEqual({ id: 'b', do: 'dice', dice: text });
+      expect(buttonDice(game, a)).toBeUndefined();
+    }
   });
 });

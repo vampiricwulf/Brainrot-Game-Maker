@@ -19,6 +19,7 @@ import {
 import { clueSlides, followClueText, keepCardTitles, lookOf, makeClueText } from './cluetext';
 import { ANY_SERVER, phoneCard } from './phonecard';
 import { addCard, setPartnerGame } from './partner';
+import { newBoardGameRound } from './boardgame';
 
 const board = (g: Game, i: number = 0) => g.rounds[i] as BoardRound;
 import {
@@ -602,5 +603,29 @@ describe('🚫 No Pass on a tile', () => {
     expect(noPassBadge({ ...clue, type: 'partner' })).toBe(false);
     expect(noPassBadge({ ...clue, empty: true })).toBe(false);
     expect(noPassBadge(newClue())).toBe(false);
+  });
+});
+
+describe('a board game round copied (reidRound)', () => {
+  it('its zones’ buttons get ids of their own, and a Send to follows the copy’s spaces and zones (MERGES-3-SPEC §Z.5)', () => {
+    const round = newBoardGameRound('Race');
+    round.zones.push({
+      id: 'z',
+      name: 'Shadow Realm',
+      slide: textSlide(''),
+      actions: [
+        { id: 'e1', do: 'goto', space: round.spaces[0].id, who: 'ask' },
+        { id: 'e2', do: 'goto', zone: 'z', who: 'ask' },
+      ],
+    });
+    round.spaces[1].onLand = [{ id: 's1', do: 'goto', zone: 'z', who: 'ask' }];
+    const copy = reidRound(clone(round));
+    const [zone] = copy.zones;
+    expect(zone.id).not.toBe('z');
+    expect(zone.actions!.map((a) => a.id)).not.toContain('e1');
+    expect(zone.actions![0]).toMatchObject({ space: copy.spaces[0].id });
+    expect(copy.spaces[0].id).not.toBe(round.spaces[0].id);
+    expect(zone.actions![1]).toMatchObject({ zone: zone.id });
+    expect(copy.spaces[1].onLand![0]).toMatchObject({ zone: zone.id });
   });
 });

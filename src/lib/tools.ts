@@ -336,6 +336,11 @@ export function needsSource(a: ScoreAction): boolean {
  * `targets` are the players it's for; `source` is the victim for steal/swap; `rollTotal` feeds addRollTimes.
  */
 export function actionDeltas(session: Session, a: ScoreAction, targets: Id[], source: Id | undefined, rollTotal = 0): Record<Id, number> {
+  // (A player removed from the show since the card went up counts for nothing: a steal's share goes to the others, and
+  // with nobody left to steal from or give to, nothing changes, so the card waits for the host to pick someone.)
+  const here = (id: Id | undefined) => !!id && session.players.some((p) => p.id === id);
+  targets = targets.filter(here);
+  if (!here(source)) source = undefined;
   const d: Record<Id, number> = {};
   const add = (id: Id, n: number) => n && (d[id] = (d[id] ?? 0) + n);
   switch (a.kind) {

@@ -25,13 +25,15 @@
   import Stage from '../../lib/Stage.svelte';
   import SlideView from '../../lib/slide/SlideView.svelte';
   import { app, toast } from '../../lib/app.svelte';
-  import { adoptUsedBy, clipboard, holdUsedBy } from '../../lib/clipboard.svelte';
+  import { clipboard, holdUsedBy } from '../../lib/clipboard.svelte';
+  import { addCopied } from '../../lib/roundcopy';
   import { copyIsTheBrowsers } from '../../lib/undokeys';
   import { nameStep, step, stepAsync } from '../../lib/history.svelte';
   import { addMediaFile } from '../../lib/media.svelte';
   import { type Dir8, type Screen, type ScreenRef, type ScreenVariant, type World, type WorldMap } from '../../lib/model';
   import { clone } from '../../lib/ops';
   import {
+    classLabel,
     DIR_ARROW,
     DIR_NAME,
     DIRS,
@@ -64,6 +66,7 @@
     refsTo,
     seamBlocked,
     toggleSeam,
+    waysOut,
   } from '../../lib/worldedit';
   import MediaPicker from '../slide/MediaPicker.svelte';
   import { isGameDrop, mediaDrop, wrongFile } from '../../lib/mediadrop';
@@ -470,14 +473,19 @@
     const src = clipboard.screen;
     if (!src) return void toast('Copy a screen first (right-click it, or Ctrl+C)');
     if (full(map)) return;
-    const copy = copyScreen(src, src.name);
+    let copy = copyScreen(src, src.name);
+    let said = '';
     step(`Pasted screen “${copy.name}”`, () => {
-      adoptUsedBy(game, copy);
+      // (What its objects use comes along: this game's own where it has the same one, MERGES-3-SPEC §X.2.)
+      const settled = addCopied(game, copy, clipboard, { live: !!app.editGame });
+      copy = settled.pasted;
+      said = settled.said;
       // (On a ＋ past the edge: a free cell on the map, which doesn't grow for a paste.)
       [[copy.col, copy.row]] = cell && cell[0] < map.cols && cell[1] < map.rows && !screenAt(map, ...cell) ? [cell] : freeCells(map, 1);
       map.screens.push(copy);
     });
     selectOnly(copy);
+    if (said) toast(said);
   }
 
   // ---------- Rows and columns ----------
@@ -690,7 +698,7 @@
       verbs: [
         {
           label: '★ Make it the main look',
-          onclick: () => step(`Made “${v.name}” the main look of ${s.name}`, () => makeMainLook(s, v, world)),
+          onclick: () => step(`Made “${v.name}” the main look of ${s.name}`, () => makeMainLook(s, v, game)),
           hint: 'Its own picture takes its place',
         },
       ],
@@ -1123,7 +1131,6 @@
 
   const blockedSide = (s: Screen, d: Dir8) => s.exits?.[d]?.kind === 'blocked';
   const warpSide = (s: Screen, d: Dir8) => s.exits?.[d]?.kind === 'warp';
-  const doorways = (s: Screen) => s.slide.elements.filter((e) => e.role?.class === 'doorway');
   const isStart = (s: Screen) => sameRef(start, { map: map.id, screen: s.id });
   const screenName = (ref?: { map: string; screen: string }) => {
     const m = world.maps.find((x) => x.id === ref?.map);
@@ -1383,7 +1390,10 @@
                           >{#if code}<span class="long">{'Screen '}</span>{code}{:else}{s.name}{/if}</span
                         >
                         {#if isStart(s)}<span class="start" title="The party starts here">🏁</span>{/if}
-                        {#if doorways(s).length || DIRS.some((d) => warpSide(s, d))}<span class="door" title="Has doorways or warps">🚪</span>{/if}
+                        {#if waysOut(s).length || DIRS.some((d) => warpSide(s, d))}<span
+                            class="door"
+                            title="Has ways out: doorways, Go to a screen buttons or warps">🚪</span
+                          >{/if}
                       </button>
                     {:else}
                       <button
@@ -1560,10 +1570,12 @@
                 </tbody>
               </table>
             {/if}
-            {#if doorways(sel).length}
+            {#if waysOut(sel).length}
               <h4>Doorways</h4>
-              <ul class="small">
-                {#each doorways(sel) as dw (dw.id)}<li>{dw.name || 'Doorway'} → {screenName(dw.role?.to)}</li>{/each}
+              <ul class="small" data-doorways>
+                {#each waysOut(sel) as w (w.el.id)}<li
+                    >{w.el.name || classLabel(w.el.role?.class) || 'Object'} → {w.to.map((t) => screenName(t)).join(', ') || 'nowhere'}</li
+                  >{/each}
               </ul>
             {/if}
             <div class="row">

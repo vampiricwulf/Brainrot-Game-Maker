@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { newGame, type SlideElement, type World } from './model';
-import { actionProblem, objectPointsNowhere } from './refs';
+import { newGame, type Action, type SlideElement, type World } from './model';
+import { actionProblem, allActions, objectPointsNowhere } from './refs';
 import { newBoardGameRound, moverDiceUnknown } from './boardgame';
 
 function withWorld() {
@@ -71,6 +71,20 @@ describe('what points nowhere', () => {
     expect(actionProblem(game, { id: 'a', do: 'reveal', item: 'gone' })).toBe('That item no longer exists');
   });
 
+  it('Show / Hide How to win: on a round with no How to win it says so; elsewhere the round being played says when it runs (MERGES-3-SPEC §W)', () => {
+    const game = newGame();
+    const round = newBoardGameRound('Board');
+    game.rounds = [round];
+    const win: Action = { id: 'a', do: 'reveal', win: true };
+    expect(actionProblem(game, win, { board: round })).toBe('This round has no How to win');
+    expect(actionProblem(game, { ...win, do: 'hide' }, { board: round })).toBe('This round has no How to win');
+    expect(actionProblem(game, win)).toBeNull();
+    round.winNotes = 'Reach Finish';
+    expect(actionProblem(game, win, { board: round })).toBeNull();
+    // (Not a map screen, with a `screen` beside it, nor a missing object.)
+    expect(actionProblem(game, { ...win, screen: { map: 'gone', screen: 'gone' } } as Action, { board: round })).toBeNull();
+  });
+
   it('a pile of tokens naming a token gone; a game’s (picking it up adds to it), none named, or one that gives nothing, is fine', () => {
     const { game, world } = withWorld();
     const pile = { id: 'o', kind: 'shape', role: { class: 'item', item: 'gold', qty: 10 } } as SlideElement;
@@ -88,11 +102,47 @@ describe('what points nowhere', () => {
     expect(objectPointsNowhere(game, { ...pile, role: { class: 'item', qty: 5, nothing: true } }, world)).toBe(false);
   });
 
+  it('a 🎲 Roll dice button linked to saved dice that were deleted; dice typed in are never “gone”', () => {
+    const game = newGame();
+    game.dice = [{ id: 'fate', name: 'Fate dice', showTotal: true, dice: [{ id: 'fd', sides: 6, count: 4 }] }];
+    const roll = { id: 'a', do: 'dice' as const, dice: 'Fate dice', diceId: 'fate' };
+    expect(actionProblem(game, roll)).toBeNull();
+    game.dice[0].name = 'Chaos dice';
+    expect(actionProblem(game, roll)).toBeNull();
+    game.dice = [];
+    expect(actionProblem(game, roll)).toBe('Those dice no longer exist');
+    for (const dice of ['Fate dice', '2d6', 'nonsense']) expect(actionProblem(game, { id: 'a', do: 'dice', dice })).toBeNull();
+  });
+
   it('Move by dice the app can’t read', () => {
     const r = newBoardGameRound('B');
     r.mover = { kind: 'dice', dice: '2d6+1' };
     expect(moverDiceUnknown(r)).toBe(true);
     r.mover = { kind: 'dice', dice: '2d6' };
     expect(moverDiceUnknown(r)).toBe(false);
+  });
+});
+
+describe('every button of a board round, its zones’ too (MERGES-3-SPEC §Z.5)', () => {
+  it('allActions takes in a zone’s Buttons list', () => {
+    const game = newGame();
+    const round = newBoardGameRound('Board');
+    round.spaces[1].onLand = [{ id: 'land', do: 'note', text: 'Land' }];
+    round.spaces[1].onPass = [{ id: 'pass', do: 'note', text: 'Pass' }];
+    round.zones.push({ id: 'z', name: 'Shadow Realm', slide: { background: {}, elements: [] }, actions: [{ id: 'escape', do: 'dice', dice: 'd6' }] });
+    game.rounds = [round];
+    expect(allActions(game).map((a) => a.id)).toEqual(['pass', 'land', 'escape']);
+  });
+});
+
+describe('a 💯 Change the score button’s kind (MERGES-3-SPEC §S.2)', () => {
+  it('steal, swap, set and multiply work in every list; only + dice total × N needs a slice or a face (a die’s)', () => {
+    const game = newGame();
+    const score = (effect: NonNullable<Extract<Action, { do: 'score' }>['effect']>): Action => ({ id: 'x', do: 'score', amount: 0, card: true, effect });
+    for (const e of [{ kind: 'steal', amount: 300 }, { kind: 'swapScores' }, { kind: 'setScore', amount: 0 }, { kind: 'multiplyScore', factor: 2 }] as const)
+      expect([actionProblem(game, score(e)), actionProblem(game, score(e), { outcome: true })]).toEqual([null, null]);
+    const dice = score({ kind: 'addRollTimes', multiplier: 100 });
+    expect([actionProblem(game, dice), actionProblem(game, dice, { outcome: true })]).toEqual(['Only a die face can do that', null]);
+    expect(actionProblem(game, { id: 'c', do: 'score', amount: 100, card: true })).toBeNull();
   });
 });

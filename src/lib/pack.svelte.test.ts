@@ -69,6 +69,28 @@ describe('game packs', () => {
     expect(read.game.rounds).toHaveLength(1);
   });
 
+  it('a 🎲 Roll dice button linked to dice renamed since says their name now in game.json, for an older app (MERGES-3-SPEC §4.3)', async () => {
+    const g = game();
+    const roll = { id: 'b', do: 'dice' as const, dice: 'Fate dice', diceId: 'fate' };
+    const typed = { id: 't', do: 'dice' as const, dice: '2d6' };
+    const gone = { id: 'g', do: 'dice' as const, dice: 'Gone', diceId: 'gone' };
+    g.dice = [
+      {
+        id: 'fate',
+        name: 'Chaos dice',
+        showTotal: true,
+        dice: [{ id: 'die', sides: 1, count: 1, customFaces: [{ label: '1', actions: [roll, typed, gone] }] }],
+      },
+    ];
+    const before = JSON.stringify(g);
+    const { blob } = await buildPack(g);
+    const zip = await JSZip.loadAsync(await blob.arrayBuffer());
+    const saved = JSON.parse(await zip.file('game.json')!.async('string')) as Game;
+    expect(saved.dice[0].dice[0].customFaces![0].actions).toEqual([{ ...roll, dice: 'Chaos dice' }, typed, gone]);
+    // (The game itself is left as it is: a change there would be no step.)
+    expect(JSON.stringify(g)).toBe(before);
+  });
+
   it('still opens an older pack, its game.json stored and indented', async () => {
     const g = game();
     const { blob } = await buildZip([{ name: 'game.json', data: new Blob([JSON.stringify(g, null, 2)]) }]);

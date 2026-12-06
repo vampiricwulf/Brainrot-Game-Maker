@@ -760,7 +760,7 @@
             </div>
             {#if own}
               <div class="hint">Spending one does (▶ Spend in its menu in play):</div>
-              <ActionListEditor bind:actions={f.onUse} world={allWorldsAsOne(game)} askLabel="Whoever spent it" />
+              <ActionListEditor bind:actions={f.onUse} world={allWorldsAsOne(game)} askLabel="Whoever spent it" spend />
               <div class="by-type">
                 <label class="check small" title="Spending it does what it does and they keep it (worn gear: ▶ Use)"
                   ><input

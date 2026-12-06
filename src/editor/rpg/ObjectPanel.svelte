@@ -3,8 +3,9 @@
   import { tick } from 'svelte';
   import { app, editedGame } from '../../lib/app.svelte';
   import { step } from '../../lib/history.svelte';
-  import { COVER_LABEL_MAX, type ObjectClass, type Slide, type SlideElement, type World } from '../../lib/model';
+  import { COVER_LABEL_MAX, newId, type ObjectClass, type ScreenRef, type Slide, type SlideElement, type World } from '../../lib/model';
   import { addTalk, firstTalk } from '../../lib/listedit';
+  import { doorWays } from '../../lib/refs';
   import { shopButtonFor } from '../../lib/rpgpresets';
   import { classLabel, findIn, hiddenInPlay, OBJECT_CLASSES, setHiddenInPlay, type PlayLook } from '../../lib/rpg';
   import ColorBox from '../../lib/ColorBox.svelte';
@@ -20,9 +21,12 @@
   let dialogueOpen = $state(false);
 
   const CLASSES = OBJECT_CLASSES;
-  /** The settings each class uses (see ObjectRole). Its buttons (💬 Talk and 🛒 Shop among them) are every class's. */
+  /**
+   * The settings each class uses (see ObjectRole). Its buttons (🚪 Go to a screen, 💬 Talk and 🛒 Shop among them) are
+   * every class's: a doorway made another kind keeps where it led, as a plain Go to a screen button.
+   */
   const CLASS_KEYS: Partial<Record<ObjectClass, string[]>> = {
-    doorway: ['to', 'arrive', 'locked'],
+    doorway: ['locked'],
     item: ['item', 'qty', 'nothing'],
     npc: ['stats', 'statsShown'],
     shop: [],
@@ -30,7 +34,6 @@
 
   /** What a class change can throw away, as the Undo notice names it. */
   const DROPPED_NAMES: Record<string, string> = {
-    to: 'destination',
     locked: 'lock',
     stats: 'stats',
     actions: 'buttons',
@@ -73,7 +76,46 @@
     });
   }
 
-  const target = $derived(el.role?.to ? findIn(world, el.role.to) : null);
+  /**
+   * A doorway with no way through yet: "＋ Add where it leads" opens the Leads to picker here (the object it's open for),
+   * and picking a screen makes its 🚪 Go to a screen entry, first in its buttons, in one step.
+   */
+  let leadsFor = $state<string | null>(null);
+  const noWay = $derived(el.role?.class === 'doorway' && !doorWays(el.role.actions).length);
+  function addWay(ref: ScreenRef): void {
+    const r = el.role;
+    if (!r) return;
+    const id = newId();
+    step(`“${el.name?.trim() || 'Doorway'}” leads to ${findIn(world, ref)?.screen.name ?? 'a screen'}`, () => {
+      r.actions = [{ id, do: 'move', to: ref, who: 'party' }, ...(r.actions ?? [])];
+    });
+    leadsFor = null;
+    // (The keys go on to its row's screen list, where the next pick changes it.)
+    void tick().then(() => document.querySelector<HTMLSelectElement>(`[data-action="${id}"] select[aria-label="Leads to: screen"]`)?.focus());
+  }
+  let leadsBox = $state<HTMLElement>();
+  /** Opens the Leads to picker where the button was; the keys go on to its screen list. */
+  async function openLeads(): Promise<void> {
+    leadsFor = el.id;
+    await tick();
+    leadsBox?.querySelector<HTMLSelectElement>('select[aria-label="Leads to: screen"]')?.focus();
+  }
+  /** Esc puts the picker away, nothing picked: the button is back, with the keys. */
+  async function leadsKey(e: KeyboardEvent): Promise<void> {
+    if (e.key !== 'Escape') return;
+    // (Taken here: the slide editor leaves a field on Esc unless it's prevented, and nothing further up gets it.)
+    e.preventDefault();
+    e.stopPropagation();
+    leadsFor = null;
+    await tick();
+    document.querySelector<HTMLButtonElement>('button[data-add-leads]')?.focus();
+  }
+  // Another object selected (the panel stays, with a new el) puts the picker away: back on this door, the button again.
+  const elId = $derived(el.id);
+  $effect.pre(() => {
+    void elId;
+    leadsFor = null;
+  });
   /** What a new shop made for it is called after (“Old Man’s shop”). */
   const owner = $derived(el.name?.trim() || undefined);
 
@@ -136,18 +178,18 @@
   {#if el.role}
     {@const r = el.role}
     {#if r.class === 'doorway'}
-      <!-- Another screen has other objects to arrive at. -->
-      <ScreenPicker {world} value={r.to} onchange={(ref) => ((r.to = ref), (r.arrive = undefined))} />
-      {#if target}
-        <label class="field">
-          Arrive at
-          <select bind:value={r.arrive} aria-label="Arrive at">
-            <option value={undefined}>The screen’s arrival point (or the middle)</option>
-            {#if r.arrive && !target.screen.slide.elements.some((e) => e.id === r.arrive)}<option value={r.arrive}>⚠ Deleted object — pick another</option>{/if}
-            {#each target.screen.slide.elements.filter((e) => e.name || e.role) as o (o.id)}<option value={o.id}>{o.name || classLabel(o.role?.class)}</option
-              >{/each}
-          </select>
-        </label>
+      <!-- Where it leads is a 🚪 Go to a screen in its buttons below (each one a way through, with its Arrive at). With none
+           yet, this makes the first. -->
+      {#if noWay}
+        {#if leadsFor === el.id}
+          <!-- (Scoped by its box: a Buttons row's screen list has the same label. Its Esc comes up from the list.) -->
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <div bind:this={leadsBox} onkeydown={leadsKey}><ScreenPicker {world} value={undefined} onchange={(ref) => ref && addWay(ref)} /></div>
+        {:else}
+          <div class="row">
+            <button class="small" onclick={openLeads} data-add-leads title="Where it leads: a 🚪 Go to a screen in its buttons">＋ Add where it leads</button>
+          </div>
+        {/if}
       {/if}
       <label class="check"><input type="checkbox" bind:checked={r.locked} /> Locked (you can still open it in play)</label>
     {:else if r.class === 'item'}

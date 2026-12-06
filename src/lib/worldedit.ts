@@ -6,6 +6,7 @@ import {
   isRpg,
   newId,
   showScreen,
+  type Action,
   type Dir8,
   type Game,
   type Screen,
@@ -15,7 +16,7 @@ import {
   type World,
   type WorldMap,
 } from './model';
-import { allActions, worldObjects } from './refs';
+import { allActions, doorWays, worldObjects } from './refs';
 import { DIR_VEC, DIRS, freshObjectIds, OPPOSITE, screenAt, type ScreenGrid } from './rpg';
 
 /** The most columns (and rows) a map has. */
@@ -102,17 +103,29 @@ export function copyScreen(s: Screen, name = `${s.name} (copy)`): Screen {
   return copy;
 }
 
-/** Everything in the game that points at the screens `ids`: doorways, ways out (warps), and 'move' and 👁 Show / 🙈 Hide buttons. */
-export function refsTo(game: Game, world: World, ids: ReadonlySet<string>): { doorways: SlideElement[]; ways: ScreenRef[]; buttons: ScreenRef[] } {
-  const doorways = worldObjects(world).filter((el) => el.role?.class === 'doorway' && el.role.to && ids.has(el.role.to.screen));
+/**
+ * Everything in the game that points at the screens `ids`: doorways (each once, however many of its ways through lead
+ * there; `through`: those ways' screens), ways out (warps), and 'move' and 👁 Show / 🙈 Hide buttons (a doorway's ways
+ * through not counted again).
+ */
+export function refsTo(
+  game: Game,
+  world: World,
+  ids: ReadonlySet<string>,
+): { doorways: SlideElement[]; through: ScreenRef[]; ways: ScreenRef[]; buttons: ScreenRef[] } {
+  const doors = worldObjects(world).filter((el) => el.role?.class === 'doorway');
+  const entries = new Set<Action>(doors.flatMap((el) => doorWays(el.role?.actions)));
+  const leads = (el: SlideElement) => doorWays(el.role?.actions).flatMap((a) => (ids.has(a.to.screen) ? [a.to] : []));
+  const doorways = doors.filter((el) => leads(el).length);
   const ways = world.maps
     .flatMap((m) => m.screens.flatMap((s) => DIRS.map((d) => s.exits?.[d])))
     .flatMap((r) => (r?.kind === 'warp' && ids.has(r.to.screen) ? [r.to] : []));
   const buttons = allActions(game).flatMap((a) => {
+    if (entries.has(a)) return [];
     const to = a.do === 'move' ? a.to : showScreen(a);
     return to && ids.has(to.screen) ? [to] : [];
   });
-  return { doorways, ways, buttons };
+  return { doorways, through: doorways.flatMap(leads), ways, buttons };
 }
 
 /** "2 doorways and 1 way out" pointing at those screens, or '' for none. */
@@ -120,6 +133,18 @@ export function refsText(r: ReturnType<typeof refsTo>): string {
   const n = (k: number, one: string, many: string) => (k ? [`${k} ${k === 1 ? one : many}`] : []);
   const parts = [...n(r.doorways.length, 'doorway', 'doorways'), ...n(r.ways.length, 'way out', 'ways out'), ...n(r.buttons.length, 'button', 'buttons')];
   return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : (parts[0] ?? '');
+}
+
+/**
+ * A screen's ways out, for the map editor's 🚪 badge and Doorways list: each object on it (its main look) with the
+ * screens its 🚪 Go to a screen buttons lead to, in order: a Doorway's ways through, a lever's or a character's button.
+ * A Doorway is listed once however many ways it has, and with none (leading nowhere yet).
+ */
+export function waysOut(screen: Screen): { el: SlideElement; to: ScreenRef[] }[] {
+  return screen.slide.elements.flatMap((el) => {
+    const to = doorWays(el.role?.actions).map((a) => a.to);
+    return to.length || el.role?.class === 'doorway' ? [{ el, to }] : [];
+  });
 }
 
 /**
@@ -138,7 +163,7 @@ export function moveToMap(game: Game, world: World, s: Screen, from: WorldMap, t
   s.row = row;
   to.screens.push(s);
   const refs = refsTo(game, world, new Set([s.id]));
-  for (const r of [...refs.doorways.map((el) => el.role!.to!), ...refs.ways, ...refs.buttons]) r.map = to.id;
+  for (const r of [...refs.through, ...refs.ways, ...refs.buttons]) r.map = to.id;
   for (const r of game.rounds) if (isRpg(r) && r.world === world.id && r.start?.screen === s.id) r.start.map = to.id;
   return true;
 }
@@ -200,7 +225,9 @@ export function toggleSeam(map: WorldMap, s: Screen, d: Dir8): boolean | null {
 
 /**
  * A copy of a map, put right after it: fresh ids for its screens, their looks and objects. Its ways out, doorways and
- * 'move' buttons that led to its own screens lead to the copies (doorways arrive at the copied arrival points).
+ * 'move' buttons (a doorway's ways through among them) that led to its own screens lead to the copies (and arrive at
+ * the copied objects). Only the copy's own
+ * objects are walked: everything outside it (a token's Spend, a wheel slice, the other maps) keeps the original.
  */
 export function duplicateMap(world: World, m: WorldMap): WorldMap {
   const copy = clone(m);
@@ -213,28 +240,32 @@ export function duplicateMap(world: World, m: WorldMap): WorldMap {
     for (const v of s.variants ?? []) v.id = newId();
   }
   const objects = freshObjectIds(copy.screens.flatMap((s) => [s.slide, ...(s.variants ?? []).map((v) => v.slide)]));
-  const repoint = (r: ScreenRef) => {
-    if (r.map !== m.id || !screens.has(r.screen)) return;
+  const repoint = (r: ScreenRef): boolean => {
+    if (r.map !== m.id || !screens.has(r.screen)) return false;
     r.map = copy.id;
     r.screen = screens.get(r.screen)!;
+    return true;
   };
   const copied = { ...world, maps: [copy] };
   for (const s of copy.screens) for (const d of DIRS) if (s.exits?.[d]?.kind === 'warp') repoint(s.exits[d].to);
-  for (const el of worldObjects(copied)) {
-    const role = el.role;
-    if (role?.class === 'doorway' && role.to) {
-      const inside = role.to.map === m.id && screens.has(role.to.screen);
-      repoint(role.to);
-      if (inside && role.arrive) role.arrive = objects.get(role.arrive) ?? role.arrive;
-    }
-    for (const a of role?.actions ?? []) {
-      if (a.do === 'move') repoint(a.to);
-      // (A 👁 Show / 🙈 Hide aimed at a map screen: the copy's.)
-      else if ((a.do === 'reveal' || a.do === 'hide') && a.screen) repoint(a.screen);
-    }
-  }
+  reaimCopied(worldObjects(copied), repoint, objects);
   world.maps.splice(world.maps.indexOf(m) + 1, 0, copy);
   return copy;
+}
+
+/**
+ * A copy's own objects' buttons, re-aimed (`repoint`: true when the screen was inside the copy): a 🚪 Go to a screen
+ * that led inside it goes to the copied screen and arrives at the copied object (`objects`: old id to new); a
+ * 👁 Show / 🙈 Hide aimed at a map screen aims at the copy's (an object's too: its `screen` is where the object is; not
+ * one aimed at How to win, beside which a `screen` means nothing, SHOW_TARGETS).
+ */
+function reaimCopied(els: readonly SlideElement[], repoint: (r: ScreenRef) => boolean, objects: ReadonlyMap<string, string>): void {
+  for (const el of els)
+    for (const a of el.role?.actions ?? []) {
+      if (a.do === 'move') {
+        if (repoint(a.to) && a.arrive) a.arrive = objects.get(a.arrive) ?? a.arrive;
+      } else if ((a.do === 'reveal' || a.do === 'hide') && a.screen && !a.win) repoint(a.screen);
+    }
 }
 
 /**
@@ -267,15 +298,7 @@ export function duplicateWorld(world: World, taken: readonly string[] = []): Wor
     return true;
   };
   for (const m of copy.maps) for (const s of m.screens) for (const d of DIRS) if (s.exits?.[d]?.kind === 'warp') repoint(s.exits[d].to);
-  for (const el of worldObjects(copy)) {
-    const role = el.role;
-    if (role?.class === 'doorway' && role.to && repoint(role.to) && role.arrive) role.arrive = objects.get(role.arrive) ?? role.arrive;
-    for (const a of role?.actions ?? []) {
-      if (a.do === 'move') repoint(a.to);
-      // (A 👁 Show / 🙈 Hide aimed at a map screen: the copy's.)
-      else if ((a.do === 'reveal' || a.do === 'hide') && a.screen) repoint(a.screen);
-    }
-  }
+  reaimCopied(worldObjects(copy), repoint, objects);
   return copy;
 }
 
@@ -290,25 +313,30 @@ export function duplicateLook(s: Screen, v: ScreenVariant): ScreenVariant {
 }
 
 /**
- * The look becomes the screen's own picture; what was its own picture takes the look's place in the list. Doorways (in
- * `world`) arriving at an object of the old picture arrive at its match in the new one (the same kind and name, else
- * the one in the same spot), not at a deleted object.
+ * The look becomes the screen's own picture; what was its own picture takes the look's place in the list. Every
+ * 🚪 Go to a screen in the game going to this screen (a doorway's way through, an object's button, a token's Spend, a
+ * wheel slice's…) arriving at an object of the old picture arrives at its match in the new one (the same kind and name,
+ * else the one in the same spot), not at a deleted object.
  */
-export function makeMainLook(s: Screen, v: ScreenVariant, world?: World): void {
+export function makeMainLook(s: Screen, v: ScreenVariant, game?: Game): void {
   const own = s.slide;
   s.slide = v.slide;
   v.slide = own;
   v.name = 'Old main look';
-  if (!world) return;
-  for (const el of worldObjects(world)) {
-    const r = el.role;
-    if (!r?.arrive || s.slide.elements.some((e) => e.id === r.arrive)) continue;
-    const old = own.elements.find((e) => e.id === r.arrive);
-    if (!old) continue;
-    const match =
+  if (!game) return;
+  const matched = (id: string): string | undefined => {
+    if (s.slide.elements.some((e) => e.id === id)) return undefined;
+    const old = own.elements.find((e) => e.id === id);
+    if (!old) return undefined;
+    return (
       s.slide.elements.find((e) => e.role?.class === old.role?.class && (e.name ?? '') === (old.name ?? '')) ??
-      s.slide.elements.find((e) => e.x === old.x && e.y === old.y);
-    if (match) r.arrive = match.id;
+      s.slide.elements.find((e) => e.x === old.x && e.y === old.y)
+    )?.id;
+  };
+  for (const a of allActions(game)) {
+    if (a.do !== 'move' || a.to.screen !== s.id || !a.arrive) continue;
+    const match = matched(a.arrive);
+    if (match) a.arrive = match;
   }
 }
 

@@ -8,6 +8,7 @@ import { isThemeColor, isThemeFont, PRESETS, presetTheme, sanitizeClueLook, type
 import { OPTIONAL_THEME_COLORS, THEME_COLORS } from './themefile';
 import { CHOICE_MAX, CHOICES_MAX, type AutoSent } from './buzzproto';
 import type { BuzzState } from './buzz';
+import { savedBoardLists } from './boardlists';
 
 export type Id = string;
 
@@ -82,9 +83,10 @@ export interface ElementBase {
 
 /**
  * A thing in Session.reveals (hidden.ts): a slide or stage item by its id, an RPG object by its world and id, a board
- * space by its round and id, an RPG map screen (its place on the viewers' map) by its world and id.
+ * space by its round and id, an RPG map screen (its place on the viewers' map) by its world and id, a board game's How
+ * to win by its round (`win:<round>/rule`: one per round, its fixed `/rule` so the record's Undo slices cut it as the rest).
  */
-export type RevealKey = `item:${Id}` | `object:${Id}/${Id}` | `space:${Id}/${Id}` | `screen:${Id}/${Id}`;
+export type RevealKey = `item:${Id}` | `object:${Id}/${Id}` | `space:${Id}/${Id}` | `screen:${Id}/${Id}` | `win:${Id}/rule`;
 /** What the host showed (true) or hid (false) this show, by RevealKey. */
 export type Reveals = Partial<Record<RevealKey, boolean>>;
 
@@ -1820,66 +1822,77 @@ export type Who = 'party' | 'selected' | 'picker' | 'ask' | 'all';
 export type CardWho = 'trigger' | 'party' | 'ask' | 'others';
 
 /** Something the host can run (from an object, an item's "Use", a wheel slice…). Always shown to the host first. */
-export type Action = { id: Id } & (
-  | { do: 'move'; to: ScreenRef; who?: Who }
-  /** `also`: more wheels spun together with it. */
-  | { do: 'wheel'; wheel: Id; also?: Id[] }
-  | { do: 'dice'; dice: string }
+export type Action = { id: Id } &
   /**
-   * `talk`: 💬 Talk: its words, and the object's name as the pop-up's title. Only on an RPG object's buttons; anywhere
-   * else it's dropped (repair, paste).
+   * 🚪 Go to a screen. `arrive`: an object on that screen to arrive at (left out: the screen's arrival point, else the
+   * middle). On a 🚪 Doorway it is a way through.
    */
-  | { do: 'popup'; slide: Slide; talk?: true }
-  /**
-   * ❓ Ask a question: a Question as a pop-up over whatever is on air, worth `value` (left out: no number in the Amount
-   * box). `answers`: Who answers, 'trigger' whoever set it off (the lander, the object's clicker, the spin's player);
-   * left out, everyone. Its slides keep their own names (an older app reads `question` and `answer`, and plays the rest
-   * as a bare pop-up).
-   */
-  | ({ do: 'question'; question: Slide; answer: Slide; value?: number; answers?: 'trigger' } & QuestionParts)
-  /** `cue`: one of the game's sound cues (its file or the built-in sound) instead of `media`. */
-  | { do: 'sound'; media: Id; cue?: keyof GameAudio }
-  | { do: 'stat'; field: Id; op: 'add' | 'set'; amount: number; who?: Who }
-  | { do: 'item'; item: Id; qty: number; op: 'give' | 'take'; who?: Who }
-  | {
-      do: 'score';
-      /** Points to add (negative: take). 0 when `effect` says what it does: an older app reads a harmless "+$0". */
-      amount: number;
-      who?: Who;
-      /** Host confirms as a card (a wheel slice's or die face's only): given once, from its card's Confirm. */
-      card?: true;
-      /** Not plain points: always a card. Only on a slice or face (refs.ts actionProblem says so anywhere else). */
-      effect?: Exclude<ScoreAction, { kind: 'addPoints' }>;
-    }
-  /**
-   * 👁 Show to viewers / 🙈 Hide from viewers, aimed at one thing (at most one of these is set: repair keeps the first):
-   * an RPG `object` (on `screen`), a board `space`, a slide `item` with a cover (anywhere in the game: a Hide covers it
-   * again), or `next`, the next hidden thing on stage in the 🙈 Hidden here row's order (Q's: a Show's only). With none
-   * of those, `screen` alone aims at that RPG map screen's place on the viewers' map (showScreen). An older version reads
-   * a space, an item, next or a screen as nothing to reveal, and does nothing.
-   */
-  | { do: 'reveal' | 'hide'; object?: Id; screen?: ScreenRef; space?: Id; item?: Id; next?: true }
-  | { do: 'timer'; seconds: number }
-  | { do: 'shop'; shop: Id }
-  | { do: 'note'; text: string }
-  /** Board games: send players to a space or an off-board zone. */
-  | { do: 'goto'; space?: Id; zone?: Id; who?: Who }
-  /** Board games: move players forward (or back, negative) this many spaces from where they are. */
-  | { do: 'steps'; steps: number; who?: Who }
-  /** Board games: players miss their next turn(s). */
-  | { do: 'skip'; turns?: number; who?: Who }
-  /** Board games: the player goes again (Next turn comes back to them). */
-  | { do: 'again'; who?: Who }
-  /**
-   * 🤫 A private card (partner-clues spec §12.2): running it only offers the card in the host panel, and it goes to
-   * phones when the host presses 📤 Send there. `slide`: what's on it (a copy goes). `saved`: one of the 🤫 Cards
-   * (Game.cards), by id: it's offered by reference, and `slide` is only an empty placeholder (an older app reads it
-   * unguarded; it holds nothing of the card). `until`: it lasts until the host takes it back ('host') or until the round
-   * ends ('round', only with `saved`: over a 🤫 Card's own "until you take it back"); left out, a button's own card lasts
-   * until the round ends and a 🤫 Card as the card says (SavedCard.until) when the button runs.
-   */
-  | { do: 'card'; slide: Slide; saved?: Id; to?: CardWho; until?: 'host' | 'round' }
-);
+  (
+    | { do: 'move'; to: ScreenRef; arrive?: Id; who?: Who }
+    /** `also`: more wheels spun together with it. */
+    | { do: 'wheel'; wheel: Id; also?: Id[] }
+    /**
+     * `dice`: standard dice as typed ("2d6"), or saved dice's name. `diceId`: those saved dice, by id (as a board game's
+     * Move by: renaming them keeps the link; `dice` then has their name, kept current on load for an older app, which
+     * matches by it).
+     */
+    | { do: 'dice'; dice: string; diceId?: Id }
+    /**
+     * `talk`: 💬 Talk: its words, and the object's name as the pop-up's title. Only on an RPG object's buttons; anywhere
+     * else it's dropped (repair, paste).
+     */
+    | { do: 'popup'; slide: Slide; talk?: true }
+    /**
+     * ❓ Ask a question: a Question as a pop-up over whatever is on air, worth `value` (left out: no number in the Amount
+     * box). `answers`: Who answers, 'trigger' whoever set it off (the lander, the object's clicker, the spin's player);
+     * left out, everyone. Its slides keep their own names (an older app reads `question` and `answer`, and plays the rest
+     * as a bare pop-up).
+     */
+    | ({ do: 'question'; question: Slide; answer: Slide; value?: number; answers?: 'trigger' } & QuestionParts)
+    /** `cue`: one of the game's sound cues (its file or the built-in sound) instead of `media`. */
+    | { do: 'sound'; media: Id; cue?: keyof GameAudio }
+    | { do: 'stat'; field: Id; op: 'add' | 'set'; amount: number; who?: Who }
+    | { do: 'item'; item: Id; qty: number; op: 'give' | 'take'; who?: Who }
+    | {
+        do: 'score';
+        /** Points to add (negative: take). 0 when `effect` says what it does: an older app reads a harmless "+$0". */
+        amount: number;
+        who?: Who;
+        /** Host confirms as a card (a wheel slice's or die face's only): given once, from its card's Confirm. */
+        card?: true;
+        /** Not plain points: always a card. Only on a slice or face (refs.ts actionProblem says so anywhere else). */
+        effect?: Exclude<ScoreAction, { kind: 'addPoints' }>;
+      }
+    /**
+     * 👁 Show to viewers / 🙈 Hide from viewers, aimed at one thing (at most one of these is set: repair keeps the first):
+     * an RPG `object` (on `screen`), a board `space`, a slide `item` with a cover (anywhere in the game: a Hide covers it
+     * again), `next`, the next hidden thing on stage in the 🙈 Hidden here row's order (Q's: a Show's only), or `win`, the
+     * board-game round's How to win (the round being played: MERGES-3-SPEC §W). With none of those, `screen` alone aims
+     * at that RPG map screen's place on the viewers' map (showScreen). An older version reads a space, an item, next, win
+     * or a screen as nothing to reveal, and does nothing.
+     */
+    | { do: 'reveal' | 'hide'; object?: Id; screen?: ScreenRef; space?: Id; item?: Id; next?: true; win?: true }
+    | { do: 'timer'; seconds: number }
+    | { do: 'shop'; shop: Id }
+    | { do: 'note'; text: string }
+    /** Board games: send players to a space or an off-board zone. */
+    | { do: 'goto'; space?: Id; zone?: Id; who?: Who }
+    /** Board games: move players forward (or back, negative) this many spaces from where they are. */
+    | { do: 'steps'; steps: number; who?: Who }
+    /** Board games: players miss their next turn(s). */
+    | { do: 'skip'; turns?: number; who?: Who }
+    /** Board games: the player goes again (Next turn comes back to them). */
+    | { do: 'again'; who?: Who }
+    /**
+     * 🤫 A private card (partner-clues spec §12.2): running it only offers the card in the host panel, and it goes to
+     * phones when the host presses 📤 Send there. `slide`: what's on it (a copy goes). `saved`: one of the 🤫 Cards
+     * (Game.cards), by id: it's offered by reference, and `slide` is only an empty placeholder (an older app reads it
+     * unguarded; it holds nothing of the card). `until`: it lasts until the host takes it back ('host') or until the round
+     * ends ('round', only with `saved`: over a 🤫 Card's own "until you take it back"); left out, a button's own card lasts
+     * until the round ends and a 🤫 Card as the card says (SavedCard.until) when the button runs.
+     */
+    | { do: 'card'; slide: Slide; saved?: Id; to?: CardWho; until?: 'host' | 'round' }
+  );
 export type ActionKind = Action['do'];
 
 /**
@@ -1993,10 +2006,8 @@ export type ObjectClass = 'doorway' | 'item' | 'npc' | 'shop' | 'hazard' | 'zone
 /** What an object on an RPG screen is. Fields apply by class (the rest are ignored). */
 export interface ObjectRole {
   class: ObjectClass;
-  /** doorway: where it leads. */
-  to?: ScreenRef;
-  /** doorway: arrive at this object on the other side (e.g. its spawn point); default: the screen's first spawn point. */
-  arrive?: Id;
+  // (legacy: `to` and `arrive`, where a doorway led and the object it arrived at: repairScreenSlide moves them into
+  // actions, as its first 🚪 Go to a screen button. On a doorway every Go to a screen is a way through. See objectButtons.)
   /** doorway: locked (the host can still open it). */
   locked?: boolean;
   /**
@@ -2016,7 +2027,7 @@ export interface ObjectRole {
   stats?: { name: string; value: number }[];
   /** npc: viewers see its stats as a badge over it. */
   statsShown?: boolean;
-  /** Buttons on its action card (always confirmed by the host): 💬 Talk and 🛒 Shop among them. */
+  /** Buttons on its action card (always confirmed by the host): 🚪 Go to a screen, 💬 Talk and 🛒 Shop among them. */
   actions?: Action[];
 }
 
@@ -2701,7 +2712,7 @@ function actionListsIn(g: Game): unknown[] {
     for (const t of objs(d.totalOutcomes)) lists.push(isObj(t.outcome) ? t.outcome.actions : undefined);
   }
   for (const r of objs(g.rounds)) {
-    if (r.mode === 'boardgame') for (const sp of objs(r.spaces)) lists.push(sp.onPass, sp.onLand);
+    if (r.mode === 'boardgame') lists.push(...savedBoardLists(r));
     if (r.mode === 'board') {
       if (Array.isArray(r.rowOnRight)) lists.push(...r.rowOnRight);
       for (const c of objs(r.categories)) {
@@ -2932,22 +2943,35 @@ function repairScreenSlide(s: unknown): Slide {
 }
 
 /**
- * An RPG object saved before its 💬 Talk and 🛒 Shop were buttons (`role.dialogue`, `role.shop`): they become the first
- * entries of its Buttons list, 💬 Talk (a 🪧 Show a slide marked `talk`) then 🛒 Open a shop, unless the list already
- * opens that shop (no second 🛒), and the two keys go. On every kind of object (play showed Talk on any). Their ids come
- * from the object's (`<id>-talk`, `<id>-shop`; a new one if the list has that id already), so the same object moved in
- * the game, in a show's added objects and in its steps' snapshots gets the same ids. Returns whether it changed it: a
- * second run finds neither key.
+ * An RPG object saved before its Leads to, 💬 Talk and 🛒 Shop were buttons (`role.to` and `role.arrive`, `role.dialogue`,
+ * `role.shop`): they become the first entries of its Buttons list, 🚪 Go to a screen (for the party here, at its Arrive
+ * at: on a doorway, its way through) then 💬 Talk (a 🪧 Show a slide marked `talk`) then 🛒 Open a shop, unless the list
+ * already opens that shop (no second 🛒), and the keys go. A Go to a screen is made even beside one to the same screen
+ * (the two may differ in Who and arrival), and an `arrive` with no screen to go to is dropped. On every kind of object
+ * (play showed Talk on any; a stale `to` on a character becomes a plain button). Their ids come from the object's
+ * (`<id>-go`, `<id>-talk`, `<id>-shop`; a new one if the list has that id already), so the same object moved in the game,
+ * in a show's added objects and in its steps' snapshots gets the same ids. Returns whether it changed it: a second run
+ * finds none of the keys.
  */
 export function objectButtons(el: unknown): boolean {
   if (!isObj(el) || !isObj(el.role)) return false;
   const role = el.role;
-  if (!('dialogue' in role) && !('shop' in role)) return false;
+  if (!('dialogue' in role) && !('shop' in role) && !('to' in role) && !('arrive' in role)) return false;
   const list: unknown[] = Array.isArray(role.actions) ? role.actions : [];
   const taken = new Set(list.flatMap((a) => (isObj(a) && typeof a.id === 'string' ? [a.id] : [])));
   const idFor = (own: string) => (taken.has(own) ? newId() : own);
   const elId = typeof el.id === 'string' ? el.id : newId();
   const first: Action[] = [];
+  // (Who: the party here, written as the editor's own new entry writes it: with none, it would ask who it's for.)
+  const to = role.to;
+  if (isObj(to) && typeof to.map === 'string' && typeof to.screen === 'string')
+    first.push({
+      id: idFor(`${elId}-go`),
+      do: 'move',
+      to: { map: to.map, screen: to.screen },
+      ...(typeof role.arrive === 'string' && role.arrive ? { arrive: role.arrive } : {}),
+      who: 'party',
+    });
   if (role.dialogue !== undefined && role.dialogue !== null)
     first.push({ id: idFor(`${elId}-talk`), do: 'popup', slide: repairSlide(role.dialogue), talk: true });
   const shop = role.shop;
@@ -2955,6 +2979,8 @@ export function objectButtons(el: unknown): boolean {
     first.push({ id: idFor(`${elId}-shop`), do: 'shop', shop });
   delete role.dialogue;
   delete role.shop;
+  delete role.to;
+  delete role.arrive;
   if (first.length) role.actions = [...first, ...list];
   return true;
 }
@@ -3309,7 +3335,11 @@ function repairGame(g: Game): void {
         if (sp.hiddenLook !== undefined && (sp.hiddenLook !== 'blur' || !sp.secret)) delete sp.hiddenLook;
       }
       r.zones = ownIds<BoardZone>(r.zones);
-      for (const z of r.zones) z.slide = repairSlide(z.slide);
+      for (const z of r.zones) {
+        z.slide = repairSlide(z.slide);
+        // (Its Buttons list: entries that are buttons, each with an id of its own, as a space's lists.)
+        if (z.actions !== undefined) z.actions = ownIds<Action>(z.actions);
+      }
     }
     repairRoundRules(r);
   }
@@ -3376,6 +3406,7 @@ function repairGame(g: Game): void {
   repairDeals(g);
   repairSavedCards(g);
   linkMoverDice(g);
+  linkButtonDice(g);
   repairSoundCues(g, ids);
 }
 
@@ -3478,8 +3509,8 @@ const CUE_KEYS: Record<keyof GameAudio, true> = {
 /** The actions in a list as saved (anything there that isn't an object is skipped). */
 const actionsIn = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter(isObj) : []);
 
-/** What a 👁 Show / 🙈 Hide button can aim at, in the order repair keeps the first of. */
-export const SHOW_TARGETS = ['object', 'space', 'item', 'next'] as const;
+/** What a 👁 Show / 🙈 Hide button can aim at, in the order repair keeps the first of (a map screen: none of these). */
+export const SHOW_TARGETS = ['object', 'space', 'item', 'next', 'win'] as const;
 
 /**
  * The RPG map screen a 👁 Show / 🙈 Hide button aims at (its place on the viewers' map): its `screen` when it has none of
@@ -3497,20 +3528,18 @@ function oneShowTarget(a: Record<string, unknown>): void {
   let kept = false;
   for (const k of SHOW_TARGETS) {
     if (a[k] === undefined) continue;
-    const ok = k === 'next' ? a[k] === true : typeof a[k] === 'string' && a[k] !== '';
+    const ok = k === 'next' || k === 'win' ? a[k] === true : typeof a[k] === 'string' && a[k] !== '';
     if (ok && !kept) kept = true;
     else delete a[k];
   }
 }
 
 /**
- * A sound button's cue is one the app has; an unknown one goes (the button keeps its file). A 👁 Show / 🙈 Hide button
- * aims at one thing (oneShowTarget), only an object's pop-up is a 💬 Talk, and a 🤫 card button pointing at a 🤫 Card
- * holds no copy of it (repairCardAction). Every button in the game, as refs.ts
- * allActions finds them: objects' (every look), tokens' Spend, wheel slices', dice faces' and board spaces'.
+ * Every button list in the game as saved (not repaired yet: each may be anything), as refs.ts allActions finds them:
+ * objects' (every look), tokens' Spend, wheel slices', dice faces' and totals', and board spaces' and zones'. `objects`: the
+ * objects' lists apart too (only there is a pop-up a 💬 Talk). One walk for each repair of every button.
  */
-function repairSoundCues(g: Game, ids: Set<Id>): void {
-  // (Objects' lists apart too: only there is a pop-up a 💬 Talk.)
+function buttonLists(g: Game): { objects: unknown[]; all: unknown[] } {
   const objectLists: unknown[] = [];
   for (const w of g.worlds ?? [])
     for (const m of w.maps)
@@ -3518,7 +3547,6 @@ function repairSoundCues(g: Game, ids: Set<Id>): void {
         for (const sl of [sc.slide, ...(sc.variants ?? []).map((v) => v.slide)])
           for (const el of sl.elements) objectLists.push(isObj(el) && isObj(el.role) ? el.role.actions : undefined);
   const lists: unknown[] = [...objectLists];
-  const talks = new Set(objectLists.flatMap(actionsIn));
   for (const f of g.statFields ?? []) lists.push(f.onUse);
   for (const w of g.wheels) for (const sg of w.segments) lists.push(isObj(sg) ? sg.actions : undefined);
   for (const d of g.dice) {
@@ -3527,7 +3555,19 @@ function repairSoundCues(g: Game, ids: Set<Id>): void {
     for (const t of (Array.isArray(d.totalOutcomes) ? d.totalOutcomes : []) as unknown[])
       lists.push(isObj(t) && isObj(t.outcome) ? t.outcome.actions : undefined);
   }
-  for (const r of g.rounds) if (isBoardGame(r)) for (const sp of r.spaces) lists.push(sp.onPass, sp.onLand);
+  for (const r of g.rounds) if (isBoardGame(r)) lists.push(...savedBoardLists(r));
+  return { objects: objectLists, all: lists };
+}
+
+/**
+ * A sound button's cue is one the app has; an unknown one goes (the button keeps its file). A 👁 Show / 🙈 Hide button
+ * aims at one thing (oneShowTarget), only an object's pop-up is a 💬 Talk, and a 🤫 card button pointing at a 🤫 Card
+ * holds no copy of it (repairCardAction). Every button in the game, as refs.ts
+ * allActions finds them: objects' (every look), tokens' Spend, wheel slices', dice faces' and board spaces' and zones'.
+ */
+function repairSoundCues(g: Game, ids: Set<Id>): void {
+  const { objects: objectLists, all: lists } = buttonLists(g);
+  const talks = new Set(objectLists.flatMap(actionsIn));
   for (const a of lists.flatMap(actionsIn)) {
     if (a.cue !== undefined && (a.do !== 'sound' || typeof a.cue !== 'string' || !Object.hasOwn(CUE_KEYS, a.cue))) delete a.cue;
     if (a.do === 'reveal' || a.do === 'hide') oneShowTarget(a);
@@ -3724,6 +3764,87 @@ export function linkMoverDice(game: Pick<Game, 'dice' | 'rounds'>): void {
   }
 }
 
+/**
+ * 🎲 Roll dice buttons saved before they were linked by id named their dice: link them to the saved dice with that id,
+ * else with exactly that name, in every button list of the game (buttonLists). One already linked gets the dice's name as
+ * it is now, so an older app (which matches by name) still finds them after a rename. Dice typed in ("2d6") stay as
+ * they are. (On data not repaired yet: anything else is left alone.)
+ */
+export function linkButtonDice(g: Game): void {
+  const dice = objects<DicePreset>(g.dice);
+  for (const a of buttonLists(g).all.flatMap(actionsIn)) {
+    if (a.do !== 'dice' || typeof a.dice !== 'string') continue;
+    if (typeof a.diceId === 'string' && a.diceId) {
+      const d = dice.find((x) => x.id === a.diceId);
+      if (d && typeof d.name === 'string' && a.dice !== d.name) a.dice = d.name;
+      continue;
+    }
+    if (a.diceId !== undefined) delete a.diceId;
+    if (!a.dice) continue;
+    const d = dice.find((x) => x.id === a.dice) ?? dice.find((x) => x.name === a.dice);
+    if (d && typeof d.name === 'string') {
+      a.dice = d.name;
+      a.diceId = d.id;
+    }
+  }
+}
+
+/**
+ * The 🎲 Roll dice buttons that roll saved dice `d` without being linked to them: by its name or id, as the runner reads
+ * one with no `diceId` (typed before the dice had that name, or a new button's "d20" with dice named so). What a load
+ * would link (linkButtonDice); linkButtonsTo links them, so renaming the dice then keeps them.
+ */
+export function unlinkedButtonsOf(g: Game, d: DicePreset): Extract<Action, { do: 'dice' }>[] {
+  return (buttonLists(g).all.flatMap(actionsIn) as unknown as Action[]).filter(
+    (a): a is Extract<Action, { do: 'dice' }> =>
+      a.do === 'dice' && !a.diceId && !!a.dice && g.dice.find((x) => x.id === a.dice || x.name === a.dice)?.id === d.id,
+  );
+}
+/**
+ * Links the buttons unlinkedButtonsOf finds to `d`, saying its name: as one step, just before it's renamed, and as
+ * soon as it comes to have a name buttons roll (renamed, a new button's "d20"), so a load finds nothing to link (a
+ * link made on load would start the undo history again: migrationKeeps).
+ */
+export function linkButtonsTo(g: Game, d: DicePreset): void {
+  for (const a of unlinkedButtonsOf(g, d)) {
+    a.dice = d.name;
+    a.diceId = d.id;
+  }
+}
+
+/** Saved dice `d` renamed `to` (one step): the buttons that rolled them by the old name, and those that say the new one, are linked to them. */
+export function renameDice(g: Game, d: DicePreset, to: string): void {
+  linkButtonsTo(g, d);
+  d.name = to;
+  linkButtonsTo(g, d);
+}
+
+/**
+ * Just before saved dice `d` are deleted (in that step): the 🎲 Roll dice buttons that rolled them, by name too, are
+ * linked to them and say their name now, so they're flagged as pointing at deleted dice and say what those were
+ * (not a name they had before a rename). Undo puts both back with the dice.
+ */
+export function linkDiceGoing(g: Game, d: DicePreset): void {
+  linkButtonsTo(g, d);
+  for (const a of buttonLists(g).all.flatMap(actionsIn)) if (a.do === 'dice' && a.diceId === d.id && a.dice !== d.name) a.dice = d.name;
+}
+
+/**
+ * For JSON.stringify(game, diceNamesNow(game)), as a game is written to a file: a 🎲 Roll dice button linked to saved
+ * dice says their name as it is now (`dice`), as linkButtonDice does on load, so an older app, which matches by name,
+ * finds them after a rename made since. The game itself is left as it is (a change there would be no step).
+ */
+export function diceNamesNow(g: Pick<Game, 'dice'>): (key: string, value: unknown) => unknown {
+  const names = new Map(objects<DicePreset>(g.dice).flatMap((d) => (typeof d.name === 'string' ? [[d.id, d.name] as const] : [])));
+  return (_key, v) => {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return v;
+    const a = v as { do?: unknown; dice?: unknown; diceId?: unknown };
+    if (a.do !== 'dice' || typeof a.diceId !== 'string' || typeof a.dice !== 'string') return v;
+    const name = names.get(a.diceId);
+    return name === undefined || name === a.dice ? v : { ...v, dice: name };
+  };
+}
+
 const KNOWN_MODES = new Set<string>(['board', 'final', 'rpg', 'boardgame', 'slides']);
 
 /**
@@ -3795,6 +3916,11 @@ export interface BoardZone {
   name: string;
   slide: Slide;
   hostNotes?: string;
+  /**
+   * Its Buttons list (a shop, a wheel, an "Escape: roll dice"), run from its card in play and on the turn of a player in
+   * it: one plain list, as nobody passes or lands on a zone. Absent or empty: none (an older version keeps it unread).
+   */
+  actions?: Action[];
 }
 
 export interface BoardGameRound extends RoundRules {
@@ -3812,7 +3938,10 @@ export interface BoardGameRound extends RoundRules {
    */
   mover: { kind: 'dice'; dice: string; diceId?: Id } | { kind: 'wheel'; wheel: Id } | { kind: 'step' };
   zones: BoardZone[];
-  /** How to win, shown to the host; public ones are shown on the board too. */
+  /**
+   * How to win, shown to the host. `winPublic`: it starts shown on the board (the host can show or hide it during the
+   * show: hidden.ts' `win` kind, the only reader of it in play).
+   */
   winNotes?: string;
   winPublic?: boolean;
   hostNotes?: string;
@@ -3834,9 +3963,11 @@ export interface BoardGameState {
    * Spaces passed and landed on in the last move, for their action buttons; `turn`: the turn (`turns`) it was made in;
    * `back`: it went back, so landing passes nothing (no Start bonus for being sent back onto it). `ran`: the landing's
    * actions were run (bgops runLanding): by the undo step (`step:<id>`) or the points (`score:<id>`) that ran them, so an
-   * Undo of those takes it back too; true when they made neither (a wheel put up, a sound).
+   * Undo of those takes it back too; true when they made neither (a wheel put up, a sound). `id`: this landing's own
+   * (movePlayer gives each move that lands a new one; older saves have none): a landing's score card pressed alone is
+   * that landing's, up only while it's the last move (an Undo of the move takes it off, a Redo brings it back).
    */
-  last?: { playerId: Id; passed: Id[]; landed?: Id; turn?: number; back?: boolean; ran?: true | string };
+  last?: { playerId: Id; passed: Id[]; landed?: Id; turn?: number; back?: boolean; ran?: true | string; id?: Id };
   /** How many times the turn has changed (Next turn, Previous turn): a move counts for the turn it was made in. */
   turns?: number;
   /** The zone on screen instead of the board (null: the board). */

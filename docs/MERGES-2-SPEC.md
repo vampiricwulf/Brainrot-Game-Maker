@@ -886,6 +886,10 @@ One Changed line says so.
   and the same-id-other-content rule (`roundcopy.ts:169-207`) take `cards` as they take `shops` (a card of the same name
   and content is matched, as `settleNames` does for shops: `ROUND_NAMES` gains `'cards'`). There's no inline-copy
   fallback: a card that can't come along (none: it always can) would leave a checklist line.
+  **Replaced (MERGES-3-SPEC §X, by the owner's answer of 2026-12-05):** a paste no longer adds what it uses by id
+  only. Pastes go through the round's name rule (`addCopied` in `roundcopy.ts`): this game's own token, shop or 🤫 Card
+  is used when it has the same one (by id, or by name and content), and one of a name here with other content comes in
+  as a named copy. `adoptUsedBy` is gone.
 - **K3 (the owner said yes, 2026-12-05)**: the own card's Edit card… gets the 📱 On their phone preview
   (`PhoneCardPreview.svelte`), which stays shut when masked: Edit card… is off there, so its window never opens. Built
   in `SlideModal.svelte`'s head (its `phone` prop, the card's only), off at first as in 🤫 Cards, beside the slide
@@ -1285,7 +1289,8 @@ shared file (4.1) uncommitted across steps.
 5. **M: walking next to a screen the host hid leaves it hidden**; walking onto it shows it (§M.3.2).
 6. **K: Lasts**: the button's wins when it says one; otherwise the card's own default when it runs (§K.2).
 7. **K: the empty placeholder slide** written beside the reference, so older apps don't break (§K.3.1).
-8. **K: copying a pointing button brings the 🤫 Card along**, as shops come (§K.5).
+8. **K: copying a pointing button brings the 🤫 Card along**, as shops come (§K.5). *Replaced by MERGES-3-SPEC §X
+   (the owner's answer of 2026-12-05): a paste matches by name and content, as a round does, not by id only.*
 9. **P: "long" is 8 seconds or more** (or unknown length) for cues other than the intro and think music (§P.2).
 10. **P: Space, ←/→, M and Y never reach the new rows** (§P.5).
 11. **P: 🔇 shows whenever any listed row plays**, a clue's own video included (§P.5).

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { keepNum, shown } from './numbox';
-  import { newId, type DicePreset, type Die } from '../../lib/model';
+  import { linkButtonsTo, newId, unlinkedButtonsOf, type DicePreset, type Die } from '../../lib/model';
   import type { Overlay } from '../../lib/live';
   import { diceCount, rollPreset } from '../../lib/tools';
   import { step } from '../../lib/history.svelte';
@@ -88,6 +88,27 @@
   }
   const menuOn = (e: MouseEvent, items: () => MenuEntry[]) => !isTextField(e.target) && showMenu(e, items());
 
+  /**
+   * Before the first key typed in the name box (once each time it's focused): 🎲 Roll dice buttons that roll these dice
+   * by their name without a link are linked to them, one step, so the rename keeps them. (Not on every key: a name typed
+   * through "d20" would take every "d20" button.)
+   */
+  let linkedNow = false;
+  function linkBeforeRename(): void {
+    if (linkedNow) return;
+    linkedNow = true;
+    const n = unlinkedButtonsOf(app.game, preset).length;
+    if (n) step(`Linked ${n} 🎲 Roll dice button${n === 1 ? '' : 's'} to “${preset.name}”`, () => linkButtonsTo(app.game, preset));
+  }
+  /**
+   * Once renamed (the box changed, as it's left or Enter pressed): buttons that roll the dice by their new name are
+   * linked to them, one step, so the next load has nothing to link (that would start the undo history again).
+   */
+  function linkAfterRename(): void {
+    const n = unlinkedButtonsOf(app.game, preset).length;
+    if (n) step(`Linked ${n} 🎲 Roll dice button${n === 1 ? '' : 's'} to “${preset.name}”`, () => linkButtonsTo(app.game, preset));
+  }
+
   function testRoll(): void {
     const p = JSON.parse(JSON.stringify(preset)) as DicePreset;
     test = { kind: 'dice', nonce: newId(), name: p.name, preset: p, roll: rollPreset(p), startedAt: Date.now(), duration: 1300 };
@@ -96,7 +117,9 @@
 
 <div class="de">
   <div class="left">
-    <label class="field">Dice name<input bind:value={preset.name} /></label>
+    <label class="field"
+      >Dice name<input bind:value={preset.name} onfocus={() => (linkedNow = false)} onbeforeinput={linkBeforeRename} onchange={linkAfterRename} /></label
+    >
     {#each preset.dice as d, i (d.id)}
       <div
         class="die"

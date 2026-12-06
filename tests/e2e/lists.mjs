@@ -1,7 +1,28 @@
 // The editor's lists: tokens, stats, shops and what they sell, buttons, wheel slices, the wheels & dice list, dice
-// faces, players, and a board game's spaces and zones. Reorder (drag, Alt+↑/↓), duplicate, delete with Undo.
+// faces, players, and a board game's spaces and zones. Reorder (drag, Alt+↑/↓), duplicate, delete with Undo. And a 🎲 Roll
+// dice button's saved dice, linked by id: renamed and deleted. And buttons pasted into another game, which use its own
+// Gold when it has the same one, and bring theirs in as “Gold (copy)” when it has another.
 import { pathToFileURL } from 'node:url';
-import { appFile, failureShots, addClassicRounds, answerAsk, dragBy, macClicks, assert, launchChromium, startNewGame } from './helpers.mjs';
+import { writeFileSync } from 'node:fs';
+import {
+  appFile,
+  failureShots,
+  addClassicRounds,
+  answerAsk,
+  answerReplace,
+  dragBy,
+  macClicks,
+  assert,
+  launchChromium,
+  openGameFile,
+  openGameFileAnyway,
+  resultsPath,
+  roundTabsIn,
+  stageBoxIn,
+  startNewGame,
+  toastsIn,
+  until,
+} from './helpers.mjs';
 
 const file = appFile();
 const browser = await launchChromium();
@@ -102,6 +123,10 @@ try {
   await tokenRow('Potion').locator('[data-more]').click();
   const use = tokenRow('Potion').locator('.actions');
   await use.getByRole('button', { name: '＋ Add button' }).click();
+  /** The board-game buttons ＋ Add button's menu open now offers. */
+  const boardKinds = async () =>
+    (await texts(page.getByRole('menu').getByRole('menuitem'))).filter((t) => /^(↔ Move ±N spaces|⏭ Skip next turn|🔁 Roll again|📍 Send to)/.test(t));
+  assert(!(await boardKinds()).length, `a token's Spend offers no board move while the game has no board-game round (${await boardKinds()})`);
   await page.getByRole('menuitem', { name: '📝 Host note' }).click();
   await use.getByRole('button', { name: '＋ Add button' }).click();
   await page.getByRole('menuitem', { name: /Change the score/ }).click();
@@ -343,6 +368,17 @@ try {
   );
   const more1 = page.locator('.seg').first().getByRole('button', { name: '▸ More details for slice 1', exact: true });
   assert((await more1.getAttribute('aria-expanded')) === 'false', '▸ More says whether it is open');
+  // With no board-game round in the game, a slice's ＋ Add button offers no board move (MERGES-3-SPEC §B).
+  await more1.click();
+  await page.locator('.seg').first().getByRole('button', { name: '＋ Add button' }).click();
+  assert(!(await boardKinds()).length, `a slice offers no board move while the game has no board-game round (${await boardKinds()})`);
+  await page.keyboard.press('Escape');
+  // (Open, it reads “▾ More”.)
+  await page
+    .locator('.seg')
+    .first()
+    .getByRole('button', { name: /More details for slice 1$/ })
+    .click();
   await page.locator('.seg .pct').nth(2).click({ button: 'right' });
   await page.getByRole('menuitem', { name: '▲ Move up' }).click();
   assert((await values(labels)).slice(0, 3).join() === 'Dance,Option 1,Dance', `a slice's right-click menu moves it (${await values(labels)})`);
@@ -609,19 +645,75 @@ try {
   await page.getByRole('menu').getByRole('menuitem', { name: '✂ Disconnect' }).click();
   assert((await notice.innerText()).startsWith('Disconnected'), 'and ✂ Disconnect, with a note');
   await notice.getByRole('button', { name: '↶ Undo' }).click();
-  // Zones reorder (the header's ↶ ↷ undo it).
-  await page.getByRole('button', { name: /Off-board zones/ }).click();
-  await page.getByRole('button', { name: '＋ Add zone' }).click();
-  await page.getByRole('button', { name: '＋ Add zone' }).click();
-  const zones = page.getByLabel('Zone name');
+  // A space's 📍 Send to and ↔ Move, copied for a token's Spend below (it takes the Move, not the Send to).
+  await space('Space 2').click();
+  const landedOn = page.locator('.side .row', { has: page.getByRole('button', { name: '＋ Add button (when landed on)' }) });
+  await landedOn.getByRole('button', { name: '＋ Add button (when landed on)' }).click();
+  await page
+    .getByRole('menu')
+    .getByRole('menuitem', { name: /^📍 Send to/ })
+    .click();
+  await landedOn.getByRole('button', { name: '＋ Add button (when landed on)' }).click();
+  await page
+    .getByRole('menu')
+    .getByRole('menuitem', { name: /^↔ Move ±N spaces/ })
+    .click();
+  await landedOn.getByRole('button', { name: '📋 Copy buttons' }).click();
+  // Zones: listed beside the board while nothing is selected, each set up in a space's panel (MERGES-3-SPEC §Z.2). They
+  // reorder (the header's ↶ ↷ undo it).
+  await page.locator('.bge .canvas').focus();
+  await page.keyboard.press('Escape');
+  const zoneList = page.locator('[data-zone-list]');
+  assert(!(await page.getByRole('button', { name: /Off-board zones/ }).count()), 'the board game has two views: no 🌀 Off-board zones button');
+  await zoneList.getByRole('button', { name: '＋ Add zone' }).click();
+  // (＋ Add zone selects the new one: its panel shows, the space's without what only a space has.)
+  const zonePanel = page.locator('[data-zone-panel]');
+  await zonePanel.waitFor();
+  const panelHas = async (sel) => (await zonePanel.locator(sel).count()) > 0;
+  assert(
+    (await zonePanel.getByLabel('Zone name').inputValue()) === 'Shadow Realm' &&
+      (await zonePanel.getByRole('button', { name: '＋ Add button' }).count()) === 1 &&
+      (await panelHas('[data-field="zone-notes"]')) &&
+      (await zonePanel.getByRole('button', { name: '✎ Edit its screen…' }).count()) === 1,
+    'a zone’s panel: Name, ✎ Edit its screen…, a Buttons list and Host notes',
+  );
+  assert(
+    !(await panelHas('[aria-label="Space color"]')) &&
+      !(await panelHas('[data-space-kind]')) &&
+      !(await panelHas('[data-leads]')) &&
+      !(await panelHas('[data-space-hidden]')) &&
+      !(await panelHas('[data-show-name]')) &&
+      !(await zonePanel.getByRole('button', { name: /Icon/ }).count()),
+    'and none of a space’s own: no colour, picture, Make it a…, ways on, hidden in play or name on the board',
+  );
+  // Its Buttons list is written to: the space's two copied buttons paste in (📍 Send to fits a zone's list, as a
+  // space's), ＋ Add button adds a third, the Who box names whoever's in the zone, and the zone's row counts them.
+  await zonePanel.getByRole('button', { name: '📋 Paste 2 buttons' }).click();
+  await zonePanel.getByRole('button', { name: '＋ Add button' }).click();
+  await page
+    .getByRole('menu')
+    .getByRole('menuitem', { name: /^💯 Change the score/ })
+    .click();
+  assert((await zonePanel.locator('.actions [data-action]').count()) === 3, 'a zone’s Buttons list takes pasted buttons and ＋ Add button’s');
+  const zoneWho = await zonePanel.getByLabel('Who', { exact: true }).first().locator('option[value="ask"]').innerText();
+  assert(zoneWho === 'Whoever’s in it', `a zone button’s Who box says “Whoever’s in it” (${zoneWho})`);
+  await zonePanel.getByLabel('Zone name').press('Escape');
+  assert((await zonePanel.count()) === 0 && (await zoneList.count()) === 1, 'Esc in a zone’s panel goes back to the zone list');
+  const zoneRow = await zoneList.locator('[data-zone-open]').first().innerText();
+  assert(zoneRow.endsWith('· 3 buttons'), `the zone’s row counts its buttons (${zoneRow})`);
+  await zoneList.getByRole('button', { name: '＋ Add zone' }).click();
+  await zonePanel.getByLabel('Zone name').press('Escape');
+  const zones = zoneList.locator('[data-zone-open]');
+  /** The zones' names, in the list's order (each row's name button: "🌀 Name", "· N buttons" after it when it has some). */
+  const zoneNames = async () => (await texts(zones)).map((t) => t.replace(/^🌀\s*/, '').replace(/ · \d+ buttons?$/, ''));
   await zones.nth(1).focus();
   await page.keyboard.press('Alt+ArrowUp');
-  assert((await values(zones)).join() === 'Zone 2,Shadow Realm', 'Alt+↑ reorders zones');
+  assert((await zoneNames()).join() === 'Zone 2,Shadow Realm', 'Alt+↑ on a zone’s row reorders zones');
   await dragBy(page, page.locator('.zone .drag-grip').nth(1), zones.first());
-  assert((await values(zones)).join() === 'Shadow Realm,Zone 2', 'and so does a drag');
-  assert(!(await page.locator('.zones').getByRole('button', { name: 'Undo (Ctrl+Z)' }).count()), 'the zones view has no ↶ of its own (the header has it)');
+  assert((await zoneNames()).join() === 'Shadow Realm,Zone 2', 'and so does a drag');
+  assert(!(await page.locator('.zones').getByRole('button', { name: 'Undo (Ctrl+Z)' }).count()), 'the zone list has no ↶ of its own (the header has it)');
   await page.locator('.editor > header').getByRole('button', { name: 'Undo (Ctrl+Z)' }).click();
-  assert((await values(zones)).join() === 'Zone 2,Shadow Realm', "the header's ↶ undoes");
+  assert((await zoneNames()).join() === 'Zone 2,Shadow Realm', "the header's ↶ undoes");
   await page.getByRole('button', { name: 'Delete zone Zone 2' }).click();
   assert(
     (await zones.count()) === 1 && (await notice.innerText()).startsWith('Deleted zone “Zone 2”') && !dialogs.length,
@@ -638,10 +730,10 @@ try {
     .getByRole('menu')
     .getByRole('menuitem', { name: /⧉ Duplicate/ })
     .click();
-  assert((await values(zones)).join() === 'Shadow Realm,Shadow Realm (copy)', 'its ⧉ Duplicate puts a copy right after it');
+  assert((await zoneNames()).join() === 'Shadow Realm,Shadow Realm (copy)', 'its ⧉ Duplicate puts a copy right after it');
   await zones.first().focus();
   await page.keyboard.press('Control+d');
-  assert((await values(zones)).join() === 'Shadow Realm,Shadow Realm (copy 2),Shadow Realm (copy)', 'Ctrl+D in a zone duplicates it');
+  assert((await zoneNames()).join() === 'Shadow Realm,Shadow Realm (copy 2),Shadow Realm (copy)', 'Ctrl+D on a zone’s row duplicates it');
   await page.keyboard.press('Shift+F10');
   assert(
     await page
@@ -652,7 +744,7 @@ try {
         () => true,
         () => false,
       ),
-    'Shift+F10 in a zone’s name opens its menu',
+    'Shift+F10 on a zone’s row opens its menu',
   );
   await page.keyboard.press('Escape');
   await page.locator('.zone .drag-grip').nth(2).click({ button: 'right' });
@@ -660,15 +752,526 @@ try {
     .getByRole('menu')
     .getByRole('menuitem', { name: /▲ Move up/ })
     .click();
-  assert((await values(zones)).join() === 'Shadow Realm,Shadow Realm (copy),Shadow Realm (copy 2)', 'its ▲ Move up moves it');
+  assert((await zoneNames()).join() === 'Shadow Realm,Shadow Realm (copy),Shadow Realm (copy 2)', 'its ▲ Move up moves it');
   await page.locator('.zone .drag-grip').nth(2).click({ button: 'right' });
   await page.getByRole('menu').getByRole('menuitem', { name: '🗑 Delete zone' }).click();
   assert(
     (await zones.count()) === 2 && (await notice.innerText()).startsWith('Deleted zone “Shadow Realm (copy 2)”'),
     'and 🗑 Delete zone deletes it, with a note',
   );
+  // A click on a zone's name opens its panel; selecting a space lets go of it (the space's panel shows).
+  await zones.first().click();
+  assert((await zonePanel.getByLabel('Zone name').inputValue()) === 'Shadow Realm', 'a click on a zone’s name opens its panel');
+  // Esc on the board lets go of the zone, as of a space: the list shows again.
+  await page.locator('.bge .canvas').focus();
+  await page.keyboard.press('Escape');
+  assert((await zonePanel.count()) === 0 && (await zoneList.count()) === 1, 'Esc on the board lets go of a selected zone (the zone list shows)');
+  await zones.first().click();
+  await zonePanel.locator('[data-field="zone-notes"]').fill('Feed the quokka to get out');
+  await space('Space 3').click();
+  assert((await zonePanel.count()) === 0 && (await page.locator('.side h4').innerText()) === 'Space', 'and selecting a space shows the space’s panel instead');
+  // Find's Go there to a zone, from a space selected: the space is let go, the zone's panel shows, its notes in focus.
+  await page.keyboard.press('Control+f');
+  const findBox = page.getByRole('combobox', { name: 'Find' });
+  await findBox.fill('quokka');
+  await findBox.press('Enter');
+  await page.waitForFunction(() => document.activeElement?.getAttribute('data-field') === 'zone-notes', null, { timeout: 3000 });
+  assert(
+    (await zonePanel.getByLabel('Zone name').inputValue()) === 'Shadow Realm' && !(await page.locator('.side h4', { hasText: /^Space$/ }).count()),
+    'Find’s Go there to a zone’s notes selects the zone (its panel, not the space’s) and puts the focus in its notes',
+  );
+  await page.locator('.bge .canvas').focus();
+  await page.keyboard.press('Escape');
 
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/lists-zones.png` });
+  // ---------- Board moves on a token's Spend (MERGES-3-SPEC §B) ----------
+  // With a board-game round in the game, ＋ Add button offers the three moves, never 📍 Send to.
+  await page.getByRole('button', { name: '💠 Tokens & stats' }).click();
+  if (!(await tokenRow('Potion').locator('.actions').count())) await tokenRow('Potion').locator('[data-more]').click();
+  // The space's two buttons pasted here: the Move fits, 📍 Send to (a space's only) is left out, and a note says so.
+  const had = (await heads()).length;
+  await use.getByRole('button', { name: '📋 Paste 2 buttons' }).click();
+  const leftOut = toastsIn(page, { hasText: 'can’t work here' });
+  await leftOut.waitFor({ timeout: 5000 });
+  const leftWords = (await leftOut.innerText()).trim();
+  const pasted = await heads();
+  assert(
+    pasted.length === had + 1 && pasted.at(-1) === '↔ Move ±N spaces' && leftWords === '1 of them can’t work here, so it was left out',
+    `a space's Move and Send to pasted on a token's Spend: the Move only, and a note (${pasted.join()} / ${leftWords})`,
+  );
+  await use.locator('.act .del').last().click();
+  await use.getByRole('button', { name: '＋ Add button' }).click();
+  assert(
+    (await boardKinds()).join() === '↔ Move ±N spaces,⏭ Skip next turn,🔁 Roll again',
+    `a token's Spend offers ↔ Move, ⏭ Skip and 🔁 Roll again once the game has a board-game round, not Send to (${await boardKinds()})`,
+  );
+  await page.getByRole('menuitem', { name: '↔ Move ±N spaces' }).click();
+  assert(
+    (await heads()).at(-1) === '↔ Move ±N spaces' && (await use.locator('.act').last().getByLabel('Who', { exact: true }).inputValue()) === 'ask',
+    'it adds a Move for whoever spent it',
+  );
+  await use.locator('.act .del').last().click();
+  // And a wheel's slice: the same three, never Send to.
+  await page.getByRole('button', { name: '🎡 Wheels, dice & deals' }).click();
+  await page.getByRole('list', { name: 'Wheels' }).getByRole('button').first().click();
+  const slice1 = page.locator('.seg').first();
+  if (!(await slice1.getByRole('button', { name: '＋ Add button' }).count())) await slice1.getByRole('button', { name: /More details for slice 1$/ }).click();
+  await slice1.getByRole('button', { name: '＋ Add button' }).click();
+  assert(
+    (await boardKinds()).join() === '↔ Move ±N spaces,⏭ Skip next turn,🔁 Roll again',
+    `a wheel slice offers them too once the game has a board-game round, not Send to (${await boardKinds()})`,
+  );
+  await page.keyboard.press('Escape');
+  // ---------- 💯 Change the score: one row in every list, and its card (MERGES-3-SPEC §S) ----------
+  // A board of two spaces, an RPG screen with an Old chest, a 🔒 Lockpick token and a wheel whose Bankrupt slice sets the
+  // score to 0 as a card.
+  const ssp = (id, name, x, next) => ({ id, name, x, y: 500, color: '#4363d8', next });
+  writeFileSync(
+    resultsPath('lists-score.json'),
+    JSON.stringify({
+      id: 'g_lists_score',
+      version: 2,
+      title: 'Score buttons',
+      settings: {
+        allowNegativeScores: true,
+        deductOnWrong: true,
+        defaultTimerSeconds: null,
+        finalTimerSeconds: 30,
+        currencySymbol: '$',
+        rollOffDie: 20,
+        pickerFollowsAward: true,
+        timerAutoStart: true,
+        roundIntro: { titleCard: false, tileFill: false, categoryReveal: 'click' },
+        maxPlayers: 8,
+      },
+      players: [
+        { id: 'p1', name: 'Ann', color: '#e6194b' },
+        { id: 'p2', name: 'Bob', color: '#3cb44b' },
+      ],
+      statFields: [{ id: 'f_pick', name: 'Lockpick', type: 'number', start: 1, audience: 'hidden', display: 'counter', min: 0, spendCost: 1 }],
+      rounds: [
+        {
+          id: 'r_score',
+          name: 'Score board',
+          mode: 'boardgame',
+          slide: { background: { color: '#1d5e3a' }, elements: [] },
+          spaces: [ssp('s0', 'Start', 400, ['s1']), ssp('s1', 'Vault', 1200, [])],
+          mover: { kind: 'step' },
+          zones: [],
+        },
+        { id: 'r_rpg', name: 'Adventure', mode: 'rpg', world: 'w1' },
+      ],
+      // (An RPG round's world: one screen with an Old chest, its Buttons list empty.)
+      worlds: [
+        {
+          id: 'w1',
+          name: 'World',
+          maps: [
+            {
+              id: 'm1',
+              name: 'Overworld',
+              cols: 1,
+              rows: 1,
+              screens: [
+                {
+                  id: 's_start',
+                  name: 'Start',
+                  col: 0,
+                  row: 0,
+                  slide: {
+                    background: { color: '#2f6b3a' },
+                    elements: [
+                      {
+                        id: 'el_chest',
+                        name: 'Old chest',
+                        kind: 'shape',
+                        shape: 'rect',
+                        x: 300,
+                        y: 300,
+                        w: 160,
+                        h: 160,
+                        rotation: 0,
+                        opacity: 1,
+                        zIndex: 1,
+                        fill: '#887755',
+                        stroke: '#000',
+                        strokeWidth: 0,
+                        radius: 0,
+                        role: { class: 'interactable', actions: [] },
+                      },
+                    ],
+                  },
+                },
+              ],
+              visibility: 'discovered',
+              showExits: true,
+              revealNeighbors: false,
+              diagonals: false,
+              wrap: false,
+              transition: 'cut',
+            },
+          ],
+        },
+      ],
+      media: [],
+      audio: {},
+      theme: {},
+      wheels: [
+        {
+          id: 'w_prizes',
+          name: 'Prizes',
+          spinDurationMs: 800,
+          removeAfterLanding: false,
+          segments: [
+            {
+              id: 'bk',
+              label: 'Bankrupt',
+              color: '#000000',
+              weight: 1,
+              actions: [{ id: 'bkscore', do: 'score', amount: 0, card: true, effect: { kind: 'setScore', amount: 0 } }],
+            },
+            { id: 'cash', label: '+$500', color: '#3cb44b', weight: 1, actions: [{ id: 'cashscore', do: 'score', amount: 500, card: true }] },
+          ],
+        },
+      ],
+    }),
+  );
+  await openGameFile(page, resultsPath('lists-score.json'));
+  await answerReplace(page, 'Discard');
+  await page.getByText(/^Opened “Score buttons”/).waitFor();
+  // The slice's row: its kind (set to), the card ticked and fixed, and when the card shows.
+  await page.getByRole('button', { name: '🎡 Wheels, dice & deals' }).click();
+  await page.getByRole('list', { name: 'Wheels' }).getByRole('button').filter({ hasText: 'Prizes' }).first().click();
+  const bankrupt = page.locator('.seg').first();
+  if (!(await bankrupt.getByRole('button', { name: '＋ Add button' }).count()))
+    await bankrupt.getByRole('button', { name: /More details for slice 1$/ }).click();
+  const scoreKind = (scope) => scope.getByLabel('What it does to the score', { exact: true });
+  const cardTick = (scope) => scope.getByLabel('Host confirms as a card', { exact: true });
+  assert((await scoreKind(bankrupt).inputValue()) === 'setScore', 'a Bankrupt slice’s 💯 Change the score row says what it does: Set the score to');
+  assert((await cardTick(bankrupt).isChecked()) && (await cardTick(bankrupt).isDisabled()), 'its Host confirms as a card is ticked, and can’t be unticked');
+  assert((await bankrupt.locator('[data-score-hint]').innerText()) === 'The card shows when it lands.', 'on a slice the card shows when it lands');
+  // Copied to a space's “when landed on”: it keeps its kind and its card (only “+ dice total × N” stays a die face's).
+  await bankrupt.getByRole('button', { name: '📋 Copy buttons' }).click();
+  await roundTabsIn(page, { hasText: 'Score board' }).click();
+  await page.locator('.canvas').getByRole('button', { name: 'Vault', exact: true }).click();
+  const vaultLanded = page.locator('.side .row', { has: page.getByRole('button', { name: '＋ Add button (when landed on)' }) });
+  await vaultLanded.getByRole('button', { name: '📋 Paste 1 button' }).click();
+  const side = page.locator('.side');
+  assert(
+    await until(async () => (await scoreKind(side).count()) === 1 && (await scoreKind(side).inputValue()) === 'setScore'),
+    'a slice’s 💯 Change the score pasted on a space keeps its kind (Set the score to)',
+  );
+  assert((await cardTick(side).isChecked()) && (await cardTick(side).isDisabled()), 'and its card');
+  assert(
+    (await side.locator('[data-score-hint]').innerText()) === 'Press the button, then confirm on the card.',
+    'on a space the row says the button puts up the card, to confirm there',
+  );
+  assert(!(await side.getByLabel('Who', { exact: true }).count()), 'a card is for whoever set it off: no Who');
+  // (A space's broken button is listed by where it is, not why: the line it would print.)
+  assert(!(await page.locator('nav .problem', { hasText: 'a button on “Vault” points nowhere' }).count()), 'the checklist doesn’t flag it');
+  // Pasted on an RPG object's Buttons list too: the same row, its kind and its card.
+  await roundTabsIn(page, { hasText: 'Adventure' }).click();
+  await page.getByRole('button', { name: 'Screen Start' }).click();
+  await page.getByRole('button', { name: '✎ Edit screen' }).click();
+  await page.locator('.layers .row', { hasText: 'Old chest' }).locator('.txt').click();
+  await page.getByLabel('Object class').waitFor();
+  const obj = page.locator('section.obj');
+  await obj.getByRole('button', { name: '📋 Paste 1 button' }).click();
+  assert(
+    await until(async () => (await scoreKind(obj).count()) === 1 && (await scoreKind(obj).inputValue()) === 'setScore'),
+    'pasted on an RPG object, a slice’s 💯 Change the score keeps its kind (Set the score to)',
+  );
+  assert((await cardTick(obj).isChecked()) && (await cardTick(obj).isDisabled()), 'and its card, on the object too');
+  assert(
+    (await obj.locator('[data-score-hint]').innerText()) === 'Press the button, then confirm on the card.' &&
+      !(await obj.getByLabel('Who', { exact: true }).count()),
+    'on an object the row says the button puts up the card, with no Who',
+  );
+  await page.getByRole('button', { name: '◀ Back to the map' }).click();
+  // A 🔒 token's Spend: the same row, plain points first (with a Who), then a steal, always a card.
+  await page.getByRole('button', { name: /^💠 Tokens & stats/ }).click();
+  await tokenRow('Lockpick').locator('[data-more]').click();
+  const spend = tokenRow('Lockpick').locator('.actions');
+  await spend.getByRole('button', { name: '＋ Add button' }).click();
+  await page.getByRole('menuitem', { name: /Change the score/ }).click();
+  assert((await scoreKind(spend).inputValue()) === 'addPoints', 'a token’s Spend gets the same 💯 Change the score row: plain points first');
+  assert(await until(() => spend.getByLabel('Points', { exact: true }).evaluate((e) => e === document.activeElement)), 'with its points box focused');
+  assert(
+    !(await cardTick(spend).isChecked()) && !(await cardTick(spend).isDisabled()) && (await spend.getByLabel('Who', { exact: true }).count()) === 1,
+    'unticked, with a Who',
+  );
+  await scoreKind(spend).selectOption('steal');
+  assert(await until(async () => (await cardTick(spend).isChecked()) && (await cardTick(spend).isDisabled())), 'set to Steal, its card is ticked and fixed');
+  assert(
+    !(await spend.getByLabel('Who', { exact: true }).count()) &&
+      (await spend.locator('[data-score-hint]').innerText()) === 'Press the button, then confirm on the card.' &&
+      (await spend.getByLabel('Points to steal', { exact: true }).count()) === 1,
+    'with no Who, the card’s hint and its points to steal',
+  );
+
+  // ---------- Buttons pasted into another game use its own Gold when it has the same one (MERGES-3-SPEC §X) ----------
+  // Three games, each a board of two spaces and a Gold token: “Bank” in the first gives 3 Gold. The second's Gold is
+  // the same but for its id; the third's is another thing to hold (it has a price: a token matches only when it's the
+  // same to hold, its price, slot, Spend buttons, one of a kind).
+  /** @param {string} id @param {string} title @param {object} more @param {object[]} onLand */
+  const goldGame = (id, title, more, onLand) => ({
+    id,
+    version: 2,
+    title,
+    settings: {
+      allowNegativeScores: true,
+      deductOnWrong: true,
+      defaultTimerSeconds: null,
+      finalTimerSeconds: 30,
+      currencySymbol: '$',
+      rollOffDie: 20,
+      pickerFollowsAward: true,
+      timerAutoStart: true,
+      roundIntro: { titleCard: false, tileFill: false, categoryReveal: 'click' },
+      maxPlayers: 8,
+    },
+    players: [
+      { id: 'p1', name: 'Ann', color: '#e6194b' },
+      { id: 'p2', name: 'Bob', color: '#3cb44b' },
+    ],
+    statFields: [{ id: `${id}_gold`, name: 'Gold', type: 'number', start: 10, min: 0, audience: 'sheet', display: 'counter', ...more }],
+    rounds: [
+      {
+        id: `${id}_r`,
+        name: 'Gold board',
+        mode: 'boardgame',
+        slide: { background: { color: '#1d5e3a' }, elements: [] },
+        spaces: [
+          { id: 's1', name: 'Bank', x: 500, y: 500, color: '#4363d8', next: ['s2'], onLand },
+          { id: 's2', name: 'Vault', x: 1200, y: 500, color: '#4363d8', next: [] },
+        ],
+        mover: { kind: 'step' },
+        zones: [],
+      },
+    ],
+    media: [],
+    audio: {},
+    dice: [],
+    theme: {},
+    wheels: [],
+  });
+  writeFileSync(
+    resultsPath('lists-gold-a.json'),
+    JSON.stringify(goldGame('g_gold_a', 'Gold A', {}, [{ id: 'give3', do: 'stat', field: 'g_gold_a_gold', op: 'add', amount: 3 }])),
+  );
+  writeFileSync(resultsPath('lists-gold-b.json'), JSON.stringify(goldGame('g_gold_b', 'Gold B', {}, [])));
+  writeFileSync(resultsPath('lists-gold-c.json'), JSON.stringify(goldGame('g_gold_c', 'Gold C', { price: 4 }, [])));
+  const goldSide = page.locator('.side');
+  const vaultButtons = page.locator('.side .row', { has: page.getByRole('button', { name: '＋ Add button (when landed on)' }) });
+  /** The space's side panel. @param {string} name */
+  const openSpace = async (name) => {
+    await roundTabsIn(page, { hasText: 'Gold board' }).click();
+    await page.locator('.canvas').getByRole('button', { name, exact: true }).click();
+  };
+  const goldTokens = async () => {
+    await page.getByRole('button', { name: /^💠 Tokens & stats/ }).click();
+    return (await values(tokenNames)).join();
+  };
+  await openGameFileAnyway(page, resultsPath('lists-gold-a.json'), 'Gold A');
+  await openSpace('Bank');
+  await goldSide.getByRole('button', { name: '📋 Copy buttons' }).click();
+  // Into a game with the same Gold: its own Gold, and a toast says so.
+  await openGameFileAnyway(page, resultsPath('lists-gold-b.json'), 'Gold B');
+  await openSpace('Vault');
+  await vaultButtons.getByRole('button', { name: '📋 Paste 1 button' }).click();
+  const usedGold = toastsIn(page, { hasText: 'Used this game’s “Gold”' });
+  await usedGold.waitFor({ timeout: 5000 });
+  assert((await goldSide.locator('.act').count()) === 1, 'the “Give 3 Gold” button pasted into a game with the same Gold');
+  assert((await goldTokens()) === 'Gold', 'it uses that game’s own Gold: one Gold, and a toast says “Used this game’s “Gold””');
+  /** The pasted button's token, as its Token picker reads. */
+  const pastedToken = async () => {
+    await openSpace('Vault');
+    return await goldSide
+      .locator('.act')
+      .getByLabel('Token', { exact: true })
+      .evaluate((e) => /** @type {HTMLSelectElement} */ (e).selectedOptions[0]?.text ?? '');
+  };
+  const inB = await pastedToken();
+  assert(inB.includes('Gold') && !inB.includes('⚠') && !inB.includes('(copy)'), `the pasted button gives that game’s own Gold (${inB})`);
+  // Into a game whose Gold is another: it comes in as “Gold (copy)”, said; one Ctrl+Z takes the button and the copy away.
+  await openGameFileAnyway(page, resultsPath('lists-gold-c.json'), 'Gold C');
+  await openSpace('Vault');
+  await vaultButtons.getByRole('button', { name: '📋 Paste 1 button' }).click();
+  const copiedGold = toastsIn(page, { hasText: 'Brought the pasted “Gold” token as a copy' });
+  await copiedGold.waitFor({ timeout: 5000 });
+  assert((await goldTokens()) === 'Gold,Gold (copy)', 'pasted into a game whose Gold differs, its Gold comes in as “Gold (copy)”, and a toast says so');
+  const inC = await pastedToken();
+  assert(inC.includes('Gold (copy)') && !inC.includes('⚠'), `the pasted button gives the copy, not this game’s other Gold (${inC})`);
+  await page.locator('.editor > header').getByRole('button', { name: 'Undo (Ctrl+Z)' }).click();
+  assert(await until(async () => (await goldTokens()) === 'Gold'), 'one Undo takes the copy away…');
+  await openSpace('Vault');
+  assert(await until(async () => (await goldSide.locator('.act').count()) === 0), '…and the pasted button with it');
+  // (Redo brings both back: the game is changed, so the next Open… asks.)
+  await page.locator('.editor > header').getByRole('button', { name: 'Redo (Ctrl+Y)' }).click();
+  assert(await until(async () => (await goldTokens()) === 'Gold,Gold (copy)'), 'Redo brings the button and the copy back together');
+
+  // ---------- A 🎲 Roll dice button remembers its saved dice by id (MERGES-3-SPEC §L) ----------
+  // A board of three spaces, from a file: “Fate” gets a Roll dice button for saved “Fate dice”, made here. (“Finish”
+  // has one from an older app, which named its saved dice “Old dice”: linked by id as the file opens.)
+  const sp = (id, name, x, next) => ({ id, name, x, y: 500, color: '#4363d8', next });
+  writeFileSync(
+    resultsPath('lists-dice.json'),
+    JSON.stringify({
+      id: 'g_lists_dice',
+      version: 2,
+      title: 'Dice by id',
+      settings: {
+        allowNegativeScores: true,
+        deductOnWrong: true,
+        defaultTimerSeconds: null,
+        finalTimerSeconds: 30,
+        currencySymbol: '$',
+        rollOffDie: 20,
+        pickerFollowsAward: true,
+        timerAutoStart: true,
+        roundIntro: { titleCard: false, tileFill: false, categoryReveal: 'click' },
+        maxPlayers: 8,
+      },
+      players: [
+        { id: 'p1', name: 'Ann', color: '#e6194b' },
+        { id: 'p2', name: 'Bob', color: '#3cb44b' },
+      ],
+      rounds: [
+        {
+          id: 'r_dice',
+          name: 'Dice board',
+          mode: 'boardgame',
+          slide: { background: { color: '#1d5e3a' }, elements: [] },
+          spaces: [
+            sp('b0', 'Start', 400, ['b1']),
+            sp('b1', 'Fate', 900, ['b2']),
+            { ...sp('b2', 'Finish', 1400, []), onLand: [{ id: 'oldroll', do: 'dice', dice: 'Old dice' }] },
+          ],
+          mover: { kind: 'step' },
+          zones: [],
+        },
+      ],
+      media: [],
+      audio: {},
+      dice: [{ id: 'old', name: 'Old dice', showTotal: true, dice: [{ id: 'od', sides: 6, count: 2 }] }],
+      theme: {},
+      wheels: [],
+    }),
+  );
+  await openGameFile(page, resultsPath('lists-dice.json'));
+  await answerReplace(page, 'Discard');
+  await page.getByText(/^Opened “Dice by id”/).waitFor();
+  const diceList = page.getByRole('list', { name: 'Dice' }).getByRole('button');
+  await page.getByRole('button', { name: '🎡 Wheels, dice & deals' }).click();
+  await page.getByRole('button', { name: '＋ Add dice' }).click();
+  await page.getByLabel('Dice name', { exact: true }).fill('Fate dice');
+  assert(await until(async () => (await texts(diceList)).join() === 'Old dice,Fate dice'), 'the new dice are named “Fate dice”');
+  await roundTabsIn(page, { hasText: 'Dice board' }).click();
+  await page.locator('.canvas').getByRole('button', { name: 'Fate', exact: true }).click();
+  await page.locator('.side').getByRole('button', { name: '＋ Add button (when landed on)' }).click();
+  await page
+    .getByRole('menu')
+    .getByRole('menuitem', { name: /🎲 Roll dice/ })
+    .click();
+  const diceBox = page.locator('.side').getByLabel('Dice', { exact: true });
+  // (Typed as its name in another case: it links them, and the box says their name.)
+  await diceBox.fill('fate dice');
+  assert(
+    await until(async () => (await diceBox.inputValue()) === 'Fate dice'),
+    'a Roll dice button’s box links saved dice typed in any case, and shows their name',
+  );
+  // Renamed: the row follows.
+  await page.getByRole('button', { name: '🎡 Wheels, dice & deals' }).click();
+  await diceList.filter({ hasText: 'Fate dice' }).click();
+  await page.getByLabel('Dice name', { exact: true }).fill('Chaos dice');
+  assert(await until(async () => (await texts(diceList)).join() === 'Old dice,Chaos dice'), 'the dice renamed “Chaos dice”');
+  await roundTabsIn(page, { hasText: 'Dice board' }).click();
+  await page.locator('.canvas').getByRole('button', { name: 'Fate', exact: true }).click();
+  assert(await until(async () => (await diceBox.inputValue()) === 'Chaos dice'), 'the dice renamed: the button’s row says their new name');
+  // Deleted: the row and the checklist say so; Undo brings them back.
+  await page.getByRole('button', { name: '🎡 Wheels, dice & deals' }).click();
+  await diceList.filter({ hasText: 'Chaos dice' }).click();
+  await page.getByRole('button', { name: '🗑 Delete dice' }).click();
+  const goneLine = page.locator('nav .problem', { hasText: 'a button on “Fate” points nowhere' });
+  await goneLine.waitFor();
+  assert((await goneLine.count()) === 1, 'the dice deleted: the checklist names the space whose Roll dice button rolled them');
+  await roundTabsIn(page, { hasText: 'Dice board' }).click();
+  await page.locator('.canvas').getByRole('button', { name: 'Fate', exact: true }).click();
+  await page.locator('.side .warn', { hasText: 'These dice were deleted' }).waitFor();
+  assert(true, 'and its row says the dice were deleted');
+  // Copied and pasted on another space, the button keeps its link: flagged there too, not a box saying “Chaos dice”.
+  await page.locator('.side').getByRole('button', { name: '📋 Copy buttons' }).click();
+  await page.locator('.canvas').getByRole('button', { name: 'Finish', exact: true }).click();
+  const whenLanded = page.locator('.side .row', { has: page.getByRole('button', { name: '＋ Add button (when landed on)' }) });
+  await whenLanded.getByRole('button', { name: '📋 Paste 1 button' }).click();
+  await page.locator('.side .warn', { hasText: 'These dice were deleted' }).waitFor();
+  const bothLine = page.locator('nav .problem', { hasText: '2 buttons on spaces point nowhere' });
+  await bothLine.waitFor();
+  assert((await bothLine.count()) === 1, 'a pasted copy of a button whose dice were deleted stays flagged, in its row and the checklist');
+  await page.locator('.editor > header').getByRole('button', { name: 'Undo (Ctrl+Z)' }).click();
+  await goneLine.waitFor();
+  await page.locator('.editor > header').getByRole('button', { name: 'Undo (Ctrl+Z)' }).click();
+  await goneLine.waitFor({ state: 'detached' });
+  // (Undo may go to where the step was taken: back to the space.)
+  await roundTabsIn(page, { hasText: 'Dice board' }).click();
+  await page.locator('.canvas').getByRole('button', { name: 'Fate', exact: true }).click();
+  assert(await until(async () => (await diceBox.inputValue()) === 'Chaos dice'), 'Undo brings the dice back, the button linked to them again');
+  // A button typed with a name before any dice had it, then dice given that name: leaving the name box links it, as a
+  // step (so the next load has nothing to link, which would start the undo history again), and the next rename keeps it.
+  await page.locator('.canvas').getByRole('button', { name: 'Start', exact: true }).click();
+  await page.locator('.side').getByRole('button', { name: '＋ Add button (when landed on)' }).click();
+  await page
+    .getByRole('menu')
+    .getByRole('menuitem', { name: /🎲 Roll dice/ })
+    .click();
+  await diceBox.fill('Luck');
+  await page.getByRole('button', { name: '🎡 Wheels, dice & deals' }).click();
+  await diceList.filter({ hasText: 'Chaos dice' }).click();
+  const diceName = page.getByLabel('Dice name', { exact: true });
+  await diceName.fill('Luck');
+  assert(await until(async () => (await texts(diceList)).join() === 'Old dice,Luck'), 'the dice renamed “Luck”, the name typed in Start’s button');
+  await roundTabsIn(page, { hasText: 'Dice board' }).click();
+  const undoTitle = () => page.locator('.editor > header').getByRole('button', { name: 'Undo (Ctrl+Z)' }).getAttribute('title');
+  assert(
+    await until(async () => ((await undoTitle()) ?? '').includes('Linked 1 🎲 Roll dice button to “Luck”')),
+    `leaving the name box links Start’s button to the dice, as a step (${await undoTitle()})`,
+  );
+  await page.getByRole('button', { name: '🎡 Wheels, dice & deals' }).click();
+  await diceList.filter({ hasText: 'Luck' }).click();
+  await diceName.click();
+  await diceName.press('End');
+  await page.keyboard.type('y dice');
+  assert(await until(async () => (await texts(diceList)).join() === 'Old dice,Lucky dice'), 'renamed again, key by key: “Lucky dice”');
+  await roundTabsIn(page, { hasText: 'Dice board' }).click();
+  await page.locator('.canvas').getByRole('button', { name: 'Start', exact: true }).click();
+  assert(
+    await until(async () => (await diceBox.inputValue()) === 'Lucky dice'),
+    'a button that rolled the dice by name is linked as they are renamed: its row says their new name',
+  );
+  // Finish's button, from the older file, linked as it opened: renamed from the list (F2), the dice keep it.
+  await page.getByRole('button', { name: '🎡 Wheels, dice & deals' }).click();
+  await diceList.filter({ hasText: 'Old dice' }).click();
+  await page.keyboard.press('F2');
+  const renameBox = page.getByRole('list', { name: 'Dice' }).getByLabel('Dice name', { exact: true });
+  await renameBox.fill('Ancient dice');
+  await renameBox.press('Enter');
+  assert(await until(async () => (await texts(diceList)).join() === 'Ancient dice,Lucky dice'), 'F2 on dice in the list renames them “Ancient dice”');
+  await roundTabsIn(page, { hasText: 'Dice board' }).click();
+  await page.locator('.canvas').getByRole('button', { name: 'Finish', exact: true }).click();
+  assert(
+    await until(async () => (await diceBox.inputValue()) === 'Ancient dice'),
+    'a button from an older file that named its dice is linked as it opens: renamed from the list, its row says their new name',
+  );
+  // In play: the space's card has 🎲 Roll Lucky dice, and it rolls them.
+  await page.getByRole('button', { name: '▶ Play' }).click();
+  await startNewGame(page);
+  await page.locator('.bh').waitFor();
+  if (await stageBoxIn(page).locator('.title-card').count()) await stageBoxIn(page).locator('.title-card').click();
+  await stageBoxIn(page).locator('[data-space="b1"]').click();
+  const fateCard = page.getByRole('dialog', { name: 'Space: Fate' });
+  await fateCard.getByRole('button', { name: 'Roll Lucky dice' }).click();
+  assert(await until(async () => (await stageBoxIn(page).locator('.ov').count()) === 1), 'the space’s card says “Roll Lucky dice”, and it rolls them on stage');
+
   assert(errors.length === 0, `no page errors (${errors.join('; ')})`);
   console.log('lists: all passed');
 } catch (e) {

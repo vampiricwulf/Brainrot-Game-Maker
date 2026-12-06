@@ -132,12 +132,13 @@
   import { cardsOut, dropOverCards, finalRecipients, sendCard, sentToText, tileRecipients } from '../lib/sentcards';
   import { dropGonePhones } from '../lib/deals';
   import { closeCardWindow } from '../lib/cardwindow.svelte';
-  import { dropOffersBut } from './host/offered.svelte';
+  import { confirmScore, dropOffersBut, followKeptRow, scoreNow, scoresAt, skipScore } from './host/offered.svelte';
   import { forgetRecipients, recipientsOf } from './host/tilecardpicks.svelte';
   import {
     anywayLabel,
     answerRow,
     asked,
+    beforeToolGoes,
     ddWaits,
     doneSay,
     doneStep,
@@ -768,6 +769,14 @@
   });
   $effect(() => {
     if (bgAmountKey) untrack(() => (amount = null));
+  });
+  // A slice's buttons kept under the landing box (its ↔ Move put the wheel away) go at the next turn, or once a wheel or
+  // dice is up again (the next spin). (A round change drops them with its offers: dropOffersBut.)
+  $effect(() => {
+    const turn = bgAmountKey;
+    const o = app.live.overlay;
+    const tool = o?.kind === 'wheel' || o?.kind === 'dice';
+    untrack(() => followKeptRow(turn, tool));
   });
   /** The roll or spin whose count already went in: S hiding or bringing it back doesn't put it back over a typed count or a new turn's empty box. */
   let bgFilledFrom: unknown = null;
@@ -3048,6 +3057,27 @@
    */
   let cardsAsked = '';
   /**
+   * A slice's or a face's ↔ Move pressed in a board-game round (the tool's box's `onaway`, MERGES-3-SPEC §B.5): it puts
+   * the wheel or dice away, so a score card of the spin left is asked about first, the score card only (goon.ts
+   * beforeToolGoes: the check with the tool's step, else the status line and a second press). In the check Esc is Not yet
+   * and N again is "<label> without it" (`away`: the button's words, "Back 3 spaces"). `then` (keep its other buttons,
+   * put the tool away, move) runs once the card is given, skipped or passed.
+   */
+  function toolAway(then: () => void, label: string): void {
+    const run = () => {
+      cardsAsked = '';
+      then();
+    };
+    const d = beforeToolGoes({ ...go, now: Date.now() }, mainNow, cardsAsked);
+    if (d.do === 'check' && mainNow) return goOn('away', { ...mainNow, run, away: label });
+    if (d.do === 'hint') {
+      cardsAsked = d.left;
+      return hint('Score effect not given yet: Confirm or Skip it (press the move again to go without it)');
+    }
+    run();
+  }
+
+  /**
    * What's over the stage goes: Esc's, a tool box's ✕ and the menu's. With a score effect not given it asks in the check
    * as the blue button does (`goOn('esc')`: only that, and Esc again there is "… without it"); `asked`: the blue
    * button's step, which went through the check already.
@@ -3584,9 +3614,29 @@
       // (The controls hidden: a wager missing is said in a toast, naming whose, with no box under it.)
       controlsHidden: hideControls,
       unranked: unrankedCovers(game, session, slideNow, itemsNow),
+      landScores: session.phase === 'boardgame' ? landScores() : undefined,
       act: goActs,
     };
   });
+  /**
+   * A board game's score cards waiting under the landing box (MERGES-3-SPEC §S.5): Next turn ▶ asks about them, with
+   * their card's Confirm and Skip. One window: what ran them in its quiet words.
+   */
+  function landScores(): GoCtx['landScores'] {
+    return scoresAt(session, 'land').map((o) => {
+      const { deltas, ready } = scoreNow(session, o);
+      return {
+        key: o.key,
+        from: !dual && o.quiet ? o.quiet : o.reason,
+        action: o.action,
+        targets: o.targets,
+        deltas,
+        ready,
+        confirm: () => void confirmScore(game, session, o.key),
+        skip: () => skipScore(o.key),
+      };
+    });
+  }
   /**
    * Everyone passed (or missed) with the countdown up: nobody is playing the clue any more, so it stops (no "Time's up"
    * for nobody on stream). Its own step: Ctrl+Z puts it back with the time it had left. (Started again by hand meanwhile,
@@ -7642,6 +7692,7 @@
             ontoken={tokenAct}
             onspace={spaceAct}
             onspacecard={(id) => ((hideControls = false), (bgSpace = id))}
+            onzonecard={(id) => ((hideControls = false), (bgSpace = bgSpace === `zone:${id}` ? null : `zone:${id}`))}
             {selected}
             onshopbuy={(item) => app.live.overlay?.kind === 'shop' && shopBuy(game, session, app.live.overlay, selected, item, {}, !dual)}
             onuncover={uncoverOne}
@@ -7829,6 +7880,7 @@
         onsound={() => (showSound = true)}
         onkeys={() => (showKeys = true)}
         oncloseoverlay={() => closeOverlay()}
+        ontoolaway={toolAway}
         onopenbuzzers={openBuzzers}
         bind:boxMenu
         bind:playerVerbs={boxVerbs}

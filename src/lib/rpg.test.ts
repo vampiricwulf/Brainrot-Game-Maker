@@ -722,11 +722,27 @@ describe('RPG: things pointing at deleted screens, items and shops', () => {
         place: { tab: 'world', world: world.id, map: world.maps[0].id, screen: b1.id, look: night.id, inSlide: true, element: door.id },
       },
     ]);
+    // One whose way through goes to a screen deleted since: flagged once (not again as a button that points nowhere).
     const other = newTextEl('🚪');
-    other.role = { class: 'doorway', to: { map: 'gone', screen: 'gone' } };
+    other.role = { class: 'doorway', actions: [{ id: 'g', do: 'move', to: { map: 'gone', screen: 'gone' }, who: 'party' }] };
     world.maps[0].screens[0].slide.elements.push(other);
     expect(rpgProblems(game, round, 'Quest', 0).map((p) => p.text)).toEqual([
       `Quest: 2 doorways lead nowhere (on “${world.maps[0].screens[0].name}” and “B1”)`,
+    ]);
+    // A way through to a screen that's there: not flagged.
+    door.role = { class: 'doorway', actions: [{ id: 'h', do: 'move', to: { map: world.maps[0].id, screen: b1.id }, who: 'party' }] };
+    other.role.actions = [];
+    expect(rpgProblems(game, round, 'Quest', 0).map((p) => p.text)).toEqual([`Quest: the doorway on “${world.maps[0].screens[0].name}” leads nowhere`]);
+  });
+
+  it('flags a lever’s 🚪 Go to a screen to a deleted screen as a button that points nowhere', () => {
+    const { game, world, round } = setup();
+    const lever = newTextEl('🕹');
+    lever.name = 'Lever';
+    lever.role = { class: 'interactable', actions: [{ id: 'g', do: 'move', to: { map: 'gone', screen: 'gone' }, who: 'party' }] };
+    world.maps[0].screens[0].slide.elements.push(lever);
+    expect(rpgProblems(game, round, 'Quest', 0).map((p) => p.text)).toEqual([
+      `Quest: “Lever” on “${world.maps[0].screens[0].name}” has a button or setting that points nowhere`,
     ]);
   });
 });

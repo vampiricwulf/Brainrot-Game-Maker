@@ -7,6 +7,7 @@ const board = (g: Game, i: number = 0) => g.rounds[i] as BoardRound;
 import {
   addWheel,
   applyScoreCard,
+  cardDeltas,
   draftDeltas,
   draftPick,
   editWheel,
@@ -19,6 +20,7 @@ import {
   quickDice,
   removeWheel,
   openWheel,
+  pickedFor,
   resetWheelEdits,
   rollDice,
   scoreCards,
@@ -570,6 +572,20 @@ describe('a score card: who it’s for is the game screen’s, and one function 
     const swap = landed({ kind: 'swapScores' });
     draftPick(swap.live, swap.game, swap.session, swap.card, 'b');
     expect(scoreDraft(swap.live, swap.game, swap.session, swap.card).targets).toEqual(['b']);
+  });
+
+  it('a card off a wheel picks and previews through the same helpers as a wheel’s (MERGES-3-SPEC §S.5)', () => {
+    const { game, session, live, card } = landed({ kind: 'steal', amount: 50 });
+    for (const p of session.players) session.scoreLog.push({ id: `s${p.id}`, playerId: p.id, delta: 200, reason: 'x', ts: 1 });
+    // A waiting card's draft is its own (no tool): picked the same way, the same preview as the wheel's card.
+    let d: { targets: string[]; source?: string } = { targets: [] };
+    d = pickedFor(card.action, d, 'a', true);
+    d = pickedFor(card.action, d, 'b');
+    draftPick(live, game, session, card, 'a', true);
+    draftPick(live, game, session, card, 'b');
+    expect(cardDeltas(session, card.action, d)).toEqual(draftDeltas(live, game, session, card));
+    expect(cardDeltas(session, card.action, { targets: ['b'] }).ready).toBe(false);
+    expect(pickedFor({ kind: 'swapScores' }, { targets: ['a'] }, 'c')).toEqual({ targets: ['c'] });
   });
 
   it('a slice’s card Score actions are its cards, in its list’s order: the first keeps the spin’s key, the next adds its id', () => {

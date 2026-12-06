@@ -2,7 +2,7 @@
 import JSZip from 'jszip';
 import { extOf, getBlob, loadGameMedia, mimeFor, putMedia, registerLinks, storedBlob } from './media.svelte';
 import { settleFiles } from './roundcopy';
-import { migrateGame, type Game } from './model';
+import { diceNamesNow, migrateGame, type Game } from './model';
 import { fileNamed, notAGame, parseGame, safeFilename, saveFile, savedName, savedWhere } from './fileio';
 import { buildZip, crc32, type ZipEntry } from './zipwrite';
 import { looksLikeHtml } from './sniff';
@@ -23,8 +23,8 @@ export type PackProgress = (done: number, total: number) => void;
 export async function buildPack(game: Game, onProgress?: PackProgress): Promise<{ blob: Blob; missing: string[] }> {
   await loadGameMedia(game);
   // game.json is compact and deflated (a big game's text shrinks to a tenth); older packs have it stored and indented,
-  // and open the same.
-  const entries: ZipEntry[] = [{ name: 'game.json', data: new Blob([JSON.stringify(game)], { type: 'application/json' }), deflate: true }];
+  // and open the same. (Roll dice buttons say their dice's name now, for an older app: diceNamesNow.)
+  const entries: ZipEntry[] = [{ name: 'game.json', data: new Blob([JSON.stringify(game, diceNamesNow(game))], { type: 'application/json' }), deflate: true }];
   const missing: string[] = [];
   const byPath = new Map<string, string>();
   for (const ref of game.media) {

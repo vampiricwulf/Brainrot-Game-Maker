@@ -5,7 +5,7 @@
 // what a token used to be. Built on toolset.ts (the store) and actions.ts (what spending one runs).
 import { type Id, type Game, type Session, type StatField } from './model';
 import { blip, type Live } from './live';
-import { describeAction, runAction, screenTargetWords, type CardOffer, type RunContext } from './actions';
+import { describeAction, holdScores, runAction, screenTargetWords, type CardOffer, type RunContext, type ScoreOffer } from './actions';
 import { spaceSeen } from './hidden';
 import { hurts } from './rules';
 import {
@@ -341,7 +341,8 @@ export function spendToken(game: Game, session: Session, playerId: string, f: St
   // (A 🔒 one's words are the same for every kind, as its ▶ Spend or use: never whether it's kept gear, nor its cost.)
   const qverb = secret ? 'spends or uses' : verb;
   const quietly = secret ? 'a token' : cost ? tokenWords(authored(f), cost, PANEL_VIEWER, playerId) : what;
-  // (A 🤫 card it offers counts as doing something: the host sends it from the offer.)
+  // (A 🤫 card it offers counts as doing something: the host sends it from the offer. So does a score card put up to
+  // wait at the top of the panel, which keeps the token spent if the host skips it: MERGES-3-SPEC §S.5.)
   let offered = false;
   // "The party" is the party the player spending it is in (where they are), not the one viewers follow.
   const ctx: RunContext = {
@@ -355,32 +356,37 @@ export function spendToken(game: Game, session: Session, playerId: string, f: St
   };
   let said: string[] = [];
   let did = false;
+  let idle = false;
   // (The newest step, by id: once the log is full, a step added trims the oldest, so its length says nothing.)
   const last = session.actionLog?.at(-1)?.id;
-  logged(
-    session,
-    `${name} ${verb} ${what}`,
-    () => {
-      const before = JSON.stringify([session, w.live]);
-      // (Its steps and points say it both ways, for one window: a 🔒 token, a 🔒 token it gives or takes, and in a board
-      // game a Send to a secret space, never by name.)
-      said = actions.map((a) => {
-        const text = `${name} ${verb} ${what}: ${describeAction(g, a, 'use', !!w.teams)}`;
-        const quiet = `${name} ${qverb} ${quietly}: ${screenTargetWords(g, session, a) ?? describeAction(baseGame(g), a, 'use', !!w.teams, w.board ? spaceSeen(session, w.board.id) : undefined, true)}`;
-        return runAction(ctx, a, text, quiet === text ? undefined : quiet);
-      });
-      did = offered || JSON.stringify([session, w.live]) !== before;
-      if ((did || !actions.length) && cost) addStat(g, session, playerId, f, -cost, 'spend');
-    },
-    undefined,
-    secret ? `${name} ${qverb} ${quietly}` : undefined,
-  );
-  // Nothing changed (HP already full, nobody picked…): say so, as it isn't spent. (Notes only remind the host.)
-  const idle = actions.length > 0 && !did && actions.some((a) => a.do !== 'note');
-  // (A 🔒 one used that changed nothing, kept gear with nothing to do: a step all the same, one that undoes nothing, as
-  // one used up has. 🕘 History never tells them apart.)
-  if (secret && !idle && !stepping() && session.actionLog?.at(-1)?.id === last)
-    playStep(session, `${name} ${verb} ${what}`, 'spend', `${name} ${qverb} ${quietly}`);
+  // (A score card belongs to the Spend's step: an Undo of the Spend takes it off, as the token comes back.)
+  holdScores(session, w.offerScore, (offerScore) => {
+    if (offerScore) ctx.offerScore = (o: ScoreOffer) => ((offered = true), offerScore(o));
+    logged(
+      session,
+      `${name} ${verb} ${what}`,
+      () => {
+        const before = JSON.stringify([session, w.live]);
+        // (Its steps and points say it both ways, for one window: a 🔒 token, a 🔒 token it gives or takes, and in a board
+        // game a Send to a secret space, never by name.)
+        said = actions.map((a) => {
+          const text = `${name} ${verb} ${what}: ${describeAction(g, a, 'use', !!w.teams)}`;
+          const quiet = `${name} ${qverb} ${quietly}: ${screenTargetWords(g, session, a) ?? describeAction(baseGame(g), a, 'use', !!w.teams, w.board ? spaceSeen(session, w.board.id) : undefined, true)}`;
+          return runAction(ctx, a, text, quiet === text ? undefined : quiet);
+        });
+        did = offered || JSON.stringify([session, w.live]) !== before;
+        if ((did || !actions.length) && cost) addStat(g, session, playerId, f, -cost, 'spend');
+      },
+      undefined,
+      secret ? `${name} ${qverb} ${quietly}` : undefined,
+    );
+    // Nothing changed (HP already full, nobody picked…): say so, as it isn't spent. (Notes only remind the host.)
+    idle = actions.length > 0 && !did && actions.some((a) => a.do !== 'note');
+    // (A 🔒 one used that changed nothing, kept gear with nothing to do: a step all the same, one that undoes nothing, as
+    // one used up has. 🕘 History never tells them apart.)
+    if (secret && !idle && !stepping() && session.actionLog?.at(-1)?.id === last)
+      playStep(session, `${name} ${verb} ${what}`, 'spend', `${name} ${qverb} ${quietly}`);
+  });
   const keeps = cost ? `, so ${name} keeps it` : '';
   // (Masked: one answer for every kind, kept gear or not.)
   if (!statSeenBy(f, w.viewer, playerId)) return idle ? 'It did nothing' : `${name} spends or uses a token`;

@@ -342,7 +342,7 @@ function merge(e: HistoryEntry, before: Game, after: Game): boolean {
   if (!top || e.explicit || e.blobs || top.sealed || e.ts - top.end >= SEAL_MS) return false;
   const typing = isTextField(e.target) && e.target === top.target && e.focusSession === top.focusSession;
   if (!typing && e.ts - top.end >= MERGE_MS) return false;
-  const ops = mergeOps(top.ops, e.ops);
+  const ops = mergeOps(top.ops, e.ops, typing);
   if (!ops) return false;
   const rest = h.entries.slice(0, -1);
   if (!ops.length) {

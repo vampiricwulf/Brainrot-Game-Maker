@@ -1,6 +1,7 @@
 // The guard (consolidation spec C.4): only hidden.ts reads what the host showed or hid. The stage, the panel and the
 // steps ask it (hiddenNow, itemHidden, objectHidden, spaceHidden, audienceSees…), never the old stores (a session's
-// `uncovered`, a board's `revealed`, an object override's `shown`) nor the record's entries themselves. And a world's
+// `uncovered`, a board's `revealed`, an object override's `shown`, a board round's `winPublic`, which only says how its
+// How to win starts: MERGES-3-SPEC §W.5) nor the record's entries themselves. And a world's
 // `knowledge` (where the party has stood) is read only in rpg.ts: the rest ask mapState and screenVisited (merges spec
 // round 2, §M.7).
 import { readFileSync, readdirSync } from 'node:fs';
@@ -34,10 +35,19 @@ const FILES = [
 
 /**
  * A read of an old store (`.uncovered`; `.revealed` on anything but the session's answer and a question pop-up's (`asked`); an object override's `.shown`)
- * or of the record's entries (`reveals[…]`).
+ * or of the record's entries (`reveals[…]`), or of How to win's tick (`.winPublic`: WIN).
  */
 const READ =
-  /\.uncovered\b|(?<!\b(?:session|asked)\??)\.revealed\b|\.objects\[[^\]]*\]\??\.shown\b|\bo\??\.shown\b|override\([^)]*\)\.shown\b|\breveals\??\.?\[/;
+  /\.uncovered\b|(?<!\b(?:session|asked)\??)\.revealed\b|\.objects\[[^\]]*\]\??\.shown\b|\bo\??\.shown\b|override\([^)]*\)\.shown\b|\breveals\??\.?\[|\.winPublic\b/;
+
+/** A read of How to win's tick: nothing under src/play reads it (the stage and the panel ask hidden.ts' winHidden). */
+const WIN = /\.winPublic\b/;
+
+/** Every file under `path`, its folders' too. */
+const tree = (path: string): string[] =>
+  readdirSync(new URL(path, ROOT), { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? tree(`${path}${e.name}/`) : /\.(ts|svelte)$/.test(e.name) && !e.name.endsWith('.test.ts') ? [`${path}${e.name}`] : [],
+  );
 
 /** The file without its <style> block, nor its comments (they may name the old stores). */
 const code = (src: string) =>
@@ -69,10 +79,33 @@ describe('the guard: only hidden.ts reads what the host showed or hid', () => {
     expect(bad).toEqual([]);
   });
 
+  it('nothing under src/play reads How to win’s tick (it says how the rule starts: hidden.ts says what viewers see)', () => {
+    const files = tree('src/play/');
+    for (const f of ['src/play/boardgame/BoardHost.svelte', 'src/play/boardgame/BoardGameStage.svelte', 'src/play/host/Peek.svelte'])
+      expect(files).toContain(f);
+    const bad = files.flatMap((file) =>
+      code(read(file))
+        .split('\n')
+        .map((line, i) => ({ line, n: i + 1 }))
+        .filter(({ line }) => WIN.test(line))
+        .map(({ line, n }) => `${file}:${n}: ${line.trim()}`),
+    );
+    expect(bad).toEqual([]);
+    expect(WIN.test('{#if round.winPublic && round.winNotes}')).toBe(true);
+  });
+
   it('covers the files it means to, and would catch a read', () => {
-    for (const f of ['src/play/rpg/RpgStage.svelte', 'src/play/rpg/hostops.ts', 'src/play/boardgame/bgops.ts', 'src/play/boardgame/SpaceCard.svelte'])
+    for (const f of [
+      'src/play/rpg/RpgStage.svelte',
+      'src/play/rpg/hostops.ts',
+      'src/play/boardgame/bgops.ts',
+      'src/play/boardgame/SpaceCard.svelte',
+      'src/play/boardgame/BoardHost.svelte',
+      'src/play/boardgame/BoardGameStage.svelte',
+    ])
       expect(FILES).toContain(f);
     for (const line of [
+      'round.winPublic && round.winNotes',
       'session.uncovered?.[id]',
       'bs.revealed?.includes(s.id)',
       'st.objects[el.id]?.shown',

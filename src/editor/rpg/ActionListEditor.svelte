@@ -7,25 +7,35 @@
   import { app, editedGame, toast } from '../../lib/app.svelte';
   import { goTo } from '../../lib/nav.svelte';
   import { cardSummary } from '../../lib/partner';
-  import { adoptUsedBy, clipboard, holdUsedBy, toolHere } from '../../lib/clipboard.svelte';
+  import { clipboard, holdUsedBy } from '../../lib/clipboard.svelte';
+  import { addCopied } from '../../lib/roundcopy';
   import { DragOrder, rowKeys } from '../../lib/dragorder.svelte';
   import { step } from '../../lib/history.svelte';
   import { keepNum, shown } from '../tools/numbox';
   import {
+    BOARD_KINDS,
+    BOARD_MOVES,
+    boardKindFits,
+    buttonDice,
     copyActions,
-    firstShowTarget,
     isTalk,
     moveTo,
     newShowTarget,
     pasteFor,
     retargetShow,
+    setButtonDice,
     setShowTarget,
     showTarget,
     showTargetHere,
+    winTargetFits,
+    aimPastedMove,
+    aimPastedRefs,
+    rewardFits,
+    type BoardPlace,
     type ShowHere,
   } from '../../lib/listedit';
   import { coveredItems } from '../../lib/usage';
-  import { allWorldsAsOne } from '../../lib/rpg';
+  import { allWorldsAsOne, classLabel, findIn } from '../../lib/rpg';
   import { clone } from '../../lib/ops';
   import { dropMenu, menuItem, menuOf, showMenu, type MenuEntry } from '../../lib/menustate.svelte';
   import RowTools from '../RowTools.svelte';
@@ -33,7 +43,6 @@
   import { announce } from '../../lib/announce';
   import {
     cardPlaceholder,
-    isRewardAction,
     newId,
     PLAYER_WHEEL,
     savedCardName,
@@ -70,12 +79,14 @@
     addLabel = '＋ Add button',
     askLabel = 'Host picks who',
     passing = false,
+    zone = false,
     reward = false,
     viewer = HOST_VIEWER,
     outcome,
     inPlay = false,
     spaceNames,
     object = false,
+    spend = false,
     owner,
   }: {
     actions: Action[] | undefined;
@@ -91,6 +102,8 @@
     askLabel?: string;
     /** Board games: a space's "when passed" buttons (whoever passes it, not whoever landed there). */
     passing?: boolean;
+    /** Board games: an off-board zone's buttons (whoever's in it, not whoever landed there). */
+    zone?: boolean;
     /**
      * 🎁 A question's reward (what a right answer also gives): only tokens each player holds their own of, given to
      * whoever got it right (no Who, no take or set).
@@ -102,8 +115,11 @@
      */
     viewer?: Viewer;
     /**
-     * A wheel slice's or die face's When it lands list: its 💯 Change the score can be a card the host confirms (a new
-     * one starts as one), and steal, swap, set or multiply (always a card). "+ dice total × N" is a die's.
+     * A wheel slice's or die face's When it lands list: its 💯 Change the score's card shows when it lands (a new one
+     * starts as a card; in any other list a new one starts plain, and its card waits under what ran it once pressed).
+     * "+ dice total × N" is a die face's. In a game with
+     * a board-game round, ＋ Add button offers ↔ Move ±N spaces, ⏭ Skip next turn and 🔁 Roll again (for whoever the spin
+     * was for, else whose turn it is), never 📍 Send to.
      */
     outcome?: 'wheel' | 'dice';
     /** In play (a board space's ⚙ Buttons…): a 👁 Show / 🙈 Hide offers no slide item there (one aimed at already keeps it). */
@@ -112,6 +128,11 @@
     spaceNames?: Map<string, string>;
     /** An RPG object's buttons: ＋ Add button offers 💬 Talk, which stays one when pasted here (elsewhere it's a plain 🪧 Show a slide). */
     object?: boolean;
+    /**
+     * A token's "Spending one does…" list: in a game with a board-game round, ＋ Add button offers ↔ Move ±N spaces,
+     * ⏭ Skip next turn and 🔁 Roll again (for whoever spent it), as a space's list does; never 📍 Send to.
+     */
+    spend?: boolean;
     /** The RPG object's name: a shop made in a 🛒 Open a shop row is called after it (“Old Man’s shop”). */
     owner?: string;
   } = $props();
@@ -132,8 +153,8 @@
   const masked = $derived(viewer.kind === 'panel');
   /** The ❓ question whose answer 🫣 Peek shows (one at a time): off once its row loses the keys, or the box closes. */
   let peekAt = $state<string | null>(null);
-  /** On a board space, the player its buttons are for (or the ones picked on its card). */
-  const spacePlayer = $derived(passing ? 'Whoever passes it' : 'Whoever landed there');
+  /** On a board space (or a zone), the player its buttons are for (or the ones picked on its card). */
+  const spacePlayer = $derived(passing ? 'Whoever passes it' : zone ? 'Whoever’s in it' : 'Whoever landed there');
   /**
    * Who a 🤫 card goes to, in this list's words (a token's is whoever spent it, a space's whoever landed there or passes
    * it): the same words its button says in play (actions.ts describeAction).
@@ -175,8 +196,13 @@
    * them; in play a button aimed at one keeps it (and says which), but none is offered.
    */
   const covered = $derived(coveredItems(game));
-  /** Kinds only a board game's spaces have. */
-  const BOARD_ONLY: ActionKind[] = ['goto', 'steps', 'skip', 'again'];
+  /**
+   * Which board-game buttons this list holds (listedit.ts boardKindFits): a space's all four; a token's Spend, a slice's
+   * and a face's the three moves; any other none.
+   */
+  const boardPlace = $derived<BoardPlace>(board ? 'space' : spend || outcome ? 'moves' : 'none');
+  /** A board move in a list that isn't a space's (a token's Spend, a slice's): its Who reads as the runner has it there. */
+  const offBoardMove = (a: Action): boolean => !board && BOARD_MOVES.includes(a.do);
   /**
    * The map screens a 👁 Show / 🙈 Hide can aim at (their place on the viewers' map): this list's world's, else every
    * world's (a board space's, a token's), named as the editor names them (a world's map before it when there are more).
@@ -187,24 +213,35 @@
       m.screens.map((sc) => ({ value: `c:${m.id}/${sc.id}`, name: (w?.maps.length ?? 0) > 1 ? `${m.name} · ${sc.name}` : sc.name })),
     );
   });
-  /** What a 👁 Show / 🙈 Hide can aim at here: this screen's objects, this board's spaces (and, a Show's, the next hidden thing), the map screens. */
+  /**
+   * What a 👁 Show / 🙈 Hide can aim at here: this screen's objects, this board's spaces (and, a Show's, the next hidden
+   * thing), the map screens, and 🏆 How to win (a space's or zone's list; a token's, a slice's or a face's once the game
+   * has a board-game round: MERGES-3-SPEC §W.5).
+   */
   const showHere = $derived<ShowHere>({
     objects: objects.map((o) => o.id),
     spaces: board?.spaces.map((sp) => sp.id) ?? [],
     items: covered.map((x) => x.el.id),
     screens: mapScreens.map((x) => x.value.slice(2)),
+    win: winTargetFits(boardPlace, game),
   });
   /**
-   * Whether a kind can be added (or pasted) here: a Hide needs something to aim at (a map screen too, unless the list is
-   * masked, which hides the Screens group), a Show always has the next hidden thing.
+   * What a new Show / Hide aims at here (null: nothing). Masked (one window, in play), never a map screen, as the Screens
+   * group is hidden there; How to win is said by name, so it stays.
    */
-  const kindHere = (k: ActionKind): boolean =>
-    BOARD_ONLY.includes(k)
-      ? !!board
+  const newTarget = (k: 'reveal' | 'hide'): string | null => newShowTarget(k, masked ? { ...showHere, screens: [] } : showHere);
+  /**
+   * Whether a kind can be added (or pasted) here: a Hide needs something to aim at (a map screen too, unless the list is
+   * masked, which hides the Screens group), a Show always has the next hidden thing. A board move is offered (`adding`)
+   * only in a game with a board-game round; a paste keeps it by the list alone (boardKindFits).
+   */
+  const kindHere = (k: ActionKind, adding = true): boolean =>
+    BOARD_KINDS.includes(k)
+      ? boardKindFits(k, boardPlace, game, adding)
       : k === 'move'
         ? !board
         : k === 'reveal' || k === 'hide'
-          ? (masked ? firstShowTarget(k, showHere) : newShowTarget(k, showHere)) !== null
+          ? newTarget(k) !== null
           : true;
 
   /** What ＋ Add button adds: a kind, or (an RPG object's) a 💬 Talk. */
@@ -224,8 +261,12 @@
         return outcome ? { id, do: 'score', amount: 100, card: true } : { id, do: 'score', amount: 100, who: 'ask' };
       case 'wheel':
         return { id, do: 'wheel', wheel: game.wheels[0]?.id ?? PLAYER_WHEEL };
-      case 'dice':
-        return { id, do: 'dice', dice: 'd20' };
+      case 'dice': {
+        // (Linked to saved dice named "d20", if there are some, as typing it would: a load then has nothing to link.)
+        const a: Extract<Action, { do: 'dice' }> = { id, do: 'dice', dice: '' };
+        setButtonDice(game, a, 'd20');
+        return a;
+      }
       case 'popup':
         return { id, do: 'popup', slide: textSlide('') };
       case 'talk':
@@ -243,7 +284,7 @@
       case 'reveal':
       case 'hide': {
         const a: Action = { id, do: kind };
-        setShowTarget(a, newShowTarget(kind, showHere) ?? '');
+        setShowTarget(a, newTarget(kind) ?? '');
         return a;
       }
       case 'shop':
@@ -254,12 +295,14 @@
         return { id, do: 'note', text: '' };
       case 'goto':
         return board ? { id, do: 'goto', space: board.spaces[0]?.id, who: 'ask' } : null;
+      // (A space's: whoever landed or whose turn it is; a slice's or a face's: whoever the spin was for, else whose turn it
+      // is; a token's: whoever spent it.)
       case 'steps':
-        return board ? { id, do: 'steps', steps: -3, who: 'party' } : null;
+        return boardPlace !== 'none' ? { id, do: 'steps', steps: -3, who: spend ? 'ask' : 'party' } : null;
       case 'skip':
-        return board ? { id, do: 'skip', turns: 1, who: 'party' } : null;
+        return boardPlace !== 'none' ? { id, do: 'skip', turns: 1, who: spend ? 'ask' : 'party' } : null;
       case 'again':
-        return board ? { id, do: 'again', who: 'party' } : null;
+        return boardPlace !== 'none' ? { id, do: 'again', who: spend ? 'ask' : 'party' } : null;
     }
   }
 
@@ -285,7 +328,7 @@
   }
 
   type ScoreRow = Extract<Action, { do: 'score' }>;
-  /** What a slice's or face's 💯 Change the score can do, as its kind select says it. */
+  /** What a 💯 Change the score can do, as its kind select says it (in every list: MERGES-3-SPEC §S.2). */
   const SCORE_KINDS: [ScoreAction['kind'], string][] = [
     ['addPoints', '+/− points'],
     ['addRollTimes', '+ dice total × N'],
@@ -302,11 +345,12 @@
     steal: { kind: 'steal', amount: 300 },
     swapScores: { kind: 'swapScores' },
   };
-  /** The kinds a row offers: "+ dice total × N" on a die's (and on a slice already saved with it, with its warning). */
+  /** The kinds a row offers: "+ dice total × N" on a die face's (and on a row already saved with it, with its warning). */
   const scoreKinds = (a: ScoreRow) => SCORE_KINDS.filter(([k]) => k !== 'addRollTimes' || outcome === 'dice' || a.effect?.kind === 'addRollTimes');
   /**
    * Another kind: plain points start at +500 and keep the card tick; anything else is always a card, for whoever the
-   * spin was for (no Who), its points 0 (an older app reads a harmless "+$0").
+   * spin was for, or (off a slice or a face) whoever set it off (no Who), its points 0 (an older app reads a harmless
+   * "+$0").
    */
   function setScoreKind(a: ScoreRow, kind: ScoreAction['kind']): void {
     if (kind === 'addPoints') {
@@ -337,7 +381,9 @@
     const a = make(kind);
     if (!a) return;
     actions = [...(actions ?? []), a];
-    const first = a.do === 'card' ? '[aria-label="Card words"]' : ':is(input, select, textarea, button)';
+    // (A Score off a slice or a face: its points, though its kind menu comes first. MERGES-3-SPEC §S.2.)
+    const first =
+      a.do === 'card' ? '[aria-label="Card words"]' : a.do === 'score' && !outcome ? '[aria-label="Points"]' : ':is(input, select, textarea, button)';
     void tick().then(() => listEl?.querySelector<HTMLElement>(`[data-action="${a.id}"] .fields ${first}`)?.focus());
   }
 
@@ -418,16 +464,17 @@
 
   /** The copied set, after these ones (the ones that can't work here are left out). */
   function paste(): void {
-    // (The same kinds ＋ Add button offers here.)
+    // (The same kinds ＋ Add button offers here; a board move also in a game with no board-game round yet.)
     // (A Show / Hide aimed at something here fits as it is.)
+    // (🎁 A reward gives only a token each player holds: one of the game's or an opponent's is left out.)
     const fits = (a: Action) =>
       reward
-        ? isRewardAction(a)
+        ? rewardFits(a, game, clipboard.statFields)
         : a.do === 'move'
           ? !board && !!firstMap
-          : kindHere(a.do) || ((a.do === 'reveal' || a.do === 'hide') && showTargetHere(showTarget(a), a.do, showHere));
-    // (A slice's or face's keeps its score cards and effects; any other list leaves out an effect and plays a card as a button.)
-    const copies = pasteFor(copyActions(clipboard.actions.filter(fits)), !!outcome, object);
+          : kindHere(a.do, false) || ((a.do === 'reveal' || a.do === 'hide') && showTargetHere(showTarget(a), a.do, showHere));
+    // (A Score keeps its kind and its card in every list; only "+ dice total × N" off a die face is left out.)
+    const copies = pasteFor(copyActions(clipboard.actions.filter(fits)), outcome, object);
     const left = clipboard.actions.length - copies.length;
     if (!copies.length) return void toast('Those buttons can’t work here');
     for (const a of copies) {
@@ -439,23 +486,22 @@
       // Spaces and objects of somewhere else: pick them again here.
       if (a.do === 'goto' && !board?.spaces.some((s) => s.id === a.space) && !board?.zones.some((z) => z.id === a.zone)) a.space = a.zone = undefined;
       if (a.do === 'reveal' || a.do === 'hide') retargetShow(a, showHere);
-      if (a.do === 'move' && world && !world.maps.some((m) => m.id === a.to.map && m.screens.some((s) => s.id === a.to.screen))) {
-        const m = world.maps.find((x) => x.screens.length);
-        if (m) a.to = { map: m.id, screen: m.screens[0].id };
-      }
-      // (From another game: the tokens, shops and wheels copied with them come along, see adoptUsedBy. Any other is
-      // picked again here.)
-      if (a.do === 'stat' && !numbers.some((f) => f.id === a.field) && !clipboard.statFields.some((f) => f.id === a.field && f.type === 'number'))
-        a.field = numbers[0]?.id ?? '';
-      if (a.do === 'shop' && !game.shops?.some((x) => x.id === a.shop) && !clipboard.shops.some((x) => x.id === a.shop)) a.shop = game.shops?.[0]?.id ?? '';
-      if (a.do === 'wheel' && a.wheel !== PLAYER_WHEEL && !toolHere(game, a.wheel)) a.wheel = game.wheels[0]?.id ?? PLAYER_WHEEL;
-      if (a.do === 'wheel' && a.also) a.also = a.also.filter((id) => id === PLAYER_WHEEL || toolHere(game, id));
+      if (a.do === 'move') aimPastedMove(a, world);
     }
+    let said = '';
     step(`Pasted ${copies.length} button${copies.length === 1 ? '' : 's'}`, () => {
-      adoptUsedBy(game, copies);
-      actions = [...(actions ?? []), ...copies];
+      // The tokens, shops, wheels and 🤫 Cards they use come along: this game's own where it has the same one (by id,
+      // or by name and content), else what was copied (MERGES-3-SPEC §X.2). Any still not here is picked again here.
+      const settled = addCopied(game, copies, clipboard, { live: !!app.editGame });
+      const tokens = reward ? playerTokens(game) : statFields(game).filter((f) => f.type === 'number');
+      // (A 🎲 Roll dice button whose dice were deleted keeps its link, so it's still flagged: "Those dice no longer exist".)
+      for (const a of settled.pasted) aimPastedRefs(a, game, tokens);
+      said = settled.said;
+      actions = [...(actions ?? []), ...settled.pasted];
     });
-    if (left) toast(`${left} of them can’t work here, so ${left === 1 ? 'it was' : 'they were'} left out`);
+    // (One toast at a time: what came along first, then what was left out.)
+    const out = left ? `${left} of them can’t work here, so ${left === 1 ? 'it was' : 'they were'} left out` : '';
+    if (said || out) toast([said, out].filter(Boolean).join('. '));
   }
 
   /** The kinds of button, under ＋ Add button (a second click, Esc or a click elsewhere closes it). */
@@ -498,12 +544,16 @@
 
 <!--
   An action without a who is for `fallback` (the party, for a move): showing it doesn't fill that in. On a board space,
-  "ask" is the player the button is for: the host isn't asked.
+  "ask" is the player the button is for: the host isn't asked. `move`: a board move off a space, where "party" is whoever
+  the spin was for, else whose turn it is (a slice's, a face's); on a token's Spend "ask" and "party" are both whoever
+  spent it (the runner's `chosen`), so "party" shows only on a row that has it.
 -->
-{#snippet who(a: { who?: string }, fallback = 'ask')}
+{#snippet who(a: { who?: string }, fallback = 'ask', move = false)}
   <select bind:value={() => a.who ?? fallback, (v) => (a.who = v)} aria-label="Who">
     <option value="ask">{board ? spacePlayer : askLabel}</option>
-    <option value="party">{board ? 'Whoever’s turn it is' : 'The party here'}</option>
+    {#if !(move && spend) || (a.who ?? fallback) === 'party'}
+      <option value="party">{board ? 'Whoever’s turn it is' : move ? (spend ? askLabel : 'Who it was for, else whose turn it is') : 'The party here'}</option>
+    {/if}
     <option value="selected">Selected players</option>
     <option value="picker" title="On a board, the ★ picker; in a board game, whose turn it is">Whoever’s up (★ picker, 🎲 turn)</option>
     <option value="all">Everyone</option>
@@ -583,8 +633,10 @@
             {#each numbers as f (f.id)}<option value={f.id}>{maskedTokenLabel(game, f, viewer, tokenHeading(f))}</option>{/each}
           </select>
           {#if !reward}{@render who(a)}{/if}
-        {:else if a.do === 'score' && outcome}
-          <!-- [kind ▾] [number] [☐ Host confirms as a card] [Who ▾]: a card is for whoever it was for (changed on the card). -->
+        {:else if a.do === 'score'}
+          <!-- [kind ▾] [number] [☐ Host confirms as a card] [Who ▾], in every list (MERGES-3-SPEC §S.2): a card is for
+               whoever it was for (changed on the card). On a slice or a face it shows when it lands; anywhere else the
+               button puts it up, under what ran it. -->
           {@const e = a.effect}
           <select
             value={e?.kind ?? 'addPoints'}
@@ -649,22 +701,21 @@
             ><input type="checkbox" checked={!!e || !!a.card} disabled={!!e} onchange={(ev) => setCard(a, ev.currentTarget.checked)} /> Host confirms as a card</label
           >
           {#if e || a.card}
-            <span class="small muted">For whoever the {outcome === 'dice' ? 'roll' : 'spin'} was for (change it on the card)</span>
+            {#if outcome}
+              <span class="small muted">For whoever the {outcome === 'dice' ? 'roll' : 'spin'} was for (change it on the card)</span>
+              <span class="small muted" data-score-hint>The card shows when it lands.</span>
+            {:else}
+              <span class="small muted">For whoever set it off: change it on the card</span>
+              <span class="small muted" data-score-hint>Press the button, then confirm on the card.</span>
+            {/if}
           {:else}
             {@render who(a)}
           {/if}
           {#if e?.kind === 'addRollTimes' && outcome === 'wheel'}
             <span class="warn small" role="status">A wheel has no dice roll: this never gives points. Pick another effect.</span>
+          {:else if e?.kind === 'addRollTimes' && !outcome}
+            <span class="warn small" role="status">Only a die face can do that: there’s no roll to count here. Pick another effect.</span>
           {/if}
-        {:else if a.do === 'score'}
-          <input
-            type="number"
-            bind:value={() => a.amount, (v) => keepNum(v, (n) => (a.amount = n))}
-            onchange={(e) => shown(e, a.amount)}
-            aria-label="Points"
-            class="n"
-          />
-          {@render who(a)}
         {:else if a.do === 'wheel'}
           {#each [a.wheel, ...(a.also ?? [])] as id, wi (wi)}
             {#if wi > 0}<span class="small muted">+</span>{/if}
@@ -692,10 +743,20 @@
             >＋ Add wheel</button
           >
         {:else if a.do === 'dice'}
-          <input bind:value={a.dice} aria-label="Dice" placeholder="d20, 2d6…" list="dice-presets" />
+          <!-- Standard dice typed in, or saved dice's name: linked by id, so renaming them keeps the button (and the box
+               shows their name now). -->
+          <input
+            value={buttonDice(game, a)?.name ?? a.dice}
+            oninput={(e) => setButtonDice(game, a, e.currentTarget.value)}
+            aria-label="Dice"
+            placeholder="d20, 2d6…"
+            list="dice-presets"
+            title="Standard dice (d20, 2d6…), or the name of dice saved in 🎡 Wheels, dice & deals"
+          />
           <datalist id="dice-presets"
             >{#each game.dice as d (d.id)}<option value={d.name}></option>{/each}</datalist
           >
+          {#if a.diceId && !buttonDice(game, a)}<span class="warn small" role="status">⚠ These dice were deleted: pick others</span>{/if}
         {:else if a.do === 'popup'}
           <input
             value={slideText(a.slide)}
@@ -844,7 +905,21 @@
             {#if a.media && !mediaUrls[a.media]}<span class="warn small">missing</span>{/if}
           {/if}
         {:else if a.do === 'move'}
-          {#if world}<ScreenPicker {world} value={a.to} onchange={(r) => r && (a.to = r)} />{/if}
+          {#if world}
+            <!-- (Another screen has other objects to arrive at: picking one clears it.) -->
+            {@const there = findIn(world, a.to)}
+            <ScreenPicker {world} value={a.to} onchange={(r) => r && ((a.to = r), (a.arrive = undefined))} />
+            {#if there}
+              <select bind:value={a.arrive} aria-label="Arrive at" title="Where on that screen the party arrives">
+                <option value={undefined}>The screen’s arrival point (or the middle)</option>
+                {#if a.arrive && !there.screen.slide.elements.some((e) => e.id === a.arrive)}<option value={a.arrive}>⚠ Deleted object — pick another</option
+                  >{/if}
+                {#each there.screen.slide.elements.filter((e) => e.name || e.role) as o (o.id)}<option value={o.id}
+                    >{o.name || classLabel(o.role?.class)}</option
+                  >{/each}
+              </select>
+            {/if}
+          {/if}
           {@render who(a, 'party')}
         {:else if a.do === 'reveal' || a.do === 'hide'}
           {@const t = showTarget(a)}
@@ -857,11 +932,15 @@
                     ? '⚠ Deleted item — pick another'
                     : t.startsWith('c:')
                       ? '⚠ Deleted screen — pick another'
-                      : t
-                        ? '⚠ Deleted object — pick another'
-                        : '— choose —'}</option
+                      : t === 'w'
+                        ? '⚠ 🏆 How to win (board-game rounds only) — pick another'
+                        : t
+                          ? '⚠ Deleted object — pick another'
+                          : '— choose —'}</option
               >{/if}
             {#if a.do === 'reveal'}<option value="next">The next hidden thing on stage</option>{/if}
+            <!-- (The board game's How to win: the round being played's, when it runs.) -->
+            {#if showHere.win}<option value="w">🏆 How to win</option>{/if}
             {#if objects.length}
               <optgroup label="Objects on this screen">
                 {#each objects as o (o.id)}<option value="o:{o.id}">{layerLabel(o, game)}</option>{/each}
@@ -942,7 +1021,7 @@
             class="n"
           />
           <span class="small muted">spaces</span>
-          {@render who(a, 'party')}
+          {@render who(a, 'party', offBoardMove(a))}
         {:else if a.do === 'skip'}
           <span class="small muted">Miss</span>
           <input
@@ -957,10 +1036,10 @@
             class="n"
           />
           <span class="small muted">{(a.turns ?? 1) === 1 ? 'turn' : 'turns'}</span>
-          {@render who(a, 'party')}
+          {@render who(a, 'party', offBoardMove(a))}
         {:else if a.do === 'again'}
           <span class="small muted">Next turn comes back to them</span>
-          {@render who(a, 'party')}
+          {@render who(a, 'party', offBoardMove(a))}
         {:else if a.do === 'note'}
           <input bind:value={a.text} placeholder="A reminder for you (off stream, except in a single window)" aria-label="Note" />
         {/if}

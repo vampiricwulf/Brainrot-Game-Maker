@@ -1,6 +1,7 @@
 // Board game rounds: build a board (a loop with a fork, a Start bonus, an off-board zone), then play it: roll, move,
 // pick the way at the fork, pass Start, take turns, send someone to the Shadow Realm, undo; a reload keeps a roll. The
-// editor shows a backdrop or zone with its background reset in the color viewers see.
+// editor shows a backdrop or zone with its background reset in the color viewers see. A zone's card (📍 Spaces…, its
+// label, the notes row) and its buttons, on its card and in the turn box on the turn of the player in it.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
@@ -8,21 +9,25 @@ import {
   failureShots,
   addClassicRounds,
   answerReplace,
+  anyway,
   checkItem,
   dragBy,
   goOnCheck,
   mainButton,
   mainLabel,
+  notYet,
   menuLines,
   openGameFile,
   openMenu,
   playWithPlayers,
   png,
+  quick,
   leaveAnswer,
   startNewGame,
   stepButton,
   assert,
   launchChromium,
+  logIn,
   section,
   confirmStrip,
   hostPanelIn,
@@ -445,15 +450,19 @@ try {
     `the board's backdrop with its background reset shows green in the editor, as on stage (${reset.bgs.join(', ')}; "${reset.title}")`,
   );
 
-  // A zone.
-  await page.getByRole('button', { name: /Off-board zones/ }).click();
-  await page.getByRole('button', { name: '＋ Add zone' }).click();
-  assert((await page.getByLabel('Zone name').inputValue()) === 'Shadow Realm', 'the first zone is the Shadow Realm');
+  // A zone: listed beside the board in the Spaces view while nothing is selected; ＋ Add zone selects the new one, its
+  // panel the space's (MERGES-3-SPEC §Z.2).
+  await page.getByRole('button', { name: /^⬤ Spaces \(/ }).click();
+  await page.locator('.bge .canvas').focus();
+  await page.keyboard.press('Escape');
+  await page.locator('[data-zone-list]').getByRole('button', { name: '＋ Add zone' }).click();
+  const zonePanel = page.locator('[data-zone-panel]');
+  assert((await zonePanel.getByLabel('Zone name').inputValue()) === 'Shadow Realm', 'the first zone is the Shadow Realm');
   assert(
-    await page.getByLabel('Zone name').evaluate((e) => e === document.activeElement && e.selectionStart === 0 && e.selectionEnd === e.value.length),
-    '＋ Add zone puts the typing in its name',
+    await zonePanel.getByLabel('Zone name').evaluate((e) => e === document.activeElement && e.selectionStart === 0 && e.selectionEnd === e.value.length),
+    '＋ Add zone selects the new zone: the typing is in its panel’s Name, selected',
   );
-  await page.getByRole('button', { name: 'Edit its screen…' }).click();
+  await zonePanel.getByRole('button', { name: '✎ Edit its screen…' }).click();
   const zoneEditor = page.getByRole('dialog', { name: 'Shadow Realm' });
   reset = await resetBg(zoneEditor);
   assert(
@@ -461,6 +470,22 @@ try {
     `so does a zone's screen, in its own purple (${reset.bgs.join(', ')})`,
   );
   await zoneEditor.getByRole('button', { name: 'Done' }).click();
+  // Esc in a dialog opened from the zone's Buttons list (here a 🔊 Play a sound's picker) closes that dialog only: the
+  // zone's panel stays. The next Esc, in the panel, goes back to the zone list.
+  await zonePanel.getByRole('button', { name: '＋ Add button' }).click();
+  await page
+    .getByRole('menu')
+    .getByRole('menuitem', { name: /^🔊 Play a sound/ })
+    .click();
+  await zonePanel.getByRole('button', { name: 'Choose sound…' }).click();
+  const soundPicker = page.getByRole('dialog', { name: 'Choose sound' });
+  await soundPicker.waitFor();
+  await page.keyboard.press('Escape');
+  await soundPicker.waitFor({ state: 'detached', timeout: 3000 });
+  assert((await zonePanel.count()) === 1, 'Esc in a sound picker opened from a zone’s Buttons list closes the picker, not the zone’s panel');
+  await zonePanel.locator('.act .del').last().click();
+  await zonePanel.getByLabel('Zone name').press('Escape');
+  assert((await zonePanel.count()) === 0 && (await page.locator('[data-zone-list]').count()) === 1, 'and Esc in the panel then goes back to the zone list');
 
   // Play with two players, straight to the board game.
   await playWithPlayers(page, 2);
@@ -1477,6 +1502,648 @@ try {
   await paidWheel.waitFor({ state: 'detached' });
   assert(!(await four.locator('.ac').count()), 'Esc again closes it, its score effect with it');
   await ctx4.close();
+
+  section('A Chance wheel’s ↔ Move: it puts the wheel away, the slice’s other buttons wait under the landing box (MERGES-3-SPEC §B)');
+  // One window (the panel is on stream). Chance, five on from Start, spins a wheel whose slices are “Back 3”: a score card
+  // (+$100), ↔ Move −3 and +1 Coins. Back 3 from Chance is Trap Door, a secret space. Each player holds a “Get out of
+  // jail” token that moves them one on.
+  const chanceSlice = (i) => ({
+    id: `ch${i}`,
+    label: 'Back 3',
+    color: ['#f00', '#00f'][i],
+    weight: 1,
+    actions: [
+      { id: `card${i}`, do: 'score', amount: 100, card: true },
+      { id: `back${i}`, do: 'steps', steps: -3, who: 'party' },
+      { id: `coin${i}`, do: 'stat', field: 'f_coins', op: 'add', amount: 1, who: 'ask' },
+    ],
+  });
+  const chance = {
+    ...g,
+    id: 'g_board_chance',
+    title: 'Board chance',
+    statFields: [
+      { id: 'f_coins', name: 'Coins', type: 'number', start: 0, audience: 'sheet', display: 'counter', min: 0 },
+      {
+        id: 'f_jail',
+        name: 'Get out of jail',
+        type: 'number',
+        start: 1,
+        audience: 'sheet',
+        display: 'counter',
+        min: 0,
+        spendCost: 1,
+        onUse: [{ id: 'j1', do: 'steps', steps: 1, who: 'ask' }],
+      },
+    ],
+    rounds: [
+      {
+        ...board,
+        id: 'r_chance',
+        mover: { kind: 'dice', dice: 'd6' },
+        spaces: [
+          sp('c0', 'Start', 300, 300, ['c1']),
+          sp('c1', 'Space 2', 500, 300, ['c2']),
+          sp('c2', 'Trap Door', 700, 300, ['c3'], { secret: true }),
+          sp('c3', 'Space 4', 900, 300, ['c4']),
+          sp('c4', 'Space 5', 1100, 300, ['c5']),
+          sp('c5', 'Chance', 1300, 300, ['c6'], { onLand: [{ id: 'spin', do: 'wheel', wheel: 'w_chance' }] }),
+          sp('c6', 'Finish', 1500, 300, []),
+        ],
+      },
+    ],
+    wheels: [{ id: 'w_chance', name: 'Chance', segments: [0, 1].map(chanceSlice), spinDurationMs: 800, removeAfterLanding: false }],
+  };
+  const chanceFile = resultsPath('boardgame-chance.json');
+  writeFileSync(chanceFile, JSON.stringify(chance));
+  const ctx5 = await browser.newContext({ viewport: { width: 1500, height: 1000 } });
+  const five = await ctx5.newPage();
+  five.on('pageerror', (e) => errors.push(`[chance] ${e.message}`));
+  five.on('dialog', (d) => d.accept());
+  await five.goto(pathToFileURL(file).href);
+  await openGameFile(five, chanceFile);
+  await five.getByText(/^Opened “/).waitFor();
+  await five.getByRole('button', { name: '▶ Play' }).click();
+  await five.getByRole('button', { name: 'Start game ▶' }).click();
+  await five.locator('.bh').waitFor();
+  if (await stageBoxIn(five).locator('.title-card').count()) await stageBoxIn(five).locator('.title-card').click();
+  await five.getByLabel('Steps').fill('5');
+  await five.getByLabel('Steps').press('Enter');
+  const landing = five.locator('.bh [data-landing]');
+  await landing.getByRole('button', { name: 'Spin Chance' }).click();
+  const box = five.locator('[data-tool-controls]');
+  // (A space's 🎡 Spin Chance puts the wheel up: 🎡 Spin! spins it.)
+  await stepButton(box, '🎡 Spin!').click();
+  const back3 = box.getByRole('button', { name: 'Back 3 spaces', exact: true });
+  await back3.waitFor({ timeout: 8000 });
+  // For Ann (the spin's “Who was it for?”): the coin, the card and the move are hers.
+  await box.locator('.chip[data-player-id="p1"]').click();
+  const coinWords = (
+    await box
+      .locator('.row', { has: five.getByRole('button', { name: 'Back 3 spaces', exact: true }) })
+      .getByRole('button')
+      .nth(1)
+      .innerText()
+  ).trim();
+  const wheelUp = stageBoxIn(five).locator('.ov .wheel');
+  // A score card left on the slice: asked about first, the wheel still up.
+  await back3.click();
+  await goOnCheck(five, { ready: true }).waitFor();
+  assert(
+    (await goOnCheck(five).innerText()).includes('isn’t given yet') && (await wheelUp.count()) === 1,
+    `pressing Back 3 with the slice's score card not given asks about it first (${(await goOnCheck(five).innerText()).replace(/\s+/g, ' ')})`,
+  );
+  // A click opened it, not Esc: Esc is Not yet, and N again is the move without the card, in the move's own words.
+  const goOnWords = (await anyway(five).innerText()).replace(/\s+/g, ' ').trim();
+  const notYetWords = (await notYet(five).innerText()).replace(/\s+/g, ' ').trim();
+  assert(goOnWords === 'Back 3 spaces without it N again' && notYetWords.endsWith('Esc'), `the check's buttons: “${goOnWords}” and “${notYetWords}”`);
+  // Where the blue button was: the move waits for the card, not Next ▶.
+  const spotStep = goOnCheck(five).locator('.spot .step');
+  const spotWords = (await spotStep.count()) ? (await spotStep.innerText()).trim() : '(no spot)';
+  assert((await spotStep.count()) === 1 && spotWords === 'Back 3 spaces', `the blue button's spot names the move (${spotWords})`);
+  await five.keyboard.press('Escape');
+  await goOnCheck(five).waitFor({ state: 'detached', timeout: 5000 });
+  assert(
+    (await wheelUp.count()) === 1 &&
+      (await box.locator('[data-score-card]').count()) === 1 &&
+      !(await toastsIn(five, { hasText: 'Back 3 spaces: Ann' }).count()),
+    'Esc in it is Not yet: the wheel and its score card stay, and Ann hasn’t moved',
+  );
+  await back3.click();
+  await goOnCheck(five, { ready: true }).waitFor();
+  await quick(five, /^✔ Give Ann/).click();
+  await wheelUp.waitFor({ state: 'detached', timeout: 5000 });
+  const movedBack = toastsIn(five, { hasText: 'Back 3 spaces: Ann' });
+  await movedBack.waitFor({ timeout: 5000 });
+  assert(
+    (await movedBack.innerText()).includes('Landed on ? (secret)') && (await landing.innerText()).includes('Landed on ?'),
+    `given, the wheel goes and Ann walks back 3, onto the secret Trap Door: “? (secret)” in one window (${await movedBack.innerText()})`,
+  );
+  const kept = five.locator('.bh [data-kept-row]');
+  assert(
+    (await kept.count()) === 1 &&
+      (await kept.innerText()).startsWith('From Chance → Back 3:') &&
+      (await kept.getByRole('button').count()) === 1 &&
+      (await kept.getByRole('button').innerText()).trim() === coinWords,
+    `the slice's other button waits under the landing box, reading as it did in the wheel's box (${(await kept.innerText()).replace(/\s+/g, ' ')})`,
+  );
+  await kept.getByRole('button').click();
+  const coinSaid = toastsIn(five, { hasText: `Chance → Back 3: ${coinWords}` });
+  await coinSaid.waitFor({ timeout: 5000 });
+  assert((await coinSaid.innerText()).includes('Ann'), `and it still works: for Ann, whom the spin was for (${await coinSaid.innerText()})`);
+  // The Log says the move, never the secret space's name; nowhere in the page does.
+  await five.keyboard.press('l');
+  await logIn(five).waitFor();
+  const logText = await logIn(five).innerText();
+  const named = await five.evaluate(() => document.body.innerText.includes('Trap Door'));
+  assert(logText.includes('Chance → Back 3: Back 3 spaces') && !named, `the Log has the move, and “Trap Door” is nowhere in the page (${named})`);
+  await five.keyboard.press('l');
+  // ▶ Spend on Ann's “Get out of jail”: one on, from Trap Door to Space 4.
+  await five.keyboard.press('i');
+  const players = five.getByRole('dialog', { name: 'Players' });
+  await players.getByRole('group', { name: "Ann's card" }).getByRole('button', { name: 'Get out of jail: more' }).click();
+  await openMenu(five).getByRole('menuitem', { name: '▶ Spend 1' }).click();
+  const jail = toastsIn(five, { hasText: 'Get out of jail' });
+  await jail.waitFor({ timeout: 5000 });
+  assert(
+    (await jail.innerText()).includes('Forward 1 space: Ann · Landed on Space 4'),
+    `a “Get out of jail” token with Move +1 moves Ann on (${await jail.innerText()})`,
+  );
+  for (let i = 0; i < 3 && (await players.count()); i++) await five.keyboard.press('Escape');
+  await players.waitFor({ state: 'detached' });
+  // Undo: the spend, the coin, then the move (one step each): Ann is back on Chance.
+  await five.evaluate(() => document.activeElement?.blur?.());
+  for (let i = 0; i < 3; i++) await five.keyboard.press('Control+z');
+  assert(
+    await until(async () => (await landing.innerText()).includes('Landed on Chance')),
+    `Ctrl+Z takes back the spend, the coin and the move, one each: Ann is on Chance again (${await landing.innerText()})`,
+  );
+  // The kept row stays through the turn (Undo doesn't take it) and goes at Next turn ▶.
+  assert((await kept.count()) === 1, 'the kept row stays through the turn, Ctrl+Z too');
+  // The next spin drops it: a wheel up again is a new spin.
+  await landing.getByRole('button', { name: 'Spin Chance' }).click();
+  await kept.waitFor({ state: 'detached', timeout: 5000 });
+  await stepButton(box, '🎡 Spin!').click();
+  await back3.waitFor({ timeout: 8000 });
+  await box.locator('.chip[data-player-id="p1"]').click();
+  // N in the Move's check: the move without the card. The wheel goes, Ann walks back 3 again, and the coin waits again.
+  await back3.click();
+  await goOnCheck(five, { ready: true }).waitFor();
+  await five.keyboard.press('n');
+  await wheelUp.waitFor({ state: 'detached', timeout: 5000 });
+  await kept.waitFor({ timeout: 5000 });
+  assert(
+    !(await goOnCheck(five).count()) && (await landing.innerText()).includes('Landed on ?') && (await kept.innerText()).startsWith('From Chance → Back 3:'),
+    `N in the check moves without the card: Ann is on the secret space again, the coin in a new kept row (${(await landing.innerText()).replace(/\s+/g, ' ')})`,
+  );
+  await mainButton(five, 'Next turn ▶').click({ modifiers: ['Shift'] });
+  await kept.waitFor({ state: 'detached', timeout: 5000 });
+  await ctx5.close();
+
+  section('An off-board zone’s card and buttons, in one window (MERGES-3-SPEC §Z)');
+  // One window (the panel is on stream). The Shadow Realm has notes and its own buttons: “Escape: roll dice” (a d6), a
+  // shop, +$100 and a Send to Trap Door, a secret space. Ann is sent there on her turn.
+  const zoneGame = {
+    ...g,
+    id: 'g_board_zone',
+    title: 'Board zone',
+    shops: [{ id: 'sh_realm', name: 'Realm shop', currency: 'score', stock: [] }],
+    rounds: [
+      {
+        ...board,
+        id: 'r_zone',
+        mover: { kind: 'dice', dice: 'd6' },
+        spaces: [
+          sp('t0', 'Start', 300, 300, ['t1']),
+          sp('t1', 'Space 2', 600, 300, ['t2']),
+          sp('t2', 'Trap Door', 900, 300, ['t3'], { secret: true }),
+          sp('t3', 'Finish', 1200, 300, []),
+        ],
+        zones: [
+          {
+            id: 'z_shadow',
+            name: 'Shadow Realm',
+            hostNotes: 'Roll a 6 to get out',
+            slide: { background: { color: '#2a0845' }, elements: [] },
+            actions: [
+              { id: 'zd', do: 'dice', dice: 'd6' },
+              { id: 'zs', do: 'shop', shop: 'sh_realm' },
+              { id: 'zp', do: 'score', amount: 100, who: 'ask' },
+              { id: 'zg', do: 'goto', space: 't2', who: 'party' },
+              { id: 'zc', do: 'card', slide: { background: { color: '#2a0845' }, elements: [] }, to: 'trigger' },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const zoneFile = resultsPath('boardgame-zone.json');
+  writeFileSync(zoneFile, JSON.stringify(zoneGame));
+  const ctxZ = await browser.newContext({ viewport: { width: 1500, height: 1000 } });
+  const zp = await ctxZ.newPage();
+  zp.on('pageerror', (e) => errors.push(`[zone] ${e.message}`));
+  zp.on('dialog', (d) => d.accept());
+  await zp.goto(pathToFileURL(file).href);
+  await openGameFile(zp, zoneFile);
+  await zp.getByText(/^Opened “/).waitFor();
+  await zp.getByRole('button', { name: '▶ Play' }).click();
+  await zp.getByRole('button', { name: 'Start game ▶' }).click();
+  await zp.locator('.bh').waitFor();
+  if (await stageBoxIn(zp).locator('.title-card').count()) await stageBoxIn(zp).locator('.title-card').click();
+  await zp.getByLabel('Send to').selectOption({ label: '🌀 Shadow Realm' });
+  const zoneLabel = stageBoxIn(zp).locator('[data-zone="z_shadow"]');
+  await zoneLabel.waitFor();
+  const zoneCard = zp.getByRole('dialog', { name: 'Zone: Shadow Realm' });
+  const zoneWords = async () => (await zoneCard.innerText()).replace(/\s+/g, ' ');
+  // The notes row: the zone's entry is a button that opens its card.
+  const zoneNotes = hostPanelIn(zp).locator('[data-zone-notes="z_shadow"]');
+  assert(
+    (await zoneNotes.evaluate((b) => b.tagName)) === 'BUTTON' && (await zoneNotes.innerText()).includes('Roll a 6 to get out'),
+    `one window: the zone's entry on the notes row is a button, with its notes (${await zoneNotes.innerText()})`,
+  );
+  assert((await zoneNotes.evaluate((b) => getComputedStyle(b).whiteSpace)) === 'normal', 'the zone’s entry on the notes row wraps, as a note does');
+  await zoneNotes.click();
+  await zoneCard.waitFor();
+  const cardSays = await zoneWords();
+  assert(
+    cardSays.includes('📝 Roll a 6 to get out') &&
+      cardSays.includes('In it: Ann') &&
+      ['Roll d6', 'Open Realm shop', '+$100'].every((n) => cardSays.includes(n)) &&
+      !(await zoneCard.getByRole('button', { name: /Run all|^▶ Start/ }).count()) &&
+      !(await zoneCard.getByRole('button', { name: /Show to viewers|Hide from viewers/ }).count()),
+    `…its card: the notes, who's in it, its buttons, and no ▶ Run all nor Show / Hide to viewers (${cardSays})`,
+  );
+  const toSecret = zoneCard.getByRole('button', { name: /^Send to / });
+  assert(
+    (await toSecret.innerText()).includes('?') && !cardSays.includes('Trap Door'),
+    `one window: the zone's Send to a secret space says “?” (${await toSecret.innerText()})`,
+  );
+  await zp.keyboard.press('Escape');
+  await zoneCard.waitFor({ state: 'detached' });
+  assert(true, 'Esc closes a zone’s card');
+  // 📍 Spaces…: the spaces, then the zones; a zone's line opens its card, the focus in it.
+  const spacesList = zp.getByLabel("Open a space's card");
+  const listLines = await spacesList.locator('option').allInnerTexts();
+  assert(listLines.at(-1)?.trim() === '🌀 Shadow Realm', `📍 Spaces… lists the zone after the spaces (${listLines.join(' | ')})`);
+  await spacesList.selectOption({ label: '🌀 Shadow Realm' });
+  await zoneCard.waitFor();
+  assert(await zoneCard.evaluate((c) => c.contains(document.activeElement)), 'its line in 📍 Spaces… opens the zone’s card, the focus in it');
+  // Its button runs for whoever's turn it is (nobody picked), as one step named with the zone; Undo takes it back.
+  const annCard = zp.locator('.stage .strip .card').first();
+  await zoneCard.getByRole('button', { name: '+$100' }).click();
+  await until(async () => (await toastsIn(zp).innerText()).includes('Shadow Realm: +$100'), 'the toast names the zone');
+  await until(async () => (await annCard.innerText()).includes('$100'), 'the zone’s +$100 gives Ann the points');
+  assert((await toastsIn(zp).innerText()).includes('Shadow Realm: +$100'), `a zone's button is one step named with it (${await toastsIn(zp).innerText()})`);
+  await zp.keyboard.press('Control+z');
+  await until(async () => !(await annCard.innerText()).includes('$100'), 'Ctrl+Z takes the zone’s +$100 back');
+  assert(true, 'Ctrl+Z takes it back');
+  await zp.keyboard.press('Escape');
+  await zoneCard.waitFor({ state: 'detached' });
+  // A click on its label on the stage (no piece in hand) opens it too; it's no Tab stop (the board stays one).
+  assert((await zoneLabel.getAttribute('tabindex')) === '-1', 'the zone’s label is no Tab stop');
+  assert((await zoneLabel.getAttribute('title')) === null, 'one window: the zone’s label has no tooltip (it would show over the stream’s stage)');
+  await zoneLabel.click();
+  await zoneCard.waitFor();
+  assert(true, 'a click on the zone’s label on the stage opens its card');
+  assert(
+    !(await zoneLabel.evaluate((b) => b === document.activeElement)),
+    'one window: a click on the zone’s label leaves the keys where they were (no focus ring on the stream’s stage)',
+  );
+  await zp.keyboard.press('Escape');
+  await zoneCard.waitFor({ state: 'detached' });
+  // While ✎ Edit board is on, the label is the plain one and the notes row's entry opens nothing: no card waits unseen to
+  // pop up when editing ends.
+  const editBoard = hostPanelIn(zp).getByRole('button', { name: /^✎ Edit board/ });
+  await editBoard.click();
+  await until(async () => (await editBoard.getAttribute('aria-pressed')) === 'true', '✎ Edit board is on');
+  assert((await zoneLabel.evaluate((e) => e.tagName)) === 'DIV', 'while editing the board, the zone’s label is no button');
+  await zoneLabel.dispatchEvent('click');
+  await zoneNotes.click();
+  await editBoard.click();
+  await until(async () => (await editBoard.getAttribute('aria-pressed')) === 'false', '✎ Edit board is off');
+  await zp.waitForTimeout(200);
+  assert((await zoneCard.count()) === 0, 'a click on a zone’s label or notes while editing the board opens no card when editing ends');
+  // On the turn of the player in it (Ann's), the turn box keeps its line and shows the zone's buttons under it, for her.
+  const zoneTurn = hostPanelIn(zp).locator('[data-zone-turn]');
+  await zoneTurn.waitFor();
+  const turnSays = (await zoneTurn.innerText()).replace(/\s+/g, ' ').trim();
+  const turnLine = await hostPanelIn(zp).locator('[data-turn-next]').getAttribute('title');
+  assert(
+    turnSays.startsWith('In 🌀 Shadow Realm (Ann):') &&
+      ['Roll d6', 'Open Realm shop', '+$100'].every((n) => turnSays.includes(n)) &&
+      turnSays.includes('Send to ?') &&
+      !turnSays.includes('Trap Door') &&
+      !!turnLine?.includes('Ann is in Shadow Realm'),
+    `Ann's turn in the zone: its line, and the zone's buttons under it for her, its Send to a secret space saying “?” (${turnLine} · ${turnSays})`,
+  );
+  // Pressed, it says “?” in the toast and the panel's Last line too, both on stream in one window; Ctrl+Z puts Ann back.
+  await zoneTurn.getByRole('button', { name: /^Send to / }).click();
+  const sentToast = toastsIn(zp, { hasText: 'Shadow Realm: Send to' });
+  await sentToast.waitFor();
+  const lastLine = hostPanelIn(zp).locator('.last');
+  await until(async () => (await lastLine.innerText()).includes('Shadow Realm: Send to'), 'the Last line names the zone’s Send to');
+  const sentSays = await sentToast.innerText();
+  const lastSays = await lastLine.innerText();
+  assert(
+    !sentSays.includes('Trap Door') && !lastSays.includes('Trap Door'),
+    `one window: the turn row's Send to a secret space says “?” in the toast and the Last line (${sentSays} · ${lastSays})`,
+  );
+  await zoneTurn.waitFor({ state: 'detached' });
+  await zp.keyboard.press('Control+z');
+  await zoneTurn.waitFor();
+  await zoneTurn.getByRole('button', { name: '+$100' }).click();
+  await until(async () => (await annCard.innerText()).includes('$100'), 'the turn row’s +$100 gives Ann the points');
+  await zp.keyboard.press('Control+z');
+  await until(async () => !(await annCard.innerText()).includes('$100'), 'Ctrl+Z takes the turn row’s +$100 back');
+  assert(true, 'the turn row’s buttons run for Ann, and Ctrl+Z takes it back');
+  // With the zone's card open too, a 🤫 card from the turn row shows once, under the row (not under the card as well).
+  await spacesList.selectOption({ label: '🌀 Shadow Realm' });
+  await zoneCard.waitFor();
+  await zoneTurn.getByRole('button', { name: /^🤫 Card/ }).click();
+  const offers = zp.locator('[data-card-offer]');
+  await offers.first().waitFor();
+  await zp.waitForTimeout(200);
+  assert(
+    (await offers.count()) === 1 &&
+      !(await zoneCard.locator('[data-card-offer]').count()) &&
+      !(await zoneCard.evaluate((c) => !!c.parentElement?.querySelector('[data-card-offer]'))),
+    `with the zone's card open and the turn row up, the turn row's 🤫 card is offered once, under the row (${await offers.count()})`,
+  );
+  // The offer sits under the row itself; one pressed on the open card shows once too, under the card (not under the row).
+  assert(await zoneTurn.evaluate((r) => !!r.nextElementSibling?.matches('[data-card-offer]')), 'the turn row’s 🤫 card is under the row');
+  await zoneCard.getByRole('button', { name: /^🤫 Card/ }).click();
+  await until(async () => (await offers.count()) >= 2, 'the zone card’s 🤫 card is offered');
+  await zp.waitForTimeout(200);
+  const underCard = await zoneCard.evaluate((c) => c.parentElement?.querySelectorAll('[data-card-offer]').length ?? 0);
+  assert(
+    (await offers.count()) === 2 && underCard === 1,
+    `with the turn row up, the zone card's 🤫 card is offered once, under the card (${await offers.count()} in all, ${underCard} under the card)`,
+  );
+  if (process.env.SHOTS) await zp.screenshot({ path: `${process.env.SHOTS}/boardgame-zone-turn.png` });
+  await ctxZ.close();
+
+  section('A Score button’s card off a wheel: a Thief space, ▶ Run all, a 🔒 token’s Spend (MERGES-3-SPEC §S)');
+  // One window (the panel is on stream). Thief steals $200 as a card; Treasure gives a coin and steals as a card; Vault,
+  // a secret space, steals as a card too; each player holds a 🔒 Lockpick whose Spend steals as a card. No negative
+  // scores: a card is exact all the same.
+  const stealCard = (id) => ({ id, do: 'score', amount: 0, card: true, effect: { kind: 'steal', amount: 200 } });
+  const thiefGame = {
+    ...g,
+    settings: { ...g.settings, allowNegativeScores: false },
+    id: 'g_board_thief',
+    title: 'Board thief',
+    statFields: [
+      { id: 'f_coins', name: 'Coins', type: 'number', start: 0, audience: 'sheet', display: 'counter', min: 0 },
+      { id: 'f_pick', name: 'Lockpick', type: 'number', start: 1, audience: 'hidden', display: 'counter', min: 0, spendCost: 1, onUse: [stealCard('pk')] },
+    ],
+    rounds: [
+      {
+        ...board,
+        id: 'r_thief',
+        mover: { kind: 'dice', dice: 'd6' },
+        spaces: [
+          sp('h0', 'Start', 300, 300, ['h1']),
+          sp('h1', 'Thief', 600, 300, ['h2'], { onLand: [stealCard('st')] }),
+          sp('h2', 'Treasure', 900, 300, ['h3'], { onLand: [{ id: 'tc', do: 'stat', field: 'f_coins', op: 'add', amount: 1, who: 'ask' }, stealCard('ts')] }),
+          sp('h3', 'Vault', 1200, 300, ['h4'], { secret: true, onLand: [stealCard('vs')] }),
+          sp('h4', 'Finish', 1500, 300, []),
+        ],
+      },
+    ],
+  };
+  const thiefFile = resultsPath('boardgame-thief.json');
+  writeFileSync(thiefFile, JSON.stringify(thiefGame));
+  const ctxT = await browser.newContext({ viewport: { width: 1500, height: 1000 } });
+  const tp = await ctxT.newPage();
+  tp.on('pageerror', (e) => errors.push(`[thief] ${e.message}`));
+  tp.on('dialog', (d) => d.accept());
+  await tp.goto(pathToFileURL(file).href);
+  await openGameFile(tp, thiefFile);
+  await tp.getByText(/^Opened “/).waitFor();
+  await tp.getByRole('button', { name: '▶ Play' }).click();
+  await tp.getByRole('button', { name: 'Start game ▶' }).click();
+  await tp.locator('.bh').waitFor();
+  if (await stageBoxIn(tp).locator('.title-card').count()) await stageBoxIn(tp).locator('.title-card').click();
+  const blurT = () => tp.evaluate(() => /** @type {HTMLElement | null} */ (document.activeElement)?.blur?.());
+  const [annT, bobT] = [0, 1].map((i) => tp.locator('.stage .strip .card').nth(i));
+  // Ann lands on Thief: its button puts the card up under the landing box; no score changes yet.
+  await tp.getByLabel('Steps').fill('1');
+  await tp.getByLabel('Steps').press('Enter');
+  const landingT = tp.locator('.bh [data-landing]');
+  await landingT.getByRole('button', { name: 'Steal $200', exact: true }).click();
+  const thiefCard = tp.locator('.bh [data-score-card^="wait-"]');
+  await thiefCard.waitFor({ timeout: 5000 });
+  assert(
+    (await thiefCard.innerText()).includes('Thief: Steal $200') && (await thiefCard.getByRole('button', { name: 'Confirm', exact: true }).isDisabled()),
+    `the Thief's steal card waits under the landing box, headed with what ran it, Confirm greyed until who it steals from is picked (${(await thiefCard.innerText()).replace(/\s+/g, ' ')})`,
+  );
+  // Ctrl+Z of the move (the press made no step of its own): Ann is back on Start, and the landing's card goes with it.
+  await blurT();
+  await tp.keyboard.press('Control+z');
+  await until(async () => !(await tp.locator('[data-score-card^="wait-"]').count()), 'Ctrl+Z of the move takes the landing’s card off');
+  assert(
+    !(await landingT.count()) || !(await landingT.innerText()).includes('Thief'),
+    'Ctrl+Z of the move takes the landing back, and its card with it (nothing left for Next turn ▶ to ask about)',
+  );
+  // Moved again, Steal $200 pressed on Thief's own card (where the turn landed): the card waits under the landing box.
+  await tp.getByLabel('Steps').fill('1');
+  await tp.getByLabel('Steps').press('Enter');
+  await landingT.waitFor();
+  await tp.getByLabel("Open a space's card").selectOption({ label: 'Thief' });
+  const thiefSpace = tp.getByRole('dialog', { name: 'Space: Thief' });
+  await thiefSpace.getByRole('button', { name: 'Steal $200', exact: true }).click();
+  const landCard = landingT.locator('xpath=..').locator('[data-score-card^="wait-"]');
+  await landCard.waitFor({ timeout: 5000 });
+  const underSpace = await thiefSpace.locator('xpath=..').locator('[data-score-card^="wait-"]').count();
+  assert(
+    underSpace === 0 && (await landCard.innerText()).includes('Thief: Steal $200'),
+    `pressed on the landed space's own card, the steal card waits under the landing box, not under the space's card (${underSpace} there)`,
+  );
+  await thiefSpace.getByRole('button', { name: 'Close' }).click();
+  await thiefSpace.waitFor({ state: 'detached' });
+  // Next turn ▶ (N) asks about it while it waits; Esc is Not yet.
+  await blurT();
+  await tp.keyboard.press('n');
+  await goOnCheck(tp, { ready: true }).waitFor();
+  assert(
+    (await goOnCheck(tp).innerText()).includes('“Thief: Steal $200” for Ann isn’t confirmed yet'),
+    `Next turn ▶ asks about the landing's card first (${(await goOnCheck(tp).innerText()).replace(/\s+/g, ' ')})`,
+  );
+  await tp.keyboard.press('Escape');
+  await goOnCheck(tp).waitFor({ state: 'detached' });
+  // Steal from Bob, Confirm: exact, Bob goes below 0. Ctrl+Z takes both back and the card returns.
+  await thiefCard.locator('.row', { hasText: 'Steal from:' }).locator('[data-player-id="p2"]').click();
+  await thiefCard.getByRole('button', { name: 'Confirm', exact: true }).click();
+  await until(async () => /[−-]\$200/.test(await bobT.innerText()) && (await annT.innerText()).includes('$200'), 'Confirm steals $200 from Bob, below 0');
+  assert((await thiefCard.count()) === 0, 'Confirm takes $200 from Bob (below 0) for Ann, and the card goes');
+  await blurT();
+  await tp.keyboard.press('Control+z');
+  await until(async () => !(await bobT.innerText()).includes('200') && (await thiefCard.count()) === 1, 'Ctrl+Z takes the steal back, and the card returns');
+  assert(true, 'Ctrl+Z takes the steal back, and the card waits again');
+  // Skip: dealt with. Next turn ▶ goes on without asking.
+  await thiefCard.getByRole('button', { name: 'Skip', exact: true }).click();
+  await thiefCard.waitFor({ state: 'detached' });
+  await blurT();
+  await tp.keyboard.press('n');
+  await until(async () => (await tp.locator('.bh [data-turn-next]').innerText()).includes('Bob'), 'it’s Bob’s turn');
+  assert((await goOnCheck(tp).count()) === 0, 'with its card skipped, Next turn ▶ goes on without asking');
+  // ▶ Run all on Treasure's card (for Bob, whose turn it is): the coin is given, the card waits under the space's card.
+  await tp.getByLabel("Open a space's card").selectOption({ label: 'Treasure' });
+  const treasure = tp.getByRole('dialog', { name: 'Space: Treasure' });
+  await treasure.getByRole('button', { name: '▶ Run all' }).click();
+  const ranAll = toastsIn(tp, { hasText: 'Coins +1' });
+  await ranAll.waitFor({ timeout: 5000 });
+  const treasureCard = treasure.locator('xpath=..').locator('[data-score-card^="wait-"]');
+  await treasureCard.waitFor({ timeout: 5000 });
+  assert(
+    (await ranAll.innerText()).includes('Treasure: Coins +1: Bob') && (await treasureCard.innerText()).includes('Treasure: Steal $200'),
+    `▶ Run all gives the coin and leaves the steal card waiting under the space's card (${(await ranAll.innerText()).replace(/\s+/g, ' ')})`,
+  );
+  await treasureCard.getByRole('button', { name: 'Skip', exact: true }).click();
+  await treasureCard.waitFor({ state: 'detached' });
+  await treasure.getByRole('button', { name: 'Close' }).click();
+  await treasure.waitFor({ state: 'detached' });
+  // One window: Ann's 🔒 Lockpick spent (▶ Spend or use): its card waits at the top of the panel, naming no token;
+  // Ctrl+Z of the Spend takes the card off with it.
+  await blurT();
+  await tp.keyboard.press('i');
+  const playersT = tp.getByRole('dialog', { name: 'Players' });
+  await playersT
+    .getByRole('group', { name: "Ann's card" })
+    .getByRole('button', { name: /^🔒 Token \d+: more$/ })
+    .click();
+  await openMenu(tp).getByRole('menuitem', { name: '▶ Spend or use' }).click();
+  for (let i = 0; i < 3 && (await playersT.count()); i++) await tp.keyboard.press('Escape');
+  await playersT.waitFor({ state: 'detached' });
+  const spendCard = hostPanelIn(tp).locator('[data-score-card^="wait-"]');
+  await spendCard.waitFor({ timeout: 5000 });
+  const spendWords = (await spendCard.innerText()).replace(/\s+/g, ' ');
+  assert(
+    spendWords.includes('Ann spends or uses a token: Steal $200') && !spendWords.includes('Lockpick'),
+    `one window: a 🔒 token's Spend card, at the top of the panel, names no token (${spendWords})`,
+  );
+  await blurT();
+  await tp.keyboard.press('Control+z');
+  await spendCard.waitFor({ state: 'detached', timeout: 5000 });
+  assert(true, 'Ctrl+Z of the Spend takes its card off');
+  // Bob lands on Vault, a secret space: in one window its card and Next turn ▶'s check say “? (secret)”, never its name.
+  await tp.getByLabel('Steps').fill('3');
+  await tp.getByLabel('Steps').press('Enter');
+  await until(async () => (await landingT.count()) === 1 && (await landingT.innerText()).includes('?'), 'Bob lands on the secret Vault');
+  await landingT.getByRole('button', { name: 'Steal $200', exact: true }).click();
+  await thiefCard.waitFor({ timeout: 5000 });
+  const vaultCard = (await thiefCard.innerText()).replace(/\s+/g, ' ');
+  assert(
+    vaultCard.includes('? (secret): Steal $200') && !vaultCard.includes('Vault'),
+    `one window: a secret space's card under the landing box is headed “? (secret)” (${vaultCard})`,
+  );
+  await blurT();
+  await tp.keyboard.press('n');
+  await goOnCheck(tp, { ready: true }).waitFor();
+  const vaultAsk = (await goOnCheck(tp).innerText()).replace(/\s+/g, ' ');
+  const vaultNamed = await tp.evaluate(() => document.body.innerText.includes('Vault'));
+  assert(
+    vaultAsk.includes('“? (secret): Steal $200” for Bob isn’t confirmed yet') && !vaultNamed,
+    `one window: Next turn ▶ asks about a secret space's card in its quiet words, and “Vault” is nowhere in the page (${vaultAsk})`,
+  );
+  await tp.keyboard.press('Escape');
+  await goOnCheck(tp).waitFor({ state: 'detached' });
+  if (process.env.SHOTS) await tp.screenshot({ path: `${process.env.SHOTS}/boardgame-thief.png` });
+  await ctxT.close();
+
+  section('How to win: hidden until the host shows it, behind 🫣 Peek in one window (MERGES-3-SPEC §W)');
+  // One window (the panel is on stream), each game in its own context. RULE is in no sample.
+  const RULE = 'Collect four Narwhals then reach Finish';
+  /** A board game whose How to win is RULE, ticked “Show it on the board” or not, opened and started in its own context. */
+  const playWin = async (name, ticked, rounds = {}) => {
+    const winGame = {
+      ...g,
+      id: `g_board_win_${name}`,
+      title: `Board win ${name}`,
+      rounds: [{ ...board, id: 'r_win', winNotes: RULE, winPublic: ticked, ...rounds }],
+    };
+    const winFile = resultsPath(`boardgame-win-${name}.json`);
+    writeFileSync(winFile, JSON.stringify(winGame));
+    const winCtx = await browser.newContext({ viewport: { width: 1500, height: 1000 } });
+    const p = await winCtx.newPage();
+    p.on('pageerror', (e) => errors.push(`[win ${name}] ${e.message}`));
+    p.on('dialog', (d) => d.accept());
+    await p.goto(pathToFileURL(file).href);
+    await openGameFile(p, winFile);
+    await p.getByText(/^Opened “/).waitFor();
+    await p.getByRole('button', { name: '▶ Play' }).click();
+    await p.getByRole('button', { name: 'Start game ▶' }).click();
+    await p.locator('.bh').waitFor();
+    if (await stageBoxIn(p).locator('.title-card').count()) await stageBoxIn(p).locator('.title-card').click();
+    return { p, winCtx };
+  };
+  {
+    const { p, winCtx } = await playWin('hidden', false);
+    const line = hostPanelIn(p).locator('[data-win-line]');
+    const onStage = stageBoxIn(p).locator('[data-win]');
+    const ruleInPage = () => p.evaluate((r) => document.body.innerText.includes(r) || document.body.outerHTML.includes(r), RULE);
+    await line.waitFor();
+    assert(
+      (await onStage.count()) === 0 && (await line.innerText()).replace(/\s+/g, ' ').trim() === '🏆 How to win (secret) 🫣 Peek' && !(await ruleInPage()),
+      `an unticked How to win isn't on the board, and in one window the panel says “🏆 How to win (secret)”: its words nowhere in the page, not even a tooltip (${(await line.innerText()).replace(/\s+/g, ' ')})`,
+    );
+    // Held, 🫣 Peek reads it (⚠ Viewers see this beside it); let go, it's gone again.
+    await line.getByRole('button', { name: /Peek/ }).hover();
+    await p.mouse.down();
+    await line.getByText(RULE).waitFor();
+    assert(await line.locator('[data-peek-warn]').isVisible(), 'holding How to win’s 🫣 Peek shows the rule in its line, with ⚠ Viewers see this');
+    await p.mouse.up();
+    assert(await until(async () => !(await ruleInPage())), 'let go, the rule is nowhere in the page again');
+    // 👁 Show to viewers: on the board, and in the line; the step never quotes it.
+    await hostPanelIn(p).locator('[data-win-verb="show"]').click();
+    await onStage.waitFor({ timeout: 5000 });
+    assert(
+      (await onStage.innerText()).includes(RULE) &&
+        (await line.innerText()).includes(`🏆 ${RULE}`) &&
+        (await hostPanelIn(p).locator('[data-win-verb="hide"]').count()) === 1 &&
+        (await hostPanelIn(p)
+          .getByRole('button', { name: /^Last: Show How to win to viewers/ })
+          .count()) === 1,
+      `👁 Show to viewers puts it on the board's top row and in the line, the Last step “Show How to win to viewers” (${(await line.innerText()).replace(/\s+/g, ' ')})`,
+    );
+    // Ctrl+Z: off the board again, and its words gone from the page.
+    await p.evaluate(() => document.activeElement?.blur?.());
+    await p.keyboard.press('Control+z');
+    assert(
+      await until(async () => (await onStage.count()) === 0 && !(await ruleInPage()) && (await hostPanelIn(p).locator('[data-win-verb="show"]').count()) === 1),
+      'Ctrl+Z takes it off the board, and the line is “How to win (secret)” again',
+    );
+    await winCtx.close();
+  }
+  {
+    const { p, winCtx } = await playWin('ticked', true);
+    const onStage = stageBoxIn(p).locator('[data-win]');
+    await onStage.waitFor();
+    assert((await onStage.innerText()).includes(RULE), 'a ticked How to win is on the board from the start');
+    // 🙈 Hide from viewers on a ticked one (tonight only).
+    await hostPanelIn(p).locator('[data-win-verb="hide"]').click();
+    await onStage.waitFor({ state: 'detached', timeout: 5000 });
+    assert(
+      (await hostPanelIn(p).locator('[data-win-line]').innerText()).replace(/\s+/g, ' ').trim() === '🏆 How to win (secret) 🫣 Peek' &&
+        (await hostPanelIn(p).locator('[data-win-verb="show"]').count()) === 1,
+      '🙈 Hide from viewers takes a ticked rule off the board: in one window its line is “How to win (secret)” with 👁 Show to viewers',
+    );
+    await winCtx.close();
+  }
+  {
+    // A ticked How to win of only spaces: no empty 🏆 pill on the board, and no line (so no 🙈 Hide) in the panel.
+    const { p, winCtx } = await playWin('blank', true, { winNotes: '   ' });
+    // Anchor on the stage's top row, always drawn, so a count of 0 isn't read before the stage has drawn.
+    await stageBoxIn(p).locator('.labels').waitFor({ state: 'attached' });
+    assert(
+      (await stageBoxIn(p).locator('[data-win]').count()) === 0 && (await hostPanelIn(p).locator('[data-win-line]').count()) === 0,
+      'a ticked How to win of only spaces draws no 🏆 pill on the board, and the panel has no line for it',
+    );
+    await winCtx.close();
+  }
+  {
+    // A space's 👁 Show to viewers button aimed at 🏆 How to win (W2): landing there and pressing it shows the real rule.
+    const { p, winCtx } = await playWin('space', false, {
+      mover: { kind: 'dice', dice: 'd6' },
+      spaces: board.spaces.map((s) => (s.id === 'b1' ? { ...s, name: 'Oracle', onLand: [{ id: 'ow', do: 'reveal', win: true }] } : s)),
+    });
+    const onStage = stageBoxIn(p).locator('[data-win]');
+    await p.getByLabel('Steps').fill('1');
+    await p.getByLabel('Steps').press('Enter');
+    const landing = p.locator('.bh [data-landing]');
+    const showWin = landing.getByRole('button', { name: 'Show How to win', exact: true });
+    await showWin.waitFor({ timeout: 5000 });
+    assert((await onStage.count()) === 0 && !(await p.evaluate((r) => document.body.innerText.includes(r), RULE)), 'before it’s pressed the rule is nowhere');
+    await showWin.click();
+    await onStage.waitFor({ timeout: 5000 });
+    const said = toastsIn(p, { hasText: 'Show How to win' });
+    await said.first().waitFor({ timeout: 5000 });
+    assert(
+      (await onStage.innerText()).includes(RULE) && (await said.count()) >= 1 && !(await said.first().innerText()).includes(RULE),
+      `a space’s “Show How to win” button puts the rule on the board, its words never in what it says (${(await said.first().innerText()).replace(/\s+/g, ' ')})`,
+    );
+    await winCtx.close();
+  }
 
   assert(!errors.length, 'no page errors' + (errors.length ? `: ${errors.join('; ')}` : ''));
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/boardgame.png` });

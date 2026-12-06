@@ -9,14 +9,26 @@
  * No blue button (null): a board with tiles left, an RPG round, ✎ Edit board, and the end screen (a tie is settled in its
  * box). A board game's turn is Next turn ▶, and one check walks it: the roll, the move, the landing.
  */
-import { describeAction as actionWords, scoreWords } from '../../lib/actions';
+import { describeAction as actionWords, onCard, scoreWords } from '../../lib/actions';
 import { currentPlayer, HOP_MS, spaceById, spaceShown, waysOn } from '../../lib/boardgame';
 import { spaceSeen } from '../../lib/hidden';
 import { buzzNeverOpened, type BuzzState } from '../../lib/buzz';
 import { leftText, overlayDoneAt, tileToolUp, toolOverlay, type Live, type Overlay } from '../../lib/live';
 import { pickOf, rightChoice, usableChoices } from '../../lib/choices';
-import { formatPoints, isBoard, isBoardGame, roundName, type Action, type AskedQuestion, type Game, type Id, type Player, type Session } from '../../lib/model';
-import { cardDone, draftDeltas, scoreCards, scoreDraft, wheelSpentUp, type ScoreCard } from '../../lib/overlay';
+import {
+  formatPoints,
+  isBoard,
+  isBoardGame,
+  roundName,
+  type Action,
+  type AskedQuestion,
+  type Game,
+  type Id,
+  type Player,
+  type ScoreAction,
+  type Session,
+} from '../../lib/model';
+import { cardDone, draftDeltas, scoreCards, scoreCardsLeft, scoreDraft, wheelSpentUp, type ScoreCard } from '../../lib/overlay';
 import { partnerCandidates, partnerChoiceLabel, partnerPickStep, sidesOn } from '../../lib/partner';
 import {
   answerShowing,
@@ -163,6 +175,8 @@ export type Step = {
   also?: { verb: Verb; run: () => void }[];
   /** The check's heading once nothing's left, where it isn't "✓ Nothing left": "✓ Ann’s turn is played". */
   nothing?: string;
+  /** A slice's or a face's ↔ Move that puts the tool away, in its button's words ("Back 3 spaces"): its "… without it". */
+  away?: string;
 };
 
 /** What the host's own functions do, for the steps and the fixes. */
@@ -324,6 +338,22 @@ export type PartnerNow = {
   rivalWon?: boolean;
 };
 
+/** A score card waiting under the landing box, as the check reads it (GoCtx.landScores). */
+export type LandScore = {
+  /** Its key in the offers (its card is `[data-score-card="wait-<key>"]`). */
+  key: number;
+  /** What ran it, as the panel says it (one window: a secret space not shown yet is “? (secret)”). */
+  from: string;
+  action: ScoreAction;
+  /** Who it's for now, and what Confirm would change (whether it can be given yet). */
+  targets: Id[];
+  deltas: Record<Id, number>;
+  ready: boolean;
+  /** Its card's Confirm and Skip. */
+  confirm: () => void;
+  skip: () => void;
+};
+
 /** What the check reads: Play's state and lib's, never a box's. */
 export type GoCtx = {
   session: Session;
@@ -374,6 +404,11 @@ export type GoCtx = {
   final: FinalNow;
   /** A board game's turn (null outside one). */
   board: BoardNow | null;
+  /**
+   * A board game's score cards waiting under the landing box (MERGES-3-SPEC §S.5): a landing's 💯 card button put them up
+   * (offered.svelte.ts, on the host's computer only), with their Confirm and Skip. Left out: none.
+   */
+  landScores?: LandScore[];
   /** 🏅 The ranked covers shown on stage with no placements given (rankops.ts unrankedCovers; left out: none). */
   unranked?: { id: Id; label: string }[];
   /**
@@ -387,9 +422,11 @@ export type GoCtx = {
 /**
  * Where going on was asked from. `esc`: Esc (or a tool box's ✕) on a wheel or dice with its score effect not given: it
  * asks about that only, and a second Esc in it is "… without it". `r`: R on a wheel or dice tile before its question:
- * it asks about that only (the tool first), and R again is 👁 Reveal anyway.
+ * it asks about that only (the tool first), and R again is 👁 Reveal anyway. `away`: a slice's or a face's ↔ Move in the
+ * tool's box, which puts the tool away (MERGES-3-SPEC §B.5): it asks about the score effect only, as Esc does, but it
+ * was a click, so Esc there is Not yet and N again is the move without it.
  */
-export type GoSource = 'main' | 'shift' | 'n' | 'enter' | 'stage' | 'menu' | 'flow' | 'esc' | 'r';
+export type GoSource = 'main' | 'shift' | 'n' | 'enter' | 'stage' | 'menu' | 'flow' | 'esc' | 'r' | 'away';
 
 /** The open check. */
 export type Check = {
@@ -1617,6 +1654,20 @@ function toolItems(c: GoCtx): LeftItem[] {
   return out;
 }
 
+/**
+ * A slice's or a face's ↔ Move pressed in a board-game round, which puts the wheel or dice away (MERGES-3-SPEC §B.5): a
+ * score card of the spin neither given nor skipped is asked about first, never dropped unseen. 'check': the check asks,
+ * with the blue button's step over the tool (`st`, its "… without it"), and the move follows once the card is given,
+ * skipped or passed; 'hint': no tool step to ask in (a board game's own roll or movement wheel), so the status line says
+ * so, and a second press (`said`: the cards it said) goes on without it; 'go': nothing left.
+ */
+export function beforeToolGoes(c: GoCtx, st: Step | null, said: string): { do: 'go' } | { do: 'check' } | { do: 'hint'; left: string } {
+  const left = scoreCardsLeft(c.live.overlay, c.session, c.now).join();
+  if (!left) return { do: 'go' };
+  if (st?.id === 'tool') return { do: 'check' };
+  return left === said ? { do: 'go' } : { do: 'hint', left };
+}
+
 /** A score effect not given: give it to whom its box says (a steal, a swap or nobody chosen yet: choose in the box). */
 function scoreItem(c: GoCtx, card: ScoreCard, to: string, without: string): LeftItem {
   const noun = card.kind === 'dice' ? 'roll' : 'wheel';
@@ -1952,7 +2003,8 @@ const spaceSay = (c: GoCtx, t: Turn, id: Id) => spaceShown(t.round, spaceSeen(c.
 
 /** Actions that do their all at once, with nobody to choose: they run, and the turn goes on, in one click. */
 const INSTANT = new Set<Action['do']>(['score', 'stat', 'item', 'sound', 'note', 'reveal', 'hide', 'skip', 'again']);
-const instant = (a: Action): boolean => INSTANT.has(a.do) && !('who' in a && a.who === 'selected');
+// (A Score that's a card waits for the host to confirm it: never "run and go on in one click", MERGES-3-SPEC §S.5.)
+const instant = (a: Action): boolean => INSTANT.has(a.do) && !onCard(a) && !('who' in a && a.who === 'selected');
 
 /** What a landing action gives, for its line: “+$100 to Ann”. (Never a 📝 note: host notes stay off the check.) */
 function actSay(c: GoCtx, t: Turn, a: Action, who: string): string {
@@ -2144,6 +2196,39 @@ function landingItems(c: GoCtx, t: Turn): LeftItem[] {
     : `${who} landed on ${shown}: its actions haven’t run${gives.length ? ` (${gives.join(', ')})` : ''}.`;
   return [{ ...base, text, quick: [quick()] }];
 }
+/**
+ * A landing's score card waiting under the landing box (MERGES-3-SPEC §S.5, the owner's answer (c)): Next turn ▶ asks
+ * about it, with its Confirm (once who it's for, and from whom, are chosen) and its Skip; skipped, it's dealt with. Going
+ * on anyway, it goes (a landing's card is that turn's). In one window it's said in its quiet words.
+ */
+function landScoreItems(c: GoCtx): LeftItem[] {
+  return (c.landScores ?? []).map((w): LeftItem => {
+    const sel = `.play .panel [data-score-card="wait-${w.key}"] button:not(:disabled)`;
+    // (A player removed from the show is still picked on the card, for a restore, but counts for nothing: not named.)
+    const who = w.targets.filter((id) => c.session.players.some((p) => p.id === id));
+    const what = `“${w.from}”${who.length ? ` for ${named(c, who)}` : ''}`;
+    const base = { id: `wait:${w.key}`, kind: 'loss' as const, hold: true, focus: sel, lost: 'its card', anyway: `${FLOW.nextTurn.anyway}: its card goes` };
+    const skip: Quick = { label: 'Skip it ▶ next turn', then: 'go', run: w.skip, aria: 'Skip the card, then the next turn' };
+    if (!w.ready)
+      return {
+        ...base,
+        text: `${what} isn’t confirmed yet: choose who on its card.`,
+        quick: [
+          { label: 'Choose on the card', enter: true, then: 'close', run: () => c.act.focusOn(sel), aria: 'Choose who on the card: the keys go to it' },
+          skip,
+        ],
+      };
+    const gives = Object.entries(w.deltas)
+      .map(([id, v]) => `${name(c, id)} ${v > 0 ? '+' : '−'}${formatPoints(Math.abs(v), sym(c))}`)
+      .join(' · ');
+    return {
+      ...base,
+      text: `${what} isn’t confirmed yet.`,
+      quick: [{ label: `✔ Give ${gives} ▶ next turn`, enter: true, then: 'go', tone: 'good', run: w.confirm, aria: `Give ${gives}, then the next turn` }, skip],
+    };
+  });
+}
+
 const decideWord = (a: Action) => (a.do === 'dice' ? 'roll' : a.do === 'wheel' ? 'spin' : 'question');
 
 /** A question worth points that came up this turn and is put away, nobody given any since (as 3.4 A). */
@@ -2271,7 +2356,7 @@ export function leftNow(c: GoCtx, step: Step): LeftItem[] {
                       : step.id === 'results'
                         ? tieItems(c)
                         : step.id === 'turn'
-                          ? [...turnItems(c), ...rankItems(c)]
+                          ? [...turnItems(c), ...landScoreItems(c), ...rankItems(c)]
                           : [];
   return all.filter((i) => !quieted(c, i));
 }
@@ -2345,14 +2430,14 @@ export function goOnDecision(source: GoSource, step: Step, items: LeftItem[], hi
 }
 
 /**
- * The items the check asks about for this press: Shift+click, the must ones only; Esc, a score effect not given only (a
+ * The items the check asks about for this press: Shift+click, the must ones only; Esc (and a slice's ↔ Move), a score effect not given only (a
  * wheel not spun yet never asks on Esc); R, the tool before the question only (the reveal's own items, the buzzers or
  * answers, never ask on R).
  */
 export const asked = (source: GoSource, items: LeftItem[]): LeftItem[] =>
   source === 'shift'
     ? items.filter((i) => i.must)
-    : source === 'esc'
+    : source === 'esc' || source === 'away'
       ? items.filter((i) => i.id.startsWith('score:'))
       : source === 'r'
         ? items.filter((i) => i.id === 'toolgate')
@@ -2394,6 +2479,8 @@ export const mainQuick = (items: LeftItem[]): Quick | null => todo(items)[0]?.qu
 
 /** "… anyway": the step's words and what it loses ("▦ Done anyway: no points"). */
 export function anywayLabel(check: Pick<Check, 'step' | 'items'>): string {
+  // (A slice's ↔ Move: the move goes, not the step over the tool: "Back 3 spaces without it".)
+  if (check.step.away) return `${check.step.away} without it`;
   // (The first item's own words, where it has them: "Show question without it".)
   const own = todo(check.items).find((i) => !i.must)?.anyway;
   if (own) return own;
@@ -2401,6 +2488,9 @@ export function anywayLabel(check: Pick<Check, 'step' | 'items'>): string {
   const word = check.step.verb.anyway ?? `${check.step.verb.label.replace(/ ▶$/, '')} anyway`;
   return lost ? `${word}: ${lost}` : word;
 }
+
+/** The words in the blue button's spot: the step that waits for the card ("Back 3 spaces" for a slice's ↔ Move). */
+export const spotLabel = (step: Pick<Step, 'verb' | 'away'>): string => step.away ?? step.verb.label;
 
 /** The quiet kinds the check can be told not to ask about again, among what's left. */
 export const quietKinds = (items: LeftItem[]): QuietKind[] => [...new Set(todo(items).flatMap((i) => (i.quiet ? [i.quiet] : [])))];
@@ -2410,6 +2500,8 @@ export const quietKinds = (items: LeftItem[]): QuietKind[] => [...new Set(todo(i
  * again: Show question without it").
  */
 export function teachLine(check: Pick<Check, 'step' | 'items'> & Partial<Pick<Check, 'openedBy'>>): string {
+  // (A slice's ↔ Move: no key skips it, and Shift+click on the blue button would close the wheel with no move.)
+  if (check.openedBy === 'away') return '';
   const parts: string[] = [];
   if (check.step.reveals) parts.push('R reveals at once');
   // (Esc on the clue or on what's over the stage, with no card open: on this card Esc is Not yet, or opened by Esc, "…

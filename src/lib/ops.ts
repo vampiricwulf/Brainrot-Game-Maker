@@ -34,6 +34,7 @@ import { cardKept, newCard, partnerRules, partnerSpot, sameAsAnswer, startingCar
 import { answerCopied, clueSlides } from './cluetext';
 import { CLUE_LOOK_KEYS } from './theme';
 import { slideHasContent } from './usage';
+import { boardActions } from './boardlists';
 
 /** Something was written or added to this clue (a new clue has none of it): its 🤫 cards' too (a card's name counts). */
 export function clueHasContent(clue: Clue): boolean {
@@ -712,11 +713,12 @@ export function reidRound<R extends Round>(round: R, ids = new Map<string, strin
     for (const sp of round.spaces) {
       sp.id = spaces.get(sp.id)!;
       sp.next = sp.next.map((n) => spaces.get(n) ?? n);
-      for (const a of [...(sp.onPass ?? []), ...(sp.onLand ?? [])]) {
-        a.id = newId();
-        if (a.do === 'goto' && a.space) a.space = spaces.get(a.space) ?? a.space;
-        if (a.do === 'goto' && a.zone) a.zone = zones.get(a.zone) ?? a.zone;
-      }
+    }
+    // (Every button of the round, its spaces' and its zones'.)
+    for (const a of boardActions(round)) {
+      a.id = newId();
+      if (a.do === 'goto' && a.space) a.space = spaces.get(a.space) ?? a.space;
+      if (a.do === 'goto' && a.zone) a.zone = zones.get(a.zone) ?? a.zone;
     }
     if (round.start) round.start = spaces.get(round.start) ?? round.start;
     reSlide(round.slide);

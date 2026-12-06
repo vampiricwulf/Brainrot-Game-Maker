@@ -19,7 +19,7 @@ import {
   type Slide,
   type StatField,
 } from './model';
-import { newWheel } from './tools';
+import { newDice, newWheel } from './tools';
 import { newBoardGameRound } from './boardgame';
 import { newRpgRound, newVariant } from './rpg';
 import { addClueSlide, setClueType } from './ops';
@@ -400,6 +400,29 @@ describe('buttons on tokens, wheels and dice', () => {
     dice.totalOutcomes = [];
     expect(validate(game).some((p) => p.text.includes('points nowhere'))).toBe(false);
   });
+
+  it('lists a 🎲 Roll dice button whose saved dice were deleted (renamed is fine), on a token and on a board space', () => {
+    const game = jeopardyGame();
+    const fate = { ...newDice('Fate dice'), id: 'fate' };
+    game.dice = [fate];
+    const roll = (id: string): Action => ({ id, do: 'dice', dice: 'Fate dice', diceId: 'fate' });
+    game.statFields = [{ id: 'luck', name: 'Luck', type: 'number', audience: 'sheet', onUse: [roll('a1')] }];
+    const race = newBoardGameRound('Race');
+    race.spaces[1].onLand = [roll('a2')];
+    game.rounds.push(race);
+    const nowhere = () =>
+      validate(game)
+        .filter((p) => /points nowhere/.test(p.text))
+        .map((p) => p.text);
+    expect(nowhere()).toEqual([]);
+    fate.name = 'Chaos dice';
+    expect(nowhere()).toEqual([]);
+    game.dice = [];
+    expect(nowhere()).toEqual([
+      `Race: a button on “${race.spaces[1].name}” points nowhere`,
+      'Token “Luck”: a Spend button points nowhere (its dice no longer exist)',
+    ]);
+  });
 });
 
 describe('🤝 partner clues', () => {
@@ -699,6 +722,31 @@ describe('🤝 partner clues', () => {
     expect(lines[2].quiet?.player).toBe(`Race: a 🤫 card on a secret space ${big}: the host shows it on stream instead`);
     // Fix › still goes to the place.
     expect(lines[0].place).toMatchObject({ tab: 'round', round: round.id, part: { kind: 'clue', clue: clue.id } });
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('a board game zone’s 🤫 card buttons (MERGES-3-SPEC §Z.5)', () => {
+  it('a card a zone’s button sends gets its line, named with the zone (never secret), going to the zone', () => {
+    vi.stubGlobal('document', { createElement: () => ({ canPlayType: () => 'maybe' }) });
+    const game = jeopardyGame();
+    game.media.push({ id: 'big', name: 'huge-clip.mp4', mime: 'video/mp4', size: 40 * 1024 * 1024, kind: 'video' });
+    const board = newBoardGameRound('Race');
+    board.zones.push({
+      id: 'z',
+      name: 'Shadow Realm',
+      slide: textSlide(''),
+      actions: [{ id: 'c', do: 'card', slide: { background: {}, elements: [{ ...newVideoEl('big'), y: 10 }] } }],
+    });
+    game.rounds.push(board);
+    const big = 'has a video too big to send to phones (40.0 MB; this buzzer server takes files up to 16.0 MB)';
+    const line = validate(game, OLD).find((p) => p.text.startsWith('Race: a 🤫 card'));
+    expect(line).toMatchObject({
+      text: `Race: a 🤫 card on “Shadow Realm” ${big}: add it from a link instead`,
+      level: 'warn',
+      place: { tab: 'round', round: board.id, part: { kind: 'zone', zone: 'z' } },
+    });
+    expect(line?.quiet).toBeUndefined();
     vi.unstubAllGlobals();
   });
 });

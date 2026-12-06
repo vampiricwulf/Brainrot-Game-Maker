@@ -6,7 +6,7 @@ import { clipboard, mediaShownBy, type RoundBundle } from './clipboard.svelte';
 import { uniqueMediaName } from './medianame';
 import { uploadedFamily } from './fonts';
 import type { Json, Op } from './historyops';
-import { isRpg, newId, roundName, type DealPreset, type Game, type MediaRef, type Round } from './model';
+import { isRpg, newId, roundName, type DealPreset, type Game, type MediaRef, type Round, type Slide } from './model';
 import { clone, reidRound, retargetShows } from './ops';
 import { withCopies } from './phonecopies';
 
@@ -125,8 +125,24 @@ export function migrationKeeps(game: Game, plain: string): boolean {
     if (before.tokensVersion === undefined) before.tokensVersion = game.tokensVersion;
     if (before.platesVersion === undefined) before.platesVersion = game.platesVersion;
   }
-  return sameContent(game, before);
+  return sameContent(sansLinkedDiceName(game), sansLinkedDiceName(before));
 }
+
+/**
+ * A linked 🎲 Roll dice button's `dice` is only its dice's name kept for an older app, brought up to date on load
+ * (linkButtonDice): left out of migrationKeeps's comparison, so dice renamed since the last load keep the undo history.
+ * Undo and Redo set values without checking what they were, and ↶ Undo just this / ↷ Redo just this let that name
+ * differ (replaysCleanly), so a name brought up to date breaks no step. The label, the row and the roll go by `diceId`.
+ * (A button that rolled dice by name gets linked on load, a change its history can't skip; the editor links it as the
+ * name comes to match, so a load has none.)
+ */
+const sansLinkedDiceName = (v: unknown): unknown => {
+  if (Array.isArray(v)) return v.map(sansLinkedDiceName);
+  if (!v || typeof v !== 'object') return v;
+  const o = v as Record<string, unknown>;
+  const linked = o.do === 'dice' && typeof o.diceId === 'string' && !!o.diceId;
+  return Object.fromEntries(Object.entries(o).map(([k, x]) => [k, linked && k === 'dice' ? '' : sansLinkedDiceName(x)]));
+};
 
 /** Keys a wheel slice's, die face's or dice total's outcome had before When it lands (moved into its list since). */
 const OLD_OUTCOME_KEYS = new Set(['scoreAction', 'timerSeconds']);
@@ -153,18 +169,19 @@ export function stepsBringBackOutcomes(steps: readonly { ops: readonly Op[] }[])
   );
 }
 
-/** Keys an RPG object's role had before its 💬 Talk and 🛒 Shop were buttons (model.ts objectButtons moves them). */
-const OLD_ROLE_KEYS = ['dialogue', 'shop'];
+/** Keys an RPG object's role had before its Leads to, 💬 Talk and 🛒 Shop were buttons (model.ts objectButtons moves them). */
+const OLD_ROLE_KEYS = ['dialogue', 'shop', 'to', 'arrive'];
 const oldRole = (r: Json | undefined): boolean => !!r && typeof r === 'object' && !Array.isArray(r) && OLD_ROLE_KEYS.some((k) => k in r);
 const holdsOldRole = (v: Json | undefined): boolean =>
   Array.isArray(v) ? v.some(holdsOldRole) : !!v && typeof v === 'object' && Object.entries(v).some(([k, x]) => (k === 'role' && oldRole(x)) || holdsOldRole(x));
 
 /**
- * Whether stored undo steps could bring back an RPG object's role as it was before its 💬 Talk and 🛒 Shop were buttons:
- * a `dialogue` or `shop` of its own, which nothing reads now (migrateGame moves them into its buttons, but only in the
- * draft). A history whose steps took one off (a dialogue slide deleted, a character made Scenery or deleted) would put
- * it back with Undo, out of sight, until the next load made it a button the host never saw. Only a role's own keys: a
- * button's `shop` (an Open a shop's) is its own.
+ * Whether stored undo steps could bring back an RPG object's role as it was before its Leads to, 💬 Talk and 🛒 Shop
+ * were buttons: a `to`, `arrive`, `dialogue` or `shop` of its own, which nothing reads now (migrateGame moves them into
+ * its buttons, but only in the draft). A history whose steps took one off (a dialogue slide deleted, a character made
+ * Scenery or deleted, a doorway's Leads to picked) would put it back with Undo, out of sight, until the next load made it
+ * a button the host never saw. Only a role's own keys: a button's `shop` (an Open a shop's) and `to` and `arrive` (a
+ * Go to a screen's) are its own.
  */
 export function stepsBringBackObjectFields(steps: readonly { ops: readonly Op[] }[]): boolean {
   return steps.some((s) =>
@@ -244,9 +261,11 @@ const ROUND_NAMES: readonly NameKind[] = ['statFields', 'shops', 'cards'];
 /**
  * Where the bundle brings a token, stat or shop (of `kinds`) this game hasn't got but has one of the same name: a stat
  * of the same type is this game's own (one HP bar, not two, as the templates do; a token only when it's the same thing
- * to hold too: its price, slot, Spend button, one of a kind), and so is a shop or wheel that's the same apart from its
- * ids. Any other comes in under a new id (`copies`: named apart and said to be a copy); a copy made
- * for an earlier round from the same place is used again. Runs before settleIds, so what's this game's own reads as the
+ * to hold too: its price, slot, Spend button, one of a kind, whose it is), and so is a shop or wheel that's the same
+ * apart from its ids. What a thing points at is compared once that is settled: a Potion whose Spend heals HP matches
+ * this game's once HP is this game's own, so matching goes round until nothing more matches. Any other comes in under a
+ * new id (`copies`: named apart and said to be a copy); a copy made for an earlier round from the same place is used
+ * again. (Two that point at each other never match.) Runs before settleIds, so what's this game's own reads as the
  * same there. Returns the bundle so changed, the names of this game's ones it now uses, and the copies' ids.
  */
 function settleNames<T extends Things>(
@@ -257,41 +276,63 @@ function settleNames<T extends Things>(
 ): { b: T; merged: string[]; copies: Set<string> } {
   type Thing = Named & { type?: string };
   let json = JSON.stringify(bundle);
-  const swap = (from: string, to: string) => (json = json.split(JSON.stringify(from)).join(JSON.stringify(to)));
+  // (The bundle as it stands, read again after each swap.)
+  let cur: T | undefined;
+  const swap = (from: string, to: string) => {
+    json = json.split(JSON.stringify(from)).join(JSON.stringify(to));
+    cur = undefined;
+  };
+  const list = (kind: NameKind) => ((cur ??= JSON.parse(json) as T)[kind] ?? []) as Thing[];
   const key = (name: string) => name.trim().toLowerCase();
   const merged: string[] = [];
   const copies = new Set<string>();
   // This game's own, used in the bundle's place.
   const ours = new Set<string>();
-  // (Tokens and stats first: a shop then matches this game's when it uses this game's tokens.)
-  for (const kind of kinds) {
-    const mine = (game[kind] ?? []) as Thing[];
-    for (const x of ((JSON.parse(json) as T)[kind] ?? []) as Thing[]) {
-      if (mine.some((y) => y.id === x.id)) continue;
-      // A copy made for an earlier round from the same place.
-      const before = ids.get(x.id);
-      if (before && mine.some((y) => y.id === before)) {
-        swap(x.id, before);
-        ours.add(before);
-        continue;
-      }
-      // (One with no name, as an untitled 🤫 Card, is matched by its id only: two untitled cards aren’t the same card.)
-      const same = key(x.name) ? mine.find((y) => key(y.name) === key(x.name)) : undefined;
-      if (!same) continue;
-      if (
-        kind === 'statFields' ? same.type === x.type && sameContent(held(same), held(x)) : sameContent(noIds({ ...same, name: '' }), noIds({ ...x, name: '' }))
-      ) {
-        swap(x.id, same.id);
-        ours.add(same.id);
-        if (!merged.includes(same.name)) merged.push(same.name);
-      } else {
-        const id = newId();
-        ids.set(x.id, id);
-        swap(x.id, id);
-        copies.add(id);
+  /**
+   * One pass over the kinds: what matches this game's is swapped for it; with `copy`, one of a name here that still
+   * doesn't is another thing, under a new id. True when anything was swapped.
+   */
+  const settle = (copy: boolean): boolean => {
+    let any = false;
+    // (Tokens and stats first: a shop then matches this game's when it uses this game's tokens.)
+    for (const kind of kinds) {
+      const mine = (game[kind] ?? []) as Thing[];
+      for (const { id } of list(kind)) {
+        const x = list(kind).find((y) => y.id === id);
+        if (!x || mine.some((y) => y.id === x.id)) continue;
+        // A copy made for an earlier round from the same place.
+        const before = ids.get(x.id);
+        if (before && mine.some((y) => y.id === before)) {
+          swap(x.id, before);
+          ours.add(before);
+          any = true;
+          continue;
+        }
+        // (One with no name, as an untitled 🤫 Card, is matched by its id only: two untitled cards aren’t the same card.)
+        const named = key(x.name) ? mine.filter((y) => key(y.name) === key(x.name)) : [];
+        const fits = (y: Thing) =>
+          kind === 'statFields' ? y.type === x.type && sameContent(held(y), held(x)) : sameContent(noIds({ ...y, name: '' }), noIds({ ...x, name: '' }));
+        // (Of two of that name here, the one that's the same: the players' HP, not the opponent's.)
+        const same = named.find(fits);
+        if (same) {
+          swap(x.id, same.id);
+          ours.add(same.id);
+          any = true;
+          if (!merged.includes(same.name)) merged.push(same.name);
+        } else if (copy && named.length) {
+          const to = newId();
+          ids.set(x.id, to);
+          swap(x.id, to);
+          copies.add(to);
+        }
       }
     }
-  }
+    return any;
+  };
+  // Until nothing more matches (a Potion that heals HP is the same thing to hold only once HP is this game's, and a
+  // token whose Spend opens a shop only once the shop is), then the copies.
+  while (settle(false));
+  settle(true);
   const b = JSON.parse(json) as Record<NameKind, Thing[] | undefined>;
   for (const kind of kinds) {
     const mine = (game[kind] ?? []) as Thing[];
@@ -300,8 +341,20 @@ function settleNames<T extends Things>(
   return { b: b as unknown as T, merged, copies };
 }
 
-/** What makes a token a thing of its own (a Potion that heals isn't one that doesn't): two of a name match only on these. */
-const held = (f: Named & Record<string, unknown>) => noIds({ price: f.price, wearable: f.wearable, onUse: f.onUse, spendCost: f.spendCost, unique: f.unique });
+/**
+ * What makes a token a thing of its own (a Potion that heals isn't one that doesn't, a players' Gold isn't the game's pot,
+ * nor the Boss's HP another opponent's): two of a name match only on these.
+ */
+const held = (f: Named & Record<string, unknown>) =>
+  noIds({
+    price: f.price,
+    wearable: f.wearable,
+    onUse: f.onUse,
+    spendCost: f.spendCost,
+    unique: f.unique,
+    owner: f.owner,
+    opponent: f.owner === 'opponent' ? f.opponent : undefined,
+  });
 
 /**
  * Add what `bundle` brings to `game` where it hasn't got it, settled first (settleNames, then settleIds): see
@@ -312,13 +365,25 @@ function addThings<T extends Things>(game: Game, bundle: T, ids: CopyIds, copied
   const { b, changed } = settleIds(game, named.b, ids);
   for (const id of named.copies) changed.add(id);
   for (const n of named.merged) if (!merged?.includes(n)) merged?.push(n);
+  addSettled(game, b, changed, copied, ['wheels', 'dice']);
+  addMedia(game, b.media);
+  return b;
+}
+
+/**
+ * Add the things of a settled bundle `b` that `game` hasn't got by id: those in `changed` came in as copies, named apart
+ * from this game's and said in `copied` ("“Potion” token"). (`always`: kinds whose list is set again even with nothing
+ * to add.) Returns what was added.
+ */
+function addSettled(game: Game, b: Things, changed: ReadonlySet<string>, copied?: string[], always: readonly Kind[] = []): Named[] {
+  const added: Named[] = [];
   for (const [kind, word] of KINDS) {
     const list = (game[kind] ?? []) as Named[];
     const extra = clone(((b[kind] ?? []) as Named[]).filter((x) => !list.some((y) => y.id === x.id)));
-    if (!extra.length && kind !== 'wheels' && kind !== 'dice') continue;
+    if (!extra.length && !always.includes(kind)) continue;
     for (const x of extra)
       if (changed.has(x.id)) {
-        copied?.push(x.name.trim() ? `“${x.name}” ${kindWord(kind, x, word)}` : `untitled ${kindWord(kind, x, word)}`);
+        copied?.push(thingWords(kind, x, word));
         // Two of one name (this game's and the copy) would be hard to tell apart in their list. (An untitled 🤫 Card
         // stays untitled: its list numbers it.)
         if (x.name.trim())
@@ -328,9 +393,114 @@ function addThings<T extends Things>(game: Game, bundle: T, ids: CopyIds, copied
           );
       }
     (game as Record<Kind, Named[]>)[kind] = [...list, ...extra];
+    added.push(...extra);
   }
-  addMedia(game, b.media);
-  return b;
+  return added;
+}
+
+/** A thing as a message names it: "“Potion” token", "untitled card". */
+const thingWords = (kind: Kind, x: Named, word: string): string =>
+  x.name.trim() ? `“${x.name}” ${kindWord(kind, x, word)}` : `untitled ${kindWord(kind, x, word)}`;
+
+/** What a paste can bring along with it: the clipboard's lists, which pile up across copies (holdUsedBy). */
+export type Held = Pick<RoundBundle, 'wheels' | 'dice' | 'statFields' | 'shops' | 'cards' | 'media'>;
+
+/** What addCopied gives back. */
+export interface Copied<T> {
+  /** The pasted thing, its references pointing at what this game now has (its own, or what came in). */
+  pasted: T;
+  /** What to say about it ('' for nothing: an ordinary paste is quiet). */
+  said: string;
+}
+
+/** The kinds a paste brings, in the order they settle (tokens and stats before the shops that sell them). */
+const PASTE_KINDS = KINDS.filter((k): k is Exclude<(typeof KINDS)[number], readonly ['worlds', string]> => k[0] !== 'worlds');
+type PasteKind = (typeof PASTE_KINDS)[number][0];
+
+/**
+ * The copies pastes made, by the game pasted into and the copied thing's id: a second paste of it uses the same copy
+ * ("Gold (copy)", not "Gold (copy 2)"). Every copy made is kept: the game being played has the editor's game's id, and
+ * may hold a copy of its own that the editor's hasn't. It lasts as long as the clipboard does (the page).
+ */
+const pasteCopies = new Map<string, Map<string, string[]>>();
+
+/**
+ * Paste `pasted` (copied from this game or another, with what it uses held on the clipboard: `held`) into `game`, with
+ * the round's name rule (MERGES-3-SPEC §X.2). Of what `held` has, only what `pasted` uses comes into question, however
+ * far (a token's Spend button's wheel), but not through one this game has by id, nor through a copy an earlier paste
+ * made here: that is this game's own, whatever its
+ * content (the clipboard holds what it was when copied), and "Kept this game’s “Gold”" is said when the two differ.
+ * One this game hasn't got by id is matched by name and content (settleNames: a token when it's the same thing to hold,
+ * a stat by name and type, a shop or 🤫 Card the same apart from its ids, an untitled 🤫 Card by id only; wheels and
+ * dice by id only), so this game's own is used ("Used this game’s “Gold”"); one of a name here with other content comes
+ * in as a copy, named apart ("Gold (copy)"); any other comes in as it is, quietly. The files the pasted thing and what
+ * came in show come too, with their 🗜 copies for phones. Never settleIds: a paste must not give a new id to a thing
+ * whose id this game has. `live`: pasting during a show, where the panel may be on stream: what is said is a count,
+ * naming nothing. Call it inside the paste's step (one Ctrl+Z takes what came in away too), and use what it returns.
+ */
+export function addCopied<T>(game: Game, pasted: T, held: Held = clipboard, opts: { live?: boolean } = {}): Copied<T> {
+  const heldOf = (kind: PasteKind) => (held[kind] ?? []) as Named[];
+  const mineOf = (kind: PasteKind, id: string) => ((game[kind] ?? []) as Named[]).find((y) => y.id === id);
+  // What it uses of what's held, until nothing more comes in (a shop's tokens, a token's Spend buttons' wheels…).
+  const pick = (json: string) => PASTE_KINDS.map(([k]) => heldOf(k).filter((x) => json.includes(x.id) && !mineOf(k, x.id)));
+  const made = pasteCopies.get(game.id) ?? new Map<string, string[]>();
+  pasteCopies.set(game.id, made);
+  // The copy this game has of each copied thing an earlier paste brought.
+  const ids: CopyIds = new Map();
+  for (const [from, copies] of made) {
+    const here = copies.find((id) => PASTE_KINDS.some(([k]) => mineOf(k, id)));
+    if (here) ids.set(from, here);
+  }
+  // (Nor through a copy an earlier paste made: this game's own too, whatever it uses now.)
+  const walked = (f: Named[][]) => f.map((l, i) => l.filter((x) => !mineOf(PASTE_KINDS[i][0], ids.get(x.id) ?? '')));
+  let found = pick(JSON.stringify(pasted ?? null));
+  for (let more = pick(JSON.stringify([pasted, walked(found)])); more.flat().length > found.flat().length; more = pick(JSON.stringify([pasted, walked(found)])))
+    found = more;
+  // This game's own by id, where the copied one differs.
+  const uses = JSON.stringify([pasted, walked(found)]);
+  const kept: string[] = [];
+  for (const [kind, word] of PASTE_KINDS)
+    for (const x of heldOf(kind)) {
+      const mine = uses.includes(x.id) && mineOf(kind, x.id);
+      if (mine && !sameContent(mine, x)) kept.push(thingWords(kind, mine, word));
+    }
+  const bundle = {
+    pasted: clone(pasted),
+    worlds: [],
+    media: [],
+    ...Object.fromEntries(PASTE_KINDS.map(([k], i) => [k, clone(found[i])])),
+  } as unknown as Things & {
+    pasted: T;
+  };
+  const named = settleNames(game, bundle, ids);
+  for (const [from, to] of ids) if (!made.get(from)?.includes(to)) made.set(from, [...(made.get(from) ?? []), to]);
+  const b = named.b;
+  const copied: string[] = [];
+  const added = addSettled(game, b, named.copies, copied);
+  // The files it shows and what came in shows (not those of this game's own), with their 🗜 copies for phones.
+  const files = mediaShownBy([b.pasted, added], held.media).filter((m) => !game.media.some((x) => x.id === m.id));
+  const fileIds = new Set(files.map((m) => m.id));
+  addMedia(game, [...files, ...held.media.filter((m) => m.phoneCopy && fileIds.has(m.phoneCopy.of))]);
+  return { pasted: b.pasted, said: copiedWords(kept, named.merged, copied, !!opts.live) };
+}
+
+/**
+ * What a paste says (addCopied): this game's own kept, used, and copies made, by name; during a show (`live`) a count
+ * only ("Pasted: 2 things matched ones this game has"), as the host panel may be on stream and masks a token's name.
+ */
+export function copiedWords(kept: readonly string[], merged: readonly string[], copied: readonly string[], live = false): string {
+  if (live) {
+    const things = (n: number) => `${n} thing${n === 1 ? '' : 's'}`;
+    const matched = kept.length + merged.length;
+    const n = copied.length;
+    const copies = `came in as ${n === 1 ? 'a copy' : 'copies'}`;
+    const ours = `matched ${matched === 1 ? 'one' : 'ones'} this game has`;
+    const said = matched && n ? `${things(matched)} ${ours}, ${n} ${copies}` : matched ? `${things(matched)} ${ours}` : n ? `${things(n)} ${copies}` : '';
+    return said && `Pasted: ${said}`;
+  }
+  const list = (l: readonly string[]) => (l.length === 1 ? l[0] : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`);
+  const keptWords = kept.length ? `Kept this game’s ${list(kept)} (the copied ${kept.length === 1 ? 'one was' : 'ones were'} different)` : '';
+  return [keptWords, mergedMessage(merged), copiesMessage(copied)].filter(Boolean).join('. ');
 }
 
 /**
@@ -418,12 +588,15 @@ export function addDealFrom(game: Game, source: Game, deal: DealPreset, copied?:
   return game.deals[game.deals.length - 1];
 }
 
-/** What to say about things that came in as copies ("Brought the file’s “Adventure” world as a copy…"), or ''. */
-export function copiesMessage(copied: readonly string[], from: string): string {
+/**
+ * What to say about things that came in as copies ("Brought the file’s “Adventure” world as a copy…"; with no `from`, a
+ * paste's: "Brought the pasted “Gold” token as a copy…"), or ''.
+ */
+export function copiesMessage(copied: readonly string[], from?: string): string {
   if (!copied.length) return '';
   const one = copied.length === 1;
   const list = one ? copied[0] : `${copied.slice(0, -1).join(', ')} and ${copied[copied.length - 1]}`;
-  return `Brought ${from}’s ${list} as ${one ? 'a copy' : 'copies'} (this game’s ${one ? 'is' : 'are'} unchanged)`;
+  return `Brought ${from ? `${from}’s` : 'the pasted'} ${list} as ${one ? 'a copy' : 'copies'} (this game’s ${one ? 'is' : 'are'} unchanged)`;
 }
 
 /** What to say about this game's tokens, stats or shops a round now uses ("Used this game’s “HP” and “Gold”"), or ''. */
@@ -475,10 +648,13 @@ export async function settleFiles(
   return { game: JSON.parse(json), store, copies };
 }
 
-/** Add files of another game that this one hasn't got (a name already taken here gets another). */
+/**
+ * Add files of another game that this one hasn't got (a name already taken here gets another). A 🗜 copy for phones
+ * comes only for a file with none here: a file has one at most (repairGame).
+ */
 export function addMedia(game: Game, refs: readonly MediaRef[]): void {
   for (const m of refs)
-    if (!game.media.some((x) => x.id === m.id))
+    if (!game.media.some((x) => x.id === m.id || (!!m.phoneCopy && x.phoneCopy?.of === m.phoneCopy.of)))
       game.media.push({
         ...clone(m),
         name: uniqueMediaName(
@@ -486,6 +662,18 @@ export function addMedia(game: Game, refs: readonly MediaRef[]): void {
           m.name,
         ),
       });
+}
+
+/**
+ * The copied slide to paste, made afresh (new ids), with its files and what it uses brought into `game` (addCopied, so
+ * this game's own where it has the same one; `live`: during a show): inside the paste's step, so one Ctrl+Z takes them
+ * out too. Null with none copied.
+ */
+export function takeCopiedSlide(game: Game, live = false): Copied<Slide> | null {
+  if (!clipboard.slide) return null;
+  const s = clone(clipboard.slide);
+  for (const e of s.elements) e.id = newId();
+  return addCopied(game, { background: s.background, elements: s.elements } as Slide, clipboard, { live });
 }
 
 /** Where a new round goes: at the end, before any Final rounds there (so the Final stays last), unless it's a Final. */

@@ -9,6 +9,7 @@ import {
   type Dir8,
   type Game,
   type Id,
+  type ObjectClass,
   type Position,
   type Screen,
   type ScreenRef,
@@ -42,6 +43,7 @@ import {
   regroup,
   screenElements,
   screenHideable,
+  screenNamed,
   screenSaid,
   splitParty,
   step,
@@ -90,16 +92,16 @@ import {
 } from '../../lib/tokens';
 import { addMediaFile } from '../../lib/media.svelte';
 import { app, toast } from '../../lib/app.svelte';
-import { describeAction, needsPlayers, runAction, screenTargetWords, type CardOffer, type RunContext } from '../../lib/actions';
+import { describeAction, holdScores, needsPlayers, runAction, screenTargetWords, targets, type CardOffer, type RunContext } from '../../lib/actions';
 import { authored, HOST_VIEWER, maskedTokenLabel, PANEL_VIEWER, panelViewer, statSeenBy, statWords, type Viewer } from '../../lib/visibility';
 import { boardNow } from '../boardgame/bgops';
 import { teamsOn } from '../../lib/buzz';
 import { buzzerOn } from '../../lib/remote.svelte';
-import { offerIn } from '../host/offered.svelte';
+import { offersIn } from '../host/offered.svelte';
 import { blip } from '../../lib/live';
 import { announce } from '../../lib/announce';
 import { menuOf, type MenuEntry, type MenuItem } from '../../lib/menustate.svelte';
-import { objectsWhere } from '../../lib/refs';
+import { doorWays, objectsWhere } from '../../lib/refs';
 import {
   nameSecret as hiddenNameSecret,
   objectHidden,
@@ -706,7 +708,7 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
     teams,
     chosen: who,
     at: screen.id,
-    offerCard: offerIn(session, `object:${el.id}`),
+    ...offersIn(session, `object:${el.id}`),
     hide: oneWindow,
     owner: { world: world.id, el: el.id, name: title },
   };
@@ -728,11 +730,40 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
   };
   const said = (a: Action) => say((q) => words(a, q));
   const acts: ObjectAct[] = [];
+  const door = role?.class === 'doorway';
   if (role?.class === 'doorway') {
     const locked = o?.locked ?? role.locked ?? false;
-    const through = (players?: string[]) => () => goThrough(game, session, el.id, players, here);
-    acts.push({ id: 'go', label: '🚪 Go through (party)', run: through(), ...(locked ? { asks: 'locked' as const } : {}) });
-    if (picked?.length) acts.push({ id: 'go-only', label: `🚪 Only ${whoNames}`, run: through(who), ...(locked ? { asks: 'locked' as const } : {}) });
+    const lock = locked ? { asks: 'locked' as const } : {};
+    // Its ways through: every 🚪 Go to a screen in its Buttons list (told by its kind, MERGES-3-SPEC §D), first on the
+    // card, whatever their place in the list. With none, Go through says it leads nowhere yet.
+    const ways = doorWays(role.actions);
+    if (!ways.length) {
+      const through = (players?: string[]) => () => goThrough(game, session, el.id, players, here);
+      acts.push({ id: 'go', label: '🚪 Go through (party)', run: through(), ...lock });
+      if (picked?.length) acts.push({ id: 'go-only', label: `🚪 Only ${whoNames}`, run: through(who), ...lock });
+    }
+    ways.forEach((a, i) => {
+      // With two or more, each says where it goes: in one window a screen the party hasn't stood on is "way 2" (its place
+      // among the door's ways through), so two of them can still be told apart.
+      // Two that go to the same screen (with another Arrive at) add their place too: " to Cave, way 2".
+      const twin = ways.some((b) => b !== a && b.to.map === a.to.map && b.to.screen === a.to.screen);
+      const way: Way = { to: a.to, arrive: a.arrive, n: ways.length > 1 ? i + 1 : undefined, twin };
+      const where = way.n === undefined ? '' : wayWords(world, st, way, oneWindow);
+      const through = (players?: string[]) => () => goThrough(game, session, el.id, players, here, way);
+      if (!a.who || a.who === 'party') {
+        acts.push({ id: `go:${a.id}`, label: `🚪 Go through${where} (party)`, run: through(), ...lock });
+        if (picked?.length) acts.push({ id: `go-only:${a.id}`, label: `🚪 Only ${whoNames}${where}`, run: through(who), ...lock });
+        return;
+      }
+      // (A Who the maker chose: one button, for them, no "Only" twin. Nobody to go: it asks, as any button does.)
+      const movers = targets(ctx, a.who);
+      acts.push({
+        id: `go:${a.id}`,
+        label: `🚪 Go through${where} (${names(session, movers) || 'nobody'})`,
+        ...(movers.length ? lock : { asks: 'who' as const }),
+        run: movers.length ? through(movers) : () => ({ text: 'Pick who it’s for first' }),
+      });
+    });
     acts.push({
       id: 'lock',
       label: locked ? '🔓 Unlock' : '🔒 Lock',
@@ -781,6 +812,8 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
   const list = role?.actions ?? [];
   const shops = list.filter((a) => a.do === 'shop').length;
   for (const a of list) {
+    // (A doorway's ways through are its first buttons, above.)
+    if (door && a.do === 'move') continue;
     // (One made in a game with no shops has none chosen.)
     const shopGone = a.do === 'shop' && !game.shops?.some((x) => x.id === a.shop) ? (a.shop ? SHOP_GONE : NO_SHOP) : null;
     acts.push({
@@ -792,21 +825,24 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
         shopGone ? { text: shopGone } : needsPlayers(a, game) && !who.length ? { text: 'Pick who it’s for first' } : { text: runAction(ctx, a, ...said(a)) },
     });
   }
-  // ▶ Run all: every button but 💬 Talk and 🛒 Shop, as one step.
-  const runnable = runAllOf(list);
+  // ▶ Run all: every button but 💬 Talk and 🛒 Shop (and a doorway's ways through), as one step.
+  const runnable = runAllOf(list, role?.class);
   if (runnable.length > 1)
     acts.push({
       id: 'all',
       label: '▶ Run all',
       small: true,
-      title: 'Every button above but 💬 Talk and 🛒 Shop, in order',
+      title: door ? 'Every button above but 🚪 Go through, 💬 Talk and 🛒 Shop, in order' : 'Every button above but 💬 Talk and 🛒 Shop, in order',
       ...(runnable.some((a) => needsPlayers(a, game)) && !who.length ? { asks: 'who' as const } : {}),
       run: () => {
         if (runnable.some((a) => needsPlayers(a, game)) && !who.length) return { text: 'Pick who it’s for first' };
         let out: string[] = [];
         // One undoable step for all of them.
         const [text, quiet] = say((q) => runnable.map((a) => words(a, q)).join(', '));
-        logged(session, text, () => (out = runnable.map((a) => runAction(ctx, a, ...said(a)))), undefined, quiet);
+        // (A score card a button puts up waits with the step: an Undo of it takes the card off too.)
+        holdScores(session, ctx.offerScore, (offerScore) =>
+          logged(session, text, () => (out = runnable.map((a) => runAction({ ...ctx, offerScore }, a, ...said(a)))), undefined, quiet),
+        );
         return { text: out.join(' · ') };
       },
     });
@@ -818,8 +854,30 @@ const SHOP_GONE = 'That shop no longer exists: pick another with ✎ Edit';
 /** One with no shop chosen (added while the game had none): greyed out too, with this hint. */
 const NO_SHOP = 'No shop chosen: pick one with ✎ Edit';
 
-/** What an object's ▶ Run all runs: every button in its list but 💬 Talk and 🛒 Open a shop (they open something to stay on). */
-export const runAllOf = (list: readonly Action[]): Action[] => list.filter((a) => !(a.do === 'popup' && a.talk) && a.do !== 'shop');
+/**
+ * What an object's ▶ Run all runs: every button in its list but 💬 Talk and 🛒 Open a shop (they open something to stay
+ * on), and on a 🚪 Doorway (`kind`) its ways through (each 🚪 Go to a screen: the owner's answer, MERGES-3-SPEC §D).
+ */
+export const runAllOf = (list: readonly Action[], kind?: ObjectClass): Action[] =>
+  list.filter((a) => !(a.do === 'popup' && a.talk) && a.do !== 'shop' && !(kind === 'doorway' && a.do === 'move'));
+
+/**
+ * One way through a doorway: where it goes, where it arrives, and (with two or more) its place among them, from 1
+ * (`twin`: another of its ways goes to the same screen).
+ */
+type Way = { to: ScreenRef; arrive?: Id; n?: number; twin?: boolean };
+
+/**
+ * Where one of two or more ways through goes, as its button and its step say it: " to Cave"; in one window (`hide`) a
+ * screen the party hasn't stood on is ", way 2" (never "? (not visited)", which would read the same on two buttons),
+ * as is a screen deleted since. Two ways to the same screen add their place: " to Cave, way 2" (not where each arrives,
+ * which can be a hidden object).
+ */
+function wayWords(world: World, st: WorldState, way: Way, hide: boolean): string {
+  const there = findIn(world, way.to);
+  if (!there || (hide && !screenNamed(st, there.map, there.screen))) return `, way ${way.n}`;
+  return ` to ${there.screen.name}${way.twin ? `, way ${way.n}` : ''}`;
+}
 
 /**
  * An Open a shop button on an RPG object's card and menu: “🛒 Shop” when it's the object's only one (`shops`: how many it
@@ -831,13 +889,21 @@ export function shopLabel(game: Game, shop: Id, shops: number): string {
 }
 
 /**
- * Go through a doorway object (the party standing at it, or `players`), as one step: they arrive where it leads. `here`:
- * the players on its screen. Returns what to tell the host, and closes its card.
+ * Go through a doorway object by one of its ways through (`way`: a 🚪 Go to a screen of its list; none: it leads nowhere
+ * yet), the party standing at it or `players`, as one step: they arrive where it leads, at its Arrive at. `here`: the
+ * players on its screen. With two or more ways (`way.n`) its step says where to, as its button does (its quiet text in
+ * one window's words, wayWords). Returns what to tell the host, and closes its card.
  */
-export function goThrough(game: Game, session: Session, elId: string, players: string[] | undefined, here: string[]): { text?: string; close?: boolean } {
+export function goThrough(
+  game: Game,
+  session: Session,
+  elId: string,
+  players: string[] | undefined,
+  here: string[],
+  way?: Way,
+): { text?: string; close?: boolean } {
   const found = objectAt(game, session, elId);
-  const role = found?.el.role;
-  const to = role?.to;
+  const to = way?.to;
   if (!found || !to || !findIn(found.world, to)) return { text: 'This doorway leads nowhere yet' };
   const { world, st, screen, el } = found;
   // "The party" is whoever stands at this doorway (the followed party may be somewhere else).
@@ -845,8 +911,11 @@ export function goThrough(game: Game, session: Session, elId: string, players: s
   const partyHere = active.some((m) => here.includes(m));
   const movers = players ?? (partyHere ? undefined : here);
   const label = players ? names(session, players) : 'Party';
-  const [text, quiet] = objectSay(el, nameSecret(found.seen, st, screen, el), (n) => `${label} through ${n}`);
-  logged(session, text, () => moveTo(game, st, world, to, { players: movers, arriveAt: role?.arrive, session }), undefined, quiet);
+  const [said, masked] = objectSay(el, nameSecret(found.seen, st, screen, el), (n) => `${label} through ${n}`);
+  // (Said before they go: one window's words name a screen only if the party had stood on it.)
+  const text = way.n === undefined ? said : `${said}${wayWords(world, st, way, false)}`;
+  const quiet = way.n === undefined ? masked : `${masked ?? said}${wayWords(world, st, way, true)}`;
+  logged(session, text, () => moveTo(game, st, world, to, { players: movers, arriveAt: way.arrive, session }), undefined, quiet === text ? undefined : quiet);
   blip(app.live, 'doorway');
   announce(`${label} went through ${objectName(el)} to ${findIn(world, to)?.screen.name}`);
   return { close: true };
@@ -1577,6 +1646,6 @@ export function useToken(game: Game, session: Session, playerId: string, tokenId
     selected: w.selected,
     teams: w.teams,
     viewer: w.viewer,
-    offerCard: offerIn(session),
+    ...offersIn(session),
   });
 }

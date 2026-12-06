@@ -16,6 +16,7 @@ import {
   setShown,
   slicePrefix,
   startsHidden,
+  winHidden,
   type Hideable,
 } from './hidden';
 import { undoAction } from './toolset';
@@ -231,5 +232,47 @@ describe('coverSlidesAgain: a question pop-up’s pictures covered again at each
     expect(session.reveals).toEqual({ [`item:${elsewhere.id}`]: true });
     coverSlidesAgain(session, [{ background: {}, elements: [elsewhere] }]);
     expect(session.reveals).toBeUndefined();
+  });
+});
+
+describe('hidden.ts: a board game’s How to win (MERGES-3-SPEC §W.3)', () => {
+  const win = (winPublic?: boolean, id = 'r'): Extract<Hideable, { kind: 'win' }> => ({ kind: 'win', round: { id, winPublic } });
+
+  it('is keyed by its round, with a fixed /rule, and the Undo slices cut it as the rest', () => {
+    expect(revealKey(win())).toBe('win:r/rule');
+    expect(revealSlice('win:r/rule')).toBe('reveals:win:r');
+    expect(slicePrefix('reveals:win:r')).toBe('win:r/');
+    expect(isRevealKey('win:r/rule')).toBe(true);
+    for (const k of ['win:r', 'win:r/x', 'win:/rule', 'win:r/rule/x']) expect(isRevealKey(k), k).toBe(false);
+  });
+
+  it('starts as the tick says; the record overrides it; while hidden it isn’t on the board at all', () => {
+    const s = session();
+    expect([startsHidden(win(true)), startsHidden(win(false)), startsHidden(win())]).toEqual([false, true, true]);
+    expect([hiddenNow(s, win(true)), hiddenNow(s, win())]).toEqual([false, true]);
+    expect([winHidden(s, { id: 'r', winPublic: true }), winHidden(s, { id: 'r' })]).toEqual([false, true]);
+    putShown(s, win(), true);
+    expect(s.reveals).toEqual({ 'win:r/rule': true });
+    expect(hiddenNow(s, win())).toBe(false);
+    // (Another round's isn't shown by it.)
+    expect(hiddenNow(s, win(false, 'r2'))).toBe(true);
+    // Hiding a ticked one (the owner's answer (b)); hiding it again as it was made forgets the entry.
+    putShown(s, win(true), false);
+    expect(s.reveals).toEqual({ 'win:r/rule': false });
+    expect(hiddenNow(s, win(true))).toBe(true);
+    putShown(s, win(true), true);
+    expect(s.reveals).toBeUndefined();
+    expect(hiddenLook(win())).toBe('gone');
+    expect(nameSecret(s, win())).toBe(true);
+  });
+
+  it('one round’s Show is its own slice: Undo takes back only that', () => {
+    const s = session();
+    const trap: Hideable = { kind: 'space', round: 'r', space: space({ secret: true }) };
+    setShown(s, trap, true, ['Show Trap', 'Show ? (secret)']);
+    setShown(s, win(), true, ['Show How to win to viewers']);
+    expect(Object.keys(JSON.parse(s.actionLog![1].before))).toEqual(['reveals:win:r']);
+    undoAction(s);
+    expect(s.reveals).toEqual({ 'space:r/s1': true });
   });
 });

@@ -107,7 +107,8 @@ describe('a player’s right-click menu', () => {
 
   it('in a board game: their sheet, their turn, sending them away, then their card', () => {
     const round = newBoardGameRound('Board');
-    round.zones.push({ id: 'shadow', name: 'Shadow Realm', slide: { background: {}, elements: [] } });
+    // (A zone with buttons of its own (MERGES-3-SPEC §Z): the menu's Send to is the same.)
+    round.zones.push({ id: 'shadow', name: 'Shadow Realm', slide: { background: {}, elements: [] }, actions: [{ id: 'esc', do: 'dice', dice: 'd6' }] });
     const { host, session } = playing(() => round);
     const items = playerMenu(host, 'c');
     expect(labels(items)).toEqual([

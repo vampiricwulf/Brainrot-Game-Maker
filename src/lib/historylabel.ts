@@ -77,7 +77,8 @@ export type RoundPart =
   | { kind: 'slides'; slide?: string; element?: string }
   | { kind: 'space'; space: string }
   | { kind: 'backdrop'; element?: string }
-  | { kind: 'zone'; zone: string; inSlide?: boolean; element?: string }
+  /** `inList`: the zone's row in the list (added, deleted, moved, duplicated), without opening its panel. */
+  | { kind: 'zone'; zone: string; inList?: boolean; inSlide?: boolean; element?: string }
   | { kind: 'values' };
 
 /** What a path in the game leads to. */
@@ -149,7 +150,7 @@ export function placeAt(game: Game, path: readonly Seg[]): At {
     if (path[i + 3] === 'actions') actions(el.role.actions, i + 4, placeFor);
   }
 
-  /** Into a list of buttons (an object's, a space's, an item's, a wheel slice's). */
+  /** Into a list of buttons (an object's, a space's, a zone's, an item's, a wheel slice's). */
   function actions(list: Action[] | undefined, i: number, placeFor: (element: string) => Place): void {
     owned = true;
     const a = byId<Action>(list, path[i]);
@@ -332,6 +333,7 @@ export function placeAt(game: Game, path: readonly Seg[]): At {
         if (!z) return;
         reached(4, 'zone', z.name, '🌀');
         part({ kind: 'zone', zone: z.id });
+        if (path[4] === 'actions') return actions(z.actions, 5, () => ({ tab: 'round', round: id, part: { kind: 'zone', zone: z.id } }));
         if (path[4] !== 'slide') return;
         part({ kind: 'zone', zone: z.id, inSlide: true });
         slide(z.slide, 5, (element) => ({ tab: 'round', round: id, part: { kind: 'zone', zone: z.id, inSlide: true, element } }));
@@ -699,6 +701,7 @@ const FIELDS: Record<string, string> = {
   wheelId: 'wheel',
   diceId: 'dice',
   to: 'destination',
+  arrive: 'arrival point',
   next: 'links',
   onUse: 'buttons',
   spendCost: 'cost to spend one',
@@ -888,6 +891,11 @@ export function describe(all: readonly Op[], before: Game, after: Game, explicit
   // Where it is doesn't say again what the label names ("Edited question “Who is Pepe?”" in Round 1 › Memes › $400 › Question).
   const last = crumbs[crumbs.length - 1];
   if (last?.trim() && label.includes(`“${short(last)}”`)) crumbs = crumbs.slice(0, -1);
+  // A step on a board game's zone list itself shows the list, the zone's row flashing: not that zone's panel.
+  const listStep = op.t !== 'set' && op.p.length === 3 && op.p[0] === 'rounds' && op.p[2] === 'zones';
+  const row = (p: Place | null): Place | null => (listStep && p?.tab === 'round' && p.part?.kind === 'zone' ? { ...p, part: { ...p.part, inList: true } } : p);
+  place = row(place);
+  undoPlace = row(undoPlace);
   return { label, icon: at.icon, where: crumbs.join(' › '), place, undoPlace };
 }
 

@@ -254,3 +254,27 @@ describe('an RPG object’s 💬 Talk in the slides list', () => {
     ]);
   });
 });
+
+describe('a board game zone’s buttons (MERGES-3-SPEC §Z.5)', () => {
+  it('their pop-ups, the 🤫 cards they send and the sounds they play are used, named with the zone', () => {
+    const game = jeopardyGame();
+    const bg = newBoardGameRound('Race');
+    const card: Slide = { background: {}, elements: [{ ...newVideoEl('zcard'), id: 'v_z' }] };
+    const pop: Slide = { background: {}, elements: [{ ...newVideoEl('zpop'), id: 'v_p' }] };
+    bg.zones.push({
+      id: 'z',
+      name: 'Shadow Realm',
+      slide: textSlide('Stuck'),
+      actions: [
+        { id: 'c', do: 'card', slide: card },
+        { id: 'p', do: 'popup', slide: pop },
+        { id: 's', do: 'sound', media: 'zsound' },
+      ],
+    });
+    game.rounds.push(bg);
+    expect(allCardSlides(game).find((r) => r.slide === card)?.where).toBe('Race · Shadow Realm');
+    expect(allSlides(game).filter((r) => r.where === 'Race · Shadow Realm').length).toBeGreaterThanOrEqual(2);
+    const used = mediaUsage(game);
+    for (const id of ['zcard', 'zpop', 'zsound']) expect(used.get(id), id).toBeGreaterThan(0);
+  });
+});

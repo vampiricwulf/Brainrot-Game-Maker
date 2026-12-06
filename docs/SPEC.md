@@ -238,9 +238,11 @@ DicePreset  { id, name, dice: { sides: number /* 2..1000 */, count: number,
                                     // total range to an outcome ("2–4: take a sip", "12: pick a victim")
 
 // The Score action (Action { do: 'score', amount, who?, card?, effect? }): a plain button gives `amount` to `who`.
-// In a slice's or face's list, `card: true` (Host confirms as a card) makes it a score card, never applied
-// automatically: the host sees the proposed change and clicks Confirm (or Skip), for whoever the spin or roll was for.
-// `effect` (any kind but addPoints, with amount 0) is always a card, and only means something on a slice or face.
+// In any list, `card: true` (Host confirms as a card) makes it a score card, never applied automatically: the host
+// sees the proposed change and clicks Confirm (or Skip). On a slice or face it shows when it lands, for whoever the
+// spin or roll was for; anywhere else (a space, a zone, an RPG object, a token's Spend) pressing the button puts the
+// card up to wait under what ran it, for whoever set it off (MERGES-3-SPEC §S). `effect` (any kind but addPoints,
+// with amount 0) is always a card, in any list; only `addRollTimes` (dice total × N) is a die face's alone.
 // What a score card does:
 ScoreAction =
   | { kind: 'addPoints',   amount: number }            // + / − to selected player(s)
@@ -273,7 +275,8 @@ Session {
   reveals?: Partial<Record<RevealKey, boolean>>,  // what the host showed (true) or hid (false) this show, of what viewers can
                                     //   be kept from seeing: `item:<id>` a covered slide or stage item, `object:<world>/<id>`
                                     //   an RPG object, `space:<round>/<id>` a board space, `screen:<world>/<id>` an RPG map
-                                    //   screen's place on the viewers' map (never the stage). An entry that equals how the
+                                    //   screen's place on the viewers' map (never the stage), `win:<round>/rule` a board
+                                    //   game's How to win (with no entry, as "Show it on the board" says). An entry that equals how the
                                     //   thing was made goes; an item never takes false (its cover is how it was made); a
                                     //   screen's entry is always kept (walking onto one writes true, walking next to one
                                     //   true only where there's no entry, so a host's Hide stays). A map set to Hidden never
@@ -328,11 +331,36 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   text selected on the page still copies as text. Leaving a ▶ Test this round puts the keys back where it was started
   (the page's ▶ Test this round, or the round's tab when its tab's menu started it), so Enter tests it again.
 - **A category's menu** (a right-click on it, its ⋯, or Shift+F10 in its name): 🖼 Image… · ⧉ Duplicate · 📋 Copy category ·
-  📋 Paste category here (its name, picture and clues over this column, with the files, wheels and dice they use from
-  another game; one step, with the bottom note's Undo, also over an empty column; clues past this board's rows
+  📋 Paste category here (its name, picture and clues over this column, with what they use from another game, by the
+  rule below; one step, with the bottom note's Undo, also over an empty column; clues past this board's rows
   don't fit, and a toast says how many) · 📋 Paste as new category right (a new column right of it, the copied category
   in it, one step with the note's Undo, the keys on its ⋯; greyed at 10 columns) · ◀ ▶ moves · ＋ Insert… · ⌫ Clear its clues · 🗑 Delete category. Ctrl+C / Ctrl+V
   on its ⋯ copy and paste it; in its name box they stay the browser's text copy and paste, so the menu shows those keys only when it drops from the ⋯.
+- **What comes along when something is copied between games: one rule** (MERGES-3-SPEC §X; `roundcopy.ts`: a round's
+  `addBundledRound`, everything smaller's `addCopied`). A round, a clue, a category, an RPG screen, board spaces,
+  buttons, a slide or slide items bring the wheels, dice, tokens, stats, shops and 🤫 Cards they use (however far: a
+  shop's tokens, a token's Spend buttons' wheels), their files and those files' 🗜 copies for phones (the clipboard
+  holds a copy with its file). A thing this game has by id is this game's own, whatever its content (the clipboard
+  holds it as it was when copied; when the two differ a paste says "Kept this game’s “Gold” token (the copied one was
+  different)"). Otherwise a token matches one of its name that is the same thing to hold (price, slot, Spend buttons,
+  one of a kind, and whose it is: a players' Gold is not the game's pot, nor one opponent's HP another's), a stat one of
+  its name and type, a shop or 🤫 Card one the same apart from its ids, an untitled 🤫 Card by id only: this game's own
+  is used ("Used this game’s “Gold”"); of two of its name here, the one that is the same. What a thing points at is
+  compared once that is settled, so matching goes round until nothing more matches (a Potion whose Spend heals HP is
+  this game's once HP is, a token whose Spend opens a shop once the shop is), and only then is a copy made; two that
+  point at each other don't match. One of a name here with other content comes in as a copy named apart ("Gold
+  (copy)", "Brought the pasted “Gold” token as a copy (this game’s is unchanged)"). A second paste of the same copied
+  thing uses that copy, also after a paste into the show (the game being played has the editor's game's id), and
+  doesn't walk through it: an earlier copy is this game's own, whatever it uses now. Wheels and dice match by id only.
+  Anything else comes in quietly. 📥 Import rounds…, a round's or a 🎭 deal's, settles names by the same rule.
+  During a show (a paste into the game being played) the toast is a count that names nothing ("Pasted: 1 thing matched
+  one this game has"), since in one window the panel is on stream. Each paste is one undo step with what it brought;
+  its own repairs (a button aimed at a screen, space, shop, wheel or token that isn't here is re-aimed or left out) run
+  on the settled ids, and their toast follows in the same one. A button pasted into a 🎁 reward list that gives the
+  game's or an opponent's token is left out before anything comes along with it, and counted in that "can't work here"
+  toast. A copy holds the 🗜 phone copies of the files it takes from its game (that game's own, or none once removed
+  there); a file the clipboard's other things show keeps the copy it was held with. Board images and stage items during
+  a show bring only their files.
 - **Every editor menu, one order** (menustate.svelte.ts `menuOf`, with `menuItem`'s standard items, unit-tested): a heading
   naming the thing, then ✎ Edit / ▶ Open (what a click does), what it can do or be set to and its kinds (Make it a…),
   ✎ Rename F2 · ⧉ Duplicate Ctrl+D · ✂ Cut · 📋 Copy Ctrl+C · 📋 Paste Ctrl+V, ▲ ▼ (Alt+↑/↓) or ◀ ▶ (Alt+←/→) and
@@ -344,9 +372,11 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   typed in) or has words selected; Shift+F10 there always opens it.
 - **Lists' rows, one pattern** (RowTools.svelte, dragorder's `rowKeys`): ⋮⋮ to drag, the row's fields, ⋯ (its menu,
   the same as a right-click on the row or Shift+F10 in it), then, apart, a red 🗑 ("Delete … (Undo brings it back)").
-  Alt+↑/↓ (Alt+←/→ for a screen's looks) and Ctrl+D work from any field in the row. Tokens, stats, shops and what they
-  sell, buttons, zones, wheel slices (the label gets the room: ↻ Spin again is in the slice's ⋯, ticked when on, and in
-  its ▸ More; a slice that spins again says "↻ again" after its label, a click turning it off), a deal's parts (with
+  Alt+↑/↓ (Alt+←/→ for a screen's looks) and Ctrl+D work from any field in the row (a board game's zone row has its
+  name as a button that opens its panel, its fields being there: the keys work from that button, its ⋮⋮ and its ⋯).
+  Tokens, stats, shops and what they sell, buttons, zones, wheel slices (the label gets the room: ↻ Spin again is in
+  the slice's ⋯, ticked when on, and in its ▸ More; a slice that spins again says "↻ again" after its label, a click
+  turning it off), a deal's parts (with
   Enter in a name for the next part and Backspace in an empty one), dice and ranges of totals, choices; ▶ Play's
   players keep ▲ ▼ in view. A token's dropdowns are labelled Whose and Shows (Kind and Shown as in its ▸ More), a
   stat's Kind, Whose and Shows; a die How many and Sides (with "1d6"); a deal part How many get it and Their card also shows.
@@ -706,13 +736,26 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   details text, media, custom reveal slide, and a When it lands list (below). Examples: punishments ("Talk in an accent until
   your next correct answer"), dares, "Host picks the next category", "Everyone else votes", or plain numbers.
 - **When it lands** (in ▸ More): one list, in order, of what the host gets when it lands: buttons the host presses
-  (⏱️ Start a countdown, a move, tokens, a pop-up, a 🤫 card…; not the board-game moves) and score cards the host
-  confirms. **＋ points** at its head puts a +500 score card first. A **💯 Change the score** there has a kind ("+/−
-  points", "+ dice total × N" on dice, "Multiply score", "Set score (0 = bankrupt)", "Steal points from someone", "Swap
-  scores with someone") and **Host confirms as a card** (a new one starts ticked; any kind but plain points is always a
-  card, for whoever the spin or roll was for). In play the buttons are one row, in the list's order, and each card is
-  its own (two cards: two, never combined).
+  (⏱️ Start a countdown, a move, tokens, a pop-up, a 🤫 card…; in a game with a board-game round also ↔ Move ±N,
+  ⏭ Skip next turn and 🔁 Roll again, GAMES-MAKER-SPEC §7.10; not 📍 Send to) and score cards the host confirms.
+  **＋ points** at its head puts a +500 score card first. A **💯 Change the score** there has a kind ("+/− points",
+  "+ dice total × N" on dice, "Multiply score", "Set score (0 = bankrupt)", "Steal points from someone", "Swap scores
+  with someone") and **Host confirms as a card** (a new one starts ticked; any kind but plain points is always a
+  card, for whoever the spin or roll was for; the row's hint says "The card shows when it lands."). In play the
+  buttons are one row, in the list's order, and each card is its own (two cards: two, never combined). The same row is
+  in every Buttons list (a space's, a zone's, an RPG object's, a token's Spend, MERGES-3-SPEC §S): a kind, a number and
+  the tick, then Who for a plain button, or "For whoever set it off: change it on the card" and the hint "Press the
+  button, then confirm on the card." for a card; a new one there starts plain, focused on its Points. Only "+ dice
+  total × N" stays a die face's: anywhere else the checklist says "Only a die face can do that", and a paste drops it
+  (any other kind and the card tick are kept).
 - Presets are saved with the game. Clue types `wheel` and `dice` link to a preset.
+- **A 🎲 Roll dice button remembers saved dice by id**, as a board game's Move by does. Its box takes any dice typed in
+  (3d6, d3) with no extra click; saved dice's name, typed in any case, links them (`diceId`, the box then says their
+  name). Renamed, the button still rolls them, and its row and label ("Roll Chaos dice") say their name now; deleted, it
+  says "Those dice no longer exist" in play and the checklist names it. Copied to another game, the dice come along.
+  A game saved before links its buttons on load, by the dice's id or exact name, in every button list; a file written
+  (and a load) has the button keep the dice's name as it is now (`dice`), so an older app, which matches by name, still
+  finds them.
 
 ### 5.7 Theme
 - Presets: **Classic** (blue board, gold values), **Dark**, **Brainrot Neon**, and **Pastel**.
@@ -1148,6 +1191,18 @@ The mode isn't saved with the game: it's dual while the audience window is open.
      take a second click (“click again”, counted from 0.6 s on); a double-click is one click. The words show in the
      status line's start, over it (nothing in the line moves); with the controls hidden they head the moment's menu at
      the pointer. While the check is open a click on the stage only flashes it.
+  4. **In one window a button names a screen only once the party has stood on it** (MERGES-3-SPEC §D.4): a 🚪 Go to a
+     screen reads "Go to ? (not visited)" until then (`screenTargetWords`, actions.ts), in its label, its step's quiet
+     text, its toast and Undo, wherever it is (an object's card, a space's, the tool's box and its kept row, a token's
+     ▶ Spend); a 🚪 Doorway with two or more ways through reads "🚪 Go through, way 2 (party)" for one to a screen not
+     stood on (its place among the door's ways, so two of them can be told apart), and a door with one never says
+     where it leads. A screen counts as stood on by the show's record for its world, whatever round is on.
+  5. **A board game's How to win is a secret until it's shown** (MERGES-3-SPEC §W): its "Show it on the board" tick
+     says how it starts, and the panel's 🏆 line has 👁 Show to viewers / 🙈 Hide from viewers (one undo step, tonight
+     only; never written to the game). In one window a rule viewers don't see reads "🏆 How to win (secret)", its words
+     not in the page until its 🫣 Peek is held (`winLine`, bgops.ts); its step, "Show How to win to viewers", never
+     quotes it. A 👁 Show / 🙈 Hide button can aim at it too (🏆 How to win: "Show How to win"), so a space can reveal
+     the real rule when someone lands on it; outside a board-game round it says so and changes nothing.
 - **Who sees tokens and stats** (Forge Phase 1, then tokens: `docs/TOKENS-SPEC.md`; `src/lib/visibility.ts`, the one
   place that reads a token's or stat's `audience`; GAMES-MAKER-SPEC §7.7–7.9). A **token** is anything someone has a
   count of (🎟 Tickets, ❤ Lives, 🪙 Gold, a 🧪 Potion, a ⛑ Helmet, the 🏦 Pot): counters and items are one thing now. A
@@ -1637,11 +1692,14 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   `.primary` button: an object's card, the minimap's 📍 Move … here and the full map's are plain. Moving a player reads one way in both
   world rounds: **📍 Send … to…** from a player (their menu) or a party (its chip's menu), **📍 Move … here** from a place
   (a space's menu and card, a screen on the map); the party's sign is 🚩 (🚩 Regroup `G`), so 🤝 means only partner clues. An object's card and its menu (hostops
-  `objectMenu`, in the list and on the stage) draw one list, `objectActs` (✋ … picks up, 🚪 Go through / Only …, 🔒 Lock,
-  then its Buttons list in order (💬 Talk and 🛒 Shop are entries in it, first by default: a pop-up marked `talk`,
+  `objectMenu`, in the list and on the stage) draw one list, `objectActs` (✋ … picks up; a door's ways through, each
+  🚪 Go to a screen in its list, first whatever their place there: 🚪 Go through / Only … for one, 🚪 Go through to
+  Cave / Only … to Cave for each of two or more (two to the same screen add their place, "to Cave, way 2", never where
+  each arrives), 🚪 Go through (Ann & Bob) for one whose Who isn't the party; 🔒 Lock;
+  then the rest of its Buttons list in order (💬 Talk and 🛒 Shop are entries in it, first by default: a pop-up marked `talk`,
   titled with the object's name and masked in one window while it's name-secret, `talkTitle`; an Open a shop reads
-  "🛒 Shop", "🛒 <shop>" with more than one, greyed out when its shop is gone), ▶ Run all (all but 💬 Talk and
-  🛒 Shop), in the card's words and order; in the menu, one that asks first (`asks`:
+  "🛒 Shop", "🛒 <shop>" with more than one, greyed out when its shop is gone), ▶ Run all (all but 💬 Talk,
+  🛒 Shop and a door's ways through), in the card's words and order; in the menu, one that asks first (`asks`:
   nobody to run it for, a locked door) opens the card, and after them come 🗂 Open its card, ✎ Edit (the live editor,
   `screenedit.svelte.ts`, so the stage's menu opens it too), 🙈 Hide / 👁 Reveal, 🗑 Remove (`Delete`, shown only
   while its card is open: the key takes off the object whose card is open, `cardOpen`). In one window a
@@ -2205,6 +2263,26 @@ there.
   score change, then clicks **Confirm** or **Skip**. Confirmed actions are written to the score log with a reason
   ("Wheel: Punishment Wheel → Bankrupt"), so they can be undone like any other score change. Closing the wheel or dice
   with a card neither confirmed nor skipped says so first; closing again goes on without it.
+- **A score card off a wheel** (MERGES-3-SPEC §S): a 💯 Change the score button with the tick or a kind, pressed on a
+  space, a zone, an RPG object or a token's ▶ Spend (or run by ▶ Run all, never by ▶ Start, which runs the roll alone),
+  says "<what it is>: confirm it on its card", and the same card (For, Steal from / Swap with, the preview, Confirm,
+  Skip) waits under what ran it: under the landing box, a space's or zone's card, a zone's turn row, an object's card,
+  and for a token's Spend at the top of the panel. It starts for whoever set it off (who landed, who spent, the
+  players picked on the object's card), and the host changes it there. It isn't saved: a reload or a round change
+  drops it, a landing's card goes at the next turn, and pressing the same button at the same place replaces it (not a
+  ▶ Spend's: each Spend cost a token, so a second Spend of the same token, by anyone, adds a card). At most four wait
+  at a time (the newest kept, and one confirmed or taken off by an Undo goes before one still waiting; the 🤫 offers
+  keep their own four). Confirm is exact (no stop at 0) and one Undo step, which brings the card back; Skip is none.
+  Put up by a step (a ▶ Spend, a ▶ Run all), it shows only while that step is in the log: Undo of it takes the card
+  off, Redo brings it back. A landing's card pressed alone belongs to the move that landed (whatever was pressed
+  between), so Undo of the move takes it off too, and an Undo of another button pressed after the move doesn't; it
+  goes with that landing too (the player moved again in the turn, or removed from the show: an Undo brings it back),
+  where one ▶ Run all put up stays with its step; pressed on the card of the space the turn landed on, it waits under the landing box, as ▶ Run all's
+  does. A player removed from the show counts for nothing on it (a steal's share goes to the others). A ▶ Spend whose
+  card waits keeps the token spent, even if it's skipped. In one window its heading, Log line and toast keep the quiet words
+  ("? (secret)", "spends or uses a token", "A hidden object").
+  Next turn ▶ asks about a landing's card left: "“Thief: Steal $200” for Ann isn’t confirmed yet", with ✔ Give …
+  ▶ next turn (or Choose on the card for a steal or swap with nobody chosen) and Skip it ▶ next turn.
 - **Countdown** (`T`): start, pause, restart, and set a custom duration.
 - **📊 Standings** (`S`): toggle a large standings view (headed Standings) on the audience window.
 - **🤫 Cards** (PARTNER-CLUES-SPEC.md §12): one button for the cards out, `🤫 Cards · 2 out` (orange when one isn't all

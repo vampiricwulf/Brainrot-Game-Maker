@@ -43,6 +43,7 @@ import { CARD_TEXT_MAX, CHOICE_MAX, cleanName, DEFAULT_FILE_LIMITS } from './buz
 import { rightChoice, usableChoices } from './choices';
 import { neverShown, rpgProblems, worldById } from './rpg';
 import { boardGameProblems } from './boardgame';
+import { placeButtons } from './boardlists';
 import { mediaPath, mediaUsage, onlineCount, slideHasContent, slideMediaIds } from './usage';
 import { toolChosen } from './tools';
 import { placeAt, type Place } from './historylabel';
@@ -356,10 +357,12 @@ export function validate(game: Game, room: Checking = {}): Problem[] {
     }
     if (isBoardGame(round)) {
       out.push(...boardGameProblems(game, round, name, i));
-      for (const s of round.spaces) {
-        const says = `${name}: a 🤫 card on “${s.name}”`;
-        const lines = cardLines(game, cardsIn(s.onLand, s.onPass), says, i, { tab: 'round', round: round.id, part: { kind: 'space', space: s.id } }, room);
-        out.push(...(s.secret ? hushed(lines, says, `${name}: a 🤫 card on a secret space`) : lines));
+      // (Each space's buttons, then each zone's: a zone's name is never secret.)
+      for (const p of placeButtons(round)) {
+        const says = `${name}: a 🤫 card on “${p.name}”`;
+        const part = p.space ? ({ kind: 'space', space: p.space.id } as const) : ({ kind: 'zone', zone: p.zone.id } as const);
+        const lines = cardLines(game, cardsIn(p.actions), says, i, { tab: 'round', round: round.id, part }, room);
+        out.push(...(p.space?.secret ? hushed(lines, says, `${name}: a 🤫 card on a secret space`) : lines));
       }
       return;
     }
@@ -1012,7 +1015,7 @@ export function toolButtonProblems(game: Game, room: CardRoom = {}): Problem[] {
   const why = (list: (Action[] | undefined)[], outcome = false): string | null => {
     for (const a of list.flatMap((l) => l ?? [])) {
       const p = actionProblem(game, a, { outcome });
-      if (p) return p.replace(/^That /, 'its ').replace(/^No /, 'no ');
+      if (p) return p.replace(/^(That|Those) /, 'its ').replace(/^No /, 'no ');
     }
     return null;
   };

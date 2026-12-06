@@ -10,6 +10,11 @@ import {
   clueValueTyped,
   compactPoints,
   countdownSeconds,
+  diceNamesNow,
+  linkButtonsTo,
+  linkDiceGoing,
+  renameDice,
+  unlinkedButtonsOf,
   FINAL_V1_ROUND_ID,
   formatPoints,
   pointsTag,
@@ -30,6 +35,8 @@ import {
   newShapeEl,
   newTextEl,
   savedCardName,
+  SHOW_TARGETS,
+  showScreen,
   slideText,
   textSlide,
   migrateOverlay,
@@ -46,9 +53,12 @@ import {
 } from './model';
 import { newWheel } from './tools';
 import { validate } from './validate';
-import type { StatField } from './model';
+import type { BoardGameRound, StatField } from './model';
 import { statShows } from './visibility';
-import { allActions } from './refs';
+import { actionProblem, allActions } from './refs';
+import { describeAction, needsPlayers } from './actions';
+import { setButtonDice } from './listedit';
+import { migrationKeeps } from './roundcopy';
 import { CUES } from './sounds';
 import { presetTheme } from './theme';
 import { addSampleGame, TEMPLATES } from './samples';
@@ -2344,6 +2354,68 @@ describe('an RPG object’s old 💬 Talk and 🛒 Shop fields become buttons in
   });
 });
 
+describe('an RPG doorway’s old Leads to and Arrive at become its first 🚪 Go to a screen button (MERGES-3-SPEC §D.3)', () => {
+  const shape = (id: string, role: Record<string, unknown>): SlideElement => ({ ...newShapeEl('rect'), id, role }) as unknown as SlideElement;
+  /** A game saved before: a door with where it leads and its arrival object, a locked door that also has a plain Go to
+   * a screen button to the same screen and a 💬 Talk, a character with a stale `to`, and a door with an `arrive` alone. */
+  function oldGame(): Game {
+    const game = newGame();
+    game.rounds = [newRpgRound(game)];
+    const map = game.worlds![0].maps[0];
+    const screen = map.screens[0];
+    const to = { map: map.id, screen: screen.id };
+    screen.slide.elements.push(
+      shape('door', { class: 'doorway', to, arrive: 'rock' }),
+      shape('gate', { class: 'doorway', to, locked: true, dialogue: textSlide('Halt'), actions: [{ id: 'm', do: 'move', to, who: 'all' }] }),
+      shape('npc', { class: 'npc', to }),
+      shape('lost', { class: 'doorway', arrive: 'rock' }),
+    );
+    return game;
+  }
+  const objs = (g: Game) => Object.fromEntries(g.worlds![0].maps[0].screens[0].slide.elements.map((e) => [e.id, e.role]));
+
+  it('on load: first in the list, `<object>-go`, for the party here, its Arrive at beside it; on every kind; an arrive alone is dropped', () => {
+    const old = oldGame();
+    const to = { map: old.worlds![0].maps[0].id, screen: old.worlds![0].maps[0].screens[0].id };
+    const g = migrateGame(JSON.parse(JSON.stringify(old)));
+    const r = objs(g);
+    expect(r.door).toEqual({ class: 'doorway', actions: [{ id: 'door-go', do: 'move', to, arrive: 'rock', who: 'party' }] });
+    // (Made even beside a plain one to the same screen: both are ways through now. Then 💬 Talk, then the rest.)
+    expect(r.gate?.actions?.map((a) => `${a.id}:${a.do}`)).toEqual(['gate-go:move', 'gate-talk:popup', 'm:move']);
+    expect(r.gate).toMatchObject({ locked: true });
+    expect(r.npc).toEqual({ class: 'npc', actions: [{ id: 'npc-go', do: 'move', to, who: 'party' }] });
+    expect(r.lost).toEqual({ class: 'doorway' });
+    for (const role of Object.values(r)) {
+      expect(role).not.toHaveProperty('to');
+      expect(role).not.toHaveProperty('arrive');
+    }
+    // A migrated entry asks for nobody: its Who is the party.
+    expect(needsPlayers(r.npc!.actions![0])).toBe(false);
+    expect(migrateGame(JSON.parse(JSON.stringify(g)))).toEqual(g);
+  });
+
+  it('a show’s added objects and its steps’ snapshots move the same way, with the same ids', () => {
+    const old = oldGame();
+    const game = migrateGame(JSON.parse(JSON.stringify(old)));
+    const w = game.worlds![0];
+    const sc = w.maps[0].screens[0];
+    const to = { map: w.maps[0].id, screen: sc.id };
+    const session = newSession(game);
+    goToRound(session, game, 0);
+    session.worlds![w.id].added[sc.id] = [shape('trap', { class: 'doorway', to, arrive: 'x' })];
+    const s = JSON.parse(JSON.stringify(session)) as Session;
+    const oldScreen = JSON.parse(JSON.stringify(old.worlds![0].maps[0].screens[0]));
+    s.actionLog = [{ id: 'L1', ts: 1, text: 'Edit', before: JSON.stringify({ [`screen:${w.id}/${w.maps[0].id}/${sc.id}`]: oldScreen }) }];
+    migrateSession(s, game);
+    expect(s.worlds![w.id].added[sc.id][0].role).toEqual({ class: 'doorway', actions: [{ id: 'trap-go', do: 'move', to, arrive: 'x', who: 'party' }] });
+    const then = JSON.parse(s.actionLog![0].before)[`screen:${w.id}/${w.maps[0].id}/${sc.id}`];
+    expect(then.slide.elements.find((e: SlideElement) => e.id === 'door').role).toEqual(objs(game).door);
+    const again = JSON.parse(JSON.stringify(s));
+    migrateSession(again, game);
+    expect(again).toEqual(s);
+  });
+});
+
 describe('a 🤫 card button pointing at a 🤫 Card, as saved (repair)', () => {
   it('holds no copy of the card (an empty placeholder), drops a bad reference, and lasts “until the round ends” only when pointed', () => {
     const game = newGame();
@@ -2427,5 +2499,255 @@ describe('a show saved before 💬 Talk and 🛒 Shop were buttons (migrateSessi
     session.actionRedo = [{ id: 'bad', ts: 4, text: 'Broken', before: '{nope' }];
     migrateSession(session, game);
     expect(session.actionRedo[0].before).toBe('{nope');
+  });
+});
+
+describe('a 🎲 Roll dice button remembers saved dice by id (MERGES-3-SPEC §L.3)', () => {
+  const plain = (g: unknown) => JSON.parse(JSON.stringify(g));
+  const fate = { id: 'fate', name: 'Fate dice', showTotal: true, dice: [{ id: 'fd', sides: 6, count: 4 }] };
+  /** The golden old game with saved "Fate dice" and a 🎲 Roll dice button saying `dice` in each kind of button list. */
+  function withButtons(dice: string, extra: Record<string, unknown> = {}) {
+    const g = plain(OLD_GAME_FILE);
+    const roll = (id: string) => ({ id, do: 'dice', dice, ...extra });
+    g.rounds[3].spaces[0].onLand.push(roll('sp'));
+    g.wheels[0].segments[0].actions.push(roll('sl'));
+    g.items[0].onUse.push(roll('tk'));
+    g.worlds[0].maps[0].screens[0].slide.elements[0].role.actions.push(roll('ob'));
+    g.dice = [
+      plain(fate),
+      {
+        id: 'other',
+        name: 'Faces',
+        showTotal: true,
+        dice: [{ id: 'die', sides: 1, count: 1, customFaces: [{ label: '1', actions: [roll('fc')] }] }],
+        totalOutcomes: [{ id: 't1', min: 1, max: 1, outcome: { label: 'x', actions: [roll('tt')] } }],
+      },
+    ];
+    return g;
+  }
+  const rolls = (g: Game) => allActions(g).flatMap((a) => (a.do === 'dice' ? [a] : []));
+
+  it('links one by the dice’s id or exact name, in every kind of button list', () => {
+    for (const dice of ['fate', 'Fate dice']) {
+      const r = rolls(migrateGame(withButtons(dice)));
+      expect(r.map((a) => a.id).sort()).toEqual(['fc', 'ob', 'sl', 'sp', 'tk', 'tt']);
+      for (const a of r) expect(a).toEqual({ id: a.id, do: 'dice', dice: 'Fate dice', diceId: 'fate' });
+    }
+  });
+
+  it('not by a name in another case, and dice typed in stay as they are', () => {
+    for (const dice of ['fate dice', ' Fate dice', '2d6', 'd20', ''])
+      for (const a of rolls(migrateGame(withButtons(dice)))) expect(a).toEqual({ id: a.id, do: 'dice', dice });
+  });
+
+  it('one already linked gets the dice’s name as it is now (an older app matches by it); deleted dice stay linked', () => {
+    for (const a of rolls(migrateGame(withButtons('Old name', { diceId: 'fate' })))) expect(a).toMatchObject({ dice: 'Fate dice', diceId: 'fate' });
+    for (const a of rolls(migrateGame(withButtons('Gone', { diceId: 'gone' })))) expect(a).toMatchObject({ dice: 'Gone', diceId: 'gone' });
+    // (A broken id goes, and the name links it again.)
+    for (const a of rolls(migrateGame(withButtons('Fate dice', { diceId: 7 })))) expect(a).toMatchObject({ dice: 'Fate dice', diceId: 'fate' });
+  });
+
+  it('a second run changes nothing, so the undo history goes on', () => {
+    const once = migrateGame(withButtons('Fate dice'));
+    const text = JSON.stringify(once);
+    expect(migrateGame(plain(once))).toEqual(once);
+    expect(migrationKeeps(migrateGame(JSON.parse(text)), text)).toBe(true);
+  });
+
+  it('dice renamed since the last load: the name is brought up to date, and the undo history goes on', () => {
+    const once = migrateGame(withButtons('Fate dice'));
+    once.dice[0].name = 'Chaos dice';
+    const text = JSON.stringify(once);
+    const again = migrateGame(JSON.parse(text));
+    for (const a of rolls(again)) expect(a).toMatchObject({ dice: 'Chaos dice', diceId: 'fate' });
+    expect(migrationKeeps(again, text)).toBe(true);
+    const third = JSON.stringify(again);
+    expect(migrationKeeps(migrateGame(JSON.parse(third)), third)).toBe(true);
+  });
+
+  it('buttons that roll the dice by name without a link are linked just before a rename (linkButtonsTo), no others', () => {
+    const g = migrateGame(withButtons('2d6'));
+    const [sp, sl, tk, ob] = ['sp', 'sl', 'tk', 'ob'].map((id) => rolls(g).find((a) => a.id === id)!);
+    // (Typed before the dice had that name; by their id; another dice's name; standard dice.)
+    Object.assign(sp, { dice: 'Fate dice' });
+    Object.assign(sl, { dice: 'fate' });
+    Object.assign(tk, { dice: 'Faces' });
+    const fate = g.dice[0];
+    expect(
+      unlinkedButtonsOf(g, fate)
+        .map((a) => a.id)
+        .sort(),
+    ).toEqual(['sl', 'sp']);
+    linkButtonsTo(g, fate);
+    for (const a of [sp, sl]) expect(a).toMatchObject({ dice: 'Fate dice', diceId: 'fate' });
+    expect(tk).toEqual({ id: 'tk', do: 'dice', dice: 'Faces' });
+    expect(ob).toEqual({ id: 'ob', do: 'dice', dice: '2d6' });
+    expect(unlinkedButtonsOf(g, fate)).toEqual([]);
+    // (Two dice of one name: a button rolls the first, so only the first links it.)
+    Object.assign(ob, { dice: 'Faces' });
+    g.dice.push({ ...plain(g.dice[1]), id: 'twin' });
+    expect(unlinkedButtonsOf(g, g.dice[2]).map((a) => a.id)).toEqual([]);
+    expect(
+      unlinkedButtonsOf(g, g.dice[1])
+        .map((a) => a.id)
+        .sort(),
+    ).toEqual(['ob', 'tk']);
+  });
+
+  it('renamed (renameDice): buttons that roll them by the old name or say the new one are linked, so a load has nothing to link', () => {
+    const g = migrateGame(withButtons('2d6'));
+    const [sp, sl, tk] = ['sp', 'sl', 'tk'].map((id) => rolls(g).find((a) => a.id === id)!);
+    // (By the old name; typed as the new name before any dice had it; another name.)
+    Object.assign(sp, { dice: 'Fate dice' });
+    Object.assign(sl, { dice: 'Luck' });
+    Object.assign(tk, { dice: 'Chaos' });
+    renameDice(g, g.dice[0], 'Luck');
+    expect(g.dice[0].name).toBe('Luck');
+    // (Linked with the name they had then: a load or a file written brings it up to date, which keeps the history.)
+    expect(sp).toMatchObject({ dice: 'Fate dice', diceId: 'fate' });
+    expect(sl).toMatchObject({ dice: 'Luck', diceId: 'fate' });
+    expect(tk).toEqual({ id: 'tk', do: 'dice', dice: 'Chaos' });
+    const text = JSON.stringify(g);
+    expect(migrationKeeps(migrateGame(JSON.parse(text)), text)).toBe(true);
+    // (Without the link after it, the load would link `sl`, and the undo history would start again.)
+    const unlinked = JSON.parse(text) as Game;
+    delete rolls(unlinked).find((a) => a.id === 'sl')!.diceId;
+    const plainUnlinked = JSON.stringify(unlinked);
+    expect(migrationKeeps(migrateGame(JSON.parse(plainUnlinked)), plainUnlinked)).toBe(false);
+  });
+
+  it('a new Roll dice button’s "d20" links saved dice of that name (setButtonDice), so a load has nothing to link', () => {
+    const g = migrateGame(withButtons('2d6'));
+    g.dice[0].name = 'd20';
+    const sp = rolls(g).find((a) => a.id === 'sp')!;
+    setButtonDice(g, sp, 'd20');
+    expect(sp).toMatchObject({ dice: 'd20', diceId: 'fate' });
+    const text = JSON.stringify(g);
+    expect(migrationKeeps(migrateGame(JSON.parse(text)), text)).toBe(true);
+  });
+
+  it('deleted (linkDiceGoing first): their buttons, by name too, stay linked saying their name now, so they are flagged', () => {
+    const g = migrateGame(withButtons('Fate dice'));
+    const [sp, sl, tk] = ['sp', 'sl', 'tk'].map((id) => rolls(g).find((a) => a.id === id)!);
+    // (Renamed since the link: `dice` still says the old name. One rolls them by name, unlinked; one other dice.)
+    g.dice[0].name = 'Chaos dice';
+    Object.assign(sl, { dice: 'Chaos dice' });
+    delete sl.diceId;
+    Object.assign(tk, { dice: 'Faces' });
+    delete tk.diceId;
+    expect(sp).toMatchObject({ dice: 'Fate dice', diceId: 'fate' });
+    linkDiceGoing(g, g.dice[0]);
+    g.dice = g.dice.filter((d) => d.id !== 'fate');
+    for (const a of [sp, sl]) {
+      expect(a).toMatchObject({ dice: 'Chaos dice', diceId: 'fate' });
+      expect(describeAction(g, a)).toBe('Roll Chaos dice');
+      expect(actionProblem(g, a)).toBe('Those dice no longer exist');
+    }
+    expect(tk).toEqual({ id: 'tk', do: 'dice', dice: 'Faces' });
+    expect(actionProblem(g, tk)).toBeNull();
+  });
+
+  it('a file written after a rename says the dice’s name now (diceNamesNow, as Save and the pack write it), the game left as it is', () => {
+    const once = migrateGame(withButtons('Fate dice'));
+    once.dice[0].name = 'Chaos dice';
+    const before = JSON.stringify(once);
+    for (const indent of [undefined, 2]) {
+      const written = JSON.parse(JSON.stringify(once, diceNamesNow(once), indent)) as Game;
+      for (const a of rolls(written)) expect(a).toMatchObject({ dice: 'Chaos dice', diceId: 'fate' });
+      // (Nothing else changes: it opens as the game does.)
+      expect(migrateGame(written)).toEqual(migrateGame(JSON.parse(before)));
+    }
+    expect(JSON.stringify(once)).toBe(before);
+  });
+});
+
+describe('a 👁 Show / 🙈 Hide aimed at How to win as saved (MERGES-3-SPEC §W.3, W2)', () => {
+  /** A game whose wheel slices each hold one of `list` (the load repairs every button list alike). */
+  const load = (list: unknown[]): Action[] => {
+    const game = newGame();
+    game.wheels = [
+      { id: 'w', name: 'Chance', segments: list.map((a, i) => ({ id: `s${i}`, label: `${i}`, color: '#f00', weight: 1, actions: [a] })) },
+    ] as Game['wheels'];
+    return migrateGame(JSON.parse(JSON.stringify(game))).wheels[0].segments.map((s) => s.actions![0]);
+  };
+
+  it('`win: true` survives a load; anything else in it goes', () => {
+    expect(
+      load([
+        { id: 'a', do: 'reveal', win: true },
+        { id: 'b', do: 'hide', win: 'yes' },
+      ]),
+    ).toEqual([
+      { id: 'a', do: 'reveal', win: true },
+      { id: 'b', do: 'hide' },
+    ]);
+  });
+
+  it('with a `screen` beside it, it is not a map-screen button; with a space too, one is kept (SHOW_TARGETS’ order)', () => {
+    const [withScreen, withSpace] = load([
+      { id: 'a', do: 'hide', win: true, screen: { map: 'm', screen: 'x' } },
+      { id: 'b', do: 'reveal', win: true, space: 's1' },
+    ]);
+    expect(showScreen(withScreen)).toBeUndefined();
+    expect(withSpace).toEqual({ id: 'b', do: 'reveal', space: 's1' });
+    expect(SHOW_TARGETS.indexOf('space')).toBeLessThan(SHOW_TARGETS.indexOf('win'));
+  });
+});
+
+describe('a board game zone’s Buttons list (MERGES-3-SPEC §Z.3)', () => {
+  const plain = (g: unknown) => JSON.parse(JSON.stringify(g));
+  /** The golden old game with a Shadow Realm whose list is `actions`. */
+  const withZone = (actions: unknown) => {
+    const g = plain(OLD_GAME_FILE);
+    g.rounds[3].zones = [{ id: 'z', name: 'Shadow Realm', slide: { background: {}, elements: [] }, actions }];
+    return g;
+  };
+  const zone = (g: Game) => (g.rounds[3] as BoardGameRound).zones[0];
+
+  it('keeps entries that are buttons, each with an id of its own; no list stays none', () => {
+    const m = migrateGame(withZone([{ id: 'a', do: 'note', text: 'Roll a 6' }, 'junk', { id: 'a', do: 'note', text: 'Twin' }]));
+    expect(zone(m).actions!.map((a) => (a.do === 'note' ? a.text : a.do))).toEqual(['Roll a 6', 'Twin']);
+    expect(new Set(zone(m).actions!.map((a) => a.id)).size).toBe(2);
+    const bare = plain(OLD_GAME_FILE);
+    bare.rounds[3].zones = [{ id: 'z', name: 'Shadow Realm', slide: { background: {}, elements: [] } }];
+    expect('actions' in zone(migrateGame(bare))).toBe(false);
+    // (A list that isn't one: empty.)
+    expect(zone(migrateGame(withZone('nope'))).actions).toEqual([]);
+  });
+
+  it('its buttons get what every list’s get: a known sound cue, a Roll dice button linked to its saved dice', () => {
+    const g = withZone([
+      { id: 's', do: 'sound', media: 'm1', cue: 'nope' },
+      { id: 'r', do: 'dice', dice: 'Fate dice' },
+    ]);
+    g.dice = [{ id: 'fate', name: 'Fate dice', showTotal: true, dice: [{ id: 'fd', sides: 6, count: 4 }] }];
+    const m = migrateGame(g);
+    expect(zone(m).actions).toEqual([
+      { id: 's', do: 'sound', media: 'm1' },
+      { id: 'r', do: 'dice', dice: 'Fate dice', diceId: 'fate' },
+    ]);
+    expect(allActions(m).map((a) => a.id)).toEqual(expect.arrayContaining(['s', 'r']));
+    // (A second run changes nothing.)
+    expect(migrateGame(plain(m))).toEqual(m);
+  });
+
+  it('a show saved before tokens: a board step’s zone buttons follow the tokens as its spaces’ do', () => {
+    const g = withZone([]);
+    g.items = [{ id: 'ring', name: 'Ring', stackable: false }];
+    g.statFields = [{ id: 'gold', name: 'Gold', type: 'number', start: 0, audience: 'hud' }];
+    const game = migrateGame(g);
+    const ring = game.statFields!.find((f) => f.name === 'Ring')!.id;
+    const give = { id: 'x', do: 'item', item: 'ring', qty: 1, op: 'give' };
+    const s: any = plain(newSession(game));
+    const board = {
+      spaces: [{ id: 's1', name: 'Start', x: 0, y: 0, color: '#fff', next: [], onLand: [give] }],
+      start: null,
+      zones: [{ id: 'z', actions: [give] }],
+    };
+    s.actionLog = [{ id: 'L1', ts: 1, text: 'Deleted space', before: JSON.stringify({ [`board:${game.rounds[3].id}`]: board }) }];
+    migrateSession(s, game);
+    const kept = JSON.parse(s.actionLog[0].before)[`board:${game.rounds[3].id}`];
+    expect(kept.zones[0].actions[0]).toEqual(kept.spaces[0].onLand[0]);
+    expect(JSON.stringify(kept.zones[0].actions[0])).toContain(ring);
   });
 });

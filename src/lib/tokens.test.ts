@@ -1,10 +1,11 @@
 // 💠 Tokens (tokens spec §4, §10): the host's verbs on a token, where a change comes from (judging, rules, spending, a
 // shop, a drag), one of a kind, undo after spending, and 👁 showing one on the plates for the show.
 import { describe, expect, it } from 'vitest';
-import { runAction, type RunContext } from './actions';
+import { runAction, type RunContext, type ScoreOffer } from './actions';
 import { newLive } from './live';
 import { GAME_OWNER, newGame, newId, type Action, type BoardRound, type Game, type Session, type Shop, type StatField } from './model';
-import { applyScore, attachGains, newSession, removePlayer, restorePlayer, toggleEvent } from './session';
+import { applyScore, attachGains, goToRound, newSession, removePlayer, restorePlayer, toggleEvent } from './session';
+import { movePlayer, newBoardGameRound, nextTurn, sendTo, skipTurns } from './boardgame';
 import { addStat, buy, logged, newStatField, redoAction, setShown, setStat, settleGains, stepText, undoAction } from './toolset';
 import {
   chipFacts,
@@ -28,6 +29,7 @@ import {
 } from './tokens';
 import { HOST_VIEWER, liveGame as tokenGame, PANEL_VIEWER } from './visibility';
 import { jeopardyGame } from './testgame';
+import { addScreenBeside, ensureWorld, newRpgRound } from './rpg';
 
 /** Ann (a), Bob (b); 🎟 Tickets (never down from play), ❤ HP, a 🧪 Potion that heals, a ⛑ Helmet, Mario, a 🔒 Ring. */
 function setup() {
@@ -257,6 +259,115 @@ describe('▶ Spend', () => {
     redoAction(session, g);
     settleGains(g, session);
     expect(n(g, session, 'a', key)).toBe(0);
+  });
+});
+
+describe('▶ Spend with a board move (↔ Move ±N, ⏭ Skip next turn, 🔁 Roll again)', () => {
+  /** Ann and Bob in a board game; a 🗝 Get out of jail token that moves its spender one space on. */
+  function board() {
+    const { game, session } = setup();
+    const jail: StatField = {
+      ...newStatField('Get out of jail'),
+      id: 'jail',
+      min: 0,
+      audience: 'sheet',
+      spendCost: 1,
+      onUse: [{ id: 'on1', do: 'steps', steps: 1, who: 'ask' }],
+    };
+    game.statFields!.push(jail);
+    const round = newBoardGameRound('Board');
+    game.rounds.push(round);
+    goToRound(session, game, game.rounds.length - 1);
+    const bs = () => session.boardgames![round.id];
+    // (Where ▶ Spend runs in a board-game round: hostops.ts spendNow passes the board, as boardNow has it.)
+    const on = () => ({ ...where(session), board: round, bs: bs() });
+    return { game, session, round, bs, jail, on };
+  }
+
+  it('moves whoever spent it, not whose turn it is, as one step that Ctrl+Z takes back with the token', () => {
+    const { game, session, round, bs, jail, on } = board();
+    addStat(game, session, 'b', jail, 1, 'host');
+    expect(bs().order[bs().turn]).toBe('a');
+    expect(spendToken(game, session, 'b', jail, on())).toBe('Bob spends 1 Get out of jail: Forward 1 space: Bob · Landed on Space 2');
+    expect([bs().positions.a.space, bs().positions.b.space]).toEqual([round.spaces[0].id, round.spaces[1].id]);
+    expect(n(game, session, 'b', jail)).toBe(0);
+    undoAction(session, game);
+    expect([bs().positions.b.space, n(game, session, 'b', jail)]).toEqual([round.spaces[0].id, 1]);
+  });
+
+  it('a Skip next turn and a Roll again are the spender’s', () => {
+    const { game, session, bs, jail, on } = board();
+    jail.onUse = [
+      { id: 'sk', do: 'skip', turns: 1, who: 'ask' },
+      { id: 'ag', do: 'again', who: 'ask' },
+    ];
+    addStat(game, session, 'b', jail, 1, 'host');
+    spendToken(game, session, 'b', jail, on());
+    expect([bs().skips?.b, bs().again]).toEqual([1, 'b']);
+  });
+
+  it('at a dead end (no way on) nothing moves and the token is kept, whoever moved last', () => {
+    const { game, session, round, bs, jail, on } = board();
+    const end = round.spaces.at(-1)!;
+    end.next = [];
+    addStat(game, session, 'b', jail, 1, 'host');
+    sendTo(bs(), ['b'], { space: end.id });
+    expect(bs().last).toBeUndefined();
+    expect(spendToken(game, session, 'b', jail, on())).toBe(
+      'Get out of jail did nothing, so Bob keeps it (Bob spends 1 Get out of jail: Forward 1 space: Bob · Nowhere to go from here)',
+    );
+    expect([n(game, session, 'b', jail), bs().last]).toEqual([1, undefined]);
+    // Bob's own move onto the end: spent there, the token is kept and his landing stays offered.
+    const before = round.spaces.at(-2)!;
+    sendTo(bs(), ['b'], { space: before.id });
+    movePlayer(round, bs(), 'b', 1);
+    expect(bs().last).toMatchObject({ playerId: 'b', landed: end.id });
+    spendToken(game, session, 'b', jail, on());
+    expect([n(game, session, 'b', jail), bs().last?.landed]).toEqual([1, end.id]);
+  });
+
+  it('at a dead end the spender’s own fork waiting for a way stays, and the token is kept', () => {
+    const { game, session, round, bs, jail, on } = board();
+    // Start has two ways on and nothing behind it.
+    const [start, two, three] = round.spaces;
+    start.next = [two.id, three.id];
+    round.spaces.at(-1)!.next = [];
+    jail.onUse = [{ id: 'on1', do: 'steps', steps: -1, who: 'ask' }];
+    addStat(game, session, 'a', jail, 1, 'host');
+    expect(movePlayer(round, bs(), 'a', 4)).toBe('At Start: which way? (4 to go)');
+    const fork = JSON.stringify(bs().fork);
+    expect(spendToken(game, session, 'a', jail, on())).toBe(
+      'Get out of jail did nothing, so Ann keeps it (Ann spends 1 Get out of jail: Back 1 space: Ann · Nowhere to go from here)',
+    );
+    expect([n(game, session, 'a', jail), JSON.stringify(bs().fork)]).toEqual([1, fork]);
+  });
+
+  it('at a dead end Next turn’s memory and a skip added since are left as they were, and the token is kept', () => {
+    const { game, session, round, bs, jail, on } = board();
+    const end = round.spaces.at(-1)!;
+    end.next = [];
+    addStat(game, session, 'a', jail, 1, 'host');
+    movePlayer(round, bs(), 'a', 1);
+    nextTurn(bs());
+    movePlayer(round, bs(), 'b', 1);
+    nextTurn(bs());
+    expect(movePlayer(round, bs(), 'a', 10)).toBe(`Landed on ${end.name}`);
+    // ◀ Previous turn: Ann's move is kept for Next turn ▶; then Bob is to skip his next turn.
+    nextTurn(bs(), -1);
+    expect(bs().after?.last?.playerId).toBe('a');
+    skipTurns(bs(), ['b']);
+    const was = JSON.stringify(bs());
+    expect(spendToken(game, session, 'a', jail, on())).toBe(
+      'Get out of jail did nothing, so Ann keeps it (Ann spends 1 Get out of jail: Forward 1 space: Ann · Nowhere to go from here)',
+    );
+    expect([n(game, session, 'a', jail), JSON.stringify(bs())]).toEqual([1, was]);
+  });
+
+  it('outside a board-game round it says so and the token is kept', () => {
+    const { game, session, jail } = board();
+    addStat(game, session, 'a', jail, 1, 'host');
+    expect(spendToken(game, session, 'a', jail, where(session))).toBe('Get out of jail did nothing, so Ann keeps it (This works only in board-game rounds)');
+    expect(n(game, session, 'a', jail)).toBe(1);
   });
 });
 
@@ -503,5 +614,69 @@ describe('which chips a player’s card lists (chipShown)', () => {
     expect(chipShown(game, session, 'a', potion)).toBe(false);
     potion.audience = 'sheet';
     expect(chipShown(game, session, 'a', potion, true)).toBe(false);
+  });
+});
+
+describe('a Spend’s 🚪 Go to a screen in one window (MERGES-3-SPEC §D.4)', () => {
+  it('what it tells the host names the screen only once the party has stood on it', () => {
+    const { game, session, potion } = setup();
+    const round = newRpgRound(game);
+    game.rounds = [round];
+    goToRound(session, game, 0);
+    const world = game.worlds![0];
+    const map = world.maps[0];
+    const cave = addScreenBeside(map, map.screens[0], 'e', 'Cave')!;
+    const st = ensureWorld(session, game, round)!;
+    potion.onUse = [{ id: 'go', do: 'move', to: { map: map.id, screen: cave.id }, who: 'party' }];
+    addStat(game, session, 'a', potion, 2, 'host');
+    const w = { ...where(session), world, st, hide: true };
+    expect(spendToken(game, session, 'a', potion, w)).toBe('Ann spends 1 🧪 Potion: Go to ? (not visited)');
+    // (Its one step, the spend's, reads the same in both windows: it holds nothing one window masks.)
+    const last = session.actionLog!.at(-1)!;
+    expect(stepText(last, false)).toBe(stepText(last, true));
+    expect(st.positions.a.screen).toBe(cave.id);
+  });
+});
+
+describe('a Spend whose 💯 score card waits (MERGES-3-SPEC §S.5, the owner’s answer (d))', () => {
+  const lockpick = (audience?: StatField['audience']) => {
+    const { game, session, potion, ring } = setup();
+    const f = audience === 'hidden' ? ring : potion;
+    f.onUse = [{ id: 'steal', do: 'score', amount: 0, card: true, effect: { kind: 'steal', amount: 200 } }];
+    addStat(game, session, 'a', f, 2, 'host');
+    const offers: ScoreOffer[] = [];
+    const w = { ...where(session), offerScore: (o: ScoreOffer) => void offers.push(o) };
+    return { game, session, f, offers, w };
+  };
+
+  it('is spent: the card counts as doing something, and it belongs to the Spend’s step', () => {
+    const { game, session, f, offers, w } = lockpick();
+    expect(spendToken(game, session, 'a', f, w)).toBe('Ann spends 1 🧪 Potion: Steal $200: confirm it on its card');
+    expect(n(game, session, 'a', f)).toBe(1);
+    expect(offers).toEqual([
+      {
+        button: 'steal',
+        action: { kind: 'steal', amount: 200 },
+        reason: 'Ann spends 1 🧪 Potion: Steal $200',
+        targets: ['a'],
+        step: session.actionLog!.at(-1)!.id,
+      },
+    ]);
+    // Nothing changed in the scores until the host confirms. (Skipped, the card simply goes, with no step: the token
+    // stays spent. offered.svelte.test.ts.)
+    expect(session.scoreLog).toEqual([]);
+  });
+
+  it('a 🔒 token’s card carries the quiet “spends or uses a token” words', () => {
+    const { game, session, f, offers, w } = lockpick('hidden');
+    expect(spendToken(game, session, 'a', f, w)).toBe('Ann spends or uses a token');
+    expect(offers[0]).toMatchObject({ reason: 'Ann spends 1 Ring: Steal $200', quiet: 'Ann spends or uses a token: Steal $200' });
+    expect(stepText(session.actionLog!.at(-1)!, true)).toBe('Ann spends or uses a token');
+  });
+
+  it('with nowhere for its card, it did nothing: kept', () => {
+    const { game, session, f } = lockpick();
+    expect(spendToken(game, session, 'a', f, where(session))).toBe('🧪 Potion did nothing, so Ann keeps it (Open its card to confirm this one)');
+    expect(n(game, session, 'a', f)).toBe(2);
   });
 });

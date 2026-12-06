@@ -4,6 +4,7 @@ import { newTextEl, type BoardRound, type FinalRound, type Game } from './model'
 import { jeopardyGame } from './testgame';
 import { newRpgRound, newScreen, newVariant } from './rpg';
 import { newWheel } from './tools';
+import { newBoardGameRound } from './boardgame';
 
 function sample(): Game {
   const g = jeopardyGame();
@@ -160,5 +161,23 @@ describe('requests', () => {
     const slide = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
     expect(itemsFor('a', slide)).toEqual(['a', 'b']);
     expect(itemsFor('c', slide)).toEqual(['c']);
+  });
+});
+
+describe('Find’s jump to a board game zone (MERGES-3-SPEC §Z.5)', () => {
+  // (The editor selecting the zone in the Spaces view, from a space selected, is lists.mjs's Find check.)
+  it('a zone’s place resolves to the zone and flashes zone:<id>; a zone deleted since: the round', () => {
+    const g = sample();
+    const r = newBoardGameRound('Race');
+    r.zones.push({ id: 'z', name: 'Shadow Realm', slide: { background: {}, elements: [newTextEl('Stuck')] } });
+    g.rounds.push(r);
+    const place: Place = { tab: 'round', round: r.id, part: { kind: 'zone', zone: 'z' } };
+    expect(resolve(g, place)).toBe(place);
+    expect(placeKey(place)).toBe('zone:z');
+    // (An item on its screen: still the zone's, with its screen open.)
+    const onScreen: Place = { tab: 'round', round: r.id, part: { kind: 'zone', zone: 'z', inSlide: true, element: r.zones[0].slide.elements[0].id } };
+    expect(resolve(g, onScreen)).toBe(onScreen);
+    r.zones = [];
+    expect(resolve(g, place)).toEqual({ tab: 'round', round: r.id });
   });
 });

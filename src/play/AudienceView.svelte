@@ -108,6 +108,7 @@
     ontoken,
     onspace,
     onspacecard,
+    onzonecard,
     onshopbuy,
     onuncover,
     onitemstart,
@@ -153,6 +154,8 @@
     onspace?: (spaceId: string) => void;
     /** Board-game rounds, host only: Enter on a space the keys went to (its card). */
     onspacecard?: (spaceId: string) => void;
+    /** Board-game rounds, host only: a zone's label was clicked (its card). */
+    onzonecard?: (zoneId: string) => void;
     /** Host only: a ware in the shop on screen was clicked. */
     onshopbuy?: (itemId: string) => void;
     /** Host only: a covered item (on the slide, or put on the stage) was clicked: uncover it. */
@@ -1293,7 +1296,7 @@
   {:else if session.phase === 'rpg'}
     <RpgStage {game} {session} {role} {selected} {selectedObjects} {onobject} {onavatar} {onobjectmove} {onpickup} {ongroupmove} {onband} music={live.music} />
   {:else if session.phase === 'boardgame'}
-    <BoardGameStage {game} {session} {role} {selected} {ontoken} {onspace} {onspacecard} />
+    <BoardGameStage {game} {session} {role} {selected} {ontoken} {onspace} {onspacecard} {onzonecard} />
   {:else if session.phase === 'slides' && slidesRound(session, game)}
     {@const sr = slidesRound(session, game)!}
     {@const srAt = clueSlideIndex(session, sr)}

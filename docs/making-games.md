@@ -30,6 +30,14 @@ video, audio or YouTube, arranged freely.
 
 - Drag round tabs to reorder them. Right-click a tab for its menu, including **Copy round**.
 - `Ctrl+C` on a tab copies the round; `Ctrl+V` pastes after it.
+- Anything copied into another game follows one rule, a whole round or something smaller (a clue, a category, an RPG
+  screen, board spaces, buttons, a slide or slide items): what it uses comes along (wheels, dice, tokens, stats, shops,
+  🤫 Cards and their files, with a picture's 🗜 smaller copy for phones). Where this game already has the same token,
+  shop or 🤫 Card (the same name and content), it uses this game's own and says so ("Used this game’s “Gold”"); one of
+  the same name but different comes in as a named copy ("Gold (copy)"). A pasted thing that names one this game has by
+  its id uses this game's, even when it was changed since the copy (a toast says the copied one was different). Wheels
+  and dice are matched by id only. During a show the toast gives only a count ("Pasted: 1 thing matched one this game
+  has"), as the host panel may be on stream. One Undo takes the paste and what it brought away together.
 - **＋ Add round** offers the five kinds of round first, then 📥 Import rounds… and 📋 Paste round, then the templates
   to start from (each one's tooltip says what it is). New rounds go before the Final. A game's first slides round is its
   introduction, so **📽️ Slides (an introduction, at the start)** puts it first; with a round open, **📽️ Slides after
@@ -38,8 +46,8 @@ video, audio or YouTube, arranged freely.
   (beside ✨ Try a sample game) makes a whole game of it: four teams (Team 1–4, rename them on ▶ Play) and no phones needed.
 - **📥 Import rounds…** brings rounds in from a `.brainrot` file or from a game exported as a web page. The worlds,
   wheels, dice, tokens, stats, shops and files a round uses come along with it, and so do the 🤫 Cards its buttons
-  hand out (copied buttons bring them too). If something with the same name already exists but differs, it comes in
-  as a copy (for example "Potion (copy)"). The other game's 🎭 deals are listed too: one ticked comes with the wheel it
+  hand out (copied buttons bring them too, by the same rule). If something with the same name already exists but
+  differs, it comes in as a copy (for example "Potion (copy)"). The other game's 🎭 deals are listed too: one ticked comes with the wheel it
   draws from (this game's own when it has the same wheel). The rest of that game's 🤫 Cards tab, its sounds and theme
   stay in it.
 - **＋ Add tiebreaker (optional)**, at the end of the round list, adds a tiebreaker clue. Its page's **✍ Everyone
@@ -127,6 +135,18 @@ Slide items and whole slides copy and paste between clues, rounds and games, wit
   one shop. Changing an object's kind keeps its buttons, except to Scenery, 🚩 Arrival point or ⛔ No-go area;
   making it a 🛒 Shop adds its 🛒 Shop button (with a new shop if the game has none; not while editing a screen in play,
   where the button's ＋ New shop… makes one).
+- A 🚪 **Doorway** leads where its 🚪 **Go to a screen** buttons go: **＋ Add where it leads** (beside Locked, while it
+  leads nowhere) picks the screen and adds the first one; add another to lead two places. Each has **Arrive at**, the
+  object on that screen the party arrives at (else its 🚩 Arrival point, else the middle), and any 🚪 Go to a screen
+  button has it too: a lever's, a character's, a token's Spend, a wheel slice's. On a Doorway they are its ways
+  through: "Go through", the lock and the door sound, left out of ▶ Run all. Making a doorway something else keeps them
+  as plain buttons.
+- A **💯 Change the score** button is the same row in every list (an object's, a space's, a zone's, a token's Spend, a
+  wheel slice's, a die face's): what it does to the score (+/− points, multiply, set, steal, swap; **+ dice total × N**
+  on a die face only), its number, and **Host confirms as a card**. Plain points go to its Who at once. Ticked (always,
+  for anything but plain points) it's a card: on a slice or a face it shows when it lands; anywhere else press the
+  button in play, then confirm on the card that waits under it. It's for whoever set it off (who landed, who spent,
+  the players picked), changed on the card. Copying a slice's button to a space keeps its kind and its card.
 
 ## The board game
 
@@ -139,6 +159,19 @@ Slide items and whole slides copy and paste between clues, rounds and games, wit
   play has the same select.
 - A button's **Who** can be **Whoever’s up (★ picker, 🎲 turn)**: on a board the ★ picker, in a board game whose turn it
   is.
+- A token's **Spending one does…**, a wheel slice's and a die face's **When it lands** can move a player too: once the
+  game has a board-game round, their ＋ Add button offers **↔ Move ±N spaces**, **⏭ Skip next turn** and **🔁 Roll
+  again**, as a space's does. A token's are for whoever spent it (a "Get out of jail" token that moves them one space
+  on); a slice's for whoever the spin was for, else whose turn it is (a Chance wheel's "Back 3"). **📍 Send to** stays a
+  space's own.
+- **How to win** is notes for you; **Show it on the board** puts it on the board's top row from the start. Unticked,
+  it's hidden until you show it in play (the How to win line in your panel), and a space's, a token's or a slice's
+  **👁 Show to viewers** button can aim at **🏆 How to win**, so landing somewhere reveals the real rule.
+- **🌀 Off-board zones** (a Shadow Realm where players are sent until they escape) are listed beside the board while
+  nothing is selected, above the tips: **＋ Add zone**, drag ⋮⋮ or `Alt`+`↑`/`↓` to reorder (the host's Send to list
+  follows), and a zone's ⋯ (or a right-click, or `Shift`+`F10` on its row) for ✎ Edit its screen…, ⧉ Duplicate, ▲ ▼ and
+  🗑. A click on its name sets it up in the panel a space uses: its Name, ✎ Edit its screen…, its **Buttons** (a
+  shop, a wheel, an "Escape: roll dice") and its Host notes. `Esc` goes back to the list.
 - **🖼 Board backdrop** edits the picture behind the board. The spaces and their links show faint over it, so a river or
   a castle lines up with the path; clicks go through them. **⬤ Spaces over it** hides them.
 

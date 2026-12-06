@@ -8,6 +8,7 @@ import {
   outcomeActions,
   outcomeButtons,
   outcomeCards,
+  panelWords,
   runAction,
   screenTargetWords,
   scoreEffect,
@@ -17,6 +18,8 @@ import {
   typedSteps,
   type CardOffer,
   type RunContext,
+  type ScoreOffer,
+  holdScores,
 } from './actions';
 import { ensureBoard, movePlayer, newBoardGameRound, nextTurn } from './boardgame';
 import { newLive } from './live';
@@ -24,6 +27,7 @@ import {
   GAME_OWNER,
   migrateGame,
   newGame,
+  newRound,
   newSlidesRound,
   newTextEl,
   newImageEl,
@@ -43,7 +47,9 @@ import { actionProblem } from './refs';
 import { logged, stepText, undoAction } from './toolset';
 import { addScreenBeside, ensureWorld, mapState, moveTo, newRpgRound, newVariant, newWorld } from './rpg';
 import { objectSeen } from './hidden';
-import { newSession } from './session';
+import { goToRound, newSession } from './session';
+import { sendNow } from '../play/boardgame/bgops';
+import { movesAway, outcomeRefused, runOutcome, type OutcomeWhere } from '../play/host/outcomerun';
 import { newStatField, statNumber, statValue } from './toolset';
 
 function setup(): RunContext {
@@ -72,6 +78,49 @@ describe('a wheel button', () => {
     expect(describeAction(ctx.game, spin)).toBe('Spin Pick a player');
     expect(describeAction(ctx.game, spin, 'land', true)).toBe('Spin Pick a team');
     expect(runAction({ ...ctx, teams: true }, spin)).toBe('Spin Pick a team');
+  });
+});
+
+describe('a 🎲 Roll dice button (MERGES-3-SPEC §L)', () => {
+  const fate = { id: 'fate', name: 'Fate dice', showTotal: true, dice: [{ id: 'fd', sides: 6, count: 4 }] };
+  const rolled = (ctx: RunContext) => (ctx.live.overlay?.kind === 'dice' ? ctx.live.overlay.preset.id : null);
+
+  it('rolls its saved dice after they are renamed, and its label says their name now', () => {
+    const ctx = setup();
+    ctx.game.dice = [{ ...fate }];
+    const roll: Action = { id: '1', do: 'dice', dice: 'Fate dice', diceId: 'fate' };
+    ctx.game.dice[0].name = 'Chaos dice';
+    expect(describeAction(ctx.game, roll)).toBe('Roll Chaos dice');
+    expect(runAction(ctx, roll)).toBe('Roll Chaos dice');
+    expect(rolled(ctx)).toBe('fate');
+    // (Other dice given the name it had: its own still, by id.)
+    ctx.game.dice.push({ ...fate, id: 'other' });
+    ctx.live.overlay = null;
+    expect(runAction(ctx, roll)).toBe('Roll Chaos dice');
+    expect(rolled(ctx)).toBe('fate');
+  });
+
+  it('deleted dice say so, in play and to the checklist; nothing rolls', () => {
+    const ctx = setup();
+    const roll: Action = { id: '1', do: 'dice', dice: 'Fate dice', diceId: 'fate' };
+    expect(actionProblem(ctx.game, roll)).toBe('Those dice no longer exist');
+    expect(runAction(ctx, roll)).toBe('Those dice no longer exist');
+    expect(ctx.live.overlay).toBeNull();
+    // (Its label keeps the name it had.)
+    expect(describeAction(ctx.game, roll)).toBe('Roll Fate dice');
+  });
+
+  it('without a link, as before: saved dice of that name or id, else standard dice, else why not', () => {
+    const ctx = setup();
+    ctx.game.dice = [{ ...fate }];
+    for (const dice of ['Fate dice', 'fate']) {
+      runAction(ctx, { id: '1', do: 'dice', dice });
+      expect(rolled(ctx)).toBe('fate');
+    }
+    expect(runAction(ctx, { id: '1', do: 'dice', dice: '2d6' })).toBe('Roll 2d6');
+    expect(ctx.live.overlay?.kind === 'dice' && ctx.live.overlay.name).toBe('2d6');
+    expect(describeAction(ctx.game, { id: '1', do: 'dice', dice: '2d6' })).toBe('Roll 2d6');
+    expect(runAction(ctx, { id: '1', do: 'dice', dice: 'Fate' })).toBe('“Fate” isn’t dice (try d20 or 2d6)');
   });
 });
 
@@ -300,6 +349,39 @@ describe('who “the party” is', () => {
   });
 });
 
+describe('a 🚪 Go to a screen button’s Arrive at (MERGES-3-SPEC §D)', () => {
+  function world() {
+    const game = newGame();
+    game.players = [{ id: 'a', name: 'Ann', color: '#e6194b' }];
+    const round = newRpgRound(game);
+    game.rounds = [round];
+    const w = game.worlds![0];
+    const map = w.maps[0];
+    const cave = addScreenBeside(map, map.screens[0], 'e', 'Cave')!;
+    // A spawn point in the middle, and a rock in the far corner.
+    const spawn = { ...newShapeEl('rect'), x: 900, y: 500, w: 100, h: 100, role: { class: 'spawn' as const } };
+    const rock = { ...newShapeEl('rect'), name: 'Rock', x: 1600, y: 200, w: 100, h: 100 };
+    cave.slide.elements.push(spawn, rock);
+    const session = newSession(game);
+    const st = ensureWorld(session, game, round)!;
+    const ctx: RunContext = { game, session, live: newLive(), world: w, st, selected: [] };
+    return { ctx, st, to: { map: map.id, screen: cave.id }, spawn, rock };
+  }
+  const near = (p: { x?: number; y?: number } | undefined, el: SlideElement) =>
+    Math.abs((p?.x ?? 0) - (el.x + el.w / 2)) < 200 && Math.abs((p?.y ?? 0) - (el.y + el.h / 2)) < 200;
+
+  it('lands the party on the chosen object; without one, where it did (the screen’s arrival point)', () => {
+    const one = world();
+    runAction(one.ctx, { id: 'g', do: 'move', to: one.to, arrive: one.rock.id, who: 'party' });
+    expect(one.st.positions.a).toMatchObject(one.to);
+    expect(near(one.st.positions.a, one.rock)).toBe(true);
+    const two = world();
+    runAction(two.ctx, { id: 'g', do: 'move', to: two.to, who: 'party' });
+    expect(near(two.st.positions.a, two.spawn)).toBe(true);
+    expect(near(two.st.positions.a, two.rock)).toBe(false);
+  });
+});
+
 describe('button labels', () => {
   it('say where a move goes, and what a reveal or hide shows and on which screen', () => {
     const game = newGame();
@@ -396,6 +478,42 @@ describe('button labels', () => {
     }
     // (A Hide can't aim at it: a game file edited by hand.)
     expect(actionProblem(game, { id: '2', do: 'hide', next: true })).toBe('Only 👁 Show can aim at the next hidden thing');
+  });
+
+  it('👁 Show / 🙈 Hide How to win: the round being played’s, one step that never quotes it; outside a board game, or with no text, it says so (MERGES-3-SPEC §W)', () => {
+    const game = newGame();
+    const quiz = newRound('Quiz');
+    const round = newBoardGameRound('Board');
+    round.winNotes = 'Own three Zebras';
+    game.rounds = [quiz, round];
+    const session = newSession(game);
+    const live = newLive();
+    const show: Action = { id: '1', do: 'reveal', win: true };
+    const hide: Action = { id: '2', do: 'hide', win: true };
+    expect([describeAction(game, show), describeAction(game, hide), describeAction(game, show, undefined, false, undefined, true)]).toEqual([
+      'Show How to win',
+      'Hide How to win',
+      'Show How to win',
+    ]);
+    // Outside a board-game round: it says so plainly and changes nothing.
+    expect(runAction({ game, session, live, selected: [] }, show)).toBe('How to win shows only in board-game rounds');
+    expect(session.actionLog ?? []).toEqual([]);
+    // In the board-game round (a token's Spend, a slice: no board of its own), and with it (a space's).
+    goToRound(session, game, 1);
+    const before = session.actionLog?.length ?? 0;
+    expect(runAction({ game, session, live, selected: [], hide: true }, show, 'Chance: Show How to win')).toBe('Chance: Show How to win');
+    expect(session.reveals).toEqual({ [`win:${round.id}/rule`]: true });
+    expect(session.actionLog!.slice(before).map((a) => [a.text, a.quiet])).toEqual([['Chance: Show How to win', undefined]]);
+    expect(runAction({ game, session, live, selected: [], board: round }, hide)).toBe('Hide How to win');
+    expect(session.reveals).toBeUndefined();
+    expect(JSON.stringify(session.actionLog)).not.toContain('Zebras');
+    undoAction(session);
+    expect(session.reveals).toEqual({ [`win:${round.id}/rule`]: true });
+    // No text: nothing to show.
+    round.winNotes = '  ';
+    expect(actionProblem(game, show, { board: round })).toBe('This round has no How to win');
+    expect(runAction({ game, session, live, selected: [] }, show)).toBe('This round has no How to win');
+    expect(actionProblem(game, show)).toBeNull();
   });
 
   it('👁 Show / 🙈 Hide one slide item with a cover: by its card, anywhere in the game; a Hide covers it again', () => {
@@ -507,7 +625,7 @@ describe('button labels', () => {
     ]);
   });
 
-  it('a wheel slice or a die face has no buttons for the board-game moves only a space can run (a game file edited by hand)', () => {
+  it('a wheel slice or a die face keeps its board moves, never a 📍 Send to (only a space’s; a game file edited by hand)', () => {
     const list: Action[] = [
       { id: '1', do: 'score', amount: 100, who: 'ask' },
       { id: '2', do: 'goto', space: 'lair', who: 'ask' },
@@ -516,7 +634,7 @@ describe('button labels', () => {
       { id: '5', do: 'again' },
       { id: '6', do: 'timer', seconds: 30 },
     ];
-    expect(outcomeActions(list).map((a) => a.id)).toEqual(['1', '6']);
+    expect(outcomeActions(list).map((a) => a.id)).toEqual(['1', '3', '4', '5', '6']);
     expect(outcomeActions(undefined)).toEqual([]);
   });
 });
@@ -575,15 +693,92 @@ describe('a slice’s When it lands list: buttons and score cards', () => {
     expect(describeAction(newGame(), { id: 't', do: 'timer', seconds: 30 })).toBe('⏱️ Start 30 s');
   });
 
-  it('a score effect outside a slice or face does nothing and says why; a plain card there is a plain button', () => {
+  it('only + dice total × N is refused off a slice or a face, by the checklist and the runner (MERGES-3-SPEC §S.2)', () => {
     const ctx = setup();
-    const steal: Action = { id: 'x', do: 'score', amount: 0, card: true, effect: { kind: 'steal', amount: 300 } };
-    expect(actionProblem(ctx.game, steal)).toBe('Only a wheel slice or die face can do that');
-    expect(actionProblem(ctx.game, steal, { outcome: true })).toBeNull();
-    expect(runAction(ctx, steal)).toBe('Only a wheel slice or die face can do that');
-    expect(ctx.session.scoreLog).toEqual([]);
-    expect(runAction(ctx, { id: 'y', do: 'score', amount: 100, card: true, who: 'selected' })).toBe('+$100: Ann');
-    expect(ctx.session.scoreLog.map((e) => e.delta)).toEqual([100]);
+    const dice: Action = { id: 'x', do: 'score', amount: 0, card: true, effect: { kind: 'addRollTimes', multiplier: 100 } };
+    expect(actionProblem(ctx.game, dice)).toBe('Only a die face can do that');
+    expect(actionProblem(ctx.game, dice, { outcome: true })).toBeNull();
+    const offers: ScoreOffer[] = [];
+    expect(runAction({ ...ctx, offerScore: (o) => offers.push(o) }, dice)).toBe('Only a die face can do that');
+    expect([offers, ctx.session.scoreLog]).toEqual([[], []]);
+    // Steal, swap, set and multiply are fine anywhere.
+    for (const effect of [
+      { kind: 'steal', amount: 300 },
+      { kind: 'swapScores' },
+      { kind: 'setScore', amount: 0 },
+      { kind: 'multiplyScore', factor: 2 },
+    ] as const)
+      expect(actionProblem(ctx.game, { id: 'y', do: 'score', amount: 0, card: true, effect })).toBeNull();
+  });
+});
+
+describe('💯 a Score button’s card off a wheel (MERGES-3-SPEC §S.5)', () => {
+  function table() {
+    const game = newGame();
+    game.players = ['Ann', 'Bob', 'Cy'].map((name, i) => ({ id: 'abc'[i], name, color: '#e6194b' }));
+    const session = newSession(game);
+    const offers: ScoreOffer[] = [];
+    const ctx: RunContext = { game, session, live: newLive(), selected: [], offerScore: (o) => offers.push(o) };
+    return { game, session, ctx, offers };
+  }
+  const steal: Action = { id: 'st', do: 'score', amount: 0, card: true, effect: { kind: 'steal', amount: 200 } };
+
+  it('puts its card up for whoever set it off and changes no score until Confirm; says to confirm it there', () => {
+    const { session, ctx, offers } = table();
+    expect(runAction({ ...ctx, chosen: ['b'] }, steal, 'Thief: Steal $200')).toBe('Thief: Steal $200: confirm it on its card');
+    expect(offers).toEqual([{ button: 'st', action: { kind: 'steal', amount: 200 }, reason: 'Thief: Steal $200', targets: ['b'] }]);
+    expect(session.scoreLog).toEqual([]);
+    // A plain card (the tick on +/− points) does the same, its points as an add.
+    const card: Action = { id: 'pc', do: 'score', amount: 100, card: true };
+    runAction({ ...ctx, selected: ['a', 'c'] }, card);
+    expect(offers[1]).toMatchObject({ button: 'pc', action: { kind: 'addPoints', amount: 100 }, reason: '+$100', targets: ['a', 'c'] });
+    expect(session.scoreLog).toEqual([]);
+  });
+
+  it('needs nobody picked (the host picks on the card), and a plain Score is as it was', () => {
+    const { ctx, offers } = table();
+    expect(needsPlayers(steal)).toBe(false);
+    expect(needsPlayers({ id: 'p', do: 'score', amount: 100, who: 'ask' })).toBe(true);
+    runAction(ctx, steal);
+    expect(offers[0].targets).toEqual([]);
+    expect(runAction({ ...ctx, selected: ['a'] }, { id: 'p', do: 'score', amount: 100, card: undefined, who: 'selected' })).toBe('+$100: Ann');
+  });
+
+  it('keeps its quiet words for one window: the card’s heading, the Log and Undo say them', () => {
+    const { ctx, offers } = table();
+    const said = runAction({ ...ctx, hide: true, chosen: ['a'] }, steal, 'Vault: Steal $200', '? (secret): Steal $200');
+    expect(said).toBe('? (secret): Steal $200: confirm it on its card');
+    expect(offers[0]).toMatchObject({ reason: 'Vault: Steal $200', quiet: '? (secret): Steal $200' });
+  });
+
+  it('puts up a copy of the effect: the button edited in play never changes a card already up', () => {
+    const { ctx, offers } = table();
+    const button = structuredClone(steal) as Extract<Action, { do: 'score' }>;
+    runAction(ctx, button);
+    expect(offers[0].action).not.toBe(button.effect);
+    (button.effect as { amount: number }).amount = 500;
+    expect(offers[0].action).toEqual({ kind: 'steal', amount: 200 });
+  });
+
+  it('refuses where there is no place for its card', () => {
+    const { ctx, session } = table();
+    expect(runAction({ ...ctx, offerScore: undefined }, steal)).toBe('Open its card to confirm this one');
+    expect(session.scoreLog).toEqual([]);
+  });
+
+  it('a card put up during a step belongs to it (holdScores); with no step taken it is put up as it is', () => {
+    const { session, ctx, offers } = table();
+    holdScores(session, ctx.offerScore, (offerScore) =>
+      logged(session, 'Ann spends Lockpick', () => {
+        runAction({ ...ctx, offerScore, chosen: ['a'] }, steal);
+        session.used.x = true;
+        // (Held until the step is taken.)
+        expect(offers).toEqual([]);
+      }),
+    );
+    expect(offers[0].step).toBe(session.actionLog?.at(-1)?.id);
+    holdScores(session, ctx.offerScore, (offerScore) => logged(session, 'Nothing else', () => void runAction({ ...ctx, offerScore }, steal)));
+    expect(offers[1].step).toBeUndefined();
   });
 });
 
@@ -881,6 +1076,63 @@ describe('🔊 a sound button', () => {
   });
 });
 
+describe('a 🚪 Go to a screen in one window’s words (MERGES-3-SPEC §D.4)', () => {
+  function rpg() {
+    const game = newGame();
+    game.players = [{ id: 'a', name: 'Ann', color: '#e6194b' }];
+    const round = newRpgRound(game);
+    game.rounds = [round];
+    const world = game.worlds![0];
+    const map = world.maps[0];
+    const cave = addScreenBeside(map, map.screens[0], 'e', 'Cave')!;
+    const session = newSession(game);
+    const st = ensureWorld(session, game, round)!;
+    const ctx: RunContext = { game, session, live: newLive(), world, st, selected: [] };
+    return { game, session, world, map, cave, st, ctx, go: { id: 'g', do: 'move', to: { map: map.id, screen: cave.id }, who: 'party' } as Action };
+  }
+
+  it('names the screen once the party has stood on it, “? (not visited)” before; describeAction can’t tell, so says “a screen”', () => {
+    const { game, session, world, cave, go } = rpg();
+    expect(describeAction(game, go)).toBe('Go to Cave');
+    expect(describeAction(game, go, undefined, false, undefined, true)).toBe('Go to a screen');
+    expect(screenTargetWords(game, session, go)).toBe('Go to ? (not visited)');
+    session.worlds![world.id].knowledge[cave.id] = 'visited';
+    expect(screenTargetWords(game, session, go)).toBe('Go to Cave');
+  });
+
+  it('a world the show hasn’t entered has no screen stood on (a token’s Spend or a slice can aim at any world)', () => {
+    const { game, session, go } = rpg();
+    const other = newWorld('Moon');
+    game.worlds!.push(other);
+    const crater = other.maps[0].screens[0];
+    expect(session.worlds?.[other.id]).toBeUndefined();
+    expect(screenTargetWords(game, session, { ...go, to: { map: other.maps[0].id, screen: crater.id } } as Action)).toBe('Go to ? (not visited)');
+    expect(screenTargetWords(game, session, { ...go, to: { map: 'gone', screen: 'gone' } } as Action)).toBe('Go to a screen');
+  });
+
+  it('run with no words of the caller’s, one window says and logs the masked words; the step keeps both', () => {
+    const { session, ctx, go } = rpg();
+    expect(runAction({ ...ctx, hide: true }, go)).toBe('Go to ? (not visited)');
+    const step = session.actionLog!.at(-1)!;
+    expect([stepText(step, false), stepText(step, true)]).toEqual(['Go to Cave (party)', 'Go to ? (not visited) (party)']);
+    // Now they've stood there: named.
+    expect(runAction({ ...ctx, hide: true }, go)).toBe('Go to Cave');
+  });
+
+  it('a slice’s, a die face’s or a kept row’s: its label, its toast and its step in one window’s words (panelWords)', () => {
+    const { game, session, go } = rpg();
+    goToRound(session, game, 0);
+    expect([panelWords(game, session, go, true), panelWords(game, session, go, false)]).toEqual(['Go to ? (not visited)', 'Go to Cave']);
+    const w: OutcomeWhere = { game, session, live: newLive(), selected: [], chosen: [], teams: false, dual: false, at: 'tool' };
+    expect(runOutcome(w, go, 'Chance → Home')).toBe('Chance → Home: Go to ? (not visited)');
+    const step = session.actionLog!.at(-1)!;
+    expect([stepText(step, false), stepText(step, true)]).toEqual(['Chance → Home: Go to Cave (party)', 'Chance → Home: Go to ? (not visited) (party)']);
+    // With an audience window, the name (and by now the party has stood there, so one window names it too).
+    expect(runOutcome({ ...w, dual: true }, go, 'Chance → Home')).toBe('Chance → Home: Go to Cave');
+    expect(panelWords(game, session, go, true)).toBe('Go to Cave');
+  });
+});
+
 describe('👁 Show / 🙈 Hide aimed at a map screen (merges spec round 2, §M.3.6)', () => {
   /** An RPG round: Start, and Cave east of it (not visited), on an "Only discovered" map; and a second world. */
   function rpg() {
@@ -987,5 +1239,135 @@ describe('a 💬 Talk button (a pop-up marked as Talk)', () => {
     // (A plain Show a slide on an object isn't titled.)
     runAction({ ...ctx, owner: { world: 'w', el: 'npc', name: 'Old Man' } }, { id: 'p', do: 'popup', slide: textSlide('Hi') });
     expect(ctx.live.overlay).not.toHaveProperty('title');
+  });
+});
+
+describe('a slice’s or a face’s board moves, run from the tool’s box (MERGES-3-SPEC §B)', () => {
+  /** Ann, Bob and Cat: a slides round, then a board game (on now), Ann's turn. */
+  function playing() {
+    const game = newGame();
+    game.players = ['Ann', 'Bob', 'Cat'].map((name, i) => ({ id: 'abc'[i], name, color: '#e6194b' }));
+    game.statFields = [{ ...newStatField('Coins'), id: 'coins' }];
+    const round = newBoardGameRound('Board');
+    game.rounds = [newSlidesRound(), round];
+    const session = newSession(game);
+    goToRound(session, game, 1);
+    const bs = () => session.boardgames![round.id];
+    /** The tool's box (no audience window: one window). */
+    const box = (over: Partial<OutcomeWhere> = {}): OutcomeWhere => ({
+      game,
+      session,
+      live: newLive(),
+      selected: [],
+      chosen: [],
+      teams: false,
+      dual: false,
+      at: 'tool',
+      ...over,
+    });
+    return { game, session, round, bs, box };
+  }
+  const back3: Action = { id: 'b3', do: 'steps', steps: -3, who: 'party' };
+
+  it('a Move runs with the board, for whoever the spin was for, else whose turn it is; one step for Ctrl+Z', () => {
+    const { game, session, round, bs, box } = playing();
+    sendNow(game, session, ['b', 'a'], { space: round.spaces[5].id });
+    expect(runOutcome(box({ chosen: ['b'] }), back3, 'Chance → Back 3')).toBe('Chance → Back 3: Back 3 spaces: Bob · Landed on Space 3');
+    expect([bs().positions.a.space, bs().positions.b.space]).toEqual([round.spaces[5].id, round.spaces[2].id]);
+    expect(stepText(session.actionLog!.at(-1)!, true)).toBe('Chance → Back 3: Back 3 spaces (Bob)');
+    // Nobody tagged: whose turn it is.
+    expect(runOutcome(box(), back3, 'Chance → Back 3')).toBe('Chance → Back 3: Back 3 spaces: Ann · Landed on Space 3');
+    undoAction(session, game);
+    expect(bs().positions.a.space).toBe(round.spaces[5].id);
+    // ⏭ Skip next turn and 🔁 Roll again too.
+    runOutcome(box({ chosen: ['c'] }), { id: 'sk', do: 'skip', turns: 2, who: 'party' }, 'Chance → Nap');
+    runOutcome(box(), { id: 'ag', do: 'again', who: 'party' }, 'Chance → Again');
+    expect([bs().skips?.c, bs().again]).toEqual([2, 'a']);
+  });
+
+  it('one window: a Move that lands on a secret space not revealed yet says “? (secret)”, and its step never names it', () => {
+    const { game, session, round, box } = playing();
+    Object.assign(round.spaces[2], { name: 'Trap Door', secret: true });
+    sendNow(game, session, ['b'], { space: round.spaces[5].id });
+    expect(runOutcome(box({ chosen: ['b'] }), back3, 'Chance → Back 3')).toBe('Chance → Back 3: Back 3 spaces: Bob · Landed on ? (secret)');
+    const step = session.actionLog!.at(-1)!;
+    // (A space's own Move says no landing in its step either: bgops.test's “one window: a space’s button…”.)
+    // Both ways, the move and who, no landing: nothing that could name the secret space.
+    expect([stepText(step, true), stepText(step, false)]).toEqual(Array(2).fill('Chance → Back 3: Back 3 spaces (Bob)'));
+    // With an audience window, the name.
+    sendNow(game, session, ['b'], { space: round.spaces[5].id });
+    expect(runOutcome(box({ chosen: ['b'], dual: true }), back3, 'Chance → Back 3')).toBe('Chance → Back 3: Back 3 spaces: Bob · Landed on Trap Door');
+  });
+
+  it('for a player in a zone it says so, as ▶ Move does, and nothing moves', () => {
+    const { game, session, round, bs, box } = playing();
+    round.zones.push({ id: 'jail', name: 'Jail', slide: textSlide('') });
+    sendNow(game, session, ['b'], { zone: 'jail' });
+    // (Refused before the wheel would go: the box's moveAway toasts it and keeps the wheel up.)
+    expect(outcomeRefused(box({ chosen: ['b'] }), back3)).toBe('Bob is in Jail: 📍 Send them to a space first');
+    expect(runOutcome(box({ chosen: ['b'] }), back3, 'Chance → Back 3')).toBe('Bob is in Jail: 📍 Send them to a space first');
+    expect(bs().positions.b).toEqual({ zone: 'jail' });
+  });
+
+  it('outside a board-game round it says so and nothing moves', () => {
+    const { game, session, bs, box } = playing();
+    const before = JSON.stringify(bs().positions);
+    goToRound(session, game, 0);
+    expect(runOutcome(box({ chosen: ['b'] }), back3, 'Chance → Back 3')).toBe('This works only in board-game rounds');
+    expect(JSON.stringify(bs().positions)).toBe(before);
+  });
+
+  it('any other button of the slice runs as before: a token with Who “the party” is for the picked players, else everyone', () => {
+    const { game, session, box } = playing();
+    const coins: Action = { id: 'c', do: 'stat', field: 'coins', op: 'add', amount: 1, who: 'party' };
+    const has = () => ['a', 'b', 'c'].map((id) => statNumber(game, session, id, game.statFields![0]));
+    // (Not whose turn it is, Ann; nor whoever the spin was for, Bob: the board isn't passed for it.)
+    runOutcome(box({ selected: ['c'], chosen: ['b'] }), coins, 'Chance → Coin');
+    expect(has()).toEqual([0, 0, 1]);
+    // Nobody tagged, Cat picked: Cat.
+    runOutcome(box({ selected: ['c'] }), coins, 'Chance → Coin');
+    expect(has()).toEqual([0, 0, 2]);
+    runOutcome(box({ chosen: ['b'] }), coins, 'Chance → Coin');
+    expect(has()).toEqual([1, 1, 3]);
+    // (Nobody tagged nor picked: the box asks first, as ever.)
+    expect(runOutcome(box(), coins, 'Chance → Coin')).toBe('Tag who it was for first');
+    // In the row kept under the landing box the tag chips went with the wheel: it says to pick with 1–9.
+    expect(runOutcome(box({ at: 'land' }), coins, 'Chance → Coin')).toBe('Pick who it’s for first (1–9)');
+  });
+
+  it('a board move for Everyone or Whoever’s up needs no tag', () => {
+    const { game, session, round, bs, box } = playing();
+    sendNow(game, session, ['a', 'b', 'c'], { space: round.spaces[5].id });
+    expect(runOutcome(box(), { id: 'm', do: 'steps', steps: -1, who: 'all' }, 'Chance → Back 1')).toBe(
+      'Chance → Back 1: Back 1 space: Ann, Bob & Cat · Landed on Space 5 · Landed on Space 5 · Landed on Space 5',
+    );
+    expect(['a', 'b', 'c'].map((id) => bs().positions[id].space)).toEqual(Array(3).fill(round.spaces[4].id));
+    runOutcome(box(), { id: 'sk', do: 'skip', turns: 1, who: 'picker' }, 'Chance → Nap');
+    expect(bs().skips).toEqual({ a: 1 });
+  });
+
+  it('at a dead end (no way on) it says so and changes nothing, and is refused before the wheel would go', () => {
+    const { game, session, round, bs, box } = playing();
+    const end = round.spaces.at(-1)!;
+    end.next = [];
+    sendNow(game, session, ['b'], { space: end.id });
+    const before = JSON.stringify(bs());
+    const steps = session.actionLog?.length ?? 0;
+    // (outcomeRefused is what the box's moveAway asks first: refused, it toasts this and puts nothing away.)
+    expect(outcomeRefused(box({ chosen: ['b'] }), { id: 'f', do: 'steps', steps: 1, who: 'party' })).toBe('Nowhere to go from here');
+    expect(outcomeRefused(box({ chosen: ['b'] }), back3)).toBeNull();
+    expect(runOutcome(box({ chosen: ['b'] }), { id: 'f', do: 'steps', steps: 1, who: 'party' }, 'Chance → On 1')).toBe('Nowhere to go from here');
+    expect([JSON.stringify(bs()), session.actionLog?.length ?? 0]).toEqual([before, steps]);
+    // (Back from there is a way: it goes.)
+    expect(runOutcome(box({ chosen: ['b'] }), back3, 'Chance → Back 3')).toContain('Landed on Space 9');
+  });
+
+  it('only a ↔ Move in a board-game round puts the tool away; ⏭ Skip and 🔁 Roll again leave it up', () => {
+    const { game, session } = playing();
+    const skip: Action = { id: 'sk', do: 'skip', who: 'party' };
+    const again: Action = { id: 'ag', do: 'again', who: 'party' };
+    expect([back3, skip, again].map((a) => movesAway({ game, session }, a))).toEqual([true, false, false]);
+    goToRound(session, game, 0);
+    expect(movesAway({ game, session }, back3)).toBe(false);
   });
 });

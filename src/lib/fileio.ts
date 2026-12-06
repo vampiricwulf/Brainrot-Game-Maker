@@ -1,5 +1,5 @@
 // File download/upload helpers and plain-JSON game export (text only, no media).
-import { GAME_VERSION, PLATES_VERSION, TOKENS_VERSION, type Game } from './model';
+import { diceNamesNow, GAME_VERSION, PLATES_VERSION, TOKENS_VERSION, type Game } from './model';
 import { inTauri } from './platform';
 import { dataFolders, listSaves, saveToSaves, type SavedFile } from './desktop.svelte';
 import { prefs } from './prefs.svelte';
@@ -183,7 +183,7 @@ export function safeFilename(title: string): string {
 
 export async function saveGameJson(game: Game): Promise<string> {
   const name = `${safeFilename(game.title)}.json`;
-  return savedWhere(await saveFile(name, new Blob([JSON.stringify(game, null, 2)], { type: 'application/json' }), game.id), name);
+  return savedWhere(await saveFile(name, new Blob([JSON.stringify(game, diceNamesNow(game), 2)], { type: 'application/json' }), game.id), name);
 }
 
 /** How Open…'s messages start: the file's name in quotes, when known. */

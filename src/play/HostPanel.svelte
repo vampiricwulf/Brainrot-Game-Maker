@@ -215,6 +215,7 @@
     onsound,
     onkeys,
     oncloseoverlay,
+    ontoolaway,
     onopenbuzzers,
     tieNames = '',
     onrolltie,
@@ -411,6 +412,8 @@
     /** ❔ Help: the keys window, on the game's keys. */
     onkeys?: () => void;
     oncloseoverlay: () => void;
+    /** A slice's ↔ Move puts the tool away: a score card left is asked about first, then `then` (ToolsControls `onaway`). */
+    ontoolaway?: (then: () => void, label: string) => void;
     /** Buzzer mode: open the buzzers (U), or for everyone (`all`, 0). */
     onopenbuzzers?: (all?: boolean) => void;
     /** Buzzer mode: phones tied for the fastest buzz (their names), left to the host. */
@@ -2128,7 +2131,7 @@
   <!-- What this moment needs (it changes) on the left; the one main button in the NEXT cell on the right. -->
   <!-- The tool on the stage's box (its spin or roll, what it came to, its score cards): on top, but a board game's own
        dice or wheel under its turn box, and in an RPG round beside the pad, with the object's card. -->
-  {#snippet toolBox()}<ToolsControls {game} {session} {selected} {dual} onclose={oncloseoverlay} ring={goon?.ring === 'toolslot'} />
+  {#snippet toolBox()}<ToolsControls {game} {session} {selected} {dual} onclose={oncloseoverlay} onaway={ontoolaway} ring={goon?.ring === 'toolslot'} />
     <!-- A ✍ question pop-up's typed answers, under its box (nothing over it). -->
     {#if askTyped && !app.live.overlay}
       {@const a = askTyped}

@@ -3,16 +3,17 @@
 // lists them, and running such a button says why it can't instead of misbehaving.
 import { coveredItems } from './usage';
 import { PLAYER_WHEEL, showScreen, type Action, type BoardGameRound, type Game, type Screen, type SlideElement, type World, type WorldMap } from './model';
+import { boardLists } from './boardlists';
 
 /**
  * Why an action can't run as set up (what it points at was deleted, or nothing is chosen), or null. `outcome`: it's in a
- * wheel slice's or die face's When it lands list, the only place a score effect (steal, swap, set, multiply, dice
- * total) means something yet.
+ * wheel slice's or die face's When it lands list. A Score's "+ dice total × N" counts a roll: off a slice or a face
+ * there's none (a wheel slice with it says so on its card).
  */
 export function actionProblem(game: Game, a: Action, where: { world?: World; board?: BoardGameRound; outcome?: boolean } = {}): string | null {
   switch (a.do) {
     case 'score':
-      return a.effect && !where.outcome ? 'Only a wheel slice or die face can do that' : null;
+      return a.effect?.kind === 'addRollTimes' && !where.outcome ? 'Only a die face can do that' : null;
     case 'stat': {
       const f = game.statFields?.find((x) => x.id === a.field);
       if (!f) return a.field ? 'That token no longer exists' : 'No token chosen';
@@ -27,6 +28,9 @@ export function actionProblem(game: Game, a: Action, where: { world?: World; boa
       return game.shops?.some((s) => s.id === a.shop) ? null : 'That shop no longer exists';
     case 'wheel':
       return a.wheel === PLAYER_WHEEL || game.wheels.some((w) => w.id === a.wheel) ? null : 'That wheel no longer exists';
+    case 'dice':
+      // (Linked saved dice: deleted. Dice typed in roll as they say, or say why they can't.)
+      return a.diceId && !game.dice.some((d) => d.id === a.diceId) ? 'Those dice no longer exist' : null;
     case 'move': {
       // An RPG round's own world says; a button elsewhere (a token's Spend, a wheel slice's) goes by the world with that
       // map (one in no world at all is a screen deleted with its map).
@@ -41,6 +45,8 @@ export function actionProblem(game: Game, a: Action, where: { world?: World; boa
     case 'reveal':
     case 'hide': {
       if (a.next) return a.do === 'hide' ? 'Only 👁 Show can aim at the next hidden thing' : null;
+      // (How to win: the round's own, on a space's (or zone's) list; anywhere else the round being played's, said when it runs.)
+      if (a.win) return where.board && !where.board.winNotes?.trim() ? 'This round has no How to win' : null;
       if (a.item) return coveredItems(game).some((x) => x.el.id === a.item) ? null : 'That item no longer exists';
       if (a.space) {
         // (Its board as played, a space added during the show too, or any board game's.)
@@ -98,7 +104,10 @@ export function worldObjects(world: World): SlideElement[] {
   return world.maps.flatMap((m) => m.screens.flatMap((s) => [s.slide, ...(s.variants ?? []).map((v) => v.slide)].flatMap((sl) => sl.elements)));
 }
 
-/** Whether an RPG object points nowhere: its pile's token, a 🛒 Shop with no shop button, or one of its buttons (a deleted shop's too). */
+/**
+ * Whether an RPG object points nowhere: its pile's token, a 🛒 Shop with no shop button, or one of its buttons (a deleted
+ * shop's too; not a doorway's ways through, which rpgProblems flags as leading nowhere).
+ */
 export function objectPointsNowhere(game: Game, el: SlideElement, world: World): boolean {
   const r = el.role;
   if (!r) return false;
@@ -107,10 +116,18 @@ export function objectPointsNowhere(game: Game, el: SlideElement, world: World):
   if (r.class === 'item' && r.item && !game.statFields?.some((f) => f.id === r.item && f.type === 'number')) return true;
   // A 🛒 Shop with no 🛒 Open a shop button has nothing to sell (its card has no 🛒).
   if (r.class === 'shop' && !(r.actions ?? []).some((a) => a.do === 'shop')) return true;
-  return (r.actions ?? []).some((a) => actionProblem(game, a, { world }) !== null);
+  // (A doorway's ways through are the checklist's "leads nowhere" line: rpg.ts, so the same door isn't listed twice.)
+  return (r.actions ?? []).some((a) => !(r.class === 'doorway' && a.do === 'move') && actionProblem(game, a, { world }) !== null);
 }
 
-/** Every button in the game: objects' (every look), tokens' Spend, wheel slices', dice faces' and board spaces', and question rewards. */
+type MoveAction = Extract<Action, { do: 'move' }>;
+/**
+ * A 🚪 Doorway's ways through: every 🚪 Go to a screen in its Buttons list, in their order (told by the kind, nothing
+ * stored: MERGES-3-SPEC §D.2). Any other object's are plain buttons.
+ */
+export const doorWays = (list: readonly Action[] | undefined): MoveAction[] => (list ?? []).filter((a): a is MoveAction => a.do === 'move');
+
+/** Every button in the game: objects' (every look), tokens' Spend, wheel slices', dice faces', board spaces' and zones', and question rewards. */
 export function allActions(game: Game): Action[] {
   const lists: (Action[] | undefined)[] = [];
   for (const w of game.worlds ?? []) for (const el of worldObjects(w)) lists.push(el.role?.actions);
@@ -120,7 +137,7 @@ export function allActions(game: Game): Action[] {
     for (const die of d.dice) for (const f of die.customFaces ?? []) lists.push(f.actions);
     for (const t of d.totalOutcomes ?? []) lists.push(t.outcome.actions);
   }
-  for (const r of game.rounds) if (r.mode === 'boardgame') for (const s of r.spaces) lists.push(s.onPass, s.onLand);
+  for (const r of game.rounds) if (r.mode === 'boardgame') lists.push(...boardLists(r).map((l) => l.list));
   // 🎁 Question rewards: a board's rows', categories' and tiles' own.
   for (const r of game.rounds)
     if (r.mode === 'board') {

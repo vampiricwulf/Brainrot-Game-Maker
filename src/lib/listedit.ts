@@ -5,24 +5,31 @@ import { clampToBoard, nextSpaceName } from './boardgame';
 import {
   CARD_NAME_MAX,
   DEAL_PART_MAX,
+  isBoardGame,
+  isRewardAction,
   newId,
+  PLAYER_WHEEL,
   showScreen,
   type Action,
+  type ActionKind,
   type BoardGameRound,
   type BoardSpace,
   type BoardZone,
   type DealPart,
   type DicePreset,
   type Die,
+  type Game,
   type ItemDef,
   type SavedCard,
   type Shop,
   type Slide,
   type StatField,
   type WheelSegment,
+  type World,
   textSlide,
 } from './model';
 import { clone } from './ops';
+import { boardActions } from './boardlists';
 
 /** Move the entry at `from` to `to` (the others close up). False when that's no move. */
 export function moveTo<T>(list: T[], from: number, to: number): boolean {
@@ -61,20 +68,22 @@ export type ShowAction = Extract<Action, { do: 'reveal' | 'hide' }>;
 
 /**
  * What a list's 👁 Show / 🙈 Hide buttons can aim at: the objects on its screen, the spaces on its board, (the
- * editor's, not ⚙ Buttons… in play) the slide items with a cover anywhere in the game, and the RPG map screens
- * (`<map>/<screen>`: their place on the viewers' map).
+ * editor's, not ⚙ Buttons… in play) the slide items with a cover anywhere in the game, the RPG map screens
+ * (`<map>/<screen>`: their place on the viewers' map), and (`win`) a board game's How to win: a board space's or zone's
+ * list, and a token's, a slice's or a face's in a game with a board-game round.
  */
-export type ShowHere = { objects: readonly string[]; spaces: readonly string[]; items?: readonly string[]; screens?: readonly string[] };
+export type ShowHere = { objects: readonly string[]; spaces: readonly string[]; items?: readonly string[]; screens?: readonly string[]; win?: boolean };
 
 /**
  * A Show / Hide button's target, as the editor's select has it: `o:<id>` an object, `s:<id>` a space, `i:<id>` a slide
- * item, `next`, `c:<map>/<screen>` a map screen, or ''.
+ * item, `next`, `w` the board game's How to win, `c:<map>/<screen>` a map screen, or ''.
  */
 export function showTarget(a: ShowAction): string {
   if (a.object) return `o:${a.object}`;
   if (a.space) return `s:${a.space}`;
   if (a.item) return `i:${a.item}`;
   if (a.next) return 'next';
+  if (a.win) return 'w';
   const sc = showScreen(a);
   return sc ? `c:${sc.map}/${sc.screen}` : '';
 }
@@ -86,7 +95,9 @@ export function setShowTarget(a: ShowAction, v: string): void {
   delete a.space;
   delete a.item;
   delete a.next;
+  delete a.win;
   if (v === 'next') a.next = true;
+  else if (v === 'w') a.win = true;
   else if (v.startsWith('o:')) a.object = v.slice(2);
   else if (v.startsWith('s:')) a.space = v.slice(2);
   else if (v.startsWith('i:')) a.item = v.slice(2);
@@ -100,6 +111,7 @@ export function setShowTarget(a: ShowAction, v: string): void {
 export function showTargetHere(t: string, kind: 'reveal' | 'hide', here: ShowHere): boolean {
   const id = t.slice(2);
   if (t === 'next') return kind === 'reveal';
+  if (t === 'w') return !!here.win;
   if (t.startsWith('o:')) return here.objects.includes(id);
   if (t.startsWith('s:')) return here.spaces.includes(id);
   if (t.startsWith('c:')) return !!here.screens?.includes(id);
@@ -121,10 +133,10 @@ export function firstShowTarget(kind: 'reveal' | 'hide', here: ShowHere): string
 
 /**
  * What a new (or pasted) Show / Hide button aims at here: firstShowTarget, else (a Hide where nothing else is here, such
- * as a token's Spend list) the first map screen. Null: nothing to aim at.
+ * as a token's Spend list) the first map screen, else How to win. Null: nothing to aim at.
  */
 export function newShowTarget(kind: 'reveal' | 'hide', here: ShowHere): string | null {
-  return firstShowTarget(kind, here) ?? (here.screens?.[0] ? `c:${here.screens[0]}` : null);
+  return firstShowTarget(kind, here) ?? (here.screens?.[0] ? `c:${here.screens[0]}` : here.win ? 'w' : null);
 }
 
 /** A pasted Show / Hide button keeps a target that's here (the next hidden thing is everywhere), else aims again (newShowTarget). */
@@ -133,21 +145,108 @@ export function retargetShow(a: ShowAction, here: ShowHere): void {
 }
 
 /**
- * Copied buttons as a list takes them on paste. A wheel slice's or die face's (`outcome`) keeps them as they are: score
- * cards and effects mean something there. Any other list leaves out a score effect (steal, swap, set, multiply, dice
- * total: it can't work there) and makes a score card a plain button (for the host to pick who, as a new one is). A
- * 💬 Talk stays one only on an RPG object's list (`object`); anywhere else it's a plain 🪧 Show a slide.
+ * A pasted 🚪 Go to a screen, in a list whose screens are `world`'s: a screen not there is the first one there, and an
+ * Arrive at not on the screen it now goes to is cleared (it arrives at that screen's arrival point, or the middle).
  */
-export function pasteFor(list: readonly Action[], outcome: boolean, object = false): Action[] {
+export function aimPastedMove(a: Extract<Action, { do: 'move' }>, world: World | undefined): void {
+  if (!world) return;
+  const screenOf = () => world.maps.find((m) => m.id === a.to.map)?.screens.find((s) => s.id === a.to.screen);
+  if (!screenOf()) {
+    const m = world.maps.find((x) => x.screens.length);
+    if (m) a.to = { map: m.id, screen: m.screens[0].id };
+  }
+  if (a.arrive && !screenOf()?.slide.elements.some((e) => e.id === a.arrive)) delete a.arrive;
+}
+
+/**
+ * A pasted button's token, shop and wheels, once addCopied has settled its ids (this game's own, or what came in with
+ * it): one this game still hasn't got is picked again here. `tokens`: the ones this list gives (a 🎁 reward's, those
+ * each player holds their own of).
+ */
+export function aimPastedRefs(a: Action, game: Pick<Game, 'shops' | 'wheels'>, tokens: readonly Pick<StatField, 'id'>[]): void {
+  const wheelHere = (id: string) => id === PLAYER_WHEEL || game.wheels.some((w) => w.id === id);
+  if (a.do === 'stat' && !tokens.some((f) => f.id === a.field)) a.field = tokens[0]?.id ?? '';
+  else if (a.do === 'shop' && !game.shops?.some((x) => x.id === a.shop)) a.shop = game.shops?.[0]?.id ?? '';
+  else if (a.do === 'wheel') {
+    if (!wheelHere(a.wheel)) a.wheel = game.wheels[0]?.id ?? PLAYER_WHEEL;
+    if (a.also) a.also = a.also.filter(wheelHere);
+  }
+}
+
+/**
+ * Whether a pasted button fits a 🎁 reward list: one that gives (isRewardAction), and when it gives a token, a token
+ * each player holds their own of. A game's or an opponent's (a pot, the Boss's HP) is no player's to be given, so the
+ * button is left out, before anything comes along with it. Its token is this game's by id, else the copied one (`held`);
+ * one in neither is picked again here (aimPastedRefs).
+ */
+export function rewardFits(a: Action, game: Pick<Game, 'statFields'>, held: readonly StatField[]): boolean {
+  if (!isRewardAction(a)) return false;
+  if (a.do !== 'stat') return true;
+  const f = (game.statFields ?? []).find((x) => x.id === a.field) ?? held.find((x) => x.id === a.field);
+  return !f || (!f.owner && f.type === 'number');
+}
+
+/** The board-game moves a list other than a space's can hold too: ↔ Move ±N spaces, ⏭ Skip next turn, 🔁 Roll again. */
+export const BOARD_MOVES: readonly ActionKind[] = ['steps', 'skip', 'again'];
+/** The board-game buttons: the three moves and 📍 Send to a space / zone. */
+export const BOARD_KINDS: readonly ActionKind[] = ['goto', ...BOARD_MOVES];
+
+/**
+ * Which list a button is in, for the board-game buttons it holds: a board space's ('space'); a token's Spend (and, once
+ * they can, a wheel slice's or a die face's: 'moves'); any other (an RPG object's, a 🎁 reward's: 'none').
+ */
+export type BoardPlace = 'space' | 'moves' | 'none';
+
+/**
+ * Whether a board-game button (BOARD_KINDS) fits a list: a space's holds all four; a 'moves' list the three moves, not
+ * 📍 Send to (it waits for a picker of each board round's spaces); any other none. `adding` (＋ Add button's menu): the
+ * three only once the game has a board-game round. A paste keeps them by the list alone, as a row already in a list
+ * always draws whatever the game has (in play it says "This works only in board-game rounds" there).
+ */
+export function boardKindFits(kind: ActionKind, place: BoardPlace, game: Pick<Game, 'rounds'>, adding: boolean): boolean {
+  if (place === 'space') return true;
+  if (place === 'none' || !BOARD_MOVES.includes(kind)) return false;
+  return !adding || game.rounds.some(isBoardGame);
+}
+
+/**
+ * Whether a 👁 Show / 🙈 Hide may aim at 🏆 How to win from a list (MERGES-3-SPEC §W.5): a board space's (and a zone's)
+ * always; a token's Spend, a wheel slice's or a die face's once the game has a board-game round; any other never.
+ */
+export const winTargetFits = (place: BoardPlace, game: Pick<Game, 'rounds'>): boolean =>
+  place === 'space' || (place === 'moves' && game.rounds.some(isBoardGame));
+
+/**
+ * Copied buttons as a list takes them on paste. A 💯 Change the score keeps its kind (steal, swap, set, multiply) and
+ * its "Host confirms as a card" in every list (MERGES-3-SPEC §S.5): only "+ dice total × N" is left out anywhere but a
+ * die face's list (`outcome` 'dice': there's no roll to count). A 💬 Talk stays one only on an RPG object's list
+ * (`object`); anywhere else it's a plain 🪧 Show a slide.
+ */
+export function pasteFor(list: readonly Action[], outcome?: 'wheel' | 'dice', object = false): Action[] {
   const talks = object ? [...list] : list.map((a): Action => (a.do === 'popup' && a.talk ? (({ talk: _talk, ...plain }) => plain)(a) : a));
-  if (outcome) return talks;
-  return talks.flatMap((a): Action[] => {
-    if (a.do !== 'score') return [a];
-    if (a.effect) return [];
-    if (!a.card) return [a];
-    const { card: _card, ...plain } = a;
-    return [{ ...plain, who: plain.who ?? 'ask' }];
-  });
+  return talks.filter((a) => outcome === 'dice' || !(a.do === 'score' && a.effect?.kind === 'addRollTimes'));
+}
+
+/** A 🎲 Roll dice button. */
+type DiceAction = Extract<Action, { do: 'dice' }>;
+
+/** The saved dice a 🎲 Roll dice button rolls, if it's linked to some still there (by id: renaming them keeps them). */
+export const buttonDice = (game: Pick<Game, 'dice'>, a: DiceAction): DicePreset | undefined =>
+  a.diceId ? game.dice.find((d) => d.id === a.diceId) : undefined;
+
+/**
+ * Dice typed in a 🎲 Roll dice button's box, as Move by's box takes them: saved dice when it's their name (trimmed, in any
+ * case: "fate dice" is "Fate dice"), linked by id and kept as their own name; else what was typed, as standard dice.
+ */
+export function setButtonDice(game: Pick<Game, 'dice'>, a: DiceAction, text: string): void {
+  const d = game.dice.find((x) => x.name.trim().toLowerCase() === text.trim().toLowerCase());
+  if (d && text.trim()) {
+    a.dice = d.name;
+    a.diceId = d.id;
+  } else {
+    a.dice = text;
+    delete a.diceId;
+  }
 }
 
 /** A 💬 Talk button (a 🪧 Show a slide marked as Talk). */
@@ -194,11 +293,24 @@ export function copyStat(f: StatField, taken: readonly string[]): StatField {
   return copy;
 }
 
-/** A copy of a board game's zone, its screen too (players sent to the original stay there). */
+/** A copy of a board game's zone, its screen and its buttons too (with ids of their own; players sent to the original stay there). */
 export function copyZone(z: BoardZone, taken: readonly string[]): BoardZone {
   const copy = { ...clone(z), id: newId(), name: copyName(z.name, taken) };
   reSlide(copy.slide);
+  if (z.actions) copy.actions = copyActions(z.actions);
   return copy;
+}
+
+/**
+ * Buttons of a board round that sent players to a deleted space or zone point nowhere now (the checklist says so):
+ * every button list of the round, its spaces' and its zones' (boardLists).
+ */
+export function unlinkGotos(round: Pick<BoardGameRound, 'spaces' | 'zones'>, to: { space?: string; zone?: string }): void {
+  for (const a of boardActions(round)) {
+    if (a.do !== 'goto') continue;
+    if (to.space && a.space === to.space) a.space = undefined;
+    if (to.zone && a.zone === to.zone) a.zone = undefined;
+  }
 }
 
 /**

@@ -4,6 +4,7 @@
 import { clampToBoard, closeUpOver, newBoardSpace, nextSpaceName, previousOf, rehome, SPACE_COLORS, spaceById } from './boardgame';
 import type { BoardGameRound, BoardGameState, BoardSpace, Game, Id, Session } from './model';
 import { nameList } from './session';
+import { unlinkGotos } from './listedit';
 
 /**
  * A new space at (x, y). With `after`, it goes after that space on the path: it takes over where that one led (so a
@@ -133,7 +134,8 @@ export function deleteLiveSpace(
   const bridged = closeUpOver(round, s);
   round.spaces = round.spaces.filter((x) => x.id !== id);
   if (round.start === id) round.start = undefined;
-  for (const x of round.spaces) for (const a of [...(x.onPass ?? []), ...(x.onLand ?? [])]) if (a.do === 'goto' && a.space === id) a.space = undefined;
+  // (A Send to it, in a space's buttons or a zone's, points nowhere now.)
+  unlinkGotos(round, { space: id });
   if (bs) rehome(round, bs);
   const who = (pid: Id) => session.players.find((p) => p.id === pid)?.name ?? '?';
   // (A player taken out keeps their place, moved too, for if they come back; the log names only those still playing.)

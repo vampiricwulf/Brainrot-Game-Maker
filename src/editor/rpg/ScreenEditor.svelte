@@ -52,9 +52,11 @@
     return clear(el);
   }
 
-  /** A doorway goes on to where it leads: the panel's screen list has the focus. */
+  /** A doorway goes on to where it leads: the panel's ＋ Add where it leads is open, its screen list has the focus. */
   async function addDoorway(add: (el: SlideElement) => void): Promise<void> {
     add(placeholder('doorway'));
+    await tick();
+    document.querySelector<HTMLButtonElement>('button[data-add-leads]')?.click();
     await tick();
     document.querySelector<HTMLSelectElement>('select[aria-label="Leads to: screen"]')?.focus();
   }

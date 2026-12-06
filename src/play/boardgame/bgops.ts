@@ -1,6 +1,6 @@
 // The board-game host's moves, shared by the host panel, the stage and the keyboard shortcuts. Every change is one
 // undoable step.
-import { describeAction, runAction, stepWords } from '../../lib/actions';
+import { describeAction, holdScores, needsPlayers, runAction, stepWords, type RunContext } from '../../lib/actions';
 import {
   clampSteps,
   currentPlayer,
@@ -19,12 +19,12 @@ import {
 import { isBoardGame, type Action, type BoardGameRound, type BoardGameState, type BoardSpace, type BoardZone, type Game, type Session } from '../../lib/model';
 import { askedUp, nameList, stepOf } from '../../lib/session';
 import { logged } from '../../lib/toolset';
-import { setShown, spaceSeen, type SpaceSeen } from '../../lib/hidden';
+import { setShown, spaceSeen, winHidden, type SpaceSeen } from '../../lib/hidden';
 import { openWheel, quickDice, rollDice, spinWheel, wheelSpentUp } from '../../lib/overlay';
 import { isRespin, parseDice, sliceLabel } from '../../lib/tools';
 import { overlayDoneAt, toolOverlay, type Live, type Overlay } from '../../lib/live';
 import { announce } from '../../lib/announce';
-import { offerIn } from '../host/offered.svelte';
+import { offersIn } from '../host/offered.svelte';
 import { teamsOn } from '../../lib/buzz';
 import { buzzerOn } from '../../lib/remote.svelte';
 
@@ -121,12 +121,71 @@ export function sendNow(game: Game, session: Session, who: string[], to: { space
 
 /**
  * A space's action button as its step and points say it ("Trap Door: Send to Treasure"), and again with a secret space
- * not revealed yet as “? (secret)”, for one window (runAction keeps both).
+ * not revealed yet as “? (secret)”, for one window (runAction keeps both; with `session`, a screen the party hasn't
+ * stood on is "? (not visited)" there, stepWords).
  */
-export function spaceActText(game: Game, seen: SpaceSeen, s: BoardSpace, a: Action, on: 'land' | 'pass', teams: boolean): [text: string, quiet: string] {
+export function spaceActText(
+  game: Game,
+  seen: SpaceSeen,
+  s: BoardSpace,
+  a: Action,
+  on: 'land' | 'pass',
+  teams: boolean,
+  session?: Pick<Session, 'worlds'>,
+): [text: string, quiet: string] {
   // A space named for what it does says it once: “Roll again”, not “Roll again: Roll again”.
   const said = (name: string, what: string) => (name === what ? what : `${name}: ${what}`);
-  return [said(s.name, describeAction(game, a, on, teams)), said(spaceSaid(seen, s, true), stepWords(game, a, on, teams, seen))];
+  return [said(s.name, describeAction(game, a, on, teams)), said(spaceSaid(seen, s, true), stepWords(game, a, on, teams, seen, session))];
+}
+
+/** A zone's button as its step says it ("Shadow Realm: Roll 1d6"), and again for one window (see runZoneAction). */
+export function zoneActText(
+  game: Game,
+  seen: SpaceSeen,
+  z: BoardZone,
+  a: Action,
+  teams: boolean,
+  session?: Pick<Session, 'worlds'>,
+): [text: string, quiet: string] {
+  return [`${z.name}: ${describeAction(game, a, 'zone', teams)}`, `${z.name}: ${stepWords(game, a, 'zone', teams, seen, session)}`];
+}
+
+/**
+ * Where a zone's button's 🤫 offer (and a score card, MERGES-3-SPEC §S) waits: under the zone's card (`zone:<id>`), or
+ * under the row of its buttons on the turn of a player in it (`'zone-turn'`), as a space's waits under its card or the
+ * landing box. The place of the button pressed: one place mounted by both would draw each offer twice.
+ */
+export type ZonePlace = `zone:${string}` | 'zone-turn';
+
+/**
+ * Run an off-board zone's button (MERGES-3-SPEC §Z.5) for `who` (the players picked, else whoever's turn it is; the
+ * turn row's: the player in it whose turn it is), as one step named with the zone ("Shadow Realm: Roll 1d6 (Ann)"). A
+ * zone's name is never secret: in one window (`hide`) its step and what the host is told still say “?” for a secret
+ * space it names. It is never the turn's landing, so Next turn ▶'s check doesn't wait for it. Its 🤫 offer waits at
+ * `at`. Returns what to tell the host.
+ */
+export function runZoneAction(
+  game: Game,
+  session: Session,
+  live: Live,
+  z: BoardZone,
+  a: Action,
+  who: string[],
+  selected: string[],
+  hide: boolean,
+  at: ZonePlace,
+): string {
+  const { round, bs, seen } = boardNow(game, session);
+  if (!round || !bs || !seen) return 'No board';
+  if (needsPlayers(a, game) && !who.length) return 'Pick who it’s for first';
+  // (For the players picked: nobody picked, it does nothing.)
+  if ('who' in a && a.who === 'selected' && !selected.length) return 'Pick who it’s for first (1–9)';
+  const teams = buzzerOn(game.settings) && teamsOn(game.settings);
+  return runAction(
+    { game, session, live, board: round, bs, hide, selected, chosen: who, teams, ...offersIn(session, at) },
+    a,
+    ...zoneActText(game, seen, z, a, teams, session),
+  );
 }
 
 /**
@@ -151,6 +210,45 @@ export function setSpaceShown(session: Session, round: BoardGameRound, s: BoardS
 
 /** Show a hidden space to viewers, as one step (see setSpaceShown). */
 export const revealSpace = (session: Session, round: BoardGameRound, s: BoardSpace): void => setSpaceShown(session, round, s, true);
+
+/** The host panel's 🏆 How to win line (winLine). */
+export type WinLine = {
+  /** What it prints: "🏆 <rule>", with " (secret)" while hidden; in one window while hidden "🏆 How to win (secret)". */
+  text: string;
+  /** Its tooltip (never the rule's words). */
+  title: string;
+  /** One window, hidden: the rule's words wait behind 🫣 Peek (they're not in `text`). */
+  peek: boolean;
+  /** What it offers: 👁 Show to viewers while it's hidden, 🙈 Hide from viewers while it's shown. */
+  verb: 'show' | 'hide';
+};
+
+/**
+ * The host panel's How to win line (MERGES-3-SPEC §W.5), or null when the round has none. `dual`: two windows (the
+ * panel isn't on stream). In one window a rule viewers don't see is "How to win (secret)", its words behind 🫣 Peek: the
+ * line never holds them then.
+ */
+export function winLine(round: BoardGameRound, session: Pick<Session, 'reveals'>, dual: boolean): WinLine | null {
+  const rule = round.winNotes?.trim();
+  if (!rule) return null;
+  if (!winHidden(session, round)) return { text: `🏆 ${rule}`, title: 'Shown on the board', peek: false, verb: 'hide' };
+  if (dual) return { text: `🏆 ${rule} (secret)`, title: 'Only you see this: viewers don’t until you show it', peek: false, verb: 'show' };
+  return {
+    text: '🏆 How to win (secret)',
+    title: 'Viewers don’t see it until you show it: hold 🫣 Peek to read it here (viewers see it too while you hold it)',
+    peek: true,
+    verb: 'show',
+  };
+}
+
+/**
+ * Show a round's How to win to viewers (`shown`), or hide it, as one step, for tonight only (the editor's "Show it on
+ * the board" says how it starts). Its words never quote the rule. Nothing when it's that way already, or has no text.
+ */
+export function setWinShown(session: Session, round: BoardGameRound, shown: boolean): void {
+  if (!round.winNotes?.trim() || winHidden(session, round) !== shown) return;
+  setShown(session, { kind: 'win', round }, shown, [shown ? 'Show How to win to viewers' : 'Hide How to win from viewers']);
+}
 
 /** Make it a player's turn (a way to pick at a fork, and a pending Roll again, are dropped). */
 export function setTurn(game: Game, session: Session, playerId: string): void {
@@ -197,13 +295,13 @@ export function runSpace(
   const { round, bs, seen } = boardNow(game, session);
   const list = space[which] ?? [];
   if (!round || !bs || !seen || !list.length) return `${space.name} has no actions`;
-  const at = bs.last?.landed === space.id ? 'land' : `space:${space.id}`;
+  const at = spacePlace(bs, space);
   // A roll, a spin or a question decides what comes next (a fight: win or lose): only that runs, and the host presses
   // the outcome it came to (running them all would win and lose at once).
   const decides = list.find(decidingAction);
   const run = decides ? [decides] : list;
   let said: string[] = [];
-  const ctx = {
+  const ctx: RunContext = {
     game,
     session,
     live,
@@ -213,7 +311,7 @@ export function runSpace(
     selected: picked ?? who,
     chosen: who,
     teams: buzzerOn(game.settings) && teamsOn(game.settings),
-    offerCard: offerIn(session, at),
+    ...offersIn(session, at, bs),
   };
   const on = which === 'onPass' ? 'pass' : 'land';
   // (Its step says it both ways: one window shows the quiet one, whichever window ran it. Neither that nor what one
@@ -221,7 +319,7 @@ export function runSpace(
   const [text, quiet] = [false, true].map(
     (h) =>
       `${spaceSaid(seen, space, h)}: ${actsShown(seen, space, run, h)
-        .map((a) => (h ? stepWords(game, a, on, ctx.teams, seen) : describeAction(game, a, on, ctx.teams)))
+        .map((a) => (h ? stepWords(game, a, on, !!ctx.teams, seen, session) : describeAction(game, a, on, !!ctx.teams)))
         .join(', ')}`,
   );
   const go = () =>
@@ -231,17 +329,28 @@ export function runSpace(
       () => {
         const shown = actsShown(seen, space, run, hide);
         said = run.flatMap((a) => {
-          const r = runAction(ctx, a, ...spaceActText(game, seen, space, a, on, ctx.teams));
+          const r = runAction(ctx, a, ...spaceActText(game, seen, space, a, on, !!ctx.teams, session));
           return shown.includes(a) ? [r] : [];
         });
       },
       undefined,
       quiet,
     );
-  if (which === 'onLand') runLanding(game, session, space, go);
-  else go();
+  // (A score card a button puts up waits with the step: an Undo of the run takes it off too.)
+  holdScores(session, ctx.offerScore, (offerScore) => {
+    ctx.offerScore = offerScore;
+    if (which === 'onLand') runLanding(game, session, space, go);
+    else go();
+  });
   return decides ? `${said.join(' · ')}: then press the outcome` : said.join(' · ');
 }
+
+/**
+ * Where what a space's buttons put up waits: under the landing box when it's where the turn's move landed ('land': Next
+ * turn ▶ asks about a score card left there, and it goes at the next turn), else under the space's card.
+ */
+export const spacePlace = (bs: Pick<BoardGameState, 'last'>, space: Pick<BoardSpace, 'id'>): string =>
+  bs.last?.landed === space.id ? 'land' : `space:${space.id}`;
 
 /**
  * Run a space's landing actions with `run`, whichever way: its landing row's buttons in the host panel, its card's (▶ Run

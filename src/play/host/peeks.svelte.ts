@@ -1,6 +1,7 @@
 // 🫣 Peek (Peek.svelte): the one way, in one window (the host panel on stream), to see here what the panel keeps masked: a player's
 // 🔒 tokens and stats, a hidden object's card, a 🤫 card's typed words, a secret space's name and buttons, the Final's
-// typed wagers, a question button's answer, the 📝 notes still waiting, the RPG full map's screen names. Held (on while pressed) or a toggle where the
+// typed wagers, a question button's answer, the 📝 notes still waiting, the RPG full map's screen names, a board game's
+// How to win viewers don't see yet. Held (on while pressed) or a toggle where the
 // host types or clicks behind it (on until its box closes or its selection moves). Every peek open lights the status
 // line's ⚠ Viewers see this (HostPanel's viewersSee), wherever it sits: this count, not the panel's slots.
 

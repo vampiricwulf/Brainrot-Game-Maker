@@ -3,7 +3,8 @@
 // characters, the world's menu, one set of ↶ ↷, and the theme's clue text and preview. Also: Enter in a category's
 // name, the last clue's Ctrl+Enter, Import clues keeping what was pasted, slice weights, ＋ buttons that put the
 // focus on what they add, and a board's six columns fitting a narrower window. Also: an RPG screen pasted into
-// another game bringing the tokens and stats its objects use, and undone where it was pasted. And the sample game's
+// another game bringing the tokens and stats its objects use (that game's own Gold, the same as the screen's), undone
+// where it was pasted, one Undo taking what it brought too. And the sample game's
 // sidebar at 1280×720, pages opening at their top, and a round's name on a tablet; its round pages at 1920 (one header
 // width; the slide of a slides round, a Final and the tiebreaker filling it, and the clue editor the window), the slide's
 // buttons all one size, and the board's two count lines level. And a reload mid-edit coming back on the page, round and
@@ -600,6 +601,25 @@ try {
   assert((await page.getByLabel('Object class').inputValue()) === 'doorway', 'the 🚪 Doorway button places a doorway');
   assert(await page.getByLabel('Leads to: screen').evaluate((s) => s === document.activeElement), 'and its screen list has the focus');
   await page.getByLabel('Leads to: screen').selectOption({ label: 'Screen B1' });
+  // (MERGES-3-SPEC §D: picking where it leads makes its 🚪 Go to a screen entry, and ＋ Add where it leads goes.)
+  const doorRows = page.getByRole('list', { name: 'Buttons' }).getByRole('listitem');
+  const doorRow = doorRows.filter({ has: page.locator('.head b', { hasText: '🚪 Go to a screen' }) });
+  await doorRow.waitFor();
+  assert(
+    (await doorRows.count()) === 1 &&
+      (await doorRow.getByLabel('Leads to: screen').locator('option:checked').innerText()) === 'Screen B1' &&
+      (await doorRow.getByLabel('Arrive at').count()) === 1 &&
+      (await page.getByRole('button', { name: '＋ Add where it leads' }).count()) === 0,
+    'picking where a doorway leads makes its 🚪 Go to a screen button (to Screen B1, with Arrive at), and ＋ Add where it leads goes',
+  );
+  // Made another kind, it keeps it as a plain button; made a doorway again, it leads there again.
+  await page.getByLabel('Object class').selectOption('interactable');
+  assert(
+    (await doorRow.count()) === 1 && (await doorRow.getByLabel('Leads to: screen').locator('option:checked').innerText()) === 'Screen B1',
+    'changing a doorway’s kind keeps its Go to a screen button',
+  );
+  await page.getByLabel('Object class').selectOption('doorway');
+  assert((await page.getByRole('button', { name: '＋ Add where it leads' }).count()) === 0, 'made a doorway again, it already leads somewhere');
   // 💠 Tokens ▾: a pile of any token the players hold (the HP preset above is one), or a new token made here.
   await page.getByRole('button', { name: '💠 Tokens ▾' }).click();
   const itemMenu = (await page.getByRole('menu').getByRole('menuitem').allInnerTexts()).map((t) => t.split('\n')[0].trim());
@@ -675,6 +695,50 @@ try {
   await until(async () => (await rowNames()) === '💬 Talk', 'Ctrl+Z took the class change and its 🛒 Open a shop back');
   assert((await page.getByLabel('Object class').inputValue()) === 'npc', 'one Ctrl+Z takes back the class change to 🛒 Shop with its button');
   await page.getByRole('button', { name: '◀ Back to the map' }).click();
+  // (MERGES-3-SPEC §D, D3) A screen's 🚪 badge and its Doorways list count every way to another screen. Start's doorway
+  // is its one line (its pile and character lead nowhere); B1 has none until a character's 🚪 Go to a screen gives it
+  // the badge and a line, and a doorway there with two ways is one more line, not two.
+  const doorBadge = (name) => page.getByRole('button', { name, exact: true }).locator('[title^="Has ways out"]');
+  const doorLines = () => page.locator('[data-doorways] li').allInnerTexts();
+  const startLines = await doorLines();
+  assert(
+    (await doorBadge('Screen Start').count()) === 1 &&
+      startLines.length === 1 &&
+      /→ .*B1$/.test(startLines[0]) &&
+      (await doorBadge('Screen Screen B1').count()) === 0,
+    `Start's doorway is its one Doorways line and badges it; B1 has no way out yet (${startLines.join(' | ')})`,
+  );
+  const addGoTo = async () => {
+    await buttonList.locator('[data-add-action]').click();
+    await page
+      .getByRole('menu')
+      .getByRole('menuitem', { name: /^🚪 Go to a screen/ })
+      .click();
+    await page.getByRole('menu').waitFor({ state: 'detached' });
+  };
+  await page.getByRole('button', { name: 'Screen Screen B1', exact: true }).click();
+  await page.getByRole('button', { name: '✎ Edit screen' }).click();
+  await page.getByRole('button', { name: '🧙 Character' }).click();
+  await addGoTo();
+  await buttonRows.last().getByLabel('Leads to: screen').selectOption({ label: 'Start' });
+  await page.getByRole('button', { name: '◀ Back to the map' }).click();
+  const leverLines = await doorLines();
+  assert(
+    (await doorBadge('Screen Screen B1').count()) === 1 && leverLines.length === 1 && /^Character → .*Start$/.test(leverLines[0]),
+    `a character's 🚪 Go to a screen, with no Doorway, badges its screen and is a Doorways line (${leverLines.join(' | ')})`,
+  );
+  await page.getByRole('button', { name: '✎ Edit screen' }).click();
+  await page.getByRole('button', { name: '🚪 Doorway' }).click();
+  await page.getByLabel('Leads to: screen').selectOption({ label: 'Start' });
+  await addGoTo();
+  await until(async () => (await buttonRows.count()) === 2, 'the doorway has two 🚪 Go to a screen buttons');
+  await buttonRows.last().getByLabel('Leads to: screen').selectOption({ label: 'Screen B1' });
+  await page.getByRole('button', { name: '◀ Back to the map' }).click();
+  const twoWays = await doorLines();
+  assert(
+    twoWays.length === 2 && twoWays[0] === leverLines[0] && /→ .*(Start, .*B1|B1, .*Start)$/.test(twoWays[1]),
+    `a doorway with two ways is one Doorways line naming both (${twoWays.join(' | ')})`,
+  );
   // A map renamed on its tab, then the round's name box clicked: the typing goes there, not to the tab.
   const mapTab = page.getByRole('tablist', { name: 'Maps' }).getByRole('tab');
   await mapTab.first().dblclick();
@@ -813,6 +877,7 @@ try {
   assert(true, 'New asks before replacing a game with only a title and theme changes, and keeps it in Recent games');
 
   // ---------- An RPG screen pasted into another game brings the tokens and stats its objects use ----------
+  // (One the game has the same of is its own: MERGES-3-SPEC §X.2.)
   await page.getByRole('button', { name: /Try a sample game/ }).click();
   await tabs.filter({ hasText: 'Adventure' }).click();
   await page.getByRole('button', { name: 'Screen Forest' }).click();
@@ -823,9 +888,17 @@ try {
   await page.locator('.data-notice', { hasText: '“Sample game” was replaced.' }).waitFor();
   await editorReady(page);
   await page.locator('.first-round .mode', { hasText: 'RPG' }).click();
-  // (A game with a token already: the ones the screen brings are added to it.)
+  // (A game with tokens already: the ones the screen brings are added to it, but for the Gold, which this game has the
+  // same of, so the screen uses this game's own.)
   await page.getByRole('button', { name: '💠 Tokens & stats' }).click();
   await page.getByRole('button', { name: /HP \(bar/ }).click();
+  await page.getByRole('button', { name: '＋ 🪙 Gold', exact: true }).click();
+  const tokenNames = async () => {
+    await page.getByRole('button', { name: /^💠 Tokens & stats/ }).click();
+    return await page.getByLabel('Token name').evaluateAll((els) => els.map((e) => /** @type {HTMLInputElement} */ (e).value));
+  };
+  /** @param {string[]} names @param {string} name */
+  const count = (names, name) => names.filter((n) => n === name).length;
   const adventure = tabs.filter({ hasText: 'Adventure' });
   await adventure.click();
   const cell = page.getByRole('button', { name: 'Add a screen at column 2, row 1' });
@@ -833,6 +906,8 @@ try {
   await page.keyboard.press('Control+v');
   const forest = page.getByRole('button', { name: 'Screen Forest' });
   await forest.waitFor();
+  await toastsIn(page, { hasText: 'Used this game’s “Gold”' }).waitFor({ timeout: 5000 });
+  assert(true, 'a screen pasted into a game with the same Gold uses that game’s own, and a toast says so');
   // Undone and redone, it shows on the map it was pasted on (not on 💠 Tokens & stats with what it brought).
   const onMap = async (shown) => (await adventure.getAttribute('aria-current')) === 'page' && (await shown.isVisible());
   await page.keyboard.press('Control+z');
@@ -859,6 +934,22 @@ try {
     picks[0].includes('Potion') && picks[1].includes('Gold') && !picks.join().includes('Deleted') && !picks.join().includes('⚠'),
     `a screen pasted into another game keeps its Potion and Gold (${picks.join(' | ')})`,
   );
+  await page.getByRole('button', { name: '◀ Back to the map' }).click();
+  const brought = await tokenNames();
+  assert(
+    count(brought, 'Potion') === 1 && count(brought, 'Gold') === 1 && count(brought, 'HP') === 1,
+    `it brought its Potion, and no second Gold (${brought})`,
+  );
+  // One Undo takes the screen and what it brought away together; Redo brings all of it back.
+  await header.getByRole('button', { name: 'Undo (Ctrl+Z)' }).click();
+  assert(await until(async () => count(await tokenNames(), 'Potion') === 0), 'one Undo takes the Potion away…');
+  await adventure.click();
+  await forest.waitFor({ state: 'detached' });
+  assert(true, '…and the screen with it');
+  await header.getByRole('button', { name: 'Redo (Ctrl+Y)' }).click();
+  await adventure.click();
+  await forest.waitFor();
+  assert(await until(async () => count(await tokenNames(), 'Potion') === 1), 'Redo brings the screen and its Potion back together');
 
   // ---------- The sample game: its sidebar, scrolling and a round's name on a tablet ----------
   // (On a page of its own: no notice over the editor.) With the sample's five rounds the sidebar fits at 1280×720,
@@ -1235,7 +1326,8 @@ try {
     await roundTab(/Board game/).click();
     const views = pp.locator('div.tabs[aria-label="Edit"]');
     await views.waitFor();
-    for (const view of [/Spaces/, /Board backdrop/, /Off-board zones/]) {
+    // (Two views: the zones are listed in the Spaces view's side panel, MERGES-3-SPEC §Z.2.)
+    for (const view of [/Spaces/, /Board backdrop/]) {
       await views.getByRole('button', { name: view }).first().click();
       await fits(`the board game's ${view.source} view`);
     }
