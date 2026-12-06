@@ -38,6 +38,7 @@ import {
   headingOf,
   inside,
   leftNow,
+  mayAsk,
   likelyVerdict,
   mainQuick,
   mainStep,
@@ -672,6 +673,32 @@ describe('what’s left (3.4)', () => {
       'reveal',
       [['first: 1 of 2 phones answered (Ann hasn’t yet).', '⏱️ Start the countdown [T] ⏎ · close']],
     ]);
+  });
+
+  it('C: a pop-up asked out loud over a ✍ clue or the ✍ tiebreaker asks nothing about their answers at its reveal', () => {
+    const { g, s } = setup();
+    const popup = () => ({
+      id: 'p',
+      at: 1000,
+      round: s.currentRound,
+      from: 'Token',
+      q: { questionSlide: textSlide('What has keys?'), answerSlide: textSlide('A piano') },
+    });
+    // Over an open ✍ clue, Cat's answer still coming: the clue's answers, not the pop-up's.
+    openClue(s, REF, g);
+    s.asked = popup();
+    const seats = { a: { text: 'Paris' }, b: { text: 'Lyon' } };
+    const overClue = ctx(g, s, { everyone: true, answers: { seats, locked: false }, phones: ['a', 'b', 'c'], clockUp: true });
+    const reveal = mainStep(overClue)!;
+    expect([reveal.id, leftNow(overClue, reveal), mayAsk(reveal)]).toEqual(['popreveal', [], true]);
+    s.asked = null;
+    // Over the ✍ tiebreaker, Ann's answer still coming: the tiebreaker's round, not the pop-up's.
+    g.tiebreaker = { questionSlide: textSlide('Closest to 100'), answerSlide: textSlide('97'), everyone: true };
+    startTiebreaker(s);
+    s.asked = popup();
+    const overTb = ctx(g, s, { round: { tag: 'tb', ids: ['a', 'c'], seats: { c: { text: '95' } }, open: true }, phones: ['a', 'b', 'c'] });
+    const tbReveal = mainStep(overTb)!;
+    expect([tbReveal.id, leftNow(overTb, tbReveal)]).toEqual(['popreveal', []]);
   });
 
   it('D: a tile’s 🤫 card not sent, at the reveal: its name and who it’s for (greyed with why when the room is full)', () => {

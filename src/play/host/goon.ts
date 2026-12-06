@@ -670,7 +670,8 @@ export function toolGateItems(c: GoCtx): LeftItem[] {
  * A step the check can ask before (the others never do: an intro, a slide, the next round, a Daily Double's question,
  * the Final's reveals starting).
  */
-export const mayAsk = (st: Step): boolean => ['reveal', 'done', 'tool', 'finalshow', 'finalreveal', 'spot', 'finish', 'results', 'turn'].includes(st.id);
+export const mayAsk = (st: Step): boolean =>
+  ['reveal', 'popreveal', 'done', 'tool', 'finalshow', 'finalreveal', 'spot', 'finish', 'results', 'turn'].includes(st.id);
 
 /**
  * ▦ Done ▶ board as a skip (the clue's row, while the blue button is 👁 Reveal answer), or the tiebreaker's ↩ Back to
@@ -892,6 +893,15 @@ function answersItems(c: GoCtx): LeftItem[] {
     c.session.players.map((p) => p.id),
     FLOW.reveal.label,
   );
+}
+
+/**
+ * A ✍ question pop-up's answers still coming in, at its 👁 Reveal answer: only its own round's. A pop-up asked out loud
+ * over a ✍ clue or the ✍ tiebreaker asks nothing (revealing its answer locks nothing of theirs).
+ */
+function popAnswersItems(c: GoCtx): LeftItem[] {
+  const a = askedUp(c.session);
+  return a && c.round?.tag === askTag(a) ? answersItems(c) : [];
 }
 
 /**
@@ -2243,7 +2253,7 @@ export function leftNow(c: GoCtx, step: Step): LeftItem[] {
       : step.id === 'done'
         ? [...partnerJudgeItems(c), ...scoreItems(c), ...judgeItems(c), ...rankItems(c)]
         : step.id === 'popreveal'
-          ? answersItems(c)
+          ? popAnswersItems(c)
           : step.id === 'slide' || step.id === 'nextround'
             ? rankItems(c)
             : step.id === 'question'
