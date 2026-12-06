@@ -494,6 +494,32 @@ describe('an undo history goes on after an update (migrationKeeps)', () => {
     expect(migrationKeeps(migrateGame(JSON.parse(plain)), plain)).toBe(true);
   });
 
+  /** A game with saved "Fate dice" whose one face has a 🎲 Roll dice button saying `dice` (linked when `diceId`). */
+  const withRoll = (dice: string, diceId?: string) => {
+    const g = migrateGame(newGame());
+    const roll = { id: 'b', do: 'dice', dice, ...(diceId ? { diceId } : {}) } as const;
+    g.dice = [{ id: 'fate', name: 'Fate dice', showTotal: true, dice: [{ id: 'die', sides: 1, count: 1, customFaces: [{ label: '1', actions: [roll] }] }] }];
+    return g;
+  };
+
+  it('a linked 🎲 Roll dice button’s name brought up to date (its dice renamed since): kept', () => {
+    const plain = JSON.stringify(withRoll('Old name', 'fate'));
+    const game = migrateGame(JSON.parse(plain));
+    expect(game.dice[0].dice[0].customFaces![0].actions[0]).toMatchObject({ dice: 'Fate dice', diceId: 'fate' });
+    expect(migrationKeeps(game, plain)).toBe(true);
+  });
+
+  it('…but a button not linked before, whose `dice` changes, is not', () => {
+    const before = withRoll('fate');
+    const plain = JSON.stringify(before);
+    const game = migrateGame(JSON.parse(plain));
+    expect(game.dice[0].dice[0].customFaces![0].actions[0]).toMatchObject({ dice: 'Fate dice', diceId: 'fate' });
+    expect(migrationKeeps(game, plain)).toBe(false);
+    // (Nor an unlinked one whose text differs, as the comparison sees it.)
+    const other = withRoll('2d6');
+    expect(migrationKeeps(withRoll('3d6'), JSON.stringify(other))).toBe(false);
+  });
+
   describe('…unless its steps could bring back a wheel’s old score effect or countdown (stepsBringBackOutcomes)', () => {
     /** A game with one wheel, as plain JSON, its first slice with `old` (as the previous version saved it) when given. */
     const withWheel = (old?: Record<string, unknown>) => {

@@ -2475,13 +2475,13 @@ describe('a 🎲 Roll dice button remembers saved dice by id (MERGES-3-SPEC §L.
     expect(migrationKeeps(migrateGame(JSON.parse(text)), text)).toBe(true);
   });
 
-  it('dice renamed since the last load: the name is brought up to date once (the history starts again then)', () => {
+  it('dice renamed since the last load: the name is brought up to date, and the undo history goes on', () => {
     const once = migrateGame(withButtons('Fate dice'));
     once.dice[0].name = 'Chaos dice';
     const text = JSON.stringify(once);
     const again = migrateGame(JSON.parse(text));
     for (const a of rolls(again)) expect(a).toMatchObject({ dice: 'Chaos dice', diceId: 'fate' });
-    expect(migrationKeeps(again, text)).toBe(false);
+    expect(migrationKeeps(again, text)).toBe(true);
     const third = JSON.stringify(again);
     expect(migrationKeeps(migrateGame(JSON.parse(third)), third)).toBe(true);
   });

@@ -125,8 +125,22 @@ export function migrationKeeps(game: Game, plain: string): boolean {
     if (before.tokensVersion === undefined) before.tokensVersion = game.tokensVersion;
     if (before.platesVersion === undefined) before.platesVersion = game.platesVersion;
   }
-  return sameContent(game, before);
+  return sameContent(sansLinkedDiceName(game), sansLinkedDiceName(before));
 }
+
+/**
+ * A linked 🎲 Roll dice button's `dice` is only its dice's name kept for an older app, brought up to date on load
+ * (linkButtonDice): left out of migrationKeeps's comparison, so dice renamed since the last load keep the undo history
+ * (its steps set values without checking what they were: a name brought up to date breaks none). The label, the row and
+ * the roll go by `diceId`.
+ */
+const sansLinkedDiceName = (v: unknown): unknown => {
+  if (Array.isArray(v)) return v.map(sansLinkedDiceName);
+  if (!v || typeof v !== 'object') return v;
+  const o = v as Record<string, unknown>;
+  const linked = o.do === 'dice' && typeof o.diceId === 'string' && !!o.diceId;
+  return Object.fromEntries(Object.entries(o).map(([k, x]) => [k, linked && k === 'dice' ? '' : sansLinkedDiceName(x)]));
+};
 
 /** Keys a wheel slice's, die face's or dice total's outcome had before When it lands (moved into its list since). */
 const OLD_OUTCOME_KEYS = new Set(['scoreAction', 'timerSeconds']);
