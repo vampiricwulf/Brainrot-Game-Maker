@@ -1077,7 +1077,7 @@ try {
     await openThemeShare(p);
     const [chooser] = await Promise.all([p.waitForEvent('filechooser'), p.getByRole('button', { name: '📥 Import theme…' }).click()]);
     await chooser.setFiles(lookPath);
-    const imported = p.getByRole('dialog', { name: /^Theme “/ });
+    const imported = p.getByRole('dialog', { name: /Theme “/ });
     await imported.waitFor();
     await imported.getByRole('button', { name: '🎨 Use in this game' }).click();
     await imported.waitFor({ state: 'detached' });
