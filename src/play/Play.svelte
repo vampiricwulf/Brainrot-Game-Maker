@@ -1009,12 +1009,12 @@
     if (!wallQuestion(game, session, w.clue)) untrack(() => delete session.answerWall);
   });
   /**
-   * 📺 Show their answers (names: with who wrote each) or, null, off the stage: one step. For the Question in front (the
-   * open clue, or a ✍ question pop-up), once its answer is up; its tag is the wall's.
+   * 📺 Show their answers (names: with who wrote each) or, null, off the stage: one step. For the Question in front (a ✍
+   * question pop-up, or the open clue; a pop-up played out loud over a clue: the clue's), once its answer is up; its tag
+   * is the wall's.
    */
   function answerWallSet(names: boolean | null): void {
-    const q = onAir.top;
-    const id = q && wallQuestion(game, session, q.tag) ? q.tag : null;
+    const id = [onAir.top, onAir.beneath].find((q) => q && wallQuestion(game, session, q.tag))?.tag;
     if (!id) return;
     logged(
       session,

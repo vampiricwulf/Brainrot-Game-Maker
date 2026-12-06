@@ -597,8 +597,14 @@ try {
       await players.waitFor();
       await players.getByRole('group', { name: "Ann's card" }).getByRole('button', { name: 'Orb: more' }).click();
       await host.locator('.cm[role="menu"]').getByRole('menuitem', { name: '▶ Spend 1' }).click();
-      if (await players.isVisible()) await host.keyboard.press('Escape');
       await stageBoxIn(host).locator('[data-asked]').getByText('Riddle-orb question').waitFor();
+      // (👥 Players closed once the question is up, if it's still open: its own Esc, never the pop-up's.)
+      await sleep(300);
+      if (await players.isVisible()) {
+        await host.keyboard.press('Escape');
+        await players.waitFor({ state: 'detached' });
+      }
+      assert((await stageBoxIn(host).locator('[data-asked]').count()) === 1, 'the question is still up once 👥 Players is closed');
     };
     const audPic = aud.locator('[data-asked] [data-el="el_riddle_pic"]');
     const audCovered = async () => (await audPic.locator('.cover-card').count()) === 1 && (await audPic.locator('img').count()) === 0;

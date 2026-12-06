@@ -421,9 +421,25 @@ describe('button labels', () => {
       'Debate › Slide 1 › Card 1',
       'Debate › Slide 1 › Card 2 (blurred)',
       'Debate › Slide 1 › Card Mystery',
-      'Token: Orb › Card 1',
+      'Token: Orb › question › Card 1',
     ]);
     expect(describeAction(game, { id: 'oq2', do: 'reveal', item: orbPic.id })).toBe('Show card 1');
+    // (Saved and opened again, its cover stays.)
+    const reopened = migrateGame(JSON.parse(JSON.stringify(game)));
+    const q2 = reopened.statFields?.[0].onUse?.[0];
+    expect(q2?.do === 'question' && q2.question.elements[0].cover).toEqual({ look: 'card' });
+    // (An RPG object hidden under a card is the object's own 🙈, never a slide item a Show can aim at.)
+    const world = newWorld('Caves');
+    const obj: SlideElement = { ...newImageEl('m4'), name: 'Bat', secret: true, cover: { look: 'card' }, role: { class: 'npc', actions: [] } };
+    world.maps[0].screens[0].slide.elements.push(obj);
+    game.worlds = [world];
+    expect(coveredItems(game).map((x) => x.where)).toEqual([
+      'Debate › Slide 1 › Card 1',
+      'Debate › Slide 1 › Card 2 (blurred)',
+      'Debate › Slide 1 › Card Mystery',
+      'Token: Orb › question › Card 1',
+    ]);
+    delete game.worlds;
     delete game.statFields;
     const show: Action = { id: '1', do: 'reveal', item: b.id };
     expect(describeAction(game, show)).toBe('Show card 2 (blurred)');

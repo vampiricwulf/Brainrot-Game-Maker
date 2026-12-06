@@ -170,10 +170,36 @@ export function coveredItems(game: Game): CoveredItem[] {
     questionSlides(game.tiebreaker).forEach((slide, j) => add(slide, `Tiebreaker › question${j ? ` slide ${j + 1}` : ''}`));
     add(game.tiebreaker.answerSlide, 'Tiebreaker › answer');
   }
-  // Question buttons' slides (allSlides walks every button list: an RPG object's, a space's, a token's, a wheel slice's,
-  // a die face's). Only theirs carry covers there: a pop-up's and a 🤫 card's never do (the editor takes them off).
-  const seen = new Set(out.map((x) => x.slide));
-  for (const { slide, where } of allSlides(game)) if (!seen.has(slide) && slide.elements.some((e) => e.cover)) (seen.add(slide), add(slide, where));
+  // "❓ Ask a question" buttons' question and answer slides (never their 🤫 cards').
+  for (const { actions, where } of buttonLists(game))
+    for (const a of actions ?? [])
+      if (a.do === 'question') {
+        const qs = [a.question, ...(a.extraSlides ?? [])];
+        qs.forEach((slide, j) => add(slide, `${where} › question${qs.length > 1 ? ` slide ${j + 1}` : ''}`));
+        add(a.answer, `${where} › answer`);
+      }
+  return out;
+}
+
+/**
+ * Every Buttons list in the game, named as allSlides names where its slides are: an RPG object's (every look), a board
+ * space's, a wheel slice's or die face's (allOutcomes), an old item's and a token's Spend.
+ */
+function buttonLists(game: Game): { actions: Action[] | undefined; where: string }[] {
+  const out: { actions: Action[] | undefined; where: string }[] = [];
+  for (const w of game.worlds ?? [])
+    for (const m of w.maps)
+      for (const sc of m.screens)
+        for (const look of [{ name: '', slide: sc.slide }, ...(sc.variants ?? [])])
+          for (const el of look.slide.elements)
+            out.push({ actions: el.role?.actions, where: `${w.name} · ${m.name} · ${sc.name}${look.name ? ` (${look.name})` : ''} · ${el.name || 'object'}` });
+  game.rounds.forEach((r, ri) => {
+    if (isBoardGame(r))
+      for (const sp of r.spaces) out.push({ actions: [...(sp.onPass ?? []), ...(sp.onLand ?? [])], where: `${roundName(r, ri)} · ${sp.name}` });
+  });
+  for (const { name, outcome: o } of allOutcomes(game)) out.push({ actions: o.actions, where: `${name}: ${o.label}` });
+  for (const it of game.items ?? []) out.push({ actions: it.onUse, where: `Item: ${it.name}` });
+  for (const f of game.statFields ?? []) out.push({ actions: f.onUse, where: `Token: ${f.name}` });
   return out;
 }
 
