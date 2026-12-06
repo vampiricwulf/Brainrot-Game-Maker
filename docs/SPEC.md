@@ -2135,7 +2135,7 @@ there.
   ✔ / ✘ leave its events alone. Each ranked plate gets a pop with its medal ("🥇 Cy +4"; a place worth nothing: "Di 4th").
   A cover marked 🏅 Ranked when uncovered (`Cover.ranked`, the editor's tick under 🙈 Hidden in play, one history step)
   opens the Rank row on it when it's uncovered on its own (a click, its 🙈 Hidden here button, its menu, `Q`; never ✨
-  Show all, an Undo or a Redo), keyed `clue#cover` on a clue's slide, else `cover#id` (an item put on the stage always, so one still there after
+  Show all, an Undo or a Redo), keyed `clue#cover` on a clue's slide, `ask:<firing>#cover` on a question pop-up's (rankops.ts rankKeyNow: each firing covers its picture again and ranks it afresh, so a second landing doesn't take back the first's placements), else `cover#id` (an item put on the stage always, so one still there after
   its clue closes is the same ranking), and headed with its card's
   label ("Card 2" for a numbered one); covered again, its row closes. The check before going on (`slide`, `nextround`,
   `done`, and a board game's Next turn ▶, `turn`) asks about each shown ranked cover on stage with no ranking counted:
