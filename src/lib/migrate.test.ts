@@ -461,6 +461,14 @@ describe('hand-edited games', () => {
     expect([t.tileGradient, t.clueFont, t.headerLine]).toEqual([undefined, undefined, undefined]);
     g.theme = 'pastel';
     expect(migrateGame(plain(g)).theme).toEqual({ ...newGame().theme, source: undefined });
+    // The clue text's look: a good one survives a load, a bad field of it goes, and one with nothing good goes whole.
+    const good = { size: 72, weight: 700, stroke: { color: '#000000', width: 8 }, shadow: null, align: 'left' };
+    g.theme = { ...presetTheme('classic'), clueLook: good };
+    expect(migrateGame(plain(g)).theme.clueLook).toEqual(good);
+    g.theme = { ...presetTheme('classic'), clueLook: { ...good, size: 'big', glow: { color: 'url(x)', blur: 3 }, onclick: 'x' } };
+    expect(migrateGame(plain(g)).theme.clueLook).toEqual({ weight: 700, stroke: { color: '#000000', width: 8 }, shadow: null, align: 'left' });
+    g.theme = { ...presetTheme('classic'), clueLook: 'big' };
+    expect(Object.hasOwn(migrateGame(plain(g)).theme, 'clueLook')).toBe(false);
     g.theme = { ...presetTheme('pastel'), tile: 'nope!' };
     expect(migrateGame(plain(g)).theme.tile).toBe(presetTheme('pastel').tile);
   });

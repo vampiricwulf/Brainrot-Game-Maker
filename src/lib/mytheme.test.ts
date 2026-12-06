@@ -46,16 +46,17 @@ describe('my theme', () => {
   });
 
   it('keeps the clue text look and the OBS stage background', () => {
-    const t = { ...presetTheme('neon'), clueFont: 'Georgia, serif', clueColor: '#ffeeaa', stageBg: 'green' as const };
+    const clueLook = { size: 72, stroke: { color: '#000000', width: 8 }, shadow: null };
+    const t = { ...presetTheme('neon'), clueFont: 'Georgia, serif', clueColor: '#ffeeaa', clueLook, stageBg: 'green' as const };
     expect(saveMyTheme(t)).toBe(true);
     const mine = loadMyTheme()!;
-    expect(mine).toMatchObject({ clueFont: 'Georgia, serif', clueColor: '#ffeeaa', stageBg: 'green' });
-    const other = { ...presetTheme('classic'), clueFont: 'Impact', stageBg: 'magenta' as const };
-    expect(withMyTheme(other, mine)).toMatchObject({ clueFont: 'Georgia, serif', clueColor: '#ffeeaa', stageBg: 'green' });
+    expect(mine).toMatchObject({ clueFont: 'Georgia, serif', clueColor: '#ffeeaa', clueLook, stageBg: 'green' });
+    const other = { ...presetTheme('classic'), clueFont: 'Impact', clueLook: { size: 40 }, stageBg: 'magenta' as const };
+    expect(withMyTheme(other, mine)).toMatchObject({ clueFont: 'Georgia, serif', clueColor: '#ffeeaa', clueLook, stageBg: 'green' });
     // A saved theme without them takes them off (the game's own don't linger).
     saveMyTheme(presetTheme('dark'));
     const plain = withMyTheme(other, loadMyTheme()!);
-    expect([plain.clueFont, plain.clueColor, plain.stageBg]).toEqual([undefined, undefined, undefined]);
+    expect([plain.clueFont, plain.clueColor, plain.clueLook, plain.stageBg]).toEqual([undefined, undefined, undefined, undefined]);
   });
 
   it('keeps the text on slides & scores, and takes off a game’s own when it has none', () => {

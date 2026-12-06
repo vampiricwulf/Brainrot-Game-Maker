@@ -908,6 +908,7 @@ const THEME_FIELDS: Record<string, string> = {
   bannerFit: 'banner fit',
   clueFont: 'clue text font',
   clueColor: 'clue text color',
+  clueLook: 'clue text look',
   tilePattern: 'alternating tiles',
   tile2: 'second tile color',
   tileGradient: 'tile gradient',

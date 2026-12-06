@@ -2,7 +2,18 @@
 // enough), or a short text code (BRT1:…, no pictures or fonts). And checking a theme that came from outside the app:
 // only colors, fonts and settings it knows go in (a theme's values end up in styles), anything else is left out.
 import type { MediaKind, MediaRef } from './model';
-import { EXTRA_LOOKS, isThemeColor, isThemeFont, LOOK_RANGES, PRESETS, presetTheme, type Ranged, type Theme, type ThemePreset } from './theme';
+import {
+  EXTRA_LOOKS,
+  isThemeColor,
+  isThemeFont,
+  LOOK_RANGES,
+  PRESETS,
+  presetTheme,
+  sanitizeClueLook,
+  type Ranged,
+  type Theme,
+  type ThemePreset,
+} from './theme';
 
 export const THEME_FORMAT = 'brainrot-theme';
 /** The theme file format's version: a newer file says to update the app; an older one is read as it is. */
@@ -88,6 +99,8 @@ export function sanitizeTheme(raw: unknown): Theme | null {
   if (raw.glow === 'none' || isThemeColor(raw.glow)) t.glow = raw.glow;
   for (const k of ['boardFont', 'valueFont'] as const) if (isThemeFont(raw[k])) t[k] = raw[k];
   if (isThemeFont(raw.clueFont)) t.clueFont = raw.clueFont;
+  const clueLook = sanitizeClueLook(raw.clueLook);
+  if (clueLook) t.clueLook = clueLook;
   t.scoreBar = oneOf(raw.scoreBar, ['bottom', 'top', 'hidden'] as const) ?? base.scoreBar;
   const stageBg = oneOf(raw.stageBg, ['green', 'magenta'] as const);
   if (stageBg) t.stageBg = stageBg;
@@ -375,6 +388,7 @@ export const KNOWN_KEYS = new Set<string>([
   'boardFont',
   'valueFont',
   'clueFont',
+  'clueLook',
   'scoreBar',
   'stageBg',
   'boardImage',

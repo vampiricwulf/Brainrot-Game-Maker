@@ -30,6 +30,7 @@ import {
   confirmStrip,
   finalControlsIn,
   hostPanelIn,
+  inspectorIn,
   roundTabsIn,
   stageBoxIn,
   statusLineIn,
@@ -125,6 +126,48 @@ try {
     scopes[0] === 'The other slides in this round' && scopes.filter((o) => o.includes('this round')).length === 1,
     `a slides round's Use this style elsewhere offers its other slides (${scopes.join(' / ')})`,
   );
+  // Everything in the whole game, from a slides round's slide, makes its text the game's clue text (then Undo: one step).
+  {
+    await page.getByRole('combobox', { name: 'Which slides get this style' }).selectOption('game-qa');
+    await inspectorIn(page).getByRole('button', { name: 'Apply', exact: true }).click();
+    const notice = page.locator('.notice').filter({ hasText: 'Style applied' });
+    const said = await notice.innerText();
+    assert(
+      /^Style applied to \d+ slides\. It is the game's clue text now \(🎨 Theme\)/.test(said) && !said.includes('counts as edited'),
+      `a slides round's slide pushed to the whole game is the game's clue text now (${said})`,
+    );
+    await notice.getByRole('button', { name: 'Undo' }).click();
+  }
+  // In a game whose only slide is this one there is nothing else to restyle, and it is the game's clue text all the same.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    const solo = await ctx.newPage();
+    solo.on('pageerror', (e) => errors.push(`[one slide] ${e.message}`));
+    solo.on('dialog', (d) => d.accept());
+    await solo.goto(pathToFileURL(file).href);
+    await solo.getByRole('button', { name: 'Open…' }).waitFor();
+    await solo.getByRole('button', { name: '＋ Add round' }).click();
+    // (In a game with no rounds yet it is plain “📽️ Slides”: nothing to go before.)
+    await solo.getByRole('menuitem', { name: '📽️ Slides', exact: true }).click();
+    await solo.locator('main [data-field="q"]').fill('Welcome');
+    await solo.locator('.canvas .hit').first().click();
+    await solo.getByRole('combobox', { name: 'Which slides get this style' }).selectOption('game-qa');
+    await inspectorIn(solo).getByRole('button', { name: 'Apply', exact: true }).click();
+    const said = await solo.locator('.notice').filter({ hasText: "the game's clue text now" }).innerText();
+    assert(
+      said.startsWith("It is the game's clue text now (🎨 Theme)") && !said.includes('There are no other slides'),
+      `with no other slide, Everything in the whole game still makes it the game's clue text (${said})`,
+    );
+    const lookLine = solo.locator('[data-k="clueLook"]');
+    await solo.getByRole('button', { name: '🎨 Theme' }).click();
+    await lookLine.waitFor();
+    assert(!(await lookLine.innerText()).startsWith('Look: each clue’s own'), `and the Theme page says its look (${await lookLine.innerText()})`);
+    await solo.locator('.editor > header').getByRole('button', { name: 'Undo (Ctrl+Z)' }).click();
+    await solo.getByRole('button', { name: '🎨 Theme' }).click();
+    await lookLine.waitFor();
+    assert((await lookLine.innerText()).startsWith('Look: each clue’s own'), 'one Undo puts the theme’s clue text back');
+    await ctx.close();
+  }
   // A round name left empty: the box and the clue editor show the name it plays under, as its tab does.
   const nameBox = page.locator('main [data-round-name]');
   await nameBox.fill('');

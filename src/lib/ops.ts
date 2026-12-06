@@ -31,6 +31,8 @@ import {
   type TextEl,
 } from './model';
 import { cardKept, newCard, partnerRules, partnerSpot, sameAsAnswer, startingCards } from './partner';
+import { answerCopied, clueSlides } from './cluetext';
+import { CLUE_LOOK_KEYS } from './theme';
 import { slideHasContent } from './usage';
 
 /** Something was written or added to this clue (a new clue has none of it): its 🤫 cards' too (a card's name counts). */
@@ -128,6 +130,8 @@ export function cardFromAnswer(holder: Pick<Clue, 'answerSlide'>, card: ClueCard
   }
   card.background = copy.background;
   card.elements = copy.elements;
+  // (A copy, the answer's look and all: a new clue's clue text doesn't restyle it.)
+  answerCopied(copy.elements.map((e) => e.id));
 }
 
 // ---------- A clue's question slides ----------
@@ -593,24 +597,8 @@ export function clone<T>(v: T): T {
 
 // ---------- Slide text styles ----------
 
-const STYLE_KEYS = [
-  'font',
-  'size',
-  'weight',
-  'italic',
-  'underline',
-  'uppercase',
-  'color',
-  'align',
-  'vAlign',
-  'lineHeight',
-  'letterSpacing',
-  'stroke',
-  'shadow',
-  'glow',
-  'background',
-  'autoFit',
-] as const;
+/** A text's style: its font and color, and the rest of its look (what 🎨 Theme → Clue text keeps, theme.ts). */
+export const STYLE_KEYS = ['font', 'color', ...CLUE_LOOK_KEYS] as const;
 
 export function copyTextStyle(from: TextEl, to: TextEl): void {
   // Optional effects (outline, glow, background box) are undefined when off; clone() can't copy that.
@@ -619,7 +607,8 @@ export function copyTextStyle(from: TextEl, to: TextEl): void {
 
 /**
  * The main text elements that "Use this style elsewhere" would restyle (never `from` itself).
- * scope: `${'cat' | 'round' | 'game'}-${'q' | 'a' | 'qa'}`; 'cat' needs the category (or finds nothing).
+ * scope: `${'cat' | 'round' | 'game'}-${'q' | 'a' | 'qa'}`; 'cat' needs the category (or finds nothing). 'game-qa',
+ * "Everything in the whole game", makes the style the game's clue text: every slide that takes it, 🤫 cards included.
  */
 export function textStyleTargets(
   game: Game,
@@ -629,6 +618,12 @@ export function textStyleTargets(
   category?: Category | null,
   slidesOnly?: SlidesRound,
 ): TextEl[] {
+  const mainOf = (s: Slide) => s.elements.find((e): e is TextEl => e.kind === 'text');
+  // (Every slide the clue text reaches: the push makes them all follow it again.)
+  if (scope === 'game-qa')
+    return clueSlides(game)
+      .flatMap((s) => mainOf(s) ?? [])
+      .filter((t) => t !== from);
   const [where, which] = scope.split('-');
   const cats =
     where === 'cat' || slidesOnly ? (category ? [category] : []) : (where === 'game' || !round ? boardRounds(game) : [round]).flatMap((r) => r.categories);
@@ -647,7 +642,7 @@ export function textStyleTargets(
   if (which.includes('q')) for (const r of game.rounds.filter(isSlides)) if (where === 'game' || slidesOnly?.id === r.id) slides.push(...questionSlides(r));
   const out: TextEl[] = [];
   for (const s of slides) {
-    const t = s.elements.find((e): e is TextEl => e.kind === 'text');
+    const t = mainOf(s);
     if (t && t !== from) out.push(t);
   }
   return out;

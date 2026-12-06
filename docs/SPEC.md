@@ -554,7 +554,9 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   viewers see the card, the item blurred, or nothing, until the host clicks it or uncovers it from its menu or the host
   panel's 🙈 Hidden here row (§6.2), one at a time or all at once.
 - "Apply style to all clues in round/game" and "Save as slide template."
-- Default template: centered, auto-fit clue text in the classic style.
+- Default template: centered, auto-fit clue text in the classic style: the game's **clue text** (🎨 Theme › Clue text,
+  §5.7), which **Use this style elsewhere › Everything in the whole game** sets from any question's text. The other
+  scopes (this category, this round, the game's questions or answers) are one-off copies that leave it as it is.
 
 ### 5.4 Image editor (modal; non-destructive; original kept)
 - The image, drawing (🖌 Drawpad) and video windows work alike: the header is the title and the file's facts, then ↶
@@ -728,6 +730,21 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   - Images can be dropped straight onto categories and tiles in the round grid. On a tile it asks where they go: in the
     question (the default) or as the tile's face. Several files fill the next ones.
 
+- **Clue text**: the game has one clue text style, kept in the theme, and it is a whole look: a font, a color
+  (`clueFont`, `clueColor`) and the rest (`clueLook`: size, weight, italic, underline, all caps, alignment, line height,
+  letter spacing, outline, shadow, glow, background box and shrink to fit, each in a text item's shape; `null` for an
+  effect that is off; a field left out is each clue's own). It is the main text of every question and answer slide
+  (board clues and their 🤫 cards, Finals and theirs, slides rounds, the tiebreaker and its), and of new ones. The Theme page
+  sets the font and color, and shows the rest in one read-only line ("Look: 72, bold, outline, shadow, centred", or
+  "Look: each clue's own") with **✕ Reset look**; **Use this style elsewhere › Everything in the whole game** on any
+  question's text copies its look onto every main text, 🤫 cards included, and makes it the game's clue text (one Undo
+  puts back both; its toast says so). A text follows each field by itself while its value is the theme's (for the font
+  and color, or a new text box's), so a clue with its own size still takes a new color, and a clue made bold or given a
+  drop shadow by hand in a look without them keeps it. New clues take the look (a row, a category, an import, a partner
+  clue's cards), and the clues already there keep theirs. Presets keep the game's clue text; a saved or shared
+  theme, or another game's, brings its own (or none); theme files, codes and My themes carry the look, each field
+  checked as the theme's colors are. The Final's category on stream is drawn in the whole look (it always shrinks to fit its own box). An older app keeps a
+  look in the game it saves but doesn't use it, so a look no text matches is an ordinary state.
 - **My themes and sharing**: a theme can be saved in this browser (on this computer in the desktop app) under a name
   (colors, fonts and layout; not the pictures) and put on any game, exported as a small `.brainrot-theme` file (with its pictures and uploaded fonts) or
   copied as a short text code (`BRT1:…`). An imported theme is shown on the game's own board before it's used or kept.
@@ -2501,7 +2518,7 @@ There is no built-in SFX library in v1, but audio can be attached anywhere:
 ### Implementation notes (differences from the original plan)
 - **Slide templates** became *Copy slide / Paste slide* plus *Use this style elsewhere* (copies a text look to every question
   and/or answer in a category, a round or the game; a clue starts on its own category, and a slides round offers its
-  other slides).
+  other slides; *Everything in the whole game* makes the look the game's clue text, §5.7).
 - **Wheel/dice outcomes** support a label, details text, media (image/GIF/video/audio), a countdown and an optional score
   effect. A fully custom reveal *slide* per outcome (`revealSlide`) is not implemented.
 - **Category header slides** (`Category.headerSlide`) are not implemented. Category names are styled by the theme.

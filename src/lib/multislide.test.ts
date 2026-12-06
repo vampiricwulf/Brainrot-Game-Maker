@@ -28,8 +28,10 @@ import {
   insertClueSlide,
   moveClueSlide,
   reidRound,
+  restyle,
   textStyleTargets,
 } from './ops';
+import { followClueText, makeClueText } from './cluetext';
 import {
   backToBoard,
   clueSlideIndex,
@@ -210,6 +212,21 @@ describe('editing question slides', () => {
     const targets = textStyleTargets(game, board(game), from, 'game-qa');
     expect(targets).toContain(game.tiebreaker.questionSlide.elements[0]);
     expect(targets).toContain(game.tiebreaker.answerSlide.elements[0]);
+  });
+
+  it('“Everything in the whole game” makes the game’s clue text: a slide added later comes in it', () => {
+    const { game, clue } = threeSlides();
+    const from = board(game).categories[1].clues[0].questionSlide.elements[0] as TextEl;
+    Object.assign(from, { size: 64, italic: true });
+    const targets = textStyleTargets(game, board(game), from, 'game-qa');
+    expect(targets).toContain(clue.extraSlides![1].elements[0]);
+    restyle(from, targets);
+    makeClueText(game, from);
+    // (A new tile's slides, as a round added later has them.)
+    const fresh = textSlide();
+    followClueText(game, [fresh]);
+    const added = fresh.elements[0] as TextEl;
+    expect([added.size, added.italic]).toEqual([64, true]);
   });
 });
 

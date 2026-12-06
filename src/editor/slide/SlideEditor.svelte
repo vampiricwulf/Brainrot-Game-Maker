@@ -59,6 +59,9 @@
   import { isLinkProblem, isMediaHost, parseMediaLink, youtubeStart } from '../../lib/links';
   import { registerGameFonts, uploadedFamily } from '../../lib/fonts';
   import { clone, restyle } from '../../lib/ops';
+  import { followClueLook, keepCardTitles, makeClueText } from '../../lib/cluetext';
+  import { loadMyThemes } from '../../lib/mytheme';
+  import { themeOrigin } from '../../lib/themesource';
   import { align as alignTo, centreOn, clampOnto, elementsAt, keepOnStage, restack, type Pt, type Restack } from '../../lib/layers';
   import {
     newAudioEl,
@@ -422,11 +425,9 @@
     if (!slide.elements.some((e) => e.kind === 'text') && !at) {
       // No main text any more (it was deleted): bring it back full-slide and shrink-to-fit.
       t = newTextEl('');
-      // A clue's main text comes back in the theme's clue text (the hosts with styletargets are the clue-type slides).
-      if (styletargets) {
-        t.font = game.theme.clueFont ?? t.font;
-        t.color = game.theme.clueColor ?? t.color;
-      }
+      // A clue's main text comes back in the theme's clue text, its whole look (the hosts with styletargets are the
+      // clue-type slides), and follows it from then on.
+      if (styletargets) followClueLook(game.theme, t);
     } else {
       t = newTextEl('New text', { ...NEW_TEXT_AT });
       t.size = 90;
@@ -842,16 +843,34 @@
     if (held.length && (spacing || !free.length)) tell(lockedNote(held.length, nouns.thing));
   }
 
-  // Restyling many slides is one step, so it's done at once and offers Undo (the words stay the same).
+  // Restyling many slides is one step, so it's done at once and offers Undo (the words stay the same). Everything in the
+  // whole game makes the style the game's clue text in 🎨 Theme too, in the same step: one Undo puts both back.
   function applyStyle(el: TextEl, scope: string): void {
     const targets = styletargets?.(el, scope) ?? [];
-    if (!targets.length)
+    const whole = scope === 'game-qa';
+    // (Everything in the whole game with no other slide yet still makes it the game's clue text: new ones come in it.)
+    if (!targets.length && !whole)
       return void tell(styleslides && scope === 'round-q' ? 'This round has no other slides yet.' : 'There are no other slides in that group yet.');
     const slides = `${targets.length} slide${targets.length === 1 ? '' : 's'}`;
     const top = undoApi.top;
     // It shows on this slide (the ones it changed may be anywhere).
-    undoApi.step(`Restyled the main text on ${slides}`, () => restyle(el, targets), { place: itemPlace(game, el.id) ?? undefined });
-    tell(`Style applied to ${slides}`, undoApi.top !== top ? undoApi.undo : undefined);
+    undoApi.step(
+      targets.length ? `Restyled the main text on ${slides}` : "Made this text the game's clue text",
+      () => {
+        // (Every 🤫 card keeps its title on the phones: a card the new size would re-title keeps its own size.)
+        if (whole)
+          keepCardTitles(game, () => {
+            restyle(el, targets);
+            makeClueText(game, el);
+          });
+        else restyle(el, targets);
+      },
+      { place: itemPlace(game, el.id) ?? undefined },
+    );
+    // (A preset keeps the game's clue text, so only a saved theme counts as edited by it.)
+    const edited = whole && !!themeOrigin(game.theme, loadMyThemes(), game.media)?.edited;
+    const now = `It is the game's clue text now (🎨 Theme)${edited ? ', and the theme counts as edited' : ''}`;
+    tell(!whole ? `Style applied to ${slides}` : targets.length ? `Style applied to ${slides}. ${now}` : now, undoApi.top !== top ? undoApi.undo : undefined);
   }
 
   /**

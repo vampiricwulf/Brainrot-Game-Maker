@@ -427,7 +427,16 @@
           </select>
           <button class="small" onclick={() => onapplystyle(el as TextEl, applyScope)}>Apply</button>
         </div>
-        <p class="hint">Copies font, size, colors and effects to the main text of those slides (the words stay the same).</p>
+        <p class="hint">
+          {#if applyScope === 'game-qa'}
+            Makes this the game's clue text in 🎨 Theme: every question, answer and 🤫 card takes its font, size, colors and effects, and new ones come in it
+            (the words stay the same).
+          {:else if applyScope === 'game-q' || applyScope === 'game-a'}
+            A one-off copy: the game's clue text stays as it is.
+          {:else}
+            Copies font, size, colors and effects to the main text of those slides (the words stay the same).
+          {/if}
+        </p>
       </section>
     {/if}
   {:else if el.kind === 'image'}

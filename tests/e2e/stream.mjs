@@ -809,7 +809,7 @@ async function crowd() {
 
 /**
  * A 12-player game with phone buzzers, the way viewers see it: the join code gone where nobody can buzz (a Daily
- * Double, a roll-off), a roll-off for 12 that stays on the stage, the Final's category in the theme's clue font and its
+ * Double, a roll-off), a roll-off for 12 that stays on the stage, the Final's category in the theme's clue text (font and look) and its
  * ✔ marks clear of the scores, and an end screen whose tie heading (two long names) keeps every place on screen.
  */
 async function viewers() {
@@ -902,7 +902,8 @@ async function viewers() {
         id: 'r_f',
         name: 'Final Round',
         mode: 'final',
-        category: 'Famous Brainrot',
+        // (Long, in a big look that doesn't shrink to fit: on stream it still fits its box.)
+        category: 'Famous Brainrot of the Nineteenth Century and the Great Capitals of the World',
         // (Its words along the top, into the countdown's corner: it moves down under the clock.)
         questionSlide: { ...slide('The final clue'), elements: slide('The final clue').elements.map((e) => ({ ...e, vAlign: 'top' })) },
         answerSlide: slide('The final answer'),
@@ -914,8 +915,8 @@ async function viewers() {
     audio: {},
     wheels: [],
     dice: [],
-    // (🎨 Theme → Clue text: Anton.)
-    theme: { clueFont: "'Anton', Impact, sans-serif" },
+    // (🎨 Theme → Clue text: Anton, and a look of italic with an outline, big and not shrinking to fit.)
+    theme: { clueFont: "'Anton', Impact, sans-serif", clueLook: { italic: true, stroke: { color: '#000000', width: 4 }, size: 160, autoFit: false } },
   };
   const gameFile = resultsPath('stream-viewers.json');
   writeFileSync(gameFile, JSON.stringify(game));
@@ -1121,16 +1122,27 @@ async function viewers() {
   await badge.waitFor();
   assert((await cameIn('board-screen')).join() === 'opacity 0', 'back on the board, it fades in');
 
-  // The Final: its category in the theme's clue font; each ✔ above its plate, never over the score.
+  // The Final: its category in the theme's clue text, its whole look; each ✔ above its plate, never over the score.
   await nextRoundOf(host);
   const start = host.getByRole('button', { name: 'Start the round ▶' });
   if (await start.isVisible().catch(() => false)) await start.click();
   await aud.locator('.final-sub').waitFor();
-  const catFont = await aud
+  const cat = await aud
     .locator('.slide [style*="font-family"]', { hasText: 'Famous Brainrot' })
     .first()
-    .evaluate((e) => e.style.fontFamily);
-  assert(/Anton/.test(catFont), `the Final's category is in the theme's clue font (${catFont})`);
+    .evaluate((e) => ({ font: e.style.fontFamily, italic: e.style.fontStyle, stroke: e.style.getPropertyValue('-webkit-text-stroke-width') }));
+  assert(/Anton/.test(cat.font), `the Final's category is in the theme's clue font (${cat.font})`);
+  assert(cat.italic === 'italic' && cat.stroke === '4px', `and in the clue text's whole look: italic, with its outline (${cat.italic}, ${cat.stroke})`);
+  const catFits = () =>
+    aud
+      .locator('.slide [style*="font-family"]', { hasText: 'Famous Brainrot' })
+      .first()
+      .evaluate((e) => {
+        const box = e.getBoundingClientRect();
+        const words = /** @type {HTMLElement} */ (e.querySelector('.inner')).getBoundingClientRect();
+        return words.top >= box.top - 1 && words.bottom <= box.bottom + 1;
+      });
+  assert(await until(catFits, 5000), 'a long category in a big look that doesn’t shrink to fit still fits its box on stream (it shrinks)');
   const boxes = finalControlsIn(host).locator('.wagers input[data-wager]');
   for (let i = 0; i < (await boxes.count()); i++) await boxes.nth(i).fill('0');
   await finalControlsIn(host).click({ position: { x: 2, y: 2 } });
