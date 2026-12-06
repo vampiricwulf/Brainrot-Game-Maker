@@ -40,7 +40,8 @@ import { watchGame, type GameWatch } from './watch.svelte';
 import { getBlob, registerBlob, replaceMediaFile, stashMedia } from './media.svelte';
 import { applyPhoneCopy, removePhoneCopy } from './shrink/apply';
 import { madeLabel } from './shrink/plan';
-import type { BoardRound, Game, TextEl } from './model';
+import type { Action, BoardRound, Game, TextEl } from './model';
+import { setButtonDice } from './listedit';
 import { jeopardyGame } from './testgame';
 import { newRpgRound, newScreen } from './rpg';
 
@@ -210,6 +211,35 @@ describe('undo history: steps', () => {
     await seen();
     vi.advanceTimersByTime(700);
     expect(history.entries).toHaveLength(0);
+  });
+
+  it('joins typing on in a 🎲 Roll dice button’s box when a key names saved dice and links them: one step, one Undo', async () => {
+    g.dice = [
+      {
+        id: 'fate',
+        name: 'Fate dice',
+        showTotal: true,
+        dice: [{ id: 'die', sides: 1, count: 1, customFaces: [{ label: '1', actions: [{ id: 'b', do: 'dice', dice: 'd20' }] }] }],
+      },
+    ];
+    await seen();
+    commit();
+    vi.advanceTimersByTime(2000);
+    const before = history.entries.length;
+    const roll = () => g.dice[0].dice[0].customFaces![0].actions![0] as Extract<Action, { do: 'dice' }>;
+    focus(win, field('roll'));
+    setButtonDice(g, roll(), 'Fate dic');
+    await seen();
+    vi.advanceTimersByTime(700);
+    // (A pause: that much is a step by now, and the next key joins it.)
+    expect(history.entries).toHaveLength(before + 1);
+    setButtonDice(g, roll(), 'Fate dice');
+    await seen();
+    vi.advanceTimersByTime(700);
+    expect(roll()).toEqual({ id: 'b', do: 'dice', dice: 'Fate dice', diceId: 'fate' });
+    expect(history.entries).toHaveLength(before + 1);
+    undo();
+    expect(roll()).toEqual({ id: 'b', do: 'dice', dice: 'd20' });
   });
 
   it('joins a player added (Enter in a name) and then named in their new box: one step, with the name typed', async () => {
