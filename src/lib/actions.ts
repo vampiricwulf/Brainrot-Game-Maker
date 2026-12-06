@@ -194,8 +194,11 @@ export function scoreWords(e: ScoreAction, sym: string): string {
   }
 }
 
-/** Where an action's button is: a board space's landing or passing list, or a token's Spend (the words for who it's for). */
-export type ActionOn = 'land' | 'pass' | 'use';
+/**
+ * Where an action's button is: a board space's landing or passing list, an off-board zone's list, or a token's Spend
+ * (the words for who it's for).
+ */
+export type ActionOn = 'land' | 'pass' | 'zone' | 'use';
 
 /**
  * What a card action's button says: who it's for, never what's on the card (the panel may be on stream). The same words
@@ -204,9 +207,17 @@ export type ActionOn = 'land' | 'pass' | 'use';
 function cardFor(who: CardWho, on?: ActionOn): string {
   switch (who) {
     case 'trigger':
-      return on === 'land' ? 'whoever landed there' : on === 'pass' ? 'whoever passes it' : on === 'use' ? 'whoever uses it' : 'whoever set it off';
+      return on === 'land'
+        ? 'whoever landed there'
+        : on === 'pass'
+          ? 'whoever passes it'
+          : on === 'zone'
+            ? 'whoever’s in it'
+            : on === 'use'
+              ? 'whoever uses it'
+              : 'whoever set it off';
     case 'party':
-      return on === 'land' || on === 'pass' ? 'whoever’s turn it is' : 'the party';
+      return on === 'land' || on === 'pass' || on === 'zone' ? 'whoever’s turn it is' : 'the party';
     case 'ask':
       return 'a player you pick';
     case 'others':

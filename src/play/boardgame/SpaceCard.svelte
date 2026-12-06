@@ -1,26 +1,29 @@
 <!--
-  The host's card for a space clicked on the board (like an RPG object's card): its notes, who is on it, its landing
-  and passing action buttons (for the selected players, else whoever's turn it is), putting players there, and
-  revealing a secret space. Esc closes it. Every change is one undoable step.
+  The host's card for a place on the board (like an RPG object's card): a space clicked on the board, or an off-board
+  zone (its label on the stage, or its line in 📍 Spaces…). Its notes, who is on it (in it), its buttons (for the
+  selected players, else whoever's turn it is), putting players there; a space's are its landing and passing ones, with
+  ▶ Run all and revealing a secret space; a zone's are its one list, with 📺 Show its screen (MERGES-3-SPEC §Z.2). Esc
+  closes it. Every change is one undoable step.
 -->
 <script lang="ts">
   import { app, toast } from '../../lib/app.svelte';
   import { textOn } from '../../lib/colors';
-  import { describeAction, needsPlayers, runAction, screenTargetWords } from '../../lib/actions';
+  import { describeAction, needsPlayers, runAction, screenTargetWords, type ActionOn } from '../../lib/actions';
   import { teamsOn } from '../../lib/buzz';
   import { buzzerOn } from '../../lib/remote.svelte';
-  import type { Action, BoardGameRound, BoardGameState, BoardSpace, Game, Session } from '../../lib/model';
+  import type { Action, BoardGameRound, BoardGameState, BoardSpace, BoardZone, Game, Session } from '../../lib/model';
   import { liveGame } from '../../lib/tokens';
   import { spaceSaid, spaceShown, unrevealed } from '../../lib/boardgame';
   import { spaceSeen } from '../../lib/hidden';
   import { nameList } from '../../lib/session';
-  import { actsShown, decidingAction, playerName, runLanding, runSpace, sendNow, setSpaceShown, spaceActText } from './bgops';
+  import { actsShown, decidingAction, playerName, runLanding, runSpace, runZoneAction, sendNow, setSpaceShown, spaceActText } from './bgops';
   import { offerIn } from '../host/offered.svelte';
 
   let {
     game,
     session,
     space,
+    zone,
     round,
     bs,
     selected,
@@ -30,7 +33,10 @@
   }: {
     game: Game;
     session: Session;
-    space: BoardSpace;
+    /** The space whose card it is (else `zone`). */
+    space?: BoardSpace;
+    /** The off-board zone whose card it is (MERGES-3-SPEC §Z.2): no passing row, ▶ Run all, nor Show / Hide to viewers. */
+    zone?: BoardZone;
     round: BoardGameRound;
     bs: BoardGameState;
     selected: string[];
@@ -46,24 +52,26 @@
 
   const who = $derived(selected.length ? selected : turnId ? [turnId] : []);
   const whoNames = $derived(nameList(who.map((id) => playerName(session, id))) || 'nobody');
-  const on = $derived(session.players.filter((p) => bs.positions[p.id]?.space === space.id));
+  const on = $derived(session.players.filter((p) => (space ? bs.positions[p.id]?.space === space.id : !!zone && bs.positions[p.id]?.zone === zone.id)));
   /** How its spaces are seen now (what the host showed: Session.reveals, hidden.ts). */
   const seen = $derived(spaceSeen(session, round.id));
-  const hidden = $derived(unrevealed(seen, space));
-  const isStart = $derived((round.start ?? round.spaces[0]?.id) === space.id);
+  const hidden = $derived(!!space && unrevealed(seen, space));
+  const isStart = $derived(!!space && (round.start ?? round.spaces[0]?.id) === space.id);
   /** Each player is a team (phone buzzers with Teams): the 🎯 wheel is "Pick a team". */
   const teams = $derived(buzzerOn(game.settings) && teamsOn(game.settings));
   /** Its buttons (one window: a secret space's 📝 notes wait for 👁 Show to viewers, as its notes field does). */
-  const land = $derived(actsShown(seen, space, space.onLand, !dual));
-  const pass = $derived(actsShown(seen, space, space.onPass, !dual));
+  const land = $derived(space ? actsShown(seen, space, space.onLand, !dual) : []);
+  const pass = $derived(space ? actsShown(seen, space, space.onPass, !dual) : []);
+  /** A zone's own buttons (a zone is never secret: all of them). */
+  const own = $derived(zone?.actions ?? []);
   /** A button's words (a Send to a secret space says “?” in one window, as on the landing row). */
   /** (As the show has its tokens: one shown on the plates mid-show by name.) */
   const live = $derived(liveGame(game, session));
   // (One window: a Show / Hide of a map screen names it only once the party has stood on it.)
-  const actText = (a: Action, on: 'land' | 'pass') =>
-    (!dual && screenTargetWords(live, session, a)) || describeAction(live, a, on, teams, dual ? undefined : seen);
+  const actText = (a: Action, on: ActionOn) => (!dual && screenTargetWords(live, session, a)) || describeAction(live, a, on, teams, dual ? undefined : seen);
 
   function run(a: Action, on: 'land' | 'pass'): void {
+    if (!space) return;
     if (needsPlayers(a, game) && !who.length) return void toast('Pick who it’s for first');
     // (For the players picked: nobody picked, it does nothing, and a landing isn't run.)
     if ('who' in a && a.who === 'selected' && !selected.length) return void toast('Pick who it’s for first (1–9)');
@@ -77,66 +85,116 @@
     toast(on === 'land' ? runLanding(game, session, space, go) : go(), 3000);
   }
 
+  /** A zone's button, for the selected players, else whoever's turn it is: its 🤫 offer waits under this card. */
+  function runOwn(z: BoardZone, a: Action): void {
+    toast(runZoneAction(game, session, app.live, z, a, who, selected, !dual, `zone:${z.id}`), 3000);
+  }
+
   /** 👁 Show to viewers, or 🙈 Hide from viewers (any space: a plain one hides as a “?” tile). */
-  function showIt(shown: boolean): void {
-    setSpaceShown(session, round, space, shown);
+  function showIt(s: BoardSpace, shown: boolean): void {
+    setSpaceShown(session, round, s, shown);
   }
 </script>
 
-<div class="card" role="dialog" aria-label="Space: {spaceSaid(seen, space, !dual)}">
-  <div class="row head">
-    <b>{spaceShown(round, seen, space.id, !dual)}</b>
-    {#if isStart}<span class="tag">🏁 Start</span>{/if}
-    {#if space.secret || hidden}<span class="vis" class:off={hidden}>{hidden ? '🙈 Hidden from viewers' : '👁 Viewers see it'}</span>{/if}
-    <span class="spacer"></span>
-    <button class="ghost small" onclick={onclose} aria-label="Close" title="Esc">✕</button>
-  </div>
-  <!-- (One window: a secret space's note waits for 👁 Show to viewers, as its name does.) -->
-  {#if space.hostNotes && (dual || !hidden)}<div class="notes">📝 {space.hostNotes}</div>{/if}
-  <div class="row">
-    <span class="muted small">Here:</span>
-    {#each on as p (p.id)}
-      <span class="chip" style:background={p.color} style:color={textOn(p.color)} data-player-id={p.id}>{p.name}</span>
+{#if zone}
+  <div class="card" role="dialog" aria-label="Zone: {zone.name}" data-zone-card>
+    <div class="row head">
+      <b>🌀 {zone.name}</b>
+      <span class="tag">Off the board</span>
+      <span class="spacer"></span>
+      <button class="ghost small" onclick={onclose} aria-label="Close" title="Esc">✕</button>
+    </div>
+    <!-- (A zone's notes aren't secret: they're on the notes row while someone is in it too.) -->
+    {#if zone.hostNotes}<div class="notes">📝 {zone.hostNotes}</div>{/if}
+    <div class="row">
+      <span class="muted small">In it:</span>
+      {#each on as p (p.id)}
+        <span class="chip" style:background={p.color} style:color={textOn(p.color)} data-player-id={p.id}>{p.name}</span>
+      {:else}
+        <span class="muted small">nobody</span>
+      {/each}
+    </div>
+    {#if own.length}
+      <div class="row" data-zone-buttons>
+        <span class="muted small">Its buttons{who.length ? ` (${whoNames})` : ''}:</span>
+        {#each own as a (a.id)}<button class="small" onclick={() => runOwn(zone, a)}>{actText(a, 'zone')}</button>{/each}
+      </div>
     {:else}
-      <span class="muted small">nobody</span>
-    {/each}
-  </div>
-  {#if land.length}
+      <span class="muted small">No buttons in this zone.</span>
+    {/if}
     <div class="row">
-      <span class="muted small">Landing on it{who.length ? ` (${whoNames})` : ''}:</span>
-      {#each land as a (a.id)}<button class="small" onclick={() => run(a, 'land')}>{actText(a, 'land')}</button>{/each}
-      {#if land.length > 1}
-        <button
-          class="small"
-          onclick={() => toast(runSpace(game, session, app.live, space, who, 'onLand', !dual), 3000)}
-          title={land.some(decidingAction) ? 'Its roll (or spin, or question) first: then press the outcome it comes to' : 'Every landing action, in order'}
-          >▶ {land.some(decidingAction) ? 'Start' : 'Run all'}</button
+      <button
+        class="small"
+        disabled={!who.length || who.every((id) => bs.positions[id]?.zone === zone.id)}
+        onclick={() => sendNow(game, session, who, { zone: zone.id }, !dual)}
+      >
+        📍 Send {selected.length ? `the selected (${selected.length})` : playerName(session, turnId)} here
+      </button>
+      {#if bs.zoneShown === zone.id}<button class="small ghost" onclick={() => (bs.zoneShown = null)} title="Viewers see the board again"
+          >📺 Back to the board</button
         >
-      {/if}
+      {:else}<button class="small" onclick={() => (bs.zoneShown = zone.id)} title="Viewers see its screen (📺 On screen says so too)">📺 Show its screen</button
+        >{/if}
     </div>
-  {/if}
-  {#if pass.length}
-    <div class="row">
-      <span class="muted small">Passing it:</span>
-      {#each pass as a (a.id)}<button class="small" onclick={() => run(a, 'pass')}>{actText(a, 'pass')}</button>{/each}
-    </div>
-  {/if}
-  {#if !space.onLand?.length && !space.onPass?.length}<span class="muted small">No buttons on this space.</span>{/if}
-  <div class="row">
-    <button
-      class="small"
-      disabled={!who.length || who.every((id) => bs.positions[id]?.space === space.id)}
-      onclick={() => sendNow(game, session, who, { space: space.id }, !dual)}
-    >
-      📍 Move {selected.length ? `the selected (${selected.length})` : playerName(session, turnId)} here
-    </button>
-    <span class="muted small">or drag a piece onto it</span>
-    {#if hidden}<button class="small" onclick={() => showIt(true)}>👁 Show to viewers</button>
-    {:else}<button class="small ghost" onclick={() => showIt(false)} title="Viewers see a “?” in its place until you show it again (Ctrl+Z puts it back)"
-        >🙈 Hide from viewers</button
-      >{/if}
   </div>
-</div>
+{:else if space}
+  <div class="card" role="dialog" aria-label="Space: {spaceSaid(seen, space, !dual)}">
+    <div class="row head">
+      <b>{spaceShown(round, seen, space.id, !dual)}</b>
+      {#if isStart}<span class="tag">🏁 Start</span>{/if}
+      {#if space.secret || hidden}<span class="vis" class:off={hidden}>{hidden ? '🙈 Hidden from viewers' : '👁 Viewers see it'}</span>{/if}
+      <span class="spacer"></span>
+      <button class="ghost small" onclick={onclose} aria-label="Close" title="Esc">✕</button>
+    </div>
+    <!-- (One window: a secret space's note waits for 👁 Show to viewers, as its name does.) -->
+    {#if space.hostNotes && (dual || !hidden)}<div class="notes">📝 {space.hostNotes}</div>{/if}
+    <div class="row">
+      <span class="muted small">Here:</span>
+      {#each on as p (p.id)}
+        <span class="chip" style:background={p.color} style:color={textOn(p.color)} data-player-id={p.id}>{p.name}</span>
+      {:else}
+        <span class="muted small">nobody</span>
+      {/each}
+    </div>
+    {#if land.length}
+      <div class="row">
+        <span class="muted small">Landing on it{who.length ? ` (${whoNames})` : ''}:</span>
+        {#each land as a (a.id)}<button class="small" onclick={() => run(a, 'land')}>{actText(a, 'land')}</button>{/each}
+        {#if land.length > 1}
+          <button
+            class="small"
+            onclick={() => toast(runSpace(game, session, app.live, space, who, 'onLand', !dual), 3000)}
+            title={land.some(decidingAction) ? 'Its roll (or spin, or question) first: then press the outcome it comes to' : 'Every landing action, in order'}
+            >▶ {land.some(decidingAction) ? 'Start' : 'Run all'}</button
+          >
+        {/if}
+      </div>
+    {/if}
+    {#if pass.length}
+      <div class="row">
+        <span class="muted small">Passing it:</span>
+        {#each pass as a (a.id)}<button class="small" onclick={() => run(a, 'pass')}>{actText(a, 'pass')}</button>{/each}
+      </div>
+    {/if}
+    {#if !space.onLand?.length && !space.onPass?.length}<span class="muted small">No buttons on this space.</span>{/if}
+    <div class="row">
+      <button
+        class="small"
+        disabled={!who.length || who.every((id) => bs.positions[id]?.space === space.id)}
+        onclick={() => sendNow(game, session, who, { space: space.id }, !dual)}
+      >
+        📍 Move {selected.length ? `the selected (${selected.length})` : playerName(session, turnId)} here
+      </button>
+      <span class="muted small">or drag a piece onto it</span>
+      {#if hidden}<button class="small" onclick={() => showIt(space, true)}>👁 Show to viewers</button>
+      {:else}<button
+          class="small ghost"
+          onclick={() => showIt(space, false)}
+          title="Viewers see a “?” in its place until you show it again (Ctrl+Z puts it back)">🙈 Hide from viewers</button
+        >{/if}
+    </div>
+  </div>
+{/if}
 
 <style>
   .card {

@@ -77,7 +77,10 @@
     selected: string[];
     /** The steps to move, typed or rolled (Enter moves them too). The play screen fills and empties it (H hides this panel). */
     steps?: number | null;
-    /** The space whose card is open (clicked on the stage). */
+    /**
+     * The space whose card is open (clicked on the stage), or `zone:<id>` for an off-board zone's (its label on the stage,
+     * its line in 📍 Spaces…, its entry on the notes row): one card at a time, Esc closing either.
+     */
     space?: string | null;
     dual: boolean;
     /** The box button that wears the ring (the check's first thing left): 'turnslot', the slot or the only way on. */
@@ -239,7 +242,9 @@
     return out;
   });
 
-  const card = $derived(round && space ? spaceById(round, space) : undefined);
+  const card = $derived(round && space && !space.startsWith('zone:') ? spaceById(round, space) : undefined);
+  /** The off-board zone whose card is open (MERGES-3-SPEC §Z.2). */
+  const zoneCard = $derived(round && space?.startsWith('zone:') ? round.zones.find((z) => `zone:${z.id}` === space) : undefined);
   /**
    * The spaces' names in the lists below (a name that repeats says where it is: “Bonus (after Space 6)”). In one window
    * (on stream) a secret one not revealed yet is “? (secret)”, as on the board.
@@ -344,7 +349,10 @@
     if (forkEl) forkEl.scrollIntoView({ block: 'nearest' });
   });
 
-  /** Open a space's card from the Spaces… list, and go into it (its first button), so the keyboard carries on there. */
+  /**
+   * Open a space's card from the Spaces… list (or a zone's, `zone:<id>`), and go into it (its first button), so the
+   * keyboard carries on there.
+   */
   function openCard(id: string): void {
     space = id;
     tick().then(() => cardEl?.querySelector<HTMLElement>('button')?.focus());
@@ -372,6 +380,14 @@
         {/key}
         <!-- (A 🤫 card its buttons offer shows here, under it.) -->
         <CardOffers {game} {session} {dual} at="space:{card.id}" />
+      </div>
+    {:else if zoneCard && !boardEdit.on}
+      <div bind:this={cardEl} {@attach (el) => el.scrollIntoView({ block: 'nearest' })}>
+        {#key zoneCard.id}
+          <SpaceCard {game} {session} zone={zoneCard} {round} {bs} {selected} {turnId} {dual} onclose={() => (space = null)} />
+        {/key}
+        <!-- (A 🤫 card its buttons offer shows here, under it: the turn row's go under the turn, 'zone-turn'.) -->
+        <CardOffers {game} {session} {dual} at="zone:{zoneCard.id}" />
       </div>
     {/if}
 
@@ -489,6 +505,8 @@
         >
           <option value="">📍 Spaces…</option>
           {#each round.spaces as s (s.id)}<option value={s.id}>{listNames.get(s.id)}{dual && unrevealed(seen, s) ? ' (secret)' : ''}</option>{/each}
+          <!-- (Then the off-board zones: each opens its card.) -->
+          {#each round.zones as z (z.id)}<option value="zone:{z.id}">🌀 {z.name}</option>{/each}
         </select>
         <select
           class="small"
@@ -530,7 +548,13 @@
             >{/if}{/if}
         {#if round.hostNotes && !dual}<span class="notes">📝 {round.hostNotes}</span>{/if}
         {#if !dual}
-          {#each zones.filter((z) => z.hostNotes) as z (z.id)}<span class="notes">🌀 {z.name}: 📝 {z.hostNotes}</span>{/each}
+          <!-- (A zone's entry opens its card: its buttons are there.) -->
+          {#each zones.filter((z) => z.hostNotes) as z (z.id)}<button
+              class="notes zone-notes"
+              data-zone-notes={z.id}
+              onclick={() => openCard(`zone:${z.id}`)}
+              title="Open {z.name}’s card">🌀 {z.name}: 📝 {z.hostNotes}</button
+            >{/each}
         {/if}
       </div>
     {/if}
@@ -831,6 +855,16 @@
     padding: 2px 8px;
     border-radius: 6px;
     font-size: 12px;
+  }
+  /* A zone's entry is a button (it opens the zone's card), and still reads as a note. */
+  button.zone-notes {
+    border: 1px solid transparent;
+    color: inherit;
+    font-weight: normal;
+    text-align: left;
+  }
+  button.zone-notes:hover {
+    border-color: var(--accent);
   }
   .last {
     padding: 0;

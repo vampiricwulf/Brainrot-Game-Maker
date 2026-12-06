@@ -7622,6 +7622,7 @@
             ontoken={tokenAct}
             onspace={spaceAct}
             onspacecard={(id) => ((hideControls = false), (bgSpace = id))}
+            onzonecard={(id) => ((hideControls = false), (bgSpace = bgSpace === `zone:${id}` ? null : `zone:${id}`))}
             {selected}
             onshopbuy={(item) => app.live.overlay?.kind === 'shop' && shopBuy(game, session, app.live.overlay, selected, item, {}, !dual)}
             onuncover={uncoverOne}

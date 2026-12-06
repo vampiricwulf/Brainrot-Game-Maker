@@ -910,7 +910,12 @@ RPG toolset: avatars, tokens and stats, shops, actions, wheels and the host-conf
   the space's panel: the editor lists the zones beside the board, in the Spaces view, while nothing is selected. Zones
   stay their own saved list; a zone is never stored as a space. Every reader of a round's buttons (the checklist, 🔍
   Find, usage, round copy, the token remap, the dice link, the sound cues…) goes through `boardlists.ts`, so a zone's
-  list is never left out (`boardlists.guard.test.ts`).
+  list is never left out (`boardlists.guard.test.ts`). In play a zone has a card, as a space has (`SpaceCard.svelte`
+  takes a space or a zone): its line in 📍 Spaces…, a click on its label on the stage (no piece in hand) or its entry on
+  the one-window notes row opens it, with its notes, who is in it, its buttons, 📍 Send here and 📺 Show its screen (no
+  passing row, no ▶ Run all, no Show / Hide to viewers). Its buttons run for the players picked, else whoever's turn it
+  is, one step each named with the zone (`runZoneAction`), never the turn's landing; a 🤫 offer they make waits under
+  the card (`zone:<id>`). Its buttons aren't edited during the show (✎ Edit board edits spaces).
 - **Win conditions:** secret or public, set by the host. They are notes plus an optional "check" the host runs by hand.
   How to win is one of the things hidden until the host shows it (`hidden.ts`, MERGES-3-SPEC §W): "Show it on the
   board" says how it starts, and during the show the host panel's 🏆 line shows or hides it for tonight (one undo

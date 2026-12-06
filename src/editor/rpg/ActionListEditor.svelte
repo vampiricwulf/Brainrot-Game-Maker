@@ -77,6 +77,7 @@
     addLabel = '＋ Add button',
     askLabel = 'Host picks who',
     passing = false,
+    zone = false,
     reward = false,
     viewer = HOST_VIEWER,
     outcome,
@@ -99,6 +100,8 @@
     askLabel?: string;
     /** Board games: a space's "when passed" buttons (whoever passes it, not whoever landed there). */
     passing?: boolean;
+    /** Board games: an off-board zone's buttons (whoever's in it, not whoever landed there). */
+    zone?: boolean;
     /**
      * 🎁 A question's reward (what a right answer also gives): only tokens each player holds their own of, given to
      * whoever got it right (no Who, no take or set).
@@ -147,8 +150,8 @@
   const masked = $derived(viewer.kind === 'panel');
   /** The ❓ question whose answer 🫣 Peek shows (one at a time): off once its row loses the keys, or the box closes. */
   let peekAt = $state<string | null>(null);
-  /** On a board space, the player its buttons are for (or the ones picked on its card). */
-  const spacePlayer = $derived(passing ? 'Whoever passes it' : 'Whoever landed there');
+  /** On a board space (or a zone), the player its buttons are for (or the ones picked on its card). */
+  const spacePlayer = $derived(passing ? 'Whoever passes it' : zone ? 'Whoever’s in it' : 'Whoever landed there');
   /**
    * Who a 🤫 card goes to, in this list's words (a token's is whoever spent it, a space's whoever landed there or passes
    * it): the same words its button says in play (actions.ts describeAction).

@@ -1250,7 +1250,7 @@
               <button class="ghost small danger" onclick={() => removeZone(z)} title="Delete this zone (Undo brings it back)">🗑 Delete zone</button>
             </div>
             <h5>Buttons <span class="muted small">(on its card in play, and on the turn of a player in it · e.g. Escape: roll dice)</span></h5>
-            <ActionListEditor bind:actions={zonePicked.actions} board={round} />
+            <ActionListEditor bind:actions={zonePicked.actions} board={round} zone />
             <label class="field"
               >Host notes (off stream, except in a single window)<textarea
                 rows="2"

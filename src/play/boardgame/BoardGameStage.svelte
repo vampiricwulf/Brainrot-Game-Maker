@@ -34,6 +34,7 @@
     ontoken,
     onspace,
     onspacecard,
+    onzonecard,
   }: {
     game: Game;
     session: Session;
@@ -46,6 +47,8 @@
     onspace?: (spaceId: string) => void;
     /** Host: Enter (or Space) on a space the keys went to: its card. */
     onspacecard?: (spaceId: string) => void;
+    /** Host: a zone's label was clicked (no piece in hand): its card (MERGES-3-SPEC §Z.2). */
+    onzonecard?: (zoneId: string) => void;
   } = $props();
   const now_ = $derived(boardNow(game, session));
   const round = $derived(now_.round);
@@ -306,9 +309,21 @@
         <div class="zones">
           {#each round.zones as z (z.id)}
             {#if inZone(z.id).length || (mirror && drag?.moved)}
-              <div class="zone" class:target={!!ontoken} class:drop-on={dropHover.at === `zone:${z.id}`} data-zone={z.id}>
-                🌀 {z.name}{inZone(z.id).length ? `: ${nameList(inZone(z.id).map((p) => p.name))}` : ''}
-              </div>
+              {@const label = `🌀 ${z.name}${inZone(z.id).length ? `: ${nameList(inZone(z.id).map((p) => p.name))}` : ''}`}
+              {#if onzonecard}
+                <!-- (The host's: a click with no piece in hand opens its card; a piece let go on it is a drop. No Tab stop:
+                     the board stays one, and 📍 Spaces… opens a zone's card from the keyboard.) -->
+                <button
+                  tabindex="-1"
+                  class="zone target"
+                  class:drop-on={dropHover.at === `zone:${z.id}`}
+                  data-zone={z.id}
+                  title="{z.name}: its card"
+                  onclick={() => !drag && onzonecard(z.id)}>{label}</button
+                >
+              {:else}
+                <div class="zone" class:target={!!ontoken} class:drop-on={dropHover.at === `zone:${z.id}`} data-zone={z.id}>{label}</div>
+              {/if}
             {/if}
           {/each}
         </div>
@@ -447,6 +462,7 @@
   }
   .zone,
   .win {
+    margin: 0;
     padding: 6px 18px;
     border-radius: 12px;
     background: rgba(42, 8, 69, 0.9);

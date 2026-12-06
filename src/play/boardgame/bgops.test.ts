@@ -29,6 +29,7 @@ import {
   rollMover,
   runLanding,
   runSpace,
+  runZoneAction,
   sendNow,
   setTurn,
   sideTool,
@@ -37,7 +38,9 @@ import {
   stepWaysHint,
   turnNow,
   winLine,
+  zoneActText,
 } from './bgops';
+import { cardOffers } from '../host/offered.svelte';
 import { describeStep, undo } from '../../lib/session';
 import { openDice, openPlayerWheel, openWheel, quickDice, rollDice, toggleScoreboard } from '../../lib/overlay';
 
@@ -298,6 +301,45 @@ describe('board game: the host’s moves on the stage', () => {
     sendNow(game, session, ['c'], { zone: 'shadow' });
     expect(offBoard(session, round, bs(), 'c')).toBe('Cat is in Shadow Realm: 📍 Send them to a space first');
     expect(offBoard(session, round, bs(), 'a')).toBeNull();
+  });
+
+  it('a zone’s button runs for the players picked, else whoever’s turn it is, as one step that is no landing (MERGES-3-SPEC §Z.5)', () => {
+    const { game, session, round, bs } = playing();
+    const z = round.zones[0];
+    const pts: Action = { id: 'p', do: 'score', amount: 100, who: 'ask' };
+    const card: Action = { id: 'k', do: 'card', slide: textSlide('Psst'), to: 'trigger' };
+    z.actions = [pts, card];
+    sendNow(game, session, ['c'], { zone: z.id });
+    const ranBefore = bs().last?.ran;
+    expect(runZoneAction(game, session, newLive(), z, pts, ['c'], [], false, `zone:${z.id}`)).toContain('Shadow Realm: ');
+    expect(session.scoreLog.map((e) => [e.playerId, e.delta])).toEqual([['c', 100]]);
+    expect(session.scoreLog.at(-1)?.reason).toMatch(/^Shadow Realm: /);
+    // Never the turn's landing: Next turn ▶'s check isn't changed by it.
+    expect(bs().last?.ran).toBe(ranBefore);
+    // Nobody to run it for: the host is told to pick.
+    expect(runZoneAction(game, session, newLive(), z, pts, [], [], false, 'zone-turn')).toBe('Pick who it’s for first');
+    // One Undo takes it back.
+    undo(session);
+    expect(session.scoreLog.filter((e) => !e.undone)).toEqual([]);
+    // Its 🤫 card waits under the place of the button pressed: the card's, or the turn row's.
+    cardOffers.list = [];
+    runZoneAction(game, session, newLive(), z, card, ['c'], [], false, `zone:${z.id}`);
+    runZoneAction(game, session, newLive(), z, card, ['c'], [], false, 'zone-turn');
+    expect(cardOffers.list.map((o) => o.at)).toEqual([`zone:${z.id}`, 'zone-turn']);
+    cardOffers.list = [];
+  });
+
+  it('a zone’s button’s words name the zone, and “?” for a secret space it sends to in one window', () => {
+    const { game, session, round, seen } = playing();
+    const z = round.zones[0];
+    const secret = round.spaces[3];
+    secret.secret = true;
+    const go: Action = { id: 'g', do: 'goto', space: secret.id, who: 'party' };
+    const [text, quiet] = zoneActText(game, seen(), z, go, false, session);
+    expect(text).toContain(`Shadow Realm: `);
+    expect(text).toContain(secret.name);
+    expect(quiet).toMatch(/^Shadow Realm: /);
+    expect(quiet).not.toContain(secret.name);
   });
 
   it('one window: a secret space not revealed yet is “?” in the move’s line and the way to pick (the name with an audience window)', () => {

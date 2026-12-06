@@ -1663,6 +1663,112 @@ try {
   await kept.waitFor({ state: 'detached', timeout: 5000 });
   await ctx5.close();
 
+  section('An off-board zone’s card and buttons, in one window (MERGES-3-SPEC §Z)');
+  // One window (the panel is on stream). The Shadow Realm has notes and its own buttons: “Escape: roll dice” (a d6), a
+  // shop, +$100 and a Send to Trap Door, a secret space. Ann is sent there on her turn.
+  const zoneGame = {
+    ...g,
+    id: 'g_board_zone',
+    title: 'Board zone',
+    shops: [{ id: 'sh_realm', name: 'Realm shop', currency: 'score', stock: [] }],
+    rounds: [
+      {
+        ...board,
+        id: 'r_zone',
+        mover: { kind: 'dice', dice: 'd6' },
+        spaces: [
+          sp('t0', 'Start', 300, 300, ['t1']),
+          sp('t1', 'Space 2', 600, 300, ['t2']),
+          sp('t2', 'Trap Door', 900, 300, ['t3'], { secret: true }),
+          sp('t3', 'Finish', 1200, 300, []),
+        ],
+        zones: [
+          {
+            id: 'z_shadow',
+            name: 'Shadow Realm',
+            hostNotes: 'Roll a 6 to get out',
+            slide: { background: { color: '#2a0845' }, elements: [] },
+            actions: [
+              { id: 'zd', do: 'dice', dice: 'd6' },
+              { id: 'zs', do: 'shop', shop: 'sh_realm' },
+              { id: 'zp', do: 'score', amount: 100, who: 'ask' },
+              { id: 'zg', do: 'goto', space: 't2', who: 'party' },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const zoneFile = resultsPath('boardgame-zone.json');
+  writeFileSync(zoneFile, JSON.stringify(zoneGame));
+  const ctxZ = await browser.newContext({ viewport: { width: 1500, height: 1000 } });
+  const zp = await ctxZ.newPage();
+  zp.on('pageerror', (e) => errors.push(`[zone] ${e.message}`));
+  zp.on('dialog', (d) => d.accept());
+  await zp.goto(pathToFileURL(file).href);
+  await openGameFile(zp, zoneFile);
+  await zp.getByText(/^Opened “/).waitFor();
+  await zp.getByRole('button', { name: '▶ Play' }).click();
+  await zp.getByRole('button', { name: 'Start game ▶' }).click();
+  await zp.locator('.bh').waitFor();
+  if (await stageBoxIn(zp).locator('.title-card').count()) await stageBoxIn(zp).locator('.title-card').click();
+  await zp.getByLabel('Send to').selectOption({ label: '🌀 Shadow Realm' });
+  const zoneLabel = stageBoxIn(zp).locator('[data-zone="z_shadow"]');
+  await zoneLabel.waitFor();
+  const zoneCard = zp.getByRole('dialog', { name: 'Zone: Shadow Realm' });
+  const zoneWords = async () => (await zoneCard.innerText()).replace(/\s+/g, ' ');
+  // The notes row: the zone's entry is a button that opens its card.
+  const zoneNotes = hostPanelIn(zp).locator('[data-zone-notes="z_shadow"]');
+  assert(
+    (await zoneNotes.evaluate((b) => b.tagName)) === 'BUTTON' && (await zoneNotes.innerText()).includes('Roll a 6 to get out'),
+    `one window: the zone's entry on the notes row is a button, with its notes (${await zoneNotes.innerText()})`,
+  );
+  await zoneNotes.click();
+  await zoneCard.waitFor();
+  const cardSays = await zoneWords();
+  assert(
+    cardSays.includes('📝 Roll a 6 to get out') &&
+      cardSays.includes('In it: Ann') &&
+      ['Roll d6', 'Open Realm shop', '+$100'].every((n) => cardSays.includes(n)) &&
+      !(await zoneCard.getByRole('button', { name: /Run all|^▶ Start/ }).count()) &&
+      !(await zoneCard.getByRole('button', { name: /Show to viewers|Hide from viewers/ }).count()),
+    `…its card: the notes, who's in it, its buttons, and no ▶ Run all nor Show / Hide to viewers (${cardSays})`,
+  );
+  const toSecret = zoneCard.getByRole('button', { name: /^Send to / });
+  assert(
+    (await toSecret.innerText()).includes('?') && !cardSays.includes('Trap Door'),
+    `one window: the zone's Send to a secret space says “?” (${await toSecret.innerText()})`,
+  );
+  await zp.keyboard.press('Escape');
+  await zoneCard.waitFor({ state: 'detached' });
+  assert(true, 'Esc closes a zone’s card');
+  // 📍 Spaces…: the spaces, then the zones; a zone's line opens its card, the focus in it.
+  const spacesList = zp.getByLabel("Open a space's card");
+  const listLines = await spacesList.locator('option').allInnerTexts();
+  assert(listLines.at(-1)?.trim() === '🌀 Shadow Realm', `📍 Spaces… lists the zone after the spaces (${listLines.join(' | ')})`);
+  await spacesList.selectOption({ label: '🌀 Shadow Realm' });
+  await zoneCard.waitFor();
+  assert(await zoneCard.evaluate((c) => c.contains(document.activeElement)), 'its line in 📍 Spaces… opens the zone’s card, the focus in it');
+  // Its button runs for whoever's turn it is (nobody picked), as one step named with the zone; Undo takes it back.
+  const annCard = zp.locator('.stage .strip .card').first();
+  await zoneCard.getByRole('button', { name: '+$100' }).click();
+  await until(async () => (await toastsIn(zp).innerText()).includes('Shadow Realm: +$100'), 'the toast names the zone');
+  await until(async () => (await annCard.innerText()).includes('$100'), 'the zone’s +$100 gives Ann the points');
+  assert((await toastsIn(zp).innerText()).includes('Shadow Realm: +$100'), `a zone's button is one step named with it (${await toastsIn(zp).innerText()})`);
+  await zp.keyboard.press('Control+z');
+  await until(async () => !(await annCard.innerText()).includes('$100'), 'Ctrl+Z takes the zone’s +$100 back');
+  assert(true, 'Ctrl+Z takes it back');
+  await zp.keyboard.press('Escape');
+  await zoneCard.waitFor({ state: 'detached' });
+  // A click on its label on the stage (no piece in hand) opens it too; it's no Tab stop (the board stays one).
+  assert((await zoneLabel.getAttribute('tabindex')) === '-1', 'the zone’s label is no Tab stop');
+  await zoneLabel.click();
+  await zoneCard.waitFor();
+  assert(true, 'a click on the zone’s label on the stage opens its card');
+  await zp.keyboard.press('Escape');
+  await zoneCard.waitFor({ state: 'detached' });
+  await ctxZ.close();
+
   section('How to win: hidden until the host shows it, behind 🫣 Peek in one window (MERGES-3-SPEC §W)');
   // One window (the panel is on stream), each game in its own context. RULE is in no sample.
   const RULE = 'Collect four Narwhals then reach Finish';

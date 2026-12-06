@@ -774,6 +774,12 @@ one space a turn. You can also:
   wheel slice's **👁 Show to viewers** button can aim at **🏆 How to win** too ("Show How to win"), so landing on an
   Oracle can reveal the real rule.
 - Send players to any space with **📍 Send … to…**.
+- An off-board zone (a Shadow Realm) has a card of its own: its line at the end of **📍 Spaces…**, a click on its label
+  on the stage while someone is in it, or (in one window) its entry on the notes row opens it. The card shows its notes,
+  who is in it, its buttons (an "Escape: roll dice", a shop, a wheel…), **📍 Send … here** and **📺 Show its screen**.
+  Its buttons run for the players you picked, else whoever's turn it is, each one step for `Ctrl+Z` named with the
+  zone ("Shadow Realm: Roll d6"); they never count as the turn's landing. In one window a button that sends to a secret
+  space says "?", as a space's does. `Esc` closes the card.
 - A token's **▶ Spend** can move its player (↔ Move ±N spaces), skip their next turn or give them a roll again, as a
   space's buttons do. Spent outside a board-game round it says "This works only in board-game rounds", and the token
   is kept; so it is when the move has nowhere to go (a dead end: "Nowhere to go from here").

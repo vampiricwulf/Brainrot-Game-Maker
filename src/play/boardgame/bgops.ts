@@ -1,6 +1,6 @@
 // The board-game host's moves, shared by the host panel, the stage and the keyboard shortcuts. Every change is one
 // undoable step.
-import { describeAction, runAction, stepWords } from '../../lib/actions';
+import { describeAction, needsPlayers, runAction, stepWords } from '../../lib/actions';
 import {
   clampSteps,
   currentPlayer,
@@ -136,6 +136,56 @@ export function spaceActText(
   // A space named for what it does says it once: “Roll again”, not “Roll again: Roll again”.
   const said = (name: string, what: string) => (name === what ? what : `${name}: ${what}`);
   return [said(s.name, describeAction(game, a, on, teams)), said(spaceSaid(seen, s, true), stepWords(game, a, on, teams, seen, session))];
+}
+
+/** A zone's button as its step says it ("Shadow Realm: Roll 1d6"), and again for one window (see runZoneAction). */
+export function zoneActText(
+  game: Game,
+  seen: SpaceSeen,
+  z: BoardZone,
+  a: Action,
+  teams: boolean,
+  session?: Pick<Session, 'worlds'>,
+): [text: string, quiet: string] {
+  return [`${z.name}: ${describeAction(game, a, 'zone', teams)}`, `${z.name}: ${stepWords(game, a, 'zone', teams, seen, session)}`];
+}
+
+/**
+ * Where a zone's button's 🤫 offer (and a score card, MERGES-3-SPEC §S) waits: under the zone's card (`zone:<id>`), or
+ * under the row of its buttons on the turn of a player in it (`'zone-turn'`), as a space's waits under its card or the
+ * landing box. The place of the button pressed: one place mounted by both would draw each offer twice.
+ */
+export type ZonePlace = `zone:${string}` | 'zone-turn';
+
+/**
+ * Run an off-board zone's button (MERGES-3-SPEC §Z.5) for `who` (the players picked, else whoever's turn it is; the
+ * turn row's: the player in it whose turn it is), as one step named with the zone ("Shadow Realm: Roll 1d6 (Ann)"). A
+ * zone's name is never secret: in one window (`hide`) its step and what the host is told still say “?” for a secret
+ * space it names. It is never the turn's landing, so Next turn ▶'s check doesn't wait for it. Its 🤫 offer waits at
+ * `at`. Returns what to tell the host.
+ */
+export function runZoneAction(
+  game: Game,
+  session: Session,
+  live: Live,
+  z: BoardZone,
+  a: Action,
+  who: string[],
+  selected: string[],
+  hide: boolean,
+  at: ZonePlace,
+): string {
+  const { round, bs, seen } = boardNow(game, session);
+  if (!round || !bs || !seen) return 'No board';
+  if (needsPlayers(a, game) && !who.length) return 'Pick who it’s for first';
+  // (For the players picked: nobody picked, it does nothing.)
+  if ('who' in a && a.who === 'selected' && !selected.length) return 'Pick who it’s for first (1–9)';
+  const teams = buzzerOn(game.settings) && teamsOn(game.settings);
+  return runAction(
+    { game, session, live, board: round, bs, hide, selected, chosen: who, teams, offerCard: offerIn(session, at) },
+    a,
+    ...zoneActText(game, seen, z, a, teams, session),
+  );
 }
 
 /**
