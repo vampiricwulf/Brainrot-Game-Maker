@@ -1592,11 +1592,11 @@ try {
   await goOnCheck(five, { ready: true }).waitFor();
   await quick(five, /^✔ Give Ann/).click();
   await wheelUp.waitFor({ state: 'detached', timeout: 5000 });
-  const moved = toastsIn(five, { hasText: 'Back 3 spaces: Ann' });
-  await moved.waitFor({ timeout: 5000 });
+  const movedBack = toastsIn(five, { hasText: 'Back 3 spaces: Ann' });
+  await movedBack.waitFor({ timeout: 5000 });
   assert(
-    (await moved.innerText()).includes('Landed on ? (secret)') && (await landing.innerText()).includes('Landed on ?'),
-    `given, the wheel goes and Ann walks back 3, onto the secret Trap Door: “? (secret)” in one window (${await moved.innerText()})`,
+    (await movedBack.innerText()).includes('Landed on ? (secret)') && (await landing.innerText()).includes('Landed on ?'),
+    `given, the wheel goes and Ann walks back 3, onto the secret Trap Door: “? (secret)” in one window (${await movedBack.innerText()})`,
   );
   const kept = five.locator('.bh [data-kept-row]');
   assert(
