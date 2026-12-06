@@ -377,6 +377,26 @@ export async function openGameFile(page, files) {
 }
 
 /**
+ * Open… a game file (as openGameFile) and go on through the ask when there is one (a game changed since it opened asks
+ * first; one unchanged asks nothing), until it is open: its “Opened “`title`”” note.
+ * @param {Page} page
+ * @param {Parameters<import('playwright-core').FileChooser['setFiles']>[0]} files
+ * @param {string} title
+ */
+export async function openGameFileAnyway(page, files, title) {
+  await openGameFile(page, files);
+  const anyway = page.getByRole('dialog').getByRole('button', { name: / anyway$/ });
+  // (`title`: plain words, no regex characters.)
+  const opened = page.getByText(new RegExp(`^Opened “${title}”`));
+  await anyway.or(opened).first().waitFor();
+  if (await anyway.isVisible()) {
+    await anyway.click();
+    await editorReady(page);
+  }
+  await opened.waitFor();
+}
+
+/**
  * Drag in small steps (the browser's own drag and drop needs a few moves to start) from the middle of one thing to the
  * middle of another, or to a point ({ x, y }).
  * @param {Page} page

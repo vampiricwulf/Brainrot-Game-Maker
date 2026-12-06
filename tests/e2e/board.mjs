@@ -13,7 +13,7 @@ import {
   failureShots,
   assert,
   launchChromium,
-  openGameFile,
+  openGameFileAnyway,
   resultsPath,
   roundTabsIn,
   toastsIn,
@@ -892,22 +892,13 @@ try {
   };
   writeFileSync(resultsPath('board-tix-from.json'), JSON.stringify(tixGame('g_tix_from', 'Tickets from', 'Token board', true)));
   writeFileSync(resultsPath('board-tix-here.json'), JSON.stringify(tixGame('g_tix_here', 'Tickets here', 'Here board', false)));
-  /** Open… a game file, through the ask when there's one. */
-  const openTix = async (name, title) => {
-    await openGameFile(page, resultsPath(name));
-    const asked = page.getByRole('dialog', { name: /^(Open|Reopen)/ });
-    const opened = page.getByText(new RegExp(`^Opened “${title}”`));
-    await asked.or(opened).first().waitFor();
-    if (await asked.isVisible()) await answerReplace(page, 'Discard');
-    await opened.waitFor();
-  };
-  await openTix('board-tix-from.json', 'Tickets from');
+  await openGameFileAnyway(page, resultsPath('board-tix-from.json'), 'Tickets from');
   await tabs.filter({ hasText: 'Token board' }).click();
   await page.getByRole('button', { name: /^More for category 1/ }).focus();
   await key('Control+c');
   await tile(1, 0).focus();
   await key('Control+c');
-  await openTix('board-tix-here.json', 'Tickets here');
+  await openGameFileAnyway(page, resultsPath('board-tix-here.json'), 'Tickets here');
   await tabs.filter({ hasText: 'Here board' }).click();
   await tile(1, 1).focus();
   await key('Control+v');

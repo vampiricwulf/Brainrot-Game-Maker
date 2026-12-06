@@ -15,6 +15,7 @@ import {
   assert,
   launchChromium,
   openGameFile,
+  openGameFileAnyway,
   resultsPath,
   roundTabsIn,
   stageBoxIn,
@@ -1060,15 +1061,6 @@ try {
   );
   writeFileSync(resultsPath('lists-gold-b.json'), JSON.stringify(goldGame('g_gold_b', 'Gold B', {}, [])));
   writeFileSync(resultsPath('lists-gold-c.json'), JSON.stringify(goldGame('g_gold_c', 'Gold C', { price: 4 }, [])));
-  /** Open… a game file, through the ask when there's one (a game unchanged since it opened asks nothing). @param {string} name @param {string} title */
-  const openGold = async (name, title) => {
-    await openGameFile(page, resultsPath(name));
-    const asked = page.getByRole('dialog', { name: /^(Open|Reopen)/ });
-    const opened = page.getByText(new RegExp(`^Opened “${title}”`));
-    await asked.or(opened).first().waitFor();
-    if (await asked.isVisible()) await answerReplace(page, 'Discard');
-    await opened.waitFor();
-  };
   const goldSide = page.locator('.side');
   const vaultButtons = page.locator('.side .row', { has: page.getByRole('button', { name: '＋ Add button (when landed on)' }) });
   /** The space's side panel. @param {string} name */
@@ -1080,11 +1072,11 @@ try {
     await page.getByRole('button', { name: /^💠 Tokens & stats/ }).click();
     return (await values(tokenNames)).join();
   };
-  await openGold('lists-gold-a.json', 'Gold A');
+  await openGameFileAnyway(page, resultsPath('lists-gold-a.json'), 'Gold A');
   await openSpace('Bank');
   await goldSide.getByRole('button', { name: '📋 Copy buttons' }).click();
   // Into a game with the same Gold: its own Gold, and a toast says so.
-  await openGold('lists-gold-b.json', 'Gold B');
+  await openGameFileAnyway(page, resultsPath('lists-gold-b.json'), 'Gold B');
   await openSpace('Vault');
   await vaultButtons.getByRole('button', { name: '📋 Paste 1 button' }).click();
   const usedGold = toastsIn(page, { hasText: 'Used this game’s “Gold”' });
@@ -1092,7 +1084,7 @@ try {
   assert((await goldSide.locator('.act').count()) === 1, 'the “Give 3 Gold” button pasted into a game with the same Gold');
   assert((await goldTokens()) === 'Gold', 'it uses that game’s own Gold: one Gold, and a toast says “Used this game’s “Gold””');
   // Into a game whose Gold is another: it comes in as “Gold (copy)”, said; one Ctrl+Z takes the button and the copy away.
-  await openGold('lists-gold-c.json', 'Gold C');
+  await openGameFileAnyway(page, resultsPath('lists-gold-c.json'), 'Gold C');
   await openSpace('Vault');
   await vaultButtons.getByRole('button', { name: '📋 Paste 1 button' }).click();
   const copiedGold = toastsIn(page, { hasText: 'Brought the pasted “Gold” token as a copy' });

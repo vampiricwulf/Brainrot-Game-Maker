@@ -15,6 +15,7 @@ import {
   mainButton,
   mainLabel,
   openGameFile,
+  openGameFileAnyway,
   openMenu,
   quick,
   stepButton,
@@ -1312,12 +1313,7 @@ try {
   await gp.locator('.canvas').getByRole('button', { name: 'Nap time', exact: true }).click();
   await gp.locator('.side').getByRole('button', { name: '📋 Copy buttons' }).click();
   // (Opened without a reload, which would empty the clipboard: start() reloads.)
-  await openGameFile(gp, resultsPath('boardedit-gold.json'));
-  const goldAsked = gp.getByRole('dialog', { name: /^(Open|Reopen)/ });
-  const goldOpened = gp.getByText(/^Opened “Gold here”/);
-  await goldAsked.or(goldOpened).first().waitFor();
-  if (await goldAsked.isVisible()) await goldAsked.getByRole('button', { name: / anyway$/ }).click();
-  await goldOpened.waitFor();
+  await openGameFileAnyway(gp, resultsPath('boardedit-gold.json'), 'Gold here');
   await gp.getByRole('button', { name: '▶ Play' }).click();
   const goldFresh = gp.getByRole('alertdialog').getByRole('button', { name: 'Start a new game' });
   await goldFresh

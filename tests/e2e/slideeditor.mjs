@@ -28,7 +28,7 @@ import {
   launchChromium,
   until,
   inspectorIn,
-  openGameFile,
+  openGameFileAnyway,
   resultsPath,
   roundTabsIn,
   toastsIn,
@@ -1318,15 +1318,6 @@ try {
     const send = { id: 'sendmap', do: 'card', slide: { background: {}, elements: [] }, saved: 'g_se_from_map', to: 'trigger' };
     writeFileSync(resultsPath('slideeditor-card-from.json'), JSON.stringify(cardGame('g_se_from', 'Card from', [send])));
     writeFileSync(resultsPath('slideeditor-card-here.json'), JSON.stringify(cardGame('g_se_here', 'Card here', [])));
-    /** Open… a game file, through the ask when there's one. @param {string} name @param {string} title */
-    const openCardGame = async (name, title) => {
-      await openGameFile(page, resultsPath(name));
-      const asked = page.getByRole('dialog', { name: /^(Open|Reopen)/ });
-      const opened = page.getByText(new RegExp(`^Opened “${title}”`));
-      await asked.or(opened).first().waitFor();
-      if (await asked.isVisible()) await answerReplace(page, 'Discard');
-      await opened.waitFor();
-    };
     /** The screen Start's slide, open in the screen editor. */
     const editStart = async () => {
       await roundTabsIn(page, { hasText: 'Adventure' }).click();
@@ -1334,12 +1325,12 @@ try {
       await page.getByRole('button', { name: '✎ Edit screen' }).click();
       await canvas.locator('.slide .el').first().waitFor();
     };
-    await openCardGame('slideeditor-card-from.json', 'Card from');
+    await openGameFileAnyway(page, resultsPath('slideeditor-card-from.json'), 'Card from');
     await editStart();
     await click(380, 380);
     await page.keyboard.press('Control+c');
     await toast.filter({ hasText: /^Copied/ }).waitFor();
-    await openCardGame('slideeditor-card-here.json', 'Card here');
+    await openGameFileAnyway(page, resultsPath('slideeditor-card-here.json'), 'Card here');
     await editStart();
     await canvas.focus();
     await page.keyboard.press('Control+v');
