@@ -16,19 +16,18 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
-- A picture on a question pop-up's slide can be 🙈 Hidden in play (in ✎ Question…) and uncovered by a click on the stage, the 🙈 Hidden here row or Q; it's covered again each time the question is asked. An older version keeps such a picture covered.
-- 📺 Show their answers on a ✍ question pop-up: once its answer is up, its box puts the typed answers on the stage, grouped (or how many picked each choice), with names if you like, in the pop-up itself; it comes down when you hide the answer or put the pop-up away.
+- A picture on a question pop-up's slide can be 🙈 Hidden in play (in ✎ Question…) and uncovered by a click on the stage, the 🙈 Hidden here row or Q; it's covered again each time the question is asked. An older version keeps such a picture covered (57b30327).
+- 📺 Show their answers on a ✍ question pop-up: once its answer is up, its box puts the typed answers on the stage, grouped (or how many picked each choice), with names if you like, in the pop-up itself; it comes down when you hide the answer or put the pop-up away (efcc413b).
 
 ### Changed
 
-- A multiple-choice tiebreaker or question pop-up with ✍ Everyone answers shows its choices on stream, as a clue does (with or without phones), with the ✍ pill naming who answers ("✍ Ann and Bob answer") and the dots of who is in; a pop-up in a board game has one pill with whose turn it is. 👁 Reveal answer warns while their answers are still coming, and the host's info lists the choices (in a single window, on the status line once the answer is up).
-- 📺 On stream's "Show the question above the answer" also works on the tiebreaker and on question pop-ups: their answer shows the question's words in a band across its top, as a clue's does.
-
+- A multiple-choice tiebreaker or question pop-up with ✍ Everyone answers shows its choices on stream, as a clue does (with or without phones), with the ✍ pill naming who answers ("✍ Ann and Bob answer") and the dots of who is in; a pop-up in a board game has one pill with whose turn it is. 👁 Reveal answer warns while their answers are still coming, and the host's info lists the choices (in a single window, on the status line once the answer is up) (dac830f9).
+- 📺 On stream's "Show the question above the answer" also works on the tiebreaker and on question pop-ups: their answer shows the question's words in a band across its top, as a clue's does (993cc66e).
 - A partner clue's typed guesses show in the same ✍ answers box as every other typed answer, so the host sees who is still typing and who has no phone (they answer out loud, and the count says so). The guessers are listed in their side's order (and the count names those answering out loud in that order too), and played each for themselves, a racer judged before sending reads as no answer. In one window viewers see that too; a guess's words still wait for the answer, show whole once it's up, and go again if you hide it (55037f69, 349142c2, ed99f612, 99b8a357, 5c34d686).
 
 ### Fixed
 
-- With a question pop-up over an open clue, screen readers hear the pop-up's question, not the clue under it (and a pop-up on a board, an RPG screen or a board game is read out too).
+- With a question pop-up over an open clue, screen readers hear the pop-up's question, not the clue under it (and a pop-up on a board, an RPG screen or a board game is read out too) (993cc66e).
 - In a seat-order round, or when taking turns after a miss, the pick now passes to the seat after the player the host named on a Daily Double ("Who picked it?") or a partner clue ("Ann picked it · Change"), also when nobody was picking before. Before, it counted from whoever was picking as the tile opened, or went to the first seat. The ★ still doesn't move when you name someone there (b9f6b6d5).
 
 ## 2026-12-05
