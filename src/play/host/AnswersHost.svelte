@@ -118,7 +118,7 @@
    */
   const tally = $derived.by(() => {
     const sent = (id: string) => !!answers[id];
-    const a = phoneAnswers(session.players, stillAnswering(players, sent, closed), phones, sent, teams);
+    const a = phoneAnswers(session.players, stillAnswering(players, sent, closed, open, phones), phones, sent, teams);
     return a.count + (a.loud ? ` · ${a.loud}` : '');
   });
   /** The answer is on screen now (the Final: its answer step; a ✍ clue: revealed), not hidden again. */

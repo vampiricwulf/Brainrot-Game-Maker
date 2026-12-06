@@ -537,13 +537,21 @@ describe('what’s left (3.4)', () => {
     ];
     const sent = (id: string) => id === 'b';
     // Bob's guess is in, Cat (a phone) judged before he sent his, Dan with no phone.
-    const ids = stillAnswering(['b', 'c', 'd'], sent, ['c']);
+    const phones = ['b', 'c'];
+    const ids = stillAnswering(['b', 'c', 'd'], sent, ['c'], true, phones);
     expect(ids).toEqual(['b', 'd']);
-    expect(phoneAnswers(ps, ids, ['b', 'c'], sent)).toMatchObject({ count: '1 of 1 phone answered', loud: 'Dan answers out loud' });
+    expect(phoneAnswers(ps, ids, phones, sent)).toMatchObject({ count: '1 of 1 phone answered', loud: 'Dan answers out loud' });
     // Bob judged too: his answer in, he's still counted.
-    expect(stillAnswering(['b', 'c', 'd'], sent, ['b', 'c'])).toEqual(['b', 'd']);
+    expect(stillAnswering(['b', 'c', 'd'], sent, ['b', 'c'], true, phones)).toEqual(['b', 'd']);
     // Nothing closed: as before.
-    expect(stillAnswering(['b', 'c', 'd'], sent, [])).toEqual(['b', 'c', 'd']);
+    expect(stillAnswering(['b', 'c', 'd'], sent, [], true, phones)).toEqual(['b', 'c', 'd']);
+    // Both phones judged with nothing in: never "No phones here" with phones connected, the count as before.
+    const none = () => false;
+    expect(stillAnswering(['b', 'c', 'd'], none, ['b', 'c'], true, phones)).toEqual(['b', 'c', 'd']);
+    expect(phoneAnswers(ps, stillAnswering(['b', 'c', 'd'], none, ['b', 'c'], true, phones), phones, none).count).toBe('0 of 2 phones answered');
+    // The box closed (everyone judged, the answer up): all counted, as before.
+    expect(stillAnswering(['b', 'c', 'd'], none, ['b', 'c', 'd'], false, phones)).toEqual(['b', 'c', 'd']);
+    expect(stillAnswering(['b', 'c', 'd'], sent, ['b', 'c', 'd'], false, phones)).toEqual(['b', 'c', 'd']);
   });
 
   it('answersBoxWords: in one window the words wait (for the answer, with wordsUp); the heading says locked, or never', () => {

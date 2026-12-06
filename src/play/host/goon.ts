@@ -964,11 +964,14 @@ export function answerRows<P extends { id: Id }>(players: readonly P[], ids: rea
 }
 
 /**
- * Who the ✍ box's count still counts (phoneAnswers' `ids`): a seat whose phone box has closed already while the box is
- * open (`closed`: a 🤝 racer judged) with no answer in is left out, so the count stops waiting for them.
+ * Who the ✍ box's count still counts (phoneAnswers' `ids`): while the box is `open`, a seat whose phone box has closed
+ * already (`closed`: a 🤝 racer judged) with no answer in is left out, so the count stops waiting for them. Closed, or
+ * with no phone and no answer left among the rest, all of them (never "No phones here" with phones connected).
  */
-export function stillAnswering(ids: readonly Id[], sent: (id: Id) => boolean, closed: readonly Id[]): Id[] {
-  return ids.filter((id) => sent(id) || !closed.includes(id));
+export function stillAnswering(ids: readonly Id[], sent: (id: Id) => boolean, closed: readonly Id[], open: boolean, phones: readonly Id[]): Id[] {
+  if (!open) return [...ids];
+  const left = ids.filter((id) => sent(id) || !closed.includes(id));
+  return left.some((id) => sent(id) || phones.includes(id)) ? left : [...ids];
 }
 
 /**

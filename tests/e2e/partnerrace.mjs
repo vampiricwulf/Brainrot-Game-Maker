@@ -358,7 +358,11 @@ try {
   await stage.locator('.tile[aria-label^="Sides for $400"]').click();
   await box.waitFor();
   const picked2 = box.getByRole('button', { name: 'Ann picked it' });
-  if (await picked2.count()) await picked2.click();
+  // (A chip click on the spot of "Ann picked it" within a second would be taken for the rest of that click: wait it out.)
+  if (await picked2.count()) {
+    await picked2.click();
+    await sleep(1100);
+  }
   // Bob off the side and back on: Cat leads it now, Bob last ("Cat, Dan, Bob"), not the players' order.
   const sidesLine = box.locator('[data-partner-sides-line]');
   const bobChip = box.locator('[data-partner-sides] button', { hasText: 'Bob' });
