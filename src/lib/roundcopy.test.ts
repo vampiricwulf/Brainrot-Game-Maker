@@ -505,7 +505,7 @@ describe('an undo history goes on after an update (migrationKeeps)', () => {
   it('a linked 🎲 Roll dice button’s name brought up to date (its dice renamed since): kept', () => {
     const plain = JSON.stringify(withRoll('Old name', 'fate'));
     const game = migrateGame(JSON.parse(plain));
-    expect(game.dice[0].dice[0].customFaces![0].actions[0]).toMatchObject({ dice: 'Fate dice', diceId: 'fate' });
+    expect(game.dice[0].dice[0].customFaces![0].actions![0]).toMatchObject({ dice: 'Fate dice', diceId: 'fate' });
     expect(migrationKeeps(game, plain)).toBe(true);
   });
 
@@ -513,7 +513,7 @@ describe('an undo history goes on after an update (migrationKeeps)', () => {
     const before = withRoll('fate');
     const plain = JSON.stringify(before);
     const game = migrateGame(JSON.parse(plain));
-    expect(game.dice[0].dice[0].customFaces![0].actions[0]).toMatchObject({ dice: 'Fate dice', diceId: 'fate' });
+    expect(game.dice[0].dice[0].customFaces![0].actions![0]).toMatchObject({ dice: 'Fate dice', diceId: 'fate' });
     expect(migrationKeeps(game, plain)).toBe(false);
     // (Nor an unlinked one whose text differs, as the comparison sees it.)
     const other = withRoll('2d6');
