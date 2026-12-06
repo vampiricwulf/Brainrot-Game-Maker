@@ -74,6 +74,44 @@ describe('a wheel button', () => {
   });
 });
 
+describe('a 🎲 Roll dice button (MERGES-3-SPEC §L)', () => {
+  const fate = { id: 'fate', name: 'Fate dice', showTotal: true, dice: [{ id: 'fd', sides: 6, count: 4 }] };
+  const rolled = (ctx: RunContext) => (ctx.live.overlay?.kind === 'dice' ? ctx.live.overlay.preset.id : null);
+
+  it('rolls its saved dice after they are renamed, and its label says their name now', () => {
+    const ctx = setup();
+    ctx.game.dice = [{ ...fate }];
+    const roll: Action = { id: '1', do: 'dice', dice: 'Fate dice', diceId: 'fate' };
+    ctx.game.dice[0].name = 'Chaos dice';
+    expect(describeAction(ctx.game, roll)).toBe('Roll Chaos dice');
+    expect(runAction(ctx, roll)).toBe('Roll Chaos dice');
+    expect(rolled(ctx)).toBe('fate');
+  });
+
+  it('deleted dice say so, in play and to the checklist; nothing rolls', () => {
+    const ctx = setup();
+    const roll: Action = { id: '1', do: 'dice', dice: 'Fate dice', diceId: 'fate' };
+    expect(actionProblem(ctx.game, roll)).toBe('Those dice no longer exist');
+    expect(runAction(ctx, roll)).toBe('Those dice no longer exist');
+    expect(ctx.live.overlay).toBeNull();
+    // (Its label keeps the name it had.)
+    expect(describeAction(ctx.game, roll)).toBe('Roll Fate dice');
+  });
+
+  it('without a link, as before: saved dice of that name or id, else standard dice, else why not', () => {
+    const ctx = setup();
+    ctx.game.dice = [{ ...fate }];
+    for (const dice of ['Fate dice', 'fate']) {
+      runAction(ctx, { id: '1', do: 'dice', dice });
+      expect(rolled(ctx)).toBe('fate');
+    }
+    expect(runAction(ctx, { id: '1', do: 'dice', dice: '2d6' })).toBe('Roll 2d6');
+    expect(ctx.live.overlay?.kind === 'dice' && ctx.live.overlay.name).toBe('2d6');
+    expect(describeAction(ctx.game, { id: '1', do: 'dice', dice: '2d6' })).toBe('Roll 2d6');
+    expect(runAction(ctx, { id: '1', do: 'dice', dice: 'Fate' })).toBe('“Fate” isn’t dice (try d20 or 2d6)');
+  });
+});
+
 describe('a 🔒 host-only token in one window', () => {
   const ring = { ...newStatField('Cursed ring'), id: 'ring', start: 0, min: 0, audience: 'hidden' as const };
 

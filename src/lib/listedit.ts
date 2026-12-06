@@ -14,6 +14,7 @@ import {
   type DealPart,
   type DicePreset,
   type Die,
+  type Game,
   type ItemDef,
   type SavedCard,
   type Shop,
@@ -148,6 +149,28 @@ export function pasteFor(list: readonly Action[], outcome: boolean, object = fal
     const { card: _card, ...plain } = a;
     return [{ ...plain, who: plain.who ?? 'ask' }];
   });
+}
+
+/** A 🎲 Roll dice button. */
+type DiceAction = Extract<Action, { do: 'dice' }>;
+
+/** The saved dice a 🎲 Roll dice button rolls, if it's linked to some still there (by id: renaming them keeps them). */
+export const buttonDice = (game: Pick<Game, 'dice'>, a: DiceAction): DicePreset | undefined =>
+  a.diceId ? game.dice.find((d) => d.id === a.diceId) : undefined;
+
+/**
+ * Dice typed in a 🎲 Roll dice button's box, as Move by's box takes them: saved dice when it's their name (trimmed, in any
+ * case: "fate dice" is "Fate dice"), linked by id and kept as their own name; else what was typed, as standard dice.
+ */
+export function setButtonDice(game: Pick<Game, 'dice'>, a: DiceAction, text: string): void {
+  const d = game.dice.find((x) => x.name.trim().toLowerCase() === text.trim().toLowerCase());
+  if (d && text.trim()) {
+    a.dice = d.name;
+    a.diceId = d.id;
+  } else {
+    a.dice = text;
+    delete a.diceId;
+  }
 }
 
 /** A 💬 Talk button (a 🪧 Show a slide marked as Talk). */

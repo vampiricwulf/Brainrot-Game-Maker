@@ -19,7 +19,7 @@ import {
   type Slide,
   type StatField,
 } from './model';
-import { newWheel } from './tools';
+import { newDice, newWheel } from './tools';
 import { newBoardGameRound } from './boardgame';
 import { newRpgRound, newVariant } from './rpg';
 import { addClueSlide, setClueType } from './ops';
@@ -399,6 +399,29 @@ describe('buttons on tokens, wheels and dice', () => {
     wheel.segments[1].actions = [];
     dice.totalOutcomes = [];
     expect(validate(game).some((p) => p.text.includes('points nowhere'))).toBe(false);
+  });
+
+  it('lists a 🎲 Roll dice button whose saved dice were deleted (renamed is fine), on a token and on a board space', () => {
+    const game = jeopardyGame();
+    const fate = { ...newDice('Fate dice'), id: 'fate' };
+    game.dice = [fate];
+    const roll = (id: string): Action => ({ id, do: 'dice', dice: 'Fate dice', diceId: 'fate' });
+    game.statFields = [{ id: 'luck', name: 'Luck', type: 'number', audience: 'sheet', onUse: [roll('a1')] }];
+    const race = newBoardGameRound('Race');
+    race.spaces[1].onLand = [roll('a2')];
+    game.rounds.push(race);
+    const nowhere = () =>
+      validate(game)
+        .filter((p) => /points nowhere/.test(p.text))
+        .map((p) => p.text);
+    expect(nowhere()).toEqual([]);
+    fate.name = 'Chaos dice';
+    expect(nowhere()).toEqual([]);
+    game.dice = [];
+    expect(nowhere()).toEqual([
+      `Race: a button on “${race.spaces[1].name}” points nowhere`,
+      'Token “Luck”: a Spend button points nowhere (its dice no longer exist)',
+    ]);
   });
 });
 

@@ -760,7 +760,7 @@ The action runner is part of the toolset (§5.1), used by object classes, a toke
 type Action =
   | { do: 'move'; to: ScreenRef; who: 'party' | 'selected' | 'picker'; arrive?: ... }
   | { do: 'wheel'; wheel: Id | typeof PLAYER_WHEEL; edit?: boolean }
-  | { do: 'dice'; dice: Id | string /*"2d6"*/ }
+  | { do: 'dice'; dice: string /*"2d6", or the saved dice's name*/; diceId?: Id }  // diceId: saved dice, by id
   | { do: 'popup'; slide: Slide | Id; closeAfter?: number; talk?: true } // sign, dialogue (talk: an object's 💬 Talk), jump-scare
   | ({ do: 'question'; question: Slide; answer: Slide; value?: number; answers?: 'trigger' } & QuestionParts)  // a Jeopardy-style clue
                                                                    //   (QuestionParts: extraSlides, hostNotes, timerSeconds,
@@ -779,6 +779,11 @@ type Action =
 type Who = 'party' | 'selected' | 'picker' | 'ask' | 'all';        // 'ask' = the host picks when it runs
 ```
 
+- **🎲 Roll dice** rolls saved dice by their id (`diceId`, as Move by's), so renaming them keeps the button, which
+  says their name now ("Roll Chaos dice"); dice deleted since are flagged ("Those dice no longer exist"), in play and in
+  the checklist. Without an id it rolls what `dice` says: saved dice of that name, or standard dice ("2d6"). Its box
+  links saved dice typed in any case; a load links older buttons by id or exact name, and keeps `dice` as the dice's
+  name for an older app. A copied button brings its dice along.
 - **🔊 Play a sound** plays a file of the game's, or one of 🔊 Sounds' sounds (`cue`): its file there, else the
   built-in sound, at its volume ("Play the Right sound"); one switched off in 🔊 Sounds plays nothing and says so. A
   file that's gone, or none chosen, is flagged in the checklist. In one window the button and its step say "Play a

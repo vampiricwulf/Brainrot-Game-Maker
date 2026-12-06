@@ -12,6 +12,7 @@
   import { step } from '../../lib/history.svelte';
   import { keepNum, shown } from '../tools/numbox';
   import {
+    buttonDice,
     copyActions,
     firstShowTarget,
     isTalk,
@@ -19,6 +20,7 @@
     newShowTarget,
     pasteFor,
     retargetShow,
+    setButtonDice,
     setShowTarget,
     showTarget,
     showTargetHere,
@@ -450,6 +452,8 @@
       if (a.do === 'shop' && !game.shops?.some((x) => x.id === a.shop) && !clipboard.shops.some((x) => x.id === a.shop)) a.shop = game.shops?.[0]?.id ?? '';
       if (a.do === 'wheel' && a.wheel !== PLAYER_WHEEL && !toolHere(game, a.wheel)) a.wheel = game.wheels[0]?.id ?? PLAYER_WHEEL;
       if (a.do === 'wheel' && a.also) a.also = a.also.filter((id) => id === PLAYER_WHEEL || toolHere(game, id));
+      // (Saved dice that don't come along: the button rolls what its box says, as typed.)
+      if (a.do === 'dice' && a.diceId && !toolHere(game, a.diceId)) delete a.diceId;
     }
     step(`Pasted ${copies.length} button${copies.length === 1 ? '' : 's'}`, () => {
       adoptUsedBy(game, copies);
@@ -692,10 +696,20 @@
             >＋ Add wheel</button
           >
         {:else if a.do === 'dice'}
-          <input bind:value={a.dice} aria-label="Dice" placeholder="d20, 2d6…" list="dice-presets" />
+          <!-- Standard dice typed in, or saved dice's name: linked by id, so renaming them keeps the button (and the box
+               shows their name now). -->
+          <input
+            value={buttonDice(game, a)?.name ?? a.dice}
+            oninput={(e) => setButtonDice(game, a, e.currentTarget.value)}
+            aria-label="Dice"
+            placeholder="d20, 2d6…"
+            list="dice-presets"
+            title="Standard dice (d20, 2d6…), or the name of dice saved in 🎡 Wheels, dice & deals"
+          />
           <datalist id="dice-presets"
             >{#each game.dice as d (d.id)}<option value={d.name}></option>{/each}</datalist
           >
+          {#if a.diceId && !buttonDice(game, a)}<span class="warn small" role="status">⚠ These dice were deleted: pick others</span>{/if}
         {:else if a.do === 'popup'}
           <input
             value={slideText(a.slide)}

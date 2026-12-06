@@ -24,7 +24,7 @@ import { clone } from './ops';
 import { addSampleGame, dungeonRound, miniQuestRound } from './samples';
 import { presetStat } from './rpgpresets';
 import { newStatField } from './toolset';
-import { newWheel } from './tools';
+import { newDice, newWheel } from './tools';
 import { DEAL_TEMPLATES, dealFromTemplate } from './deals';
 import { actionProblem } from './refs';
 import { newBoardGameRound } from './boardgame';
@@ -177,6 +177,22 @@ describe('rounds between games', () => {
     expect(b.statFields.map((i) => i.name)).toEqual(['Key']);
     // Its name as its game showed it, for messages.
     expect(b.label).toBe('Round 2');
+  });
+
+  it('a board game’s 🎲 Roll dice button brings its saved dice by id (renamed, still them; the button rolls them there)', () => {
+    const a = newGame();
+    const fate = { ...newDice('Fate dice'), id: 'fate' };
+    a.dice.push(fate, newDice('Unused'));
+    const bg = newBoardGameRound('Race');
+    bg.spaces[1].onLand = [{ id: 'r1', do: 'dice', dice: 'Fate dice', diceId: 'fate' }];
+    a.rounds.push(bg);
+    fate.name = 'Chaos dice';
+    expect(bundleRound(a, bg).dice.map((d) => d.name)).toEqual(['Chaos dice']);
+    const b = newGame();
+    const added = addBundledRound(b, bundleRound(a, bg));
+    expect(b.dice.map((d) => d.id)).toEqual(['fate']);
+    const roll = added.mode === 'boardgame' ? added.spaces[1].onLand![0] : undefined;
+    expect(roll && actionProblem(b, roll)).toBeNull();
   });
 
   it('puts a new round before the Final at the end, unless it is a Final', () => {

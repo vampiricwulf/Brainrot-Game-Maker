@@ -1,7 +1,25 @@
 // The editor's lists: tokens, stats, shops and what they sell, buttons, wheel slices, the wheels & dice list, dice
-// faces, players, and a board game's spaces and zones. Reorder (drag, Alt+↑/↓), duplicate, delete with Undo.
+// faces, players, and a board game's spaces and zones. Reorder (drag, Alt+↑/↓), duplicate, delete with Undo. And a 🎲 Roll
+// dice button's saved dice, linked by id: renamed and deleted.
 import { pathToFileURL } from 'node:url';
-import { appFile, failureShots, addClassicRounds, answerAsk, dragBy, macClicks, assert, launchChromium, startNewGame } from './helpers.mjs';
+import { writeFileSync } from 'node:fs';
+import {
+  appFile,
+  failureShots,
+  addClassicRounds,
+  answerAsk,
+  answerReplace,
+  dragBy,
+  macClicks,
+  assert,
+  launchChromium,
+  openGameFile,
+  resultsPath,
+  roundTabsIn,
+  stageBoxIn,
+  startNewGame,
+  until,
+} from './helpers.mjs';
 
 const file = appFile();
 const browser = await launchChromium();
@@ -669,6 +687,102 @@ try {
   );
 
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/lists-zones.png` });
+  // ---------- A 🎲 Roll dice button remembers its saved dice by id (MERGES-3-SPEC §L) ----------
+  // A board of three spaces, from a file: “Fate” gets a Roll dice button for saved “Fate dice”, made here.
+  const sp = (id, name, x, next) => ({ id, name, x, y: 500, color: '#4363d8', next });
+  writeFileSync(
+    resultsPath('lists-dice.json'),
+    JSON.stringify({
+      id: 'g_lists_dice',
+      version: 2,
+      title: 'Dice by id',
+      settings: {
+        allowNegativeScores: true,
+        deductOnWrong: true,
+        defaultTimerSeconds: null,
+        finalTimerSeconds: 30,
+        currencySymbol: '$',
+        rollOffDie: 20,
+        pickerFollowsAward: true,
+        timerAutoStart: true,
+        roundIntro: { titleCard: false, tileFill: false, categoryReveal: 'click' },
+        maxPlayers: 8,
+      },
+      players: [
+        { id: 'p1', name: 'Ann', color: '#e6194b' },
+        { id: 'p2', name: 'Bob', color: '#3cb44b' },
+      ],
+      rounds: [
+        {
+          id: 'r_dice',
+          name: 'Dice board',
+          mode: 'boardgame',
+          slide: { background: { color: '#1d5e3a' }, elements: [] },
+          spaces: [sp('b0', 'Start', 400, ['b1']), sp('b1', 'Fate', 900, ['b2']), sp('b2', 'Finish', 1400, [])],
+          mover: { kind: 'step' },
+          zones: [],
+        },
+      ],
+      media: [],
+      audio: {},
+      dice: [],
+      theme: {},
+      wheels: [],
+    }),
+  );
+  await openGameFile(page, resultsPath('lists-dice.json'));
+  await answerReplace(page, 'Discard');
+  await page.getByText(/^Opened “/).waitFor();
+  const diceList = page.getByRole('list', { name: 'Dice' }).getByRole('button');
+  await page.getByRole('button', { name: '🎡 Wheels, dice & deals' }).click();
+  await page.getByRole('button', { name: '＋ Add dice' }).click();
+  await page.getByLabel('Dice name', { exact: true }).fill('Fate dice');
+  assert(await until(async () => (await texts(diceList)).join() === 'Fate dice'), 'the new dice are named “Fate dice”');
+  await roundTabsIn(page, { hasText: 'Dice board' }).click();
+  await page.locator('.canvas').getByRole('button', { name: 'Fate', exact: true }).click();
+  await page.locator('.side').getByRole('button', { name: '＋ Add button (when landed on)' }).click();
+  await page
+    .getByRole('menu')
+    .getByRole('menuitem', { name: /🎲 Roll dice/ })
+    .click();
+  const diceBox = page.locator('.side').getByLabel('Dice', { exact: true });
+  // (Typed as its name in another case: it links them, and the box says their name.)
+  await diceBox.fill('fate dice');
+  assert(
+    await until(async () => (await diceBox.inputValue()) === 'Fate dice'),
+    'a Roll dice button’s box links saved dice typed in any case, and shows their name',
+  );
+  // Renamed: the row follows.
+  await page.getByRole('button', { name: '🎡 Wheels, dice & deals' }).click();
+  await diceList.filter({ hasText: 'Fate dice' }).click();
+  await page.getByLabel('Dice name', { exact: true }).fill('Chaos dice');
+  assert(await until(async () => (await texts(diceList)).join() === 'Chaos dice'), 'the dice renamed “Chaos dice”');
+  await roundTabsIn(page, { hasText: 'Dice board' }).click();
+  await page.locator('.canvas').getByRole('button', { name: 'Fate', exact: true }).click();
+  assert(await until(async () => (await diceBox.inputValue()) === 'Chaos dice'), 'the dice renamed: the button’s row says their new name');
+  // Deleted: the row and the checklist say so; Undo brings them back.
+  await page.getByRole('button', { name: '🎡 Wheels, dice & deals' }).click();
+  await diceList.filter({ hasText: 'Chaos dice' }).click();
+  await page.getByRole('button', { name: '🗑 Delete dice' }).click();
+  const goneLine = page.locator('nav .problem', { hasText: 'a button on “Fate” points nowhere' });
+  await goneLine.waitFor();
+  assert((await goneLine.count()) === 1, 'the dice deleted: the checklist names the space whose Roll dice button rolled them');
+  await roundTabsIn(page, { hasText: 'Dice board' }).click();
+  await page.locator('.canvas').getByRole('button', { name: 'Fate', exact: true }).click();
+  await page.locator('.side .warn', { hasText: 'These dice were deleted' }).waitFor();
+  assert(true, 'and its row says the dice were deleted');
+  await page.locator('.editor > header').getByRole('button', { name: 'Undo (Ctrl+Z)' }).click();
+  await goneLine.waitFor({ state: 'detached' });
+  assert(await until(async () => (await diceBox.inputValue()) === 'Chaos dice'), 'Undo brings the dice back, the button linked to them again');
+  // In play: the space's card has 🎲 Roll Chaos dice, and it rolls them.
+  await page.getByRole('button', { name: '▶ Play' }).click();
+  await startNewGame(page);
+  if (await stageBoxIn(page).locator('.title-card').count()) await stageBoxIn(page).locator('.title-card').click();
+  await stageBoxIn(page).locator('[data-space="b1"]').click();
+  const fateCard = page.getByRole('dialog', { name: 'Space: Fate' });
+  await fateCard.getByRole('button', { name: 'Roll Chaos dice' }).click();
+  assert(await until(async () => (await stageBoxIn(page).locator('.ov').count()) === 1), 'the space’s card says “Roll Chaos dice”, and it rolls them on stage');
+
   assert(errors.length === 0, `no page errors (${errors.join('; ')})`);
   console.log('lists: all passed');
 } catch (e) {

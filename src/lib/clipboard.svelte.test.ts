@@ -68,6 +68,23 @@ describe('copying a wheel or dice clue into another game', () => {
     expect(b.wheels.map((w) => w.name)).toEqual(['Punishments']);
   });
 
+  it('copied 🎲 Roll dice buttons bring their saved dice by id, once; typed dice bring none', () => {
+    const a = withTools();
+    a.dice.push(newDice('Unused'));
+    const roll: Action = { id: 'x', do: 'dice', dice: 'Two dice', diceId: a.dice[0].id };
+    const typed: Action = { id: 'y', do: 'dice', dice: '2d6' };
+    clipboard.dice = [];
+    clipboard.actions = copyActions([roll, typed]);
+    holdUsedBy(a, clipboard.actions);
+    expect(clipboard.dice.map((d) => d.name)).toEqual(['Two dice']);
+    const b = newGame();
+    expect(toolHere(b, a.dice[0].id)).toBe(true);
+    adoptUsedBy(b, clipboard.actions);
+    adoptUsedBy(b, clipboard.actions);
+    expect(b.dice.map((d) => d.id)).toEqual([a.dice[0].id]);
+    expect(actionProblem(b, clipboard.actions[0])).toBeNull();
+  });
+
   it('adds nothing for a clue that uses no wheel', () => {
     const b = newGame();
     adoptUsedBy(b, newClue());

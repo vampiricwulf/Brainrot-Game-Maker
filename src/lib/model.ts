@@ -1822,7 +1822,12 @@ export type Action = { id: Id } & (
   | { do: 'move'; to: ScreenRef; who?: Who }
   /** `also`: more wheels spun together with it. */
   | { do: 'wheel'; wheel: Id; also?: Id[] }
-  | { do: 'dice'; dice: string }
+  /**
+   * `dice`: standard dice as typed ("2d6"), or saved dice's name. `diceId`: those saved dice, by id (as a board game's
+   * Move by: renaming them keeps the link; `dice` then has their name, kept current on load for an older app, which
+   * matches by it).
+   */
+  | { do: 'dice'; dice: string; diceId?: Id }
   /**
    * `talk`: 💬 Talk: its words, and the object's name as the pop-up's title. Only on an RPG object's buttons; anywhere
    * else it's dropped (repair, paste).
@@ -3374,6 +3379,7 @@ function repairGame(g: Game): void {
   repairDeals(g);
   repairSavedCards(g);
   linkMoverDice(g);
+  linkButtonDice(g);
   repairSoundCues(g, ids);
 }
 
@@ -3502,13 +3508,11 @@ function oneShowTarget(a: Record<string, unknown>): void {
 }
 
 /**
- * A sound button's cue is one the app has; an unknown one goes (the button keeps its file). A 👁 Show / 🙈 Hide button
- * aims at one thing (oneShowTarget), only an object's pop-up is a 💬 Talk, and a 🤫 card button pointing at a 🤫 Card
- * holds no copy of it (repairCardAction). Every button in the game, as refs.ts
- * allActions finds them: objects' (every look), tokens' Spend, wheel slices', dice faces' and board spaces'.
+ * Every button list in the game as saved (not repaired yet: each may be anything), as refs.ts allActions finds them:
+ * objects' (every look), tokens' Spend, wheel slices', dice faces' and totals', and board spaces'. `objects`: the
+ * objects' lists apart too (only there is a pop-up a 💬 Talk). One walk for each repair of every button.
  */
-function repairSoundCues(g: Game, ids: Set<Id>): void {
-  // (Objects' lists apart too: only there is a pop-up a 💬 Talk.)
+function buttonLists(g: Game): { objects: unknown[]; all: unknown[] } {
   const objectLists: unknown[] = [];
   for (const w of g.worlds ?? [])
     for (const m of w.maps)
@@ -3516,7 +3520,6 @@ function repairSoundCues(g: Game, ids: Set<Id>): void {
         for (const sl of [sc.slide, ...(sc.variants ?? []).map((v) => v.slide)])
           for (const el of sl.elements) objectLists.push(isObj(el) && isObj(el.role) ? el.role.actions : undefined);
   const lists: unknown[] = [...objectLists];
-  const talks = new Set(objectLists.flatMap(actionsIn));
   for (const f of g.statFields ?? []) lists.push(f.onUse);
   for (const w of g.wheels) for (const sg of w.segments) lists.push(isObj(sg) ? sg.actions : undefined);
   for (const d of g.dice) {
@@ -3526,6 +3529,18 @@ function repairSoundCues(g: Game, ids: Set<Id>): void {
       lists.push(isObj(t) && isObj(t.outcome) ? t.outcome.actions : undefined);
   }
   for (const r of g.rounds) if (isBoardGame(r)) for (const sp of r.spaces) lists.push(sp.onPass, sp.onLand);
+  return { objects: objectLists, all: lists };
+}
+
+/**
+ * A sound button's cue is one the app has; an unknown one goes (the button keeps its file). A 👁 Show / 🙈 Hide button
+ * aims at one thing (oneShowTarget), only an object's pop-up is a 💬 Talk, and a 🤫 card button pointing at a 🤫 Card
+ * holds no copy of it (repairCardAction). Every button in the game, as refs.ts
+ * allActions finds them: objects' (every look), tokens' Spend, wheel slices', dice faces' and board spaces'.
+ */
+function repairSoundCues(g: Game, ids: Set<Id>): void {
+  const { objects: objectLists, all: lists } = buttonLists(g);
+  const talks = new Set(objectLists.flatMap(actionsIn));
   for (const a of lists.flatMap(actionsIn)) {
     if (a.cue !== undefined && (a.do !== 'sound' || typeof a.cue !== 'string' || !Object.hasOwn(CUE_KEYS, a.cue))) delete a.cue;
     if (a.do === 'reveal' || a.do === 'hide') oneShowTarget(a);
@@ -3713,6 +3728,31 @@ export function linkMoverDice(game: Pick<Game, 'dice' | 'rounds'>): void {
     const m = r.mover;
     const d = game.dice.find((x) => x.id === m.dice) ?? game.dice.find((x) => x.name === m.dice);
     if (d) r.mover = { ...m, dice: d.name, diceId: d.id };
+  }
+}
+
+/**
+ * 🎲 Roll dice buttons saved before they were linked by id named their dice: link them to the saved dice with that id,
+ * else with exactly that name, in every button list of the game (buttonLists). One already linked gets the dice's name as
+ * it is now, so an older app (which matches by name) still finds them after a rename. Dice typed in ("2d6") stay as
+ * they are. (On data not repaired yet: anything else is left alone.)
+ */
+export function linkButtonDice(g: Game): void {
+  const dice = objects<DicePreset>(g.dice);
+  for (const a of buttonLists(g).all.flatMap(actionsIn)) {
+    if (a.do !== 'dice' || typeof a.dice !== 'string') continue;
+    if (typeof a.diceId === 'string' && a.diceId) {
+      const d = dice.find((x) => x.id === a.diceId);
+      if (d && typeof d.name === 'string' && a.dice !== d.name) a.dice = d.name;
+      continue;
+    }
+    if (a.diceId !== undefined) delete a.diceId;
+    if (!a.dice) continue;
+    const d = dice.find((x) => x.id === a.dice) ?? dice.find((x) => x.name === a.dice);
+    if (d && typeof d.name === 'string') {
+      a.dice = d.name;
+      a.diceId = d.id;
+    }
   }
 }
 

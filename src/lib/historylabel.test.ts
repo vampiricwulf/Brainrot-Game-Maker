@@ -27,7 +27,8 @@ import {
 import { jeopardyGame } from './testgame';
 import { addSampleGame } from './samples';
 import { newRpgRound, newScreen, newVariant } from './rpg';
-import { newWheel } from './tools';
+import { newDice, newWheel } from './tools';
+import { setButtonDice } from './listedit';
 import { DEAL_TEMPLATES, dealFromTemplate } from './deals';
 import { newBoardGameRound } from './boardgame';
 import { newStatField } from './toolset';
@@ -566,6 +567,32 @@ describe('step labels', () => {
     gone.statFields!.pop();
     gone.wheels[0].segments[0].actions![0] = { id: 'b1', do: 'stat', field: '', op: 'add', amount: 1 };
     expect(describeStep(diff(giving, gone), giving, gone)).toMatchObject({ label: 'Deleted token “Potion”', place: { tab: 'stats' } });
+  });
+
+  it('a 🎲 Roll dice button’s row is named by its saved dice’s name now (MERGES-3-SPEC §L)', () => {
+    const fate = (g: Game) => g.dice.push({ ...newDice('Fate dice'), id: 'fate' });
+    const roll = (g: Game) => g.wheels[0].segments[0].actions![0] as Extract<Action, { do: 'dice' }>;
+    const linked = (g: Game) => {
+      fate(g);
+      g.wheels[0].segments[0].actions = [{ id: 'b1', do: 'dice', dice: 'd20' }];
+    };
+    const before = sample();
+    linked(before);
+    const typed = structuredClone(before);
+    setButtonDice(typed, roll(typed), 'fate dice');
+    expect(roll(typed)).toEqual({ id: 'b1', do: 'dice', dice: 'Fate dice', diceId: 'fate' });
+    expect(describeStep(diff(before, typed), before, typed).label).toBe('Changed dice of button “Roll Fate dice”');
+    const renamed = structuredClone(typed);
+    renamed.dice[0].name = 'Chaos dice';
+    expect(describeStep(diff(typed, renamed), typed, renamed).label).toBe('Renamed dice “Chaos dice”');
+    const gone = structuredClone(renamed);
+    gone.wheels[0].segments[0].actions = [];
+    expect(describeStep(diff(renamed, gone), renamed, gone).label).toBe('Deleted button “Roll Chaos dice”');
+    // (Typed again as standard dice: the link goes.)
+    const plain = structuredClone(renamed);
+    setButtonDice(plain, roll(plain), '2d6');
+    expect(roll(plain)).toEqual({ id: 'b1', do: 'dice', dice: '2d6' });
+    expect(describeStep(diff(renamed, plain), renamed, plain).label).toBe('Changed dice of button “Roll 2d6”');
   });
 
   it('shows buttons pasted on a wheel slice or a token, with the tokens they bring, where they were pasted', () => {

@@ -505,6 +505,24 @@ describe('board game: the host’s moves on the stage', () => {
     expect(session.scoreLog).toEqual([]);
   });
 
+  it('Start on a space whose 🎲 Roll dice button names saved dice since renamed: it rolls them, by their name now', () => {
+    const { game, session, round } = playing();
+    game.dice = [{ id: 'fate', name: 'Chaos dice', showTotal: true, dice: [{ id: 'fd', sides: 6, count: 4 }] }];
+    const sp = round.spaces[2];
+    sp.onLand = [
+      { id: 'd', do: 'dice', dice: 'Fate dice', diceId: 'fate' },
+      { id: 'w', do: 'score', amount: 200, who: 'ask' },
+    ];
+    const live = newLive();
+    expect(runSpace(game, session, live, sp, ['a'])).toBe(`${sp.name}: Roll Chaos dice: then press the outcome`);
+    expect(live.overlay?.kind === 'dice' && live.overlay.preset.id).toBe('fate');
+    // (Deleted since: it says so, and nothing rolls.)
+    game.dice = [];
+    const none = newLive();
+    expect(runSpace(game, session, none, sp, ['a'])).toContain('Those dice no longer exist');
+    expect(none.overlay).toBeNull();
+  });
+
   it('Start on a space whose 🎯 wheel spins: “Pick a team” on stream with phone buzzer Teams on', () => {
     const { game, session, round } = playing();
     const sp = round.spaces[2];

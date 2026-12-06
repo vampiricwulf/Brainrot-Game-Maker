@@ -27,6 +27,9 @@ export function actionProblem(game: Game, a: Action, where: { world?: World; boa
       return game.shops?.some((s) => s.id === a.shop) ? null : 'That shop no longer exists';
     case 'wheel':
       return a.wheel === PLAYER_WHEEL || game.wheels.some((w) => w.id === a.wheel) ? null : 'That wheel no longer exists';
+    case 'dice':
+      // (Linked saved dice: deleted. Dice typed in roll as they say, or say why they can't.)
+      return a.diceId && !game.dice.some((d) => d.id === a.diceId) ? 'Those dice no longer exist' : null;
     case 'move': {
       // An RPG round's own world says; a button elsewhere (a token's Spend, a wheel slice's) goes by the world with that
       // map (one in no world at all is a screen deleted with its map).

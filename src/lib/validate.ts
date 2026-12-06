@@ -1012,7 +1012,7 @@ export function toolButtonProblems(game: Game, room: CardRoom = {}): Problem[] {
   const why = (list: (Action[] | undefined)[], outcome = false): string | null => {
     for (const a of list.flatMap((l) => l ?? [])) {
       const p = actionProblem(game, a, { outcome });
-      if (p) return p.replace(/^That /, 'its ').replace(/^No /, 'no ');
+      if (p) return p.replace(/^(That|Those) /, 'its ').replace(/^No /, 'no ');
     }
     return null;
   };

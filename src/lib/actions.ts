@@ -281,7 +281,8 @@ export function describeAction(game: Game, a: Action, on?: ActionOn, teams = fal
       return `Spin ${[a.wheel, ...(a.also ?? [])].map(name).join(' + ')}`;
     }
     case 'dice':
-      return `Roll ${a.dice}`;
+      // (Saved dice by their name now: renaming them renames the button.)
+      return `Roll ${(a.diceId && game.dice.find((d) => d.id === a.diceId)?.name) || a.dice}`;
     case 'popup':
       return a.talk ? '💬 Talk' : 'Show slide';
     case 'question':
@@ -481,7 +482,10 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
       return said;
     }
     case 'dice': {
-      const preset = game.dice.find((d) => d.id === a.dice || d.name === a.dice);
+      // Linked saved dice by their id (renamed, they still roll); else as typed: saved dice of that name, or standard
+      // dice ("2d6").
+      const preset = a.diceId ? game.dice.find((d) => d.id === a.diceId) : game.dice.find((d) => d.id === a.dice || d.name === a.dice);
+      if (a.diceId && !preset) return 'Those dice no longer exist';
       if (preset) rollDice(live, session, preset);
       else {
         const d = parseDice(a.dice);

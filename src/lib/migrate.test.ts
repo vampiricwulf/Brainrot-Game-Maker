@@ -49,6 +49,7 @@ import { validate } from './validate';
 import type { StatField } from './model';
 import { statShows } from './visibility';
 import { allActions } from './refs';
+import { migrationKeeps } from './roundcopy';
 import { CUES } from './sounds';
 import { presetTheme } from './theme';
 import { addSampleGame, TEMPLATES } from './samples';
@@ -2419,5 +2420,69 @@ describe('a show saved before 💬 Talk and 🛒 Shop were buttons (migrateSessi
     session.actionRedo = [{ id: 'bad', ts: 4, text: 'Broken', before: '{nope' }];
     migrateSession(session, game);
     expect(session.actionRedo[0].before).toBe('{nope');
+  });
+});
+
+describe('a 🎲 Roll dice button remembers saved dice by id (MERGES-3-SPEC §L.3)', () => {
+  const plain = (g: unknown) => JSON.parse(JSON.stringify(g));
+  const fate = { id: 'fate', name: 'Fate dice', showTotal: true, dice: [{ id: 'fd', sides: 6, count: 4 }] };
+  /** The golden old game with saved "Fate dice" and a 🎲 Roll dice button saying `dice` in each kind of button list. */
+  function withButtons(dice: string, extra: Record<string, unknown> = {}) {
+    const g = plain(OLD_GAME_FILE);
+    const roll = (id: string) => ({ id, do: 'dice', dice, ...extra });
+    g.rounds[3].spaces[0].onLand.push(roll('sp'));
+    g.wheels[0].segments[0].actions.push(roll('sl'));
+    g.items[0].onUse.push(roll('tk'));
+    g.worlds[0].maps[0].screens[0].slide.elements[0].role.actions.push(roll('ob'));
+    g.dice = [
+      fate,
+      {
+        id: 'other',
+        name: 'Faces',
+        showTotal: true,
+        dice: [{ id: 'die', sides: 1, count: 1, customFaces: [{ label: '1', actions: [roll('fc')] }] }],
+        totalOutcomes: [{ id: 't1', min: 1, max: 1, outcome: { label: 'x', actions: [roll('tt')] } }],
+      },
+    ];
+    return g;
+  }
+  const rolls = (g: Game) => allActions(g).flatMap((a) => (a.do === 'dice' ? [a] : []));
+
+  it('links one by the dice’s id or exact name, in every kind of button list', () => {
+    for (const dice of ['fate', 'Fate dice']) {
+      const r = rolls(migrateGame(withButtons(dice)));
+      expect(r.map((a) => a.id).sort()).toEqual(['fc', 'ob', 'sl', 'sp', 'tk', 'tt']);
+      for (const a of r) expect(a).toEqual({ id: a.id, do: 'dice', dice: 'Fate dice', diceId: 'fate' });
+    }
+  });
+
+  it('not by a name in another case, and dice typed in stay as they are', () => {
+    for (const dice of ['fate dice', ' Fate dice', '2d6', 'd20', ''])
+      for (const a of rolls(migrateGame(withButtons(dice)))) expect(a).toEqual({ id: a.id, do: 'dice', dice });
+  });
+
+  it('one already linked gets the dice’s name as it is now (an older app matches by it); deleted dice stay linked', () => {
+    for (const a of rolls(migrateGame(withButtons('Old name', { diceId: 'fate' })))) expect(a).toMatchObject({ dice: 'Fate dice', diceId: 'fate' });
+    for (const a of rolls(migrateGame(withButtons('Gone', { diceId: 'gone' })))) expect(a).toMatchObject({ dice: 'Gone', diceId: 'gone' });
+    // (A broken id goes, and the name links it again.)
+    for (const a of rolls(migrateGame(withButtons('Fate dice', { diceId: 7 })))) expect(a).toMatchObject({ dice: 'Fate dice', diceId: 'fate' });
+  });
+
+  it('a second run changes nothing, so the undo history goes on', () => {
+    const once = migrateGame(withButtons('Fate dice'));
+    const text = JSON.stringify(once);
+    expect(migrateGame(plain(once))).toEqual(once);
+    expect(migrationKeeps(migrateGame(JSON.parse(text)), text)).toBe(true);
+  });
+
+  it('dice renamed since the last load: the name is brought up to date once (the history starts again then)', () => {
+    const once = migrateGame(withButtons('Fate dice'));
+    once.dice[0].name = 'Chaos dice';
+    const text = JSON.stringify(once);
+    const again = migrateGame(JSON.parse(text));
+    for (const a of rolls(again)) expect(a).toMatchObject({ dice: 'Chaos dice', diceId: 'fate' });
+    expect(migrationKeeps(again, text)).toBe(false);
+    const third = JSON.stringify(again);
+    expect(migrationKeeps(migrateGame(JSON.parse(third)), third)).toBe(true);
   });
 });

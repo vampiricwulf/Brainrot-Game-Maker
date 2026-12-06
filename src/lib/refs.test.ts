@@ -88,6 +88,18 @@ describe('what points nowhere', () => {
     expect(objectPointsNowhere(game, { ...pile, role: { class: 'item', qty: 5, nothing: true } }, world)).toBe(false);
   });
 
+  it('a 🎲 Roll dice button linked to saved dice that were deleted; dice typed in are never “gone”', () => {
+    const game = newGame();
+    game.dice = [{ id: 'fate', name: 'Fate dice', showTotal: true, dice: [{ id: 'fd', sides: 6, count: 4 }] }];
+    const roll = { id: 'a', do: 'dice' as const, dice: 'Fate dice', diceId: 'fate' };
+    expect(actionProblem(game, roll)).toBeNull();
+    game.dice[0].name = 'Chaos dice';
+    expect(actionProblem(game, roll)).toBeNull();
+    game.dice = [];
+    expect(actionProblem(game, roll)).toBe('Those dice no longer exist');
+    for (const dice of ['Fate dice', '2d6', 'nonsense']) expect(actionProblem(game, { id: 'a', do: 'dice', dice })).toBeNull();
+  });
+
   it('Move by dice the app can’t read', () => {
     const r = newBoardGameRound('B');
     r.mover = { kind: 'dice', dice: '2d6+1' };
