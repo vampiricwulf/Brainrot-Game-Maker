@@ -31,7 +31,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - The map editor's Doorways list and a screen's 🚪 badge count every way to another screen, a lever's or a character's button included (0da8eb85).
 - Copying a 💯 Change the score button from a wheel slice to another list keeps its kind and its card (only "+ dice total × N" stays a die face's). The checklist now flags only that one off a die face: "Only a die face can do that" (3c65fb24, 47fe346e).
 - A board game's Off-board zones are edited in the Spaces view's side panel, listed beside the board while nothing is selected, each in the same panel as a space (its name, notes, screen and a Buttons list); Esc in that panel or on the board goes back to the list (Esc in a dialog opened from its buttons closes only the dialog), and undoing a zone's move keeps the list up; the third view's button is gone (be7c1b45, 44918470).
-- Pasting a clue, a category, an RPG screen, board spaces, buttons, a slide or slide items from another game now uses this game's own token, shop or 🤫 Card when it has the same one, and says so ("Used this game’s “Gold”"); one of the same name that differs comes in as a named copy ("Gold (copy)"), as a pasted round's do. A pasted thing that names one this game already has keeps this game's, and says so when the copied one was different. During a show the note gives only a count, naming nothing.
+- Pasting a clue, a category, an RPG screen, board spaces, buttons, a slide or slide items from another game now uses this game's own token, shop or 🤫 Card when it has the same one, and says so ("Used this game’s “Gold”"); one of the same name that differs comes in as a named copy ("Gold (copy)"), as a pasted round's do. A pasted thing that names one this game already has keeps this game's, and says so when the copied one was different. During a show the note gives only a count, naming nothing (f4e147d7, 6403df60).
 
 ### Fixed
 
@@ -40,7 +40,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - In one window a board game's How to win that isn't on the board no longer shows in the host panel, where viewers can read it: it says "How to win (secret)", and you hold 🫣 Peek to read it until you show it (c79e7d17).
 - A 🎲 Roll dice button keeps working when its saved dice are renamed, the checklist names one whose dice were deleted, and copying it to another game brings the dice (fb6021c5, 3dd6e9ef, fef2832b, e6fb754c, a1bfcd6c, 5569044c, 82cb895e).
 - Typing saved dice's name in a board game's Move by box, or in a 🎲 Roll dice button's, is now one step for `Ctrl+Z`: before, the key that finished the name made a second step, so `Ctrl+Z` left the box one letter short (760283bc).
-- A pasted card button's picture, copied from another game, brings its 🗜 smaller copy for phones too.
+- A pasted card button's picture, copied from another game, brings its 🗜 smaller copy for phones too (f4e147d7, 6403df60).
 
 ## 2026-12-05
 
