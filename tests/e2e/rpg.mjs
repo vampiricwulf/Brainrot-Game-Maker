@@ -2017,7 +2017,8 @@ async function doorWays() {
                 }),
               ]),
               screen('s_cave', 'Cave', 1, [shape('el_rock', 'Rock', 1600, 150)]),
-              screen('s_lake', 'Lake', 2, [shape('el_tree', 'Tree', 150, 700)]),
+              // (Far from where a party lands without Arrive at, as the Rock is, so landing by it says Arrive at was used.)
+              screen('s_lake', 'Lake', 2, [shape('el_tree', 'Tree', 1600, 150)]),
             ],
             visibility: 'discovered',
             showExits: true,
@@ -2068,13 +2069,15 @@ async function doorWays() {
       await card.waitFor({ state: 'detached' });
     };
     const centre = (b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
-    /** Whether Ann's avatar stands nearer the object than the stage's middle. */
+    /**
+     * Whether Ann's avatar stands by the object: within one and a half of its widths of its middle (a party of two lands
+     * 85 slide px from it; the spot it lands on without Arrive at is 650 or more away).
+     */
     const nextTo = async (id) => {
-      const stage = await stageBoxIn(p).locator('.rpg').first().boundingBox();
       const ann = centre(await stageBoxIn(p).locator('.rpg .avatar[data-player-id="p1"]').boundingBox());
-      const it = centre(await stageBoxIn(p).locator(`.rpg .hit[data-object="${id}"]`).boundingBox());
-      const mid = centre(stage);
-      return Math.hypot(ann.x - it.x, ann.y - it.y) < Math.hypot(mid.x - it.x, mid.y - it.y);
+      const box = await stageBoxIn(p).locator(`.rpg .hit[data-object="${id}"]`).boundingBox();
+      const it = centre(box);
+      return Math.hypot(ann.x - it.x, ann.y - it.y) < 1.5 * box.width;
     };
     const walkWest = async () => {
       await p.keyboard.press('Numpad4');
