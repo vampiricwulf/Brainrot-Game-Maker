@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from '../../lib/testgame';
-import { newId, type BoardRound } from '../../lib/model';
+import { newId, textSlide, type BoardRound } from '../../lib/model';
 import { applyRank, backToBoard, newSession, openClue } from '../../lib/session';
 import { addItem, livePictureItem, setCover, STAGE_EVERY } from '../../lib/stageitems';
 import { coverHeading, rankBack, rankFor, rankKeyNow, rankPick, rankPreview, rankTie, rankWhyNot, rankedNow, unrankedCovers } from './rankops';
@@ -93,5 +93,30 @@ describe('🏅 ranked covers uncovered with no placements', () => {
     expect(session.phase).toBe('board');
     expect(unrankedCovers(game, session, undefined, [a])).toEqual([]);
     expect(rankFor(game, session, { id: a.id, label: 'Scenario 1' })).toMatchObject({ key, order: [{ id: ids[0] }, { id: ids[1] }] });
+  });
+
+  it('ranks a question pop-up’s covered picture for each firing on its own (covered again, ranked again, the first kept)', () => {
+    const { game, session, ids } = setup();
+    const pic = livePictureItem('p', { w: 100, h: 100 });
+    setCover(pic, { look: 'card', label: 'Clue 1', ranked: true });
+    const slide = { ...textSlide('Who?'), elements: [pic] };
+    const fire = (id: string) => {
+      session.asked = { id, at: 0, round: session.currentRound, from: 'Token', q: { questionSlide: slide, answerSlide: textSlide('Me') } };
+      session.reveals = { [`item:${pic.id}`]: true };
+    };
+    fire('f1');
+    const first = rankKeyNow(game, session, pic.id);
+    expect(first).toBe(`ask:f1#${pic.id}`);
+    const given = applyRank(session, game, first, 'Clue 1', [{ id: ids[0] }, { id: ids[1] }]);
+    expect(unrankedCovers(game, session, slide, [])).toEqual([]);
+    // The second firing: its own key, nothing ranked yet (the check asks), and ranking it leaves the first's points.
+    fire('f2');
+    const second = rankKeyNow(game, session, pic.id);
+    expect(second).toBe(`ask:f2#${pic.id}`);
+    expect(rankFor(game, session, { id: pic.id, label: 'Clue 1' })?.order).toEqual([]);
+    expect(unrankedCovers(game, session, slide, [])).toEqual([{ id: pic.id, label: 'Clue 1' }]);
+    applyRank(session, game, second, 'Clue 1', [{ id: ids[2] }]);
+    expect(given.every((e) => !e.undone)).toBe(true);
+    expect(rankedNow(session, first)).toEqual([{ id: ids[0] }, { id: ids[1] }]);
   });
 });
