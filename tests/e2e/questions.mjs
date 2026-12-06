@@ -443,13 +443,9 @@ try {
       (await stageBoxIn(host).locator('[data-asked] [data-answer-wall] [data-wall-row].right').count()) === 1,
     `📺 Show their answers on a typed pop-up: its wall in its own layer, Ann’s answer marked ✔ (${(await quizWall.allInnerTexts()).join(' | ').replace(/\s+/g, ' ')})`,
   );
-  // Next ▶ puts it away (the check may ask first: go on anyway), its wall with it.
+  // Next ▶ puts it away, its wall with it.
   await blur();
   await host.keyboard.press('n');
-  if (await until(async () => (await goOnCheck(host, { ready: true }).count()) > 0, { timeout: 1500 })) {
-    await anyway(host).click();
-    await goOnCheck(host).waitFor({ state: 'detached' });
-  }
   await stageBoxIn(host).locator('[data-asked]').waitFor({ state: 'detached' });
   assert((await stageBoxIn(host).locator('[data-answer-wall]').count()) === 0, 'put away, its typed wall comes down with it');
 
