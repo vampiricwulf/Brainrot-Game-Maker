@@ -14,7 +14,7 @@
   import { textOn } from '../../lib/colors';
   import type { Session } from '../../lib/model';
   import { choiceCounts, countsLine, judgeAllPlan, letter, matchChoice, pickLabel, rightChoice, type UsableChoice } from '../../lib/choices';
-  import { answerRows, answersBoxWords, judgedOn, phoneAnswers, stillAnswering } from './goon';
+  import { answerRows, answersBoxWords, answersTally, judgedOn } from './goon';
   import { autoSentMark } from '../../lib/buzz';
   import type { AutoSent } from '../../lib/buzzproto';
   import { offerExposed } from './slots.svelte';
@@ -116,11 +116,7 @@
    * “1 of 2 phones answered · Cat answers out loud”: those with a phone here (or whose answer is in) counted, as the check
    * at 👁 Reveal answer counts them.
    */
-  const tally = $derived.by(() => {
-    const sent = (id: string) => !!answers[id];
-    const a = phoneAnswers(session.players, stillAnswering(players, sent, closed, open, phones), phones, sent, teams);
-    return a.count + (a.loud ? ` · ${a.loud}` : '');
-  });
+  const tally = $derived(answersTally(session.players, players, { asGiven, sent: (id) => !!answers[id], closed, open, phones, teams }));
   /** The answer is on screen now (the Final: its answer step; a ✍ clue: revealed), not hidden again. */
   const showing = $derived(hideUntilShown ? session.finalStep === 'answer' : (answerUp ?? session.revealed));
   /**

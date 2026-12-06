@@ -45,6 +45,7 @@ import {
   onVerb,
   phoneAnswers,
   answerRows,
+  answersTally,
   stillAnswering,
   quietKinds,
   revealStep,
@@ -552,6 +553,23 @@ describe('what’s left (3.4)', () => {
     // The box closed (everyone judged, the answer up): all counted, as before.
     expect(stillAnswering(['b', 'c', 'd'], none, ['b', 'c', 'd'], false, phones)).toEqual(['b', 'c', 'd']);
     expect(stillAnswering(['b', 'c', 'd'], sent, ['b', 'c', 'd'], false, phones)).toEqual(['b', 'c', 'd']);
+  });
+
+  it('the ✍ box’s count names those answering out loud in the rows’ order (a partner clue’s: the side’s)', () => {
+    const ps = [
+      { id: 'a', name: 'Ann' },
+      { id: 'b', name: 'Bob' },
+      { id: 'c', name: 'Cat' },
+      { id: 'd', name: 'Dan' },
+    ];
+    // Cat, Dan, Bob guess (Bob put back on the side last), only Cat with a phone: the names follow the rows.
+    const o = { sent: () => false, closed: [], open: true, phones: ['c'] };
+    expect(answerRows(ps, ['c', 'd', 'b'], true).map((p) => p.name)).toEqual(['Cat', 'Dan', 'Bob']);
+    expect(answersTally(ps, ['c', 'd', 'b'], { ...o, asGiven: true })).toBe('0 of 1 phone answered · Dan & Bob answer out loud');
+    // (Elsewhere, the players' order, as the rows.)
+    expect(answersTally(ps, ['c', 'd', 'b'], o)).toBe('0 of 1 phone answered · Bob & Dan answer out loud');
+    // (A racer judged with no answer in is still left out of the count.)
+    expect(answersTally(ps, ['c', 'd', 'b'], { ...o, asGiven: true, phones: ['c', 'b'], closed: ['b'] })).toBe('0 of 1 phone answered · Dan answers out loud');
   });
 
   it('answersBoxWords: in one window the words wait (for the answer, with wordsUp); the heading says locked, or never', () => {

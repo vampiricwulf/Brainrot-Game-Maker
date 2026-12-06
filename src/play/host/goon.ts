@@ -964,6 +964,20 @@ export function answerRows<P extends { id: Id }>(players: readonly P[], ids: rea
 }
 
 /**
+ * The ✍ box's count, “1 of 2 phones answered · Cat answers out loud”: of `ids` (its rows, in answerRows' order, so the
+ * names said out loud follow the rows, a 🤝 partner clue's in their side's order), those stillAnswering, as phoneAnswers
+ * counts them.
+ */
+export function answersTally(
+  players: readonly { id: Id; name: string }[],
+  ids: readonly Id[],
+  o: { asGiven?: boolean; sent: (id: Id) => boolean; closed: readonly Id[]; open: boolean; phones: readonly Id[]; teams?: boolean },
+): string {
+  const a = phoneAnswers(answerRows(players, ids, o.asGiven), stillAnswering(ids, o.sent, o.closed, o.open, o.phones), o.phones, o.sent, o.teams);
+  return a.count + (a.loud ? ` · ${a.loud}` : '');
+}
+
+/**
  * Who the ✍ box's count still counts (phoneAnswers' `ids`): while the box is `open`, a seat whose phone box has closed
  * already (`closed`: a 🤝 racer judged) with no answer in is left out, so the count stops waiting for them. Closed, or
  * with no phone and no answer left among the rest, all of them (never "No phones here" with phones connected).
