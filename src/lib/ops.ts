@@ -31,6 +31,7 @@ import {
   type TextEl,
 } from './model';
 import { cardKept, newCard, partnerRules, partnerSpot, sameAsAnswer, startingCards } from './partner';
+import { clueSlides } from './cluetext';
 import { CLUE_LOOK_KEYS } from './theme';
 import { slideHasContent } from './usage';
 
@@ -615,29 +616,31 @@ export function textStyleTargets(
   category?: Category | null,
   slidesOnly?: SlidesRound,
 ): TextEl[] {
+  const mainOf = (s: Slide) => s.elements.find((e): e is TextEl => e.kind === 'text');
+  // (Every slide the clue text reaches: the push makes them all follow it again.)
+  if (scope === 'game-qa')
+    return clueSlides(game)
+      .flatMap((s) => mainOf(s) ?? [])
+      .filter((t) => t !== from);
   const [where, which] = scope.split('-');
   const cats =
     where === 'cat' || slidesOnly ? (category ? [category] : []) : (where === 'game' || !round ? boardRounds(game) : [round]).flatMap((r) => r.categories);
   const slides: Slide[] = [];
-  const cards = where === 'game' && which === 'qa';
   for (const c of cats)
     for (const cl of c.clues) {
       if (which.includes('q')) slides.push(...questionSlides(cl));
       if (which.includes('a')) slides.push(cl.answerSlide);
-      if (cards) slides.push(...cardSlides(cl));
     }
   if (where === 'game')
     for (const r of [...game.rounds.filter(isFinal), ...(game.tiebreaker ? [game.tiebreaker] : [])]) {
       if (which.includes('q')) slides.push(...questionSlides(r));
       if (which.includes('a')) slides.push(r.answerSlide);
-      // (A Final's cards, as the Theme's clue text reaches them: not the tiebreaker's.)
-      if (cards && r !== game.tiebreaker) slides.push(...cardSlides(r));
     }
   // Slides rounds' slides go with the questions (the whole game's, or this slides round's own: `round` is a board).
   if (which.includes('q')) for (const r of game.rounds.filter(isSlides)) if (where === 'game' || slidesOnly?.id === r.id) slides.push(...questionSlides(r));
   const out: TextEl[] = [];
   for (const s of slides) {
-    const t = s.elements.find((e): e is TextEl => e.kind === 'text');
+    const t = mainOf(s);
     if (t && t !== from) out.push(t);
   }
   return out;

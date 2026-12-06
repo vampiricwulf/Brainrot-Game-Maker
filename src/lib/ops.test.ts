@@ -71,15 +71,17 @@ describe('use this style elsewhere', () => {
     expect(textStyleTargets(game, round, from, 'cat-q', null)).toHaveLength(0);
   });
 
-  it('“Everything in the whole game” reaches 🤫 cards (a tile’s and a Final’s), the other scopes leave them alone', () => {
+  it('“Everything in the whole game” reaches 🤫 cards (a tile’s, a Final’s and the tiebreaker’s), the other scopes leave them alone', () => {
     const game = jeopardyGame();
     const round = board(game, 0);
     const clue = round.categories[0].clues[1];
     const final = game.rounds.find((r): r is FinalRound => r.mode === 'final')!;
+    game.tiebreaker = { questionSlide: textSlide(), answerSlide: textSlide() };
     const tileCard = addCard(clue)!;
     const finalCard = addCard(final, 'playing')!;
+    const tbCard = addCard(game.tiebreaker, 'playing')!;
     const from = mainText(round.categories[0].clues[0].questionSlide);
-    const cards = [mainText(tileCard), mainText(finalCard)];
+    const cards = [mainText(tileCard), mainText(finalCard), mainText(tbCard)];
     const whole = textStyleTargets(game, round, from, 'game-qa');
     expect(whole).toEqual(expect.arrayContaining(cards));
     // It is every main text the clue text reaches, but the source.

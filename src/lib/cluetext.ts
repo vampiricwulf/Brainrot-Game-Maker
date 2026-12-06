@@ -1,5 +1,5 @@
 // The game's clue text (🎨 Theme → Clue text): one style for the main text of every question and answer slide (board
-// clues and their 🤫 cards, Final rounds and theirs, slides rounds, the tiebreaker): a font, a color and the rest of a
+// clues and their 🤫 cards, Final rounds and theirs, slides rounds, the tiebreaker and its): a font, a color and the rest of a
 // whole look (size, weight, outline…: Theme.clueLook). A clue whose text was given a look of its own keeps it, field by
 // field: one with its own size still takes a new color.
 import { cardSlides, isBoard, isFinal, isSlides, newTextEl, questionSlides, slidesOfClue, type Clue, type Game, type Slide, type TextEl } from './model';
@@ -13,7 +13,7 @@ export const FACTORY_COLOR = FACTORY.color;
 /** A board clue's slides that take the clue text: its question slides, its answer and its 🤫 cards. */
 export const textSlidesOf = (clue: Clue): Slide[] => [...slidesOfClue(clue), ...cardSlides(clue)];
 
-/** The question and answer slides of the game: board clues and Final rounds (and their cards), the tiebreaker. */
+/** The question and answer slides of the game: board clues, Final rounds and the tiebreaker (and their cards), slides rounds. */
 export function clueSlides(game: Game): Slide[] {
   const out: Slide[] = [];
   for (const r of game.rounds) {
@@ -21,7 +21,7 @@ export function clueSlides(game: Game): Slide[] {
     else if (isFinal(r)) out.push(...slidesOfClue(r), ...cardSlides(r));
     else if (isSlides(r)) out.push(...questionSlides(r));
   }
-  if (game.tiebreaker) out.push(...slidesOfClue(game.tiebreaker));
+  if (game.tiebreaker) out.push(...slidesOfClue(game.tiebreaker), ...cardSlides(game.tiebreaker));
   return out;
 }
 

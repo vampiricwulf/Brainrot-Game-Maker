@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from './testgame';
-import { newRound, newTextEl, type BoardRound, type Game, type TextEl } from './model';
+import { newRound, newTextEl, textSlide, type BoardRound, type Game, type TextEl } from './model';
+import { addCard } from './partner';
 import {
   clueSlides,
   FACTORY_FONT,
@@ -193,6 +194,16 @@ describe('the clue text, a whole look', () => {
     main(g, 1).font = FACTORY_FONT;
     setClueText(g, 'font', "'Anton', Impact, sans-serif");
     expect(main(g, 1).font).toBe("'Anton', Impact, sans-serif");
+  });
+
+  it('the tiebreaker’s 🤫 cards follow the clue text, as a tile’s and a Final’s do', () => {
+    const g = jeopardyGame();
+    g.tiebreaker = { questionSlide: textSlide('Closest to 100?'), answerSlide: textSlide('97') };
+    const card = addCard(g.tiebreaker, 'playing')!;
+    expect(clueSlides(g)).toContain(card);
+    setClueText(g, 'font', "'Oswald', sans-serif");
+    setClueLook(g, { italic: true });
+    expect([(card.elements[0] as TextEl).font, (card.elements[0] as TextEl).italic]).toEqual(["'Oswald', sans-serif", true]);
   });
 
   it('the Theme page’s line', () => {

@@ -1258,7 +1258,7 @@ panel changes.
   how many slides changed, with a toast and no dialog. For the whole-game push that one Undo puts back both the texts
   and the theme's style. The words never change, and the source text is never a target. A Final, the tiebreaker and
   a slides round keep their "own slides" scopes.
-- **🤫 cards**: the whole-game push reaches the cards `clueSlides` lists (a tile's and a Final's). The other scopes
+- **🤫 cards**: the whole-game push reaches the cards `clueSlides` lists (a tile's, a Final's and the tiebreaker's). The other scopes
   keep leaving cards alone.
 - **Position stays out of the style**: auto-fit belongs to the look; the box's place and size do not.
 - **Copy and paste**: a pasted slide keeps the look it was copied with (it has a look of its own until a field

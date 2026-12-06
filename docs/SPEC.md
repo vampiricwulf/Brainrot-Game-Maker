@@ -734,7 +734,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   (`clueFont`, `clueColor`) and the rest (`clueLook`: size, weight, italic, underline, all caps, alignment, line height,
   letter spacing, outline, shadow, glow, background box and shrink to fit, each in a text item's shape; `null` for an
   effect that is off; a field left out is each clue's own). It is the main text of every question and answer slide
-  (board clues and their 🤫 cards, Finals and theirs, slides rounds, the tiebreaker), and of new ones. The Theme page
+  (board clues and their 🤫 cards, Finals and theirs, slides rounds, the tiebreaker and its), and of new ones. The Theme page
   sets the font and color, and shows the rest in one read-only line ("Look: 72, bold, outline, shadow, centred", or
   "Look: each clue's own") with **✕ Reset look**; **Use this style elsewhere › Everything in the whole game** on any
   question's text copies its look onto every main text, 🤫 cards included, and makes it the game's clue text (one Undo
