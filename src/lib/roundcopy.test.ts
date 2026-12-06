@@ -3,6 +3,7 @@ import {
   addBundledRound,
   addCopied,
   addDealFrom,
+  addMedia,
   bringAlong,
   dealWheelName,
   bundleRound,
@@ -16,6 +17,7 @@ import {
   migrationKeeps,
   stepsBringBackObjectFields,
   stepsBringBackOutcomes,
+  takeCopiedSlide,
   type CopyIds,
   type Held,
 } from './roundcopy';
@@ -943,5 +945,56 @@ describe('a paste between games: one rule for what comes along (addCopied, MERGE
     expect(copiedWords(['“A” token', '“B” token'], [], [], true)).toBe('Pasted: 2 things matched ones this game has');
     expect(copiedWords([], [], ['“A” token'], true)).toBe('Pasted: 1 thing came in as a copy');
     expect(copiedWords([], [], [], true)).toBe('');
+  });
+
+  it('a copied whole slide (takeCopiedSlide) comes re-pointed at this game’s own Gold, with fresh item ids; during a show a count', () => {
+    const a = shopGame();
+    const npc = newTextEl('Banker');
+    npc.role = { class: 'npc', actions: [give(a.gold.id)] };
+    const held = heldOf(a.g);
+    Object.assign(clipboard, held, { slide: { background: {}, elements: [clone(npc)] } });
+    try {
+      const b = newGame();
+      const mine = newStatField('Gold');
+      b.statFields = [mine];
+      const out = takeCopiedSlide(b)!;
+      const el = out.pasted.elements[0];
+      expect(el.id).not.toBe(npc.id);
+      expect(el.role?.actions?.[0].do === 'stat' && el.role.actions[0].field).toBe(mine.id);
+      expect(b.statFields.map((f) => f.name)).toEqual(['Gold']);
+      expect(out.said).toBe('Used this game’s “Gold”');
+      const live = newGame();
+      live.statFields = [newStatField('Gold')];
+      expect(takeCopiedSlide(live, true)!.said).toBe('Pasted: 1 thing matched one this game has');
+    } finally {
+      Object.assign(clipboard, { slide: null, wheels: [], dice: [], statFields: [], shops: [], cards: [], media: [] });
+    }
+  });
+
+  it('copied board-game spaces whose landing gives Gold come re-pointed at this game’s own Gold', () => {
+    const a = shopGame();
+    const spaces = clone(newBoardGameRound().spaces.slice(0, 2));
+    spaces[0].onLand = [give(a.gold.id)];
+    const b = newGame();
+    const mine = newStatField('Gold');
+    b.statFields = [mine];
+    const out = addCopied(b, spaces, heldOf(a.g));
+    expect(out.pasted[0].onLand?.[0].do === 'stat' && out.pasted[0].onLand[0].field).toBe(mine.id);
+    expect(b.statFields.map((f) => f.name)).toEqual(['Gold']);
+    expect(out.said).toBe('Used this game’s “Gold”');
+  });
+
+  it('a file a game has with its own 🗜 copy for phones keeps that one copy when another comes with the file (addMedia)', () => {
+    const f = { id: 'vidF', name: 'clip.mp4', mime: 'video/mp4', size: 10, kind: 'video' as const };
+    const p1 = { id: 'p1', name: 'clip (phones).mp4', mime: 'video/mp4', size: 5, kind: 'video' as const, phoneCopy: { of: 'vidF', to: 10 } };
+    const p3 = { id: 'p3', name: 'clip (phones).mp4', mime: 'video/mp4', size: 4, kind: 'video' as const, phoneCopy: { of: 'vidF', to: 5 } };
+    const b = newGame();
+    b.media = [clone(f), clone(p3)];
+    addMedia(b, [f, p1]);
+    expect(b.media.map((m) => m.id)).toEqual(['vidF', 'p3']);
+    // (A game without the file takes both.)
+    const c = newGame();
+    addMedia(c, [f, p1]);
+    expect(c.media.map((m) => m.id)).toEqual(['vidF', 'p1']);
   });
 });
