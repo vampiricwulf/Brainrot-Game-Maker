@@ -738,8 +738,10 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   sets the font and color, and shows the rest in one read-only line ("Look: 72, bold, outline, shadow, centred", or
   "Look: each clue's own") with **✕ Reset look**; **Use this style elsewhere › Everything in the whole game** on any
   question's text copies its look onto every main text, 🤫 cards included, and makes it the game's clue text (one Undo
-  puts back both; its toast says so). A text follows each field by itself while its value is the theme's (or a new text
-  box's), so a clue with its own size still takes a new color. Presets keep the game's clue text; a saved or shared
+  puts back both; its toast says so). A text follows each field by itself while its value is the theme's (for the font
+  and color, or a new text box's), so a clue with its own size still takes a new color, and a clue made bold or given a
+  drop shadow by hand in a look without them keeps it. New clues take the look (a row, a category, an import, a partner
+  clue's cards), and the clues already there keep theirs. Presets keep the game's clue text; a saved or shared
   theme, or another game's, brings its own (or none); theme files, codes and My themes carry the look, each field
   checked as the theme's colors are. The Final's category on stream is drawn in the whole look. An older app keeps a
   look in the game it saves but doesn't use it, so a look no text matches is an ordinary state.

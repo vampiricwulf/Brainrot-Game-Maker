@@ -67,7 +67,7 @@
     type TilePos,
   } from '../lib/ops';
   import { randomizeDailyDoubles, tileReward } from '../lib/session';
-  import { followClueText, textSlidesOf } from '../lib/cluetext';
+  import { followNewClueText, textSlidesOf } from '../lib/cluetext';
   import { toast } from '../lib/app.svelte';
   import { addMediaFile, imgFallback, mediaUrls, slideImageSize } from '../lib/media.svelte';
   import { isGameDrop, wrongFile } from '../lib/mediadrop';
@@ -158,12 +158,8 @@
   /** 🔀 Randomize partner clues: the ones on the board move, the box's number go on tiles with a written question and answer. */
   function randomizePartners(): void {
     const want = Math.min(ptMax, round.partnerCount ?? 0);
-    const n = step('Placed partner clues at random', () => {
-      const placed = randomizePartnerTiles(round, want);
-      // (Their starting cards take the theme's clue text, as new clues do.)
-      followTheme();
-      return placed;
-    });
+    // (Their starting cards take the theme's clue text, as new clues do.)
+    const n = step('Placed partner clues at random', () => followTheme(() => randomizePartnerTiles(round, want)));
     toast(
       !n && want
         ? PT_NONE
@@ -612,7 +608,7 @@
     if (clue.type !== type)
       step(
         `Made ${tileName(p)} ${words}${card ? ' (card: a copy of the answer)' : ''}`,
-        () => (setClueType(round, clue, type), type === 'partner' && followTheme()),
+        () => (type === 'partner' ? followTheme(() => setClueType(round, clue, type)) : setClueType(round, clue, type)),
         {
           place: tilePlace(p.cat, clue.id),
         },
@@ -723,7 +719,7 @@
 
   /** A new category at `at`, its name ready to type. */
   function insertCat(at: number): void {
-    step(null, () => (addCategory(round, at), followTheme()));
+    step(null, () => followTheme(() => addCategory(round, at)));
     void tick().then(() => {
       const f = catNameField(at);
       f?.focus();
@@ -886,16 +882,17 @@
 
   // ---------- Rows ----------
 
-  /** New clues (a category, a row) take the theme's clue text. */
-  const followTheme = () =>
-    followClueText(
-      app.game,
-      round.categories.flatMap((c) => c.clues.flatMap(textSlidesOf)),
-    );
+  /**
+   * Make a change, and the clues it made (a category, a row, a partner clue's cards) take the theme's clue text. Only
+   * those: a clue already on the board keeps the look it has, one styled by hand included.
+   */
+  function followTheme<T>(change: () => T): T {
+    return followNewClueText(app.game, () => round.categories.flatMap((c) => c.clues.flatMap(textSlidesOf)), change);
+  }
 
   // Rows of clues go in, out and around anywhere; the row values stay by position (the top row is still the cheapest).
   function addRow(at: number): void {
-    step(`Inserted a row in round “${name}”`, () => (insertRow(round, at), followTheme()), { place: rowsPlace() });
+    step(`Inserted a row in round “${name}”`, () => followTheme(() => insertRow(round, at)), { place: rowsPlace() });
   }
 
   // Done at once: the note at the bottom offers Undo.
@@ -965,11 +962,11 @@
         if (n !== round.categories.length)
           step(
             `Changed round “${name}” to ${n} categor${n === 1 ? 'y' : 'ies'}${removed}`,
-            () => {
-              while (round.categories.length < n) addCategory(round);
-              while (round.categories.length > n) removeCategory(round, round.categories.length - 1);
-              followTheme();
-            },
+            () =>
+              followTheme(() => {
+                while (round.categories.length < n) addCategory(round);
+                while (round.categories.length > n) removeCategory(round, round.categories.length - 1);
+              }),
             { notify: lost },
           );
         e.currentTarget.value = String(round.categories.length);
@@ -990,7 +987,7 @@
         const gone = round.categories.reduce((a, c) => a + c.clues.slice(n).filter(clueHasContent).length, 0);
         const lost = gone > 0;
         const label = `Changed round “${name}” to ${n} row${n === 1 ? '' : 's'}${lost ? ` (removed ${gone} written clue${gone === 1 ? '' : 's'})` : ''}`;
-        if (n !== round.values.length) step(label, () => (setRowCount(round, n), followTheme()), { notify: lost });
+        if (n !== round.values.length) step(label, () => followTheme(() => setRowCount(round, n)), { notify: lost });
         e.currentTarget.value = String(round.values.length);
       }}
     />

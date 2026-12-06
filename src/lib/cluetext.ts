@@ -64,8 +64,10 @@ function write(t: TextEl, k: Field, v: unknown): void {
 }
 
 /**
- * The game's main texts that still follow the clue text (`was`, or a new text box's look) take `now`, field by field.
- * Returns how many texts changed.
+ * The game's main texts that still follow the clue text take `now`, field by field. A text follows a field while its
+ * value is `was`'s; for the font and the colour, a new text box's too (an older game's clues, from before a default was
+ * set). Not for the rest of the look: there a new box's value (bold, centred, its drop shadow) is a choice of its own as
+ * often as not. Returns how many texts changed.
  */
 function follow(game: Game, was: Values, now: Values, fields: readonly Field[]): number {
   let n = 0;
@@ -75,7 +77,7 @@ function follow(game: Game, was: Values, now: Values, fields: readonly Field[]):
     let changed = false;
     for (const k of fields) {
       const v = t[k];
-      if ((same(v, was[k]) || same(v, FACTORY_VALUES[k])) && !same(v, now[k])) {
+      if ((same(v, was[k]) || ((k === 'font' || k === 'color') && same(v, FACTORY_VALUES[k]))) && !same(v, now[k])) {
         write(t, k, now[k]);
         changed = true;
       }
@@ -86,8 +88,8 @@ function follow(game: Game, was: Values, now: Values, fields: readonly Field[]):
 }
 
 /**
- * Change the default: every main text with the old default (or a new text box's look) takes the new one. Returns how
- * many changed. `to` undefined: back to a new text box's look.
+ * Change the default: every main text with the old default (or a new text box's font or colour) takes the new one.
+ * Returns how many changed. `to` undefined: back to a new text box's look.
  */
 export function setClueText(game: Game, key: 'font' | 'color', to: string | undefined): number {
   const was = themeValues(game.theme);
@@ -141,6 +143,24 @@ export function followClueText(game: Game, slides: Slide[] = clueSlides(game)): 
     const t = mainText(s);
     if (t) followClueLook(game.theme, t);
   }
+}
+
+/**
+ * Make a change that may add slides (a row, a category, an import, a partner clue's cards), then give the clue text to
+ * the main texts it made: the ones `slides` had before keep the look they have, one styled by hand included (a bold
+ * clue in a look that isn't stays bold). By the text's id, as a step may put in copies of the slides it had.
+ */
+export function followNewClueText<T>(game: Game, slides: () => Slide[], change: () => T): T {
+  const had = new Set(slides().flatMap((s) => mainText(s)?.id ?? []));
+  const out = change();
+  followClueText(
+    game,
+    slides().filter((s) => {
+      const t = mainText(s);
+      return !!t && !had.has(t.id);
+    }),
+  );
+  return out;
 }
 
 /**

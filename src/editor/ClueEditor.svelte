@@ -58,7 +58,7 @@
   import PartnerSettings from './PartnerSettings.svelte';
   import ChoicesEditor from './ChoicesEditor.svelte';
   import PhoneCardPreview from './PhoneCardPreview.svelte';
-  import { followClueText } from '../lib/cluetext';
+  import { followClueText, followNewClueText } from '../lib/cluetext';
   import SlideEditor from './slide/SlideEditor.svelte';
   import { NARROW_CARDS } from './SlideTabs.svelte';
   import SlideGroup from './SlideGroup.svelte';
@@ -125,9 +125,14 @@
   function setType(type: ClueType): void {
     const copy = type === 'partner' && clue.type !== 'partner' && answerCardDue(round, clue);
     record(`Made ${tileName()} ${TYPE_WORDS[type]}${copy ? ' (card: a copy of the answer)' : ''}`, () => {
-      setClueType(round, clue, type);
-      // (A partner clue's starting cards take the theme's clue text, as new clues do.)
-      if (type === 'partner') followClueText(app.game, cardSlides(clue));
+      // (A partner clue's starting cards take the theme's clue text, as new clues do: only the new ones.)
+      if (type === 'partner')
+        followNewClueText(
+          app.game,
+          () => cardSlides(clue),
+          () => setClueType(round, clue, type),
+        );
+      else setClueType(round, clue, type);
     });
     if (copy) toast(CARD_COPIED);
   }

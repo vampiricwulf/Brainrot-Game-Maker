@@ -18,7 +18,7 @@
   import { isThemeFile } from '../lib/themefile';
   import { step } from '../lib/history.svelte';
   import { categoryLabel, formatPoints, roundName, type BoardRound } from '../lib/model';
-  import { followClueText, textSlidesOf } from '../lib/cluetext';
+  import { followNewClueText, textSlidesOf } from '../lib/cluetext';
   import { app } from '../lib/app.svelte';
 
   let {
@@ -86,14 +86,13 @@
     const left = p.left ? ` (${p.left} didn’t fit)` : '';
     step(
       `Imported ${p.placed} clue${p.placed === 1 ? '' : 's'} into round “${name}”${left}`,
-      () => {
-        applyPlan(round, p);
-        // The imported clues take the theme's clue text, as clues added on the board do (one with a look of its own keeps it).
-        followClueText(
+      // The clues it added take the theme's clue text, as clues added on the board do (a tile already there keeps its look).
+      () =>
+        followNewClueText(
           app.game,
-          round.categories.flatMap((c) => c.clues.flatMap(textSlidesOf)),
-        );
-      },
+          () => round.categories.flatMap((c) => c.clues.flatMap(textSlidesOf)),
+          () => applyPlan(round, p),
+        ),
       { notify: true, place: { tab: 'round', round: round.id } },
     );
     drafts.delete(round.id);

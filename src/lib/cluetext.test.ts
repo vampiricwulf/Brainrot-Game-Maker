@@ -1,9 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from './testgame';
 import { newRound, newTextEl, type BoardRound, type Game, type TextEl } from './model';
-import { clueSlides, FACTORY_FONT, followClueLook, followClueText, lookOf, lookWords, setClueLook, setClueText, setTheme } from './cluetext';
+import {
+  clueSlides,
+  FACTORY_FONT,
+  followClueLook,
+  followClueText,
+  followNewClueText,
+  lookOf,
+  lookWords,
+  setClueLook,
+  setClueText,
+  setTheme,
+  textSlidesOf,
+} from './cluetext';
 import { CLUE_LOOK_KEYS, type ClueLook } from './theme';
-import { STYLE_KEYS } from './ops';
+import { addCategory, insertRow, STYLE_KEYS } from './ops';
 
 const board = (g: Game) => g.rounds[0] as BoardRound;
 /** A clue's main text (category i, its first clue's question). */
@@ -142,6 +154,45 @@ describe('the clue text, a whole look', () => {
     const cat = newTextEl('Famous Brainrot', box);
     followClueLook(g.theme, cat);
     expect(cat).toMatchObject({ ...box, font: "'Anton', Impact, sans-serif", italic: true, size: 72, stroke: { color: '#000000', width: 4 } });
+  });
+
+  it('a clue styled by hand in a new box’s values keeps them: a row or a category added, a theme put on, the look reset', () => {
+    const g = jeopardyGame();
+    // The game's clue text is not bold, not all caps and has no shadow (an Everything in the whole game push).
+    setClueLook(g, { weight: 400, uppercase: false, shadow: null });
+    expect([main(g).weight, main(g).uppercase, main(g).shadow]).toEqual([400, false, undefined]);
+    // One clue is made bold, all caps, with the Inspector's Drop shadow: a new box's values, and a look of its own.
+    const own = main(g, 1);
+    Object.assign(own, { weight: 700, uppercase: true, shadow: newTextEl().shadow });
+    const kept = () => expect([own.weight, own.uppercase, own.shadow]).toEqual([700, true, newTextEl().shadow]);
+    const r = board(g);
+    const slides = () => r.categories.flatMap((c) => c.clues.flatMap(textSlidesOf));
+    followNewClueText(g, slides, () => insertRow(r, 0));
+    kept();
+    // The new row's clues come in the look.
+    const fresh = r.categories[2].clues[0].questionSlide.elements[0] as TextEl;
+    expect([fresh.weight, fresh.uppercase, fresh.shadow]).toEqual([400, false, undefined]);
+    followNewClueText(g, slides, () => addCategory(r));
+    kept();
+    expect((r.categories.at(-1)!.clues[0].questionSlide.elements[0] as TextEl).weight).toBe(400);
+    // A theme put on with another look, and the look reset: it follows only where it had the old look.
+    setTheme(g, { ...g.theme, clueLook: { weight: 400, uppercase: false, shadow: null, italic: true } });
+    kept();
+    expect(main(g).italic).toBe(true);
+    setClueLook(g, { weight: 300, uppercase: false, shadow: { color: '#ff0000', x: 2, y: 2, blur: 4 } });
+    kept();
+    expect(main(g).weight).toBe(300);
+    setClueLook(g, undefined);
+    kept();
+    expect(main(g).weight).toBe(newTextEl().weight);
+  });
+
+  it('font and colour still reach a clue with a new box’s font or colour (an older game’s, from before a default)', () => {
+    const g = jeopardyGame();
+    setClueText(g, 'font', "'Oswald', sans-serif");
+    main(g, 1).font = FACTORY_FONT;
+    setClueText(g, 'font', "'Anton', Impact, sans-serif");
+    expect(main(g, 1).font).toBe("'Anton', Impact, sans-serif");
   });
 
   it('the Theme page’s line', () => {

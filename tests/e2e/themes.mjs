@@ -1039,6 +1039,15 @@ try {
       (await outline.isChecked()) && (await bold.getAttribute('aria-pressed')) === 'false',
       'a main text deleted and brought back with 🅣 Text comes back in the whole look',
     );
+    // Made bold by hand (a new box's weight, in a look that isn't bold): it stays bold when its round gains a row.
+    await bold.click();
+    await clue.getByRole('button', { name: 'Done' }).click();
+    const rowsBox = p.getByLabel('Rows (questions per category)');
+    await rowsBox.fill(String(Number(await rowsBox.inputValue()) + 1));
+    await rowsBox.press('Tab');
+    clue = await openTile('Jeopardy!');
+    look = await mainLook();
+    assert(look.outline && look.bold, `a clue made bold by hand stays bold when its round gains a row (${JSON.stringify(look)})`);
     await clue.getByRole('button', { name: 'Done' }).click();
     // A new round's tiles come in it.
     await p.getByRole('button', { name: '＋ Add round' }).click();

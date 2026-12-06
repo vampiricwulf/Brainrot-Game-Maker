@@ -9,7 +9,7 @@
 <script lang="ts">
   import { app } from '../lib/app.svelte';
   import GameRulesLink from './GameRulesLink.svelte';
-  import { followClueText } from '../lib/cluetext';
+  import { followNewClueText } from '../lib/cluetext';
   import { step as record } from '../lib/history.svelte';
   import { RememberedFold } from '../lib/fold.svelte';
   import { article } from '../lib/links';
@@ -105,9 +105,12 @@
 
   function chooseGame(g: PartnerGame): void {
     record(`Made ${tile()} ${article(PARTNER_GAMES[g].label)} ${PARTNER_GAMES[g].label} partner clue`, () => {
-      setPartnerGame(clue, g);
-      // (Its starting cards take the theme's clue text, as new clues do.)
-      followClueText(app.game, cardSlides(clue));
+      // (Its starting cards take the theme's clue text, as new clues do: a card it already had keeps its look.)
+      followNewClueText(
+        app.game,
+        () => cardSlides(clue),
+        () => setPartnerGame(clue, g),
+      );
     });
   }
   /** Who plays each part: one partner (as ever), partners the wheel picks, the picker against everyone, teams. */
