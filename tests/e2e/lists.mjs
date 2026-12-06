@@ -18,6 +18,7 @@ import {
   roundTabsIn,
   stageBoxIn,
   startNewGame,
+  toastsIn,
   until,
 } from './helpers.mjs';
 
@@ -642,6 +643,20 @@ try {
   await page.getByRole('menu').getByRole('menuitem', { name: '✂ Disconnect' }).click();
   assert((await notice.innerText()).startsWith('Disconnected'), 'and ✂ Disconnect, with a note');
   await notice.getByRole('button', { name: '↶ Undo' }).click();
+  // A space's 📍 Send to and ↔ Move, copied for a token's Spend below (it takes the Move, not the Send to).
+  await space('Space 2').click();
+  const landedOn = page.locator('.side .row', { has: page.getByRole('button', { name: '＋ Add button (when landed on)' }) });
+  await landedOn.getByRole('button', { name: '＋ Add button (when landed on)' }).click();
+  await page
+    .getByRole('menu')
+    .getByRole('menuitem', { name: /^📍 Send to/ })
+    .click();
+  await landedOn.getByRole('button', { name: '＋ Add button (when landed on)' }).click();
+  await page
+    .getByRole('menu')
+    .getByRole('menuitem', { name: /^↔ Move ±N spaces/ })
+    .click();
+  await landedOn.getByRole('button', { name: '📋 Copy buttons' }).click();
   // Zones reorder (the header's ↶ ↷ undo it).
   await page.getByRole('button', { name: /Off-board zones/ }).click();
   await page.getByRole('button', { name: '＋ Add zone' }).click();
@@ -706,6 +721,18 @@ try {
   // With a board-game round in the game, ＋ Add button offers the three moves, never 📍 Send to.
   await page.getByRole('button', { name: '💠 Tokens & stats' }).click();
   if (!(await tokenRow('Potion').locator('.actions').count())) await tokenRow('Potion').locator('[data-more]').click();
+  // The space's two buttons pasted here: the Move fits, 📍 Send to (a space's only) is left out, and a note says so.
+  const had = (await heads()).length;
+  await use.getByRole('button', { name: '📋 Paste 2 buttons' }).click();
+  const leftOut = toastsIn(page, { hasText: 'can’t work here' });
+  await leftOut.waitFor({ timeout: 5000 });
+  assert(
+    (await heads()).length === had + 1 &&
+      (await heads()).at(-1) === '↔ Move ±N spaces' &&
+      (await leftOut.innerText()).trim() === '1 of them can’t work here, so it was left out',
+    `a space's Move and Send to pasted on a token's Spend: the Move only, and a note (${(await heads()).join()} / ${await leftOut.innerText()})`,
+  );
+  await use.locator('.act .del').last().click();
   await use.getByRole('button', { name: '＋ Add button' }).click();
   assert(
     (await boardKinds()).join() === '↔ Move ±N spaces,⏭ Skip next turn,🔁 Roll again',

@@ -44,7 +44,7 @@ import { addScreenBeside, ensureWorld, mapState, moveTo, newRpgRound, newVariant
 import { objectSeen } from './hidden';
 import { goToRound, newSession } from './session';
 import { sendNow } from '../play/boardgame/bgops';
-import { movesAway, runOutcome, type OutcomeWhere } from '../play/host/outcomerun';
+import { movesAway, outcomeRefused, runOutcome, type OutcomeWhere } from '../play/host/outcomerun';
 import { newStatField, statNumber, statValue } from './toolset';
 
 function setup(): RunContext {
@@ -1052,7 +1052,8 @@ describe('a slice’s or a face’s board moves, run from the tool’s box (MERG
     expect(runOutcome(box({ chosen: ['b'] }), back3, 'Chance → Back 3')).toBe('Chance → Back 3: Back 3 spaces: Bob · Landed on ? (secret)');
     const step = session.actionLog!.at(-1)!;
     // (A space's own Move says no landing in its step either: bgops.test's “one window: a space’s button…”.)
-    expect([stepText(step, true), stepText(step, false)].some((t) => t.includes('Trap Door'))).toBe(false);
+    // Both ways, the move and who, no landing: nothing that could name the secret space.
+    expect([stepText(step, true), stepText(step, false)]).toEqual(Array(2).fill('Chance → Back 3: Back 3 spaces (Bob)'));
     // With an audience window, the name.
     sendNow(game, session, ['b'], { space: round.spaces[5].id });
     expect(runOutcome(box({ chosen: ['b'], dual: true }), back3, 'Chance → Back 3')).toBe('Chance → Back 3: Back 3 spaces: Bob · Landed on Trap Door');
@@ -1062,6 +1063,8 @@ describe('a slice’s or a face’s board moves, run from the tool’s box (MERG
     const { game, session, round, bs, box } = playing();
     round.zones.push({ id: 'jail', name: 'Jail', slide: textSlide('') });
     sendNow(game, session, ['b'], { zone: 'jail' });
+    // (Refused before the wheel would go: the box's moveAway toasts it and keeps the wheel up.)
+    expect(outcomeRefused(box({ chosen: ['b'] }), back3)).toBe('Bob is in Jail: 📍 Send them to a space first');
     expect(runOutcome(box({ chosen: ['b'] }), back3, 'Chance → Back 3')).toBe('Bob is in Jail: 📍 Send them to a space first');
     expect(bs().positions.b).toEqual({ zone: 'jail' });
   });
@@ -1103,13 +1106,16 @@ describe('a slice’s or a face’s board moves, run from the tool’s box (MERG
     expect(bs().skips).toEqual({ a: 1 });
   });
 
-  it('at a dead end (no way on) it says so and changes nothing: the wheel stays', () => {
+  it('at a dead end (no way on) it says so and changes nothing, and is refused before the wheel would go', () => {
     const { game, session, round, bs, box } = playing();
     const end = round.spaces.at(-1)!;
     end.next = [];
     sendNow(game, session, ['b'], { space: end.id });
     const before = JSON.stringify(bs());
     const steps = session.actionLog?.length ?? 0;
+    // (outcomeRefused is what the box's moveAway asks first: refused, it toasts this and puts nothing away.)
+    expect(outcomeRefused(box({ chosen: ['b'] }), { id: 'f', do: 'steps', steps: 1, who: 'party' })).toBe('Nowhere to go from here');
+    expect(outcomeRefused(box({ chosen: ['b'] }), back3)).toBeNull();
     expect(runOutcome(box({ chosen: ['b'] }), { id: 'f', do: 'steps', steps: 1, who: 'party' }, 'Chance → On 1')).toBe('Nowhere to go from here');
     expect([JSON.stringify(bs()), session.actionLog?.length ?? 0]).toEqual([before, steps]);
     // (Back from there is a way: it goes.)
