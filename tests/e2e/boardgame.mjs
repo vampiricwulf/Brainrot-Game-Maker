@@ -1633,6 +1633,10 @@ try {
     await until(async () => (await landing.innerText()).includes('Landed on Chance')),
     `Ctrl+Z takes back the spend, the coin and the move, one each: Ann is on Chance again (${await landing.innerText()})`,
   );
+  // The kept row stays through the turn (Undo doesn't take it) and goes at Next turn ▶.
+  assert((await kept.count()) === 1, 'the kept row stays through the turn, Ctrl+Z too');
+  await mainButton(five, 'Next turn ▶').click({ modifiers: ['Shift'] });
+  await kept.waitFor({ state: 'detached', timeout: 5000 });
   await ctx5.close();
 
   assert(!errors.length, 'no page errors' + (errors.length ? `: ${errors.join('; ')}` : ''));
