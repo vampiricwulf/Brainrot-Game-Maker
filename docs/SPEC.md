@@ -342,15 +342,24 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   holds a copy with its file). A thing this game has by id is this game's own, whatever its content (the clipboard
   holds it as it was when copied; when the two differ a paste says "Kept this game’s “Gold” token (the copied one was
   different)"). Otherwise a token matches one of its name that is the same thing to hold (price, slot, Spend buttons,
-  one of a kind), a stat one of its name and type, a shop or 🤫 Card one the same apart from its ids, an untitled 🤫
-  Card by id only: this game's own is used ("Used this game’s “Gold”"). One of a name here with other content comes in
-  as a copy named apart ("Gold (copy)", "Brought the pasted “Gold” token as a copy (this game’s is unchanged)"); a
-  second paste of the same copied thing uses that copy. Wheels and dice match by id only. Anything else comes in
-  quietly. During a show (a paste into the game being played) the toast is a count that names nothing ("Pasted: 1
-  thing matched one this game has"), since in one window the panel is on stream. Each paste is one undo step with what
-  it brought; its own repairs (a button aimed at a screen, space, shop, wheel or token that isn't here is re-aimed or
-  left out) run on the settled ids, and their toast follows in the same one. Board images and stage items during a show
-  bring only their files.
+  one of a kind, and whose it is: a players' Gold is not the game's pot, nor one opponent's HP another's), a stat one of
+  its name and type, a shop or 🤫 Card one the same apart from its ids, an untitled 🤫 Card by id only: this game's own
+  is used ("Used this game’s “Gold”"); of two of its name here, the one that is the same. What a thing points at is
+  compared once that is settled, so matching goes round until nothing more matches (a Potion whose Spend heals HP is
+  this game's once HP is, a token whose Spend opens a shop once the shop is), and only then is a copy made; two that
+  point at each other don't match. One of a name here with other content comes in as a copy named apart ("Gold
+  (copy)", "Brought the pasted “Gold” token as a copy (this game’s is unchanged)"). A second paste of the same copied
+  thing uses that copy, also after a paste into the show (the game being played has the editor's game's id), and
+  doesn't walk through it: an earlier copy is this game's own, whatever it uses now. Wheels and dice match by id only.
+  Anything else comes in quietly. 📥 Import rounds…, a round's or a 🎭 deal's, settles names by the same rule.
+  During a show (a paste into the game being played) the toast is a count that names nothing ("Pasted: 1 thing matched
+  one this game has"), since in one window the panel is on stream. Each paste is one undo step with what it brought;
+  its own repairs (a button aimed at a screen, space, shop, wheel or token that isn't here is re-aimed or left out) run
+  on the settled ids, and their toast follows in the same one. A button pasted into a 🎁 reward list that gives the
+  game's or an opponent's token is left out before anything comes along with it, and counted in that "can't work here"
+  toast. A copy holds the 🗜 phone copies of the files it takes from its game (that game's own, or none once removed
+  there); a file the clipboard's other things show keeps the copy it was held with. Board images and stage items during
+  a show bring only their files.
 - **Every editor menu, one order** (menustate.svelte.ts `menuOf`, with `menuItem`'s standard items, unit-tested): a heading
   naming the thing, then ✎ Edit / ▶ Open (what a click does), what it can do or be set to and its kinds (Make it a…),
   ✎ Rename F2 · ⧉ Duplicate Ctrl+D · ✂ Cut · 📋 Copy Ctrl+C · 📋 Paste Ctrl+V, ▲ ▼ (Alt+↑/↓) or ◀ ▶ (Alt+←/→) and
