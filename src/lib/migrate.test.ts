@@ -10,6 +10,7 @@ import {
   clueValueTyped,
   compactPoints,
   countdownSeconds,
+  diceNamesNow,
   FINAL_V1_ROUND_ID,
   formatPoints,
   pointsTag,
@@ -2435,7 +2436,7 @@ describe('a 🎲 Roll dice button remembers saved dice by id (MERGES-3-SPEC §L.
     g.items[0].onUse.push(roll('tk'));
     g.worlds[0].maps[0].screens[0].slide.elements[0].role.actions.push(roll('ob'));
     g.dice = [
-      fate,
+      plain(fate),
       {
         id: 'other',
         name: 'Faces',
@@ -2484,5 +2485,18 @@ describe('a 🎲 Roll dice button remembers saved dice by id (MERGES-3-SPEC §L.
     expect(migrationKeeps(again, text)).toBe(true);
     const third = JSON.stringify(again);
     expect(migrationKeeps(migrateGame(JSON.parse(third)), third)).toBe(true);
+  });
+
+  it('a file written after a rename says the dice’s name now (diceNamesNow, as Save and the pack write it), the game left as it is', () => {
+    const once = migrateGame(withButtons('Fate dice'));
+    once.dice[0].name = 'Chaos dice';
+    const before = JSON.stringify(once);
+    for (const indent of [undefined, 2]) {
+      const written = JSON.parse(JSON.stringify(once, diceNamesNow(once), indent)) as Game;
+      for (const a of rolls(written)) expect(a).toMatchObject({ dice: 'Chaos dice', diceId: 'fate' });
+      // (Nothing else changes: it opens as the game does.)
+      expect(migrateGame(written)).toEqual(migrateGame(JSON.parse(before)));
+    }
+    expect(JSON.stringify(once)).toBe(before);
   });
 });

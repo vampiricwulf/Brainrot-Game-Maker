@@ -3756,6 +3756,22 @@ export function linkButtonDice(g: Game): void {
   }
 }
 
+/**
+ * For JSON.stringify(game, diceNamesNow(game)), as a game is written to a file: a 🎲 Roll dice button linked to saved
+ * dice says their name as it is now (`dice`), as linkButtonDice does on load, so an older app, which matches by name,
+ * finds them after a rename made since. The game itself is left as it is (a change there would be no step).
+ */
+export function diceNamesNow(g: Pick<Game, 'dice'>): (key: string, value: unknown) => unknown {
+  const names = new Map(objects<DicePreset>(g.dice).flatMap((d) => (typeof d.name === 'string' ? [[d.id, d.name] as const] : [])));
+  return (_key, v) => {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return v;
+    const a = v as { do?: unknown; dice?: unknown; diceId?: unknown };
+    if (a.do !== 'dice' || typeof a.diceId !== 'string' || typeof a.dice !== 'string') return v;
+    const name = names.get(a.diceId);
+    return name === undefined || name === a.dice ? v : { ...v, dice: name };
+  };
+}
+
 const KNOWN_MODES = new Set<string>(['board', 'final', 'rpg', 'boardgame', 'slides']);
 
 /**

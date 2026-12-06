@@ -712,8 +712,9 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   (3d6, d3) with no extra click; saved dice's name, typed in any case, links them (`diceId`, the box then says their
   name). Renamed, the button still rolls them, and its row and label ("Roll Chaos dice") say their name now; deleted, it
   says "Those dice no longer exist" in play and the checklist names it. Copied to another game, the dice come along.
-  A game saved before links its buttons on load, by the dice's id or exact name, in every button list; the button
-  keeps the dice's name as it is now (`dice`), so an older app, which matches by name, still finds them.
+  A game saved before links its buttons on load, by the dice's id or exact name, in every button list; a file written
+  (and a load) has the button keep the dice's name as it is now (`dice`), so an older app, which matches by name, still
+  finds them.
 
 ### 5.7 Theme
 - Presets: **Classic** (blue board, gold values), **Dark**, **Brainrot Neon**, and **Pastel**.

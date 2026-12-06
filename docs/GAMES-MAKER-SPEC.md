@@ -782,8 +782,9 @@ type Who = 'party' | 'selected' | 'picker' | 'ask' | 'all';        // 'ask' = th
 - **🎲 Roll dice** rolls saved dice by their id (`diceId`, as Move by's), so renaming them keeps the button, which
   says their name now ("Roll Chaos dice"); dice deleted since are flagged ("Those dice no longer exist"), in play and in
   the checklist. Without an id it rolls what `dice` says: saved dice of that name, or standard dice ("2d6"). Its box
-  links saved dice typed in any case; a load links older buttons by id or exact name, and keeps `dice` as the dice's
-  name for an older app. A copied button brings its dice along.
+  links saved dice typed in any case; a load links older buttons by id or exact name. A load and every file written
+  (Save, the pack, the HTML export, autosave) keep `dice` as the dice's name now, for an older app (`diceNamesNow`);
+  that refresh alone keeps the undo history over a reload (`migrationKeeps`). A copied button brings its dice along.
 - **🔊 Play a sound** plays a file of the game's, or one of 🔊 Sounds' sounds (`cue`): its file there, else the
   built-in sound, at its volume ("Play the Right sound"); one switched off in 🔊 Sounds plays nothing and says so. A
   file that's gone, or none chosen, is flagged in the checklist. In one window the button and its step say "Play a
