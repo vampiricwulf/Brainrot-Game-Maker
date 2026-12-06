@@ -323,9 +323,27 @@ export function clashes(a: readonly Op[], b: readonly Op[]): boolean {
 }
 
 /**
+ * Whether `op` sets the `dice` of a 🎲 Roll dice button linked to saved dice in `root` (by `diceId`): that name is kept
+ * for an older app and brought up to date on load after a rename (linkButtonDice), so it may differ from what a step
+ * recorded with nothing clashing. (Looked up in `root`, not the copy being replayed: undoing a step that linked the
+ * button takes its `diceId` away before its `dice`.)
+ */
+function linkedDiceName(root: object, op: Op & { t: 'set' }): boolean {
+  if (op.k !== 'dice') return false;
+  try {
+    const o = resolve(root, op.p);
+    return !Array.isArray(o) && o.do === 'dice' && typeof o.diceId === 'string' && !!o.diceId;
+  } catch (err) {
+    if (err instanceof PathGone) return false;
+    throw err;
+  }
+}
+
+/**
  * Whether `ops` apply to `root` forward (dir 1) or backward (-1) exactly as they were recorded: every value set is what
- * it was then (an option filled in as false since counts as not there, see history's fillIn), every element added isn't
- * there yet and every one removed or moved is. Tried on a copy: `root` is left as it is.
+ * it was then (an option filled in as false since counts as not there, see history's fillIn; a linked Roll dice
+ * button's name, see linkedDiceName), every element added isn't there yet and every one removed or moved is. Tried on a
+ * copy: `root` is left as it is.
  */
 export function replaysCleanly(root: object, ops: readonly Op[], dir: 1 | -1): boolean {
   const copyOf = structuredClone(root);
@@ -335,7 +353,7 @@ export function replaysCleanly(root: object, ops: readonly Op[], dir: 1 | -1): b
       if (op.t === 'set') {
         const now = Array.isArray(c) ? c[op.k as number] : c[op.k];
         const was = dir === 1 ? op.b : op.a;
-        if (!same(now, was) && !(now === false && was === undefined) && !(now == null && was == null)) return false;
+        if (!same(now, was) && !(now === false && was === undefined) && !(now == null && was == null) && !linkedDiceName(root, op)) return false;
       } else if (!Array.isArray(c)) return false;
       else if (op.t === 'ord') {
         if ((dir === 1 ? op.b : op.a).some((id) => indexOfId(c, id) < 0)) return false;

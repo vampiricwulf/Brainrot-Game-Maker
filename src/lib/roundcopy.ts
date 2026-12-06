@@ -130,9 +130,11 @@ export function migrationKeeps(game: Game, plain: string): boolean {
 
 /**
  * A linked 🎲 Roll dice button's `dice` is only its dice's name kept for an older app, brought up to date on load
- * (linkButtonDice): left out of migrationKeeps's comparison, so dice renamed since the last load keep the undo history
- * (its steps set values without checking what they were: a name brought up to date breaks none). The label, the row and
- * the roll go by `diceId`.
+ * (linkButtonDice): left out of migrationKeeps's comparison, so dice renamed since the last load keep the undo history.
+ * Undo and Redo set values without checking what they were, and ↶ Undo just this / ↷ Redo just this let that name
+ * differ (replaysCleanly), so a name brought up to date breaks no step. The label, the row and the roll go by `diceId`.
+ * (A button that rolled dice by name gets linked on load, a change its history can't skip; the editor links it as the
+ * name comes to match, so a load has none.)
  */
 const sansLinkedDiceName = (v: unknown): unknown => {
   if (Array.isArray(v)) return v.map(sansLinkedDiceName);

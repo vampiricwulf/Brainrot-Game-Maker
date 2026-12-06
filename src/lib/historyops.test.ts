@@ -492,4 +492,33 @@ describe('clashes and replaysCleanly (undo or redo just one step)', () => {
     expect(replaysCleanly(g, add, -1)).toBe(false);
     expect(g).toStrictEqual(was);
   });
+
+  it('a linked 🎲 Roll dice button’s name brought up to date since (a rename, then a load) is no clash', () => {
+    const game = (roll: Obj): Obj => ({ dice: [{ id: 'fate', name: 'Fate dice' }], onLand: [roll] });
+    // The step typed saved dice's name in the box: it set `dice` and linked them (`diceId`).
+    const typed = ops((x) => Object.assign((x.onLand as Obj[])[0], { dice: 'Fate dice', diceId: 'fate' }), game({ id: 'b', do: 'dice', dice: 'd20' }));
+    const now = game({ id: 'b', do: 'dice', dice: 'Fate dice', diceId: 'fate' });
+    expect(replaysCleanly(now, typed, -1)).toBe(true);
+    // Renamed "Chaos dice" and loaded again: the name differs from the one recorded, Undo just this still takes it back.
+    const loaded = game({ id: 'b', do: 'dice', dice: 'Chaos dice', diceId: 'fate' });
+    expect(replaysCleanly(loaded, typed, -1)).toBe(true);
+    applyOps(loaded, typed, -1);
+    expect((loaded.onLand as Obj[])[0]).toEqual({ id: 'b', do: 'dice', dice: 'd20' });
+    // …but a button not linked whose dice differ from those recorded clashes, and so does another key named dice.
+    expect(
+      replaysCleanly(
+        game({ id: 'b', do: 'dice', dice: '2d6' }),
+        ops((x) => ((x.onLand as Obj[])[0].dice = '3d6'), game({ id: 'b', do: 'dice', dice: 'd20' })),
+        -1,
+      ),
+    ).toBe(false);
+    const mover = { mover: { kind: 'dice', dice: 'Chaos dice', diceId: 'fate' } };
+    expect(
+      replaysCleanly(
+        mover,
+        ops((x) => ((x.mover as Obj).dice = 'Fate dice'), { mover: { kind: 'dice', dice: 'd6', diceId: 'fate' } }),
+        -1,
+      ),
+    ).toBe(false);
+  });
 });
