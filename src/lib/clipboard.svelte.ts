@@ -145,6 +145,12 @@ export function elementMediaIds(els: SlideElement[], background?: Slide['backgro
   return [...ids, background?.image].filter((id): id is string => !!id);
 }
 
+/**
+ * The clipboard's files, less the 🗜 copies for phones of files `game` has: the game being copied from's own copy of
+ * such a file (or none, once removed or made again there) is the one kept. An earlier copy's stays for a file it hasn't.
+ */
+const heldFor = (game: Game): MediaRef[] => clipboard.media.filter((m) => !(m.phoneCopy && game.media.some((x) => x.id === m.phoneCopy!.of)));
+
 /** Keep the files of what's copied with it (from this game, or an earlier copy's), so it pastes into another game. */
 export function holdMedia(game: Game): void {
   const s = clipboard.slide;
@@ -152,17 +158,17 @@ export function holdMedia(game: Game): void {
   const refs = [...game.media, ...clipboard.media].filter((m) => ids.has(m.id));
   // (And the uploaded fonts their text uses.)
   const fonts = mediaShownBy([clipboard.elements, s], [...game.media, ...clipboard.media]).filter((m) => m.kind === 'font');
-  // (A screen copied on the map, a clue on the board, or a set of buttons, keeps its files too.)
+  // (A screen copied on the map, a clue or a category on the board, or a set of buttons, keeps its files too.)
   const all = [
     ...refs,
     ...fonts,
     ...mediaShownBy(
-      [clipboard.screen, clipboard.clue, clipboard.spaces, clipboard.actions, ...USED.map((k) => clipboard[k]), clipboard.round],
+      [clipboard.screen, clipboard.clue, clipboard.category, clipboard.spaces, clipboard.actions, ...USED.map((k) => clipboard[k]), clipboard.round],
       clipboard.media,
     ),
   ];
   // (With their 🗜 copies for phones, which no copied thing names: kept while their file is.)
-  clipboard.media = clone(withPhoneCopies(once(all), [...game.media, ...clipboard.media]));
+  clipboard.media = clone(withPhoneCopies(once(all), [...game.media, ...heldFor(game)]));
 }
 
 /**
@@ -179,9 +185,10 @@ export function holdUsedBy(game: Game, x: unknown): void {
     found = pick(JSON.stringify([x, found]));
   }
   USED.forEach((k, i) => ((clipboard as Record<Used, { id: string }[]>)[k] = clone(once([...found[i], ...listOf(clipboard, k)]))));
-  const media = once([...clipboard.media, ...mediaShownBy([x, ...USED.map((k) => clipboard[k])], game.media)]);
+  const held = heldFor(game);
+  const media = once([...held, ...mediaShownBy([x, ...USED.map((k) => clipboard[k])], game.media)]);
   // (And their 🗜 copies for phones: from the game copied from, or an earlier copy's.)
-  clipboard.media = clone(withPhoneCopies(media, [...game.media, ...clipboard.media]));
+  clipboard.media = clone(withPhoneCopies(media, [...game.media, ...held]));
 }
 
 /** Pasting what was copied in another game: add the files it shows that this game doesn't have. */

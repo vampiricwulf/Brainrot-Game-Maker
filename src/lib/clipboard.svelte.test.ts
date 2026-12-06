@@ -19,7 +19,7 @@ import { copyActions } from './listedit';
 import { actionProblem } from './refs';
 import { addBundledRound, addCopied, bundleRound } from './roundcopy';
 import { newBoardGameRound } from './boardgame';
-import { pasteCategory } from './ops';
+import { clone, pasteCategory } from './ops';
 import { jeopardyGame } from './testgame';
 import { newScreen } from './rpg';
 import { newStatField } from './toolset';
@@ -311,5 +311,63 @@ describe('the 🗜 copy for phones of a copied thing’s picture (MERGES-3-SPEC 
     expect(clipboard.media.map((m) => m.id)).toEqual(['m3', 'm3p']);
     copyElements(a, [newImageEl('pic')], null);
     expect(clipboard.media.map((m) => m.id).sort()).toEqual(['m3', 'm3p', 'pic', 'picp']);
+  });
+
+  it('a copy keeps the game’s own phone copy of a file over one an earlier copy holds, and none once it’s removed there', () => {
+    const a = newGame();
+    const map: SavedCard = { id: newId(), name: 'Treasure map', ...textSlide('X') };
+    map.elements.push(newImageEl('f'));
+    a.cards = [map];
+    a.media.push(
+      { id: 'f', name: 'clip.mp4', mime: 'video/mp4', size: 10, kind: 'video' },
+      { id: 'p1', name: 'clip (phones).mp4', mime: 'video/mp4', size: 5, kind: 'video', phoneCopy: { of: 'f', to: 10 } },
+    );
+    clipboard.cards = [];
+    clipboard.media = [];
+    clipboard.elements = [];
+    clipboard.slide = null;
+    const buttons: Action[] = [{ id: newId(), do: 'card', slide: { background: {}, elements: [] }, saved: map.id, to: 'trigger' }];
+    clipboard.actions = clone(buttons);
+    holdUsedBy(a, clipboard.actions);
+    expect(clipboard.media.map((m) => m.id)).toEqual(['f', 'p1']);
+    // Made again there (0-30 s): copying again holds the new copy, not the old one.
+    a.media = [a.media[0], { id: 'p2', name: 'clip (phones).mp4', mime: 'video/mp4', size: 7, kind: 'video', phoneCopy: { of: 'f', to: 30 } }];
+    holdUsedBy(a, clipboard.actions);
+    expect(clipboard.media.map((m) => m.id)).toEqual(['f', 'p2']);
+    // Copied in a game without that file: the held copy stays.
+    holdUsedBy(newGame(), clipboard.actions);
+    expect(clipboard.media.map((m) => m.id)).toEqual(['f', 'p2']);
+    // Removed there: copying again holds the file only, and an item copied since (holdMedia) doesn't bring it back.
+    a.media = [a.media[0]];
+    holdUsedBy(a, clipboard.actions);
+    expect(clipboard.media.map((m) => m.id)).toEqual(['f']);
+    clipboard.media.push({ id: 'p1', name: 'clip (phones).mp4', mime: 'video/mp4', size: 5, kind: 'video', phoneCopy: { of: 'f', to: 10 } });
+    copyElements(a, [newTextEl('x')], null);
+    expect(clipboard.media.map((m) => m.id)).toEqual(['f']);
+  });
+});
+
+describe('a copied category’s files (holdMedia)', () => {
+  it('a later item copy keeps them, so pasting the category into another game brings them', () => {
+    const a = newGame();
+    const cat = newCategory(1, 'Memes');
+    cat.image = 'head';
+    cat.clues[0].questionSlide.elements.push(newImageEl('clue'));
+    a.media.push(
+      { id: 'head', name: 'head.png', mime: 'image/png', size: 10, kind: 'image' },
+      { id: 'clue', name: 'clue.png', mime: 'image/png', size: 10, kind: 'image' },
+    );
+    clipboard.media = [];
+    clipboard.elements = [];
+    clipboard.slide = null;
+    clipboard.category = clone(cat);
+    holdUsedBy(a, clipboard.category);
+    expect(clipboard.media.map((m) => m.id).sort()).toEqual(['clue', 'head']);
+    copyElements(a, [newTextEl('x')], null);
+    expect(clipboard.media.map((m) => m.id).sort()).toEqual(['clue', 'head']);
+    const b = newGame();
+    paste(b, clipboard.category);
+    expect(b.media.map((m) => m.id).sort()).toEqual(['clue', 'head']);
+    clipboard.category = null;
   });
 });

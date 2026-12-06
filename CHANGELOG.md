@@ -40,7 +40,8 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - In one window a board game's How to win that isn't on the board no longer shows in the host panel, where viewers can read it: it says "How to win (secret)", and you hold 🫣 Peek to read it until you show it (c79e7d17).
 - A 🎲 Roll dice button keeps working when its saved dice are renamed, the checklist names one whose dice were deleted, and copying it to another game brings the dice (fb6021c5, 3dd6e9ef, fef2832b, e6fb754c, a1bfcd6c, 5569044c, 82cb895e).
 - Typing saved dice's name in a board game's Move by box, or in a 🎲 Roll dice button's, is now one step for `Ctrl+Z`: before, the key that finished the name made a second step, so `Ctrl+Z` left the box one letter short (760283bc).
-- A pasted card button's picture, copied from another game, brings its 🗜 smaller copy for phones too (f4e147d7, 6403df60).
+- A pasted card button's picture, copied from another game, brings its 🗜 smaller copy for phones too: the one the game has when you copy, not one held from an earlier copy, and none once you've removed it (f4e147d7, 6403df60).
+- A copied category keeps its pictures when you copy a slide item afterwards, so pasting it into another game still brings them.
 - 📥 Import rounds… (and a copied round pasted into another game) now uses this game's own Potion, Sword and shop when it has the same ones, also where a token's Spend button gives another token (a Potion that heals HP), instead of bringing in "Potion (copy)", "Sword (copy)" and a second shop. A players' token of the same name as the game's pot or an opponent's token now comes in as a copy instead of being taken for it.
 
 ## 2026-12-05
