@@ -1818,71 +1818,76 @@ export type Who = 'party' | 'selected' | 'picker' | 'ask' | 'all';
 export type CardWho = 'trigger' | 'party' | 'ask' | 'others';
 
 /** Something the host can run (from an object, an item's "Use", a wheel slice…). Always shown to the host first. */
-export type Action = { id: Id } & (
-  | { do: 'move'; to: ScreenRef; who?: Who }
-  /** `also`: more wheels spun together with it. */
-  | { do: 'wheel'; wheel: Id; also?: Id[] }
+export type Action = { id: Id } &
   /**
-   * `dice`: standard dice as typed ("2d6"), or saved dice's name. `diceId`: those saved dice, by id (as a board game's
-   * Move by: renaming them keeps the link; `dice` then has their name, kept current on load for an older app, which
-   * matches by it).
+   * 🚪 Go to a screen. `arrive`: an object on that screen to arrive at (left out: the screen's arrival point, else the
+   * middle). On a 🚪 Doorway it is a way through.
    */
-  | { do: 'dice'; dice: string; diceId?: Id }
-  /**
-   * `talk`: 💬 Talk: its words, and the object's name as the pop-up's title. Only on an RPG object's buttons; anywhere
-   * else it's dropped (repair, paste).
-   */
-  | { do: 'popup'; slide: Slide; talk?: true }
-  /**
-   * ❓ Ask a question: a Question as a pop-up over whatever is on air, worth `value` (left out: no number in the Amount
-   * box). `answers`: Who answers, 'trigger' whoever set it off (the lander, the object's clicker, the spin's player);
-   * left out, everyone. Its slides keep their own names (an older app reads `question` and `answer`, and plays the rest
-   * as a bare pop-up).
-   */
-  | ({ do: 'question'; question: Slide; answer: Slide; value?: number; answers?: 'trigger' } & QuestionParts)
-  /** `cue`: one of the game's sound cues (its file or the built-in sound) instead of `media`. */
-  | { do: 'sound'; media: Id; cue?: keyof GameAudio }
-  | { do: 'stat'; field: Id; op: 'add' | 'set'; amount: number; who?: Who }
-  | { do: 'item'; item: Id; qty: number; op: 'give' | 'take'; who?: Who }
-  | {
-      do: 'score';
-      /** Points to add (negative: take). 0 when `effect` says what it does: an older app reads a harmless "+$0". */
-      amount: number;
-      who?: Who;
-      /** Host confirms as a card (a wheel slice's or die face's only): given once, from its card's Confirm. */
-      card?: true;
-      /** Not plain points: always a card. Only on a slice or face (refs.ts actionProblem says so anywhere else). */
-      effect?: Exclude<ScoreAction, { kind: 'addPoints' }>;
-    }
-  /**
-   * 👁 Show to viewers / 🙈 Hide from viewers, aimed at one thing (at most one of these is set: repair keeps the first):
-   * an RPG `object` (on `screen`), a board `space`, a slide `item` with a cover (anywhere in the game: a Hide covers it
-   * again), or `next`, the next hidden thing on stage in the 🙈 Hidden here row's order (Q's: a Show's only). With none
-   * of those, `screen` alone aims at that RPG map screen's place on the viewers' map (showScreen). An older version reads
-   * a space, an item, next or a screen as nothing to reveal, and does nothing.
-   */
-  | { do: 'reveal' | 'hide'; object?: Id; screen?: ScreenRef; space?: Id; item?: Id; next?: true }
-  | { do: 'timer'; seconds: number }
-  | { do: 'shop'; shop: Id }
-  | { do: 'note'; text: string }
-  /** Board games: send players to a space or an off-board zone. */
-  | { do: 'goto'; space?: Id; zone?: Id; who?: Who }
-  /** Board games: move players forward (or back, negative) this many spaces from where they are. */
-  | { do: 'steps'; steps: number; who?: Who }
-  /** Board games: players miss their next turn(s). */
-  | { do: 'skip'; turns?: number; who?: Who }
-  /** Board games: the player goes again (Next turn comes back to them). */
-  | { do: 'again'; who?: Who }
-  /**
-   * 🤫 A private card (partner-clues spec §12.2): running it only offers the card in the host panel, and it goes to
-   * phones when the host presses 📤 Send there. `slide`: what's on it (a copy goes). `saved`: one of the 🤫 Cards
-   * (Game.cards), by id: it's offered by reference, and `slide` is only an empty placeholder (an older app reads it
-   * unguarded; it holds nothing of the card). `until`: it lasts until the host takes it back ('host') or until the round
-   * ends ('round', only with `saved`: over a 🤫 Card's own "until you take it back"); left out, a button's own card lasts
-   * until the round ends and a 🤫 Card as the card says (SavedCard.until) when the button runs.
-   */
-  | { do: 'card'; slide: Slide; saved?: Id; to?: CardWho; until?: 'host' | 'round' }
-);
+  (
+    | { do: 'move'; to: ScreenRef; arrive?: Id; who?: Who }
+    /** `also`: more wheels spun together with it. */
+    | { do: 'wheel'; wheel: Id; also?: Id[] }
+    /**
+     * `dice`: standard dice as typed ("2d6"), or saved dice's name. `diceId`: those saved dice, by id (as a board game's
+     * Move by: renaming them keeps the link; `dice` then has their name, kept current on load for an older app, which
+     * matches by it).
+     */
+    | { do: 'dice'; dice: string; diceId?: Id }
+    /**
+     * `talk`: 💬 Talk: its words, and the object's name as the pop-up's title. Only on an RPG object's buttons; anywhere
+     * else it's dropped (repair, paste).
+     */
+    | { do: 'popup'; slide: Slide; talk?: true }
+    /**
+     * ❓ Ask a question: a Question as a pop-up over whatever is on air, worth `value` (left out: no number in the Amount
+     * box). `answers`: Who answers, 'trigger' whoever set it off (the lander, the object's clicker, the spin's player);
+     * left out, everyone. Its slides keep their own names (an older app reads `question` and `answer`, and plays the rest
+     * as a bare pop-up).
+     */
+    | ({ do: 'question'; question: Slide; answer: Slide; value?: number; answers?: 'trigger' } & QuestionParts)
+    /** `cue`: one of the game's sound cues (its file or the built-in sound) instead of `media`. */
+    | { do: 'sound'; media: Id; cue?: keyof GameAudio }
+    | { do: 'stat'; field: Id; op: 'add' | 'set'; amount: number; who?: Who }
+    | { do: 'item'; item: Id; qty: number; op: 'give' | 'take'; who?: Who }
+    | {
+        do: 'score';
+        /** Points to add (negative: take). 0 when `effect` says what it does: an older app reads a harmless "+$0". */
+        amount: number;
+        who?: Who;
+        /** Host confirms as a card (a wheel slice's or die face's only): given once, from its card's Confirm. */
+        card?: true;
+        /** Not plain points: always a card. Only on a slice or face (refs.ts actionProblem says so anywhere else). */
+        effect?: Exclude<ScoreAction, { kind: 'addPoints' }>;
+      }
+    /**
+     * 👁 Show to viewers / 🙈 Hide from viewers, aimed at one thing (at most one of these is set: repair keeps the first):
+     * an RPG `object` (on `screen`), a board `space`, a slide `item` with a cover (anywhere in the game: a Hide covers it
+     * again), or `next`, the next hidden thing on stage in the 🙈 Hidden here row's order (Q's: a Show's only). With none
+     * of those, `screen` alone aims at that RPG map screen's place on the viewers' map (showScreen). An older version reads
+     * a space, an item, next or a screen as nothing to reveal, and does nothing.
+     */
+    | { do: 'reveal' | 'hide'; object?: Id; screen?: ScreenRef; space?: Id; item?: Id; next?: true }
+    | { do: 'timer'; seconds: number }
+    | { do: 'shop'; shop: Id }
+    | { do: 'note'; text: string }
+    /** Board games: send players to a space or an off-board zone. */
+    | { do: 'goto'; space?: Id; zone?: Id; who?: Who }
+    /** Board games: move players forward (or back, negative) this many spaces from where they are. */
+    | { do: 'steps'; steps: number; who?: Who }
+    /** Board games: players miss their next turn(s). */
+    | { do: 'skip'; turns?: number; who?: Who }
+    /** Board games: the player goes again (Next turn comes back to them). */
+    | { do: 'again'; who?: Who }
+    /**
+     * 🤫 A private card (partner-clues spec §12.2): running it only offers the card in the host panel, and it goes to
+     * phones when the host presses 📤 Send there. `slide`: what's on it (a copy goes). `saved`: one of the 🤫 Cards
+     * (Game.cards), by id: it's offered by reference, and `slide` is only an empty placeholder (an older app reads it
+     * unguarded; it holds nothing of the card). `until`: it lasts until the host takes it back ('host') or until the round
+     * ends ('round', only with `saved`: over a 🤫 Card's own "until you take it back"); left out, a button's own card lasts
+     * until the round ends and a 🤫 Card as the card says (SavedCard.until) when the button runs.
+     */
+    | { do: 'card'; slide: Slide; saved?: Id; to?: CardWho; until?: 'host' | 'round' }
+  );
 export type ActionKind = Action['do'];
 
 /**

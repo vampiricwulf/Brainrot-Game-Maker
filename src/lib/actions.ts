@@ -586,7 +586,7 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
       const st = ctx.st;
       const world = ctx.world;
       const [t, q] = step(` (${who ? names(ctx, who) : 'party'})`);
-      logged(session, t, () => moveTo(game, st, world, a.to, { players: who, session }), undefined, q || undefined);
+      logged(session, t, () => moveTo(game, st, world, a.to, { players: who, arriveAt: a.arrive, session }), undefined, q || undefined);
       return said;
     }
     case 'reveal':

@@ -23,6 +23,7 @@ import {
   type Slide,
   type StatField,
   type WheelSegment,
+  type World,
   textSlide,
 } from './model';
 import { clone } from './ops';
@@ -133,6 +134,20 @@ export function newShowTarget(kind: 'reveal' | 'hide', here: ShowHere): string |
 /** A pasted Show / Hide button keeps a target that's here (the next hidden thing is everywhere), else aims again (newShowTarget). */
 export function retargetShow(a: ShowAction, here: ShowHere): void {
   if (!showTargetHere(showTarget(a), a.do, here)) setShowTarget(a, newShowTarget(a.do, here) ?? '');
+}
+
+/**
+ * A pasted 🚪 Go to a screen, in a list whose screens are `world`'s: a screen not there is the first one there, and an
+ * Arrive at not on the screen it now goes to is cleared (it arrives at that screen's arrival point, or the middle).
+ */
+export function aimPastedMove(a: Extract<Action, { do: 'move' }>, world: World | undefined): void {
+  if (!world) return;
+  const screenOf = () => world.maps.find((m) => m.id === a.to.map)?.screens.find((s) => s.id === a.to.screen);
+  if (!screenOf()) {
+    const m = world.maps.find((x) => x.screens.length);
+    if (m) a.to = { map: m.id, screen: m.screens[0].id };
+  }
+  if (a.arrive && !screenOf()?.slide.elements.some((e) => e.id === a.arrive)) delete a.arrive;
 }
 
 /** The board-game moves a list other than a space's can hold too: ↔ Move ±N spaces, ⏭ Skip next turn, 🔁 Roll again. */

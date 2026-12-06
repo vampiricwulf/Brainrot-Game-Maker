@@ -690,7 +690,7 @@
       verbs: [
         {
           label: '★ Make it the main look',
-          onclick: () => step(`Made “${v.name}” the main look of ${s.name}`, () => makeMainLook(s, v, world)),
+          onclick: () => step(`Made “${v.name}” the main look of ${s.name}`, () => makeMainLook(s, v, game)),
           hint: 'Its own picture takes its place',
         },
       ],

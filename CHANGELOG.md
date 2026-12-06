@@ -16,6 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
+- A 🚪 Go to a screen button has Arrive at, so a lever, a character, a token's Spend or a wheel slice can choose where the party arrives.
 - A token's Spend can move its player ±N spaces, skip a turn or roll again in a board game: once the game has a board-game round, its ＋ Add button offers ↔ Move ±N spaces, ⏭ Skip next turn and 🔁 Roll again, for whoever spent it. Spent outside a board-game round, or where the move has nowhere to go, it says so and the token is kept, a which-way still waiting for them too (615df25c, a4d4cb88, 0682e484).
 - A wheel slice or a die face can hold ↔ Move ±N, ⏭ Skip next turn and 🔁 Roll again for a board game: one press on "Back 3" puts the wheel away and moves the piece (whoever the spin was for, else whoever's turn it is). A score card of that spin not given yet is asked about first, the check naming the move where the blue button was (`Esc` there is Not yet; `N` again moves without it), and the slice's other buttons wait in a row under the landing box until Next turn ▶. A move with nowhere to go leaves the wheel up. In single-window mode a landing on a secret space still says "? (secret)" (81a20293, 23367a41, c3444bb5, f361dd23, 6b6e9664, 9db7eda9).
 

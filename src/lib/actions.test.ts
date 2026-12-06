@@ -344,6 +344,39 @@ describe('who “the party” is', () => {
   });
 });
 
+describe('a 🚪 Go to a screen button’s Arrive at (MERGES-3-SPEC §D)', () => {
+  function world() {
+    const game = newGame();
+    game.players = [{ id: 'a', name: 'Ann', color: '#e6194b' }];
+    const round = newRpgRound(game);
+    game.rounds = [round];
+    const w = game.worlds![0];
+    const map = w.maps[0];
+    const cave = addScreenBeside(map, map.screens[0], 'e', 'Cave')!;
+    // A spawn point in the middle, and a rock in the far corner.
+    const spawn = { ...newShapeEl('rect'), x: 900, y: 500, w: 100, h: 100, role: { class: 'spawn' as const } };
+    const rock = { ...newShapeEl('rect'), name: 'Rock', x: 1600, y: 200, w: 100, h: 100 };
+    cave.slide.elements.push(spawn, rock);
+    const session = newSession(game);
+    const st = ensureWorld(session, game, round)!;
+    const ctx: RunContext = { game, session, live: newLive(), world: w, st, selected: [] };
+    return { ctx, st, to: { map: map.id, screen: cave.id }, spawn, rock };
+  }
+  const near = (p: { x?: number; y?: number } | undefined, el: SlideElement) =>
+    Math.abs((p?.x ?? 0) - (el.x + el.w / 2)) < 200 && Math.abs((p?.y ?? 0) - (el.y + el.h / 2)) < 200;
+
+  it('lands the party on the chosen object; without one, where it did (the screen’s arrival point)', () => {
+    const one = world();
+    runAction(one.ctx, { id: 'g', do: 'move', to: one.to, arrive: one.rock.id, who: 'party' });
+    expect(one.st.positions.a).toMatchObject(one.to);
+    expect(near(one.st.positions.a, one.rock)).toBe(true);
+    const two = world();
+    runAction(two.ctx, { id: 'g', do: 'move', to: two.to, who: 'party' });
+    expect(near(two.st.positions.a, two.spawn)).toBe(true);
+    expect(near(two.st.positions.a, two.rock)).toBe(false);
+  });
+});
+
 describe('button labels', () => {
   it('say where a move goes, and what a reveal or hide shows and on which screen', () => {
     const game = newGame();

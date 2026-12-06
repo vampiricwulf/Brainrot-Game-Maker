@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { newGame, newShapeEl, type Game, type RpgRound, type World, type WorldMap } from './model';
 import { exitOf, newRpgRound, newScreen, newWorld, screenAt, startRef } from './rpg';
+import { newStatField } from './toolset';
+import { newWheel } from './tools';
 import {
   copyScreen,
   deleteLine,
@@ -166,6 +168,51 @@ describe('world editor: between maps', () => {
     // The original is untouched.
     expect(door.role.to).toEqual({ map: over.id, screen: b1.id });
   });
+
+  it('a copy’s own 🚪 Go to a screen buttons lead inside it and arrive at the copies; a token’s and a slice’s keep the original', () => {
+    const { game, world, over, cave } = setup();
+    const a1 = named(over, 'A1');
+    const b1 = named(over, 'B1');
+    const spawn = newShapeEl('ellipse');
+    spawn.role = { class: 'spawn' };
+    b1.slide.elements.push(spawn);
+    const to = { map: over.id, screen: b1.id };
+    const lever = newShapeEl('rect');
+    lever.role = { class: 'interactable', actions: [{ id: 'l', do: 'move', to: { ...to }, arrive: spawn.id }] };
+    const out = newShapeEl('rect');
+    const mouth = cave.screens[0];
+    const rock = newShapeEl('rect');
+    mouth.slide.elements.push(rock);
+    out.role = { class: 'interactable', actions: [{ id: 'o', do: 'move', to: { map: cave.id, screen: mouth.id }, arrive: rock.id }] };
+    a1.slide.elements.push(lever, out);
+    const potion = { ...newStatField('Potion'), onUse: [{ id: 't', do: 'move' as const, to: { ...to }, arrive: spawn.id }] };
+    game.statFields = [potion];
+    const fate = newWheel('Fate', ['Home']);
+    const slice = { ...fate.segments[0], actions: [{ id: 'w', do: 'move' as const, to: { ...to }, arrive: spawn.id }] };
+    game.wheels = [{ ...fate, segments: [slice] }];
+    const copy = duplicateMap(world, over);
+    const cb1 = named(copy, 'B1');
+    const [clever, cout] = named(copy, 'A1').slide.elements.slice(-2);
+    expect(clever.role?.actions?.[0]).toMatchObject({ to: { map: copy.id, screen: cb1.id }, arrive: cb1.slide.elements.at(-1)!.id });
+    expect(cb1.slide.elements.at(-1)!.id).not.toBe(spawn.id);
+    // (One leading outside the copy keeps its screen and its object.)
+    expect(cout.role?.actions?.[0]).toMatchObject({ to: { map: cave.id, screen: mouth.id }, arrive: rock.id });
+    expect([lever.role.actions?.[0], potion.onUse[0], slice.actions[0]]).toMatchObject([
+      { to, arrive: spawn.id },
+      { to, arrive: spawn.id },
+      { to, arrive: spawn.id },
+    ]);
+    // A copy of the whole world does the same with its own.
+    const wcopy = duplicateWorld(world);
+    const wb1 = named(wcopy.maps[0], 'B1');
+    const wlever = named(wcopy.maps[0], 'A1').slide.elements.at(-2)!;
+    expect(wlever.role?.actions?.[0]).toMatchObject({ to: { map: wcopy.maps[0].id, screen: wb1.id }, arrive: wb1.slide.elements.at(-1)!.id });
+    expect(wb1.slide.elements.at(-1)!.id).not.toBe(spawn.id);
+    expect([potion.onUse[0], slice.actions[0]]).toMatchObject([
+      { to, arrive: spawn.id },
+      { to, arrive: spawn.id },
+    ]);
+  });
 });
 
 describe('world editor: walls and looks', () => {
@@ -205,7 +252,7 @@ describe('world editor: walls and looks', () => {
   });
 
   it('a doorway arriving at an object of the old main look arrives at its match in the new one', () => {
-    const { world, over } = setup();
+    const { game, over } = setup();
     const a1 = named(over, 'A1');
     const spawn = { ...newShapeEl('rect'), name: 'Gate', role: { class: 'spawn' as const } };
     a1.slide.elements = [spawn];
@@ -214,8 +261,28 @@ describe('world editor: walls and looks', () => {
     a1.variants = [night];
     const door = { ...newShapeEl('rect'), role: { class: 'doorway' as const, arrive: spawn.id } };
     named(over, 'B1').slide.elements = [door];
-    makeMainLook(a1, night, world);
+    makeMainLook(a1, night, game);
     expect(door.role.arrive).toBe(twin.id);
+  });
+
+  it('so does every 🚪 Go to a screen going there, in the whole game: an object’s, a token’s Spend and a wheel slice’s', () => {
+    const { game, over } = setup();
+    const a1 = named(over, 'A1');
+    const spawn = { ...newShapeEl('rect'), name: 'Gate', role: { class: 'spawn' as const } };
+    a1.slide.elements = [spawn];
+    const twin = { ...newShapeEl('rect'), name: 'Gate', role: { class: 'spawn' as const } };
+    const night = { id: 'n', name: 'Night', slide: { background: {}, elements: [twin] } };
+    a1.variants = [night];
+    const to = { map: over.id, screen: a1.id };
+    const lever = { ...newShapeEl('rect'), role: { class: 'interactable' as const, actions: [{ id: 'l', do: 'move' as const, to, arrive: spawn.id }] } };
+    named(over, 'B1').slide.elements = [lever];
+    const potion = { ...newStatField('Potion'), onUse: [{ id: 't', do: 'move' as const, to: { ...to }, arrive: spawn.id }] };
+    game.statFields = [potion];
+    const fate = newWheel('Fate', ['Home']);
+    const slice = { ...fate.segments[0], actions: [{ id: 'w', do: 'move' as const, to: { ...to }, arrive: spawn.id }] };
+    game.wheels = [{ ...fate, segments: [slice] }];
+    makeMainLook(a1, night, game);
+    expect([lever.role.actions[0].arrive, potion.onUse[0].arrive, slice.actions[0].arrive]).toEqual([twin.id, twin.id, twin.id]);
   });
 
   it('with the main map left empty, the party starts on the first map that has screens', () => {

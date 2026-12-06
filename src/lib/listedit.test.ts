@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addTalk,
+  aimPastedMove,
   BOARD_KINDS,
   boardKindFits,
   buttonDice,
@@ -30,6 +31,7 @@ import {
 } from './listedit';
 import { newBoardGameRound } from './boardgame';
 import { newDice } from './tools';
+import { newWorld } from './rpg';
 import { CARD_NAME_MAX, newGame, newImageEl, slideText, textSlide, type Action, type ItemDef, type SavedCard, type WheelSegment } from './model';
 
 describe('list editing', () => {
@@ -307,6 +309,28 @@ describe('a new or pasted 🙈 Hide where map screens are the only target (a tok
     const chest: ShowAction = { id: '2', do: 'hide', object: 'chest' };
     retargetShow(chest, onlyScreens);
     expect(chest).toEqual({ id: '2', do: 'hide', screen: { map: 'm1', screen: 'cave' } });
+  });
+});
+
+describe('a pasted 🚪 Go to a screen (MERGES-3-SPEC §D.5)', () => {
+  it('keeps an Arrive at that is on the screen it goes to, and clears one that isn’t', () => {
+    const world = newWorld('Land');
+    const map = world.maps[0];
+    const [a1] = map.screens;
+    const rock = newImageEl('x');
+    a1.slide.elements.push(rock);
+    const kept: Extract<Action, { do: 'move' }> = { id: 'k', do: 'move', to: { map: map.id, screen: a1.id }, arrive: rock.id, who: 'party' };
+    aimPastedMove(kept, world);
+    expect(kept).toMatchObject({ to: { map: map.id, screen: a1.id }, arrive: rock.id });
+    // From another world: aimed at this one's first screen, and its object there is gone.
+    const moved: Extract<Action, { do: 'move' }> = { id: 'm', do: 'move', to: { map: 'elsewhere', screen: 'x' }, arrive: 'their-rock', who: 'party' };
+    aimPastedMove(moved, world);
+    expect(moved.to).toEqual({ map: map.id, screen: a1.id });
+    expect('arrive' in moved).toBe(false);
+    // An object of the right world, but not on that screen.
+    const stale: Extract<Action, { do: 'move' }> = { id: 's', do: 'move', to: { map: map.id, screen: a1.id }, arrive: 'gone' };
+    aimPastedMove(stale, world);
+    expect(stale.arrive).toBeUndefined();
   });
 });
 

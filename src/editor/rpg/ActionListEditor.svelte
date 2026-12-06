@@ -27,11 +27,12 @@
     setShowTarget,
     showTarget,
     showTargetHere,
+    aimPastedMove,
     type BoardPlace,
     type ShowHere,
   } from '../../lib/listedit';
   import { coveredItems } from '../../lib/usage';
-  import { allWorldsAsOne } from '../../lib/rpg';
+  import { allWorldsAsOne, classLabel, findIn } from '../../lib/rpg';
   import { clone } from '../../lib/ops';
   import { dropMenu, menuItem, menuOf, showMenu, type MenuEntry } from '../../lib/menustate.svelte';
   import RowTools from '../RowTools.svelte';
@@ -465,10 +466,7 @@
       // Spaces and objects of somewhere else: pick them again here.
       if (a.do === 'goto' && !board?.spaces.some((s) => s.id === a.space) && !board?.zones.some((z) => z.id === a.zone)) a.space = a.zone = undefined;
       if (a.do === 'reveal' || a.do === 'hide') retargetShow(a, showHere);
-      if (a.do === 'move' && world && !world.maps.some((m) => m.id === a.to.map && m.screens.some((s) => s.id === a.to.screen))) {
-        const m = world.maps.find((x) => x.screens.length);
-        if (m) a.to = { map: m.id, screen: m.screens[0].id };
-      }
+      if (a.do === 'move') aimPastedMove(a, world);
       // (From another game: the tokens, shops and wheels copied with them come along, see adoptUsedBy. Any other is
       // picked again here.)
       if (a.do === 'stat' && !numbers.some((f) => f.id === a.field) && !clipboard.statFields.some((f) => f.id === a.field && f.type === 'number'))
@@ -885,7 +883,21 @@
             {#if a.media && !mediaUrls[a.media]}<span class="warn small">missing</span>{/if}
           {/if}
         {:else if a.do === 'move'}
-          {#if world}<ScreenPicker {world} value={a.to} onchange={(r) => r && (a.to = r)} />{/if}
+          {#if world}
+            <!-- (Another screen has other objects to arrive at: picking one clears it.) -->
+            {@const there = findIn(world, a.to)}
+            <ScreenPicker {world} value={a.to} onchange={(r) => r && ((a.to = r), (a.arrive = undefined))} />
+            {#if there}
+              <select bind:value={a.arrive} aria-label="Arrive at" title="Where on that screen the party arrives">
+                <option value={undefined}>The screen’s arrival point (or the middle)</option>
+                {#if a.arrive && !there.screen.slide.elements.some((e) => e.id === a.arrive)}<option value={a.arrive}>⚠ Deleted object — pick another</option
+                  >{/if}
+                {#each there.screen.slide.elements.filter((e) => e.name || e.role) as o (o.id)}<option value={o.id}
+                    >{o.name || classLabel(o.role?.class)}</option
+                  >{/each}
+              </select>
+            {/if}
+          {/if}
           {@render who(a, 'party')}
         {:else if a.do === 'reveal' || a.do === 'hide'}
           {@const t = showTarget(a)}

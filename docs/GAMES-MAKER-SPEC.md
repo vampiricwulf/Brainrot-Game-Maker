@@ -758,7 +758,7 @@ The action runner is part of the toolset (§5.1), used by object classes, a toke
 
 ```ts
 type Action =
-  | { do: 'move'; to: ScreenRef; who: 'party' | 'selected' | 'picker'; arrive?: ... }
+  | { do: 'move'; to: ScreenRef; arrive?: Id /*an object on that screen*/; who?: Who }  // 🚪 Go to a screen
   | { do: 'wheel'; wheel: Id | typeof PLAYER_WHEEL; edit?: boolean }
   | { do: 'dice'; dice: string /*"2d6", or the saved dice's name*/; diceId?: Id }  // diceId: saved dice, by id
   | { do: 'popup'; slide: Slide | Id; closeAfter?: number; talk?: true } // sign, dialogue (talk: an object's 💬 Talk), jump-scare
@@ -779,6 +779,11 @@ type Action =
 type Who = 'party' | 'selected' | 'picker' | 'ask' | 'all';        // 'ask' = the host picks when it runs
 ```
 
+- **🚪 Go to a screen** moves the party (its Who) to a screen, at its **Arrive at** (`arrive`: an object on that
+  screen, picked in the button's row: an object's, a token's Spend, a wheel slice's…), else at the screen's arrival
+  point, else in the middle. Picking another screen clears it; a pasted one keeps it only while it's on the screen the
+  button now goes to, and copying a map or a world aims its own buttons' Arrive at at the copied objects. "★ Make it
+  the main look" moves every Arrive at in the game aimed at an object of the old picture onto its match.
 - **🎲 Roll dice** rolls saved dice by their id (`diceId`, as Move by's), so renaming them keeps the button, which
   says their name now ("Roll Chaos dice"); dice deleted since are flagged ("Those dice no longer exist"), in play and in
   the checklist. Without an id it rolls what `dice` says: saved dice of that name, or standard dice ("2d6"). Its box
