@@ -2497,7 +2497,11 @@ describe('a 🎲 Roll dice button remembers saved dice by id (MERGES-3-SPEC §L.
     Object.assign(sl, { dice: 'fate' });
     Object.assign(tk, { dice: 'Faces' });
     const fate = g.dice[0];
-    expect(unlinkedButtonsOf(g, fate).map((a) => a.id).sort()).toEqual(['sl', 'sp']);
+    expect(
+      unlinkedButtonsOf(g, fate)
+        .map((a) => a.id)
+        .sort(),
+    ).toEqual(['sl', 'sp']);
     linkButtonsTo(g, fate);
     for (const a of [sp, sl]) expect(a).toMatchObject({ dice: 'Fate dice', diceId: 'fate' });
     expect(tk).toEqual({ id: 'tk', do: 'dice', dice: 'Faces' });
