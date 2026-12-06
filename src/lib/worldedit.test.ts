@@ -157,7 +157,10 @@ describe('world editor: between maps', () => {
     };
     const sign = newShapeEl('rect');
     sign.role = { class: 'interactable', actions: [{ id: 's', do: 'reveal', screen: to(b2) }] };
-    a1.slide.elements.push(lever, sign);
+    // (A move in a question button's 🎁, which only a hand-edited file could hold, is no way out: the card never runs it.)
+    const quiz = newShapeEl('rect');
+    quiz.role = { class: 'interactable', actions: [{ id: 'q', do: 'question', onRight: [{ id: 'm2', do: 'move', to: to(b1) }] } as never] };
+    a1.slide.elements.push(lever, sign, quiz);
     expect(waysOut(a1)).toEqual([{ el: lever, to: [to(mouth, cave)] }]);
     // A doorway with two ways is one line with both; one with none is listed, leading nowhere yet.
     const door = newShapeEl('rect');

@@ -137,13 +137,12 @@ export function refsText(r: ReturnType<typeof refsTo>): string {
 
 /**
  * A screen's ways out, for the map editor's 🚪 badge and Doorways list: each object on it (its main look) with the
- * screens its 🚪 Go to a screen buttons lead to, in order: a Doorway's ways through, a lever's or a character's button
- * (a question button's 🎁 too). A Doorway is listed once however many ways it has, and with none (leading nowhere yet).
+ * screens its 🚪 Go to a screen buttons lead to, in order: a Doorway's ways through, a lever's or a character's button.
+ * A Doorway is listed once however many ways it has, and with none (leading nowhere yet).
  */
 export function waysOut(screen: Screen): { el: SlideElement; to: ScreenRef[] }[] {
   return screen.slide.elements.flatMap((el) => {
-    const list = el.role?.actions ?? [];
-    const to = doorWays([...list, ...list.flatMap((a) => (a.do === 'question' ? (a.onRight ?? []) : []))]).map((a) => a.to);
+    const to = doorWays(el.role?.actions).map((a) => a.to);
     return to.length || el.role?.class === 'doorway' ? [{ el, to }] : [];
   });
 }
@@ -249,19 +248,23 @@ export function duplicateMap(world: World, m: WorldMap): WorldMap {
   };
   const copied = { ...world, maps: [copy] };
   for (const s of copy.screens) for (const d of DIRS) if (s.exits?.[d]?.kind === 'warp') repoint(s.exits[d].to);
-  for (const el of worldObjects(copied)) {
-    const role = el.role;
-    for (const a of role?.actions ?? []) {
-      // (A 🚪 Go to a screen that led inside it arrives at the copied object.)
-      if (a.do === 'move') {
-        if (repoint(a.to) && a.arrive) a.arrive = objects.get(a.arrive) ?? a.arrive;
-      }
-      // (A 👁 Show / 🙈 Hide aimed at a map screen: the copy's.)
-      else if ((a.do === 'reveal' || a.do === 'hide') && a.screen) repoint(a.screen);
-    }
-  }
+  reaimCopied(worldObjects(copied), repoint, objects);
   world.maps.splice(world.maps.indexOf(m) + 1, 0, copy);
   return copy;
+}
+
+/**
+ * A copy's own objects' buttons, re-aimed (`repoint`: true when the screen was inside the copy): a 🚪 Go to a screen
+ * that led inside it goes to the copied screen and arrives at the copied object (`objects`: old id to new); a
+ * 👁 Show / 🙈 Hide aimed at a map screen aims at the copy's.
+ */
+function reaimCopied(els: readonly SlideElement[], repoint: (r: ScreenRef) => boolean, objects: ReadonlyMap<string, string>): void {
+  for (const el of els)
+    for (const a of el.role?.actions ?? []) {
+      if (a.do === 'move') {
+        if (repoint(a.to) && a.arrive) a.arrive = objects.get(a.arrive) ?? a.arrive;
+      } else if ((a.do === 'reveal' || a.do === 'hide') && a.screen) repoint(a.screen);
+    }
 }
 
 /**
@@ -294,17 +297,7 @@ export function duplicateWorld(world: World, taken: readonly string[] = []): Wor
     return true;
   };
   for (const m of copy.maps) for (const s of m.screens) for (const d of DIRS) if (s.exits?.[d]?.kind === 'warp') repoint(s.exits[d].to);
-  for (const el of worldObjects(copy)) {
-    const role = el.role;
-    for (const a of role?.actions ?? []) {
-      // (A 🚪 Go to a screen that led inside it arrives at the copied object.)
-      if (a.do === 'move') {
-        if (repoint(a.to) && a.arrive) a.arrive = objects.get(a.arrive) ?? a.arrive;
-      }
-      // (A 👁 Show / 🙈 Hide aimed at a map screen: the copy's.)
-      else if ((a.do === 'reveal' || a.do === 'hide') && a.screen) repoint(a.screen);
-    }
-  }
+  reaimCopied(worldObjects(copy), repoint, objects);
   return copy;
 }
 
