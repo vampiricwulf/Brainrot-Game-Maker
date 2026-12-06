@@ -205,7 +205,17 @@ export function findAll(game: Game, query: string, limit = 200): Hit[] {
       }
       for (const z of r.zones) {
         const place: Place = { tab: 'round', round: r.id, part: { kind: 'zone', zone: z.id } };
-        look('🌀', [z.name, z.hostNotes, ...slideWords(z.slide)], match(z.name) ? `${rn} › Zone` : `${rn} › Zone “${z.name}”`, place);
+        // (Its name and notes are in its panel beside the board, in the Spaces view: the box with the words takes the focus.)
+        look(
+          '🌀',
+          [z.name, z.hostNotes, ...slideWords(z.slide)],
+          match(z.name) ? `${rn} › Zone` : `${rn} › Zone “${z.name}”`,
+          place,
+          field([
+            [z.name, 'main input[aria-label="Zone name"]'],
+            [z.hostNotes, 'main [data-field="zone-notes"]'],
+          ]),
+        );
         // What its buttons say.
         for (const a of z.actions ?? []) look('🔘', buttonWords([a]), `${rn} › Zone “${z.name}” › Buttons`, place);
       }

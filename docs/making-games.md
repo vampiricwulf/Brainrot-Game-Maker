@@ -152,6 +152,11 @@ Slide items and whole slides copy and paste between clues, rounds and games, wit
 - **How to win** is notes for you; **Show it on the board** puts it on the board's top row from the start. Unticked,
   it's hidden until you show it in play (the How to win line in your panel), and a space's, a token's or a slice's
   **👁 Show to viewers** button can aim at **🏆 How to win**, so landing somewhere reveals the real rule.
+- **🌀 Off-board zones** (a Shadow Realm where players are sent until they escape) are listed beside the board while
+  nothing is selected, above the tips: **＋ Add zone**, drag ⋮⋮ or `Alt`+`↑`/`↓` to reorder (the host's Send to list
+  follows), and a zone's ⋯ (or a right-click, or `Shift`+`F10` on its row) for ✎ Edit its screen…, ⧉ Duplicate, ▲ ▼ and
+  🗑. A click on its name sets it up in the panel a space uses: its Name, ✎ Edit its screen…, its **Buttons** (a
+  shop, a wheel, an "Escape: roll dice") and its Host notes. `Esc` goes back to the list.
 - **🖼 Board backdrop** edits the picture behind the board. The spaces and their links show faint over it, so a river or
   a castle lines up with the path; clicks go through them. **⬤ Spaces over it** hides them.
 

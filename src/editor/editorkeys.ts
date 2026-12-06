@@ -215,9 +215,9 @@ export const EDITOR_KEYS: KeyGroup[] = [
         'A space’s menu (connect, 🏁 Make it the start, Make it a…, rename, duplicate, copy, paste, add after, delete), several spaces’ menu, a link’s menu, or add or paste spaces there',
       ],
       ['Delete / Backspace', 'Delete the selected spaces (or disconnect the picked link)'],
-      ['Esc', 'Clear the selection (or stop connecting)'],
+      ['Esc', 'Clear the selection (or stop connecting); in a zone’s settings, back to the zone list'],
       ['Drop a picture', 'On a space: its icon. On the board: its background'],
-      ['Alt+↑ / ↓ or drag ⋮⋮', 'Off-board zones: reorder (the host’s Send to list follows)'],
+      ['Alt+↑ / ↓ or drag ⋮⋮', 'Off-board zones (listed beside the board while nothing is selected): reorder (the host’s Send to list follows)'],
     ],
   },
   {

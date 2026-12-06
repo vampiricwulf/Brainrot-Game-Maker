@@ -1,7 +1,8 @@
 <!--
   A board-game round (games-maker spec §7.13): the spaces on the board and their links (a loop or a path, forks
-  allowed), what each space does when passed or landed on, the backdrop, off-board zones, how a turn's move is
-  decided, and how to win. The board is one tab stop: the arrow keys go from space to space, and the keys work like
+  allowed), what each space does when passed or landed on, the backdrop, off-board zones (listed beside the board while
+  nothing is selected, each set up in the same panel as a space: its name, notes, screen and Buttons list), how a turn's
+  move is decided, and how to win. The board is one tab stop: the arrow keys go from space to space, and the keys work like
   the RPG map's (Alt+arrows move the selected spaces, Ctrl+C / Ctrl+V, Ctrl+D, F2, Delete).
 -->
 <script lang="ts">
@@ -107,7 +108,7 @@
     }
   }
 
-  let view = $state<'spaces' | 'backdrop' | 'zones'>('spaces');
+  let view = $state<'spaces' | 'backdrop'>('spaces');
   /** ⬤ Spaces over it: the path drawn faint over the backdrop being edited (this computer remembers; on at first). */
   const pathShown = new RememberedFold('jb.backdropPath', true);
   /** The selected spaces (Shift+click or a box adds more), the last one picked last. */
@@ -130,6 +131,15 @@
   });
   let pickingIcon = $state(false);
   let zoneSlide = $state<string | null>(null);
+  /**
+   * The off-board zone selected (its row's name in the list beside the board): the side panel shows its settings, as a
+   * space's. Selecting a space or a link lets go of it; so do Esc in its panel and a click on the board.
+   */
+  let zoneSel = $state<string | null>(null);
+  const zonePicked = $derived(round.zones.find((z) => z.id === zoneSel));
+  $effect(() => {
+    if (selIds.length || linkPick) untrack(() => (zoneSel = null));
+  });
 
   // An undo or redo here shows the view it changed: the space selected, the backdrop, the zone (and its screen).
   const handled = { seq: 0 };
@@ -142,7 +152,11 @@
       selectOnly(part.space);
     } else if (part.kind === 'backdrop') view = 'backdrop';
     else if (part.kind === 'zone') {
-      view = 'zones';
+      // (A zone is set up beside the board, in the Spaces view: selected, its panel shows.)
+      view = 'spaces';
+      selIds = [];
+      linkPick = null;
+      zoneSel = part.zone;
       if (part.inSlide) zoneSlide = part.zone;
     }
   });
@@ -354,6 +368,7 @@
       return;
     }
     linkPick = null;
+    zoneSel = null;
     const p = toBoard(e);
     box = { x0: p.x, y0: p.y, x1: p.x, y1: p.y, add: e.shiftKey };
     capture(e);
@@ -719,21 +734,39 @@
     step(`${what} for ${picked.length} spaces`, () => picked.forEach(fn));
   }
 
+  /** ＋ Add zone: a new zone, selected, its name selected in its panel to type over. */
   function addZone(): void {
     const name = round.zones.length ? `Zone ${round.zones.length + 1}` : 'Shadow Realm';
     const slide = textSlide(name);
     slide.background = { color: '#2a0845' };
     const id = newId();
     round.zones = [...round.zones, { id, name, slide }];
+    openZone(id, true);
+  }
+
+  let zoneNameField = $state<HTMLInputElement>();
+  /** Select a zone: its settings show beside the board (a space or link selected is let go), the focus in its Name. */
+  function openZone(id: string, rename = false): void {
+    selIds = [];
+    linkPick = null;
+    linking = false;
+    zoneSel = id;
     void tick().then(() => {
-      const field = document.querySelector<HTMLInputElement>(`[data-place="zone:${id}"] input[aria-label="Zone name"]`);
-      field?.focus();
-      field?.select();
+      zoneNameField?.focus();
+      if (rename) zoneNameField?.select();
     });
   }
 
-  /** Done at once (with its screen): the note at the bottom offers Undo. */
+  /** Let go of the zone selected: the zone list shows again, the focus on that zone's row. */
+  function closeZone(): void {
+    const id = zoneSel;
+    zoneSel = null;
+    void tick().then(() => side?.querySelector<HTMLElement>(`[data-place="zone:${id}"] [data-zone-open]`)?.focus());
+  }
+
+  /** Done at once (with its screen and buttons): the note at the bottom offers Undo. */
   function removeZone(z: BoardZone): void {
+    if (zoneSel === z.id) zoneSel = null;
     step(
       `Deleted zone “${z.name}”`,
       () => {
@@ -754,16 +787,24 @@
     step(`Moved zone “${z.name}” ${to < from ? 'up' : 'down'}`, () => moveTo(round.zones, from, to));
   }
 
-  /** A copy right after it, with its own screen. */
+  /** A copy right after it, with its own screen and buttons (selected, when it was: the copy is). */
   function duplicateZone(z: BoardZone): void {
     const copy = copyZone(
       z,
       round.zones.map((x) => x.name),
     );
     step(`Duplicated zone “${z.name}”`, () => round.zones.splice(round.zones.indexOf(z) + 1, 0, copy));
+    if (zoneSel === z.id) openZone(copy.id);
   }
 
-  /** A zone's menu: its ⋯, a right-click on it (not in its text boxes, which keep the browser's own), Shift+F10 in it. */
+  /** Esc in a zone's panel (not one a box or a menu in it took): back to the zone list. */
+  function zoneKey(e: KeyboardEvent): void {
+    if (e.key !== 'Escape' || e.defaultPrevented || e.target instanceof HTMLSelectElement) return;
+    e.preventDefault();
+    closeZone();
+  }
+
+  /** A zone's menu: its ⋯, a right-click on its row, Shift+F10 in it. */
   function zoneItems(z: BoardZone, i: number): MenuEntry[] {
     return menuOf({
       heading: z.name,
@@ -859,7 +900,6 @@
   <div class="tabs" role="group" aria-label="Edit">
     <button aria-pressed={view === 'spaces'} class:on={view === 'spaces'} onclick={() => (view = 'spaces')}>⬤ Spaces ({round.spaces.length})</button>
     <button aria-pressed={view === 'backdrop'} class:on={view === 'backdrop'} onclick={() => (view = 'backdrop')}>🖼️ Board backdrop</button>
-    <button aria-pressed={view === 'zones'} class:on={view === 'zones'} onclick={() => (view = 'zones')}>🌀 Off-board zones ({round.zones.length})</button>
     {#if view === 'backdrop' && round.spaces.length}
       <button
         class="small path-toggle"
@@ -1195,7 +1235,35 @@
             <button class="ghost small danger" onclick={() => disconnect(k.a.id, k.b.id)} title="Delete">✂ Disconnect</button>
           </div>
           <p class="muted small">Delete disconnects it, Esc lets go of it. Click a space to set it up.</p>
+        {:else if zonePicked}
+          {@const z = zonePicked}
+          <!-- An off-board zone: the space's panel without what only a space has (colour, picture, mark, the ways on,
+               hidden in play, the name on the board). Esc goes back to the zone list. -->
+          <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+          <section class="zone-panel" data-place="zone:{z.id}" data-zone-panel aria-label="Zone: {z.name}" onkeydown={zoneKey}>
+            <h4>🌀 Off-board zone</h4>
+            <label class="field">Name<input bind:value={z.name} bind:this={zoneNameField} aria-label="Zone name" /></label>
+            <div class="row" data-zone-actions>
+              <button class="small" onclick={() => (zoneSlide = z.id)} title="What viewers see while it's on screen">✎ Edit its screen…</button>
+              <button class="small" onclick={() => duplicateZone(z)} title="A copy of this zone after it, with its own screen and buttons">⧉ Duplicate</button>
+              <span class="spacer"></span>
+              <button class="ghost small danger" onclick={() => removeZone(z)} title="Delete this zone (Undo brings it back)">🗑 Delete zone</button>
+            </div>
+            <h5>Buttons <span class="muted small">(on its card in play, and on the turn of a player in it · e.g. Escape: roll dice)</span></h5>
+            <ActionListEditor bind:actions={zonePicked.actions} board={round} />
+            <label class="field"
+              >Host notes (off stream, except in a single window)<textarea
+                rows="2"
+                data-field="zone-notes"
+                bind:value={zonePicked.hostNotes}
+                placeholder="How to escape…"></textarea></label
+            >
+            <div class="row">
+              <button class="ghost small" onclick={closeZone} title="Esc" data-zone-back>← All zones</button>
+            </div>
+          </section>
         {:else}
+          {@render zoneList()}
           <Tips id="board-game" hint="Click a space to set it up.">
             <ul>
               <li>New spaces go after the selected space, so you can draw the path in order.</li>
@@ -1217,14 +1285,18 @@
         {/snippet}
       </SlideEditor>
     </div>
-  {:else}
-    <div class="zones">
-      <div class="row">
-        <p class="muted small grow">
-          Places off the board (the Shadow Realm) where players get sent until they escape. Send players there from a space's buttons or the host panel. Drag ⋮⋮
-          (or Alt+↑/↓) to reorder: the host's Send to list follows. Right-click a zone for more.
-        </p>
-      </div>
+  {/if}
+</div>
+<!-- 🌀 Off-board zones, beside the board while nothing is selected (above Tips): one row each, the list pattern's (⋮⋮ to
+     drag, its name to open it, ⋯ for its menu, 🗑); Alt+↑/↓, Ctrl+D and Shift+F10 work from its row. -->
+{#snippet zoneList()}
+  <section class="zones" data-zone-list aria-label="Off-board zones">
+    <h4>🌀 Off-board zones ({round.zones.length})</h4>
+    <p class="muted small">
+      Places off the board (the Shadow Realm) where players get sent until they escape: send them there from a space's buttons or the host panel. Click one to
+      set it up (its screen, notes and buttons). Drag ⋮⋮ (or Alt+↑/↓) to reorder: the host's Send to list follows.
+    </p>
+    {#if round.zones.length}
       <div class="zone-list" role="list" aria-label="Zones">
         {#each round.zones as z, i (z.id)}
           {@const line = zoneRows.lineAt(z.id)}
@@ -1254,17 +1326,17 @@
               aria-hidden="true"
               title="Drag to reorder (or Alt+↑/↓)">⋮⋮</span
             >
-            <input bind:value={z.name} aria-label="Zone name" />
-            <input class="grow" bind:value={z.hostNotes} placeholder="Host notes (how to escape…)" aria-label="{z.name} notes" />
-            <button class="small" onclick={() => (zoneSlide = z.id)}>Edit its screen…</button>
+            <button class="ghost small zone-name grow" data-zone-open onclick={() => openZone(z.id)} title="Set it up: its name, notes, screen and buttons"
+              >🌀 {z.name}{z.actions?.length ? ` · ${z.actions.length} button${z.actions.length === 1 ? '' : 's'}` : ''}</button
+            >
             <RowTools menu={() => zoneItems(z, i)} name="zone {z.name}" remove={() => removeZone(z)} deleteLabel="Delete zone {z.name}" />
           </div>
         {/each}
       </div>
-      <div class="row"><button onclick={addZone}>＋ Add zone</button></div>
-    </div>
-  {/if}
-</div>
+    {/if}
+    <div class="row"><button class="small" onclick={addZone}>＋ Add zone</button></div>
+  </section>
+{/snippet}
 {#if tool}<ToolPopup kind={tool.kind} id={tool.id} onclose={() => (tool = null)} />{/if}
 {#if zone}
   <SlideModal slide={zone.slide} title={zone.name} onclose={() => (zoneSlide = null)} fallbackBg="#2a0845" />
@@ -1423,10 +1495,25 @@
     flex-direction: column;
   }
   .zones,
-  .zone-list {
+  .zone-list,
+  .zone-panel {
     display: flex;
     flex-direction: column;
     gap: 6px;
+  }
+  .zones {
+    margin-bottom: 8px;
+  }
+  .zone-list .zone {
+    flex-wrap: nowrap;
+  }
+  /* A zone's name: its row's button, the room it has (a long one cut short: its panel has it whole). */
+  .zone-name {
+    min-width: 0;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   /* 🗑 last, a little apart from the rest, so a slip doesn't delete. */
   .del {

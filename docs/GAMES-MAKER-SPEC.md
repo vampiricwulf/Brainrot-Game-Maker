@@ -905,7 +905,12 @@ RPG toolset: avatars, tokens and stats, shops, actions, wheels and the host-conf
   ↔ Move ±N, ⏭ Skip next turn and 🔁 Roll again can also be a token's Spend, a wheel slice's or a die face's (§7.10):
   a Chance wheel's "Back 3" is one press. 📍 Send to stays a space's.
 - **Off-board zones:** a Shadow Realm-style area where players are sent and stuck until they escape. It can be another
-  board, or an RPG screen.
+  board, or an RPG screen. A zone is a place as a space is (MERGES-3-SPEC §Z): a name, notes, its own screen and one
+  plain **Buttons list** (`BoardZone.actions`; no When passed or When landed on, as nobody walks into a zone), edited in
+  the space's panel: the editor lists the zones beside the board, in the Spaces view, while nothing is selected. Zones
+  stay their own saved list; a zone is never stored as a space. Every reader of a round's buttons (the checklist, 🔍
+  Find, usage, round copy, the token remap, the dice link, the sound cues…) goes through `boardlists.ts`, so a zone's
+  list is never left out (`boardlists.guard.test.ts`).
 - **Win conditions:** secret or public, set by the host. They are notes plus an optional "check" the host runs by hand.
   How to win is one of the things hidden until the host shows it (`hidden.ts`, MERGES-3-SPEC §W): "Show it on the
   board" says how it starts, and during the show the host panel's 🏆 line shows or hides it for tonight (one undo

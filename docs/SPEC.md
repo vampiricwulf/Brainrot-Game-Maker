@@ -344,9 +344,11 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   typed in) or has words selected; Shift+F10 there always opens it.
 - **Lists' rows, one pattern** (RowTools.svelte, dragorder's `rowKeys`): ⋮⋮ to drag, the row's fields, ⋯ (its menu,
   the same as a right-click on the row or Shift+F10 in it), then, apart, a red 🗑 ("Delete … (Undo brings it back)").
-  Alt+↑/↓ (Alt+←/→ for a screen's looks) and Ctrl+D work from any field in the row. Tokens, stats, shops and what they
-  sell, buttons, zones, wheel slices (the label gets the room: ↻ Spin again is in the slice's ⋯, ticked when on, and in
-  its ▸ More; a slice that spins again says "↻ again" after its label, a click turning it off), a deal's parts (with
+  Alt+↑/↓ (Alt+←/→ for a screen's looks) and Ctrl+D work from any field in the row (a board game's zone row has its
+  name as a button that opens its panel, its fields being there: the keys work from that button, its ⋮⋮ and its ⋯).
+  Tokens, stats, shops and what they sell, buttons, zones, wheel slices (the label gets the room: ↻ Spin again is in
+  the slice's ⋯, ticked when on, and in its ▸ More; a slice that spins again says "↻ again" after its label, a click
+  turning it off), a deal's parts (with
   Enter in a name for the next part and Backspace in an empty one), dice and ranges of totals, choices; ▶ Play's
   players keep ▲ ▼ in view. A token's dropdowns are labelled Whose and Shows (Kind and Shown as in its ▸ More), a
   stat's Kind, Whose and Shows; a die How many and Sides (with "1d6"); a deal part How many get it and Their card also shows.

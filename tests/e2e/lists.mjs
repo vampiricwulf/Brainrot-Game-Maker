@@ -657,19 +657,48 @@ try {
     .getByRole('menuitem', { name: /^↔ Move ±N spaces/ })
     .click();
   await landedOn.getByRole('button', { name: '📋 Copy buttons' }).click();
-  // Zones reorder (the header's ↶ ↷ undo it).
-  await page.getByRole('button', { name: /Off-board zones/ }).click();
-  await page.getByRole('button', { name: '＋ Add zone' }).click();
-  await page.getByRole('button', { name: '＋ Add zone' }).click();
-  const zones = page.getByLabel('Zone name');
+  // Zones: listed beside the board while nothing is selected, each set up in a space's panel (MERGES-3-SPEC §Z.2). They
+  // reorder (the header's ↶ ↷ undo it).
+  await page.locator('.bge .canvas').focus();
+  await page.keyboard.press('Escape');
+  const zoneList = page.locator('[data-zone-list]');
+  assert(!(await page.getByRole('button', { name: /Off-board zones/ }).count()), 'the board game has two views: no 🌀 Off-board zones button');
+  await zoneList.getByRole('button', { name: '＋ Add zone' }).click();
+  // (＋ Add zone selects the new one: its panel shows, the space's without what only a space has.)
+  const zonePanel = page.locator('[data-zone-panel]');
+  await zonePanel.waitFor();
+  const panelHas = async (sel) => (await zonePanel.locator(sel).count()) > 0;
+  assert(
+    (await zonePanel.getByLabel('Zone name').inputValue()) === 'Shadow Realm' &&
+      (await zonePanel.getByRole('button', { name: '＋ Add button' }).count()) === 1 &&
+      (await panelHas('[data-field="zone-notes"]')) &&
+      (await zonePanel.getByRole('button', { name: '✎ Edit its screen…' }).count()) === 1,
+    'a zone’s panel: Name, ✎ Edit its screen…, a Buttons list and Host notes',
+  );
+  assert(
+    !(await panelHas('[aria-label="Space color"]')) &&
+      !(await panelHas('[data-space-kind]')) &&
+      !(await panelHas('[data-leads]')) &&
+      !(await panelHas('[data-space-hidden]')) &&
+      !(await panelHas('[data-show-name]')) &&
+      !(await zonePanel.getByRole('button', { name: /Icon/ }).count()),
+    'and none of a space’s own: no colour, picture, Make it a…, ways on, hidden in play or name on the board',
+  );
+  await zonePanel.getByLabel('Zone name').press('Escape');
+  assert((await zonePanel.count()) === 0 && (await zoneList.count()) === 1, 'Esc in a zone’s panel goes back to the zone list');
+  await zoneList.getByRole('button', { name: '＋ Add zone' }).click();
+  await zonePanel.getByLabel('Zone name').press('Escape');
+  const zones = zoneList.locator('[data-zone-open]');
+  /** The zones' names, in the list's order (each row's name button: "🌀 Name", "· N buttons" after it when it has some). */
+  const zoneNames = async () => (await texts(zones)).map((t) => t.replace(/^🌀\s*/, '').replace(/ · \d+ buttons?$/, ''));
   await zones.nth(1).focus();
   await page.keyboard.press('Alt+ArrowUp');
-  assert((await values(zones)).join() === 'Zone 2,Shadow Realm', 'Alt+↑ reorders zones');
+  assert((await zoneNames()).join() === 'Zone 2,Shadow Realm', 'Alt+↑ on a zone’s row reorders zones');
   await dragBy(page, page.locator('.zone .drag-grip').nth(1), zones.first());
-  assert((await values(zones)).join() === 'Shadow Realm,Zone 2', 'and so does a drag');
-  assert(!(await page.locator('.zones').getByRole('button', { name: 'Undo (Ctrl+Z)' }).count()), 'the zones view has no ↶ of its own (the header has it)');
+  assert((await zoneNames()).join() === 'Shadow Realm,Zone 2', 'and so does a drag');
+  assert(!(await page.locator('.zones').getByRole('button', { name: 'Undo (Ctrl+Z)' }).count()), 'the zone list has no ↶ of its own (the header has it)');
   await page.locator('.editor > header').getByRole('button', { name: 'Undo (Ctrl+Z)' }).click();
-  assert((await values(zones)).join() === 'Zone 2,Shadow Realm', "the header's ↶ undoes");
+  assert((await zoneNames()).join() === 'Zone 2,Shadow Realm', "the header's ↶ undoes");
   await page.getByRole('button', { name: 'Delete zone Zone 2' }).click();
   assert(
     (await zones.count()) === 1 && (await notice.innerText()).startsWith('Deleted zone “Zone 2”') && !dialogs.length,
@@ -686,10 +715,10 @@ try {
     .getByRole('menu')
     .getByRole('menuitem', { name: /⧉ Duplicate/ })
     .click();
-  assert((await values(zones)).join() === 'Shadow Realm,Shadow Realm (copy)', 'its ⧉ Duplicate puts a copy right after it');
+  assert((await zoneNames()).join() === 'Shadow Realm,Shadow Realm (copy)', 'its ⧉ Duplicate puts a copy right after it');
   await zones.first().focus();
   await page.keyboard.press('Control+d');
-  assert((await values(zones)).join() === 'Shadow Realm,Shadow Realm (copy 2),Shadow Realm (copy)', 'Ctrl+D in a zone duplicates it');
+  assert((await zoneNames()).join() === 'Shadow Realm,Shadow Realm (copy 2),Shadow Realm (copy)', 'Ctrl+D on a zone’s row duplicates it');
   await page.keyboard.press('Shift+F10');
   assert(
     await page
@@ -700,7 +729,7 @@ try {
         () => true,
         () => false,
       ),
-    'Shift+F10 in a zone’s name opens its menu',
+    'Shift+F10 on a zone’s row opens its menu',
   );
   await page.keyboard.press('Escape');
   await page.locator('.zone .drag-grip').nth(2).click({ button: 'right' });
@@ -708,13 +737,20 @@ try {
     .getByRole('menu')
     .getByRole('menuitem', { name: /▲ Move up/ })
     .click();
-  assert((await values(zones)).join() === 'Shadow Realm,Shadow Realm (copy),Shadow Realm (copy 2)', 'its ▲ Move up moves it');
+  assert((await zoneNames()).join() === 'Shadow Realm,Shadow Realm (copy),Shadow Realm (copy 2)', 'its ▲ Move up moves it');
   await page.locator('.zone .drag-grip').nth(2).click({ button: 'right' });
   await page.getByRole('menu').getByRole('menuitem', { name: '🗑 Delete zone' }).click();
   assert(
     (await zones.count()) === 2 && (await notice.innerText()).startsWith('Deleted zone “Shadow Realm (copy 2)”'),
     'and 🗑 Delete zone deletes it, with a note',
   );
+  // A click on a zone's name opens its panel; selecting a space lets go of it (the space's panel shows).
+  await zones.first().click();
+  assert((await zonePanel.getByLabel('Zone name').inputValue()) === 'Shadow Realm', 'a click on a zone’s name opens its panel');
+  await space('Space 3').click();
+  assert((await zonePanel.count()) === 0 && (await page.locator('.side h4').innerText()) === 'Space', 'and selecting a space shows the space’s panel instead');
+  await page.locator('.bge .canvas').focus();
+  await page.keyboard.press('Escape');
 
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/lists-zones.png` });
   // ---------- Board moves on a token's Spend (MERGES-3-SPEC §B) ----------

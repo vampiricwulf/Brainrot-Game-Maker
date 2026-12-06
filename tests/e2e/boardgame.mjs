@@ -449,15 +449,19 @@ try {
     `the board's backdrop with its background reset shows green in the editor, as on stage (${reset.bgs.join(', ')}; "${reset.title}")`,
   );
 
-  // A zone.
-  await page.getByRole('button', { name: /Off-board zones/ }).click();
-  await page.getByRole('button', { name: '＋ Add zone' }).click();
-  assert((await page.getByLabel('Zone name').inputValue()) === 'Shadow Realm', 'the first zone is the Shadow Realm');
+  // A zone: listed beside the board in the Spaces view while nothing is selected; ＋ Add zone selects the new one, its
+  // panel the space's (MERGES-3-SPEC §Z.2).
+  await page.getByRole('button', { name: /^⬤ Spaces \(/ }).click();
+  await page.locator('.bge .canvas').focus();
+  await page.keyboard.press('Escape');
+  await page.locator('[data-zone-list]').getByRole('button', { name: '＋ Add zone' }).click();
+  const zonePanel = page.locator('[data-zone-panel]');
+  assert((await zonePanel.getByLabel('Zone name').inputValue()) === 'Shadow Realm', 'the first zone is the Shadow Realm');
   assert(
-    await page.getByLabel('Zone name').evaluate((e) => e === document.activeElement && e.selectionStart === 0 && e.selectionEnd === e.value.length),
-    '＋ Add zone puts the typing in its name',
+    await zonePanel.getByLabel('Zone name').evaluate((e) => e === document.activeElement && e.selectionStart === 0 && e.selectionEnd === e.value.length),
+    '＋ Add zone selects the new zone: the typing is in its panel’s Name, selected',
   );
-  await page.getByRole('button', { name: 'Edit its screen…' }).click();
+  await zonePanel.getByRole('button', { name: '✎ Edit its screen…' }).click();
   const zoneEditor = page.getByRole('dialog', { name: 'Shadow Realm' });
   reset = await resetBg(zoneEditor);
   assert(

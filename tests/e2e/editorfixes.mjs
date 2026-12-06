@@ -1298,7 +1298,8 @@ try {
     await roundTab(/Board game/).click();
     const views = pp.locator('div.tabs[aria-label="Edit"]');
     await views.waitFor();
-    for (const view of [/Spaces/, /Board backdrop/, /Off-board zones/]) {
+    // (Two views: the zones are listed in the Spaces view's side panel, MERGES-3-SPEC §Z.2.)
+    for (const view of [/Spaces/, /Board backdrop/]) {
       await views.getByRole('button', { name: view }).first().click();
       await fits(`the board game's ${view.source} view`);
     }

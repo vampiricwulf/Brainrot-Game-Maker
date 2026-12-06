@@ -274,4 +274,14 @@ describe('Find in a board game zone’s buttons (MERGES-3-SPEC §Z.5)', () => {
     expect(hits[0].where).toBe(`${r.name} › Zone “Shadow Realm” › Buttons`);
     expect(hits[0].place).toEqual({ tab: 'round', round: r.id, part: { kind: 'zone', zone: 'z' } });
   });
+
+  it('a zone found by its name or notes: the box in its panel that has them takes the focus', () => {
+    const g = newGame();
+    addSampleGame(g);
+    const r = g.rounds.find((x) => x.mode === 'boardgame')!;
+    if (r.mode !== 'boardgame') throw new Error('no board game');
+    r.zones.push({ id: 'z', name: 'Wombat Jail', slide: textSlide(''), hostNotes: 'Pay the platypus' });
+    expect(findAll(g, 'wombat')[0]).toMatchObject({ where: `${r.name} › Zone`, focus: 'main input[aria-label="Zone name"]' });
+    expect(findAll(g, 'platypus')[0]).toMatchObject({ where: `${r.name} › Zone “Wombat Jail”`, focus: 'main [data-field="zone-notes"]' });
+  });
 });
