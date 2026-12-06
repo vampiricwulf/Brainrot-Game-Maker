@@ -175,28 +175,41 @@ const pathKey = (op: Op) => JSON.stringify(opPath(op));
 
 /**
  * `newer` continuing `older` (typing on in the same field, a slider nudged again): the one step both make, or null
- * when they aren't the same few values changed again. [] = the second undid the first.
+ * when they aren't the same few values changed again. [] = the second undid the first. With `typing` (on in one text
+ * field), a value of the same object only one of the two changed is kept as that one left it, so a key that also links
+ * or unlinks something (a 🎲 Roll dice button's box naming saved dice sets its `diceId`) stays in the one step.
  */
-export function mergeOps(older: readonly Op[], newer: readonly Op[]): Op[] | null {
+export function mergeOps(older: readonly Op[], newer: readonly Op[], typing = false): Op[] | null {
   if (older.length === 1 && older[0].t === 'ins') return intoInsert(older[0], newer);
-  if (!older.length || older.length !== newer.length) return null;
+  if (!older.length || (!typing && older.length !== newer.length)) return null;
   const ends = new Map<string, Op & { t: 'set' }>();
   for (const op of newer) {
     if (op.t !== 'set' || !primitive(op.b) || !primitive(op.a)) return null;
     ends.set(pathKey(op), op);
   }
+  // (Loose only when every value is on the one object.)
+  const loose = typing && new Set([...older, ...newer].map((o) => JSON.stringify(o.p))).size === 1;
   const out: Op[] = [];
+  let joined = false;
   for (const op of older) {
-    const end = op.t === 'set' && primitive(op.b) && primitive(op.a) ? ends.get(pathKey(op)) : undefined;
-    if (!end || op.t !== 'set' || end.b !== op.a) return null;
+    if (op.t !== 'set' || !primitive(op.b) || !primitive(op.a)) return null;
+    const end = ends.get(pathKey(op));
+    if (!end) {
+      if (!loose) return null;
+      out.push(op);
+      continue;
+    }
+    if (end.b !== op.a) return null;
     ends.delete(pathKey(op));
+    joined = true;
     if (op.b === end.a) continue;
     const merged: Op = { t: 'set', p: op.p, k: op.k };
     if (op.b !== undefined) merged.b = op.b;
     if (end.a !== undefined) merged.a = end.a;
     out.push(merged);
   }
-  return ends.size ? null : out;
+  if (!joined || (ends.size && !loose)) return null;
+  return [...out, ...ends.values()];
 }
 
 /**

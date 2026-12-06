@@ -340,6 +340,23 @@ describe('mergeOps', () => {
     expect(mergeOps([{ t: 'ins', p: ['els'], i: 0, id: 'a', v: el('a') }], [set('name', 'A', 'B')])).toBeNull();
     expect(mergeOps([], [])).toBeNull();
   });
+
+  it('typing on in one box: a value of that object only one of the two changed stays in the step (a 🎲 Roll dice button linking its dice)', () => {
+    const at = ['rounds', 'r1', 'onLand', 'b'];
+    const dice = (b: string | undefined, a: string | undefined) => set('dice', b, a, at);
+    const id = (b: string | undefined, a: string | undefined) => set('diceId', b, a, at);
+    // "Fate dic" then the key that names saved dice and links them: one step of both.
+    const linked = mergeOps([dice('d20', 'Fate dic')], [dice('Fate dic', 'Fate dice'), id(undefined, 'fate')], true);
+    expect(linked).toEqual([dice('d20', 'Fate dice'), id(undefined, 'fate')]);
+    // Then typed on past it: the link goes, still one step.
+    expect(mergeOps(linked!, [dice('Fate dice', 'Fate dice!'), id('fate', undefined)], true)).toEqual([dice('d20', 'Fate dice!')]);
+    // Linked by the last key, then typed on (a name one key shorter than another): kept as linked.
+    expect(mergeOps([dice('2', '2d6'), id(undefined, 'fate')], [dice('2d6', '2d6 ')], true)).toEqual([dice('2', '2d6 '), id(undefined, 'fate')]);
+    // Not when the values are on other objects, nor when no value goes on changing, nor outside typing.
+    expect(mergeOps([dice('a', 'ab')], [dice('ab', 'abc'), set('name', 'X', 'Y')], true)).toBeNull();
+    expect(mergeOps([dice('a', 'ab')], [id(undefined, 'x')], true)).toBeNull();
+    expect(mergeOps([dice('d20', 'Fate dic')], [dice('Fate dic', 'Fate dice'), id(undefined, 'fate')])).toBeNull();
+  });
 });
 
 describe('op helpers', () => {
