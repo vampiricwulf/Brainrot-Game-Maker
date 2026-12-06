@@ -821,7 +821,8 @@ try {
   );
   await page.keyboard.press('Escape');
   // ---------- 💯 Change the score: one row in every list, and its card (MERGES-3-SPEC §S) ----------
-  // A board of two spaces, a 🔒 Lockpick token and a wheel whose Bankrupt slice sets the score to 0 as a card.
+  // A board of two spaces, an RPG screen with an Old chest, a 🔒 Lockpick token and a wheel whose Bankrupt slice sets the
+  // score to 0 as a card.
   const ssp = (id, name, x, next) => ({ id, name, x, y: 500, color: '#4363d8', next });
   writeFileSync(
     resultsPath('lists-score.json'),
@@ -855,6 +856,59 @@ try {
           spaces: [ssp('s0', 'Start', 400, ['s1']), ssp('s1', 'Vault', 1200, [])],
           mover: { kind: 'step' },
           zones: [],
+        },
+        { id: 'r_rpg', name: 'Adventure', mode: 'rpg', world: 'w1' },
+      ],
+      // (An RPG round's world: one screen with an Old chest, its Buttons list empty.)
+      worlds: [
+        {
+          id: 'w1',
+          name: 'World',
+          maps: [
+            {
+              id: 'm1',
+              name: 'Overworld',
+              cols: 1,
+              rows: 1,
+              screens: [
+                {
+                  id: 's_start',
+                  name: 'Start',
+                  col: 0,
+                  row: 0,
+                  slide: {
+                    background: { color: '#2f6b3a' },
+                    elements: [
+                      {
+                        id: 'el_chest',
+                        name: 'Old chest',
+                        kind: 'shape',
+                        shape: 'rect',
+                        x: 300,
+                        y: 300,
+                        w: 160,
+                        h: 160,
+                        rotation: 0,
+                        opacity: 1,
+                        zIndex: 1,
+                        fill: '#887755',
+                        stroke: '#000',
+                        strokeWidth: 0,
+                        radius: 0,
+                        role: { class: 'interactable', actions: [] },
+                      },
+                    ],
+                  },
+                },
+              ],
+              visibility: 'discovered',
+              showExits: true,
+              revealNeighbors: false,
+              diagonals: false,
+              wrap: false,
+              transition: 'cut',
+            },
+          ],
         },
       ],
       media: [],
@@ -911,7 +965,27 @@ try {
     'on a space the row says the button puts up the card, to confirm there',
   );
   assert(!(await side.getByLabel('Who', { exact: true }).count()), 'a card is for whoever set it off: no Who');
-  assert(!(await page.locator('nav .problem', { hasText: 'Only a die face can do that' }).count()), 'the checklist doesn’t flag it');
+  // (A space's broken button is listed by where it is, not why: the line it would print.)
+  assert(!(await page.locator('nav .problem', { hasText: 'a button on “Vault” points nowhere' }).count()), 'the checklist doesn’t flag it');
+  // Pasted on an RPG object's Buttons list too: the same row, its kind and its card.
+  await roundTabsIn(page, { hasText: 'Adventure' }).click();
+  await page.getByRole('button', { name: 'Screen Start' }).click();
+  await page.getByRole('button', { name: '✎ Edit screen' }).click();
+  await page.locator('.layers .row', { hasText: 'Old chest' }).locator('.txt').click();
+  await page.getByLabel('Object class').waitFor();
+  const obj = page.locator('section.obj');
+  await obj.getByRole('button', { name: '📋 Paste 1 button' }).click();
+  assert(
+    await until(async () => (await scoreKind(obj).count()) === 1 && (await scoreKind(obj).inputValue()) === 'setScore'),
+    'pasted on an RPG object, a slice’s 💯 Change the score keeps its kind (Set the score to)',
+  );
+  assert((await cardTick(obj).isChecked()) && (await cardTick(obj).isDisabled()), 'and its card, on the object too');
+  assert(
+    (await obj.locator('[data-score-hint]').innerText()) === 'Press the button, then confirm on the card.' &&
+      !(await obj.getByLabel('Who', { exact: true }).count()),
+    'on an object the row says the button puts up the card, with no Who',
+  );
+  await page.getByRole('button', { name: '◀ Back to the map' }).click();
   // A 🔒 token's Spend: the same row, plain points first (with a Who), then a steal, always a card.
   await page.getByRole('button', { name: /^💠 Tokens & stats/ }).click();
   await tokenRow('Lockpick').locator('[data-more]').click();

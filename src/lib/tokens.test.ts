@@ -662,9 +662,9 @@ describe('a Spend whose 💯 score card waits (MERGES-3-SPEC §S.5, the owner’
         step: session.actionLog!.at(-1)!.id,
       },
     ]);
-    // Nothing changed in the scores until the host confirms; skipped (the card simply goes), the token stays spent.
+    // Nothing changed in the scores until the host confirms. (Skipped, the card simply goes, with no step: the token
+    // stays spent. offered.svelte.test.ts.)
     expect(session.scoreLog).toEqual([]);
-    expect(n(game, session, 'a', f)).toBe(1);
   });
 
   it('a 🔒 token’s card carries the quiet “spends or uses a token” words', () => {

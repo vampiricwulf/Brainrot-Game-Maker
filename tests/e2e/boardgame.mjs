@@ -1863,11 +1863,13 @@ try {
   await ctxZ.close();
 
   section('A Score button’s card off a wheel: a Thief space, ▶ Run all, a 🔒 token’s Spend (MERGES-3-SPEC §S)');
-  // One window (the panel is on stream). Thief steals $200 as a card; Treasure gives a coin and steals as a card; each
-  // player holds a 🔒 Lockpick whose Spend steals as a card.
+  // One window (the panel is on stream). Thief steals $200 as a card; Treasure gives a coin and steals as a card; Vault,
+  // a secret space, steals as a card too; each player holds a 🔒 Lockpick whose Spend steals as a card. No negative
+  // scores: a card is exact all the same.
   const stealCard = (id) => ({ id, do: 'score', amount: 0, card: true, effect: { kind: 'steal', amount: 200 } });
   const thiefGame = {
     ...g,
+    settings: { ...g.settings, allowNegativeScores: false },
     id: 'g_board_thief',
     title: 'Board thief',
     statFields: [
@@ -1883,7 +1885,8 @@ try {
           sp('h0', 'Start', 300, 300, ['h1']),
           sp('h1', 'Thief', 600, 300, ['h2'], { onLand: [stealCard('st')] }),
           sp('h2', 'Treasure', 900, 300, ['h3'], { onLand: [{ id: 'tc', do: 'stat', field: 'f_coins', op: 'add', amount: 1, who: 'ask' }, stealCard('ts')] }),
-          sp('h3', 'Finish', 1200, 300, []),
+          sp('h3', 'Vault', 1200, 300, ['h4'], { secret: true, onLand: [stealCard('vs')] }),
+          sp('h4', 'Finish', 1500, 300, []),
         ],
       },
     ],
@@ -1914,6 +1917,30 @@ try {
     (await thiefCard.innerText()).includes('Thief: Steal $200') && (await thiefCard.getByRole('button', { name: 'Confirm', exact: true }).isDisabled()),
     `the Thief's steal card waits under the landing box, headed with what ran it, Confirm greyed until who it steals from is picked (${(await thiefCard.innerText()).replace(/\s+/g, ' ')})`,
   );
+  // Ctrl+Z of the move (the press made no step of its own): Ann is back on Start, and the landing's card goes with it.
+  await blurT();
+  await tp.keyboard.press('Control+z');
+  await until(async () => !(await tp.locator('[data-score-card^="wait-"]').count()), 'Ctrl+Z of the move takes the landing’s card off');
+  assert(
+    !(await landingT.count()) || !(await landingT.innerText()).includes('Thief'),
+    'Ctrl+Z of the move takes the landing back, and its card with it (nothing left for Next turn ▶ to ask about)',
+  );
+  // Moved again, Steal $200 pressed on Thief's own card (where the turn landed): the card waits under the landing box.
+  await tp.getByLabel('Steps').fill('1');
+  await tp.getByLabel('Steps').press('Enter');
+  await landingT.waitFor();
+  await tp.getByLabel("Open a space's card").selectOption({ label: 'Thief' });
+  const thiefSpace = tp.getByRole('dialog', { name: 'Space: Thief' });
+  await thiefSpace.getByRole('button', { name: 'Steal $200', exact: true }).click();
+  const landCard = landingT.locator('xpath=..').locator('[data-score-card^="wait-"]');
+  await landCard.waitFor({ timeout: 5000 });
+  const underSpace = await thiefSpace.locator('xpath=..').locator('[data-score-card^="wait-"]').count();
+  assert(
+    underSpace === 0 && (await landCard.innerText()).includes('Thief: Steal $200'),
+    `pressed on the landed space's own card, the steal card waits under the landing box, not under the space's card (${underSpace} there)`,
+  );
+  await thiefSpace.getByRole('button', { name: 'Close' }).click();
+  await thiefSpace.waitFor({ state: 'detached' });
   // Next turn ▶ (N) asks about it while it waits; Esc is Not yet.
   await blurT();
   await tp.keyboard.press('n');
@@ -1979,6 +2006,28 @@ try {
   await tp.keyboard.press('Control+z');
   await spendCard.waitFor({ state: 'detached', timeout: 5000 });
   assert(true, 'Ctrl+Z of the Spend takes its card off');
+  // Bob lands on Vault, a secret space: in one window its card and Next turn ▶'s check say “? (secret)”, never its name.
+  await tp.getByLabel('Steps').fill('3');
+  await tp.getByLabel('Steps').press('Enter');
+  await until(async () => (await landingT.count()) === 1 && (await landingT.innerText()).includes('?'), 'Bob lands on the secret Vault');
+  await landingT.getByRole('button', { name: 'Steal $200', exact: true }).click();
+  await thiefCard.waitFor({ timeout: 5000 });
+  const vaultCard = (await thiefCard.innerText()).replace(/\s+/g, ' ');
+  assert(
+    vaultCard.includes('? (secret): Steal $200') && !vaultCard.includes('Vault'),
+    `one window: a secret space's card under the landing box is headed “? (secret)” (${vaultCard})`,
+  );
+  await blurT();
+  await tp.keyboard.press('n');
+  await goOnCheck(tp, { ready: true }).waitFor();
+  const vaultAsk = (await goOnCheck(tp).innerText()).replace(/\s+/g, ' ');
+  const vaultNamed = await tp.evaluate(() => document.body.innerText.includes('Vault'));
+  assert(
+    vaultAsk.includes('“? (secret): Steal $200” for Bob isn’t confirmed yet') && !vaultNamed,
+    `one window: Next turn ▶ asks about a secret space's card in its quiet words, and “Vault” is nowhere in the page (${vaultAsk})`,
+  );
+  await tp.keyboard.press('Escape');
+  await goOnCheck(tp).waitFor({ state: 'detached' });
   if (process.env.SHOTS) await tp.screenshot({ path: `${process.env.SHOTS}/boardgame-thief.png` });
   await ctxT.close();
 
