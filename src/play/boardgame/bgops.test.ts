@@ -25,6 +25,7 @@ import {
   reorderTurns,
   revealSpace,
   setSpaceShown,
+  setWinShown,
   rollMover,
   runLanding,
   runSpace,
@@ -35,6 +36,7 @@ import {
   spaceActText,
   stepWaysHint,
   turnNow,
+  winLine,
 } from './bgops';
 import { describeStep, undo } from '../../lib/session';
 import { openDice, openPlayerWheel, openWheel, quickDice, rollDice, toggleScoreboard } from '../../lib/overlay';
@@ -453,6 +455,47 @@ describe('board game: the host’s moves on the stage', () => {
     setSpaceShown(session, round, trap, false);
     expect(session.reveals).toBeUndefined();
     expect(stepText(session.actionLog!.at(-1)!, true)).toBe('Hide ? (secret)');
+  });
+
+  it('🏆 How to win: 👁 Show / 🙈 Hide as one step that never quotes the rule, and the panel’s line in each window (MERGES-3-SPEC §W.5)', () => {
+    const { game, session, round } = playing();
+    const rule = 'Own three Zebras and get back to Start';
+    // No text: no line, no verbs.
+    expect(winLine(round, session, true)).toBeNull();
+    setWinShown(session, round, true);
+    expect(session.actionLog ?? []).toEqual([]);
+    round.winNotes = rule;
+    // Not ticked: hidden. Two windows: the line with “(secret)”; one window: never the rule's words.
+    expect(winLine(round, session, true)).toEqual({ text: `🏆 ${rule} (secret)`, title: expect.any(String), peek: false, verb: 'show' });
+    const quiet = winLine(round, session, false)!;
+    expect(quiet).toMatchObject({ text: '🏆 How to win (secret)', peek: true, verb: 'show' });
+    expect(JSON.stringify(quiet)).not.toContain('Zebras');
+    // Shown: one step, its words the same in both windows, never the rule's.
+    setWinShown(session, round, true);
+    expect(session.reveals).toEqual({ [`win:${round.id}/rule`]: true });
+    const shown = session.actionLog!.at(-1)!;
+    expect([stepText(shown, false), stepText(shown, true)]).toEqual(['Show How to win to viewers', 'Show How to win to viewers']);
+    for (const dual of [true, false]) expect(winLine(round, session, dual)).toMatchObject({ text: `🏆 ${rule}`, peek: false, verb: 'hide' });
+    // Shown already: a second Show is no step.
+    setWinShown(session, round, true);
+    expect(session.actionLog!.length).toBe(1);
+    // Undo takes it off again.
+    undoAction(session, game);
+    expect(session.reveals).toBeUndefined();
+    expect(winLine(round, session, false)!.peek).toBe(true);
+    // Ticked: shown, and 🙈 Hide from viewers takes it off for tonight (the owner's answer (b)).
+    round.winPublic = true;
+    for (const dual of [true, false]) expect(winLine(round, session, dual)).toMatchObject({ text: `🏆 ${rule}`, verb: 'hide' });
+    setWinShown(session, round, false);
+    expect(session.reveals).toEqual({ [`win:${round.id}/rule`]: false });
+    expect(stepText(session.actionLog!.at(-1)!, true)).toBe('Hide How to win from viewers');
+    expect(winLine(round, session, false)).toMatchObject({ text: '🏆 How to win (secret)', peek: true, verb: 'show' });
+    expect(winLine(round, session, true)).toMatchObject({ text: `🏆 ${rule} (secret)`, peek: false, verb: 'show' });
+    // Shown again: back as it was made, so the record forgets it.
+    setWinShown(session, round, true);
+    expect(session.reveals).toBeUndefined();
+    // The game is never written to.
+    expect(round.winPublic).toBe(true);
   });
 
   it('says whose turn it is in the history, going on or back', () => {

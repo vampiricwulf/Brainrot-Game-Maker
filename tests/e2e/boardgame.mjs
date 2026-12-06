@@ -1659,6 +1659,86 @@ try {
   await kept.waitFor({ state: 'detached', timeout: 5000 });
   await ctx5.close();
 
+  section('How to win: hidden until the host shows it, behind 🫣 Peek in one window (MERGES-3-SPEC §W)');
+  // One window (the panel is on stream), each game in its own context. RULE is in no sample.
+  const RULE = 'Collect four Narwhals then reach Finish';
+  /** A board game whose How to win is RULE, ticked “Show it on the board” or not, opened and started in its own context. */
+  const playWin = async (name, ticked, rounds = {}) => {
+    const winGame = {
+      ...g,
+      id: `g_board_win_${name}`,
+      title: `Board win ${name}`,
+      rounds: [{ ...board, id: 'r_win', winNotes: RULE, winPublic: ticked, ...rounds }],
+    };
+    const winFile = resultsPath(`boardgame-win-${name}.json`);
+    writeFileSync(winFile, JSON.stringify(winGame));
+    const winCtx = await browser.newContext({ viewport: { width: 1500, height: 1000 } });
+    const p = await winCtx.newPage();
+    p.on('pageerror', (e) => errors.push(`[win ${name}] ${e.message}`));
+    p.on('dialog', (d) => d.accept());
+    await p.goto(pathToFileURL(file).href);
+    await openGameFile(p, winFile);
+    await p.getByText(/^Opened “/).waitFor();
+    await p.getByRole('button', { name: '▶ Play' }).click();
+    await p.getByRole('button', { name: 'Start game ▶' }).click();
+    await p.locator('.bh').waitFor();
+    if (await stageBoxIn(p).locator('.title-card').count()) await stageBoxIn(p).locator('.title-card').click();
+    return { p, winCtx };
+  };
+  {
+    const { p, winCtx } = await playWin('hidden', false);
+    const line = hostPanelIn(p).locator('[data-win-line]');
+    const onStage = stageBoxIn(p).locator('[data-win]');
+    const ruleInPage = () => p.evaluate((r) => document.body.innerText.includes(r) || document.body.outerHTML.includes(r), RULE);
+    await line.waitFor();
+    assert(
+      (await onStage.count()) === 0 && (await line.innerText()).replace(/\s+/g, ' ').trim() === '🏆 How to win (secret) 🫣 Peek' && !(await ruleInPage()),
+      `an unticked How to win isn't on the board, and in one window the panel says “🏆 How to win (secret)”: its words nowhere in the page, not even a tooltip (${(await line.innerText()).replace(/\s+/g, ' ')})`,
+    );
+    // Held, 🫣 Peek reads it (⚠ Viewers see this beside it); let go, it's gone again.
+    await line.getByRole('button', { name: /Peek/ }).hover();
+    await p.mouse.down();
+    await line.getByText(RULE).waitFor();
+    assert(await line.locator('[data-peek-warn]').isVisible(), 'holding How to win’s 🫣 Peek shows the rule in its line, with ⚠ Viewers see this');
+    await p.mouse.up();
+    assert(await until(async () => !(await ruleInPage())), 'let go, the rule is nowhere in the page again');
+    // 👁 Show to viewers: on the board, and in the line; the step never quotes it.
+    await hostPanelIn(p).locator('[data-win-verb="show"]').click();
+    await onStage.waitFor({ timeout: 5000 });
+    assert(
+      (await onStage.innerText()).includes(RULE) &&
+        (await line.innerText()).includes(`🏆 ${RULE}`) &&
+        (await hostPanelIn(p).locator('[data-win-verb="hide"]').count()) === 1 &&
+        (await hostPanelIn(p)
+          .getByRole('button', { name: /^Last: Show How to win to viewers/ })
+          .count()) === 1,
+      `👁 Show to viewers puts it on the board's top row and in the line, the Last step “Show How to win to viewers” (${(await line.innerText()).replace(/\s+/g, ' ')})`,
+    );
+    // Ctrl+Z: off the board again, and its words gone from the page.
+    await p.evaluate(() => document.activeElement?.blur?.());
+    await p.keyboard.press('Control+z');
+    assert(
+      await until(async () => (await onStage.count()) === 0 && !(await ruleInPage()) && (await hostPanelIn(p).locator('[data-win-verb="show"]').count()) === 1),
+      'Ctrl+Z takes it off the board, and the line is “How to win (secret)” again',
+    );
+    await winCtx.close();
+  }
+  {
+    const { p, winCtx } = await playWin('ticked', true);
+    const onStage = stageBoxIn(p).locator('[data-win]');
+    await onStage.waitFor();
+    assert((await onStage.innerText()).includes(RULE), 'a ticked How to win is on the board from the start');
+    // 🙈 Hide from viewers on a ticked one (tonight only).
+    await hostPanelIn(p).locator('[data-win-verb="hide"]').click();
+    await onStage.waitFor({ state: 'detached', timeout: 5000 });
+    assert(
+      (await hostPanelIn(p).locator('[data-win-line]').innerText()).replace(/\s+/g, ' ').trim() === '🏆 How to win (secret) 🫣 Peek' &&
+        (await hostPanelIn(p).locator('[data-win-verb="show"]').count()) === 1,
+      '🙈 Hide from viewers takes a ticked rule off the board: in one window its line is “How to win (secret)” with 👁 Show to viewers',
+    );
+    await winCtx.close();
+  }
+
   assert(!errors.length, 'no page errors' + (errors.length ? `: ${errors.join('; ')}` : ''));
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/boardgame.png` });
   console.log('boardgame: all passed');

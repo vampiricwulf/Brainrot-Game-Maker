@@ -901,6 +901,9 @@ RPG toolset: avatars, tokens and stats, shops, actions, wheels and the host-conf
 - **Off-board zones:** a Shadow Realm-style area where players are sent and stuck until they escape. It can be another
   board, or an RPG screen.
 - **Win conditions:** secret or public, set by the host. They are notes plus an optional "check" the host runs by hand.
+  How to win is one of the things hidden until the host shows it (`hidden.ts`, MERGES-3-SPEC §W): "Show it on the
+  board" says how it starts, and during the show the host panel's 🏆 line shows or hides it for tonight (one undo
+  step).
 
 ## 8. Editor changes
 
@@ -1051,6 +1054,8 @@ Every action also has a button, so a Stream Deck or other hotkey device can send
   `audienceProjection(state)`.
 - **Hidden objects, regions, spawn points, host notes, undiscovered screens and 🔒 tokens and stats are never
   drawn** in the audience window or the host's mirror of it. Tests check each of these (§13).
+- **A board game's How to win** is on the board only while shown (its tick, or the host's 👁 Show to viewers), and in
+  one window the host panel keeps an unshown rule as "How to win (secret)", its words behind 🫣 Peek.
 - **Tokens and stats ask one module** (Forge Phase 1, then tokens): `src/lib/visibility.ts` decides who sees each one
   for four viewers (the host's own window, the host panel in one window, the stage, a player's phone) from its
   `audience` alone ('sheet' is everyone's, 'holder' its holder's phone and the host's, anything else host

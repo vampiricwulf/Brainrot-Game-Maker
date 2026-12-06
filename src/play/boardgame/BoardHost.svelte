@@ -40,8 +40,10 @@
     sideWaits,
     sendNow,
     setTurn,
+    setWinShown,
     spaceActText,
     turnOrder,
+    winLine,
   } from './bgops';
   import SpaceCard from './SpaceCard.svelte';
   import { START_FIRST } from '../rpg/hostops';
@@ -55,6 +57,7 @@
   import CardOffers from '../host/CardOffers.svelte';
   import { RememberedFold } from '../../lib/fold.svelte';
   import { oneShot } from '../../lib/oneshot';
+  import Peek from '../host/Peek.svelte';
 
   let {
     game,
@@ -127,6 +130,10 @@
   const recent = $derived(lastAction(session, session.currentRound));
   /** How its spaces are seen now (what the host showed: Session.reveals, hidden.ts). */
   const seen = $derived(spaceSeen(session, round?.id ?? ''));
+  /** The 🏆 How to win line: its words (one window, hidden: behind 🫣 Peek) and its 👁 Show / 🙈 Hide (bgops winLine). */
+  const win = $derived(round ? winLine(round, session, dual) : null);
+  /** Its 🫣 Peek is held (one window, a rule viewers don't see yet). */
+  let winHeld = $state(false);
   /** Zones with players in them, or on screen: their notes (how to escape…) are worth having at hand. */
   const zones = $derived(round && bs ? busyZones(round, bs) : []);
   /** This turn's move is made (or there's nothing to roll: a fork to pick). */
@@ -503,13 +510,24 @@
         >{/if}
     </div>
 
-    {#if round.winNotes || (round.hostNotes && !dual) || (!dual && zones.some((z) => z.hostNotes))}
+    {#if win || (round.hostNotes && !dual) || (!dual && zones.some((z) => z.hostNotes))}
       <div class="row">
-        {#if round.winNotes}<span
-            class="notes"
-            title={round.winPublic ? 'Shown on the board' : dual ? 'Only you see this' : 'Not on the board (viewers can see it here, in this window)'}
-            >🏆 {round.winNotes}{round.winPublic ? '' : dual ? ' (secret)' : ' (not on the board)'}</span
-          >{/if}
+        <!-- 🏆 How to win, with 👁 Show / 🙈 Hide (one undo step, tonight only). One window, while viewers don't see it:
+             "How to win (secret)", its words not in the page (no tooltip, nothing for screen readers) till 🫣 Peek is held. -->
+        {#if win}<span class="notes" title={win.title} data-win-line
+            >{win.text}{#if win.peek}{' '}<Peek
+                mode="hold"
+                bind:on={winHeld}
+                what="Hold to read How to win (🫣 Peek)"
+                title="Hold to read How to win: viewers see it too while you hold it"
+              />{#if winHeld}{' '}{round.winNotes}{/if}{/if}</span
+          >{#if win.verb === 'show'}<button class="small ghost" data-win-verb="show" onclick={() => setWinShown(session, round, true)}>👁 Show to viewers</button
+            >{:else}<button
+              class="small ghost"
+              data-win-verb="hide"
+              onclick={() => setWinShown(session, round, false)}
+              title="Takes it off the board for tonight (Ctrl+Z puts it back)">🙈 Hide from viewers</button
+            >{/if}{/if}
         {#if round.hostNotes && !dual}<span class="notes">📝 {round.hostNotes}</span>{/if}
         {#if !dual}
           {#each zones.filter((z) => z.hostNotes) as z (z.id)}<span class="notes">🌀 {z.name}: 📝 {z.hostNotes}</span>{/each}

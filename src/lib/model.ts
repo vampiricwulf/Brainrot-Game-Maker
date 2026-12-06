@@ -82,9 +82,10 @@ export interface ElementBase {
 
 /**
  * A thing in Session.reveals (hidden.ts): a slide or stage item by its id, an RPG object by its world and id, a board
- * space by its round and id, an RPG map screen (its place on the viewers' map) by its world and id.
+ * space by its round and id, an RPG map screen (its place on the viewers' map) by its world and id, a board game's How
+ * to win by its round (`win:<round>/rule`: one per round, its fixed `/rule` so the record's Undo slices cut it as the rest).
  */
-export type RevealKey = `item:${Id}` | `object:${Id}/${Id}` | `space:${Id}/${Id}` | `screen:${Id}/${Id}`;
+export type RevealKey = `item:${Id}` | `object:${Id}/${Id}` | `space:${Id}/${Id}` | `screen:${Id}/${Id}` | `win:${Id}/rule`;
 /** What the host showed (true) or hid (false) this show, by RevealKey. */
 export type Reveals = Partial<Record<RevealKey, boolean>>;
 
@@ -3918,7 +3919,10 @@ export interface BoardGameRound extends RoundRules {
    */
   mover: { kind: 'dice'; dice: string; diceId?: Id } | { kind: 'wheel'; wheel: Id } | { kind: 'step' };
   zones: BoardZone[];
-  /** How to win, shown to the host; public ones are shown on the board too. */
+  /**
+   * How to win, shown to the host. `winPublic`: it starts shown on the board (the host can show or hide it during the
+   * show: hidden.ts' `win` kind, the only reader of it in play).
+   */
   winNotes?: string;
   winPublic?: boolean;
   hostNotes?: string;

@@ -19,7 +19,7 @@ import {
 import { isBoardGame, type Action, type BoardGameRound, type BoardGameState, type BoardSpace, type BoardZone, type Game, type Session } from '../../lib/model';
 import { askedUp, nameList, stepOf } from '../../lib/session';
 import { logged } from '../../lib/toolset';
-import { setShown, spaceSeen, type SpaceSeen } from '../../lib/hidden';
+import { setShown, spaceSeen, winHidden, type SpaceSeen } from '../../lib/hidden';
 import { openWheel, quickDice, rollDice, spinWheel, wheelSpentUp } from '../../lib/overlay';
 import { isRespin, parseDice, sliceLabel } from '../../lib/tools';
 import { overlayDoneAt, toolOverlay, type Live, type Overlay } from '../../lib/live';
@@ -160,6 +160,45 @@ export function setSpaceShown(session: Session, round: BoardGameRound, s: BoardS
 
 /** Show a hidden space to viewers, as one step (see setSpaceShown). */
 export const revealSpace = (session: Session, round: BoardGameRound, s: BoardSpace): void => setSpaceShown(session, round, s, true);
+
+/** The host panel's 🏆 How to win line (winLine). */
+export type WinLine = {
+  /** What it prints: "🏆 <rule>", with " (secret)" while hidden; in one window while hidden "🏆 How to win (secret)". */
+  text: string;
+  /** Its tooltip (never the rule's words). */
+  title: string;
+  /** One window, hidden: the rule's words wait behind 🫣 Peek (they're not in `text`). */
+  peek: boolean;
+  /** What it offers: 👁 Show to viewers while it's hidden, 🙈 Hide from viewers while it's shown. */
+  verb: 'show' | 'hide';
+};
+
+/**
+ * The host panel's How to win line (MERGES-3-SPEC §W.5), or null when the round has none. `dual`: two windows (the
+ * panel isn't on stream). In one window a rule viewers don't see is "How to win (secret)", its words behind 🫣 Peek: the
+ * line never holds them then.
+ */
+export function winLine(round: BoardGameRound, session: Pick<Session, 'reveals'>, dual: boolean): WinLine | null {
+  const rule = round.winNotes?.trim();
+  if (!rule) return null;
+  if (!winHidden(session, round)) return { text: `🏆 ${rule}`, title: 'Shown on the board', peek: false, verb: 'hide' };
+  if (dual) return { text: `🏆 ${rule} (secret)`, title: 'Only you see this: viewers don’t until you show it', peek: false, verb: 'show' };
+  return {
+    text: '🏆 How to win (secret)',
+    title: 'Viewers don’t see it until you show it: hold 🫣 Peek to read it here (viewers see it too while you hold it)',
+    peek: true,
+    verb: 'show',
+  };
+}
+
+/**
+ * Show a round's How to win to viewers (`shown`), or hide it, as one step, for tonight only (the editor's "Show it on
+ * the board" says how it starts). Its words never quote the rule. Nothing when it's that way already, or has no text.
+ */
+export function setWinShown(session: Session, round: BoardGameRound, shown: boolean): void {
+  if (!round.winNotes?.trim() || winHidden(session, round) !== shown) return;
+  setShown(session, { kind: 'win', round }, shown, [shown ? 'Show How to win to viewers' : 'Hide How to win from viewers']);
+}
 
 /** Make it a player's turn (a way to pick at a fork, and a pending Roll again, are dropped). */
 export function setTurn(game: Game, session: Session, playerId: string): void {

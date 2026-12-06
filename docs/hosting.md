@@ -767,6 +767,10 @@ one space a turn. You can also:
   its right-click menu (one step for `Ctrl+Z`). **🙈 Hide from viewers** (its card, its right-click menu) hides any
   space again, or one that was never secret: viewers see a "?" in its place, and in one window your panel calls it
   "?" too. Its card says **👁 Viewers see it** or **🙈 Hidden from viewers**.
+- **🏆 How to win** shows on the board's top row when its "Show it on the board" is ticked. During the show the
+  How to win line in your panel has **👁 Show to viewers** or **🙈 Hide from viewers** (one step for `Ctrl+Z`; for
+  tonight only, the game keeps its tick). In one window, while viewers don't see it, the line says **🏆 How to win
+  (secret)**: hold its **🫣 Peek** to read it (viewers see it too while you hold it).
 - Send players to any space with **📍 Send … to…**.
 - A token's **▶ Spend** can move its player (↔ Move ±N spaces), skip their next turn or give them a roll again, as a
   space's buttons do. Spent outside a board-game round it says "This works only in board-game rounds", and the token

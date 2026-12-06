@@ -21,6 +21,7 @@
   import StatsStrip from '../rpg/StatsStrip.svelte';
   import { dropHover, dropTarget } from '../dragdrop.svelte';
   import { boardNow } from './bgops';
+  import { winHidden } from '../../lib/hidden';
   import { aboveStrip } from '../stagefit';
   import BoardEditLayer from './BoardEditLayer.svelte';
   import { boardEdit } from './boardedit.svelte';
@@ -297,7 +298,8 @@
           {round.mover.kind === 'dice' ? '🎲 ' : round.mover.kind === 'wheel' ? '🎡 ' : ''}{turn.name}’s turn
         </div>
       {/if}
-      {#if round.winPublic && round.winNotes}<div class="win">🏆 {round.winNotes}</div>{/if}
+      <!-- (How to win: shown as the editor's tick says, or the host showed or hid it tonight: hidden.ts.) -->
+      {#if round.winNotes && !winHidden(session, round)}<div class="win" data-win>🏆 {round.winNotes}</div>{/if}
       <span class="spacer"></span>
       <!-- While the host drags a token in their own copy (dual mode), every zone is there to drop it on. -->
       {#if (round.zones.some((z) => inZone(z.id).length) || (mirror && drag?.moved)) && !zone}

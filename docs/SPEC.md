@@ -273,7 +273,8 @@ Session {
   reveals?: Partial<Record<RevealKey, boolean>>,  // what the host showed (true) or hid (false) this show, of what viewers can
                                     //   be kept from seeing: `item:<id>` a covered slide or stage item, `object:<world>/<id>`
                                     //   an RPG object, `space:<round>/<id>` a board space, `screen:<world>/<id>` an RPG map
-                                    //   screen's place on the viewers' map (never the stage). An entry that equals how the
+                                    //   screen's place on the viewers' map (never the stage), `win:<round>/rule` a board
+                                    //   game's How to win (with no entry, as "Show it on the board" says). An entry that equals how the
                                     //   thing was made goes; an item never takes false (its cover is how it was made); a
                                     //   screen's entry is always kept (walking onto one writes true, walking next to one
                                     //   true only where there's no entry, so a host's Hide stays). A map set to Hidden never
@@ -1130,6 +1131,11 @@ The mode isn't saved with the game: it's dual while the audience window is open.
      ▶ Spend); a 🚪 Doorway with two or more ways through reads "🚪 Go through, way 2 (party)" for one to a screen not
      stood on (its place among the door's ways, so two of them can be told apart), and a door with one never says
      where it leads. A screen counts as stood on by the show's record for its world, whatever round is on.
+  5. **A board game's How to win is a secret until it's shown** (MERGES-3-SPEC §W): its "Show it on the board" tick
+     says how it starts, and the panel's 🏆 line has 👁 Show to viewers / 🙈 Hide from viewers (one undo step, tonight
+     only; never written to the game). In one window a rule viewers don't see reads "🏆 How to win (secret)", its words
+     not in the page until its 🫣 Peek is held (`winLine`, bgops.ts); its step, "Show How to win to viewers", never
+     quotes it.
 - **Who sees tokens and stats** (Forge Phase 1, then tokens: `docs/TOKENS-SPEC.md`; `src/lib/visibility.ts`, the one
   place that reads a token's or stat's `audience`; GAMES-MAKER-SPEC §7.7–7.9). A **token** is anything someone has a
   count of (🎟 Tickets, ❤ Lives, 🪙 Gold, a 🧪 Potion, a ⛑ Helmet, the 🏦 Pot): counters and items are one thing now. A
