@@ -3757,6 +3757,25 @@ export function linkButtonDice(g: Game): void {
 }
 
 /**
+ * The 🎲 Roll dice buttons that roll saved dice `d` without being linked to them: by its name or id, as the runner reads
+ * one with no `diceId` (typed before the dice had that name, or a new button's "d20" with dice named so). What a load
+ * would link (linkButtonDice); linkButtonsTo links them, so renaming the dice then keeps them.
+ */
+export function unlinkedButtonsOf(g: Game, d: DicePreset): Extract<Action, { do: 'dice' }>[] {
+  return (buttonLists(g).all.flatMap(actionsIn) as unknown as Action[]).filter(
+    (a): a is Extract<Action, { do: 'dice' }> =>
+      a.do === 'dice' && !a.diceId && !!a.dice && g.dice.find((x) => x.id === a.dice || x.name === a.dice)?.id === d.id,
+  );
+}
+/** Links the buttons unlinkedButtonsOf finds to `d`, saying its name. (Just before it's renamed, as one step.) */
+export function linkButtonsTo(g: Game, d: DicePreset): void {
+  for (const a of unlinkedButtonsOf(g, d)) {
+    a.dice = d.name;
+    a.diceId = d.id;
+  }
+}
+
+/**
  * For JSON.stringify(game, diceNamesNow(game)), as a game is written to a file: a 🎲 Roll dice button linked to saved
  * dice says their name as it is now (`dice`), as linkButtonDice does on load, so an older app, which matches by name,
  * finds them after a rename made since. The game itself is left as it is (a change there would be no step).

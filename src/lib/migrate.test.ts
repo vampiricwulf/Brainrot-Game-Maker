@@ -11,6 +11,8 @@ import {
   compactPoints,
   countdownSeconds,
   diceNamesNow,
+  linkButtonsTo,
+  unlinkedButtonsOf,
   FINAL_V1_ROUND_ID,
   formatPoints,
   pointsTag,
@@ -2485,6 +2487,31 @@ describe('a 🎲 Roll dice button remembers saved dice by id (MERGES-3-SPEC §L.
     expect(migrationKeeps(again, text)).toBe(true);
     const third = JSON.stringify(again);
     expect(migrationKeeps(migrateGame(JSON.parse(third)), third)).toBe(true);
+  });
+
+  it('buttons that roll the dice by name without a link are linked just before a rename (linkButtonsTo), no others', () => {
+    const g = migrateGame(withButtons('2d6'));
+    const [sp, sl, tk, ob] = ['sp', 'sl', 'tk', 'ob'].map((id) => rolls(g).find((a) => a.id === id)!);
+    // (Typed before the dice had that name; by their id; another dice's name; standard dice.)
+    Object.assign(sp, { dice: 'Fate dice' });
+    Object.assign(sl, { dice: 'fate' });
+    Object.assign(tk, { dice: 'Faces' });
+    const fate = g.dice[0];
+    expect(unlinkedButtonsOf(g, fate).map((a) => a.id).sort()).toEqual(['sl', 'sp']);
+    linkButtonsTo(g, fate);
+    for (const a of [sp, sl]) expect(a).toMatchObject({ dice: 'Fate dice', diceId: 'fate' });
+    expect(tk).toEqual({ id: 'tk', do: 'dice', dice: 'Faces' });
+    expect(ob).toEqual({ id: 'ob', do: 'dice', dice: '2d6' });
+    expect(unlinkedButtonsOf(g, fate)).toEqual([]);
+    // (Two dice of one name: a button rolls the first, so only the first links it.)
+    Object.assign(ob, { dice: 'Faces' });
+    g.dice.push({ ...plain(g.dice[1]), id: 'twin' });
+    expect(unlinkedButtonsOf(g, g.dice[2]).map((a) => a.id)).toEqual([]);
+    expect(
+      unlinkedButtonsOf(g, g.dice[1])
+        .map((a) => a.id)
+        .sort(),
+    ).toEqual(['ob', 'tk']);
   });
 
   it('a file written after a rename says the dice’s name now (diceNamesNow, as Save and the pack write it), the game left as it is', () => {

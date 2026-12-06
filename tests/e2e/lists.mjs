@@ -788,15 +788,42 @@ try {
   await roundTabsIn(page, { hasText: 'Dice board' }).click();
   await page.locator('.canvas').getByRole('button', { name: 'Fate', exact: true }).click();
   assert(await until(async () => (await diceBox.inputValue()) === 'Chaos dice'), 'Undo brings the dice back, the button linked to them again');
-  // In play: the space's card has 🎲 Roll Chaos dice, and it rolls them.
+  // A button typed with a name before any dice had it, then dice given that name: it rolls them by name, unlinked, and
+  // the next rename (from its first key) links it first, so the row follows.
+  await page.locator('.canvas').getByRole('button', { name: 'Start', exact: true }).click();
+  await page.locator('.side').getByRole('button', { name: '＋ Add button (when landed on)' }).click();
+  await page
+    .getByRole('menu')
+    .getByRole('menuitem', { name: /🎲 Roll dice/ })
+    .click();
+  await diceBox.fill('Luck');
+  await page.getByRole('button', { name: '🎡 Wheels, dice & deals' }).click();
+  await diceList.filter({ hasText: 'Chaos dice' }).click();
+  const diceName = page.getByLabel('Dice name', { exact: true });
+  await diceName.fill('Luck');
+  assert(await until(async () => (await texts(diceList)).join() === 'Luck'), 'the dice renamed “Luck”, the name typed in Start’s button');
+  await roundTabsIn(page, { hasText: 'Dice board' }).click();
+  await page.getByRole('button', { name: '🎡 Wheels, dice & deals' }).click();
+  await diceList.filter({ hasText: 'Luck' }).click();
+  await diceName.click();
+  await diceName.press('End');
+  await page.keyboard.type('y dice');
+  assert(await until(async () => (await texts(diceList)).join() === 'Lucky dice'), 'renamed again, key by key: “Lucky dice”');
+  await roundTabsIn(page, { hasText: 'Dice board' }).click();
+  await page.locator('.canvas').getByRole('button', { name: 'Start', exact: true }).click();
+  assert(
+    await until(async () => (await diceBox.inputValue()) === 'Lucky dice'),
+    'a button that rolled the dice by name is linked as they are renamed: its row says their new name',
+  );
+  // In play: the space's card has 🎲 Roll Lucky dice, and it rolls them.
   await page.getByRole('button', { name: '▶ Play' }).click();
   await startNewGame(page);
   await page.locator('.bh').waitFor();
   if (await stageBoxIn(page).locator('.title-card').count()) await stageBoxIn(page).locator('.title-card').click();
   await stageBoxIn(page).locator('[data-space="b1"]').click();
   const fateCard = page.getByRole('dialog', { name: 'Space: Fate' });
-  await fateCard.getByRole('button', { name: 'Roll Chaos dice' }).click();
-  assert(await until(async () => (await stageBoxIn(page).locator('.ov').count()) === 1), 'the space’s card says “Roll Chaos dice”, and it rolls them on stage');
+  await fateCard.getByRole('button', { name: 'Roll Lucky dice' }).click();
+  assert(await until(async () => (await stageBoxIn(page).locator('.ov').count()) === 1), 'the space’s card says “Roll Lucky dice”, and it rolls them on stage');
 
   assert(errors.length === 0, `no page errors (${errors.join('; ')})`);
   console.log('lists: all passed');

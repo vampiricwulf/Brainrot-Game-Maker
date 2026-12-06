@@ -16,7 +16,7 @@
   import { dropMenu, menuItem, menuOf, showMenu } from '../../lib/menustate.svelte';
   import { uniqueName } from '../../lib/roundcopy';
   import { WHEEL_TEMPLATES, wheelFromTemplate, type WheelTemplate } from '../../lib/wheeltemplates';
-  import { newId, type DealPreset, type DicePreset, type WheelPreset } from '../../lib/model';
+  import { linkButtonsTo, newId, type DealPreset, type DicePreset, type WheelPreset } from '../../lib/model';
   import { DEAL_TEMPLATES, dealFromTemplate, newDeal, type DealTemplate } from '../../lib/deals';
   import { newDice, newWheel } from '../../lib/tools';
   import WheelEditor from './WheelEditor.svelte';
@@ -117,7 +117,12 @@
   function rename(kind: Kind, item: Tool, name: string, refocus = true): void {
     renaming = null;
     const to = name.trim();
-    if (to && to !== item.name) step(`Renamed ${kind} “${item.name}” to “${to}”`, () => (item.name = to));
+    // (🎲 Roll dice buttons that roll the dice by their name without a link are linked first, so they keep them.)
+    if (to && to !== item.name)
+      step(`Renamed ${kind} “${item.name}” to “${to}”`, () => {
+        if (kind === 'dice') linkButtonsTo(game, item as DicePreset);
+        item.name = to;
+      });
     if (refocus) focusItem(item.id);
   }
   const focusAll = (el: HTMLInputElement) => {
