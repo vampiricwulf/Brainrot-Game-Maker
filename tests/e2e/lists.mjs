@@ -820,6 +820,119 @@ try {
     `a wheel slice offers them too once the game has a board-game round, not Send to (${await boardKinds()})`,
   );
   await page.keyboard.press('Escape');
+  // ---------- 💯 Change the score: one row in every list, and its card (MERGES-3-SPEC §S) ----------
+  // A board of two spaces, a 🔒 Lockpick token and a wheel whose Bankrupt slice sets the score to 0 as a card.
+  const ssp = (id, name, x, next) => ({ id, name, x, y: 500, color: '#4363d8', next });
+  writeFileSync(
+    resultsPath('lists-score.json'),
+    JSON.stringify({
+      id: 'g_lists_score',
+      version: 2,
+      title: 'Score buttons',
+      settings: {
+        allowNegativeScores: true,
+        deductOnWrong: true,
+        defaultTimerSeconds: null,
+        finalTimerSeconds: 30,
+        currencySymbol: '$',
+        rollOffDie: 20,
+        pickerFollowsAward: true,
+        timerAutoStart: true,
+        roundIntro: { titleCard: false, tileFill: false, categoryReveal: 'click' },
+        maxPlayers: 8,
+      },
+      players: [
+        { id: 'p1', name: 'Ann', color: '#e6194b' },
+        { id: 'p2', name: 'Bob', color: '#3cb44b' },
+      ],
+      statFields: [{ id: 'f_pick', name: 'Lockpick', type: 'number', start: 1, audience: 'hidden', display: 'counter', min: 0, spendCost: 1 }],
+      rounds: [
+        {
+          id: 'r_score',
+          name: 'Score board',
+          mode: 'boardgame',
+          slide: { background: { color: '#1d5e3a' }, elements: [] },
+          spaces: [ssp('s0', 'Start', 400, ['s1']), ssp('s1', 'Vault', 1200, [])],
+          mover: { kind: 'step' },
+          zones: [],
+        },
+      ],
+      media: [],
+      audio: {},
+      theme: {},
+      wheels: [
+        {
+          id: 'w_prizes',
+          name: 'Prizes',
+          spinDurationMs: 800,
+          removeAfterLanding: false,
+          segments: [
+            {
+              id: 'bk',
+              label: 'Bankrupt',
+              color: '#000000',
+              weight: 1,
+              actions: [{ id: 'bkscore', do: 'score', amount: 0, card: true, effect: { kind: 'setScore', amount: 0 } }],
+            },
+            { id: 'cash', label: '+$500', color: '#3cb44b', weight: 1, actions: [{ id: 'cashscore', do: 'score', amount: 500, card: true }] },
+          ],
+        },
+      ],
+    }),
+  );
+  await openGameFile(page, resultsPath('lists-score.json'));
+  await answerReplace(page, 'Discard');
+  await page.getByText(/^Opened “/).waitFor();
+  // The slice's row: its kind (set to), the card ticked and fixed, and when the card shows.
+  await page.getByRole('button', { name: '🎡 Wheels, dice & deals' }).click();
+  await page.getByRole('list', { name: 'Wheels' }).getByRole('button').filter({ hasText: 'Prizes' }).first().click();
+  const bankrupt = page.locator('.seg').first();
+  if (!(await bankrupt.getByRole('button', { name: '＋ Add button' }).count()))
+    await bankrupt.getByRole('button', { name: /More details for slice 1$/ }).click();
+  const scoreKind = (scope) => scope.getByLabel('What it does to the score', { exact: true });
+  const cardTick = (scope) => scope.getByLabel('Host confirms as a card', { exact: true });
+  assert((await scoreKind(bankrupt).inputValue()) === 'setScore', 'a Bankrupt slice’s 💯 Change the score row says what it does: Set the score to');
+  assert((await cardTick(bankrupt).isChecked()) && (await cardTick(bankrupt).isDisabled()), 'its Host confirms as a card is ticked, and can’t be unticked');
+  assert((await bankrupt.locator('[data-score-hint]').innerText()) === 'The card shows when it lands.', 'on a slice the card shows when it lands');
+  // Copied to a space's “when landed on”: it keeps its kind and its card (only “+ dice total × N” stays a die face's).
+  await bankrupt.getByRole('button', { name: '📋 Copy buttons' }).click();
+  await roundTabsIn(page, { hasText: 'Score board' }).click();
+  await page.locator('.canvas').getByRole('button', { name: 'Vault', exact: true }).click();
+  const vaultLanded = page.locator('.side .row', { has: page.getByRole('button', { name: '＋ Add button (when landed on)' }) });
+  await vaultLanded.getByRole('button', { name: '📋 Paste 1 button' }).click();
+  const side = page.locator('.side');
+  assert(
+    await until(async () => (await scoreKind(side).count()) === 1 && (await scoreKind(side).inputValue()) === 'setScore'),
+    'a slice’s 💯 Change the score pasted on a space keeps its kind (Set the score to)',
+  );
+  assert((await cardTick(side).isChecked()) && (await cardTick(side).isDisabled()), 'and its card');
+  assert(
+    (await side.locator('[data-score-hint]').innerText()) === 'Press the button, then confirm on the card.',
+    'on a space the row says the button puts up the card, to confirm there',
+  );
+  assert(!(await side.getByLabel('Who', { exact: true }).count()), 'a card is for whoever set it off: no Who');
+  assert(!(await page.locator('nav .problem', { hasText: 'Only a die face can do that' }).count()), 'the checklist doesn’t flag it');
+  // A 🔒 token's Spend: the same row, plain points first (with a Who), then a steal, always a card.
+  await page.getByRole('button', { name: /^💠 Tokens & stats/ }).click();
+  await tokenRow('Lockpick').locator('[data-more]').click();
+  const spend = tokenRow('Lockpick').locator('.actions');
+  await spend.getByRole('button', { name: '＋ Add button' }).click();
+  await page.getByRole('menuitem', { name: /Change the score/ }).click();
+  assert((await scoreKind(spend).inputValue()) === 'addPoints', 'a token’s Spend gets the same 💯 Change the score row: plain points first');
+  assert(await until(() => spend.getByLabel('Points', { exact: true }).evaluate((e) => e === document.activeElement)), 'with its points box focused');
+  assert(
+    !(await cardTick(spend).isChecked()) && !(await cardTick(spend).isDisabled()) && (await spend.getByLabel('Who', { exact: true }).count()) === 1,
+    'unticked, with a Who',
+  );
+  await scoreKind(spend).selectOption('steal');
+  assert(await until(async () => (await cardTick(spend).isChecked()) && (await cardTick(spend).isDisabled())), 'set to Steal, its card is ticked and fixed');
+  assert(
+    !(await spend.getByLabel('Who', { exact: true }).count()) &&
+      (await spend.locator('[data-score-hint]').innerText()) === 'Press the button, then confirm on the card.' &&
+      (await spend.getByLabel('Points to steal', { exact: true }).count()) === 1,
+    'with no Who, the card’s hint and its points to steal',
+  );
+
   // ---------- A 🎲 Roll dice button remembers its saved dice by id (MERGES-3-SPEC §L) ----------
   // A board of three spaces, from a file: “Fate” gets a Roll dice button for saved “Fate dice”, made here. (“Finish”
   // has one from an older app, which named its saved dice “Old dice”: linked by id as the file opens.)

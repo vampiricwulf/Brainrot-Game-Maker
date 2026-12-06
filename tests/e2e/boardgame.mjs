@@ -1862,6 +1862,126 @@ try {
   if (process.env.SHOTS) await zp.screenshot({ path: `${process.env.SHOTS}/boardgame-zone-turn.png` });
   await ctxZ.close();
 
+  section('A Score button’s card off a wheel: a Thief space, ▶ Run all, a 🔒 token’s Spend (MERGES-3-SPEC §S)');
+  // One window (the panel is on stream). Thief steals $200 as a card; Treasure gives a coin and steals as a card; each
+  // player holds a 🔒 Lockpick whose Spend steals as a card.
+  const stealCard = (id) => ({ id, do: 'score', amount: 0, card: true, effect: { kind: 'steal', amount: 200 } });
+  const thiefGame = {
+    ...g,
+    id: 'g_board_thief',
+    title: 'Board thief',
+    statFields: [
+      { id: 'f_coins', name: 'Coins', type: 'number', start: 0, audience: 'sheet', display: 'counter', min: 0 },
+      { id: 'f_pick', name: 'Lockpick', type: 'number', start: 1, audience: 'hidden', display: 'counter', min: 0, spendCost: 1, onUse: [stealCard('pk')] },
+    ],
+    rounds: [
+      {
+        ...board,
+        id: 'r_thief',
+        mover: { kind: 'dice', dice: 'd6' },
+        spaces: [
+          sp('h0', 'Start', 300, 300, ['h1']),
+          sp('h1', 'Thief', 600, 300, ['h2'], { onLand: [stealCard('st')] }),
+          sp('h2', 'Treasure', 900, 300, ['h3'], { onLand: [{ id: 'tc', do: 'stat', field: 'f_coins', op: 'add', amount: 1, who: 'ask' }, stealCard('ts')] }),
+          sp('h3', 'Finish', 1200, 300, []),
+        ],
+      },
+    ],
+  };
+  const thiefFile = resultsPath('boardgame-thief.json');
+  writeFileSync(thiefFile, JSON.stringify(thiefGame));
+  const ctxT = await browser.newContext({ viewport: { width: 1500, height: 1000 } });
+  const tp = await ctxT.newPage();
+  tp.on('pageerror', (e) => errors.push(`[thief] ${e.message}`));
+  tp.on('dialog', (d) => d.accept());
+  await tp.goto(pathToFileURL(file).href);
+  await openGameFile(tp, thiefFile);
+  await tp.getByText(/^Opened “/).waitFor();
+  await tp.getByRole('button', { name: '▶ Play' }).click();
+  await tp.getByRole('button', { name: 'Start game ▶' }).click();
+  await tp.locator('.bh').waitFor();
+  if (await stageBoxIn(tp).locator('.title-card').count()) await stageBoxIn(tp).locator('.title-card').click();
+  const blurT = () => tp.evaluate(() => /** @type {HTMLElement | null} */ (document.activeElement)?.blur?.());
+  const [annT, bobT] = [0, 1].map((i) => tp.locator('.stage .strip .card').nth(i));
+  // Ann lands on Thief: its button puts the card up under the landing box; no score changes yet.
+  await tp.getByLabel('Steps').fill('1');
+  await tp.getByLabel('Steps').press('Enter');
+  const landingT = tp.locator('.bh [data-landing]');
+  await landingT.getByRole('button', { name: 'Steal $200', exact: true }).click();
+  const thiefCard = tp.locator('.bh [data-score-card^="wait-"]');
+  await thiefCard.waitFor({ timeout: 5000 });
+  assert(
+    (await thiefCard.innerText()).includes('Thief: Steal $200') && (await thiefCard.getByRole('button', { name: 'Confirm', exact: true }).isDisabled()),
+    `the Thief's steal card waits under the landing box, headed with what ran it, Confirm greyed until who it steals from is picked (${(await thiefCard.innerText()).replace(/\s+/g, ' ')})`,
+  );
+  // Next turn ▶ (N) asks about it while it waits; Esc is Not yet.
+  await blurT();
+  await tp.keyboard.press('n');
+  await goOnCheck(tp, { ready: true }).waitFor();
+  assert(
+    (await goOnCheck(tp).innerText()).includes('“Thief: Steal $200” for Ann isn’t confirmed yet'),
+    `Next turn ▶ asks about the landing's card first (${(await goOnCheck(tp).innerText()).replace(/\s+/g, ' ')})`,
+  );
+  await tp.keyboard.press('Escape');
+  await goOnCheck(tp).waitFor({ state: 'detached' });
+  // Steal from Bob, Confirm: exact, Bob goes below 0. Ctrl+Z takes both back and the card returns.
+  await thiefCard.locator('.row', { hasText: 'Steal from:' }).locator('[data-player-id="p2"]').click();
+  await thiefCard.getByRole('button', { name: 'Confirm', exact: true }).click();
+  await until(async () => /[−-]\$200/.test(await bobT.innerText()) && (await annT.innerText()).includes('$200'), 'Confirm steals $200 from Bob, below 0');
+  assert((await thiefCard.count()) === 0, 'Confirm takes $200 from Bob (below 0) for Ann, and the card goes');
+  await blurT();
+  await tp.keyboard.press('Control+z');
+  await until(async () => !(await bobT.innerText()).includes('200') && (await thiefCard.count()) === 1, 'Ctrl+Z takes the steal back, and the card returns');
+  assert(true, 'Ctrl+Z takes the steal back, and the card waits again');
+  // Skip: dealt with. Next turn ▶ goes on without asking.
+  await thiefCard.getByRole('button', { name: 'Skip', exact: true }).click();
+  await thiefCard.waitFor({ state: 'detached' });
+  await blurT();
+  await tp.keyboard.press('n');
+  await until(async () => (await tp.locator('.bh [data-turn-next]').innerText()).includes('Bob'), 'it’s Bob’s turn');
+  assert((await goOnCheck(tp).count()) === 0, 'with its card skipped, Next turn ▶ goes on without asking');
+  // ▶ Run all on Treasure's card (for Bob, whose turn it is): the coin is given, the card waits under the space's card.
+  await tp.getByLabel("Open a space's card").selectOption({ label: 'Treasure' });
+  const treasure = tp.getByRole('dialog', { name: 'Space: Treasure' });
+  await treasure.getByRole('button', { name: '▶ Run all' }).click();
+  const ranAll = toastsIn(tp, { hasText: 'Coins +1' });
+  await ranAll.waitFor({ timeout: 5000 });
+  const treasureCard = treasure.locator('xpath=..').locator('[data-score-card^="wait-"]');
+  await treasureCard.waitFor({ timeout: 5000 });
+  assert(
+    (await ranAll.innerText()).includes('Treasure: Coins +1: Bob') && (await treasureCard.innerText()).includes('Treasure: Steal $200'),
+    `▶ Run all gives the coin and leaves the steal card waiting under the space's card (${(await ranAll.innerText()).replace(/\s+/g, ' ')})`,
+  );
+  await treasureCard.getByRole('button', { name: 'Skip', exact: true }).click();
+  await treasureCard.waitFor({ state: 'detached' });
+  await treasure.getByRole('button', { name: 'Close' }).click();
+  await treasure.waitFor({ state: 'detached' });
+  // One window: Ann's 🔒 Lockpick spent (▶ Spend or use): its card waits at the top of the panel, naming no token;
+  // Ctrl+Z of the Spend takes the card off with it.
+  await blurT();
+  await tp.keyboard.press('i');
+  const playersT = tp.getByRole('dialog', { name: 'Players' });
+  await playersT
+    .getByRole('group', { name: "Ann's card" })
+    .getByRole('button', { name: /^🔒 Token \d+: more$/ })
+    .click();
+  await openMenu(tp).getByRole('menuitem', { name: '▶ Spend or use' }).click();
+  for (let i = 0; i < 3 && (await playersT.count()); i++) await tp.keyboard.press('Escape');
+  await playersT.waitFor({ state: 'detached' });
+  const spendCard = hostPanelIn(tp).locator('[data-score-card^="wait-"]');
+  await spendCard.waitFor({ timeout: 5000 });
+  const spendWords = (await spendCard.innerText()).replace(/\s+/g, ' ');
+  assert(
+    spendWords.includes('Ann spends or uses a token: Steal $200') && !spendWords.includes('Lockpick'),
+    `one window: a 🔒 token's Spend card, at the top of the panel, names no token (${spendWords})`,
+  );
+  await blurT();
+  await tp.keyboard.press('Control+z');
+  await spendCard.waitFor({ state: 'detached', timeout: 5000 });
+  assert(true, 'Ctrl+Z of the Spend takes its card off');
+  if (process.env.SHOTS) await tp.screenshot({ path: `${process.env.SHOTS}/boardgame-thief.png` });
+  await ctxT.close();
+
   section('How to win: hidden until the host shows it, behind 🫣 Peek in one window (MERGES-3-SPEC §W)');
   // One window (the panel is on stream), each game in its own context. RULE is in no sample.
   const RULE = 'Collect four Narwhals then reach Finish';

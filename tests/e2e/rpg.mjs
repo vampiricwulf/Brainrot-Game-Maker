@@ -318,6 +318,146 @@ async function secretCard() {
   }
 }
 
+/**
+ * A 💯 Change the score button's card on an RPG object (MERGES-3-SPEC §S), one window: pressed, Old chest's "Halve score"
+ * waits under its card for the host to confirm; a hidden object's is headed "A hidden object", never its name.
+ */
+async function scoreCards() {
+  section('A Score button’s card under an object’s card');
+  const shape = (id, name, x, y, role, more = {}) => ({
+    id,
+    name,
+    kind: 'shape',
+    shape: 'rect',
+    x,
+    y,
+    w: 160,
+    h: 160,
+    rotation: 0,
+    opacity: 1,
+    zIndex: 1,
+    fill: '#887755',
+    stroke: '#000',
+    strokeWidth: 0,
+    radius: 0,
+    role,
+    ...more,
+  });
+  const halve = (id) => ({ id, do: 'score', amount: 0, card: true, effect: { kind: 'multiplyScore', factor: 0.5 } });
+  const game = {
+    id: 'g_rpg_score_cards',
+    version: 2,
+    title: 'RPG score cards',
+    settings: {
+      allowNegativeScores: true,
+      deductOnWrong: true,
+      defaultTimerSeconds: null,
+      finalTimerSeconds: 30,
+      currencySymbol: '$',
+      rollOffDie: 20,
+      pickerFollowsAward: true,
+      timerAutoStart: true,
+      roundIntro: { titleCard: false, tileFill: false, categoryReveal: 'click' },
+      maxPlayers: 8,
+    },
+    players: ['Ann', 'Bob'].map((name, i) => ({ id: `p${i + 1}`, name, color: ['#e6194b', '#3cb44b'][i] })),
+    rounds: [{ id: 'r_rpg', name: 'Adventure', mode: 'rpg', world: 'w1' }],
+    media: [],
+    audio: {},
+    wheels: [],
+    dice: [],
+    theme: {},
+    worlds: [
+      {
+        id: 'w1',
+        name: 'World',
+        maps: [
+          {
+            id: 'm1',
+            name: 'Overworld',
+            cols: 1,
+            rows: 1,
+            screens: [
+              {
+                id: 's_start',
+                name: 'Start',
+                col: 0,
+                row: 0,
+                slide: {
+                  background: { color: '#2f6b3a' },
+                  elements: [
+                    shape('el_chest', 'Old chest', 300, 300, {
+                      class: 'interactable',
+                      actions: [{ id: 'a_give', do: 'score', amount: 400, who: 'ask' }, halve('a_chest')],
+                    }),
+                    shape('el_trap', 'Trap', 1300, 300, { class: 'hazard', actions: [halve('a_trap')] }, { secret: true }),
+                  ],
+                },
+              },
+            ],
+            visibility: 'discovered',
+            showExits: true,
+            revealNeighbors: false,
+            diagonals: false,
+            wrap: false,
+            transition: 'cut',
+          },
+        ],
+      },
+    ],
+  };
+  const gameFile = resultsPath('rpg-score-cards.json');
+  writeFileSync(gameFile, JSON.stringify(game));
+  const ctx = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
+  try {
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errors.push(`[score cards] ${e.message}`));
+    await p.goto(pathToFileURL(file).href);
+    await openGameFile(p, gameFile);
+    await p.getByText(/^Opened “/).waitFor();
+    await editorReady(p);
+    await p.getByRole('button', { name: '▶ Play' }).click();
+    await p.getByRole('button', { name: 'Start game ▶' }).waitFor();
+    await p.locator('.mode', { hasText: 'Single window' }).click();
+    await p.getByRole('button', { name: 'Start game ▶' }).click();
+    await p.locator('.rh').waitFor();
+    // Old chest's “Halve score”: pressed, its card waits under the object's card (for whoever is here), nothing given yet.
+    // (Its +$400 first, so there's a score to halve.)
+    await p.locator('.rh .objs button', { hasText: 'Old chest' }).click();
+    const chest = p.getByRole('dialog', { name: 'Object: Old chest' });
+    await chest.waitFor();
+    await chest.getByRole('button', { name: '+$400', exact: true }).click();
+    await chest.getByRole('button', { name: 'Halve score', exact: true }).click();
+    const chestCard = chest.locator('xpath=..').locator('[data-score-card^="wait-"]');
+    await chestCard.waitFor({ timeout: 5000 });
+    const chestWords = (await chestCard.innerText()).replace(/\s+/g, ' ');
+    assert(
+      chestWords.includes('Old chest: Halve score') && chestWords.includes('Ann: −$200') && chestWords.includes('Bob: −$200'),
+      `an object's “Halve score” card waits under its card, for whoever is here, its change shown before it's given (${chestWords})`,
+    );
+    await chestCard.getByRole('button', { name: 'Confirm', exact: true }).click();
+    await chestCard.waitFor({ state: 'detached' });
+    assert(true, 'Confirm gives it, and the card goes');
+    await chest.getByRole('button', { name: 'Close', exact: true }).click();
+    await chest.waitFor({ state: 'detached' });
+    // One window: the hidden Trap's card is headed “A hidden object”, never its name.
+    await p.locator('.rh .objs button', { hasText: 'Hidden object' }).click();
+    const trap = p.getByRole('dialog', { name: /^Object: / });
+    await trap.waitFor();
+    await trap.getByRole('button', { name: 'Halve score', exact: true }).click();
+    const trapCard = trap.locator('xpath=..').locator('[data-score-card^="wait-"]');
+    await trapCard.waitFor({ timeout: 5000 });
+    const trapWords = (await trapCard.innerText()).replace(/\s+/g, ' ');
+    assert(
+      trapWords.includes('A hidden object: Halve score') && !trapWords.includes('Trap'),
+      `one window: a hidden object's card is headed “A hidden object”, never its name (${trapWords})`,
+    );
+    await p.close();
+  } finally {
+    await ctx.close();
+  }
+}
+
 /** The big world's checklist lines, read as it opens in the editor (checked at the end). */
 let bigWorldChecklist = '';
 
@@ -3414,6 +3554,7 @@ try {
   await hiddenLooks();
   await screenButton();
   await doorWays();
+  await scoreCards();
   assert(!errors.length, 'no page errors with hidden objects' + (errors.length ? `: ${errors.join('; ')}` : ''));
   assert(!/Pot pile|points nowhere/.test(bigWorldChecklist), `the big world's checklist doesn't flag the pile of the game's own token (${bigWorldChecklist})`);
   console.log('rpg: all passed');

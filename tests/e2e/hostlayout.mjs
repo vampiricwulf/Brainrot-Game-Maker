@@ -171,7 +171,12 @@ const game = {
       name: 'Board game',
       mode: 'boardgame',
       slide: { background: { color: '#1d5e3a' }, elements: [] },
-      spaces: [sp('b0', 'Start', 300, 300, ['b1']), sp('b1', 'Middle', 900, 300, ['b2']), sp('b2', 'Finish', 1500, 300, [])],
+      // (Middle steals as a card: its card waits under the landing box, MERGES-3-SPEC §S.5.)
+      spaces: [
+        sp('b0', 'Start', 300, 300, ['b1']),
+        { ...sp('b1', 'Middle', 900, 300, ['b2']), onLand: [{ id: 'mst', do: 'score', amount: 0, card: true, effect: { kind: 'steal', amount: 200 } }] },
+        sp('b2', 'Finish', 1500, 300, []),
+      ],
       mover: { kind: 'dice', dice: 'dp1' },
       // (A zone with buttons of its own: on the turn of a player in it they show in the turn box, MERGES-3-SPEC §Z.5.)
       zones: [
@@ -1088,6 +1093,33 @@ try {
     if (process.env.SHOTS) await p2.screenshot({ path: `${process.env.SHOTS}/hostlayout-zone-turn.png` });
     await p2.keyboard.press('Control+z');
     await zoneRow.waitFor({ state: 'detached' });
+  }
+  // A landing's 💯 score card (MERGES-3-SPEC §S.5): at 1280×720 beside the stage, Middle's “Steal $200” pressed puts its
+  // card under the landing box, its Confirm in sight where a click reaches it, the stage its size. Skip, then Ctrl+Z.
+  {
+    const stageWas = await stageBoxIn(p2).boundingBox();
+    await p2.getByLabel('Steps').fill('1');
+    await p2.getByLabel('Steps').press('Enter');
+    const landing = hostPanelIn(p2).locator('.bh [data-landing]');
+    await landing.getByRole('button', { name: 'Steal $200', exact: true }).click();
+    const card = hostPanelIn(p2).locator('.bh [data-score-card^="wait-"]');
+    await card.waitFor();
+    await p2.waitForTimeout(300);
+    const confirmSeen = await card.getByRole('button', { name: 'Confirm', exact: true }).evaluate((b) => {
+      const r = b.getBoundingClientRect();
+      return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight + 0.5 && b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    });
+    const stageNow = await stageBoxIn(p2).boundingBox();
+    assert(
+      confirmSeen && Math.abs(stageNow.width - stageWas.width) < 1 && Math.abs(stageNow.height - stageWas.height) < 1,
+      `beside the stage at 1280×720, a landing's score card waits under the landing box, its Confirm in sight, the stage its size (${confirmSeen})`,
+    );
+    if (process.env.SHOTS) await p2.screenshot({ path: `${process.env.SHOTS}/hostlayout-score-card.png` });
+    await card.getByRole('button', { name: 'Skip', exact: true }).click();
+    await card.waitFor({ state: 'detached' });
+    await p2.evaluate(() => /** @type {HTMLElement | null} */ (document.activeElement)?.blur?.());
+    await p2.keyboard.press('Control+z');
+    await until(async () => !(await landing.count()) || !(await landing.innerText()).includes('Middle'), 'Ctrl+Z takes Ann back off Middle');
   }
   // A double-click on ◀ Previous round goes back one round, not two (its second click lands on the new one).
   await p2.waitForTimeout(450);
