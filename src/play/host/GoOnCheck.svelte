@@ -316,6 +316,7 @@
       style:bottom="{place.spot.bottom}px"
       style:min-width="{place.spot.width}px"
       style:min-height="{place.spot.height}px"
+      style:max-width={check.step.away ? `${place.spot.width}px` : undefined}
     >
       <span class="step">{spotLabel(check.step)}</span>
       <small>{must ? CHECK.comesOnce : left.length ? CHECK.waits : ''}</small>

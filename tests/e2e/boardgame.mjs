@@ -1576,10 +1576,10 @@ try {
   const goOnWords = (await anyway(five).innerText()).replace(/\s+/g, ' ').trim();
   const notYetWords = (await notYet(five).innerText()).replace(/\s+/g, ' ').trim();
   assert(goOnWords === 'Back 3 spaces without it N again' && notYetWords.endsWith('Esc'), `the check's buttons: “${goOnWords}” and “${notYetWords}”`);
-  // Where the blue button was (a spot, drawn where there's room for it): the move waits for the card, not Next ▶.
+  // Where the blue button was: the move waits for the card, not Next ▶.
   const spotStep = goOnCheck(five).locator('.spot .step');
-  const spotWords = (await spotStep.count()) ? (await spotStep.innerText()).trim() : '';
-  assert(!(await spotStep.count()) || spotWords === 'Back 3 spaces', `the blue button's spot names the move (${spotWords})`);
+  const spotWords = (await spotStep.count()) ? (await spotStep.innerText()).trim() : '(no spot)';
+  assert((await spotStep.count()) === 1 && spotWords === 'Back 3 spaces', `the blue button's spot names the move (${spotWords})`);
   await five.keyboard.press('Escape');
   await goOnCheck(five).waitFor({ state: 'detached', timeout: 5000 });
   assert(
@@ -1639,6 +1639,22 @@ try {
   );
   // The kept row stays through the turn (Undo doesn't take it) and goes at Next turn ▶.
   assert((await kept.count()) === 1, 'the kept row stays through the turn, Ctrl+Z too');
+  // The next spin drops it: a wheel up again is a new spin.
+  await landing.getByRole('button', { name: 'Spin Chance' }).click();
+  await kept.waitFor({ state: 'detached', timeout: 5000 });
+  await stepButton(box, '🎡 Spin!').click();
+  await back3.waitFor({ timeout: 8000 });
+  await box.locator('.chip[data-player-id="p1"]').click();
+  // N in the Move's check: the move without the card. The wheel goes, Ann walks back 3 again, and the coin waits again.
+  await back3.click();
+  await goOnCheck(five, { ready: true }).waitFor();
+  await five.keyboard.press('n');
+  await wheelUp.waitFor({ state: 'detached', timeout: 5000 });
+  await kept.waitFor({ timeout: 5000 });
+  assert(
+    !(await goOnCheck(five).count()) && (await landing.innerText()).includes('Landed on ?') && (await kept.innerText()).startsWith('From Chance → Back 3:'),
+    `N in the check moves without the card: Ann is on the secret space again, the coin in a new kept row (${(await landing.innerText()).replace(/\s+/g, ' ')})`,
+  );
   await mainButton(five, 'Next turn ▶').click({ modifiers: ['Shift'] });
   await kept.waitFor({ state: 'detached', timeout: 5000 });
   await ctx5.close();
