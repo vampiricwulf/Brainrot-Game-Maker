@@ -23,7 +23,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - A 👁 Show to viewers or 🙈 Hide from viewers button can aim at a board game's 🏆 How to win, so a space can reveal the real rule when someone lands on it. A space's list offers it, and so do a token's Spend, a wheel slice and a die face once the game has a board-game round. Its button says "Show How to win", never the rule. Pressed outside a board-game round, it says so and changes nothing (d8d57281).
 - An off-board zone has its own buttons (a shop, a wheel, an "Escape: roll dice"), run from its card: a zone's line in 📍 Spaces… and its label on the stage open the card, with its notes and buttons (not while ✎ Edit board is on) (e9976c34, 8330d257, ecbb57d3).
 - When the turn comes to a player in a zone, the zone's buttons show in the host panel for that player (f42a4be6).
-- A 💯 Change the score button on a board space, a zone, an RPG object or a token's Spend can set, multiply, steal or swap scores, and can ask you to confirm as a card: press the button, then pick who on the card under it and Confirm (or Skip). The card starts with whoever set it off; it is exact (a Bankrupt or a steal can take a score below 0); a token's Spend card shows at the top of the panel and the token stays spent if you skip it; a landing's card is asked about at Next turn ▶; Undo of the Spend or the landing takes the card off. In single-window mode its heading keeps the quiet words of what ran it ("? (secret)", "spends or uses a token", "A hidden object") (faeeabca, 47fe346e, 4f397343, 3c65fb24).
+- A 💯 Change the score button on a board space, a zone, an RPG object or a token's Spend can set, multiply, steal or swap scores, and can ask you to confirm as a card: press the button, then pick who on the card under it and Confirm (or Skip). The card starts with whoever set it off; it is exact (a Bankrupt or a steal can take a score below 0); a token's Spend card shows at the top of the panel and the token stays spent if you skip it (a second Spend adds its own card); a landing's card is asked about at Next turn ▶, also when pressed on the landed space's own card; Undo of the Spend or the landing takes the card off. In single-window mode its heading keeps the quiet words of what ran it ("? (secret)", "spends or uses a token", "A hidden object") (faeeabca, 47fe346e, 4f397343, 3c65fb24, 4d74d4a5).
 
 ### Changed
 
@@ -34,6 +34,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
+- A wheel's or dice's score card no longer loses points to a player removed from the show: a steal's share goes to the others, and a card left with nobody to give to or take from waits for you to pick someone (36071216).
 - In one window a Go to a screen button no longer names a screen the party hasn't visited yet (e80ba048).
 - In one window a board game's How to win that isn't on the board no longer shows in the host panel, where viewers can read it: it says "How to win (secret)", and you hold 🫣 Peek to read it until you show it (c79e7d17).
 - A 🎲 Roll dice button keeps working when its saved dice are renamed, the checklist names one whose dice were deleted, and copying it to another game brings the dice (fb6021c5, 3dd6e9ef, fef2832b, e6fb754c, a1bfcd6c, 5569044c, 82cb895e).
