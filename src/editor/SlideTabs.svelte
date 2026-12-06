@@ -23,7 +23,8 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { app, toast } from '../lib/app.svelte';
-  import { clipboard, copySlide, takeCopiedSlide } from '../lib/clipboard.svelte';
+  import { clipboard, copySlide } from '../lib/clipboard.svelte';
+  import { takeCopiedSlide } from '../lib/roundcopy';
   import { step } from '../lib/history.svelte';
   import type { Place, Side } from '../lib/nav.svelte';
   import { clueCardName, MAX_CARDS, questionSlides, slideText, type ClueCard, type ExtraSlide, type Id, type Slide } from '../lib/model';

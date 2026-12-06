@@ -44,8 +44,8 @@
     elementMediaIds,
     pastingGone,
     pastingOurs,
-    takeCopiedSlide,
   } from '../../lib/clipboard.svelte';
+  import { takeCopiedSlide } from '../../lib/roundcopy';
   import { announce } from '../../lib/announce';
   import { copyIsTheBrowsers } from '../../lib/undokeys';
   import { dropdown } from '../../lib/menustate.svelte';

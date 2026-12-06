@@ -2,11 +2,11 @@
 // it uses from its game (an RPG round its world; any round the wheels, dice, tokens, stats, shops and 🤫 Cards its
 // tiles, objects and spaces point at, and the files it all shows), and the game it goes into adds the ones it hasn't got.
 // Import rounds… brings 🎭 deals the same way, each with the wheel it draws from (and the files its cards show).
-import { clipboard, mediaShownBy, type RoundBundle } from './clipboard.svelte';
+import { adoptMedia, adoptUsedBy, clipboard, elementMediaIds, mediaShownBy, type RoundBundle } from './clipboard.svelte';
 import { uniqueMediaName } from './medianame';
 import { uploadedFamily } from './fonts';
 import type { Json, Op } from './historyops';
-import { isRpg, newId, roundName, type DealPreset, type Game, type MediaRef, type Round } from './model';
+import { isRpg, newId, roundName, type DealPreset, type Game, type MediaRef, type Round, type Slide } from './model';
 import { clone, reidRound, retargetShows } from './ops';
 import { withCopies } from './phonecopies';
 
@@ -329,13 +329,25 @@ function addThings<T extends Things>(game: Game, bundle: T, ids: CopyIds, copied
   const { b, changed } = settleIds(game, named.b, ids);
   for (const id of named.copies) changed.add(id);
   for (const n of named.merged) if (!merged?.includes(n)) merged?.push(n);
+  addSettled(game, b, changed, copied, ['wheels', 'dice']);
+  addMedia(game, b.media);
+  return b;
+}
+
+/**
+ * Add the things of a settled bundle `b` that `game` hasn't got by id: those in `changed` came in as copies, named apart
+ * from this game's and said in `copied` ("“Potion” token"). (`always`: kinds whose list is set again even with nothing
+ * to add.) Returns what was added.
+ */
+function addSettled(game: Game, b: Things, changed: ReadonlySet<string>, copied?: string[], always: readonly Kind[] = []): Named[] {
+  const added: Named[] = [];
   for (const [kind, word] of KINDS) {
     const list = (game[kind] ?? []) as Named[];
     const extra = clone(((b[kind] ?? []) as Named[]).filter((x) => !list.some((y) => y.id === x.id)));
-    if (!extra.length && kind !== 'wheels' && kind !== 'dice') continue;
+    if (!extra.length && !always.includes(kind)) continue;
     for (const x of extra)
       if (changed.has(x.id)) {
-        copied?.push(x.name.trim() ? `“${x.name}” ${kindWord(kind, x, word)}` : `untitled ${kindWord(kind, x, word)}`);
+        copied?.push(thingWords(kind, x, word));
         // Two of one name (this game's and the copy) would be hard to tell apart in their list. (An untitled 🤫 Card
         // stays untitled: its list numbers it.)
         if (x.name.trim())
@@ -345,9 +357,102 @@ function addThings<T extends Things>(game: Game, bundle: T, ids: CopyIds, copied
           );
       }
     (game as Record<Kind, Named[]>)[kind] = [...list, ...extra];
+    added.push(...extra);
   }
-  addMedia(game, b.media);
-  return b;
+  return added;
+}
+
+/** A thing as a message names it: "“Potion” token", "untitled card". */
+const thingWords = (kind: Kind, x: Named, word: string): string =>
+  x.name.trim() ? `“${x.name}” ${kindWord(kind, x, word)}` : `untitled ${kindWord(kind, x, word)}`;
+
+/** What a paste can bring along with it: the clipboard's lists, which pile up across copies (holdUsedBy). */
+export type Held = Pick<RoundBundle, 'wheels' | 'dice' | 'statFields' | 'shops' | 'cards' | 'media'>;
+
+/** What addCopied gives back. */
+export interface Copied<T> {
+  /** The pasted thing, its references pointing at what this game now has (its own, or what came in). */
+  pasted: T;
+  /** What to say about it ('' for nothing: an ordinary paste is quiet). */
+  said: string;
+}
+
+/** The kinds a paste brings, in the order they settle (tokens and stats before the shops that sell them). */
+const PASTE_KINDS = KINDS.filter((k): k is Exclude<(typeof KINDS)[number], readonly ['worlds', string]> => k[0] !== 'worlds');
+type PasteKind = (typeof PASTE_KINDS)[number][0];
+
+/**
+ * The copies pastes made, by the game pasted into and the copied thing's id: a second paste of it uses the same copy
+ * ("Gold (copy)", not "Gold (copy 2)"). It lasts as long as the clipboard does (the page).
+ */
+const pasteCopies = new Map<string, CopyIds>();
+
+/**
+ * Paste `pasted` (copied from this game or another, with what it uses held on the clipboard: `held`) into `game`, with
+ * the round's name rule (MERGES-3-SPEC §X.2). Of what `held` has, only what `pasted` uses comes into question, however
+ * far (a token's Spend button's wheel), but not through one this game has by id: that is this game's own, whatever its
+ * content (the clipboard holds what it was when copied), and "Kept this game’s “Gold”" is said when the two differ.
+ * One this game hasn't got by id is matched by name and content (settleNames: a token when it's the same thing to hold,
+ * a stat by name and type, a shop or 🤫 Card the same apart from its ids, an untitled 🤫 Card by id only; wheels and
+ * dice by id only), so this game's own is used ("Used this game’s “Gold”"); one of a name here with other content comes
+ * in as a copy, named apart ("Gold (copy)"); any other comes in as it is, quietly. The files the pasted thing and what
+ * came in show come too, with their 🗜 copies for phones. Never settleIds: a paste must not give a new id to a thing
+ * whose id this game has. `live`: pasting during a show, where the panel may be on stream: what is said is a count,
+ * naming nothing. Call it inside the paste's step (one Ctrl+Z takes what came in away too), and use what it returns.
+ */
+export function addCopied<T>(game: Game, pasted: T, held: Held = clipboard, opts: { live?: boolean } = {}): Copied<T> {
+  const heldOf = (kind: PasteKind) => (held[kind] ?? []) as Named[];
+  const mineOf = (kind: PasteKind, id: string) => ((game[kind] ?? []) as Named[]).find((y) => y.id === id);
+  // What it uses of what's held, until nothing more comes in (a shop's tokens, a token's Spend buttons' wheels…).
+  const pick = (json: string) => PASTE_KINDS.map(([k]) => heldOf(k).filter((x) => json.includes(x.id) && !mineOf(k, x.id)));
+  let found = pick(JSON.stringify(pasted ?? null));
+  for (let more = pick(JSON.stringify([pasted, found])); more.flat().length > found.flat().length; more = pick(JSON.stringify([pasted, found]))) found = more;
+  // This game's own by id, where the copied one differs.
+  const uses = JSON.stringify([pasted, found]);
+  const kept: string[] = [];
+  for (const [kind, word] of PASTE_KINDS)
+    for (const x of heldOf(kind)) {
+      const mine = uses.includes(x.id) && mineOf(kind, x.id);
+      if (mine && !sameContent(mine, x)) kept.push(thingWords(kind, mine, word));
+    }
+  const ids = pasteCopies.get(game.id) ?? new Map<string, string>();
+  pasteCopies.set(game.id, ids);
+  const bundle = {
+    pasted: clone(pasted),
+    worlds: [],
+    media: [],
+    ...Object.fromEntries(PASTE_KINDS.map(([k], i) => [k, clone(found[i])])),
+  } as unknown as Things & {
+    pasted: T;
+  };
+  const named = settleNames(game, bundle, ids);
+  const b = named.b;
+  const copied: string[] = [];
+  const added = addSettled(game, b, named.copies, copied);
+  // The files it shows and what came in shows (not those of this game's own), with their 🗜 copies for phones.
+  const files = mediaShownBy([b.pasted, added], held.media).filter((m) => !game.media.some((x) => x.id === m.id));
+  const fileIds = new Set(files.map((m) => m.id));
+  addMedia(game, [...files, ...held.media.filter((m) => m.phoneCopy && fileIds.has(m.phoneCopy.of))]);
+  return { pasted: b.pasted, said: copiedWords(kept, named.merged, copied, !!opts.live) };
+}
+
+/**
+ * What a paste says (addCopied): this game's own kept, used, and copies made, by name; during a show (`live`) a count
+ * only ("Pasted: 2 things matched ones this game has"), as the host panel may be on stream and masks a token's name.
+ */
+export function copiedWords(kept: readonly string[], merged: readonly string[], copied: readonly string[], live = false): string {
+  if (live) {
+    const things = (n: number) => `${n} thing${n === 1 ? '' : 's'}`;
+    const matched = kept.length + merged.length;
+    const n = copied.length;
+    const copies = `came in as ${n === 1 ? 'a copy' : 'copies'}`;
+    const ours = `matched ${matched === 1 ? 'one' : 'ones'} this game has`;
+    const said = matched && n ? `${things(matched)} ${ours}, ${n} ${copies}` : matched ? `${things(matched)} ${ours}` : n ? `${things(n)} ${copies}` : '';
+    return said && `Pasted: ${said}`;
+  }
+  const list = (l: readonly string[]) => (l.length === 1 ? l[0] : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`);
+  const keptWords = kept.length ? `Kept this game’s ${list(kept)} (the copied ${kept.length === 1 ? 'one was' : 'ones were'} different)` : '';
+  return [keptWords, mergedMessage(merged), copiesMessage(copied)].filter(Boolean).join('. ');
 }
 
 /**
@@ -435,12 +540,15 @@ export function addDealFrom(game: Game, source: Game, deal: DealPreset, copied?:
   return game.deals[game.deals.length - 1];
 }
 
-/** What to say about things that came in as copies ("Brought the file’s “Adventure” world as a copy…"), or ''. */
-export function copiesMessage(copied: readonly string[], from: string): string {
+/**
+ * What to say about things that came in as copies ("Brought the file’s “Adventure” world as a copy…"; with no `from`, a
+ * paste's: "Brought the pasted “Gold” token as a copy…"), or ''.
+ */
+export function copiesMessage(copied: readonly string[], from?: string): string {
   if (!copied.length) return '';
   const one = copied.length === 1;
   const list = one ? copied[0] : `${copied.slice(0, -1).join(', ')} and ${copied[copied.length - 1]}`;
-  return `Brought ${from}’s ${list} as ${one ? 'a copy' : 'copies'} (this game’s ${one ? 'is' : 'are'} unchanged)`;
+  return `Brought ${from ? `${from}’s` : 'the pasted'} ${list} as ${one ? 'a copy' : 'copies'} (this game’s ${one ? 'is' : 'are'} unchanged)`;
 }
 
 /** What to say about this game's tokens, stats or shops a round now uses ("Used this game’s “HP” and “Gold”"), or ''. */
@@ -492,10 +600,13 @@ export async function settleFiles(
   return { game: JSON.parse(json), store, copies };
 }
 
-/** Add files of another game that this one hasn't got (a name already taken here gets another). */
+/**
+ * Add files of another game that this one hasn't got (a name already taken here gets another). A 🗜 copy for phones
+ * comes only for a file with none here: a file has one at most (repairGame).
+ */
 export function addMedia(game: Game, refs: readonly MediaRef[]): void {
   for (const m of refs)
-    if (!game.media.some((x) => x.id === m.id))
+    if (!game.media.some((x) => x.id === m.id || (!!m.phoneCopy && x.phoneCopy?.of === m.phoneCopy.of)))
       game.media.push({
         ...clone(m),
         name: uniqueMediaName(
@@ -503,6 +614,19 @@ export function addMedia(game: Game, refs: readonly MediaRef[]): void {
           m.name,
         ),
       });
+}
+
+/**
+ * The copied slide to paste, made afresh (new ids), with its files and what it uses brought into `game` that it
+ * hasn't: inside the paste's step, so one Ctrl+Z takes them out too. Null with none copied.
+ */
+export function takeCopiedSlide(game: Game): Slide | null {
+  if (!clipboard.slide) return null;
+  const s = clone(clipboard.slide);
+  for (const e of s.elements) e.id = newId();
+  adoptMedia(game, elementMediaIds(s.elements, s.background));
+  adoptUsedBy(game, s);
+  return { background: s.background, elements: s.elements };
 }
 
 /** Where a new round goes: at the end, before any Final rounds there (so the Final stays last), unless it's a Final. */

@@ -279,3 +279,31 @@ describe('a round handing out an untitled 🤫 Card, into another game', () => {
     expect(copied).toEqual(['untitled card']);
   });
 });
+
+describe('the 🗜 copy for phones of a copied thing’s picture (MERGES-3-SPEC §X.3)', () => {
+  it('holdUsedBy keeps a card picture’s phone copy, and a later item copy (holdMedia’s rebuild) doesn’t prune it', () => {
+    const a = newGame();
+    const map: SavedCard = { id: newId(), name: 'Treasure map', ...textSlide('X marks the spot') };
+    map.elements.push(newImageEl('m3'));
+    a.cards = [map];
+    a.media.push(
+      { id: 'm3', name: 'map.png', mime: 'image/png', size: 10, kind: 'image' },
+      { id: 'm3p', name: 'map (phones).webp', mime: 'image/webp', size: 5, kind: 'image', phoneCopy: { of: 'm3' } },
+      { id: 'pic', name: 'pic.png', mime: 'image/png', size: 10, kind: 'image' },
+      { id: 'picp', name: 'pic (phones).webp', mime: 'image/webp', size: 5, kind: 'image', phoneCopy: { of: 'pic' } },
+    );
+    clipboard.cards = [];
+    clipboard.media = [];
+    clipboard.elements = [];
+    clipboard.slide = null;
+    clipboard.actions = [{ id: newId(), do: 'card', slide: { background: {}, elements: [] }, saved: map.id, to: 'trigger' }];
+    holdUsedBy(a, clipboard.actions);
+    expect(clipboard.media.map((m) => m.id)).toEqual(['m3', 'm3p']);
+    // An item copied since (in another game, which has neither): the card's files and copy stay, the item's join them.
+    const b = newGame();
+    copyElements(b, [newImageEl('nothere')], null);
+    expect(clipboard.media.map((m) => m.id)).toEqual(['m3', 'm3p']);
+    copyElements(a, [newImageEl('pic')], null);
+    expect(clipboard.media.map((m) => m.id).sort()).toEqual(['m3', 'm3p', 'pic', 'picp']);
+  });
+});

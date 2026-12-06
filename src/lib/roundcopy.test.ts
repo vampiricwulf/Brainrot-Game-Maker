@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   addBundledRound,
+  addCopied,
   addDealFrom,
   bringAlong,
   dealWheelName,
   bundleRound,
+  copiedWords,
   copiesMessage,
   copyRound,
   mergedMessage,
@@ -15,6 +17,7 @@ import {
   stepsBringBackObjectFields,
   stepsBringBackOutcomes,
   type CopyIds,
+  type Held,
 } from './roundcopy';
 import { keepScreen } from './rpg';
 import { clipboard } from './clipboard.svelte';
@@ -28,7 +31,7 @@ import { newDice, newWheel } from './tools';
 import { DEAL_TEMPLATES, dealFromTemplate } from './deals';
 import { actionProblem } from './refs';
 import { newBoardGameRound } from './boardgame';
-import { newTextEl, type Action, type WheelSegment } from './model';
+import { newId, newTextEl, textSlide, type Action, type WheelSegment } from './model';
 import { WHEEL_TEMPLATES, wheelFromTemplate } from './wheeltemplates';
 
 describe('rounds between games', () => {
@@ -674,5 +677,125 @@ describe('an undo history goes on after an update (migrationKeeps)', () => {
       expect(stepsBringBackObjectFields(step(plain, button))).toBe(false);
       expect(stepsBringBackObjectFields(step(button, moved))).toBe(false);
     });
+  });
+});
+
+describe('a paste between games: one rule for what comes along (addCopied, MERGES-3-SPEC §X)', () => {
+  /** A game with a Gold token, a Potion that costs 2 Gold, and a shop selling Potions for Gold (and an unused token). */
+  function shopGame() {
+    const g = newGame();
+    const gold = newStatField('Gold');
+    const potion = { ...newStatField('Potion'), price: 2 };
+    const shop = { id: newId(), name: 'Shop', currency: gold.id, stock: [{ item: potion.id, qty: null }] };
+    g.statFields = [newStatField('Unused'), gold, potion];
+    g.shops = [shop];
+    return { g, gold, potion, shop };
+  }
+  /** What the clipboard holds after copying from `g` (its lists whole: more than any one paste uses). */
+  const heldOf = (g: Game): Held =>
+    clone({ wheels: g.wheels, dice: g.dice, statFields: g.statFields ?? [], shops: g.shops ?? [], cards: g.cards ?? [], media: g.media });
+  const give = (field: string, amount = 3): Action => ({ id: newId(), do: 'stat', field, op: 'add', amount });
+
+  it('a pasted “Give 3 Gold” is re-pointed at this game’s own Gold (the same name and content), and says so', () => {
+    const a = shopGame();
+    const b = newGame();
+    const mine = newStatField('Gold');
+    b.statFields = [mine];
+    const out = addCopied(b, [give(a.gold.id)], heldOf(a.g));
+    expect(b.statFields.map((f) => f.name)).toEqual(['Gold']);
+    expect(out.pasted[0].do === 'stat' && out.pasted[0].field).toBe(mine.id);
+    expect(out.said).toBe('Used this game’s “Gold”');
+  });
+
+  it('only what the pasted thing uses comes in, however far, though the clipboard holds more', () => {
+    const a = shopGame();
+    const b = newGame();
+    const out = addCopied(b, [{ id: newId(), do: 'shop', shop: a.shop.id } as Action], heldOf(a.g));
+    expect(b.shops?.map((x) => x.id)).toEqual([a.shop.id]);
+    expect(b.statFields?.map((f) => f.name)).toEqual(['Gold', 'Potion']);
+    // (Nothing like them here: they come in quietly.)
+    expect(out.said).toBe('');
+    expect(b.wheels).toEqual([]);
+  });
+
+  it('a thing with this game’s id but other content is this game’s own, said to differ; the same content says nothing', () => {
+    const a = shopGame();
+    const held = heldOf(a.g);
+    // Copied, then the Potion's price changed and the Unused token deleted here: the paste keeps this game's.
+    a.g.statFields = a.g.statFields!.map((f) => (f.id === a.potion.id ? { ...f, price: 5 } : f)).filter((f) => f.name !== 'Unused');
+    const before = clone(a.g.statFields);
+    const out = addCopied(a.g, [give(a.potion.id)], held);
+    expect(a.g.statFields).toEqual(before);
+    expect(out.pasted[0].do === 'stat' && out.pasted[0].field).toBe(a.potion.id);
+    expect(out.said).toBe('Kept this game’s “Potion” token (the copied one was different)');
+    // Unchanged since the copy: nothing is said, nothing added.
+    const same = addCopied(a.g, [give(a.gold.id)], held);
+    expect(same.said).toBe('');
+    expect(a.g.statFields).toEqual(before);
+  });
+
+  it('a pasted shop this game has by id brings nothing its copied snapshot used, and isn’t walked through', () => {
+    const a = shopGame();
+    const held = heldOf(a.g);
+    // Since the copy, the shop here sells nothing, and the Potion is gone.
+    a.g.shops![0].stock = [];
+    a.g.statFields = a.g.statFields!.filter((f) => f.id !== a.potion.id);
+    const out = addCopied(a.g, [{ id: newId(), do: 'shop', shop: a.shop.id } as Action], held);
+    expect(a.g.statFields.map((f) => f.name)).toEqual(['Unused', 'Gold']);
+    expect(out.said).toBe('Kept this game’s “Shop” shop (the copied one was different)');
+  });
+
+  it('one of a name here with other content comes in as a named copy; a second paste uses the same copy', () => {
+    const a = shopGame();
+    const b = newGame();
+    b.statFields = [{ ...newStatField('Potion'), price: 9 }];
+    const held = heldOf(a.g);
+    const first = addCopied(b, [give(a.potion.id)], held);
+    expect(b.statFields.map((f) => f.name)).toEqual(['Potion', 'Potion (copy)']);
+    const copy = b.statFields[1];
+    expect(first.pasted[0].do === 'stat' && first.pasted[0].field).toBe(copy.id);
+    expect(copy.id).not.toBe(a.potion.id);
+    expect(first.said).toBe('Brought the pasted “Potion” token as a copy (this game’s is unchanged)');
+    const again = addCopied(b, [give(a.potion.id)], held);
+    expect(b.statFields.map((f) => f.name)).toEqual(['Potion', 'Potion (copy)']);
+    expect(again.pasted[0].do === 'stat' && again.pasted[0].field).toBe(copy.id);
+  });
+
+  it('wheels and dice are matched by id only, never by name', () => {
+    const a = newGame();
+    a.wheels.push(newWheel('Spin'));
+    const b = newGame();
+    b.wheels.push(newWheel('Spin'));
+    const out = addCopied(b, [{ id: newId(), do: 'wheel', wheel: a.wheels[0].id } as Action], heldOf(a));
+    expect(b.wheels.map((w) => w.name)).toEqual(['Spin', 'Spin']);
+    expect(out.pasted[0].do === 'wheel' && out.pasted[0].wheel).toBe(a.wheels[0].id);
+    expect(out.said).toBe('');
+  });
+
+  it('a card button’s picture comes with its 🗜 copy for phones', () => {
+    const a = newGame();
+    const map = { id: newId(), name: 'Treasure map', ...textSlide('X') };
+    map.elements.push(newImageEl('m3'));
+    a.cards = [map];
+    a.media.push(
+      { id: 'm3', name: 'map.png', mime: 'image/png', size: 10, kind: 'image' },
+      { id: 'm3p', name: 'map (phones).webp', mime: 'image/webp', size: 5, kind: 'image', phoneCopy: { of: 'm3' } },
+      { id: 'other', name: 'other.png', mime: 'image/png', size: 1, kind: 'image' },
+    );
+    const b = newGame();
+    addCopied(b, [{ id: newId(), do: 'card', slide: { background: {}, elements: [] }, saved: map.id, to: 'trigger' } as Action], heldOf(a));
+    expect(b.cards?.map((c) => c.name)).toEqual(['Treasure map']);
+    expect(b.media.map((m) => m.id)).toEqual(['m3', 'm3p']);
+  });
+
+  it('during a show it says a count, naming nothing', () => {
+    const a = shopGame();
+    const b = newGame();
+    b.statFields = [newStatField('Gold'), { ...newStatField('Potion'), price: 9 }];
+    const out = addCopied(b, [give(a.gold.id), give(a.potion.id)], heldOf(a.g), { live: true });
+    expect(out.said).toBe('Pasted: 1 thing matched one this game has, 1 came in as a copy');
+    expect(copiedWords(['“A” token', '“B” token'], [], [], true)).toBe('Pasted: 2 things matched ones this game has');
+    expect(copiedWords([], [], ['“A” token'], true)).toBe('Pasted: 1 thing came in as a copy');
+    expect(copiedWords([], [], [], true)).toBe('');
   });
 });

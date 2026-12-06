@@ -23,7 +23,7 @@
     stepClue,
     textStyleTargets,
   } from '../lib/ops';
-  import { clipboard, copySlide, takeCopiedSlide } from '../lib/clipboard.svelte';
+  import { clipboard, copySlide } from '../lib/clipboard.svelte';
   import { isMenuKey, keyMenu, showMenu } from '../lib/menustate.svelte';
   import { slideTabMenu, slideTabTitle } from '../lib/slidetabs';
   import { copyIsTheBrowsers } from '../lib/undokeys';
@@ -68,7 +68,7 @@
   import { QUICK_DICE, STD_DICE, tileDice } from '../lib/tools';
   import ToolPopup, { newTool } from './tools/ToolPopup.svelte';
   import { WHEEL_TEMPLATES, wheelFromTemplate } from '../lib/wheeltemplates';
-  import { uniqueName } from '../lib/roundcopy';
+  import { takeCopiedSlide, uniqueName } from '../lib/roundcopy';
   import RewardDialog from './RewardDialog.svelte';
   import { rewardsOffered, rewardWords } from '../lib/rewards';
   import { HOST_VIEWER } from '../lib/visibility';
