@@ -27,6 +27,7 @@ import {
   retargetShow,
   setShowTarget,
   showTargetHere,
+  winTargetFits,
   setButtonDice,
   showTarget,
   type ShowAction,
@@ -329,6 +330,15 @@ describe('a Show / Hide aimed at 🏆 How to win (MERGES-3-SPEC §W.5, W2)', () 
   it('is here only where the list may hold it (a space’s or zone’s; a token’s, a slice’s or a face’s with a board-game round)', () => {
     expect([showTargetHere('w', 'reveal', { ...none, win: true }), showTargetHere('w', 'hide', { ...none, win: true })]).toEqual([true, true]);
     expect([showTargetHere('w', 'reveal', none), showTargetHere('w', 'hide', { ...none, win: false })]).toEqual([false, false]);
+  });
+
+  it('the editor offers it on a space’s list in any game, a token’s, a slice’s or a face’s only with a board-game round, and nowhere else', () => {
+    const plain = newGame();
+    const withBoard = newGame();
+    withBoard.rounds.push(newBoardGameRound('Board'));
+    const places = ['space', 'moves', 'none'] as const;
+    expect(places.map((p) => winTargetFits(p, plain))).toEqual([true, false, false]);
+    expect(places.map((p) => winTargetFits(p, withBoard))).toEqual([true, true, false]);
   });
 
   it('a new Hide with nothing else to aim at aims at it; anything else here comes first', () => {

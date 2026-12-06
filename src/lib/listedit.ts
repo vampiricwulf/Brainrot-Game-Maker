@@ -179,6 +179,13 @@ export function boardKindFits(kind: ActionKind, place: BoardPlace, game: Pick<Ga
 }
 
 /**
+ * Whether a 👁 Show / 🙈 Hide may aim at 🏆 How to win from a list (MERGES-3-SPEC §W.5): a board space's (and a zone's)
+ * always; a token's Spend, a wheel slice's or a die face's once the game has a board-game round; any other never.
+ */
+export const winTargetFits = (place: BoardPlace, game: Pick<Game, 'rounds'>): boolean =>
+  place === 'space' || (place === 'moves' && game.rounds.some(isBoardGame));
+
+/**
  * Copied buttons as a list takes them on paste. A wheel slice's or die face's (`outcome`) keeps them as they are: score
  * cards and effects mean something there. Any other list leaves out a score effect (steal, swap, set, multiply, dice
  * total: it can't work there) and makes a score card a plain button (for the host to pick who, as a new one is). A

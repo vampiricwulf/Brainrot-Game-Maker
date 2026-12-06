@@ -17,7 +17,6 @@
     boardKindFits,
     buttonDice,
     copyActions,
-    firstShowTarget,
     isTalk,
     moveTo,
     newShowTarget,
@@ -27,6 +26,7 @@
     setShowTarget,
     showTarget,
     showTargetHere,
+    winTargetFits,
     aimPastedMove,
     type BoardPlace,
     type ShowHere,
@@ -40,7 +40,6 @@
   import { announce } from '../../lib/announce';
   import {
     cardPlaceholder,
-    isBoardGame,
     isRewardAction,
     newId,
     PLAYER_WHEEL,
@@ -218,14 +217,13 @@
     spaces: board?.spaces.map((sp) => sp.id) ?? [],
     items: covered.map((x) => x.el.id),
     screens: mapScreens.map((x) => x.value.slice(2)),
-    win: !!board || (!reward && !object && (spend || !!outcome) && game.rounds.some(isBoardGame)),
+    win: winTargetFits(boardPlace, game),
   });
   /**
    * What a new Show / Hide aims at here (null: nothing). Masked (one window, in play), never a map screen, as the Screens
    * group is hidden there; How to win is said by name, so it stays.
    */
-  const newTarget = (k: 'reveal' | 'hide'): string | null =>
-    masked ? (firstShowTarget(k, showHere) ?? (showHere.win ? 'w' : null)) : newShowTarget(k, showHere);
+  const newTarget = (k: 'reveal' | 'hide'): string | null => newShowTarget(k, masked ? { ...showHere, screens: [] } : showHere);
   /**
    * Whether a kind can be added (or pasted) here: a Hide needs something to aim at (a map screen too, unless the list is
    * masked, which hides the Screens group), a Show always has the next hidden thing. A board move is offered (`adding`)

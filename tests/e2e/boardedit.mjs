@@ -759,6 +759,8 @@ try {
     showTargets.some((t) => t.startsWith('? (secret)')) && !showTargets.some((t) => t.includes('Space 7')),
     `one window: ⚙ Buttons…’ 👁 Show to viewers lists the secret space as “? (secret)” (${showTargets.join(' | ')})`,
   );
+  // A space's list can aim it at 🏆 How to win too (MERGES-3-SPEC §W.5), said by name, never its words.
+  assert(showTargets.includes('🏆 How to win'), `a space’s 👁 Show to viewers offers 🏆 How to win (${showTargets.join(' | ')})`);
   // …and offers no map screens (one nobody has found would be named on stream).
   const showGroups = await buttonsWin.locator('[data-show-target] optgroup').evaluateAll((gs) => gs.map((g) => g.getAttribute('label')));
   assert(
