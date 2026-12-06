@@ -355,7 +355,8 @@ screen stood on. **(spec's choice: mask it, where the other way was to say on st
 - **The checklist flags a door once.** "the doorway on X leads nowhere" (`rpg.ts:1041-1046`) now means: a Doorway with
   no Go to a screen entry, or with one whose screen is gone. `objectPointsNowhere` (`refs.ts:102`) skips a Doorway's Go
   to a screen entries, so the same door isn't listed twice.
-- **A plain Go to a screen button** keeps its Who and "Pick who it’s for first", its words, no lock ask, silence (the
+- **A plain Go to a screen button** keeps its Who and "Pick who it’s for first", its words (but in one window, where
+  it no longer names a screen the party hasn't stood on, D.4), no lock ask, silence (the
   owner's answer (g)) and its place in ▶ Run all. From a token or a slice it can still be aimed at a screen of any
   world (`world = allWorldsAsOne(game)`), and it still answers "That screen is in “X”, not this round’s world" in play.
 - **▶ Run all on a Doorway skips its ways through** (the owner's answer (c)): `runAllOf` takes the object's kind.
@@ -810,9 +811,10 @@ in one window as it does for a 🤫 offer (`:46`), and Confirm's score events an
   (`zone:<id>`) and a zone's turn row (`'zone-turn'`, Area Z), an RPG object's card, and for a token's Spend at the
   top of the panel (the owner's answer (e)). `CardOffers.svelte` draws both kinds in one place, and no place is
   mounted twice. **(spec's choice.)**
-- **▶ Run all, ▶ Start and the check's ▶ Run never confirm a card: they put it up to wait.** That is what the
-  report's "stop for a card" asks for ("they never confirm a steal or swap unseen"), and it is one rule for a
-  space's card, the landing box, Next turn's check and an RPG object's card:
+- **▶ Run all, ▶ Start and the check's ▶ Run never confirm a card.** ▶ Run all and the check's ▶ Run put it up to
+  wait; ▶ Start leaves it a button for the host to press. That is what the report's "stop for a card" asks for
+  ("they never confirm a steal or swap unseen"), and it is one rule for a space's card, the landing box, Next turn's
+  check and an RPG object's card:
   - **A card is not a deciding action.** `decidingAction` (`bgops.ts:276`) stays a roll, a spin or a question. In the
     code "deciding" is one switch: `runSpace` runs only the first deciding action and nothing else
     (`bgops.ts:203-204`), the space's card shows ▶ Start in place of ▶ Run all (`SpaceCard.svelte:109-113`), and the
@@ -2083,7 +2085,7 @@ takes a second queue; all pull and rebase before every commit, and none leaves e
 first table) uncommitted across steps.
 
 **Three lanes.** Every area is in exactly one lane, and areas that change the same files are in the same lane, in
-build order.
+build order, but for the files in §4.1's first table, which two lanes edit in regions that are apart.
 
 | Lane | Its areas, in order | Its files | Steps, in order |
 |---|---|---|---|
