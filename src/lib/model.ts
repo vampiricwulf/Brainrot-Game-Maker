@@ -8,6 +8,7 @@ import { isThemeColor, isThemeFont, PRESETS, presetTheme, type Theme } from './t
 import { OPTIONAL_THEME_COLORS, THEME_COLORS } from './themefile';
 import { CHOICE_MAX, CHOICES_MAX, type AutoSent } from './buzzproto';
 import type { BuzzState } from './buzz';
+import { savedBoardLists } from './boardlists';
 
 export type Id = string;
 
@@ -2709,7 +2710,7 @@ function actionListsIn(g: Game): unknown[] {
     for (const t of objs(d.totalOutcomes)) lists.push(isObj(t.outcome) ? t.outcome.actions : undefined);
   }
   for (const r of objs(g.rounds)) {
-    if (r.mode === 'boardgame') for (const sp of objs(r.spaces)) lists.push(sp.onPass, sp.onLand);
+    if (r.mode === 'boardgame') lists.push(...savedBoardLists(r));
     if (r.mode === 'board') {
       if (Array.isArray(r.rowOnRight)) lists.push(...r.rowOnRight);
       for (const c of objs(r.categories)) {
@@ -3332,7 +3333,11 @@ function repairGame(g: Game): void {
         if (sp.hiddenLook !== undefined && (sp.hiddenLook !== 'blur' || !sp.secret)) delete sp.hiddenLook;
       }
       r.zones = ownIds<BoardZone>(r.zones);
-      for (const z of r.zones) z.slide = repairSlide(z.slide);
+      for (const z of r.zones) {
+        z.slide = repairSlide(z.slide);
+        // (Its Buttons list: entries that are buttons, each with an id of its own, as a space's lists.)
+        if (z.actions !== undefined) z.actions = ownIds<Action>(z.actions);
+      }
     }
     repairRoundRules(r);
   }
@@ -3529,7 +3534,7 @@ function oneShowTarget(a: Record<string, unknown>): void {
 
 /**
  * Every button list in the game as saved (not repaired yet: each may be anything), as refs.ts allActions finds them:
- * objects' (every look), tokens' Spend, wheel slices', dice faces' and totals', and board spaces'. `objects`: the
+ * objects' (every look), tokens' Spend, wheel slices', dice faces' and totals', and board spaces' and zones'. `objects`: the
  * objects' lists apart too (only there is a pop-up a 💬 Talk). One walk for each repair of every button.
  */
 function buttonLists(g: Game): { objects: unknown[]; all: unknown[] } {
@@ -3548,7 +3553,7 @@ function buttonLists(g: Game): { objects: unknown[]; all: unknown[] } {
     for (const t of (Array.isArray(d.totalOutcomes) ? d.totalOutcomes : []) as unknown[])
       lists.push(isObj(t) && isObj(t.outcome) ? t.outcome.actions : undefined);
   }
-  for (const r of g.rounds) if (isBoardGame(r)) for (const sp of r.spaces) lists.push(sp.onPass, sp.onLand);
+  for (const r of g.rounds) if (isBoardGame(r)) lists.push(...savedBoardLists(r));
   return { objects: objectLists, all: lists };
 }
 
@@ -3556,7 +3561,7 @@ function buttonLists(g: Game): { objects: unknown[]; all: unknown[] } {
  * A sound button's cue is one the app has; an unknown one goes (the button keeps its file). A 👁 Show / 🙈 Hide button
  * aims at one thing (oneShowTarget), only an object's pop-up is a 💬 Talk, and a 🤫 card button pointing at a 🤫 Card
  * holds no copy of it (repairCardAction). Every button in the game, as refs.ts
- * allActions finds them: objects' (every look), tokens' Spend, wheel slices', dice faces' and board spaces'.
+ * allActions finds them: objects' (every look), tokens' Spend, wheel slices', dice faces' and board spaces' and zones'.
  */
 function repairSoundCues(g: Game, ids: Set<Id>): void {
   const { objects: objectLists, all: lists } = buttonLists(g);
@@ -3903,6 +3908,11 @@ export interface BoardZone {
   name: string;
   slide: Slide;
   hostNotes?: string;
+  /**
+   * Its Buttons list (a shop, a wheel, an "Escape: roll dice"), run from its card in play and on the turn of a player in
+   * it: one plain list, as nobody passes or lands on a zone. Absent or empty: none (an older version keeps it unread).
+   */
+  actions?: Action[];
 }
 
 export interface BoardGameRound extends RoundRules {

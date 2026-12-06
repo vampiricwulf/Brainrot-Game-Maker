@@ -53,7 +53,7 @@ import {
 } from './model';
 import { newWheel } from './tools';
 import { validate } from './validate';
-import type { StatField } from './model';
+import type { BoardGameRound, StatField } from './model';
 import { statShows } from './visibility';
 import { actionProblem, allActions } from './refs';
 import { describeAction, needsPlayers } from './actions';
@@ -2683,5 +2683,63 @@ describe('a 👁 Show / 🙈 Hide aimed at How to win as saved (MERGES-3-SPEC §
     expect(showScreen(withScreen)).toBeUndefined();
     expect(withSpace).toEqual({ id: 'b', do: 'reveal', space: 's1' });
     expect(SHOW_TARGETS.indexOf('space')).toBeLessThan(SHOW_TARGETS.indexOf('win'));
+  });
+});
+
+describe('a board game zone’s Buttons list (MERGES-3-SPEC §Z.3)', () => {
+  const plain = (g: unknown) => JSON.parse(JSON.stringify(g));
+  /** The golden old game with a Shadow Realm whose list is `actions`. */
+  const withZone = (actions: unknown) => {
+    const g = plain(OLD_GAME_FILE);
+    g.rounds[3].zones = [{ id: 'z', name: 'Shadow Realm', slide: { background: {}, elements: [] }, actions }];
+    return g;
+  };
+  const zone = (g: Game) => (g.rounds[3] as BoardGameRound).zones[0];
+
+  it('keeps entries that are buttons, each with an id of its own; no list stays none', () => {
+    const m = migrateGame(withZone([{ id: 'a', do: 'note', text: 'Roll a 6' }, 'junk', { id: 'a', do: 'note', text: 'Twin' }]));
+    expect(zone(m).actions!.map((a) => (a.do === 'note' ? a.text : a.do))).toEqual(['Roll a 6', 'Twin']);
+    expect(new Set(zone(m).actions!.map((a) => a.id)).size).toBe(2);
+    const bare = plain(OLD_GAME_FILE);
+    bare.rounds[3].zones = [{ id: 'z', name: 'Shadow Realm', slide: { background: {}, elements: [] } }];
+    expect('actions' in zone(migrateGame(bare))).toBe(false);
+    // (A list that isn't one: empty.)
+    expect(zone(migrateGame(withZone('nope'))).actions).toEqual([]);
+  });
+
+  it('its buttons get what every list’s get: a known sound cue, a Roll dice button linked to its saved dice', () => {
+    const g = withZone([
+      { id: 's', do: 'sound', media: 'm1', cue: 'nope' },
+      { id: 'r', do: 'dice', dice: 'Fate dice' },
+    ]);
+    g.dice = [{ id: 'fate', name: 'Fate dice', showTotal: true, dice: [{ id: 'fd', sides: 6, count: 4 }] }];
+    const m = migrateGame(g);
+    expect(zone(m).actions).toEqual([
+      { id: 's', do: 'sound', media: 'm1' },
+      { id: 'r', do: 'dice', dice: 'Fate dice', diceId: 'fate' },
+    ]);
+    expect(allActions(m).map((a) => a.id)).toEqual(expect.arrayContaining(['s', 'r']));
+    // (A second run changes nothing.)
+    expect(migrateGame(plain(m))).toEqual(m);
+  });
+
+  it('a show saved before tokens: a board step’s zone buttons follow the tokens as its spaces’ do', () => {
+    const g = withZone([]);
+    g.items = [{ id: 'ring', name: 'Ring', stackable: false }];
+    g.statFields = [{ id: 'gold', name: 'Gold', type: 'number', start: 0, audience: 'hud' }];
+    const game = migrateGame(g);
+    const ring = game.statFields!.find((f) => f.name === 'Ring')!.id;
+    const give = { id: 'x', do: 'item', item: 'ring', qty: 1, op: 'give' };
+    const s: any = plain(newSession(game));
+    const board = {
+      spaces: [{ id: 's1', name: 'Start', x: 0, y: 0, color: '#fff', next: [], onLand: [give] }],
+      start: null,
+      zones: [{ id: 'z', actions: [give] }],
+    };
+    s.actionLog = [{ id: 'L1', ts: 1, text: 'Deleted space', before: JSON.stringify({ [`board:${game.rounds[3].id}`]: board }) }];
+    migrateSession(s, game);
+    const kept = JSON.parse(s.actionLog[0].before)[`board:${game.rounds[3].id}`];
+    expect(kept.zones[0].actions[0]).toEqual(kept.spaces[0].onLand[0]);
+    expect(JSON.stringify(kept.zones[0].actions[0])).toContain(ring);
   });
 });

@@ -369,3 +369,24 @@ describe('editing a board during play: one window', () => {
     expect(log()[1]).not.toContain('Trap');
   });
 });
+
+describe('✎ Edit board in play and a zone’s buttons (MERGES-3-SPEC §Z.5)', () => {
+  it('deleting a space unlinks a zone’s Send to it; Undo links it back, Redo unlinks it again', () => {
+    const { game, round, session, id } = setup();
+    const target = id('Space 5');
+    round.zones.push({ id: 'z', name: 'Shadow Realm', slide: { background: {}, elements: [] }, actions: [{ id: 'e', do: 'goto', space: target, who: 'ask' }] });
+    const sendTo = () => round.zones[0].actions![0] as { do: string; space?: string };
+    editDelete(game, session, target);
+    expect(sendTo().space).toBeUndefined();
+    undoAction(session, game);
+    expect(sendTo()).toMatchObject({ do: 'goto', space: target });
+    redoAction(session, game);
+    expect(sendTo()).toMatchObject({ do: 'goto' });
+    expect(sendTo().space).toBeUndefined();
+    // (A zone with no buttons keeps none.)
+    round.zones.push({ id: 'z2', name: 'Void', slide: { background: {}, elements: [] } });
+    editDelete(game, session, id('Space 6'));
+    undoAction(session, game);
+    expect('actions' in round.zones[1]).toBe(false);
+  });
+});

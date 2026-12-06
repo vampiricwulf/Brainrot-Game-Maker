@@ -27,6 +27,7 @@ import {
   textSlide,
 } from './model';
 import { clone } from './ops';
+import { boardActions } from './boardlists';
 
 /** Move the entry at `from` to `to` (the others close up). False when that's no move. */
 export function moveTo<T>(list: T[], from: number, to: number): boolean {
@@ -269,11 +270,24 @@ export function copyStat(f: StatField, taken: readonly string[]): StatField {
   return copy;
 }
 
-/** A copy of a board game's zone, its screen too (players sent to the original stay there). */
+/** A copy of a board game's zone, its screen and its buttons too (with ids of their own; players sent to the original stay there). */
 export function copyZone(z: BoardZone, taken: readonly string[]): BoardZone {
   const copy = { ...clone(z), id: newId(), name: copyName(z.name, taken) };
   reSlide(copy.slide);
+  if (z.actions) copy.actions = copyActions(z.actions);
   return copy;
+}
+
+/**
+ * Buttons of a board round that sent players to a deleted space or zone point nowhere now (the checklist says so):
+ * every button list of the round, its spaces' and its zones' (boardLists).
+ */
+export function unlinkGotos(round: Pick<BoardGameRound, 'spaces' | 'zones'>, to: { space?: string; zone?: string }): void {
+  for (const a of boardActions(round)) {
+    if (a.do !== 'goto') continue;
+    if (to.space && a.space === to.space) a.space = undefined;
+    if (to.zone && a.zone === to.zone) a.zone = undefined;
+  }
 }
 
 /**

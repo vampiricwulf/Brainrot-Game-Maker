@@ -4,6 +4,7 @@
 // (nav.svelte.ts's goTo, as the History tab's Go there).
 import { categoryLabel, clueCardName, formatPoints, questionSlides, roundName, savedCardName, type Action, type Game, type Slide } from './model';
 import type { ClueSide, Place } from './historylabel';
+import { spaceActions } from './boardlists';
 import { libraryMedia } from './phonecopies';
 import { ROUND_MODES } from './modes';
 
@@ -200,14 +201,14 @@ export function findAll(game: Game, query: string, limit = 200): Hit[] {
           ]),
         );
         // What its buttons say.
-        for (const a of [...(s.onPass ?? []), ...(s.onLand ?? [])]) look('🔘', buttonWords([a]), `${rn} › Space “${s.name}” › Buttons`, place);
+        for (const a of spaceActions(s)) look('🔘', buttonWords([a]), `${rn} › Space “${s.name}” › Buttons`, place);
       }
-      for (const z of r.zones)
-        look('🌀', [z.name, z.hostNotes, ...slideWords(z.slide)], match(z.name) ? `${rn} › Zone` : `${rn} › Zone “${z.name}”`, {
-          tab: 'round',
-          round: r.id,
-          part: { kind: 'zone', zone: z.id },
-        });
+      for (const z of r.zones) {
+        const place: Place = { tab: 'round', round: r.id, part: { kind: 'zone', zone: z.id } };
+        look('🌀', [z.name, z.hostNotes, ...slideWords(z.slide)], match(z.name) ? `${rn} › Zone` : `${rn} › Zone “${z.name}”`, place);
+        // What its buttons say.
+        for (const a of z.actions ?? []) look('🔘', buttonWords([a]), `${rn} › Zone “${z.name}” › Buttons`, place);
+      }
       look('🏆', [r.winNotes], `${rn} › How to win`, { tab: 'round', round: r.id }, 'main [data-field="win-notes"]');
     }
   });

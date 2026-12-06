@@ -149,7 +149,7 @@ export function placeAt(game: Game, path: readonly Seg[]): At {
     if (path[i + 3] === 'actions') actions(el.role.actions, i + 4, placeFor);
   }
 
-  /** Into a list of buttons (an object's, a space's, an item's, a wheel slice's). */
+  /** Into a list of buttons (an object's, a space's, a zone's, an item's, a wheel slice's). */
   function actions(list: Action[] | undefined, i: number, placeFor: (element: string) => Place): void {
     owned = true;
     const a = byId<Action>(list, path[i]);
@@ -332,6 +332,7 @@ export function placeAt(game: Game, path: readonly Seg[]): At {
         if (!z) return;
         reached(4, 'zone', z.name, '🌀');
         part({ kind: 'zone', zone: z.id });
+        if (path[4] === 'actions') return actions(z.actions, 5, () => ({ tab: 'round', round: id, part: { kind: 'zone', zone: z.id } }));
         if (path[4] !== 'slide') return;
         part({ kind: 'zone', zone: z.id, inSlide: true });
         slide(z.slide, 5, (element) => ({ tab: 'round', round: id, part: { kind: 'zone', zone: z.id, inSlide: true, element } }));

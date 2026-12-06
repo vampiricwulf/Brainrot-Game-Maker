@@ -1034,3 +1034,22 @@ describe('a question button’s ✎ Question… dialog', () => {
     expect(edit((q) => (q.hostNotes = 'Be kind')).where).toContain('question');
   });
 });
+
+describe('a board game zone’s buttons in the history (MERGES-3-SPEC §Z.5)', () => {
+  it('names a zone’s button as a space’s is named, and its Undo goes to the zone', () => {
+    const before = sample();
+    const race = newBoardGameRound('Race');
+    race.zones.push({ id: 'z1', name: 'Shadow Realm', slide: { background: {}, elements: [] } });
+    before.rounds.push(race);
+    const zone = (g: Game) => (g.rounds.at(-1) as BoardGameRound).zones[0];
+    const added = structuredClone(before);
+    zone(added).actions = [{ id: 'b1', do: 'note', text: 'Roll a 6 to escape' }];
+    const r = describeStep(diff(before, added), before, added);
+    expect(r.label).toBe('Added button “📝 Roll a 6 to escape”');
+    expect(r.undoPlace).toMatchObject({ tab: 'round', round: race.id, part: { kind: 'zone', zone: 'z1' } });
+    // (Its words changed: the button, named.)
+    const typed = structuredClone(added);
+    (zone(typed).actions![0] as Extract<Action, { do: 'note' }>).text = 'Roll a 5 or 6';
+    expect(describeStep(diff(added, typed), added, typed).undoPlace).toMatchObject({ part: { kind: 'zone', zone: 'z1' } });
+  });
+});

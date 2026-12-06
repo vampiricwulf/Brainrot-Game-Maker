@@ -27,6 +27,7 @@ import {
   retargetShow,
   setShowTarget,
   showTargetHere,
+  unlinkGotos,
   winTargetFits,
   setButtonDice,
   showTarget,
@@ -108,6 +109,31 @@ describe('list editing', () => {
     expect(c.slide.elements[0].id).not.toBe(z.slide.elements[0].id);
     c.slide.elements.length = 0;
     expect(z.slide.elements).toHaveLength(1);
+  });
+
+  it('copies a zone’s buttons with ids of their own (MERGES-3-SPEC §Z.5)', () => {
+    const z = { id: 'z1', name: 'Shadow Realm', slide: textSlide('Stuck'), actions: [{ id: 'a1', do: 'dice', dice: 'd6' } as const] };
+    const c = copyZone(z, ['Shadow Realm']);
+    expect(c.actions).toMatchObject([{ do: 'dice', dice: 'd6' }]);
+    expect(c.actions![0].id).not.toBe('a1');
+    c.actions!.length = 0;
+    expect(z.actions).toHaveLength(1);
+    // (None: none.)
+    expect(copyZone({ id: 'z2', name: 'Void', slide: textSlide('') }, []).actions).toBeUndefined();
+  });
+
+  it('a deleted space or zone: every Send to it points nowhere, a zone’s own buttons’ too (MERGES-3-SPEC §Z.5)', () => {
+    const round = newBoardGameRound('Board');
+    const [a, b] = round.spaces;
+    round.zones.push({ id: 'z', name: 'Shadow Realm', slide: textSlide(''), actions: [{ id: 'e', do: 'goto', space: a.id, who: 'ask' }] });
+    b.onLand = [{ id: 'g', do: 'goto', zone: 'z', who: 'ask' }];
+    b.onPass = [{ id: 'p', do: 'goto', space: a.id, who: 'ask' }];
+    unlinkGotos(round, { space: a.id });
+    expect(round.zones[0].actions![0]).toMatchObject({ do: 'goto', space: undefined });
+    expect(b.onPass[0]).toMatchObject({ do: 'goto', space: undefined });
+    expect(b.onLand[0]).toMatchObject({ do: 'goto', zone: 'z' });
+    unlinkGotos(round, { zone: 'z' });
+    expect(b.onLand[0]).toMatchObject({ do: 'goto', zone: undefined });
   });
 
   it('copies a 🤫 card made ahead: its own id and items’ ids, the same words, named “… (copy)”', () => {

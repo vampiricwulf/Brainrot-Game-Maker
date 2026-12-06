@@ -1,5 +1,6 @@
 // Walk every slide in a game (for media usage counts, validation and bulk edits).
 import { uploadedFamily } from './fonts';
+import { boardActions, placeButtons } from './boardlists';
 import {
   boardRounds,
   cardSlides,
@@ -114,8 +115,8 @@ export function allSlides(game: Game, { empty = false } = {}): SlideRef[] {
     const name = roundName(r, ri);
     out.push({ slide: r.slide, where: `${name} (board)` });
     for (const z of r.zones) out.push({ slide: z.slide, where: `${name} · ${z.name}` });
-    for (const sp of r.spaces)
-      for (const s of actionSlides([...(sp.onPass ?? []), ...(sp.onLand ?? [])])) out.push({ slide: s, where: `${name} · ${sp.name}` });
+    // (Each space's buttons, then each zone's.)
+    for (const p of placeButtons(r)) for (const s of actionSlides(p.actions)) out.push({ slide: s, where: `${name} · ${p.name}` });
   });
   for (const { name, outcome: o } of allOutcomes(game)) for (const s of actionSlides(o.actions)) out.push({ slide: s, where: `${name}: ${o.label}` });
   for (const it of game.items ?? []) for (const s of actionSlides(it.onUse)) out.push({ slide: s, where: `Item: ${it.name}` });
@@ -195,7 +196,7 @@ export function allCardSlides(game: Game): SlideRef[] {
           cardSlides(cl).forEach((slide, j) => out.push({ slide, where: `${roundName(r, ri)} · ${categoryLabel(c)} #${i + 1} (${clueCardWords(slide, j)})` }));
         });
     else if (isFinal(r)) cardSlides(r).forEach((slide, j) => out.push({ slide, where: `${roundName(r, ri)} (${clueCardWords(slide, j)})` }));
-    else if (isBoardGame(r)) for (const sp of r.spaces) sent([...(sp.onPass ?? []), ...(sp.onLand ?? [])], `${roundName(r, ri)} · ${sp.name}`);
+    else if (isBoardGame(r)) for (const p of placeButtons(r)) sent(p.actions, `${roundName(r, ri)} · ${p.name}`);
   });
   for (const w of game.worlds ?? [])
     for (const m of w.maps)
@@ -306,11 +307,10 @@ export function extraMediaRefs(game: Game): string[] {
       }
     }
   for (const r of game.rounds)
-    if (isBoardGame(r))
-      for (const sp of r.spaces) {
-        if (sp.icon) out.push(sp.icon);
-        for (const a of [...(sp.onPass ?? []), ...(sp.onLand ?? [])]) if (a.do === 'sound' && !a.cue) out.push(a.media);
-      }
+    if (isBoardGame(r)) {
+      for (const sp of r.spaces) if (sp.icon) out.push(sp.icon);
+      for (const a of boardActions(r)) if (a.do === 'sound' && !a.cue) out.push(a.media);
+    }
   for (const { outcome } of allOutcomes(game)) for (const a of outcome.actions ?? []) if (a.do === 'sound' && !a.cue) out.push(a.media);
   return out;
 }

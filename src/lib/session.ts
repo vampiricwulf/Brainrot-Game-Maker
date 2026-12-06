@@ -2,6 +2,7 @@
 // Pure functions over plain objects so they're easy to test and to autosave.
 import { ensureWorld, refindPositions } from './rpg';
 import { ensureBoard, refindSpaces } from './boardgame';
+import { savedBoardLists } from './boardlists';
 import {
   cardSlides,
   describer,
@@ -2662,8 +2663,8 @@ function tokensFromItems(session: Session, game: Game): void {
         if (k.startsWith('screen:') && isRecord(v))
           for (const sl of [v.slide, ...(Array.isArray(v.variants) ? v.variants.map((x) => (isRecord(x) ? x.slide : undefined)) : [])])
             if (isRecord(sl) && Array.isArray(sl.elements)) for (const el of sl.elements) tokenObject(el, note);
-        if (k.startsWith('board:') && isRecord(v) && Array.isArray(v.spaces))
-          for (const sp of v.spaces) if (isRecord(sp)) for (const list of [sp.onPass, sp.onLand]) tokenActions(list, remap);
+        // (A board's step: its spaces' buttons, and its zones' wherever the step keeps them.)
+        if (k.startsWith('board:') && isRecord(v)) for (const list of savedBoardLists(v)) tokenActions(list, remap);
       }
     }
     return JSON.stringify(o);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newGame, type Action, type SlideElement, type World } from './model';
-import { actionProblem, objectPointsNowhere } from './refs';
+import { actionProblem, allActions, objectPointsNowhere } from './refs';
 import { newBoardGameRound, moverDiceUnknown } from './boardgame';
 
 function withWorld() {
@@ -120,5 +120,17 @@ describe('what points nowhere', () => {
     expect(moverDiceUnknown(r)).toBe(true);
     r.mover = { kind: 'dice', dice: '2d6' };
     expect(moverDiceUnknown(r)).toBe(false);
+  });
+});
+
+describe('every button of a board round, its zones’ too (MERGES-3-SPEC §Z.5)', () => {
+  it('allActions takes in a zone’s Buttons list', () => {
+    const game = newGame();
+    const round = newBoardGameRound('Board');
+    round.spaces[1].onLand = [{ id: 'land', do: 'note', text: 'Land' }];
+    round.spaces[1].onPass = [{ id: 'pass', do: 'note', text: 'Pass' }];
+    round.zones.push({ id: 'z', name: 'Shadow Realm', slide: { background: {}, elements: [] }, actions: [{ id: 'escape', do: 'dice', dice: 'd6' }] });
+    game.rounds = [round];
+    expect(allActions(game).map((a) => a.id)).toEqual(['pass', 'land', 'escape']);
   });
 });

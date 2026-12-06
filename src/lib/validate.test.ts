@@ -726,6 +726,31 @@ describe('🤝 partner clues', () => {
   });
 });
 
+describe('a board game zone’s 🤫 card buttons (MERGES-3-SPEC §Z.5)', () => {
+  it('a card a zone’s button sends gets its line, named with the zone (never secret), going to the zone', () => {
+    vi.stubGlobal('document', { createElement: () => ({ canPlayType: () => 'maybe' }) });
+    const game = jeopardyGame();
+    game.media.push({ id: 'big', name: 'huge-clip.mp4', mime: 'video/mp4', size: 40 * 1024 * 1024, kind: 'video' });
+    const board = newBoardGameRound('Race');
+    board.zones.push({
+      id: 'z',
+      name: 'Shadow Realm',
+      slide: textSlide(''),
+      actions: [{ id: 'c', do: 'card', slide: { background: {}, elements: [{ ...newVideoEl('big'), y: 10 }] } }],
+    });
+    game.rounds.push(board);
+    const big = 'has a video too big to send to phones (40.0 MB; this buzzer server takes files up to 16.0 MB)';
+    const line = validate(game, OLD).find((p) => p.text.startsWith('Race: a 🤫 card'));
+    expect(line).toMatchObject({
+      text: `Race: a 🤫 card on “Shadow Realm” ${big}: add it from a link instead`,
+      level: 'warn',
+      place: { tab: 'round', round: board.id, part: { kind: 'zone', zone: 'z' } },
+    });
+    expect(line?.quiet).toBeUndefined();
+    vi.unstubAllGlobals();
+  });
+});
+
 describe('a Final’s 🤫 cards', () => {
   /** A game whose Final has its question and answer ("Shrek"), and a card "Leader hint" with words on it. */
   function finalGame() {

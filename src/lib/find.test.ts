@@ -261,3 +261,17 @@ describe('Find: the editor’s 🤫 Cards', () => {
     });
   });
 });
+
+describe('Find in a board game zone’s buttons (MERGES-3-SPEC §Z.5)', () => {
+  it('finds what a zone’s buttons say, going to the zone', () => {
+    const g = newGame();
+    addSampleGame(g);
+    const r = g.rounds.find((x) => x.mode === 'boardgame')!;
+    if (r.mode !== 'boardgame') throw new Error('no board game');
+    r.zones.push({ id: 'z', name: 'Shadow Realm', slide: textSlide(''), actions: [{ id: 'n1', do: 'note', text: 'Bribe the guard with a quokka' }] });
+    const hits = findAll(g, 'quokka');
+    expect(hits).toHaveLength(1);
+    expect(hits[0].where).toBe(`${r.name} › Zone “Shadow Realm” › Buttons`);
+    expect(hits[0].place).toEqual({ tab: 'round', round: r.id, part: { kind: 'zone', zone: 'z' } });
+  });
+});

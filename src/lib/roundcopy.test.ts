@@ -195,6 +195,35 @@ describe('rounds between games', () => {
     expect(roll && actionProblem(b, roll)).toBeNull();
   });
 
+  it('a board game’s zone buttons bring what they use, and point at the copy’s own zones (MERGES-3-SPEC §Z.5)', () => {
+    const a = newGame();
+    const fate = { ...newDice('Fate dice'), id: 'fate' };
+    const w = { ...newWheel('Escape'), id: 'esc' };
+    a.dice.push(fate, newDice('Unused'));
+    a.wheels.push(w, newWheel('Other'));
+    const bg = newBoardGameRound('Race');
+    bg.zones.push({
+      id: 'z',
+      name: 'Shadow Realm',
+      slide: { background: {}, elements: [] },
+      actions: [
+        { id: 'r1', do: 'dice', dice: 'Fate dice', diceId: 'fate' },
+        { id: 'w1', do: 'wheel', wheel: 'esc' },
+        { id: 'g1', do: 'goto', zone: 'z', who: 'ask' },
+      ],
+    });
+    a.rounds.push(bg);
+    const bundle = bundleRound(a, bg);
+    expect([bundle.dice.map((d) => d.id), bundle.wheels.map((x) => x.id)]).toEqual([['fate'], ['esc']]);
+    const b = newGame();
+    const added = addBundledRound(b, bundle);
+    if (added.mode !== 'boardgame') throw new Error('not a board game');
+    const [zone] = added.zones;
+    expect(zone.actions!.map((x) => actionProblem(b, x, { board: added }))).toEqual([null, null, null]);
+    expect(zone.actions![2]).toMatchObject({ do: 'goto', zone: zone.id });
+    expect(zone.actions!.map((x) => x.id)).not.toContain('r1');
+  });
+
   it('puts a new round before the Final at the end, unless it is a Final', () => {
     const g = newGame();
     g.rounds.push(newRound('A'), newFinalRound());

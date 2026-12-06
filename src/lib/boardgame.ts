@@ -16,6 +16,7 @@ import {
   type Session,
 } from './model';
 import { actionProblem, nameList } from './refs';
+import { spaceActions } from './boardlists';
 import { forgetSpaces, spaceHidden, spaceSeen, type SpaceSeen } from './hidden';
 import { parseDice } from './tools';
 import type { Problem } from './validate';
@@ -718,7 +719,8 @@ export function boardGameProblems(game: Game, round: BoardGameRound, name: strin
       place: at(under[0]),
     });
   // A deleted space, zone, item… (or nothing chosen).
-  const nowhere = round.spaces.flatMap((s) => [...(s.onPass ?? []), ...(s.onLand ?? [])].filter((a) => actionProblem(game, a, { board: round })).map(() => s));
+  const broken = (list: Action[]) => list.filter((a) => actionProblem(game, a, { board: round }));
+  const nowhere = round.spaces.flatMap((s) => broken(spaceActions(s)).map(() => s));
   if (nowhere.length) {
     const said = (on: string) =>
       `${name}: ${nowhere.length === 1 ? `a button on ${on} points nowhere` : `${nowhere.length} buttons on spaces point nowhere (on ${on})`}`;
@@ -729,6 +731,17 @@ export function boardGameProblems(game: Game, round: BoardGameRound, name: strin
       .join(' and ');
     const quiet = hid ? { quiet: { text: said(hidOn) } } : {};
     out.push({ text: said(nameList(nowhere.map((s) => s.name))), tab, level: 'warn', place: at(nowhere[0]), ...quiet });
+  }
+  // (A zone's own buttons: a zone's name is never secret.)
+  const offBoard = round.zones.flatMap((z) => broken(z.actions ?? []).map(() => z));
+  if (offBoard.length) {
+    const on = nameList([...new Set(offBoard.map((z) => z.name))]);
+    out.push({
+      text: `${name}: ${offBoard.length === 1 ? `a button on ${on} points nowhere` : `${offBoard.length} buttons on zones point nowhere (on ${on})`}`,
+      tab,
+      level: 'warn',
+      place: { tab: 'round', round: round.id, part: { kind: 'zone', zone: offBoard[0].id } },
+    });
   }
   return out;
 }

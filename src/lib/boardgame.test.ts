@@ -318,6 +318,29 @@ describe('board game: moving', () => {
     });
   });
 
+  it('flags a zone’s own button that points nowhere, going to the zone (MERGES-3-SPEC §Z.5)', () => {
+    const { game, round, ids } = setup();
+    round.zones[0].actions = [
+      { id: 'e', do: 'goto', space: ids[0], who: 'ask' },
+      { id: 'w', do: 'wheel', wheel: 'gone' },
+    ];
+    expect(boardGameProblems(game, round, 'Board', 1).find((p) => p.text.includes('button'))).toEqual({
+      text: 'Board: a button on “Shadow Realm” points nowhere',
+      tab: 1,
+      level: 'warn',
+      place: { tab: 'round', round: round.id, part: { kind: 'zone', zone: 'shadow' } },
+    });
+    round.spaces = round.spaces.filter((s) => s.id !== ids[0]);
+    expect(boardGameProblems(game, round, 'Board', 1).map((p) => p.text)).toContain('Board: 2 buttons on zones point nowhere (on “Shadow Realm”)');
+    // (Sending a player to a zone, and back, is as it was.)
+    const session = newSession(game);
+    const bs = ensureBoard(session, game, round);
+    sendTo(bs, ['a'], { zone: 'shadow' });
+    expect(bs.positions.a).toEqual({ zone: 'shadow' });
+    sendTo(bs, ['a'], { space: ids[3] });
+    expect(bs.positions.a).toEqual({ space: ids[3] });
+  });
+
   it('names new spaces with a number no space has yet', () => {
     const { round } = setup();
     expect(nextSpaceName(round)).toBe('Space 14'); // 12 around the loop, plus the shortcut

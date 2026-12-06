@@ -12,7 +12,7 @@
   import { begin, step } from '../../lib/history.svelte';
   import { adoptUsedBy, clipboard, holdUsedBy } from '../../lib/clipboard.svelte';
   import { DragOrder, rowKeys } from '../../lib/dragorder.svelte';
-  import { clearOffset, copyActions, copySpaces, copyZone, moveTo } from '../../lib/listedit';
+  import { clearOffset, copyActions, copySpaces, copyZone, moveTo, unlinkGotos } from '../../lib/listedit';
   import { menuItem, menuOf, showMenu, type MenuEntry } from '../../lib/menustate.svelte';
   import RowTools from '../RowTools.svelte';
   import { copyIsTheBrowsers, isTextField } from '../../lib/undokeys';
@@ -645,16 +645,6 @@
     void useFile(file, { kind: 'image', onpick: (id) => (s ? (s.icon = id) : (round.slide.background.image = id)) });
   }
 
-  /** Buttons that sent players to a deleted space or zone point nowhere now (the checklist says so). */
-  function unlinkGotos(to: { space?: string; zone?: string }): void {
-    for (const x of round.spaces)
-      for (const a of [...(x.onPass ?? []), ...(x.onLand ?? [])]) {
-        if (a.do !== 'goto') continue;
-        if (to.space && a.space === to.space) a.space = undefined;
-        if (to.zone && a.zone === to.zone) a.zone = undefined;
-      }
-  }
-
   function removeSpace(s: BoardSpace): void {
     removeSpaces([s]);
   }
@@ -673,7 +663,7 @@
           closeUpOver(round, s);
           round.spaces = round.spaces.filter((x) => x.id !== s.id);
           if (round.start === s.id) round.start = undefined;
-          unlinkGotos({ space: s.id });
+          unlinkGotos(round, { space: s.id });
         }
       },
       { notify: true },
@@ -748,7 +738,7 @@
       `Deleted zone “${z.name}”`,
       () => {
         round.zones = round.zones.filter((x) => x.id !== z.id);
-        unlinkGotos({ zone: z.id });
+        unlinkGotos(round, { zone: z.id });
       },
       { notify: true },
     );

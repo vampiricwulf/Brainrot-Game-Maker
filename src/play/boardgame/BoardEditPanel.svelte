@@ -21,6 +21,7 @@
     type SpaceLook,
   } from '../../lib/boardgame';
   import { spaceSeen } from '../../lib/hidden';
+  import { spaceActions } from '../../lib/boardlists';
   import { numberStat } from '../../lib/rpgpresets';
   import type { BoardGameRound, BoardGameState, BoardSpace, Game, Session } from '../../lib/model';
   import BoardSpaceButtons from './BoardSpaceButtons.svelte';
@@ -294,7 +295,7 @@
         {/each}
       </select>
       <button class="small" onclick={() => (boardEdit.buttons = s.id)} title="What it does when passed or landed on, and its host notes"
-        >⚙ Buttons ({(s.onPass?.length ?? 0) + (s.onLand?.length ?? 0)})…</button
+        >⚙ Buttons ({spaceActions(s).length})…</button
       >
       <button class="small" disabled={isStart} onclick={() => editStart(game, session, s.id)}>🏁 Make it the start</button>
       <span class="spacer"></span>

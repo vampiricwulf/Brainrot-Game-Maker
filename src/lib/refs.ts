@@ -3,6 +3,7 @@
 // lists them, and running such a button says why it can't instead of misbehaving.
 import { coveredItems } from './usage';
 import { PLAYER_WHEEL, showScreen, type Action, type BoardGameRound, type Game, type Screen, type SlideElement, type World, type WorldMap } from './model';
+import { boardLists } from './boardlists';
 
 /**
  * Why an action can't run as set up (what it points at was deleted, or nothing is chosen), or null. `outcome`: it's in a
@@ -126,7 +127,7 @@ type MoveAction = Extract<Action, { do: 'move' }>;
  */
 export const doorWays = (list: readonly Action[] | undefined): MoveAction[] => (list ?? []).filter((a): a is MoveAction => a.do === 'move');
 
-/** Every button in the game: objects' (every look), tokens' Spend, wheel slices', dice faces' and board spaces', and question rewards. */
+/** Every button in the game: objects' (every look), tokens' Spend, wheel slices', dice faces', board spaces' and zones', and question rewards. */
 export function allActions(game: Game): Action[] {
   const lists: (Action[] | undefined)[] = [];
   for (const w of game.worlds ?? []) for (const el of worldObjects(w)) lists.push(el.role?.actions);
@@ -136,7 +137,7 @@ export function allActions(game: Game): Action[] {
     for (const die of d.dice) for (const f of die.customFaces ?? []) lists.push(f.actions);
     for (const t of d.totalOutcomes ?? []) lists.push(t.outcome.actions);
   }
-  for (const r of game.rounds) if (r.mode === 'boardgame') for (const s of r.spaces) lists.push(s.onPass, s.onLand);
+  for (const r of game.rounds) if (r.mode === 'boardgame') lists.push(...boardLists(r).map((l) => l.list));
   // 🎁 Question rewards: a board's rows', categories' and tiles' own.
   for (const r of game.rounds)
     if (r.mode === 'board') {
