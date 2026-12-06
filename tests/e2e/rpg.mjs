@@ -2456,8 +2456,14 @@ try {
 
   await page.getByPlaceholder('e.g. Old Man, Cave door').fill('Gate');
   await page.getByLabel('Object class').selectOption('doorway');
-  // (Where it leads is a 🚪 Go to a screen in its buttons: ＋ Add where it leads makes it.)
-  await page.getByRole('button', { name: '＋ Add where it leads' }).click();
+  // (Where it leads is a 🚪 Go to a screen in its buttons: ＋ Add where it leads makes it. By keyboard, the keys go on to
+  // the picker it opens in its place.)
+  await page.getByRole('button', { name: '＋ Add where it leads' }).focus();
+  await page.keyboard.press('Enter');
+  await until(
+    () => page.getByLabel('Leads to: screen').evaluate((s) => s === document.activeElement),
+    '＋ Add where it leads, pressed by keyboard, puts the focus on the screen list it opens',
+  );
   await page.getByLabel('Leads to: screen').selectOption({ label: 'Screen B1' });
   await page.getByText('Locked (you can still open it in play)').click();
   await page.locator('[data-hidden-in-play]').selectOption('gone');

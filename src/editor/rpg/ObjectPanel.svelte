@@ -93,6 +93,13 @@
     // (The keys go on to its row's screen list, where the next pick changes it.)
     void tick().then(() => document.querySelector<HTMLSelectElement>(`[data-action="${id}"] select[aria-label="Leads to: screen"]`)?.focus());
   }
+  let leadsBox = $state<HTMLElement>();
+  /** Opens the Leads to picker where the button was; the keys go on to its screen list. */
+  async function openLeads(): Promise<void> {
+    leadsFor = el.id;
+    await tick();
+    leadsBox?.querySelector<HTMLSelectElement>('select[aria-label="Leads to: screen"]')?.focus();
+  }
   /** What a new shop made for it is called after (“Old Man’s shop”). */
   const owner = $derived(el.name?.trim() || undefined);
 
@@ -159,12 +166,11 @@
            yet, this makes the first. -->
       {#if noWay}
         {#if leadsFor === el.id}
-          <ScreenPicker {world} value={undefined} onchange={(ref) => ref && addWay(ref)} />
+          <!-- (Scoped by its box: a Buttons row's screen list has the same label.) -->
+          <div bind:this={leadsBox}><ScreenPicker {world} value={undefined} onchange={(ref) => ref && addWay(ref)} /></div>
         {:else}
           <div class="row">
-            <button class="small" onclick={() => (leadsFor = el.id)} data-add-leads title="Where it leads: a 🚪 Go to a screen in its buttons"
-              >＋ Add where it leads</button
-            >
+            <button class="small" onclick={openLeads} data-add-leads title="Where it leads: a 🚪 Go to a screen in its buttons">＋ Add where it leads</button>
           </div>
         {/if}
       {/if}
