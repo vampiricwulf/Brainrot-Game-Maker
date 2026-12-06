@@ -309,8 +309,10 @@ describe('who picked the open tile: one read, for the close and a tile card', ()
   });
 
   it('Ann picked it and left, the ★ went to Bob, the host gave the Daily Double to Cy: Bob, the pick passed on once', () => {
-    const left = PLAYERS.filter((p) => p.id !== 'a');
+    // (Four seats, so the seat after Cy is Dan, not Bob: counting on from Cy would pass the pick on a second time.)
+    const left = [...PLAYERS.filter((p) => p.id !== 'a'), { id: 'd', name: 'Dan', color: '#f58231', startScore: 0 }];
     expect(pickerAfterClose(game('seat'), session({ players: left, currentPickerId: 'b', tilePicker: 'a', dd: dd('c') }), false)).toBe('b');
+    expect(pickerAfterClose(game('alternate'), session({ players: left, currentPickerId: 'b', tilePicker: 'a', dd: dd('c') }), false)).toBe('b');
   });
 
   it('the player the host named left too: the tile’s note', () => {
