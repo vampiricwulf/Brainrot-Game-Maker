@@ -22,6 +22,7 @@ import { newBoardGameRound } from '../../lib/boardgame';
 import { HOP_MS } from '../../lib/boardgame';
 import { moveNow, rollMover, runLanding, runSpace, sendNow } from '../boardgame/bgops';
 import { undoAction } from '../../lib/toolset';
+import { describeAction } from '../../lib/actions';
 import {
   anywayLabel,
   asked,
@@ -1885,6 +1886,8 @@ describe('a board game’s turn (3.4 L)', () => {
       { id: 'w', do: 'score', amount: 200, who: 'ask' },
     ]);
     expect(lines(items)).toEqual([['first: Ann landed on Lucky: its roll hasn’t happened.', '▶ Start Lucky ⏎ · close']]);
+    // (Its button says the dice by their name now, through the link: what ▶ Start rolls.)
+    expect(describeAction(g, sp.onLand![0])).toBe('Roll Chaos dice');
     items = land([
       { id: 'q', do: 'question', question: textSlide('Q'), answer: textSlide('A'), value: 200 },
       { id: 'w', do: 'score', amount: 200, who: 'ask' },
