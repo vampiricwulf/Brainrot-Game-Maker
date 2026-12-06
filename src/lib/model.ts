@@ -1550,7 +1550,8 @@ export interface Session {
   /**
    * Who was picking as the open tile opened, null: nobody. Kept while it's open: a right answer moves the picker on.
    * Left out off a tile, and in older saves (then the picker now). Who picked it is read with a Daily Double's and a
-   * partner clue's player first, as the host named them (picker.ts whoPickedTile): the close and its cards go by that.
+   * partner clue's player first, as the host named them (picker.ts whoPickedTile): the close and its cards go by that
+   * (a card on a Daily Double with nobody named: nobody).
    */
   tilePicker?: Id | null;
   /**

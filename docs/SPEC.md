@@ -938,7 +938,8 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    the round is first entered, and a picker who leaves passes it to the next seat (one who leaves while their tile is open: the close leaves it
    there, so no seat is skipped); `alternate`, a right answer takes
    it, and after a clue nobody got right the seat after whoever picked it. Whoever picked the tile is one read
-   (`src/lib/picker.ts` `whoPickedTile`, which a tile card's "whoever picked it" uses too): a Daily Double's player or a
+   (`src/lib/picker.ts` `whoPickedTile`, which a tile card's "whoever picked it" uses too, except that a Daily Double with
+   nobody named gives the card nobody): a Daily Double's player or a
    🤝 partner clue's picker as the host named them ("Who picked it?", "Ann picked it · Change"), also when nobody was
    picking as it opened; else whoever was picking as it opened (`Session.tilePicker`; nobody: the seat after the picker
    now). Naming another player there never moves the ★ itself. ↩ Put back and ✓ Mark as played never move

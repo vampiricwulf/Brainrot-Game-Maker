@@ -71,8 +71,8 @@ export function awardMovesPicker(game: Game, roundIdx: number): boolean {
  * Double's player, when one is open and names a player still in the game (the host can correct it: "Who picked it?");
  * else a 🤝 partner clue's picker, the same way ("Ann picked it · Change"); else the tile's own note (Session.tilePicker,
  * null: nobody was picking, which counts as an answer; it may name a player who has left since); else, in a save from
- * before the note was kept, the picker now. The close (pickerAfterClose) and a tile card's "whoever picked it"
- * (sentcards.ts tileRecipients) both go by it.
+ * before the note was kept, the picker now. The close (pickerAfterClose) goes by it, and a tile card's "whoever picked
+ * it" (sentcards.ts tileRecipients) too, except that a Daily Double with nobody named gives a card nobody.
  */
 export function whoPickedTile(session: Pick<Session, 'players' | 'currentPickerId' | 'tilePicker' | 'dd' | 'partner'>): Id | null | undefined {
   const here = (id: Id | undefined): id is Id => !!id && session.players.some((p) => p.id === id);
