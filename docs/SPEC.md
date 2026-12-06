@@ -743,7 +743,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   drop shadow by hand in a look without them keeps it. New clues take the look (a row, a category, an import, a partner
   clue's cards), and the clues already there keep theirs. Presets keep the game's clue text; a saved or shared
   theme, or another game's, brings its own (or none); theme files, codes and My themes carry the look, each field
-  checked as the theme's colors are. The Final's category on stream is drawn in the whole look. An older app keeps a
+  checked as the theme's colors are. The Final's category on stream is drawn in the whole look (it always shrinks to fit its own box). An older app keeps a
   look in the game it saves but doesn't use it, so a look no text matches is an ordinary state.
 - **My themes and sharing**: a theme can be saved in this browser (on this computer in the desktop app) under a name
   (colors, fonts and layout; not the pictures) and put on any game, exported as a small `.brainrot-theme` file (with its pictures and uploaded fonts) or

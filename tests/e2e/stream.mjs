@@ -902,7 +902,8 @@ async function viewers() {
         id: 'r_f',
         name: 'Final Round',
         mode: 'final',
-        category: 'Famous Brainrot',
+        // (Long, in a big look that doesn't shrink to fit: on stream it still fits its box.)
+        category: 'Famous Brainrot of the Nineteenth Century and the Great Capitals of the World',
         // (Its words along the top, into the countdown's corner: it moves down under the clock.)
         questionSlide: { ...slide('The final clue'), elements: slide('The final clue').elements.map((e) => ({ ...e, vAlign: 'top' })) },
         answerSlide: slide('The final answer'),
@@ -914,8 +915,8 @@ async function viewers() {
     audio: {},
     wheels: [],
     dice: [],
-    // (🎨 Theme → Clue text: Anton, and a look of italic with an outline.)
-    theme: { clueFont: "'Anton', Impact, sans-serif", clueLook: { italic: true, stroke: { color: '#000000', width: 4 } } },
+    // (🎨 Theme → Clue text: Anton, and a look of italic with an outline, big and not shrinking to fit.)
+    theme: { clueFont: "'Anton', Impact, sans-serif", clueLook: { italic: true, stroke: { color: '#000000', width: 4 }, size: 160, autoFit: false } },
   };
   const gameFile = resultsPath('stream-viewers.json');
   writeFileSync(gameFile, JSON.stringify(game));
@@ -1132,6 +1133,16 @@ async function viewers() {
     .evaluate((e) => ({ font: e.style.fontFamily, italic: e.style.fontStyle, stroke: e.style.getPropertyValue('-webkit-text-stroke-width') }));
   assert(/Anton/.test(cat.font), `the Final's category is in the theme's clue font (${cat.font})`);
   assert(cat.italic === 'italic' && cat.stroke === '4px', `and in the clue text's whole look: italic, with its outline (${cat.italic}, ${cat.stroke})`);
+  const catFits = () =>
+    aud
+      .locator('.slide [style*="font-family"]', { hasText: 'Famous Brainrot' })
+      .first()
+      .evaluate((e) => {
+        const box = e.getBoundingClientRect();
+        const words = /** @type {HTMLElement} */ (e.querySelector('.inner')).getBoundingClientRect();
+        return words.top >= box.top - 1 && words.bottom <= box.bottom + 1;
+      });
+  assert(await until(catFits, 5000), 'a long category in a big look that doesn’t shrink to fit still fits its box on stream (it shrinks)');
   const boxes = finalControlsIn(host).locator('.wagers input[data-wager]');
   for (let i = 0; i < (await boxes.count()); i++) await boxes.nth(i).fill('0');
   await finalControlsIn(host).click({ position: { x: 2, y: 2 } });

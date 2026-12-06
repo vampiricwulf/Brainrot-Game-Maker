@@ -204,8 +204,12 @@
       elements: [newTextEl(finalRound ? finalRound.category || finalName(finalRound) : '', { x: 120, y: 170, w: 1680, h: 540 })],
     };
     const t = slide.elements[0];
-    // (Its own box: where it goes isn't part of the look.)
-    if (t?.kind === 'text') followClueLook(game.theme, t);
+    // (Its own box: where it goes isn't part of the look. It always shrinks to fit it, whatever the look says, as no
+    // editor shows this slide to warn: a long category in a look made for a whole slide was cut off.)
+    if (t?.kind === 'text') {
+      followClueLook(game.theme, t);
+      t.autoFit = true;
+    }
     return slide;
   });
   const finalLabel = $derived(finalRound ? finalName(finalRound).toUpperCase() : '');
