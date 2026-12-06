@@ -160,16 +160,31 @@ export function questionsOnAir(game: Game, session: Session, typing: Typing | nu
   return asked ? { top: asked, beneath: base } : { top: base, beneath: null };
 }
 
+/** A Question's answer round on phones (`QuestionOnAir.round`). */
+export type RoundOnAir = NonNullable<QuestionOnAir['round']>;
+
+/** Who a round asks, of the players in the game (everyone: all of them), in their order. */
+export const roundPlayers = <P extends { id: Id }>(r: RoundOnAir, players: P[]): P[] =>
+  r.asked === 'everyone' ? players : players.filter((p) => r.asked.includes(p.id));
+
+/**
+ * The round, when it asks someone still in the game: none for a tiebreaker whose tie points have settled, or a pop-up
+ * whose asked players have all left (no ✍ pill and no dots then, never "✍  answer" with nobody).
+ */
+export const roundAskingSomeone = <R extends RoundOnAir>(r: R | undefined, players: { id: Id }[]): R | undefined =>
+  r && roundPlayers(r, players).length ? r : undefined;
+
 /** How many names the answering pill says before it counts them instead. */
 const NAMES_MOST = 3;
 
 /**
  * The answering pill's words on the stage: "✍ Everyone answers" when everyone is asked; else the asked by name, up to
  * three ("✍ Ann answers", "✍ Ann and Bob answer", "✍ Ann, Bob and Cy answer"), then a count ("✍ 4 players answer";
- * teams: "✍ 4 teams answer").
+ * teams: "✍ 4 teams answer"). Nobody asked: nothing.
  */
 export function answeringWords(asked: 'everyone' | string[], teams = false): string {
   if (asked === 'everyone') return '✍ Everyone answers';
+  if (!asked.length) return '';
   if (asked.length > NAMES_MOST) return `✍ ${asked.length} ${teams ? 'teams' : 'players'} answer`;
   const names = asked.length > 1 ? `${asked.slice(0, -1).join(', ')} and ${asked[asked.length - 1]}` : (asked[0] ?? '');
   return `✍ ${names} ${asked.length === 1 ? 'answers' : 'answer'}`;

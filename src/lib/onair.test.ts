@@ -6,7 +6,7 @@ import { setSlideText, textSlide, type Action, type BoardRound, type FinalRound 
 import { askTag, finalTag, goToRound, newSession, openClue, startTiebreaker, tbTag } from './session';
 import { newLive } from './live';
 import { runAction } from './actions';
-import { answeringWords, choicesLineOnStream, choicesWords, questionsOnAir } from './onair';
+import { answeringWords, choicesLineOnStream, choicesWords, questionsOnAir, roundAskingSomeone, roundPlayers } from './onair';
 
 const REF = { round: 0, cat: 0, row: 1 };
 const CHOICES = [
@@ -177,10 +177,25 @@ describe('the answering pill’s words', () => {
   it('everyone, then the asked by name up to three, then a count', () => {
     expect(answeringWords('everyone')).toBe('✍ Everyone answers');
     expect(answeringWords(['Ann'])).toBe('✍ Ann answers');
+    expect(answeringWords([])).toBe('');
     expect(answeringWords(['Ann', 'Bob'])).toBe('✍ Ann and Bob answer');
     expect(answeringWords(['Ann', 'Bob', 'Cy'])).toBe('✍ Ann, Bob and Cy answer');
     expect(answeringWords(['Ann', 'Bob', 'Cy', 'Dee'])).toBe('✍ 4 players answer');
     expect(answeringWords(['Reds', 'Blues', 'Greens', 'Golds'], true)).toBe('✍ 4 teams answer');
+  });
+});
+
+describe('who a round asks on the stage', () => {
+  it('the asked still in the game, in their order; none left (a tie settled, the asked gone): no round, so no pill', () => {
+    const players = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+    expect(roundPlayers({ asked: 'everyone', open: true }, players).map((p) => p.id)).toEqual(['a', 'b', 'c']);
+    expect(roundPlayers({ asked: ['c', 'a', 'gone'], open: true }, players).map((p) => p.id)).toEqual(['a', 'c']);
+    const tied = { asked: ['a', 'c'], open: true };
+    expect(roundAskingSomeone(tied, players)).toBe(tied);
+    expect(roundAskingSomeone({ asked: [], open: true }, players)).toBeUndefined();
+    expect(roundAskingSomeone({ asked: ['gone'], open: true }, players)).toBeUndefined();
+    expect(roundAskingSomeone({ asked: 'everyone', open: true }, [])).toBeUndefined();
+    expect(roundAskingSomeone(undefined, players)).toBeUndefined();
   });
 });
 

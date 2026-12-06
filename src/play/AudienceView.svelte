@@ -80,7 +80,7 @@
   import { cueRow, ownFile, soundUrl } from './cues';
   import { choiceStrip, JOIN_ROOM, PILL_BAND, QUESTION_BAND, slideFit, TIMER_BAND, TIMER_CORNER, TIMER_ROOM, wallStrip } from './stagefit';
   import { questionText, teamsOn } from '../lib/buzz';
-  import { answeringWords, questionsOnAir } from '../lib/onair';
+  import { answeringWords, questionsOnAir, roundAskingSomeone, roundPlayers, type RoundOnAir } from '../lib/onair';
   import { letter, pickOf, rightChoice, usableChoices, type UsableChoice } from '../lib/choices';
   import { foldLines } from '../lib/buzzproto';
   import { itemsOnStage, placedPicture, stageMoment } from '../lib/stageitems';
@@ -486,15 +486,16 @@
   const askQ = $derived(asked ? onAir.top : null);
   /** The pop-up's layer is what's on stream (no tool over it). */
   const askUp = $derived(!!asked && !live.overlay);
-  /** The round's own Question's answer round on phones (a ✍ clue's, the tiebreaker's: the pill and dots; the Final has its own). */
-  const baseRound = $derived(baseQ?.home !== 'final' && !baseQ?.answerUp ? baseQ?.round : undefined);
-  /** A ✍ question pop-up's answer round on phones: its ✍ pill and dots, in its own layer. */
-  const askRound = $derived(askQ && !askQ.answerUp ? askQ.round : undefined);
+  /**
+   * The round's own Question's answer round on phones (a ✍ clue's, the tiebreaker's: the pill and dots; the Final has its
+   * own). None when it asks nobody still in the game (a tiebreaker whose tie points have settled).
+   */
+  const baseRound = $derived(baseQ?.home !== 'final' && !baseQ?.answerUp ? roundAskingSomeone(baseQ?.round, session.players) : undefined);
+  /** A ✍ question pop-up's answer round on phones: its ✍ pill and dots, in its own layer (none when it asks nobody left). */
+  const askRound = $derived(askQ && !askQ.answerUp ? roundAskingSomeone(askQ.round, session.players) : undefined);
   /** Who a round asks, as players (everyone: all of them), and the pill's words. */
-  const roundWho = (r: NonNullable<typeof baseRound>): Player[] =>
-    r.asked === 'everyone' ? session.players : session.players.filter((p) => r.asked.includes(p.id));
-  const roundWords = (r: NonNullable<typeof baseRound>): string =>
-    answeringWords(r.asked === 'everyone' ? 'everyone' : roundWho(r).map((p) => p.name), teamsOn(game.settings));
+  const roundWho = (r: RoundOnAir): Player[] => roundPlayers(r, session.players);
+  const roundWords = (r: RoundOnAir): string => answeringWords(r.asked === 'everyone' ? 'everyone' : roundWho(r).map((p) => p.name), teamsOn(game.settings));
   const band = $derived.by(() => {
     const onSlide =
       (session.phase === 'clue' && !own?.setup) ||
@@ -734,7 +735,7 @@
     const taken: Rect[] = [];
     if (shownTop) taken.push({ x: 0, y: 0, w: 1920, h: shownTop });
     else if (live.timer) taken.push(TIMER_CORNER);
-    if (tb) taken.push({ x: 0, y: 24, w: 1920, h: 70 });
+    if (tb) taken.push({ x: 0, y: 24 + top, w: 1920, h: 70 });
     if (shownBottom) taken.push({ x: 0, y: 1080 - shownBottom, w: 1920, h: shownBottom });
     if (session.phase === 'clue' && info && stream?.clueCaption) {
       const text = captionText;
@@ -1326,7 +1327,8 @@
             {onuncover}
           />{@render placedHandles(session.tiebreakerRevealed ? tb.answerSlide : shownQuestionSlide(session, tb))}</div
         >
-        <div class="final-label small">TIEBREAKER</div>
+        <!-- Over the top of the slide: under a pill's or the question's band when one is up, as the slide shrinks under it. -->
+        <div class="final-label small" style:top="{24 + top}px">TIEBREAKER</div>
       </div>
     {/key}
     <!-- Several question slides: where it is (● ● ○), as on a clue. -->

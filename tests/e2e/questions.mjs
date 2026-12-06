@@ -348,10 +348,15 @@ try {
       (await p.locator('#answer-form').isHidden()) && !(await p.getByLabel(/Your answer/).isVisible()),
       `Who answers is Whoever set it off: ${who}’s phone gets no box`,
     );
-  // (Its band names whose turn it is: the pop-up covers the board and its turn banner.)
+  // (Its band names whose turn it is: the pop-up covers the board and its turn banner. Only Ann answers: her dot alone.)
+  const quizPill = stageBoxIn(host).locator('[data-asked] [data-asked-turn][data-everyone]');
+  await quizPill.waitFor();
   assert(
-    (await stageBoxIn(host).locator('[data-asked] [data-asked-turn]').innerText()).includes('Ann'),
-    'the question pop-up’s band names whose turn it is (Ann)',
+    (await quizPill.innerText()).includes('Ann') &&
+      (await quizPill.locator('.dot').count()) === 1 &&
+      (await quizPill.locator('.dot').getAttribute('title')) === 'Ann' &&
+      ((await quizPill.getAttribute('aria-label')) ?? '').includes('Ann answers, 0 of 1 answers in'),
+    `the question pop-up’s band names whose turn it is (Ann), with ✍ and only her dot (Whoever set it off: none for Bob or Cy) (${await quizPill.getAttribute('aria-label')})`,
   );
   // In one window its notes wait while she types (the panel is on stream): 🫣 Peek in their place, the words nowhere.
   const peek = statusLineIn(host).locator('.notes[data-notes-peek]');
@@ -428,10 +433,25 @@ try {
     .getByText(/^✔ Right!.* · 🎟 \+1$/)
     .waitFor();
   assert(true, '✔ on Ann: her phone says she was right, with the question’s 🎁 (🎟 +1)');
-  // Next ▶ puts it away.
+  // 📺 Show their answers on a typed pop-up (no choices): its wall in its own layer, grouped and marked.
+  await answersBox.getByRole('button', { name: '📺 Show their answers' }).click();
+  const quizWall = stageBoxIn(host).locator('[data-asked] [data-answer-wall] [data-wall-row]');
+  await quizWall.first().waitFor();
+  assert(
+    (await quizWall.count()) === 1 &&
+      (await quizWall.first().innerText()).includes('Sky blue') &&
+      (await stageBoxIn(host).locator('[data-asked] [data-answer-wall] [data-wall-row].right').count()) === 1,
+    `📺 Show their answers on a typed pop-up: its wall in its own layer, Ann’s answer marked ✔ (${(await quizWall.allInnerTexts()).join(' | ').replace(/\s+/g, ' ')})`,
+  );
+  // Next ▶ puts it away (the check may ask first: go on anyway), its wall with it.
   await blur();
   await host.keyboard.press('n');
+  if (await until(async () => (await goOnCheck(host, { ready: true }).count()) > 0, { timeout: 1500 })) {
+    await anyway(host).click();
+    await goOnCheck(host).waitFor({ state: 'detached' });
+  }
   await stageBoxIn(host).locator('[data-asked]').waitFor({ state: 'detached' });
+  assert((await stageBoxIn(host).locator('[data-answer-wall]').count()) === 0, 'put away, its typed wall comes down with it');
 
   // A second landing on the same space: its own round, Ann's box empty again.
   for (const who of ['Bob', 'Cy', 'Ann']) {
@@ -539,6 +559,14 @@ try {
     'put away, its wall comes down with it (none left on the board)',
   );
 
+  /** The stage's TIEBREAKER label is in sight and clear of what's drawn along the top (`sel`, in the stage). */
+  const tbLabelClear = (/** @type {string} */ sel) =>
+    host.evaluate((sel) => {
+      const l = document.querySelector('.stage-box .final-label')?.getBoundingClientRect();
+      const o = document.querySelector(`.stage-box ${sel}`)?.getBoundingClientRect();
+      return !!l && !!o && l.height > 0 && (l.bottom <= o.top || l.top >= o.bottom || l.right <= o.left || l.left >= o.right);
+    }, sel);
+
   // ---------- The Final, to a tie for first; then the ✍ tiebreaker ----------
   section('A ✍ tiebreaker');
   await nextRound();
@@ -610,6 +638,10 @@ try {
       (await choicesLine.count()) === 0,
     `the ✍ tiebreaker: its 3 choices on stream, “✍ Ann and Bob answer” with their 2 dots, no wall button, its Choices line not yet (${(await tbPill.innerText()).replace(/\s+/g, ' ')})`,
   );
+  assert(
+    await until(() => tbLabelClear('[data-everyone]'), { timeout: 2000 }),
+    'its TIEBREAKER label sits under the ✍ pill (over the slide drawn smaller), never under it',
+  );
   const under = await host.evaluate(() => {
     const who = document.querySelector('.panel [data-tb-who]').getBoundingClientRect();
     const box = document.querySelector('.panel [aria-label="Answers from phones"]').getBoundingClientRect();
@@ -635,6 +667,10 @@ try {
     (await choicesLine.innerText()).includes('Choices: A 95 · B 90 · C 97 ✔') &&
       (await stageBoxIn(host).locator('[data-question-recap]').innerText()).includes('Closest to 100?'),
     'its answer up: its Choices line on the status line, and its question above its answer',
+  );
+  assert(
+    await until(() => tbLabelClear('[data-question-recap]'), { timeout: 2000 }),
+    'its TIEBREAKER label sits under the question above its answer, never under it',
   );
   await blur();
   await host.keyboard.press('r');
