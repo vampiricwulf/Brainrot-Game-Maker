@@ -1781,6 +1781,7 @@ try {
   await zoneCard.waitFor({ state: 'detached' });
   // A click on its label on the stage (no piece in hand) opens it too; it's no Tab stop (the board stays one).
   assert((await zoneLabel.getAttribute('tabindex')) === '-1', 'the zone’s label is no Tab stop');
+  assert((await zoneLabel.getAttribute('title')) === null, 'one window: the zone’s label has no tooltip (it would show over the stream’s stage)');
   await zoneLabel.click();
   await zoneCard.waitFor();
   assert(true, 'a click on the zone’s label on the stage opens its card');
@@ -1815,6 +1816,21 @@ try {
       !!turnLine?.includes('Ann is in Shadow Realm'),
     `Ann's turn in the zone: its line, and the zone's buttons under it for her, its Send to a secret space saying “?” (${turnLine} · ${turnSays})`,
   );
+  // Pressed, it says “?” in the toast and the panel's Last line too, both on stream in one window; Ctrl+Z puts Ann back.
+  await zoneTurn.getByRole('button', { name: /^Send to / }).click();
+  const sentToast = toastsIn(zp, { hasText: 'Shadow Realm: Send to' });
+  await sentToast.waitFor();
+  const lastLine = hostPanelIn(zp).locator('.last');
+  await until(async () => (await lastLine.innerText()).includes('Shadow Realm: Send to'), 'the Last line names the zone’s Send to');
+  const sentSays = await sentToast.innerText();
+  const lastSays = await lastLine.innerText();
+  assert(
+    !sentSays.includes('Trap Door') && !lastSays.includes('Trap Door'),
+    `one window: the turn row's Send to a secret space says “?” in the toast and the Last line (${sentSays} · ${lastSays})`,
+  );
+  await zoneTurn.waitFor({ state: 'detached' });
+  await zp.keyboard.press('Control+z');
+  await zoneTurn.waitFor();
   await zoneTurn.getByRole('button', { name: '+$100' }).click();
   await until(async () => (await annCard.innerText()).includes('$100'), 'the turn row’s +$100 gives Ann the points');
   await zp.keyboard.press('Control+z');
