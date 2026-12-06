@@ -14,6 +14,10 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ## Unreleased
 
+### Added
+
+- A token's Spend can move its player ±N spaces, skip a turn or roll again in a board game: once the game has a board-game round, its ＋ Add button offers ↔ Move ±N spaces, ⏭ Skip next turn and 🔁 Roll again, for whoever spent it. Spent outside a board-game round, it says so and the token is kept.
+
 ### Fixed
 
 - A 🎲 Roll dice button keeps working when its saved dice are renamed, the checklist names one whose dice were deleted, and copying it to another game brings the dice (fb6021c5, 3dd6e9ef, fef2832b, e6fb754c, a1bfcd6c, 5569044c, 82cb895e).

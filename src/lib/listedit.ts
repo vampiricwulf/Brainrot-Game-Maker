@@ -5,9 +5,11 @@ import { clampToBoard, nextSpaceName } from './boardgame';
 import {
   CARD_NAME_MAX,
   DEAL_PART_MAX,
+  isBoardGame,
   newId,
   showScreen,
   type Action,
+  type ActionKind,
   type BoardGameRound,
   type BoardSpace,
   type BoardZone,
@@ -131,6 +133,29 @@ export function newShowTarget(kind: 'reveal' | 'hide', here: ShowHere): string |
 /** A pasted Show / Hide button keeps a target that's here (the next hidden thing is everywhere), else aims again (newShowTarget). */
 export function retargetShow(a: ShowAction, here: ShowHere): void {
   if (!showTargetHere(showTarget(a), a.do, here)) setShowTarget(a, newShowTarget(a.do, here) ?? '');
+}
+
+/** The board-game moves a list other than a space's can hold too: ↔ Move ±N spaces, ⏭ Skip next turn, 🔁 Roll again. */
+export const BOARD_MOVES: readonly ActionKind[] = ['steps', 'skip', 'again'];
+/** The board-game buttons: the three moves and 📍 Send to a space / zone. */
+export const BOARD_KINDS: readonly ActionKind[] = ['goto', ...BOARD_MOVES];
+
+/**
+ * Which list a button is in, for the board-game buttons it holds: a board space's ('space'); a token's Spend (and, once
+ * they can, a wheel slice's or a die face's: 'moves'); any other (an RPG object's, a 🎁 reward's: 'none').
+ */
+export type BoardPlace = 'space' | 'moves' | 'none';
+
+/**
+ * Whether a board-game button (BOARD_KINDS) fits a list: a space's holds all four; a 'moves' list the three moves, not
+ * 📍 Send to (it waits for a picker of each board round's spaces); any other none. `adding` (＋ Add button's menu): the
+ * three only once the game has a board-game round. A paste keeps them by the list alone, as a row already in a list
+ * always draws whatever the game has (in play it says "This works only in board-game rounds" there).
+ */
+export function boardKindFits(kind: ActionKind, place: BoardPlace, game: Pick<Game, 'rounds'>, adding: boolean): boolean {
+  if (place === 'space') return true;
+  if (place === 'none' || !BOARD_MOVES.includes(kind)) return false;
+  return !adding || game.rounds.some(isBoardGame);
 }
 
 /**

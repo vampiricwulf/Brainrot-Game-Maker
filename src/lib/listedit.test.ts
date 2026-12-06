@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   addTalk,
+  BOARD_KINDS,
+  boardKindFits,
   buttonDice,
   clearOffset,
   copyActions,
@@ -28,7 +30,7 @@ import {
 } from './listedit';
 import { newBoardGameRound } from './boardgame';
 import { newDice } from './tools';
-import { CARD_NAME_MAX, newImageEl, slideText, textSlide, type Action, type ItemDef, type SavedCard, type WheelSegment } from './model';
+import { CARD_NAME_MAX, newGame, newImageEl, slideText, textSlide, type Action, type ItemDef, type SavedCard, type WheelSegment } from './model';
 
 describe('list editing', () => {
   it('moves an entry to its new place, the others closing up', () => {
@@ -261,6 +263,28 @@ describe('pasting buttons: score cards and effects are a slice’s or face’s',
       { id: 't1', do: 'timer', seconds: 10 },
     ]);
     expect(JSON.stringify(copied)).toBe(before);
+  });
+});
+
+describe('board-game buttons: which lists hold them', () => {
+  const plain = newGame();
+  const withBoard = newGame();
+  withBoard.rounds.push(newBoardGameRound('Board'));
+  const fits = (place: 'space' | 'moves' | 'none', game = withBoard, adding = true) => BOARD_KINDS.filter((k) => boardKindFits(k, place, game, adding));
+
+  it('a space holds all four, in any game', () => {
+    expect(fits('space', plain)).toEqual(['goto', 'steps', 'skip', 'again']);
+  });
+
+  it('a token’s Spend offers the three moves once the game has a board-game round, never 📍 Send to', () => {
+    expect(fits('moves')).toEqual(['steps', 'skip', 'again']);
+    expect(fits('moves', plain)).toEqual([]);
+  });
+
+  it('a paste keeps the three there whatever the game has; Send to stays out, and an RPG object’s list takes none', () => {
+    expect(fits('moves', plain, false)).toEqual(['steps', 'skip', 'again']);
+    expect(fits('none', withBoard, false)).toEqual([]);
+    expect(fits('none')).toEqual([]);
   });
 });
 

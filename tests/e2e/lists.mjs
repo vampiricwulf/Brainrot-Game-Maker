@@ -120,6 +120,10 @@ try {
   await tokenRow('Potion').locator('[data-more]').click();
   const use = tokenRow('Potion').locator('.actions');
   await use.getByRole('button', { name: '＋ Add button' }).click();
+  /** The board-game buttons ＋ Add button's menu open now offers. */
+  const boardKinds = async () =>
+    (await texts(page.getByRole('menu').getByRole('menuitem'))).filter((t) => /^(↔ Move ±N spaces|⏭ Skip next turn|🔁 Roll again|📍 Send to)/.test(t));
+  assert(!(await boardKinds()).length, `a token's Spend offers no board move while the game has no board-game round (${await boardKinds()})`);
   await page.getByRole('menuitem', { name: '📝 Host note' }).click();
   await use.getByRole('button', { name: '＋ Add button' }).click();
   await page.getByRole('menuitem', { name: /Change the score/ }).click();
@@ -687,6 +691,21 @@ try {
   );
 
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/lists-zones.png` });
+  // ---------- Board moves on a token's Spend (MERGES-3-SPEC §B) ----------
+  // With a board-game round in the game, ＋ Add button offers the three moves, never 📍 Send to.
+  await page.getByRole('button', { name: '💠 Tokens & stats' }).click();
+  if (!(await tokenRow('Potion').locator('.actions').count())) await tokenRow('Potion').locator('[data-more]').click();
+  await use.getByRole('button', { name: '＋ Add button' }).click();
+  assert(
+    (await boardKinds()).join() === '↔ Move ±N spaces,⏭ Skip next turn,🔁 Roll again',
+    `a token's Spend offers ↔ Move, ⏭ Skip and 🔁 Roll again once the game has a board-game round, not Send to (${await boardKinds()})`,
+  );
+  await page.getByRole('menuitem', { name: '↔ Move ±N spaces' }).click();
+  assert(
+    (await heads()).at(-1) === '↔ Move ±N spaces' && (await use.locator('.act').last().getByLabel('Who', { exact: true }).inputValue()) === 'ask',
+    'it adds a Move for whoever spent it',
+  );
+  await use.locator('.act .del').last().click();
   // ---------- A 🎲 Roll dice button remembers its saved dice by id (MERGES-3-SPEC §L) ----------
   // A board of three spaces, from a file: “Fate” gets a Roll dice button for saved “Fate dice”, made here. (“Finish”
   // has one from an older app, which named its saved dice “Old dice”: linked by id as the file opens.)

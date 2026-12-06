@@ -12,6 +12,9 @@
   import { step } from '../../lib/history.svelte';
   import { keepNum, shown } from '../tools/numbox';
   import {
+    BOARD_KINDS,
+    BOARD_MOVES,
+    boardKindFits,
     buttonDice,
     copyActions,
     firstShowTarget,
@@ -24,6 +27,7 @@
     setShowTarget,
     showTarget,
     showTargetHere,
+    type BoardPlace,
     type ShowHere,
   } from '../../lib/listedit';
   import { coveredItems } from '../../lib/usage';
@@ -78,6 +82,7 @@
     inPlay = false,
     spaceNames,
     object = false,
+    spend = false,
     owner,
   }: {
     actions: Action[] | undefined;
@@ -114,6 +119,11 @@
     spaceNames?: Map<string, string>;
     /** An RPG object's buttons: ＋ Add button offers 💬 Talk, which stays one when pasted here (elsewhere it's a plain 🪧 Show a slide). */
     object?: boolean;
+    /**
+     * A token's "Spending one does…" list: in a game with a board-game round, ＋ Add button offers ↔ Move ±N spaces,
+     * ⏭ Skip next turn and 🔁 Roll again (for whoever spent it), as a space's list does; never 📍 Send to.
+     */
+    spend?: boolean;
     /** The RPG object's name: a shop made in a 🛒 Open a shop row is called after it (“Old Man’s shop”). */
     owner?: string;
   } = $props();
@@ -177,8 +187,13 @@
    * them; in play a button aimed at one keeps it (and says which), but none is offered.
    */
   const covered = $derived(coveredItems(game));
-  /** Kinds only a board game's spaces have. */
-  const BOARD_ONLY: ActionKind[] = ['goto', 'steps', 'skip', 'again'];
+  /**
+   * Which board-game buttons this list holds (listedit.ts boardKindFits): a space's all four; a token's Spend the three
+   * moves; any other none.
+   */
+  const boardPlace = $derived<BoardPlace>(board ? 'space' : spend ? 'moves' : 'none');
+  /** A board move in a list that isn't a space's (a token's Spend): its Who reads as the runner has it there. */
+  const offBoardMove = (a: Action): boolean => !board && BOARD_MOVES.includes(a.do);
   /**
    * The map screens a 👁 Show / 🙈 Hide can aim at (their place on the viewers' map): this list's world's, else every
    * world's (a board space's, a token's), named as the editor names them (a world's map before it when there are more).
@@ -198,11 +213,12 @@
   });
   /**
    * Whether a kind can be added (or pasted) here: a Hide needs something to aim at (a map screen too, unless the list is
-   * masked, which hides the Screens group), a Show always has the next hidden thing.
+   * masked, which hides the Screens group), a Show always has the next hidden thing. A board move is offered (`adding`)
+   * only in a game with a board-game round; a paste keeps it by the list alone (boardKindFits).
    */
-  const kindHere = (k: ActionKind): boolean =>
-    BOARD_ONLY.includes(k)
-      ? !!board
+  const kindHere = (k: ActionKind, adding = true): boolean =>
+    BOARD_KINDS.includes(k)
+      ? boardKindFits(k, boardPlace, game, adding)
       : k === 'move'
         ? !board
         : k === 'reveal' || k === 'hide'
@@ -260,12 +276,13 @@
         return { id, do: 'note', text: '' };
       case 'goto':
         return board ? { id, do: 'goto', space: board.spaces[0]?.id, who: 'ask' } : null;
+      // (A space's: whoever landed or whose turn it is; a token's: whoever spent it.)
       case 'steps':
-        return board ? { id, do: 'steps', steps: -3, who: 'party' } : null;
+        return boardPlace !== 'none' ? { id, do: 'steps', steps: -3, who: board ? 'party' : 'ask' } : null;
       case 'skip':
-        return board ? { id, do: 'skip', turns: 1, who: 'party' } : null;
+        return boardPlace !== 'none' ? { id, do: 'skip', turns: 1, who: board ? 'party' : 'ask' } : null;
       case 'again':
-        return board ? { id, do: 'again', who: 'party' } : null;
+        return boardPlace !== 'none' ? { id, do: 'again', who: board ? 'party' : 'ask' } : null;
     }
   }
 
@@ -424,14 +441,14 @@
 
   /** The copied set, after these ones (the ones that can't work here are left out). */
   function paste(): void {
-    // (The same kinds ＋ Add button offers here.)
+    // (The same kinds ＋ Add button offers here; a board move also in a game with no board-game round yet.)
     // (A Show / Hide aimed at something here fits as it is.)
     const fits = (a: Action) =>
       reward
         ? isRewardAction(a)
         : a.do === 'move'
           ? !board && !!firstMap
-          : kindHere(a.do) || ((a.do === 'reveal' || a.do === 'hide') && showTargetHere(showTarget(a), a.do, showHere));
+          : kindHere(a.do, false) || ((a.do === 'reveal' || a.do === 'hide') && showTargetHere(showTarget(a), a.do, showHere));
     // (A slice's or face's keeps its score cards and effects; any other list leaves out an effect and plays a card as a button.)
     const copies = pasteFor(copyActions(clipboard.actions.filter(fits)), !!outcome, object);
     const left = clipboard.actions.length - copies.length;
@@ -505,12 +522,15 @@
 
 <!--
   An action without a who is for `fallback` (the party, for a move): showing it doesn't fill that in. On a board space,
-  "ask" is the player the button is for: the host isn't asked.
+  "ask" is the player the button is for: the host isn't asked. `move`: a board move in a token's Spend, where "ask" and
+  "party" are both whoever spent it (the runner's `chosen`), so "party" shows only on a row that has it.
 -->
-{#snippet who(a: { who?: string }, fallback = 'ask')}
+{#snippet who(a: { who?: string }, fallback = 'ask', move = false)}
   <select bind:value={() => a.who ?? fallback, (v) => (a.who = v)} aria-label="Who">
     <option value="ask">{board ? spacePlayer : askLabel}</option>
-    <option value="party">{board ? 'Whoever’s turn it is' : 'The party here'}</option>
+    {#if !move || (a.who ?? fallback) === 'party'}
+      <option value="party">{board ? 'Whoever’s turn it is' : move ? askLabel : 'The party here'}</option>
+    {/if}
     <option value="selected">Selected players</option>
     <option value="picker" title="On a board, the ★ picker; in a board game, whose turn it is">Whoever’s up (★ picker, 🎲 turn)</option>
     <option value="all">Everyone</option>
@@ -958,7 +978,7 @@
             class="n"
           />
           <span class="small muted">spaces</span>
-          {@render who(a, 'party')}
+          {@render who(a, 'party', offBoardMove(a))}
         {:else if a.do === 'skip'}
           <span class="small muted">Miss</span>
           <input
@@ -973,10 +993,10 @@
             class="n"
           />
           <span class="small muted">{(a.turns ?? 1) === 1 ? 'turn' : 'turns'}</span>
-          {@render who(a, 'party')}
+          {@render who(a, 'party', offBoardMove(a))}
         {:else if a.do === 'again'}
           <span class="small muted">Next turn comes back to them</span>
-          {@render who(a, 'party')}
+          {@render who(a, 'party', offBoardMove(a))}
         {:else if a.do === 'note'}
           <input bind:value={a.text} placeholder="A reminder for you (off stream, except in a single window)" aria-label="Note" />
         {/if}

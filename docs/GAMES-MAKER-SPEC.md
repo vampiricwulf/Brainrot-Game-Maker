@@ -816,6 +816,13 @@ type Who = 'party' | 'selected' | 'picker' | 'ask' | 'all';        // 'ask' = th
   cards (a Score action with Host confirms as a card, or a steal, swap, set, multiply or dice-total effect, which only a
   slice or face can have). For example, a Bad Wheel slice "Go to the Shadow Realm" carries a move action, shown as a
   button when it lands.
+- **Board moves off a space.** ↔ Move ±N spaces, ⏭ Skip next turn and 🔁 Roll again (`steps`, `skip`, `again`) are
+  a board space's buttons, and a token's Spend can hold them too: ＋ Add button offers them there in a game that has a
+  board-game round, for whoever spent it. Spent outside a board-game round, the button says "This works only in
+  board-game rounds" and the token is kept. 📍 Send to a space / zone (`goto`) stays a space's: a token's Spend never
+  offers it, nor keeps it on a paste (its picker of each board round's spaces is a build of its own). A paste keeps the
+  three moves on a token's Spend whatever rounds the game has; an RPG object's list leaves all four out ("N can't work
+  here"), as before (`boardKindFits`, listedit.ts).
 - **Every run is logged** in the action log and can be undone (§9.5).
 
 ### 7.11 Monsters and NPC stats
@@ -859,7 +866,8 @@ RPG toolset: avatars, tokens and stats, shops, actions, wheels and the host-conf
 - **Turns:** a turn order (roll-off or set by hand: a click on a name, or `P` then their number; `Shift+P` is Next turn ▶). On a turn, the active player spins a movement wheel or rolls
   dice, and their avatar steps along the spaces. The move animates, and the host confirms or edits the count first.
 - **Spaces:** each carries actions. Examples: Start gives +2 gold when passed, a Goblin space costs 1 gold or a Bad
-  Wheel spin, and a Shop space opens a shop. "When passed" and "when landed on" are separate action lists.
+  Wheel spin, and a Shop space opens a shop. "When passed" and "when landed on" are separate action lists. A space's
+  ↔ Move ±N, ⏭ Skip next turn and 🔁 Roll again can also be a token's Spend (§7.10); 📍 Send to stays a space's.
 - **Off-board zones:** a Shadow Realm-style area where players are sent and stuck until they escape. It can be another
   board, or an RPG screen.
 - **Win conditions:** secret or public, set by the host. They are notes plus an optional "check" the host runs by hand.

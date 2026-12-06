@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { runAction, type RunContext } from './actions';
 import { newLive } from './live';
 import { GAME_OWNER, newGame, newId, type Action, type BoardRound, type Game, type Session, type Shop, type StatField } from './model';
-import { applyScore, attachGains, newSession, removePlayer, restorePlayer, toggleEvent } from './session';
+import { applyScore, attachGains, goToRound, newSession, removePlayer, restorePlayer, toggleEvent } from './session';
+import { newBoardGameRound } from './boardgame';
 import { addStat, buy, logged, newStatField, redoAction, setShown, setStat, settleGains, stepText, undoAction } from './toolset';
 import {
   chipFacts,
@@ -257,6 +258,58 @@ describe('▶ Spend', () => {
     redoAction(session, g);
     settleGains(g, session);
     expect(n(g, session, 'a', key)).toBe(0);
+  });
+});
+
+describe('▶ Spend with a board move (↔ Move ±N, ⏭ Skip next turn, 🔁 Roll again)', () => {
+  /** Ann and Bob in a board game; a 🗝 Get out of jail token that moves its spender one space on. */
+  function board() {
+    const { game, session } = setup();
+    const jail: StatField = {
+      ...newStatField('Get out of jail'),
+      id: 'jail',
+      min: 0,
+      audience: 'sheet',
+      spendCost: 1,
+      onUse: [{ id: 'on1', do: 'steps', steps: 1, who: 'ask' }],
+    };
+    game.statFields!.push(jail);
+    const round = newBoardGameRound('Board');
+    game.rounds.push(round);
+    goToRound(session, game, game.rounds.length - 1);
+    const bs = () => session.boardgames![round.id];
+    // (Where ▶ Spend runs in a board-game round: hostops.ts spendNow passes the board, as boardNow has it.)
+    const on = () => ({ ...where(session), board: round, bs: bs() });
+    return { game, session, round, bs, jail, on };
+  }
+
+  it('moves whoever spent it, not whose turn it is, as one step that Ctrl+Z takes back with the token', () => {
+    const { game, session, round, bs, jail, on } = board();
+    addStat(game, session, 'b', jail, 1, 'host');
+    expect(bs().order[bs().turn]).toBe('a');
+    expect(spendToken(game, session, 'b', jail, on())).toBe('Bob spends 1 Get out of jail: Forward 1 space: Bob · Landed on Space 2');
+    expect([bs().positions.a.space, bs().positions.b.space]).toEqual([round.spaces[0].id, round.spaces[1].id]);
+    expect(n(game, session, 'b', jail)).toBe(0);
+    undoAction(session, game);
+    expect([bs().positions.b.space, n(game, session, 'b', jail)]).toEqual([round.spaces[0].id, 1]);
+  });
+
+  it('a Skip next turn and a Roll again are the spender’s', () => {
+    const { game, session, bs, jail, on } = board();
+    jail.onUse = [
+      { id: 'sk', do: 'skip', turns: 1, who: 'ask' },
+      { id: 'ag', do: 'again', who: 'ask' },
+    ];
+    addStat(game, session, 'b', jail, 1, 'host');
+    spendToken(game, session, 'b', jail, on());
+    expect([bs().skips?.b, bs().again]).toEqual([1, 'b']);
+  });
+
+  it('outside a board-game round it says so and the token is kept', () => {
+    const { game, session, jail } = board();
+    addStat(game, session, 'a', jail, 1, 'host');
+    expect(spendToken(game, session, 'a', jail, where(session))).toBe('Get out of jail did nothing, so Ann keeps it (This works only in board-game rounds)');
+    expect(n(game, session, 'a', jail)).toBe(1);
   });
 });
 

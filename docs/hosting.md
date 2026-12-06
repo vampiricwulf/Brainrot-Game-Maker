@@ -763,6 +763,9 @@ one space a turn. You can also:
   space again, or one that was never secret: viewers see a "?" in its place, and in one window your panel calls it
   "?" too. Its card says **👁 Viewers see it** or **🙈 Hidden from viewers**.
 - Send players to any space with **📍 Send … to…**.
+- A token's **▶ Spend** can move its player (↔ Move ±N spaces), skip their next turn or give them a roll again, as a
+  space's buttons do. Spent outside a board-game round it says "This works only in board-game rounds", and the token
+  is kept.
 - A race: when the board has one end space (a space with no way on), the first player to stand on it has won. The
   status line says "🏁 Ann reached Finish", and **Next: … ▶** (or **🏆 Results ▶**) goes on without asking.
 - Change the turn order with **✎ Change** on the turn order line.
