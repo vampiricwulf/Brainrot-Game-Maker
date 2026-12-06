@@ -745,7 +745,9 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
     ways.forEach((a, i) => {
       // With two or more, each says where it goes: in one window a screen the party hasn't stood on is "way 2" (its place
       // among the door's ways through), so two of them can still be told apart.
-      const way: Way = { to: a.to, arrive: a.arrive, n: ways.length > 1 ? i + 1 : undefined };
+      // Two that go to the same screen (with another Arrive at) add their place too: " to Cave, way 2".
+      const twin = ways.some((b) => b !== a && b.to.map === a.to.map && b.to.screen === a.to.screen);
+      const way: Way = { to: a.to, arrive: a.arrive, n: ways.length > 1 ? i + 1 : undefined, twin };
       const where = way.n === undefined ? '' : wayWords(world, st, way, oneWindow);
       const through = (players?: string[]) => () => goThrough(game, session, el.id, players, here, way);
       if (!a.who || a.who === 'party') {
@@ -856,17 +858,22 @@ const NO_SHOP = 'No shop chosen: pick one with ✎ Edit';
 export const runAllOf = (list: readonly Action[], kind?: ObjectClass): Action[] =>
   list.filter((a) => !(a.do === 'popup' && a.talk) && a.do !== 'shop' && !(kind === 'doorway' && a.do === 'move'));
 
-/** One way through a doorway: where it goes, where it arrives, and (with two or more) its place among them, from 1. */
-type Way = { to: ScreenRef; arrive?: Id; n?: number };
+/**
+ * One way through a doorway: where it goes, where it arrives, and (with two or more) its place among them, from 1
+ * (`twin`: another of its ways goes to the same screen).
+ */
+type Way = { to: ScreenRef; arrive?: Id; n?: number; twin?: boolean };
 
 /**
  * Where one of two or more ways through goes, as its button and its step say it: " to Cave"; in one window (`hide`) a
  * screen the party hasn't stood on is ", way 2" (never "? (not visited)", which would read the same on two buttons),
- * as is a screen deleted since.
+ * as is a screen deleted since. Two ways to the same screen add their place: " to Cave, way 2" (not where each arrives,
+ * which can be a hidden object).
  */
 function wayWords(world: World, st: WorldState, way: Way, hide: boolean): string {
   const there = findIn(world, way.to);
-  return there && (!hide || screenNamed(st, there.map, there.screen)) ? ` to ${there.screen.name}` : `, way ${way.n}`;
+  if (!there || (hide && !screenNamed(st, there.map, there.screen))) return `, way ${way.n}`;
+  return ` to ${there.screen.name}${way.twin ? `, way ${way.n}` : ''}`;
 }
 
 /**

@@ -972,6 +972,43 @@ describe('a 🚪 Doorway’s ways through: its 🚪 Go to a screen buttons (MERG
     expect(acts(null, true).map((a) => a.label)).toEqual(['🚪 Go through, way 1 (party)', '🚪 Go through to Lake (party)', '🔒 Lock']);
   });
 
+  it('two ways to the same screen (another Arrive at) add their place to the screen’s name: the buttons, the step', () => {
+    const { session, st, cave, rock, to, door, acts, press } = doors();
+    door.role!.actions = [
+      { id: 'g1', do: 'move', to: to(cave), who: 'party' },
+      { id: 'g2', do: 'move', to: to(cave), arrive: rock.id, who: 'party' },
+    ];
+    expect(acts(['p0']).map((a) => a.label)).toEqual([
+      '🚪 Go through to Cave, way 1 (party)',
+      '🚪 Only Ann to Cave, way 1',
+      '🚪 Go through to Cave, way 2 (party)',
+      '🚪 Only Ann to Cave, way 2',
+      '🔒 Lock',
+    ]);
+    // One window before anyone has stood on the Cave: "way N" alone, as for two screens.
+    expect(acts(null, true).map((a) => a.label)).toEqual(['🚪 Go through, way 1 (party)', '🚪 Go through, way 2 (party)', '🔒 Lock']);
+    press('🚪 Go through to Cave, way 2 (party)');
+    expect(st.positions.p0.screen).toBe(cave.id);
+    expect(session.actionLog?.at(-1)).toMatchObject({ text: 'Party through Gate to Cave, way 2', quiet: 'Party through Gate, way 2' });
+    // Once they've stood on the Cave, one window names it, with each way's place.
+    expect(acts(null, true).map((a) => a.label)).toEqual(['🚪 Go through to Cave, way 1 (party)', '🚪 Go through to Cave, way 2 (party)', '🔒 Lock']);
+  });
+
+  it('a hidden door with two ways: one window’s step names neither the door nor a screen the party hasn’t stood on', () => {
+    const { session, st, cave, lake, to, door, press } = doors();
+    Object.assign(door, { secret: true });
+    door.role!.actions = [
+      { id: 'g1', do: 'move', to: to(cave), who: 'party' },
+      { id: 'g2', do: 'move', to: to(lake), who: 'party' },
+    ];
+    // Taken with the audience window open: the step keeps one window's words for later.
+    press('🚪 Go through to Lake (party)');
+    expect(st.positions.p0.screen).toBe(lake.id);
+    const step = session.actionLog!.at(-1)!;
+    expect(step).toMatchObject({ text: 'Party through Gate to Lake', quiet: 'Party through a hidden object, way 2' });
+    expect(step.quiet).not.toMatch(/Gate|Lake/);
+  });
+
   it('a Who the maker chose (not the party): one button for them, no “Only” twin; with nobody, it asks who', () => {
     const { st, cave, to, door, acts, press, run } = doors();
     door.role!.actions = [{ id: 'g', do: 'move', to: to(cave), who: 'all' }];

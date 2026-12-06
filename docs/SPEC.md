@@ -1619,7 +1619,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   (a space's menu and card, a screen on the map); the party's sign is 🚩 (🚩 Regroup `G`), so 🤝 means only partner clues. An object's card and its menu (hostops
   `objectMenu`, in the list and on the stage) draw one list, `objectActs` (✋ … picks up; a door's ways through, each
   🚪 Go to a screen in its list, first whatever their place there: 🚪 Go through / Only … for one, 🚪 Go through to
-  Cave / Only … to Cave for each of two or more, 🚪 Go through (Ann & Bob) for one whose Who isn't the party; 🔒 Lock;
+  Cave / Only … to Cave for each of two or more (two to the same screen add their place, "to Cave, way 2", never where
+  each arrives), 🚪 Go through (Ann & Bob) for one whose Who isn't the party; 🔒 Lock;
   then the rest of its Buttons list in order (💬 Talk and 🛒 Shop are entries in it, first by default: a pop-up marked `talk`,
   titled with the object's name and masked in one window while it's name-secret, `talkTitle`; an Open a shop reads
   "🛒 Shop", "🛒 <shop>" with more than one, greyed out when its shop is gone), ▶ Run all (all but 💬 Talk,
