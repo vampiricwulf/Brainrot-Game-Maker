@@ -1878,6 +1878,13 @@ describe('a board game’s turn (3.4 L)', () => {
     ]);
     expect(lines(items)).toEqual([['first: Ann landed on Lucky: its roll hasn’t happened.', '▶ Start Lucky ⏎ · close']]);
     expect(items[0].quick[0].after).toBe('Lucky’s roll… press the outcome, then Next turn ▶ (N)');
+    // (A roll of saved dice, linked by id, renamed since: the same.)
+    g.dice = [{ id: 'fate', name: 'Chaos dice', showTotal: true, dice: [{ id: 'fd', sides: 6, count: 4 }] }];
+    items = land([
+      { id: 'd', do: 'dice', dice: 'Fate dice', diceId: 'fate' },
+      { id: 'w', do: 'score', amount: 200, who: 'ask' },
+    ]);
+    expect(lines(items)).toEqual([['first: Ann landed on Lucky: its roll hasn’t happened.', '▶ Start Lucky ⏎ · close']]);
     items = land([
       { id: 'q', do: 'question', question: textSlide('Q'), answer: textSlide('A'), value: 200 },
       { id: 'w', do: 'score', amount: 200, who: 'ask' },

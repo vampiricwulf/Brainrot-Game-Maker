@@ -773,10 +773,14 @@ try {
   assert(true, 'and its row says the dice were deleted');
   await page.locator('.editor > header').getByRole('button', { name: 'Undo (Ctrl+Z)' }).click();
   await goneLine.waitFor({ state: 'detached' });
+  // (Undo may go to where the step was taken: back to the space.)
+  await roundTabsIn(page, { hasText: 'Dice board' }).click();
+  await page.locator('.canvas').getByRole('button', { name: 'Fate', exact: true }).click();
   assert(await until(async () => (await diceBox.inputValue()) === 'Chaos dice'), 'Undo brings the dice back, the button linked to them again');
   // In play: the space's card has 🎲 Roll Chaos dice, and it rolls them.
   await page.getByRole('button', { name: '▶ Play' }).click();
   await startNewGame(page);
+  await page.locator('.bh').waitFor();
   if (await stageBoxIn(page).locator('.title-card').count()) await stageBoxIn(page).locator('.title-card').click();
   await stageBoxIn(page).locator('[data-space="b1"]').click();
   const fateCard = page.getByRole('dialog', { name: 'Space: Fate' });
