@@ -17,6 +17,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 ### Fixed
 
 - A 🎲 Roll dice button keeps working when its saved dice are renamed, the checklist names one whose dice were deleted, and copying it to another game brings the dice (fb6021c5, 3dd6e9ef, fef2832b, e6fb754c, a1bfcd6c).
+- A 🎲 Roll dice button that names saved dice is linked to them as soon as they have that name (renamed, or a new button's "d20"), so reopening the game no longer empties `Ctrl+Z`'s history; and deleting the dice leaves its buttons flagged in their row and the checklist, saying the dice's last name.
 - Typing saved dice's name in a board game's Move by box, or in a 🎲 Roll dice button's, is now one step for `Ctrl+Z`: before, the key that finished the name made a second step, so `Ctrl+Z` left the box one letter short (760283bc).
 
 ## 2026-12-05

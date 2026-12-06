@@ -226,8 +226,12 @@
         return outcome ? { id, do: 'score', amount: 100, card: true } : { id, do: 'score', amount: 100, who: 'ask' };
       case 'wheel':
         return { id, do: 'wheel', wheel: game.wheels[0]?.id ?? PLAYER_WHEEL };
-      case 'dice':
-        return { id, do: 'dice', dice: 'd20' };
+      case 'dice': {
+        // (Linked to saved dice named "d20", if there are some, as typing it would: a load then has nothing to link.)
+        const a: Extract<Action, { do: 'dice' }> = { id, do: 'dice', dice: '' };
+        setButtonDice(game, a, 'd20');
+        return a;
+      }
       case 'popup':
         return { id, do: 'popup', slide: textSlide('') };
       case 'talk':

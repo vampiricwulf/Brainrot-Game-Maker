@@ -12,6 +12,8 @@ import {
   countdownSeconds,
   diceNamesNow,
   linkButtonsTo,
+  linkDiceGoing,
+  renameDice,
   unlinkedButtonsOf,
   FINAL_V1_ROUND_ID,
   formatPoints,
@@ -51,7 +53,9 @@ import { newWheel } from './tools';
 import { validate } from './validate';
 import type { StatField } from './model';
 import { statShows } from './visibility';
-import { allActions } from './refs';
+import { actionProblem, allActions } from './refs';
+import { describeAction } from './actions';
+import { setButtonDice } from './listedit';
 import { migrationKeeps } from './roundcopy';
 import { CUES } from './sounds';
 import { presetTheme } from './theme';
@@ -2516,6 +2520,59 @@ describe('a 🎲 Roll dice button remembers saved dice by id (MERGES-3-SPEC §L.
         .map((a) => a.id)
         .sort(),
     ).toEqual(['ob', 'tk']);
+  });
+
+  it('renamed (renameDice): buttons that roll them by the old name or say the new one are linked, so a load has nothing to link', () => {
+    const g = migrateGame(withButtons('2d6'));
+    const [sp, sl, tk] = ['sp', 'sl', 'tk'].map((id) => rolls(g).find((a) => a.id === id)!);
+    // (By the old name; typed as the new name before any dice had it; another name.)
+    Object.assign(sp, { dice: 'Fate dice' });
+    Object.assign(sl, { dice: 'Luck' });
+    Object.assign(tk, { dice: 'Chaos' });
+    renameDice(g, g.dice[0], 'Luck');
+    expect(g.dice[0].name).toBe('Luck');
+    // (Linked with the name they had then: a load or a file written brings it up to date, which keeps the history.)
+    expect(sp).toMatchObject({ dice: 'Fate dice', diceId: 'fate' });
+    expect(sl).toMatchObject({ dice: 'Luck', diceId: 'fate' });
+    expect(tk).toEqual({ id: 'tk', do: 'dice', dice: 'Chaos' });
+    const text = JSON.stringify(g);
+    expect(migrationKeeps(migrateGame(JSON.parse(text)), text)).toBe(true);
+    // (Without the link after it, the load would link `sl`, and the undo history would start again.)
+    const unlinked = JSON.parse(text) as Game;
+    delete rolls(unlinked).find((a) => a.id === 'sl')!.diceId;
+    const plainUnlinked = JSON.stringify(unlinked);
+    expect(migrationKeeps(migrateGame(JSON.parse(plainUnlinked)), plainUnlinked)).toBe(false);
+  });
+
+  it('a new Roll dice button’s "d20" links saved dice of that name (setButtonDice), so a load has nothing to link', () => {
+    const g = migrateGame(withButtons('2d6'));
+    g.dice[0].name = 'd20';
+    const sp = rolls(g).find((a) => a.id === 'sp')!;
+    setButtonDice(g, sp, 'd20');
+    expect(sp).toMatchObject({ dice: 'd20', diceId: 'fate' });
+    const text = JSON.stringify(g);
+    expect(migrationKeeps(migrateGame(JSON.parse(text)), text)).toBe(true);
+  });
+
+  it('deleted (linkDiceGoing first): their buttons, by name too, stay linked saying their name now, so they are flagged', () => {
+    const g = migrateGame(withButtons('Fate dice'));
+    const [sp, sl, tk] = ['sp', 'sl', 'tk'].map((id) => rolls(g).find((a) => a.id === id)!);
+    // (Renamed since the link: `dice` still says the old name. One rolls them by name, unlinked; one other dice.)
+    g.dice[0].name = 'Chaos dice';
+    Object.assign(sl, { dice: 'Chaos dice' });
+    delete sl.diceId;
+    Object.assign(tk, { dice: 'Faces' });
+    delete tk.diceId;
+    expect(sp).toMatchObject({ dice: 'Fate dice', diceId: 'fate' });
+    linkDiceGoing(g, g.dice[0]);
+    g.dice = g.dice.filter((d) => d.id !== 'fate');
+    for (const a of [sp, sl]) {
+      expect(a).toMatchObject({ dice: 'Chaos dice', diceId: 'fate' });
+      expect(describeAction(g, a)).toBe('Roll Chaos dice');
+      expect(actionProblem(g, a)).toBe('Those dice no longer exist');
+    }
+    expect(tk).toEqual({ id: 'tk', do: 'dice', dice: 'Faces' });
+    expect(actionProblem(g, tk)).toBeNull();
   });
 
   it('a file written after a rename says the dice’s name now (diceNamesNow, as Save and the pack write it), the game left as it is', () => {

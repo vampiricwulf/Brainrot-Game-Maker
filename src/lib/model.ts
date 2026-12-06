@@ -3767,12 +3767,33 @@ export function unlinkedButtonsOf(g: Game, d: DicePreset): Extract<Action, { do:
       a.do === 'dice' && !a.diceId && !!a.dice && g.dice.find((x) => x.id === a.dice || x.name === a.dice)?.id === d.id,
   );
 }
-/** Links the buttons unlinkedButtonsOf finds to `d`, saying its name. (Just before it's renamed, as one step.) */
+/**
+ * Links the buttons unlinkedButtonsOf finds to `d`, saying its name: as one step, just before it's renamed, and as
+ * soon as it comes to have a name buttons roll (renamed, a new button's "d20"), so a load finds nothing to link (a
+ * link made on load would start the undo history again: migrationKeeps).
+ */
 export function linkButtonsTo(g: Game, d: DicePreset): void {
   for (const a of unlinkedButtonsOf(g, d)) {
     a.dice = d.name;
     a.diceId = d.id;
   }
+}
+
+/** Saved dice `d` renamed `to` (one step): the buttons that rolled them by the old name, and those that say the new one, are linked to them. */
+export function renameDice(g: Game, d: DicePreset, to: string): void {
+  linkButtonsTo(g, d);
+  d.name = to;
+  linkButtonsTo(g, d);
+}
+
+/**
+ * Just before saved dice `d` are deleted (in that step): the 🎲 Roll dice buttons that rolled them, by name too, are
+ * linked to them and say their name now, so they're flagged as pointing at deleted dice and say what those were
+ * (not a name they had before a rename). Undo puts both back with the dice.
+ */
+export function linkDiceGoing(g: Game, d: DicePreset): void {
+  linkButtonsTo(g, d);
+  for (const a of buttonLists(g).all.flatMap(actionsIn)) if (a.do === 'dice' && a.diceId === d.id && a.dice !== d.name) a.dice = d.name;
 }
 
 /**

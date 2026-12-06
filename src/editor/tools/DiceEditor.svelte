@@ -100,6 +100,14 @@
     const n = unlinkedButtonsOf(app.game, preset).length;
     if (n) step(`Linked ${n} 🎲 Roll dice button${n === 1 ? '' : 's'} to “${preset.name}”`, () => linkButtonsTo(app.game, preset));
   }
+  /**
+   * Once renamed (the box changed, as it's left or Enter pressed): buttons that roll the dice by their new name are
+   * linked to them, one step, so the next load has nothing to link (that would start the undo history again).
+   */
+  function linkAfterRename(): void {
+    const n = unlinkedButtonsOf(app.game, preset).length;
+    if (n) step(`Linked ${n} 🎲 Roll dice button${n === 1 ? '' : 's'} to “${preset.name}”`, () => linkButtonsTo(app.game, preset));
+  }
 
   function testRoll(): void {
     const p = JSON.parse(JSON.stringify(preset)) as DicePreset;
@@ -109,7 +117,9 @@
 
 <div class="de">
   <div class="left">
-    <label class="field">Dice name<input bind:value={preset.name} onfocus={() => (linkedNow = false)} onbeforeinput={linkBeforeRename} /></label>
+    <label class="field"
+      >Dice name<input bind:value={preset.name} onfocus={() => (linkedNow = false)} onbeforeinput={linkBeforeRename} onchange={linkAfterRename} /></label
+    >
     {#each preset.dice as d, i (d.id)}
       <div
         class="die"

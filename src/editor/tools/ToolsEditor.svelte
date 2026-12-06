@@ -16,7 +16,7 @@
   import { dropMenu, menuItem, menuOf, showMenu } from '../../lib/menustate.svelte';
   import { uniqueName } from '../../lib/roundcopy';
   import { WHEEL_TEMPLATES, wheelFromTemplate, type WheelTemplate } from '../../lib/wheeltemplates';
-  import { linkButtonsTo, newId, type DealPreset, type DicePreset, type WheelPreset } from '../../lib/model';
+  import { newId, renameDice, linkDiceGoing, type DealPreset, type DicePreset, type WheelPreset } from '../../lib/model';
   import { DEAL_TEMPLATES, dealFromTemplate, newDeal, type DealTemplate } from '../../lib/deals';
   import { newDice, newWheel } from '../../lib/tools';
   import WheelEditor from './WheelEditor.svelte';
@@ -86,8 +86,11 @@
       `Deleted ${kind} “${item.name}”`,
       () => {
         if (kind === 'wheel') game.wheels = game.wheels.filter((w) => w.id !== item.id);
-        else if (kind === 'dice') game.dice = game.dice.filter((d) => d.id !== item.id);
-        else if (game.deals) {
+        else if (kind === 'dice') {
+          // (Its 🎲 Roll dice buttons stay linked, saying its name: flagged, as pointing at deleted dice.)
+          linkDiceGoing(game, item as DicePreset);
+          game.dice = game.dice.filter((d) => d.id !== item.id);
+        } else if (game.deals) {
           game.deals = game.deals.filter((d) => d.id !== item.id);
           if (!game.deals.length) delete game.deals;
         }
@@ -117,11 +120,11 @@
   function rename(kind: Kind, item: Tool, name: string, refocus = true): void {
     renaming = null;
     const to = name.trim();
-    // (🎲 Roll dice buttons that roll the dice by their name without a link are linked first, so they keep them.)
+    // (🎲 Roll dice buttons that roll the dice by their old name or say the new one are linked to them: renameDice.)
     if (to && to !== item.name)
       step(`Renamed ${kind} “${item.name}” to “${to}”`, () => {
-        if (kind === 'dice') linkButtonsTo(game, item as DicePreset);
-        item.name = to;
+        if (kind === 'dice') renameDice(game, item as DicePreset, to);
+        else item.name = to;
       });
     if (refocus) focusItem(item.id);
   }

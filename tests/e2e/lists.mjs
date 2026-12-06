@@ -688,7 +688,8 @@ try {
 
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/lists-zones.png` });
   // ---------- A 🎲 Roll dice button remembers its saved dice by id (MERGES-3-SPEC §L) ----------
-  // A board of three spaces, from a file: “Fate” gets a Roll dice button for saved “Fate dice”, made here.
+  // A board of three spaces, from a file: “Fate” gets a Roll dice button for saved “Fate dice”, made here. (“Finish”
+  // has one from an older app, which named its saved dice “Old dice”: linked by id as the file opens.)
   const sp = (id, name, x, next) => ({ id, name, x, y: 500, color: '#4363d8', next });
   writeFileSync(
     resultsPath('lists-dice.json'),
@@ -718,14 +719,18 @@ try {
           name: 'Dice board',
           mode: 'boardgame',
           slide: { background: { color: '#1d5e3a' }, elements: [] },
-          spaces: [sp('b0', 'Start', 400, ['b1']), sp('b1', 'Fate', 900, ['b2']), sp('b2', 'Finish', 1400, [])],
+          spaces: [
+            sp('b0', 'Start', 400, ['b1']),
+            sp('b1', 'Fate', 900, ['b2']),
+            { ...sp('b2', 'Finish', 1400, []), onLand: [{ id: 'oldroll', do: 'dice', dice: 'Old dice' }] },
+          ],
           mover: { kind: 'step' },
           zones: [],
         },
       ],
       media: [],
       audio: {},
-      dice: [],
+      dice: [{ id: 'old', name: 'Old dice', showTotal: true, dice: [{ id: 'od', sides: 6, count: 2 }] }],
       theme: {},
       wheels: [],
     }),
@@ -737,7 +742,7 @@ try {
   await page.getByRole('button', { name: '🎡 Wheels, dice & deals' }).click();
   await page.getByRole('button', { name: '＋ Add dice' }).click();
   await page.getByLabel('Dice name', { exact: true }).fill('Fate dice');
-  assert(await until(async () => (await texts(diceList)).join() === 'Fate dice'), 'the new dice are named “Fate dice”');
+  assert(await until(async () => (await texts(diceList)).join() === 'Old dice,Fate dice'), 'the new dice are named “Fate dice”');
   await roundTabsIn(page, { hasText: 'Dice board' }).click();
   await page.locator('.canvas').getByRole('button', { name: 'Fate', exact: true }).click();
   await page.locator('.side').getByRole('button', { name: '＋ Add button (when landed on)' }).click();
@@ -756,7 +761,7 @@ try {
   await page.getByRole('button', { name: '🎡 Wheels, dice & deals' }).click();
   await diceList.filter({ hasText: 'Fate dice' }).click();
   await page.getByLabel('Dice name', { exact: true }).fill('Chaos dice');
-  assert(await until(async () => (await texts(diceList)).join() === 'Chaos dice'), 'the dice renamed “Chaos dice”');
+  assert(await until(async () => (await texts(diceList)).join() === 'Old dice,Chaos dice'), 'the dice renamed “Chaos dice”');
   await roundTabsIn(page, { hasText: 'Dice board' }).click();
   await page.locator('.canvas').getByRole('button', { name: 'Fate', exact: true }).click();
   assert(await until(async () => (await diceBox.inputValue()) === 'Chaos dice'), 'the dice renamed: the button’s row says their new name');
@@ -788,8 +793,8 @@ try {
   await roundTabsIn(page, { hasText: 'Dice board' }).click();
   await page.locator('.canvas').getByRole('button', { name: 'Fate', exact: true }).click();
   assert(await until(async () => (await diceBox.inputValue()) === 'Chaos dice'), 'Undo brings the dice back, the button linked to them again');
-  // A button typed with a name before any dice had it, then dice given that name: it rolls them by name, unlinked, and
-  // the next rename (from its first key) links it first, so the row follows.
+  // A button typed with a name before any dice had it, then dice given that name: leaving the name box links it, as a
+  // step (so the next load has nothing to link, which would start the undo history again), and the next rename keeps it.
   await page.locator('.canvas').getByRole('button', { name: 'Start', exact: true }).click();
   await page.locator('.side').getByRole('button', { name: '＋ Add button (when landed on)' }).click();
   await page
@@ -801,19 +806,38 @@ try {
   await diceList.filter({ hasText: 'Chaos dice' }).click();
   const diceName = page.getByLabel('Dice name', { exact: true });
   await diceName.fill('Luck');
-  assert(await until(async () => (await texts(diceList)).join() === 'Luck'), 'the dice renamed “Luck”, the name typed in Start’s button');
+  assert(await until(async () => (await texts(diceList)).join() === 'Old dice,Luck'), 'the dice renamed “Luck”, the name typed in Start’s button');
   await roundTabsIn(page, { hasText: 'Dice board' }).click();
+  const undoTitle = () => page.locator('.editor > header').getByRole('button', { name: 'Undo (Ctrl+Z)' }).getAttribute('title');
+  assert(
+    await until(async () => ((await undoTitle()) ?? '').includes('Linked 1 🎲 Roll dice button to “Luck”')),
+    `leaving the name box links Start’s button to the dice, as a step (${await undoTitle()})`,
+  );
   await page.getByRole('button', { name: '🎡 Wheels, dice & deals' }).click();
   await diceList.filter({ hasText: 'Luck' }).click();
   await diceName.click();
   await diceName.press('End');
   await page.keyboard.type('y dice');
-  assert(await until(async () => (await texts(diceList)).join() === 'Lucky dice'), 'renamed again, key by key: “Lucky dice”');
+  assert(await until(async () => (await texts(diceList)).join() === 'Old dice,Lucky dice'), 'renamed again, key by key: “Lucky dice”');
   await roundTabsIn(page, { hasText: 'Dice board' }).click();
   await page.locator('.canvas').getByRole('button', { name: 'Start', exact: true }).click();
   assert(
     await until(async () => (await diceBox.inputValue()) === 'Lucky dice'),
     'a button that rolled the dice by name is linked as they are renamed: its row says their new name',
+  );
+  // Finish's button, from the older file, linked as it opened: renamed from the list (F2), the dice keep it.
+  await page.getByRole('button', { name: '🎡 Wheels, dice & deals' }).click();
+  await diceList.filter({ hasText: 'Old dice' }).click();
+  await page.keyboard.press('F2');
+  const renameBox = page.getByRole('list', { name: 'Dice' }).getByLabel('Dice name', { exact: true });
+  await renameBox.fill('Ancient dice');
+  await renameBox.press('Enter');
+  assert(await until(async () => (await texts(diceList)).join() === 'Ancient dice,Lucky dice'), 'F2 on dice in the list renames them “Ancient dice”');
+  await roundTabsIn(page, { hasText: 'Dice board' }).click();
+  await page.locator('.canvas').getByRole('button', { name: 'Finish', exact: true }).click();
+  assert(
+    await until(async () => (await diceBox.inputValue()) === 'Ancient dice'),
+    'a button from an older file that named its dice is linked as it opens: renamed from the list, its row says their new name',
   );
   // In play: the space's card has 🎲 Roll Lucky dice, and it rolls them.
   await page.getByRole('button', { name: '▶ Play' }).click();
