@@ -25,6 +25,7 @@ import { undoAction } from '../../lib/toolset';
 import { describeAction } from '../../lib/actions';
 import {
   anywayLabel,
+  spotLabel,
   asked,
   beforeToolGoes,
   CHECK_GUARD_MS,
@@ -2116,6 +2117,9 @@ describe('a slice’s ↔ Move puts the tool away: a score card of the spin left
     expect(inside({ key: 'Escape' }, ck, at)).toEqual({ do: 'notyet' });
     expect(inside({ key: 'n' }, ck, at + CHECK_GUARD_MS)).toEqual({ do: 'anyway' });
     expect(anywayLabel(ck)).toBe('Back 3 spaces without it');
+    // Where the blue button was: the move waits for the card, not the tool's own step.
+    expect(st.verb.label).not.toBe('Back 3 spaces');
+    expect([spotLabel(step), spotLabel(st)]).toEqual(['Back 3 spaces', st.verb.label]);
     // (No key skips it, and Shift+click on the blue button would put the wheel away with no move.)
     expect(teachLine(ck)).toBe('');
     // (Opened by Esc, as before: Esc again goes on without it.)

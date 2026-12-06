@@ -10,7 +10,20 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { CHECK_GUARD_MS, checkHeld, checkPressHeld, type CheckPress } from './guard';
-  import { anywayLabel, enterQuick, headingOf, mainQuick, quietKinds, teachLine, todo, type Check, type LeftItem, type QuietKind, type Quick } from './goon';
+  import {
+    anywayLabel,
+    enterQuick,
+    headingOf,
+    mainQuick,
+    quietKinds,
+    spotLabel,
+    teachLine,
+    todo,
+    type Check,
+    type LeftItem,
+    type QuietKind,
+    type Quick,
+  } from './goon';
   import { CHECK } from './verbs';
 
   let {
@@ -304,7 +317,7 @@
       style:min-width="{place.spot.width}px"
       style:min-height="{place.spot.height}px"
     >
-      <span class="step">{check.step.verb.label}</span>
+      <span class="step">{spotLabel(check.step)}</span>
       <small>{must ? CHECK.comesOnce : left.length ? CHECK.waits : ''}</small>
     </div>
   {/if}

@@ -1576,6 +1576,10 @@ try {
   const goOnWords = (await anyway(five).innerText()).replace(/\s+/g, ' ').trim();
   const notYetWords = (await notYet(five).innerText()).replace(/\s+/g, ' ').trim();
   assert(goOnWords === 'Back 3 spaces without it N again' && notYetWords.endsWith('Esc'), `the check's buttons: “${goOnWords}” and “${notYetWords}”`);
+  // Where the blue button was (a spot, drawn where there's room for it): the move waits for the card, not Next ▶.
+  const spotStep = goOnCheck(five).locator('.spot .step');
+  const spotWords = (await spotStep.count()) ? (await spotStep.innerText()).trim() : '';
+  assert(!(await spotStep.count()) || spotWords === 'Back 3 spaces', `the blue button's spot names the move (${spotWords})`);
   await five.keyboard.press('Escape');
   await goOnCheck(five).waitFor({ state: 'detached', timeout: 5000 });
   assert(

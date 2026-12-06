@@ -2342,6 +2342,9 @@ export function anywayLabel(check: Pick<Check, 'step' | 'items'>): string {
   return lost ? `${word}: ${lost}` : word;
 }
 
+/** The words in the blue button's spot: the step that waits for the card ("Back 3 spaces" for a slice's ↔ Move). */
+export const spotLabel = (step: Pick<Step, 'verb' | 'away'>): string => step.away ?? step.verb.label;
+
 /** The quiet kinds the check can be told not to ask about again, among what's left. */
 export const quietKinds = (items: LeftItem[]): QuietKind[] => [...new Set(todo(items).flatMap((i) => (i.quiet ? [i.quiet] : [])))];
 
