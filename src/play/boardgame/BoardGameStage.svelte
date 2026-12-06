@@ -460,6 +460,15 @@
     outline: 5px dashed #ffcc00;
     outline-offset: 3px;
   }
+  /* The host's zone label is a button (it opens the zone's card): it looks and wraps as the viewers' label does, with no
+     hover change (in one window viewers see it). */
+  button.zone {
+    white-space: normal;
+    text-align: inherit;
+  }
+  button.zone:hover {
+    background: rgba(42, 8, 69, 0.9);
+  }
   .zone,
   .win {
     margin: 0;
