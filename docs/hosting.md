@@ -791,6 +791,14 @@ one space a turn. You can also:
   in a row under the landing box ("From Chance → Back 3:") until **Next turn ▶**, the next spin or the next round.
   **⏭ Skip next turn** and **🔁 Roll again** leave the wheel up, and so does a move with nowhere to go (a dead end).
   On a quiz tile's wheel they say "This works only in board-game rounds".
+- The same score card can come from a space, a zone, an RPG object or a token's **▶ Spend**: a **💯 Change the score**
+  button set to steal, swap, multiply or set the score (or ticked **Host confirms as a card**) says "Thief: Steal $200:
+  confirm it on its card" when pressed (or run by **▶ Run all**), and its card waits under what ran it (a Spend's at
+  the top of the panel), for whoever set it off: change **For** or **Steal from** there, then **Confirm** or
+  **Skip**. Confirm is one Undo step, and Undo brings the card back; undoing the Spend or the landing takes it off.
+  **Next turn ▶** asks about a landing's card left ("“Thief: Steal $200” for Ann isn’t confirmed yet": give it or
+  skip it, then next turn). A waiting card isn't saved: a reload, the next round or the next turn (a landing's) drops it.
+  In one window it keeps a secret space's, a 🔒 token's and a hidden object's quiet words.
 - A race: when the board has one end space (a space with no way on), the first player to stand on it has won. The
   status line says "🏁 Ann reached Finish", and **Next: … ▶** (or **🏆 Results ▶**) goes on without asking.
 - Change the turn order with **✎ Change** on the turn order line.

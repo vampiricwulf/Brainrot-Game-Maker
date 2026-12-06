@@ -221,7 +221,8 @@ New tools that every mode can use (built for RPG mode, but not tied to it):
 - **Pop-up slide:** show any slide full-screen over whatever is on air, then close it and return. This is how a sign,
   an NPC's dialogue or a surprise is shown.
 - **Action runner:** runs a list of actions (§7.10), always shown to the host first. Wheel and dice score effects
-  are actions too: a slice's or face's When it lands list holds its Score actions as cards the host confirms.
+  are actions too: a slice's or face's When it lands list holds its Score actions as cards the host confirms, and
+  any other list's Score button can put up the same card (§7.10).
 - **Global action log:** one undo/redo history for everything the host does in play (§9.5).
 - **Cover:** a panic key that puts a cover card over the audience view (§9.6).
 
@@ -776,7 +777,8 @@ type Action =
   | { do: 'stat'; field: Id; op: 'add' | 'set'; amount: number; who: Who }  // 💠 Give or take tokens: Give / Take /
                                                                    //   Set to N of a token (or a stat's value)
   // (do: 'item' { item, qty, op: 'give' | 'take' } was an item's give or take: loaded as a do: 'stat' add ±qty)
-  | { do: 'score'; amount: number; who: Who }
+  | { do: 'score'; amount: number; who?: Who; card?: true; effect?: ScoreAction }  // 💯 Change the score: a kind and
+                                                                   //   "Host confirms as a card", in every list
   | { do: 'reveal' | 'hide'; object?: Id; screen?: ScreenRef; space?: Id; item?: Id; next?: true; win?: true }  // one target (repair keeps the first);
                                                                    //   `screen` alone aims at a screen on the viewers' map
   | { do: 'timer'; seconds: number }
@@ -797,6 +799,16 @@ type Who = 'party' | 'selected' | 'picker' | 'ask' | 'all';        // 'ask' = th
   Go to a screen button, and a door's way through when it has two or more, name a screen only once the party has
   stood on it ("Go to ? (not visited)", "🚪 Go through, way 2 (party)": its place among the door's ways), in its
   label, its step, its toast and Undo; a door with one way through never names it.
+- **💯 Change the score** is one row in every list (MERGES-3-SPEC §S): a kind ("+/− points", "Multiply score",
+  "Set score (0 = bankrupt)", "Steal points from someone", "Swap scores with someone"; "+ dice total × N" on a die
+  face only), its number and **Host confirms as a card** (always on, greyed, for any kind but plain points). A plain
+  one gives its points to its Who at once. A card off a wheel slice or die face (a space's, a zone's, an object's, a
+  token's Spend) has no Who: pressing it says "Space 5: Steal $200: confirm it on its card", and the wheel's card
+  (For, Steal from / Swap with, the preview, Confirm, Skip) waits under what ran it, for whoever set it off, changed
+  there. ▶ Run all puts it up and runs the rest; ▶ Start runs only the roll, spin or question; a card is never a
+  deciding action, and nothing confirms it but the host. It isn't saved (a reload or a round change drops it).
+  Confirm is exact and one step; a card put up by a step (a ▶ Spend, a ▶ Run all) goes with that step's Undo. The
+  checklist flags "+ dice total × N" off a die face: "Only a die face can do that".
 - **🎲 Roll dice** rolls saved dice by their id (`diceId`, as Move by's), so renaming them keeps the button, which
   says their name now ("Roll Chaos dice"); dice deleted since are flagged ("Those dice no longer exist"), in play and in
   the checklist. Without an id it rolls what `dice` says: saved dice of that name, or standard dice ("2d6"). Its box

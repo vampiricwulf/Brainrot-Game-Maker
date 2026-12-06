@@ -955,6 +955,9 @@ export interface Outcome {
   token Spend is "a separate later step"). `refs.ts` `actionProblem` returns "Only a wheel slice or die face can do
   that" for an `effect` outside one; a plain `card: true` outside one runs as a plain button. The editor never makes
   either there (§6, paste).
+  (That later step is MERGES-3-SPEC Area S: a Score button's kind and its card work in every Buttons list, the card
+  waiting under what ran it; the checklist now flags only "+ dice total × N" off a die face, "Only a die face can do
+  that", and a paste keeps kinds and cards.)
 
 #### Live (`src/lib/live.ts`)
 

@@ -238,9 +238,11 @@ DicePreset  { id, name, dice: { sides: number /* 2..1000 */, count: number,
                                     // total range to an outcome ("2–4: take a sip", "12: pick a victim")
 
 // The Score action (Action { do: 'score', amount, who?, card?, effect? }): a plain button gives `amount` to `who`.
-// In a slice's or face's list, `card: true` (Host confirms as a card) makes it a score card, never applied
-// automatically: the host sees the proposed change and clicks Confirm (or Skip), for whoever the spin or roll was for.
-// `effect` (any kind but addPoints, with amount 0) is always a card, and only means something on a slice or face.
+// In any list, `card: true` (Host confirms as a card) makes it a score card, never applied automatically: the host
+// sees the proposed change and clicks Confirm (or Skip). On a slice or face it shows when it lands, for whoever the
+// spin or roll was for; anywhere else (a space, a zone, an RPG object, a token's Spend) pressing the button puts the
+// card up to wait under what ran it, for whoever set it off (MERGES-3-SPEC §S). `effect` (any kind but addPoints,
+// with amount 0) is always a card, in any list; only `addRollTimes` (dice total × N) is a die face's alone.
 // What a score card does:
 ScoreAction =
   | { kind: 'addPoints',   amount: number }            // + / − to selected player(s)
@@ -709,8 +711,13 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   **＋ points** at its head puts a +500 score card first. A **💯 Change the score** there has a kind ("+/− points",
   "+ dice total × N" on dice, "Multiply score", "Set score (0 = bankrupt)", "Steal points from someone", "Swap scores
   with someone") and **Host confirms as a card** (a new one starts ticked; any kind but plain points is always a
-  card, for whoever the spin or roll was for). In play the buttons are one row, in the list's order, and each card is
-  its own (two cards: two, never combined).
+  card, for whoever the spin or roll was for; the row's hint says "The card shows when it lands."). In play the
+  buttons are one row, in the list's order, and each card is its own (two cards: two, never combined). The same row is
+  in every Buttons list (a space's, a zone's, an RPG object's, a token's Spend, MERGES-3-SPEC §S): a kind, a number and
+  the tick, then Who for a plain button, or "For whoever set it off: change it on the card" and the hint "Press the
+  button, then confirm on the card." for a card; a new one there starts plain, focused on its Points. Only "+ dice
+  total × N" stays a die face's: anywhere else the checklist says "Only a die face can do that", and a paste drops it
+  (any other kind and the card tick are kept).
 - Presets are saved with the game. Clue types `wheel` and `dice` link to a preset.
 - **A 🎲 Roll dice button remembers saved dice by id**, as a board game's Move by does. Its box takes any dice typed in
   (3d6, d3) with no extra click; saved dice's name, typed in any case, links them (`diceId`, the box then says their
@@ -2191,6 +2198,19 @@ there.
   score change, then clicks **Confirm** or **Skip**. Confirmed actions are written to the score log with a reason
   ("Wheel: Punishment Wheel → Bankrupt"), so they can be undone like any other score change. Closing the wheel or dice
   with a card neither confirmed nor skipped says so first; closing again goes on without it.
+- **A score card off a wheel** (MERGES-3-SPEC §S): a 💯 Change the score button with the tick or a kind, pressed on a
+  space, a zone, an RPG object or a token's ▶ Spend (or run by ▶ Run all, never by ▶ Start, which runs the roll alone),
+  says "<what it is>: confirm it on its card", and the same card (For, Steal from / Swap with, the preview, Confirm,
+  Skip) waits under what ran it: under the landing box, a space's or zone's card, a zone's turn row, an object's card,
+  and for a token's Spend at the top of the panel. It starts for whoever set it off (who landed, who spent, the
+  players picked on the object's card), and the host changes it there. It isn't saved: a reload or a round change
+  drops it, a landing's card goes at the next turn, and pressing the same button at the same place replaces it. At
+  most four wait in one place. Confirm is exact (no stop at 0) and one Undo step, which brings the card back; Skip is
+  none. Put up by a step (a ▶ Spend, a ▶ Run all), it shows only while that step is in the log: Undo of it takes the
+  card off, Redo brings it back. A ▶ Spend whose card waits keeps the token spent, even if it's skipped. In one window
+  its heading, Log line and toast keep the quiet words ("? (secret)", "spends or uses a token", "A hidden object").
+  Next turn ▶ asks about a landing's card left: "“Thief: Steal $200” for Ann isn’t confirmed yet", with ✔ Give …
+  ▶ next turn (or Choose on the card for a steal or swap with nobody chosen) and Skip it ▶ next turn.
 - **Countdown** (`T`): start, pause, restart, and set a custom duration.
 - **📊 Standings** (`S`): toggle a large standings view (headed Standings) on the audience window.
 - **🤫 Cards** (PARTNER-CLUES-SPEC.md §12): one button for the cards out, `🤫 Cards · 2 out` (orange when one isn't all

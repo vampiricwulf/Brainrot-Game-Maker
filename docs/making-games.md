@@ -132,6 +132,12 @@ Slide items and whole slides copy and paste between clues, rounds and games, wit
   button has it too: a lever's, a character's, a token's Spend, a wheel slice's. On a Doorway they are its ways
   through: "Go through", the lock and the door sound, left out of ▶ Run all. Making a doorway something else keeps them
   as plain buttons.
+- A **💯 Change the score** button is the same row in every list (an object's, a space's, a zone's, a token's Spend, a
+  wheel slice's, a die face's): what it does to the score (+/− points, multiply, set, steal, swap; **+ dice total × N**
+  on a die face only), its number, and **Host confirms as a card**. Plain points go to its Who at once. Ticked (always,
+  for anything but plain points) it's a card: on a slice or a face it shows when it lands; anywhere else press the
+  button in play, then confirm on the card that waits under it. It's for whoever set it off (who landed, who spent,
+  the players picked), changed on the card. Copying a slice's button to a space keeps its kind and its card.
 
 ## The board game
 
