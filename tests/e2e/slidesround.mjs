@@ -147,7 +147,8 @@ try {
     await solo.goto(pathToFileURL(file).href);
     await solo.getByRole('button', { name: 'Open…' }).waitFor();
     await solo.getByRole('button', { name: '＋ Add round' }).click();
-    await solo.getByRole('menuitem', { name: /Slides \(an introduction, at the start\)/ }).click();
+    // (In a game with no rounds yet it is plain “📽️ Slides”: nothing to go before.)
+    await solo.getByRole('menuitem', { name: '📽️ Slides', exact: true }).click();
     await solo.locator('main [data-field="q"]').fill('Welcome');
     await solo.locator('.canvas .hit').first().click();
     await solo.getByRole('combobox', { name: 'Which slides get this style' }).selectOption('game-qa');
