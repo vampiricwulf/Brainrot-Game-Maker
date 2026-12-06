@@ -113,8 +113,9 @@
      */
     viewer?: Viewer;
     /**
-     * A wheel slice's or die face's When it lands list: its 💯 Change the score can be a card the host confirms (a new
-     * one starts as one), and steal, swap, set or multiply (always a card). "+ dice total × N" is a die's. In a game with
+     * A wheel slice's or die face's When it lands list: its 💯 Change the score's card shows when it lands (a new one
+     * starts as a card; in any other list a new one starts plain, and its card waits under what ran it once pressed).
+     * "+ dice total × N" is a die face's. In a game with
      * a board-game round, ＋ Add button offers ↔ Move ±N spaces, ⏭ Skip next turn and 🔁 Roll again (for whoever the spin
      * was for, else whose turn it is), never 📍 Send to.
      */
@@ -325,7 +326,7 @@
   }
 
   type ScoreRow = Extract<Action, { do: 'score' }>;
-  /** What a slice's or face's 💯 Change the score can do, as its kind select says it. */
+  /** What a 💯 Change the score can do, as its kind select says it (in every list: MERGES-3-SPEC §S.2). */
   const SCORE_KINDS: [ScoreAction['kind'], string][] = [
     ['addPoints', '+/− points'],
     ['addRollTimes', '+ dice total × N'],
@@ -342,11 +343,12 @@
     steal: { kind: 'steal', amount: 300 },
     swapScores: { kind: 'swapScores' },
   };
-  /** The kinds a row offers: "+ dice total × N" on a die's (and on a slice already saved with it, with its warning). */
+  /** The kinds a row offers: "+ dice total × N" on a die face's (and on a row already saved with it, with its warning). */
   const scoreKinds = (a: ScoreRow) => SCORE_KINDS.filter(([k]) => k !== 'addRollTimes' || outcome === 'dice' || a.effect?.kind === 'addRollTimes');
   /**
    * Another kind: plain points start at +500 and keep the card tick; anything else is always a card, for whoever the
-   * spin was for (no Who), its points 0 (an older app reads a harmless "+$0").
+   * spin was for, or (off a slice or a face) whoever set it off (no Who), its points 0 (an older app reads a harmless
+   * "+$0").
    */
   function setScoreKind(a: ScoreRow, kind: ScoreAction['kind']): void {
     if (kind === 'addPoints') {
@@ -377,7 +379,9 @@
     const a = make(kind);
     if (!a) return;
     actions = [...(actions ?? []), a];
-    const first = a.do === 'card' ? '[aria-label="Card words"]' : ':is(input, select, textarea, button)';
+    // (A Score off a slice or a face: its points, though its kind menu comes first. MERGES-3-SPEC §S.2.)
+    const first =
+      a.do === 'card' ? '[aria-label="Card words"]' : a.do === 'score' && !outcome ? '[aria-label="Points"]' : ':is(input, select, textarea, button)';
     void tick().then(() => listEl?.querySelector<HTMLElement>(`[data-action="${a.id}"] .fields ${first}`)?.focus());
   }
 
@@ -466,8 +470,8 @@
         : a.do === 'move'
           ? !board && !!firstMap
           : kindHere(a.do, false) || ((a.do === 'reveal' || a.do === 'hide') && showTargetHere(showTarget(a), a.do, showHere));
-    // (A slice's or face's keeps its score cards and effects; any other list leaves out an effect and plays a card as a button.)
-    const copies = pasteFor(copyActions(clipboard.actions.filter(fits)), !!outcome, object);
+    // (A Score keeps its kind and its card in every list; only "+ dice total × N" off a die face is left out.)
+    const copies = pasteFor(copyActions(clipboard.actions.filter(fits)), outcome, object);
     const left = clipboard.actions.length - copies.length;
     if (!copies.length) return void toast('Those buttons can’t work here');
     for (const a of copies) {
@@ -625,8 +629,10 @@
             {#each numbers as f (f.id)}<option value={f.id}>{maskedTokenLabel(game, f, viewer, tokenHeading(f))}</option>{/each}
           </select>
           {#if !reward}{@render who(a)}{/if}
-        {:else if a.do === 'score' && outcome}
-          <!-- [kind ▾] [number] [☐ Host confirms as a card] [Who ▾]: a card is for whoever it was for (changed on the card). -->
+        {:else if a.do === 'score'}
+          <!-- [kind ▾] [number] [☐ Host confirms as a card] [Who ▾], in every list (MERGES-3-SPEC §S.2): a card is for
+               whoever it was for (changed on the card). On a slice or a face it shows when it lands; anywhere else the
+               button puts it up, under what ran it. -->
           {@const e = a.effect}
           <select
             value={e?.kind ?? 'addPoints'}
@@ -691,22 +697,21 @@
             ><input type="checkbox" checked={!!e || !!a.card} disabled={!!e} onchange={(ev) => setCard(a, ev.currentTarget.checked)} /> Host confirms as a card</label
           >
           {#if e || a.card}
-            <span class="small muted">For whoever the {outcome === 'dice' ? 'roll' : 'spin'} was for (change it on the card)</span>
+            {#if outcome}
+              <span class="small muted">For whoever the {outcome === 'dice' ? 'roll' : 'spin'} was for (change it on the card)</span>
+              <span class="small muted" data-score-hint>The card shows when it lands.</span>
+            {:else}
+              <span class="small muted">For whoever set it off: change it on the card</span>
+              <span class="small muted" data-score-hint>Press the button, then confirm on the card.</span>
+            {/if}
           {:else}
             {@render who(a)}
           {/if}
           {#if e?.kind === 'addRollTimes' && outcome === 'wheel'}
             <span class="warn small" role="status">A wheel has no dice roll: this never gives points. Pick another effect.</span>
+          {:else if e?.kind === 'addRollTimes' && !outcome}
+            <span class="warn small" role="status">Only a die face can do that: there’s no roll to count here. Pick another effect.</span>
           {/if}
-        {:else if a.do === 'score'}
-          <input
-            type="number"
-            bind:value={() => a.amount, (v) => keepNum(v, (n) => (a.amount = n))}
-            onchange={(e) => shown(e, a.amount)}
-            aria-label="Points"
-            class="n"
-          />
-          {@render who(a)}
         {:else if a.do === 'wheel'}
           {#each [a.wheel, ...(a.also ?? [])] as id, wi (wi)}
             {#if wi > 0}<span class="small muted">+</span>{/if}

@@ -274,25 +274,24 @@ describe('copying a deal’s part and a die', () => {
   });
 });
 
-describe('pasting buttons: score cards and effects are a slice’s or face’s', () => {
+describe('pasting buttons: a Score keeps its kind and its card in every list (MERGES-3-SPEC §S.5)', () => {
   const copied: Action[] = [
     { id: 'c1', do: 'score', amount: 100, card: true },
     { id: 's1', do: 'score', amount: 0, card: true, effect: { kind: 'steal', amount: 300 } },
+    { id: 'b1', do: 'score', amount: 0, card: true, effect: { kind: 'setScore', amount: 0 } },
+    { id: 'd1', do: 'score', amount: 0, card: true, effect: { kind: 'addRollTimes', multiplier: 100 } },
     { id: 'p1', do: 'score', amount: -50, who: 'all' },
     { id: 't1', do: 'timer', seconds: 10 },
   ];
 
-  it('a slice or face keeps them as they are', () => {
-    expect(pasteFor(copied, true)).toEqual(copied);
+  it('a die face keeps them all as they are', () => {
+    expect(pasteFor(copied, 'dice')).toEqual(copied);
   });
 
-  it('any other list leaves out an effect and makes a card a plain button for the host to pick who, never changing the copy', () => {
+  it('a wheel slice, a space, an object or a token keeps a kind and a card; only + dice total × N is left out, never changing the copy', () => {
     const before = JSON.stringify(copied);
-    expect(pasteFor(copied, false)).toEqual([
-      { id: 'c1', do: 'score', amount: 100, who: 'ask' },
-      { id: 'p1', do: 'score', amount: -50, who: 'all' },
-      { id: 't1', do: 'timer', seconds: 10 },
-    ]);
+    const kept = copied.filter((a) => a.id !== 'd1');
+    expect([pasteFor(copied, 'wheel'), pasteFor(copied), pasteFor(copied, undefined, true)]).toEqual([kept, kept, kept]);
     expect(JSON.stringify(copied)).toBe(before);
   });
 });
@@ -411,9 +410,9 @@ describe('a pasted 🚪 Go to a screen (MERGES-3-SPEC §D.5)', () => {
 describe('💬 Talk buttons in lists', () => {
   const talk: Action = { id: 't', do: 'popup', slide: textSlide('Hello'), talk: true };
   it('pasted onto an RPG object’s list it stays a 💬 Talk; anywhere else it’s a plain Show a slide', () => {
-    expect(pasteFor([talk], false, true)).toEqual([talk]);
-    expect(pasteFor([talk], false)).toEqual([{ id: 't', do: 'popup', slide: talk.slide }]);
-    expect(pasteFor([talk], true)).toEqual([{ id: 't', do: 'popup', slide: talk.slide }]);
+    expect(pasteFor([talk], undefined, true)).toEqual([talk]);
+    expect(pasteFor([talk])).toEqual([{ id: 't', do: 'popup', slide: talk.slide }]);
+    expect(pasteFor([talk], 'wheel')).toEqual([{ id: 't', do: 'popup', slide: talk.slide }]);
   });
   it('the editor’s dialogue slide is the first 💬 Talk; ＋ Add dialogue slide puts a new one first', () => {
     const role: { actions?: Action[] } = { actions: [{ id: 'n', do: 'note', text: 'x' }] };

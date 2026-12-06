@@ -187,21 +187,14 @@ export const winTargetFits = (place: BoardPlace, game: Pick<Game, 'rounds'>): bo
   place === 'space' || (place === 'moves' && game.rounds.some(isBoardGame));
 
 /**
- * Copied buttons as a list takes them on paste. A wheel slice's or die face's (`outcome`) keeps them as they are: score
- * cards and effects mean something there. Any other list leaves out a score effect (steal, swap, set, multiply, dice
- * total: it can't work there) and makes a score card a plain button (for the host to pick who, as a new one is). A
- * 💬 Talk stays one only on an RPG object's list (`object`); anywhere else it's a plain 🪧 Show a slide.
+ * Copied buttons as a list takes them on paste. A 💯 Change the score keeps its kind (steal, swap, set, multiply) and
+ * its "Host confirms as a card" in every list (MERGES-3-SPEC §S.5): only "+ dice total × N" is left out anywhere but a
+ * die face's list (`outcome` 'dice': there's no roll to count). A 💬 Talk stays one only on an RPG object's list
+ * (`object`); anywhere else it's a plain 🪧 Show a slide.
  */
-export function pasteFor(list: readonly Action[], outcome: boolean, object = false): Action[] {
+export function pasteFor(list: readonly Action[], outcome?: 'wheel' | 'dice', object = false): Action[] {
   const talks = object ? [...list] : list.map((a): Action => (a.do === 'popup' && a.talk ? (({ talk: _talk, ...plain }) => plain)(a) : a));
-  if (outcome) return talks;
-  return talks.flatMap((a): Action[] => {
-    if (a.do !== 'score') return [a];
-    if (a.effect) return [];
-    if (!a.card) return [a];
-    const { card: _card, ...plain } = a;
-    return [{ ...plain, who: plain.who ?? 'ask' }];
-  });
+  return talks.filter((a) => outcome === 'dice' || !(a.do === 'score' && a.effect?.kind === 'addRollTimes'));
 }
 
 /** A 🎲 Roll dice button. */
