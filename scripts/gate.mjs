@@ -1,5 +1,6 @@
 // CI's checks in one command (npm run gate): what the build job checks before a release, then the end-to-end files the
-// e2e job runs. Not run here: the desktop app's builds and its Rust tests (cargo test in src-tauri, needs Rust).
+// e2e job runs. Not run here: the desktop apps' builds (this one's and Shared Lists') and their Rust tests (cargo test in
+// src-tauri and tools/shared-lists/src-tauri, needs Rust).
 //
 //   node scripts/gate.mjs                 every step below, then every end-to-end file, three at a time
 //   node scripts/gate.mjs --jobs 4        the end-to-end files four at a time
@@ -41,6 +42,10 @@ const steps = [
   ['Unit tests (npm test: Vitest, src/, buzzer/ and scripts/)', npm, ['test']],
   ['Buzzer room type check (buzzer/)', npm, ['--prefix', 'buzzer', 'run', 'check']],
   ['Every e2e file is in one shard', 'node', ['scripts/e2e-shard.mjs', '--check']],
+  // Shared Lists (its packages: npm ci in its folder). Nothing at the top folder looks at its code but Prettier.
+  ['Shared Lists: type check (tools/shared-lists/)', npm, ['--prefix', 'tools/shared-lists', 'run', 'check']],
+  ['Shared Lists: unit tests', npm, ['--prefix', 'tools/shared-lists', 'test']],
+  ['Shared Lists: page build (its dist/index.html)', npm, ['--prefix', 'tools/shared-lists', 'run', 'build']],
   ['Build (dist/index.html)', npm, ['run', 'build']],
 ];
 if (e2e !== 'none') steps.push([`End-to-end tests (${e2e}, ${jobs} at a time)`, 'node', ['scripts/e2e-shard.mjs', e2e, '--jobs', jobs, '--quiet']]);
