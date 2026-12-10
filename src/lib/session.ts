@@ -34,6 +34,7 @@ import { placementPoints, placementTable, rankText, type Ranked } from './rank';
 import { awardMovesPicker, firstPicker, nextInTurn, pickerPolicy, turnOrderOf } from './picker';
 import { checkedCards, dropOverCards, dropPartnerCards, repairSentCards } from './sentcards';
 import { isRevealKey } from './hidden';
+import { scatter, type PlacedKind, type Spot } from './placement';
 import { dealForViewers, repairDeal } from './deals';
 import {
   categoryLabel,
@@ -1400,47 +1401,38 @@ export function ddShowQuestion(session: Session, game: Game, playerId: string, w
 }
 
 /**
- * Scatter `count` Daily Doubles over a round, weighted toward the lower (higher-value) rows like on TV,
- * at most one per category. Empty tiles and wheel/dice tiles are never picked. Returns how many were placed.
+ * A Daily Double placed at random: on a standard tile that plays, one a category, weighted toward the lower
+ * (higher-value) rows like on TV.
+ */
+const DAILY_DOUBLE: PlacedKind<Spot & { w: number; written: boolean }> = {
+  is: (cl) => cl.type === 'dailyDouble',
+  // (Nor on a ✍ clue: everyone answers it, a Daily Double has one player.)
+  mayLand: (cl) => !cl.empty && cl.type === 'standard' && !cl.everyone,
+  takeOff: (_, cl) => void (cl.type = 'standard'),
+  spot: (cat, row, cl, round) => {
+    const rows = round.values.length;
+    const t = rows > 1 ? row / (rows - 1) : 1;
+    return { cat, row, w: 0.3 + t * t * 3, written: !!cl.questionSlide?.elements.length };
+  },
+  choose: (spots, { perCat }, rand) => {
+    // A clue with something on it first: a half-built game tried out doesn't get its Daily Double on a blank one.
+    const open = spots.filter((c) => !perCat[c.cat]);
+    const pool = open.some((c) => c.written) ? open.filter((c) => c.written) : open;
+    if (!pool.length) return null;
+    const total = pool.reduce((a, c) => a + c.w, 0);
+    let x = rand() * total;
+    return pool.find((c) => (x -= c.w) <= 0) ?? pool[pool.length - 1];
+  },
+  give: (_, cl) => void (cl.type = 'dailyDouble'),
+};
+
+/**
+ * Scatter `count` Daily Doubles over a round (DAILY_DOUBLE says where one may land). Empty tiles and wheel/dice tiles
+ * are never picked. Returns how many were placed.
  * `keepExisting` leaves the Daily Doubles already on the board alone and only adds the missing ones.
  */
 export function randomizeDailyDoubles(round: BoardRound, count: number, rand = Math.random, { keepExisting = false }: { keepExisting?: boolean } = {}): number {
-  const usedCats = new Set<number>();
-  let have = 0;
-  round.categories.forEach((c, ci) =>
-    c.clues.forEach((cl) => {
-      if (cl.type !== 'dailyDouble') return;
-      if (!keepExisting) cl.type = 'standard';
-      else if (!cl.empty) {
-        usedCats.add(ci);
-        have++;
-      }
-    }),
-  );
-  const rows = round.values.length;
-  const candidates: { cat: number; row: number; w: number; written: boolean }[] = [];
-  round.categories.forEach((c, ci) =>
-    c.clues.forEach((cl, row) => {
-      // (Nor a ✍ clue: everyone answers it, a Daily Double has one player.)
-      if (cl.empty || cl.type !== 'standard' || cl.everyone) return;
-      const t = rows > 1 ? row / (rows - 1) : 1;
-      candidates.push({ cat: ci, row, w: 0.3 + t * t * 3, written: !!cl.questionSlide?.elements.length });
-    }),
-  );
-  let placed = 0;
-  while (have + placed < count) {
-    // A clue with something on it first: a half-built game tried out doesn't get its Daily Double on a blank one.
-    const open = candidates.filter((c) => !usedCats.has(c.cat));
-    const pool = open.some((c) => c.written) ? open.filter((c) => c.written) : open;
-    if (!pool.length) break;
-    const total = pool.reduce((a, c) => a + c.w, 0);
-    let x = rand() * total;
-    const pick = pool.find((c) => (x -= c.w) <= 0) ?? pool[pool.length - 1];
-    round.categories[pick.cat].clues[pick.row].type = 'dailyDouble';
-    usedCats.add(pick.cat);
-    placed++;
-  }
-  return placed;
+  return scatter(round, count, rand, DAILY_DOUBLE, keepExisting);
 }
 
 // ---------- Final round ----------
