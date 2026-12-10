@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The one window. Its native fetch reaches MyAnimeList only (the one site that doesn't answer a web page's own fetch); redirects are checked too (plugins.http.scopeRedirects in tauri.conf.json).",
+  "windows": ["main"],
+  "permissions": ["core:default", { "identifier": "http:default", "allow": [{ "url": "https://myanimelist.net/*" }] }]
+}

@@ -1,0 +1,233 @@
+:root {
+  --bg: #12131a;
+  --panel: #1a1c26;
+  --raised: #232634;
+  --line: #2f3345;
+  --text: #e6e8ef;
+  --muted: #9aa3b5;
+  --accent: #5b8cff;
+  --mal: #6f94e8;
+  --kitsu: #f0704a;
+  --anilist: #3db4f2;
+  --good: #4cc38a;
+  --warn: #e0a84a;
+  --bad: #e5626a;
+  /* A colour a chart: its bars, its name among the others, and its values where they show as chips. */
+  --c-spread: #5b8cff;
+  --c-pairs: #b78bff;
+  --c-genre: #ff7a90;
+  --c-theme: #f5a524;
+  --c-demo: #e879f9;
+  --c-studio: #2dd4bf;
+  --c-magazine: #a3e635;
+  --c-format: #38bdf8;
+  --c-rating: #fb923c;
+  --c-year: #8b93ff;
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+body {
+  background: var(--bg);
+  color: var(--text);
+  font:
+    14px/1.4 system-ui,
+    'Segoe UI',
+    sans-serif;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+button,
+select,
+input[type='text'],
+input[type='search'],
+input[type='number'] {
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 5px 10px;
+}
+button {
+  cursor: pointer;
+}
+button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #0b1020;
+  font-weight: 600;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+a {
+  color: var(--accent);
+}
+
+/* A chart's card (the Overview's), in the chart's colour (--hue). */
+.card {
+  --hue: var(--accent);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-top: 2px solid color-mix(in srgb, var(--hue) 75%, var(--line));
+  border-radius: 10px;
+  padding: 12px 14px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.card h3 {
+  margin: 0;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.card h3::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--hue);
+}
+/* A card's heading, with what works on it (find, order, expand) at its end. */
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  min-height: 26px;
+}
+.card-head .tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-left: auto;
+  min-width: 0;
+}
+.card-head .tools input {
+  flex: 0 1 150px;
+  min-width: 0;
+}
+/* Lets go of what is picked in the chart. */
+.card-head .clear {
+  flex: none;
+  padding: 2px 8px;
+  font-size: 12px;
+  border-radius: 12px;
+  border-color: var(--hue);
+  color: var(--hue);
+  background: none;
+  white-space: nowrap;
+}
+/* A chart alone has more tools: in a narrow window they go under its heading. */
+.card.focused > .card-head,
+.card.focused > .card-head .tools {
+  flex-wrap: wrap;
+}
+/* Choices side by side, one of them on. */
+.seg {
+  display: flex;
+  flex: none;
+}
+.seg button {
+  border-radius: 0;
+  margin-left: -1px;
+}
+.seg button:first-child {
+  border-radius: 6px 0 0 6px;
+  margin-left: 0;
+}
+.seg button:last-child {
+  border-radius: 0 6px 6px 0;
+}
+.seg button.on {
+  position: relative;
+  background: var(--hue, var(--accent));
+  border-color: var(--hue, var(--accent));
+  color: #0b1020;
+  font-weight: 600;
+}
+.seg.small button {
+  padding: 2px 9px;
+  font-size: 12px;
+}
+.card .hint {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 0;
+}
+.card .none {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 8px 0;
+}
+.site {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.site.mal {
+  color: var(--mal);
+}
+.site.kitsu {
+  color: var(--kitsu);
+}
+.site.anilist {
+  color: var(--anilist);
+}
+.st-completed {
+  color: var(--good);
+}
+.st-current {
+  color: var(--accent);
+}
+.st-on_hold {
+  color: var(--warn);
+}
+.st-dropped {
+  color: var(--bad);
+}
+.st-planned {
+  color: var(--muted);
+}
+/* A value that filters when clicked: in a title's details, and the filters that are on. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 9px;
+  border-radius: 12px;
+  font-size: 12px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+}
+/* (In its chart's colour, when it is a chart's value.) */
+.chip:hover:not(:disabled) {
+  border-color: var(--hue, var(--accent));
+}
+.chip.on {
+  border-color: var(--hue, var(--accent));
+  color: var(--hue, var(--accent));
+  background: color-mix(in srgb, var(--hue, var(--accent)) 14%, var(--raised));
+}

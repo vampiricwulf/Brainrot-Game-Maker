@@ -5,6 +5,10 @@ Brainrot Games Maker: Svelte 5 and TypeScript, built by Vite into one self-conta
 - `src/editor/` the editor; `src/play/` hosting (the host panel and the stage); `src/audience/` the audience window;
   `src/lib/` the model, game flow and logic, with unit tests beside the code (`*.test.ts`).
 - `buzzer/` the phone buzzer server (a Cloudflare Worker, with its own packages); `src-tauri/` the desktop app.
+- `tools/shared-lists/` Shared Lists, a tool of its own: it compares accounts' anime and manga lists from MyAnimeList,
+  Kitsu and AniList (what they share, each account's score and status, what the shared titles are). The same stack,
+  with its own packages, page (`dist/index.html`) and desktop app (`src-tauri/`). It is to become part of this
+  program's build, gate, CI and releases, and isn't yet: see "Shared Lists" below, and its `README.md`.
 - `tests/e2e/` browser tests (`helpers.mjs`: the shared steps); `scripts/` the e2e shard runner, the gate, the
   version and changelog script.
 - Specs: `docs/SPEC.md` (current), `docs/GAMES-MAKER-SPEC.md`. More in `docs/development.md`.
@@ -14,6 +18,8 @@ Brainrot Games Maker: Svelte 5 and TypeScript, built by Vite into one self-conta
 Node 22.18 or newer (`.nvmrc`). `npm ci && (cd buzzer && npm ci)`. A browser for the e2e tests:
 `npx playwright-core install --only-shell chromium` (add `--with-deps` on Linux), or set `CHROMIUM_PATH` to a
 Chromium you have.
+
+To work on Shared Lists: `(cd tools/shared-lists && npm ci)`. Its desktop app needs Rust, as this one's does.
 
 ## Checks, fastest first (rough times)
 
@@ -37,6 +43,54 @@ Chromium you have.
   whole suite is about 35 min one file after another. Never run all of it in the foreground.
 - Fonts are handled: `helpers.mjs` points Chromium at `tests/e2e/fonts.conf` (CI's fonts, no Inter) unless
   `FONTCONFIG_FILE` is set, so layout checks measure the same here as on CI.
+
+## Shared Lists (`tools/shared-lists/`)
+
+Run from its folder. Nothing at the top folder runs these yet (not `npm test`, the gate or CI), so run them yourself
+after a change there; only Prettier covers it already (`npm run format` and `format:check` here, and CI's check).
+
+- `npm test`, 1 s (Vitest, no network). `npm run check`, 3 s (svelte-check). `npm run build`, 1 s (`dist/index.html`).
+- `npm run test:live`, about 30 s: reads real accounts from the three sites, to see they still answer as the code
+  reads them. The one check that uses the network, by design: never part of `npm test`, and not to be made so.
+  The accounts are listed in its git-ignored `live-accounts.txt` (without it, two are read). The repository is public:
+  in anything committed (tests, docs, commit messages), name no real account but VampiricWulf and KanashiiWolf; invent
+  the others, and a Kitsu number far over the real ones (990000001).
+- `npm run desktop:build`, about 1.5 minutes (several the first time): `src-tauri/target/release/Shared Lists.exe`.
+  The exe holds the page as it was built: build it again after a change to `src/`. `cargo test` in `src-tauri/` for
+  its Rust. Keep `@tauri-apps/api` and `@tauri-apps/plugin-http` on the same major.minor as the `tauri` and
+  `tauri-plugin-http` crates in its `Cargo.lock`: `tauri build` refuses a mismatch. (`tauri-plugin-window-state`,
+  which keeps the window's place and size, is Rust only: no npm package to keep in step, no capability.)
+- MyAnimeList answers the desktop app only (it sends no CORS headers, so a browser refuses the page its answer): a
+  check of MyAnimeList in a browser shows the "use the desktop app" message, which is right.
+- Titles are matched across sites by the sites' ids, and by name only where no id can say (`src/lib/merge.ts`).
+  Themes, studios, magazines and age ratings are Kitsu's for every title, so one set of names counts them all.
+- The page: `App.svelte` (accounts, filters, tabs); `Overview.svelte` (every chart, or one alone as large as the
+  window: the view's `focus`, with `Side.svelte`, the titles beside it: the view's `side`); the charts (`Bars`,
+  `ByAccount`, `Columns`, `Matrix`: each takes `focused`); `Titles.svelte` (the table). A chart's colour is
+  `--c-<its id>` in `src/app.css`. A chart's bar or square gets its tip with `use:tip` (`src/lib/tip.svelte.ts`),
+  not a `title`.
+- An account turned off (`AccountData.off`) is kept but not compared: the charts, the table and the CSV are made from
+  `compared(lists)`, and ↻ Refresh all reads those accounts only.
+- The layout is to hold from 360 px wide and 400 px tall (the desktop window's least is 480 by 400): after a change
+  to it, look at a narrow window and a wide one.
+- Until it has e2e files, the page is checked by a script of one's own: `dist/index.html` in the tests' Chromium,
+  with every `http(s)` request refused (`context.route(/^https?:/, (r) => r.abort())`: a comparison that is opened
+  asks Kitsu for details), given a made-up comparison through Open…'s file chooser or a `.json` dropped on the page
+  (the file's shape: `src/lib/store.ts`). The Titles matched by name box is a `<dialog>`: it is gone a moment
+  after it's closed, not at once, so wait for it.
+- The exe can be driven the same way: start it with
+  `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=<port>` and
+  `WEBVIEW2_USER_DATA_FOLDER=<a temp folder>`, then `chromium.connectOverCDP`. Never without the second: the exe
+  would open, and write over, the comparison the real app keeps (`%LOCALAPPDATA%\com.brainrotgames.sharedlists`).
+  Closing it writes the window's place to `%APPDATA%\com.brainrotgames.sharedlists\.window-state.json`: delete what
+  a run left there. Two things can't be checked that way, only by hand: Ctrl with + and − (keys sent through the
+  port don't reach WebView2's own zoom), and a file dragged in from Explorer.
+- In `src-tauri/tauri.conf.json`, `dragDropEnabled` is off so that the page is given dropped files (and its own
+  drags), as in a browser; `zoomHotkeysEnabled` is on.
+- Bringing it into the full build is still to do: its checks in `scripts/gate.mjs`; its checks and its exe in
+  `.github/workflows/build.yml` (which builds and publishes the release; `desktop.yml` checks pull requests); its
+  version from `scripts/version.mjs` (it has its own `0.1.0` for now); and e2e files for it written as `tests/e2e/`'s
+  are (`helpers.mjs`, with the sites routed to fakes: no test contacts a real one).
 
 ## Decided: don't change these
 
