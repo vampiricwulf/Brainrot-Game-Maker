@@ -92,6 +92,9 @@ Node 22.18 or newer. From this folder:
   accounts are the profile links listed in `live-accounts.txt` in this folder, one a line (a `#` starts a line to leave
   out). Git ignores that file: the repository is public, so nobody else's account is to be named in it, in a test or
   in these docs (invent names there). Without the file it reads two, and says how to add more (an AniList one too).
+  With `LIVE_SAVE` set to a file's path, it saves the comparison there, to open in the app. That file names the
+  accounts and holds their lists: use `live-save.json`, in this folder, which Git ignores too, or a path outside the
+  repository.
 - `npm run desktop:dev`: the desktop app, live. `npm run desktop:build`: `src-tauri/target/release/Shared Lists.exe`
   (Rust and the WebView2 runtime needed; several minutes the first time).
 

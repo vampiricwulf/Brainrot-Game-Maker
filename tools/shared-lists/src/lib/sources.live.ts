@@ -1,6 +1,7 @@
 // npm run test:live: reads real accounts from the three sites, to see that they still answer the way this tool reads
 // them. Not part of npm test (it needs the network, and the sites to be up). With LIVE_SAVE set to a file's path, the
-// comparison is saved there, to open in the app.
+// comparison is saved there, to open in the app. It names the accounts and holds their lists: use live-save.json, in
+// this tool's folder, which Git ignores, or a path outside the repository.
 //
 // The accounts it reads are listed in live-accounts.txt, in this tool's folder: one profile link a line (a line that
 // starts with # is left out). Git ignores that file, as the repository is public and the accounts are other people's:

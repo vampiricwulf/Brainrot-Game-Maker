@@ -59,7 +59,8 @@ covers it (`npm run format` and `format:check`); `npm run check`, `npm test` and
 - Its lines in `CHANGELOG.md` go under the usual Added / Changed / Fixed, each starting "Shared Lists: ".
 - `npm run test:live`, about 30 s: reads real accounts from the three sites, to see they still answer as the code
   reads them. The one check that uses the network, by design: never part of `npm test`, and not to be made so.
-  The accounts are listed in its git-ignored `live-accounts.txt` (without it, two are read). The repository is public:
+  The accounts are listed in its git-ignored `live-accounts.txt` (without it, two are read); save what it read with
+  `LIVE_SAVE` to `live-save.json` only, git-ignored too, or outside the repository. The repository is public:
   in anything committed (tests, docs, commit messages), name no real account but VampiricWulf and KanashiiWolf; invent
   the others, and a Kitsu number far over the real ones (990000001).
 - `npm run desktop:build`, about 1.5 minutes (several the first time): `src-tauri/target/release/Shared Lists.exe`

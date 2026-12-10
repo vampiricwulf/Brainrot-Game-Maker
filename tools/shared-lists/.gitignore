@@ -4,3 +4,5 @@ src-tauri/target/
 src-tauri/gen/
 # The accounts npm run test:live reads (src/lib/sources.live.ts): other people's, so never in the repository.
 live-accounts.txt
+# What it saves with LIVE_SAVE=live-save.json: those accounts and their lists.
+live-save.json

@@ -26,5 +26,8 @@ tools/shared-lists/src-tauri/Cargo.lock
 /index.html
 buzzer/phone/index.html
 
+# What Shared Lists' npm run test:live saves (only its own .gitignore lists it).
+tools/shared-lists/live-save.json
+
 # Test fixtures kept as the app wrote them (one saved session per line, with what the buzzer room was told).
 src/lib/fixtures/
