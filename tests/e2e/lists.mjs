@@ -944,7 +944,7 @@ try {
   await page.getByRole('list', { name: 'Wheels' }).getByRole('button').filter({ hasText: 'Prizes' }).first().click();
   const bankrupt = page.locator('.seg').first();
   if (!(await bankrupt.getByRole('button', { name: '＋ Add button' }).count()))
-    await bankrupt.getByRole('button', { name: /More details for slice 1$/ }).click();
+    await bankrupt.getByRole('button', { name: /More details for slice 1( •)?$/ }).click();
   const scoreKind = (scope) => scope.getByLabel('What it does to the score', { exact: true });
   const cardTick = (scope) => scope.getByLabel('Host confirms as a card', { exact: true });
   assert((await scoreKind(bankrupt).inputValue()) === 'setScore', 'a Bankrupt slice’s 💯 Change the score row says what it does: Set the score to');
@@ -1267,7 +1267,8 @@ try {
   await startNewGame(page);
   await page.locator('.bh').waitFor();
   if (await stageBoxIn(page).locator('.title-card').count()) await stageBoxIn(page).locator('.title-card').click();
-  await stageBoxIn(page).locator('[data-space="b1"]').click();
+  // (Fate is a way on from Start, so a click on it would move Ann there: the 📍 Spaces… list opens its card.)
+  await page.getByLabel("Open a space's card").selectOption('b1');
   const fateCard = page.getByRole('dialog', { name: 'Space: Fate' });
   await fateCard.getByRole('button', { name: 'Roll Lucky dice' }).click();
   assert(await until(async () => (await stageBoxIn(page).locator('.ov').count()) === 1), 'the space’s card says “Roll Lucky dice”, and it rolls them on stage');
