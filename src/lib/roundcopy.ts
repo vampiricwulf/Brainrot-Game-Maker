@@ -221,7 +221,7 @@ const pasted = new Map<string, CopyIds>();
  * another copy of the same game), give it a new id, and every reference to it in the bundle too. Returns the bundle so
  * changed, and which things got a new id.
  */
-function settleIds<T extends Things>(game: Game, b: T, ids: CopyIds): { b: T; changed: Set<string> } {
+function settleIds<T extends Things>(game: Pick<Game, Kind>, b: T, ids: CopyIds): { b: T; changed: Set<string> } {
   let json = JSON.stringify(b);
   const changed = new Set<string>();
   for (let again = true; again;) {
@@ -271,7 +271,7 @@ const ROUND_NAMES: readonly NameKind[] = ['statFields', 'shops', 'cards'];
  * same there. Returns the bundle so changed, the names of this game's ones it now uses, and the copies' ids.
  */
 function settleNames<T extends Things>(
-  game: Game,
+  game: Pick<Game, Kind>,
   bundle: T,
   ids: CopyIds,
   kinds: readonly NameKind[] = ROUND_NAMES,
@@ -363,8 +363,9 @@ const held = (f: Named & Record<string, unknown>) =>
  * addBundledRound. Returns the bundle as settled, its references pointing at what the game now has.
  */
 function addThings<T extends Things>(game: Game, bundle: T, ids: CopyIds, copied?: string[], merged?: string[], kinds?: readonly NameKind[]): T {
-  const named = settleNames(game, linkedTo(game, bundle), ids, kinds);
-  const { b, changed } = settleIds(game, named.b, ids);
+  const own = linkedThings(game);
+  const named = settleNames(own, linkedTo(game, bundle), ids, kinds);
+  const { b, changed } = settleIds(own, named.b, ids);
   for (const id of named.copies) changed.add(id);
   for (const n of named.merged) if (!merged?.includes(n)) merged?.push(n);
   addSettled(game, b, changed, copied, ['wheels', 'dice']);
@@ -383,6 +384,9 @@ function linkedTo<T>(game: Game, things: T): T {
   linkDiceIn(game, c);
   return c;
 }
+
+/** This game's own things, in a copy linked the same way: one of its own a load would still link compares as the same too. */
+const linkedThings = (game: Game) => linkedTo(game, Object.fromEntries(KINDS.map(([k]) => [k, game[k] ?? []])) as unknown as Pick<Game, Kind>);
 
 /**
  * Add the things of a settled bundle `b` that `game` hasn't got by id: those in `changed` came in as copies, named apart
@@ -464,8 +468,9 @@ const pasteCopies = new Map<string, Map<string, string[]>>();
  */
 export function addCopied<T>(game: Game, pasted: T, held: Held = clipboard, opts: { live?: boolean } = {}): Copied<T> {
   const linked = linkedTo(game, Object.fromEntries(PASTE_KINDS.map(([k]) => [k, held[k] ?? []])) as Pick<Held, PasteKind>);
+  const own = linkedThings(game);
   const heldOf = (kind: PasteKind) => (linked[kind] ?? []) as Named[];
-  const mineOf = (kind: PasteKind, id: string) => ((game[kind] ?? []) as Named[]).find((y) => y.id === id);
+  const mineOf = (kind: PasteKind, id: string) => ((own[kind] ?? []) as Named[]).find((y) => y.id === id);
   // What it uses of what's held, until nothing more comes in (a shop's tokens, a token's Spend buttons' wheels…).
   const pick = (json: string) => PASTE_KINDS.map(([k]) => heldOf(k).filter((x) => json.includes(x.id) && !mineOf(k, x.id)));
   const made = pasteCopies.get(game.id) ?? new Map<string, string[]>();
@@ -497,7 +502,7 @@ export function addCopied<T>(game: Game, pasted: T, held: Held = clipboard, opts
   } as unknown as Things & {
     pasted: T;
   };
-  const named = settleNames(game, bundle, ids);
+  const named = settleNames(own, bundle, ids);
   for (const [from, to] of ids) if (!made.get(from)?.includes(to)) made.set(from, [...(made.get(from) ?? []), to]);
   const b = named.b;
   const copied: string[] = [];

@@ -2727,6 +2727,21 @@ describe('a 🎲 Roll dice button remembers saved dice by id (MERGES-3-SPEC §L.
       space().onLand!.push(...twice.pasted.map((a, i) => ({ ...a, id: `again${i}` })));
       expect(keeps(b)).toBe(true);
     });
+
+    it('copied and pasted in a game whose own wheel rolls “d6” unlinked (left for the load): still this game’s own', () => {
+      const b = target();
+      const wheel = { ...newWheel('Luck'), id: 'luck' };
+      wheel.segments[0].actions = [{ id: 'r1', do: 'dice', dice: 'd6' }];
+      b.wheels.push(wheel);
+      const r = newBoardGameRound('Board');
+      const spin: Action = { id: 'spin', do: 'wheel', wheel: 'luck' };
+      r.spaces[1].onLand = [spin];
+      b.rounds.push(r);
+      const held = { wheels: [plain(wheel)], dice: [], statFields: [], shops: [], cards: [], media: [] } as unknown as Parameters<typeof addCopied>[2];
+      const copied: string[] = [];
+      addBundledRound(b, bundleRound(b, r), undefined, copied);
+      expect([addCopied(b, [spin], held).said, copied, b.wheels.filter((w) => w.name.startsWith('Luck')).length]).toEqual(['', [], 1]);
+    });
   });
 
   it('deleted (linkDiceGoing first): their buttons, by name too, stay linked saying their name now, so they are flagged', () => {
