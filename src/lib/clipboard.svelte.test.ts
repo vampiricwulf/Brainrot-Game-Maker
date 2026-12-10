@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clipboard, copyElements, holdMedia, holdUsedBy, pastingGone } from './clipboard.svelte';
+import { clipboard, copyElements, copySlide, holdMedia, holdUsedBy, pastingGone } from './clipboard.svelte';
 import {
   newCategory,
   newClue,
@@ -17,7 +17,7 @@ import {
 } from './model';
 import { copyActions } from './listedit';
 import { actionProblem } from './refs';
-import { addBundledRound, addCopied, bundleRound } from './roundcopy';
+import { addBundledRound, addCopied, bundleRound, copyRound } from './roundcopy';
 import { newBoardGameRound } from './boardgame';
 import { clone, pasteCategory } from './ops';
 import { jeopardyGame } from './testgame';
@@ -424,6 +424,26 @@ describe('the 🗜 copy for phones of a copied thing’s picture (MERGES-3-SPEC 
     expect(clipboard.media.map((m) => m.id)).toEqual(['vidF', 'p3']);
     clipboard.slide = null;
   });
+
+  it('a round copied in a game with its own copy of the file doesn’t take the place of the one the buttons were held with', () => {
+    heldFromA();
+    const b = alsoHasF(5);
+    b.rounds = jeopardyGame().rounds;
+    const round = b.rounds[0] as BoardRound;
+    round.categories[0].clues[0].questionSlide.elements.push(newImageEl('vidF'));
+    copyRound(b, round);
+    expect(clipboard.media.map((m) => m.id)).toEqual(['vidF', 'p1', 'p3']);
+    // A text box copied since, here or in a game without F: the buttons' copy stays first, the round's after it.
+    copyElements(b, [newTextEl('x')], null);
+    expect(clipboard.media.map((m) => m.id)).toEqual(['vidF', 'p1', 'p3']);
+    copyElements(newGame(), [newTextEl('y')], null);
+    expect(clipboard.media.map((m) => m.id)).toEqual(['vidF', 'p1', 'p3']);
+    // The buttons pasted into game C bring A's copy, and only it.
+    const c = newGame();
+    paste(c, clipboard.actions);
+    expect(c.media.map((m) => m.id)).toEqual(['vidF', 'p1']);
+    clipboard.round = null;
+  });
 });
 
 describe('a copied category’s files (holdMedia)', () => {
@@ -448,5 +468,43 @@ describe('a copied category’s files (holdMedia)', () => {
     paste(b, clipboard.category);
     expect(b.media.map((m) => m.id).sort()).toEqual(['clue', 'head']);
     clipboard.category = null;
+  });
+
+  it('a slide or items copied earlier keep a file one of their buttons shows on its own card, after a copy into the other', () => {
+    /** A game whose RPG object has a 🤫 Send a card button whose own card shows picture `pic`. */
+    const withCardButton = () => {
+      const a = newGame();
+      a.media.push({ id: 'pic', name: 'pic.png', mime: 'image/png', size: 10, kind: 'image' });
+      const card = textSlide('Look');
+      card.elements.push(newImageEl('pic'));
+      const npc = newTextEl('Guard');
+      npc.role = { class: 'npc', actions: [{ id: newId(), do: 'card', slide: card, to: 'trigger' }] };
+      return { a, npc };
+    };
+    for (const k of ['cards', 'statFields', 'shops', 'wheels', 'dice'] as const) clipboard[k] = [];
+    clipboard.media = [];
+    clipboard.elements = [];
+    clipboard.slide = null;
+    // 📋 Copy slide, then a text box copied in another game: the slide's card picture stays, and pastes with it.
+    const one = withCardButton();
+    const slide = textSlide('Hall');
+    slide.elements.push(one.npc);
+    copySlide(one.a, slide);
+    expect(clipboard.media.map((m) => m.id)).toEqual(['pic']);
+    copyElements(newGame(), [newTextEl('x')], null);
+    expect(clipboard.media.map((m) => m.id)).toEqual(['pic']);
+    // The other way: the object copied, then a plain slide.
+    clipboard.slide = null;
+    clipboard.media = [];
+    const two = withCardButton();
+    copyElements(two.a, [two.npc], null);
+    expect(clipboard.media.map((m) => m.id)).toEqual(['pic']);
+    copySlide(newGame(), textSlide('Plain'));
+    expect(clipboard.media.map((m) => m.id)).toEqual(['pic']);
+    const c = newGame();
+    paste(c, clipboard.elements);
+    expect(c.media.map((m) => m.id)).toEqual(['pic']);
+    clipboard.slide = null;
+    clipboard.elements = [];
   });
 });

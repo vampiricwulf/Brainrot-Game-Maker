@@ -162,20 +162,41 @@ export function holdMedia(game: Game): void {
   const refs = [...game.media, ...clipboard.media].filter((m) => ids.has(m.id));
   // (And the uploaded fonts their text uses.)
   const fonts = mediaShownBy([clipboard.elements, s], [...game.media, ...clipboard.media]).filter((m) => m.kind === 'font');
-  // (A screen copied on the map, a clue or a category on the board, or a set of buttons, keeps its files too.)
+  // (A screen copied on the map, a clue or a category on the board, or a set of buttons, keeps its files too; and the
+  // items and the slide, the files their buttons show only on their own cards.)
   const all = [
     ...refs,
     ...fonts,
     ...mediaShownBy(
-      [clipboard.screen, clipboard.clue, clipboard.category, clipboard.spaces, clipboard.actions, ...USED.map((k) => clipboard[k]), clipboard.round],
+      [
+        clipboard.elements,
+        s,
+        clipboard.screen,
+        clipboard.clue,
+        clipboard.category,
+        clipboard.spaces,
+        clipboard.actions,
+        ...USED.map((k) => clipboard[k]),
+        clipboard.round,
+      ],
       clipboard.media,
     ),
   ];
   // (With their 🗜 copies for phones, which no copied thing names: kept while their file is. The items or slide copied
-  // now take this game's own; the slot copied earlier keeps the copy it was held with.)
+  // now take this game's own; the slot copied earlier keeps the copy it was held with. A copied round's own copy, which
+  // its bundle names, stays listed after that one, so it doesn't take its place: a paste brings the first.)
   const now = clipboard.slideNewest && s ? elementMediaIds(s.elements, s.background) : elementMediaIds(clipboard.elements);
   const taken = new Set(now.filter((id) => game.media.some((m) => m.id === id)));
-  clipboard.media = clone(withPhoneCopies(once(all), poolFor(game, taken)));
+  const files = once(all);
+  clipboard.media = clone(
+    once([
+      ...withPhoneCopies(
+        files.filter((m) => !m.phoneCopy),
+        poolFor(game, taken),
+      ),
+      ...files.filter((m) => m.phoneCopy),
+    ]),
+  );
 }
 
 /**
