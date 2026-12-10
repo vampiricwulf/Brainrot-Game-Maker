@@ -1,7 +1,7 @@
 // Ready-made pieces for RPG rounds (and the board-game spaces that use the same shops and stats): a new shop that
 // sells the whole catalog, an enemy to fight, and the stats a fight needs. Pure functions over Game; the editor wraps
 // them in a step.
-import { newId, newTextEl, type Action, type Game, type ObjectRole, type Shop, type SlideElement, type StatField } from './model';
+import { linkDiceIn, newId, newTextEl, type Action, type Game, type ObjectRole, type Shop, type SlideElement, type StatField } from './model';
 import { chipAtZero, defaultCharge, playerTokens, STAT_PRESETS, statFields } from './toolset';
 import { statWhere } from './visibility';
 
@@ -72,6 +72,8 @@ export const FIGHT_NOTES =
  */
 export function enemyRole(game: Game, hp = 5, power = 2): ObjectRole {
   const actions: Action[] = [{ id: newId(), do: 'dice', dice: 'd6' }];
+  // (Linked to saved dice named “d6”, as a load would: linkDiceIn.)
+  linkDiceIn(game, actions);
   const hpStat = numberStat(game, 'HP');
   if (hpStat) actions.push({ id: newId(), do: 'stat', field: hpStat.id, op: 'add', amount: -1, who: 'ask' });
   return {

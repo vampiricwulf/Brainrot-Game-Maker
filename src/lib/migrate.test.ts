@@ -58,7 +58,9 @@ import { statShows } from './visibility';
 import { actionProblem, allActions } from './refs';
 import { describeAction, needsPlayers } from './actions';
 import { setButtonDice } from './listedit';
-import { migrationKeeps } from './roundcopy';
+import { addCopied, migrationKeeps } from './roundcopy';
+import { applySpaceKind } from './boardgame';
+import { enemyRole } from './rpgpresets';
 import { CUES } from './sounds';
 import { presetTheme } from './theme';
 import { addSampleGame, TEMPLATES } from './samples';
@@ -2622,6 +2624,29 @@ describe('a 🎲 Roll dice button remembers saved dice by id (MERGES-3-SPEC §L.
     const sp = rolls(g).find((a) => a.id === 'sp')!;
     setButtonDice(g, sp, 'd20');
     expect(sp).toMatchObject({ dice: 'd20', diceId: 'fate' });
+    const text = JSON.stringify(g);
+    expect(migrationKeeps(migrateGame(JSON.parse(text)), text)).toBe(true);
+  });
+
+  it('a 👹 Boss space, an enemy and pasted buttons link saved dice named “d6” as they come in (linkDiceIn), so a load has nothing to link', () => {
+    const g = migrateGame(withButtons('2d6'));
+    g.dice[0].name = 'd6';
+    const space = (g.rounds[3] as BoardGameRound).spaces[0];
+    applySpaceKind(space, 'boss', { dice: g.dice });
+    expect(space.onLand?.find((a) => a.do === 'dice')).toMatchObject({ dice: 'd6', diceId: 'fate' });
+    const role = enemyRole(g);
+    expect(role.actions?.[0]).toMatchObject({ dice: 'd6', diceId: 'fate' });
+    g.worlds![0].maps[0].screens[0].slide.elements[0].role!.actions!.push(...role.actions!);
+    // (Copied as “d6” while no dice had that name, pasted here: linked too. Ones of another name stay as they are.)
+    const pasted = addCopied(g, [
+      { id: 'p1', do: 'dice', dice: 'd6' },
+      { id: 'p2', do: 'dice', dice: 'd20' },
+    ] as Action[]).pasted;
+    expect(pasted).toEqual([
+      { id: 'p1', do: 'dice', dice: 'd6', diceId: 'fate' },
+      { id: 'p2', do: 'dice', dice: 'd20' },
+    ]);
+    space.onLand!.push(...pasted);
     const text = JSON.stringify(g);
     expect(migrationKeeps(migrateGame(JSON.parse(text)), text)).toBe(true);
   });

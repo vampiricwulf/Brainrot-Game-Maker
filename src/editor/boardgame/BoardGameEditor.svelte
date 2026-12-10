@@ -707,7 +707,7 @@
       `Made “${s.name}” a ${k.label.replace(/^\S+\s/, '')} space`,
       () => {
         const shop = kind === 'shop' ? (game.shops?.[0] ?? newShop(game)).id : undefined;
-        applySpaceKind(s, kind, { shop, hp: numberStat(game, 'HP')?.id });
+        applySpaceKind(s, kind, { shop, hp: numberStat(game, 'HP')?.id, dice: game.dice });
         // (Its landing buttons were replaced: the note offers Undo.)
       },
       { notify: !!s.onLand?.length },

@@ -6,7 +6,7 @@ import { clipboard, mediaShownBy, type RoundBundle } from './clipboard.svelte';
 import { uniqueMediaName } from './medianame';
 import { uploadedFamily } from './fonts';
 import type { Json, Op } from './historyops';
-import { isRpg, newId, roundName, type DealPreset, type Game, type MediaRef, type Round, type Slide } from './model';
+import { isRpg, linkDiceIn, newId, roundName, type DealPreset, type Game, type MediaRef, type Round, type Slide } from './model';
 import { clone, reidRound, retargetShows } from './ops';
 import { withCopies } from './phonecopies';
 
@@ -134,7 +134,8 @@ export function migrationKeeps(game: Game, plain: string): boolean {
  * Undo and Redo set values without checking what they were, and ↶ Undo just this / ↷ Redo just this let that name
  * differ (replaysCleanly), so a name brought up to date breaks no step. The label, the row and the roll go by `diceId`.
  * (A button that rolled dice by name gets linked on load, a change its history can't skip; the editor links it as the
- * name comes to match, so a load has none.)
+ * name comes to match, and a new or pasted one as it comes in (linkDiceIn), so a load mostly has none: not after an Undo
+ * of only the name box's link step, or a reload with the caret still in the Dice name box.)
  */
 const sansLinkedDiceName = (v: unknown): unknown => {
   if (Array.isArray(v)) return v.map(sansLinkedDiceName);
@@ -481,6 +482,8 @@ export function addCopied<T>(game: Game, pasted: T, held: Held = clipboard, opts
   const files = mediaShownBy([b.pasted, added], held.media).filter((m) => !game.media.some((x) => x.id === m.id));
   const fileIds = new Set(files.map((m) => m.id));
   addMedia(game, [...files, ...held.media.filter((m) => m.phoneCopy && fileIds.has(m.phoneCopy.of))]);
+  // (A 🎲 Roll dice button copied while it rolled dice by a name the game's dice now have: linked as it comes in.)
+  linkDiceIn(game, b.pasted);
   return { pasted: b.pasted, said: copiedWords(kept, named.merged, copied, !!opts.live) };
 }
 

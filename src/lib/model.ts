@@ -3802,14 +3802,35 @@ export function unlinkedButtonsOf(g: Game, d: DicePreset): Extract<Action, { do:
 }
 /**
  * Links the buttons unlinkedButtonsOf finds to `d`, saying its name: as one step, just before it's renamed, and as
- * soon as it comes to have a name buttons roll (renamed, a new button's "d20"), so a load finds nothing to link (a
- * link made on load would start the undo history again: migrationKeeps).
+ * soon as it comes to have a name buttons roll (renamed, a new button's "d20"), so a load mostly finds nothing to link
+ * (a link made on load would start the undo history again: migrationKeeps). Mostly: an Undo of only the name box's link
+ * step, or a reload with the caret still in the Dice name box, leaves one for the load.
  */
 export function linkButtonsTo(g: Game, d: DicePreset): void {
   for (const a of unlinkedButtonsOf(g, d)) {
     a.dice = d.name;
     a.diceId = d.id;
   }
+}
+
+/**
+ * 🎲 Roll dice buttons in `x` that aren't in the game yet (a space's kind's or an enemy's, pasted ones) and roll saved
+ * dice of `g` by their id or name: linked as a load would link them (linkButtonDice), in the step that puts them in, so
+ * the next load has nothing to link.
+ */
+export function linkDiceIn(g: Pick<Game, 'dice'>, x: unknown): void {
+  const dice = objects<DicePreset>(g.dice);
+  const walk = (v: unknown): void => {
+    if (Array.isArray(v)) return v.forEach(walk);
+    if (!v || typeof v !== 'object') return;
+    const a = v as { do?: unknown; dice?: unknown; diceId?: unknown };
+    if (a.do === 'dice' && typeof a.dice === 'string' && a.dice && !a.diceId) {
+      const d = dice.find((y) => y.id === a.dice) ?? dice.find((y) => y.name === a.dice);
+      if (d && typeof d.name === 'string') Object.assign(a, { dice: d.name, diceId: d.id });
+    }
+    for (const y of Object.values(v)) walk(y);
+  };
+  walk(x);
 }
 
 /** Saved dice `d` renamed `to` (one step): the buttons that rolled them by the old name, and those that say the new one, are linked to them. */

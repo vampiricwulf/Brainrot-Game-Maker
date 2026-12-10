@@ -281,7 +281,7 @@
               session,
               s.id,
               (h) => `Made “${spaceSaid(seen, s, h)}” a ${k.label.replace(/^\S+\s/, '')} space`,
-              (x) => applySpaceKind(x, k.kind, { shop: game.shops?.[0]?.id, hp: numberStat(game, 'HP')?.id }),
+              (x) => applySpaceKind(x, k.kind, { shop: game.shops?.[0]?.id, hp: numberStat(game, 'HP')?.id, dice: game.dice }),
             );
         }}
       >

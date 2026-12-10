@@ -2,6 +2,7 @@
 // spin or roll and step along them. Pure functions over Game + Session; the host's UI wraps changes in logged().
 import {
   isBoardGame,
+  linkDiceIn,
   type Action,
   newId,
   SLIDE_H,
@@ -785,6 +786,8 @@ export type SpaceKind = 'shop' | 'boss' | 'question' | 'skip' | 'back' | 'star';
 export interface SpaceKindContext {
   shop?: Id;
   hp?: Id;
+  /** The game's saved dice: a fight's 🎲 Roll d6 is linked to dice named “d6” (linkDiceIn). */
+  dice?: DicePreset[];
 }
 
 /** The kinds of space a space can be made, for the editor's "Make it a…": label, hint, what it fills in. */
@@ -868,6 +871,7 @@ export function applySpaceKind(s: BoardSpace, kind: SpaceKind, c: SpaceKindConte
   const k = SPACE_KINDS.find((x) => x.kind === kind);
   if (!k) return;
   s.onLand = k.onLand(c).map((a) => ({ id: newId(), ...a }) as Action);
+  if (c.dice) linkDiceIn({ dice: c.dice }, s.onLand);
   s.color = k.color;
   s.mark = k.mark;
   if (!s.name.trim() || spaceNumber(s.name)) s.name = k.name;
