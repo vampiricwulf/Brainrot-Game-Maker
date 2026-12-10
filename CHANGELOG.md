@@ -16,7 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
-- Shared Lists: a separate tool, now in every release. It compares several accounts' anime and manga lists from MyAnimeList, Kitsu and AniList: which titles they have in common, each account's score and status for them, and what the shared titles are (genres, themes, studios, years), in charts and a table. Get `shared-lists-portable.exe` (Windows, no install, reads all three sites) or `shared-lists.html` (opens in a browser, reads Kitsu and AniList only).
+- Shared Lists: a separate tool, now in every release. It compares several accounts' anime and manga lists from MyAnimeList, Kitsu and AniList: which titles they have in common, each account's score and status for them, and what the shared titles are (genres, themes, studios, years), in charts and a table. Get `shared-lists-portable.exe` (Windows, no install, reads all three sites) or `shared-lists.html` (opens in a browser, reads Kitsu and AniList only) (569eefca, 7217631f, 39113098).
 
 ## 2026-12-10
 
