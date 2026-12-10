@@ -1349,6 +1349,9 @@ try {
       await page.getByRole('button', { name: '✎ Edit screen' }).click();
       await canvas.locator('.slide .el').first().waitFor();
     };
+    // (The $200 clue's editor is still open from the GIF checks: its backdrop would cover Open… and the round tabs.)
+    await clue.getByRole('button', { name: 'Close' }).click();
+    await clue.waitFor({ state: 'detached' });
     await openGameFileAnyway(page, resultsPath('slideeditor-card-from.json'), 'Card from');
     await editStart();
     await click(380, 380);
