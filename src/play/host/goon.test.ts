@@ -18,8 +18,7 @@ import { buzzArm, buzzClueOpened, buzzDone, buzzMissed, buzzReset, buzzTake, new
 import { newLive } from '../../lib/live';
 import { draftPick, openDice, openWheel, quickDice, scoreCards, spinWheel, toggleScoreboard } from '../../lib/overlay';
 import { newWheel } from '../../lib/tools';
-import { newBoardGameRound } from '../../lib/boardgame';
-import { HOP_MS } from '../../lib/boardgame';
+import { ensureBoard, HOP_MS, movePlayer, newBoardGameRound } from '../../lib/boardgame';
 import { moveNow, rollMover, runLanding, runSpace, sendNow } from '../boardgame/bgops';
 import { undoAction } from '../../lib/toolset';
 import { describeAction } from '../../lib/actions';
@@ -2234,6 +2233,19 @@ describe('a board game’s turn (3.4 L)', () => {
     expect(turn(at()).items).toEqual([]);
     ({ st } = turn(at()));
     expect(st.id).toBe('turn');
+  });
+
+  it('a way asked of another player who is then removed from the show: the line is done, naming whoever’s turn it is', () => {
+    const { g, s, round, bs, at } = playing();
+    round.spaces[2].next = [round.spaces[3].id, round.spaces[8].id];
+    moveNow(g, s, 1);
+    // (A Move button of Ann's landing moved Bob to the fork.)
+    movePlayer(round, bs(), 'b', 4);
+    expect(turn(at()).items.map((i) => i.id)).toEqual(['way']);
+    removePlayer(s, 'b', g);
+    ensureBoard(s, g, round);
+    expect([bs().fork, bs().last?.was?.length]).toEqual([undefined, 1]);
+    expect(doneSay(at(), 'way')).toBe('Ann moved');
   });
 
   it('🏅 a ranked card shown with no placements given: Next turn ▶ asks first, with 🏅 Rank it', () => {

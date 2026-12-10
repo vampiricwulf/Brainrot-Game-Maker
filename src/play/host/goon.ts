@@ -2320,7 +2320,8 @@ export function doneSay(c: GoCtx, id: string): string | undefined {
     const none = c.board?.noNumber;
     return none ? `${who}’s spin landed on “${none}”` : undefined;
   }
-  if (id === 'move' || id === 'way') return `${t.last ? name(c, t.last.playerId) : who} moved`;
+  // (The last mover removed from the show while the check was open: the move left is nobody's.)
+  if (id === 'move' || id === 'way') return `${t.last?.playerId ? name(c, t.last.playerId) : who} moved`;
   if (id === 'landing') {
     const sp = t.last?.landed;
     const shown = sp ? spaceSay(c, t, sp) : '?';

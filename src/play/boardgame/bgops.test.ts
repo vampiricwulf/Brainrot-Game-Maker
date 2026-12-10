@@ -5,7 +5,7 @@ import { newGame } from '../../lib/model';
 import { addScreenBeside, ensureWorld, newRpgRound } from '../../lib/rpg';
 import { newLive } from '../../lib/live';
 import { currentPlayer, ensureBoard, movePlayer, newBoardGameRound, spaceSaid, spaceShown } from '../../lib/boardgame';
-import { goToRound, newSession, removePlayer } from '../../lib/session';
+import { goToRound, newSession, removePlayer, restorePlayer } from '../../lib/session';
 import { newWheel } from '../../lib/tools';
 import { forgetGameParts, newStatField, redoAction, stepText, undoAction } from '../../lib/toolset';
 import { runAction, type CardOffer } from '../../lib/actions';
@@ -940,7 +940,10 @@ describe('board game: the host’s moves on the stage', () => {
     expect(bs().last!.was).toBeUndefined();
   });
 
-  it('a landing’s card pressed alone stays up when the turn’s last mover, another player, is removed from the show', () => {
+  it.each([
+    ['', false],
+    [' and put back (↩ Restore)', true],
+  ])('a landing’s card pressed alone stays up when the turn’s last mover, another player, is removed from the show%s', (_, restored) => {
     const { game, session, round, bs } = playing();
     const steal: Action = { id: 'steal', do: 'score', amount: 0, card: true, effect: { kind: 'steal', amount: 200 } };
     const move = (steps: number): Action => ({ id: `m${steps}`, do: 'steps', steps, who: 'ask' });
@@ -970,9 +973,16 @@ describe('board game: the host’s moves on the stage', () => {
     const kept = bs().last;
     ensureBoard(session, game, round);
     expect(bs().last).toBe(kept);
+    // (Put back in the same turn: what's left of the move is still nobody's.)
+    if (restored) {
+      restorePlayer(session, 'b');
+      ensureBoard(session, game, round);
+      expect([bs().order.includes('b'), bs().last]).toEqual([true, kept]);
+      expect(scoresAt(session, 'land').map((o) => o.land)).toEqual([landing]);
+    }
     // Thief's Move 1 for Ann: her new landing is shown, the card still up.
     press(move(1), ['a']);
-    expect([bs().last!.playerId, bs().last!.landed]).toEqual(['a', round.spaces[2].id]);
+    expect([bs().last!.playerId, bs().last!.landed, bs().last!.was]).toEqual(['a', round.spaces[2].id, [landing]]);
     expect(scoresAt(session, 'land').map((o) => o.land)).toEqual([landing]);
     // The next turn takes it off.
     turnNow(game, session);

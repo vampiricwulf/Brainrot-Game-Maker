@@ -3990,8 +3990,8 @@ export interface BoardGameState {
    * (movePlayer gives each move that lands a new one; older saves have none): a landing's score card pressed alone is
    * that landing's, up while it's the last move or one of `was`, the same turn's earlier landings a later move (anyone's,
    * a Back 1, a fork's stop) carries on (an Undo of the move takes it off, a Redo brings it back). Its player removed
-   * from the show in another player's turn, only `turn` and `was` count (syncPlayers), so that turn's earlier landings'
-   * cards stay up.
+   * from the show in another player's turn, only `turn` and `was` are left and it's nobody's, `playerId` '' (syncPlayers),
+   * so that turn's earlier landings' cards stay up.
    */
   last?: { playerId: Id; passed: Id[]; landed?: Id; turn?: number; back?: boolean; ran?: true | string; id?: Id; was?: Id[] };
   /** How many times the turn has changed (Next turn, Previous turn): a move counts for the turn it was made in. */
