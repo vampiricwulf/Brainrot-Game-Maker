@@ -50,6 +50,7 @@
   import ColorBox from '../../lib/ColorBox.svelte';
   import { mediaUrls } from '../../lib/media.svelte';
   import { linkMoverDice, newId, SLIDE_H, SLIDE_W, textSlide, type BoardGameRound, type BoardSpace, type BoardZone } from '../../lib/model';
+  import { followQuestionButtons } from '../../lib/cluetext';
   import { clone } from '../../lib/ops';
   import SlideView from '../../lib/slide/SlideView.svelte';
   import { newShop, numberStat } from '../../lib/rpgpresets';
@@ -707,7 +708,8 @@
       `Made “${s.name}” a ${k.label.replace(/^\S+\s/, '')} space`,
       () => {
         const shop = kind === 'shop' ? (game.shops?.[0] ?? newShop(game)).id : undefined;
-        applySpaceKind(s, kind, { shop, hp: numberStat(game, 'HP')?.id, dice: game.dice });
+        // (A ❓ Question space's button starts in the clue text.)
+        followQuestionButtons(game, applySpaceKind(s, kind, { shop, hp: numberStat(game, 'HP')?.id, dice: game.dice }));
         // (Its landing buttons were replaced: the note offers Undo.)
       },
       { notify: !!s.onLand?.length },

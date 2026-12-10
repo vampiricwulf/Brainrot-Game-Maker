@@ -22,6 +22,7 @@
   } from '../../lib/boardgame';
   import { spaceSeen } from '../../lib/hidden';
   import { spaceActions } from '../../lib/boardlists';
+  import { followQuestionButtons } from '../../lib/cluetext';
   import { numberStat } from '../../lib/rpgpresets';
   import type { BoardGameRound, BoardGameState, BoardSpace, Game, Session } from '../../lib/model';
   import BoardSpaceButtons from './BoardSpaceButtons.svelte';
@@ -281,7 +282,8 @@
               session,
               s.id,
               (h) => `Made “${spaceSaid(seen, s, h)}” a ${k.label.replace(/^\S+\s/, '')} space`,
-              (x) => applySpaceKind(x, k.kind, { shop: game.shops?.[0]?.id, hp: numberStat(game, 'HP')?.id, dice: game.dice }),
+              // (A ❓ Question space's button starts in the clue text of the game being played.)
+              (x) => followQuestionButtons(game, applySpaceKind(x, k.kind, { shop: game.shops?.[0]?.id, hp: numberStat(game, 'HP')?.id, dice: game.dice })),
             );
         }}
       >

@@ -196,7 +196,8 @@ Slide items and whole slides copy and paste between clues, rounds and games, wit
 style one question's text in the slide editor and use **Use this style elsewhere › Everything in the whole game**: its
 whole look (size, bold, outline, shadow, glow, box, alignment…) becomes the game's clue text, 🤫 cards included. The
 Theme page shows that look in one line; **✕ Reset look** puts each clue's own back. Text you styled yourself keeps its
-own look, field by field. Saved and shared themes carry the clue text with them.
+own look, field by field. A new ❓ Ask a question button's question and answer start in the clue text too, but don't
+follow it afterwards. Saved and shared themes carry the clue text with them.
 
 ### Private cards
 

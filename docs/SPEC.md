@@ -788,7 +788,9 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   and color, or a new text box's), so a clue with its own size still takes a new color, and a clue made bold or given a
   drop shadow by hand in a look without them keeps it. New clues take the look (a row, a category, an import, a partner
   clue's cards that start empty; a Card 1 made as a copy of the answer keeps the answer's look as it is, font and
-  color too), and the clues already there keep theirs. Presets keep the game's clue text; a saved or shared
+  color too), and the clues already there keep theirs; and a new ❓ Ask a question button's question and answer, once,
+  as it is made (＋ Add button, or a space made a ❓ Question: a later change of the clue text doesn't reach a button's
+  question, and a pasted or duplicated button keeps its look). Presets keep the game's clue text; a saved or shared
   theme, or another game's, brings its own (or none); theme files, codes and My themes carry the look, each field
   checked as the theme's colors are. The Final's category on stream is drawn in the whole look (it always shrinks to fit its own box). An older app keeps a
   look in the game it saves but doesn't use it, so a look no text matches is an ordinary state.

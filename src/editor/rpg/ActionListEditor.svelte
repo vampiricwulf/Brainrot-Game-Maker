@@ -65,6 +65,7 @@
   import { layerLabel } from '../../lib/layerlabel';
   import MediaPicker from '../slide/MediaPicker.svelte';
   import { mediaDrop } from '../../lib/mediadrop';
+  import { newQuestionButton } from './questionbutton';
   import ScreenPicker from './ScreenPicker.svelte';
   import ShopSelect from './ShopSelect.svelte';
   import SlideModal from './SlideModal.svelte';
@@ -274,7 +275,7 @@
       case 'card':
         return { id, do: 'card', slide: textSlide(''), to: 'trigger' };
       case 'question':
-        return { id, do: 'question', question: textSlide(''), answer: textSlide(''), value: 100 };
+        return newQuestionButton(game, id);
       case 'sound':
         return { id, do: 'sound', media: '' };
       case 'move': {
