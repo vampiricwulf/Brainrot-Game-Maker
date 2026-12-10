@@ -135,7 +135,8 @@ export function migrationKeeps(game: Game, plain: string): boolean {
  * differ (replaysCleanly), so a name brought up to date breaks no step. The label, the row and the roll go by `diceId`.
  * (A button that rolled dice by name gets linked on load, a change its history can't skip; the editor links it as the
  * name comes to match, and a new or pasted one as it comes in (linkDiceIn), so a load mostly has none: not after an Undo
- * of only the name box's link step, or a reload with the caret still in the Dice name box.)
+ * of only the name box's link step, a reload with the caret still in the Dice name box, or dice that come in with a name
+ * buttons already roll, among others: see linkButtonsTo.)
  */
 const sansLinkedDiceName = (v: unknown): unknown => {
   if (Array.isArray(v)) return v.map(sansLinkedDiceName);
