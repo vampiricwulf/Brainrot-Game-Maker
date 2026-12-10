@@ -2278,8 +2278,8 @@ there.
   off, Redo brings it back. A landing's card pressed alone belongs to the move that landed (whatever was pressed
   between), so Undo of the move takes it off too, and an Undo of another button pressed after the move doesn't; a
   later move in the same turn (the landing's own Back 1, a second Move, anyone's) carries the landing on, so the card
-  stays up till it's confirmed or skipped (or the turn ends: Next turn ▶ asks first); a lander removed from the show
-  takes it off. One ▶ Run all put up stays with its step; pressed on the card of the space the turn landed on, it waits under the landing box, as ▶ Run all's
+  stays up till it's confirmed or skipped (or the turn ends: Next turn ▶ asks first). One ▶ Run all put up stays with
+  its step; pressed on the card of the space the turn landed on, it waits under the landing box, as ▶ Run all's
   does. A player removed from the show counts for nothing on it (a steal's share goes to the others). A ▶ Spend whose
   card waits keeps the token spent, even if it's skipped. In one window its heading, Log line and toast keep the quiet words
   ("? (secret)", "spends or uses a token", "A hidden object").
