@@ -46,6 +46,7 @@ import {
   type BoardRound,
   type FinalRound,
   type Game,
+  type Round,
   type RoundRules,
   type SavedCard,
   type Session,
@@ -58,12 +59,12 @@ import { statShows } from './visibility';
 import { actionProblem, allActions } from './refs';
 import { describeAction, needsPlayers } from './actions';
 import { setButtonDice } from './listedit';
-import { addCopied, migrationKeeps } from './roundcopy';
-import { applySpaceKind } from './boardgame';
+import { addBundledRound, addCopied, bundleRound, migrationKeeps } from './roundcopy';
+import { applySpaceKind, newBoardGameRound } from './boardgame';
 import { enemyRole } from './rpgpresets';
 import { CUES } from './sounds';
 import { presetTheme } from './theme';
-import { addSampleGame, TEMPLATES } from './samples';
+import { addSampleGame, miniQuestRound, TEMPLATES } from './samples';
 import { applyScore, finalJudge, finalTag, goToRound, migrateSession, newSession, score, UNDO_STARTS } from './session';
 import { mapState, newRpgRound } from './rpg';
 import { objectSeen } from './hidden';
@@ -2649,6 +2650,83 @@ describe('a 🎲 Roll dice button remembers saved dice by id (MERGES-3-SPEC §L.
     space.onLand!.push(...pasted);
     const text = JSON.stringify(g);
     expect(migrationKeeps(migrateGame(JSON.parse(text)), text)).toBe(true);
+  });
+
+  describe('what a paste or an import brings in, into a game with saved dice named “d6”', () => {
+    const keeps = (g: Game) => {
+      const text = JSON.stringify(g);
+      return migrationKeeps(migrateGame(JSON.parse(text)), text);
+    };
+    const d6 = { id: 'six', name: 'd6', showTotal: true, dice: [{ id: 'sd', sides: 6, count: 1 }] };
+    /** A game with saved dice “d6” (and, for a board-game round to go on, one with no spaces' buttons). */
+    const target = () => {
+      const g = migrateGame(plain(newGame()));
+      g.dice.push(plain(d6));
+      return migrateGame(plain(g));
+    };
+    /** A game of no saved dice, with a round of its own, as copied. */
+    const source = (round: (g: Game) => Round) => {
+      const g = migrateGame(plain(newGame()));
+      g.rounds.push(round(g));
+      return migrateGame(plain(g));
+    };
+    const rpgWithEnemy = (g: Game) => {
+      const r = miniQuestRound(g);
+      const el = g.worlds![0].maps[0].screens[0].slide.elements[0];
+      el.role = { ...(el.role ?? {}), ...enemyRole(g), actions: [...(el.role?.actions ?? []), ...enemyRole(g).actions!] };
+      return r;
+    };
+
+    it('a board-game round (its Move by d6, a 👹 Boss space) and an RPG round (an enemy): linked as they come in', () => {
+      const a = source((g) => {
+        const r = newBoardGameRound('Board');
+        applySpaceKind(r.spaces[1], 'boss', { dice: g.dice });
+        return r;
+      });
+      const b = target();
+      const round = addBundledRound(b, bundleRound(a, a.rounds.at(-1)!)) as BoardGameRound;
+      expect(round.mover).toEqual({ kind: 'dice', dice: 'd6', diceId: 'six' });
+      expect(round.spaces[1].onLand?.find((x) => x.do === 'dice')).toMatchObject({ dice: 'd6', diceId: 'six' });
+      expect(keeps(b)).toBe(true);
+      const q = source(rpgWithEnemy);
+      expect(keeps(q)).toBe(true);
+      addBundledRound(b, bundleRound(q, q.rounds.at(-1)!));
+      expect(keeps(b)).toBe(true);
+      // Imported again: the world that came in is this game's, linked or not (no “(copy)”).
+      const copied: string[] = [];
+      addBundledRound(b, bundleRound(q, q.rounds.at(-1)!), undefined, copied);
+      expect([copied, b.worlds?.length]).toEqual([[], 1]);
+      expect(keeps(b)).toBe(true);
+    });
+
+    it('a wheel or a token a pasted button brings along: linked as it comes in, and pasted again, this game’s own', () => {
+      const wheel = { ...newWheel('Luck'), id: 'luck' };
+      wheel.segments[0].actions = [{ id: 'r1', do: 'dice', dice: 'd6' }];
+      const potion = { id: 'potion', name: 'Potion', type: 'number', start: 0, min: 0, audience: 'sheet', onUse: [{ id: 'r2', do: 'dice', dice: 'd6' }] };
+      const held = { wheels: [wheel], dice: [], statFields: [potion], shops: [], cards: [], media: [] } as unknown as Parameters<typeof addCopied>[2];
+      const b = target();
+      const buttons = [
+        { id: 'spin', do: 'wheel', wheel: 'luck' },
+        { id: 'give', do: 'stat', field: 'potion', op: 'add', amount: 1, who: 'ask' },
+      ] as Action[];
+      const space = () => (b.rounds.at(-1) as BoardGameRound).spaces[1];
+      b.rounds.push(Object.assign(newBoardGameRound('Board'), { mover: { kind: 'step' } }));
+      const once = addCopied(b, buttons, held);
+      space().onLand = once.pasted;
+      expect([b.wheels.find((w) => w.id === 'luck')?.segments[0].actions?.[0], b.statFields?.find((f) => f.id === 'potion')?.onUse?.[0]]).toEqual([
+        { id: 'r1', do: 'dice', dice: 'd6', diceId: 'six' },
+        { id: 'r2', do: 'dice', dice: 'd6', diceId: 'six' },
+      ]);
+      expect(keeps(b)).toBe(true);
+      const twice = addCopied(b, buttons, held);
+      expect([twice.said, b.wheels.filter((w) => w.name.startsWith('Luck')).length, b.statFields?.filter((f) => f.name.startsWith('Potion')).length]).toEqual([
+        '',
+        1,
+        1,
+      ]);
+      space().onLand!.push(...twice.pasted.map((a, i) => ({ ...a, id: `again${i}` })));
+      expect(keeps(b)).toBe(true);
+    });
   });
 
   it('deleted (linkDiceGoing first): their buttons, by name too, stay linked saying their name now, so they are flagged', () => {

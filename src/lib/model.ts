@@ -3815,7 +3815,8 @@ export function linkButtonsTo(g: Game, d: DicePreset): void {
 }
 
 /**
- * 🎲 Roll dice buttons in `x` that aren't in the game yet (a space's kind's or an enemy's, pasted ones) and roll saved
+ * 🎲 Roll dice buttons in `x` that aren't in the game yet (a space's kind's or an enemy's, pasted ones, a pasted or
+ * imported round's and what a paste brings along: roundcopy) and roll saved
  * dice of `g` by their id or name: linked as a load would link them (linkButtonDice), in the step that puts them in, so
  * the next load has nothing to link.
  */

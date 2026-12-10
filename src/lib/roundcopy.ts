@@ -6,7 +6,7 @@ import { clipboard, mediaShownBy, type RoundBundle } from './clipboard.svelte';
 import { uniqueMediaName } from './medianame';
 import { uploadedFamily } from './fonts';
 import type { Json, Op } from './historyops';
-import { isRpg, linkDiceIn, newId, roundName, type DealPreset, type Game, type MediaRef, type Round, type Slide } from './model';
+import { isRpg, linkDiceIn, linkMoverDice, newId, roundName, type DealPreset, type Game, type MediaRef, type Round, type Slide } from './model';
 import { clone, reidRound, retargetShows } from './ops';
 import { withCopies } from './phonecopies';
 
@@ -363,13 +363,25 @@ const held = (f: Named & Record<string, unknown>) =>
  * addBundledRound. Returns the bundle as settled, its references pointing at what the game now has.
  */
 function addThings<T extends Things>(game: Game, bundle: T, ids: CopyIds, copied?: string[], merged?: string[], kinds?: readonly NameKind[]): T {
-  const named = settleNames(game, bundle, ids, kinds);
+  const named = settleNames(game, linkedTo(game, bundle), ids, kinds);
   const { b, changed } = settleIds(game, named.b, ids);
   for (const id of named.copies) changed.add(id);
   for (const n of named.merged) if (!merged?.includes(n)) merged?.push(n);
   addSettled(game, b, changed, copied, ['wheels', 'dice']);
   addMedia(game, b.media);
   return b;
+}
+
+/**
+ * A copy of `things` (a bundle, or what a paste holds) with its 🎲 Roll dice buttons that roll `game`'s saved dice by
+ * name linked to them, as a load would link them: what came in before was linked as it came in (addSettled), so it
+ * compares as the same thing again (settleNames, settleIds, addCopied's "Kept this game’s"). A copy: the clipboard keeps
+ * its own, for pasting into another game, whose dice are others.
+ */
+function linkedTo<T>(game: Game, things: T): T {
+  const c = clone(things);
+  linkDiceIn(game, c);
+  return c;
 }
 
 /**
@@ -396,6 +408,16 @@ function addSettled(game: Game, b: Things, changed: ReadonlySet<string>, copied?
       }
     (game as Record<Kind, Named[]>)[kind] = [...list, ...extra];
     added.push(...extra);
+  }
+  // (🎲 Roll dice buttons of what came in that roll this game's saved dice by name: linked as a load would link them.
+  // Through the game's lists: a live game wraps what goes into it.)
+  const came = new Set(added.map((x) => x.id));
+  for (const [kind] of KINDS) {
+    const list = (game[kind] ?? []) as Named[];
+    linkDiceIn(
+      game,
+      list.filter((x) => came.has(x.id)),
+    );
   }
   return added;
 }
@@ -441,7 +463,8 @@ const pasteCopies = new Map<string, Map<string, string[]>>();
  * naming nothing. Call it inside the paste's step (one Ctrl+Z takes what came in away too), and use what it returns.
  */
 export function addCopied<T>(game: Game, pasted: T, held: Held = clipboard, opts: { live?: boolean } = {}): Copied<T> {
-  const heldOf = (kind: PasteKind) => (held[kind] ?? []) as Named[];
+  const linked = linkedTo(game, Object.fromEntries(PASTE_KINDS.map(([k]) => [k, held[k] ?? []])) as Pick<Held, PasteKind>);
+  const heldOf = (kind: PasteKind) => (linked[kind] ?? []) as Named[];
   const mineOf = (kind: PasteKind, id: string) => ((game[kind] ?? []) as Named[]).find((y) => y.id === id);
   // What it uses of what's held, until nothing more comes in (a shop's tokens, a token's Spend buttons' wheels…).
   const pick = (json: string) => PASTE_KINDS.map(([k]) => heldOf(k).filter((x) => json.includes(x.id) && !mineOf(k, x.id)));
@@ -536,6 +559,9 @@ export function addBundledRound(game: Game, bundle: RoundBundle, at = game.round
     roundName(round),
   );
   if (name !== roundName(round)) round.name = name;
+  // (Its 🎲 Roll dice buttons and its Move by that roll this game's saved dice by name: linked as a load would link them.)
+  linkDiceIn(game, round);
+  linkMoverDice({ dice: game.dice, rounds: [round] });
   game.rounds.splice(at, 0, round);
   // (As the game holds it: a live game wraps what goes into it.)
   return game.rounds[at];
