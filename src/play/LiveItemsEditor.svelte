@@ -44,6 +44,8 @@
   // (Placed items: the slide, or the board's pictures, in the game being played: kept by the action log from now on.)
   const holder = untrack(() => (placed && app.playGame ? slideHolder(app.playGame, key) : null));
   untrack(() => placed && touchSlide(session, key));
+  // (What it opened for, for its step as it closes: the parent may have let go of these by then.)
+  const at = untrack(() => ({ key, image, placed }));
   // One step for the whole edit.
   const done = untrack(() => startStep(session, app.playGame ?? undefined));
   untrack(() => {
@@ -56,6 +58,7 @@
   app.editGame = app.playGame;
   onDestroy(() => {
     app.editGame = null;
+    const { key, image, placed } = at;
     // (Nothing left on this moment: its list goes, as when the last item is deleted on the stage.)
     if (!placed && session.stageItems?.[key] && !session.stageItems[key].length) delete session.stageItems[key];
     const where = isBoardMoment(key) ? 'board' : 'slide';

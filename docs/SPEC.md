@@ -1277,7 +1277,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   its slices?”, Cancel · 💾 Keep in red),
   and so does an RPG shop: short of money, “Short by 🪙1 for Potion.” Cancel · Give it free · Other price… · **Sell
   anyway** (the buyer goes below zero); Other price… asks the price (Cancel · Sell), and 📦 the stock left (Cancel ·
-  Set; blank is unlimited).
+  Set; blank is unlimited). If the audience window closes while one of them asks about a 🔒 token, its box starts again
+  as one window starts it (a price blank, a stock as the stage shows it), what was typed gone.
 - **The host panel** has one layout in every round: the status line (📱 phones and ⏱ countdown chips: the 📱 chip's pop-up is the room, its code, who's asking to join, the
   needs-attention line, New players can ask, Players can pick their color on their phone (▸ Buzzer options' own, saved
   with the game, not with Teams), 🔒 Lock seats and ⚖ Rules ›, never a list of the players, whose phones are on
@@ -1605,6 +1606,11 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     without a toast naming it; the steps (undo, 📜 Log) say "a picture", "a text box", "a covered picture", never a file
     name or the words; and a covered item isn't edited until it's uncovered ("Show it to viewers first: in one window,
     viewers see what you edit").
+  - *The audience window closes with one of these open*: what one window wouldn't open closes, with the same words
+    (Play.svelte `closeForOneWindow`): ✎ Edit its words… on a covered text box, with what was typed; the picture editor
+    on a covered picture, with its edits not yet applied; ⚙ Advanced edit with a covered item in it (its changes so far
+    stay, one undo step); ⚙ Edit the slide… (it names the slide's files); the picker; and a right-click menu.
+    Anything else stays open, what was typed in it kept.
 - **Pictures placed in the editor, during the game** (a slide's pictures and the round's 🖼️ Board images;
   `stageops.ts` placedMenu, `ItemHandles.svelte`): a right-click on one (on the board, under a tile too: found by where
   it is) gives its group at the head of the moment's menu, so the moment's own steps (👁 Reveal answer, ▦ Done ▶ board)

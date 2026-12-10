@@ -775,6 +775,74 @@ try {
     await closePlayers();
   }
 
+  section('🛒 Shop, as the audience window closes: a price in a 🔒 token, and a 🔒 one-of-a-kind ware’s stock, as one window shows them');
+  await play(
+    (game) => {
+      counters(game);
+      game.statFields.push({ id: 'f_crown', name: 'Crown', type: 'number', start: 0, min: 0, max: 1, unique: true, audience: 'hidden', display: 'counter' });
+      game.shops = [{ id: 'sh_secret', name: 'Back room', currency: 'f_doom', stock: ['i_mario', 'f_crown'].map((item) => ({ item, price: 43, qty: 1 })) }];
+    },
+    { dual: true },
+  );
+  {
+    const panel = hostPanelIn(page);
+    const closeAudience = async () => {
+      const aud = page
+        .context()
+        .pages()
+        .find((p) => p !== page && p.url().endsWith('#audience'));
+      if (!aud) throw new Error('no audience window');
+      await aud.close();
+      await panel.locator('[data-audience-lost]').waitFor();
+    };
+    const reopen = async () => {
+      await Promise.all([page.waitForEvent('popup'), panel.getByRole('button', { name: 'Reopen (A)' }).click()]);
+      await panel.locator('[data-audience-lost]').waitFor({ state: 'detached' });
+    };
+    await page.locator('body').click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press('i');
+    const players = page.getByRole('dialog', { name: 'Players' });
+    await players.waitFor();
+    await players.getByLabel('Give Bob a token').selectOption({ label: 'Crown' });
+    await closePlayers();
+    await toolsRowIn(page).getByRole('button', { name: '🛒 Shop… ▾' }).click();
+    await openMenu(page).getByRole('menuitem', { name: 'Back room' }).click();
+    const shopBox = page.locator('[data-tool-controls]');
+    const priceBox = shopBox.getByRole('spinbutton', { name: 'Price' });
+    const otherPrice = async () => {
+      await shopBox.locator('[data-ask][data-ready]').waitFor();
+      await shopBox.getByRole('button', { name: 'Other price…' }).click();
+    };
+    await shopBox.getByRole('button', { name: /^Mario · / }).click();
+    await otherPrice();
+    assert((await priceBox.inputValue()) === '43', `with the audience window, Other price… starts at the price (${await priceBox.inputValue()})`);
+    await closeAudience();
+    assert(
+      (await priceBox.inputValue()) === '' && !(await shopBox.innerText()).includes('43'),
+      `that window closed: the box is blank, as in one window, the price masked everywhere in the shop’s box (“${await priceBox.inputValue()}”)`,
+    );
+    assert(await priceBox.evaluate((b) => b === document.activeElement), 'the keys still in it');
+    await reopen();
+    await priceBox.fill('42');
+    await closeAudience();
+    assert((await priceBox.inputValue()) === '', `a price typed with the audience window goes too (“${await priceBox.inputValue()}”)`);
+    // (Out of the price, then out of "Not enough…".)
+    for (const left of [1, 0]) {
+      await shopBox.locator('[data-ask][data-ready]').getByRole('button', { name: 'Cancel' }).click();
+      await until(async () => (await shopBox.locator('[data-ask]').count()) === left, { what: 'the question answered' });
+    }
+    await reopen();
+
+    // The Crown, which Bob holds: none left to the host, one to viewers (who'd else learn that someone has it).
+    const stockBox = shopBox.getByRole('spinbutton', { name: 'Stock left' });
+    await shopBox.getByRole('button', { name: 'Change the stock of Crown' }).click();
+    assert((await stockBox.inputValue()) === '0', `with the audience window, 📦 on the Crown Bob holds starts at 0 (${await stockBox.inputValue()})`);
+    await closeAudience();
+    assert((await stockBox.inputValue()) === '1', `that window closed: it starts at 1, as 📦 does in one window (${await stockBox.inputValue()})`);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+  }
+
   section('20 players with four tokens each on the plates: “+N”, nothing cut off');
   await play((game) => {
     game.settings.maxPlayers = 20;

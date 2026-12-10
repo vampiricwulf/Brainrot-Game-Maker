@@ -767,6 +767,89 @@ try {
   await page.mouse.up();
   await page.keyboard.press('Control+y');
   await until(async () => near(await boxOf(), b1), 'Ctrl+Y brings the drag back: it was a step of its own');
+
+  section('The audience window closes: what’s open on covered things, or on the game’s files, goes, as it wouldn’t open in one window');
+  {
+    const lost = panel.locator('[data-audience-lost]');
+    /** @type {import('playwright-core').Page} */
+    let win;
+    const open = async (/** @type {string} */ name) => {
+      [win] = await Promise.all([page.waitForEvent('popup'), panel.getByRole('button', { name, exact: true }).click()]);
+      win.on('pageerror', (e) => errors.push(`[audience] ${e.message}`));
+      await lost.waitFor({ state: 'detached' });
+      await win.locator('[data-stage-items]').first().waitFor({ state: 'attached' });
+    };
+    const close = async () => {
+      await win.close();
+      await lost.waitFor();
+    };
+    const photo = stage.locator('[data-stage-item][aria-label^="Picture"]').first();
+    // (The items lie over one another: each one's menu is asked for on the item itself.)
+    const menuOn = async (/** @type {import('playwright-core').Locator} */ item, /** @type {RegExp} */ what) => {
+      await item.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: r.x + 3, clientY: r.y + 3 }));
+      });
+      await openMenu(page).getByRole('menuitem', { name: what }).click();
+    };
+    const filesNamed = () => page.evaluate(() => /zqxw/.test(document.body.innerText));
+    const toldToShow = async () => (await toastsIn(page).allInnerTexts()).some((t) => /^Show (it|them) to viewers first/.test(t));
+    const full = ed;
+    const picEditor = page.getByRole('dialog', { name: 'Edit image' });
+    await page.keyboard.press('Escape');
+    await open('📺 Audience');
+
+    await menuOn(textBox, /Edit its words/);
+    assertEq(await strip.locator('input').inputValue(), 'Hello stage', 'with the audience window, a covered text box’s words are asked in the strip');
+    await strip.locator('input').fill('Hello secret');
+    await close();
+    assertEq(await strip.count(), 0, 'that window closed: the question goes, with its words and what was typed');
+    assert(await toldToShow(), 'and it says why, as asking for it in one window does');
+    await open('Reopen (A)');
+
+    await menuOn(photo, /numbered card/);
+    await menuOn(photo, /Edit the picture/);
+    await picEditor.waitFor();
+    await close();
+    assertEq(await picEditor.count(), 0, 'the picture editor on a covered picture goes');
+    await open('Reopen (A)');
+
+    await menuOn(textBox, /Advanced edit/);
+    await full.waitFor();
+    await close();
+    assertEq(await full.count(), 0, '⚙ Advanced edit goes, with covered items in it');
+    await open('Reopen (A)');
+
+    // (The $400 tile: no item lies over it.)
+    await stage.locator('[data-clue="q4"]').click({ button: 'right' });
+    await openMenu(page)
+      .getByRole('menuitem', { name: /Picture here/ })
+      .click();
+    await until(filesNamed, '🖼️ Picture here… lists the game’s files');
+    await close();
+    assert(!(await filesNamed()), 'the list of 🖼️ Picture here… goes');
+    await open('Reopen (A)');
+
+    await menuOn(photo, /Show to viewers/);
+    await menuOn(textBox, /Show to viewers/);
+    await menuOn(textBox, /Edit its words/);
+    await strip.locator('input').fill('Hello again');
+    await close();
+    assertEq(await strip.locator('input').inputValue(), 'Hello again', 'the words of one viewers see are still asked, what was typed kept');
+    await strip.getByRole('button', { name: 'Cancel' }).click();
+    await open('Reopen (A)');
+    await menuOn(textBox, /Advanced edit/);
+    await full.waitFor();
+    await full.locator('.toolbar button', { hasText: /Picture$/ }).click();
+    await page.locator('.picker[role="dialog"]').waitFor();
+    await close();
+    assertEq(
+      [await full.count(), await page.locator('.picker[role="dialog"]').count()],
+      [1, 0],
+      'nothing covered: ⚙ Advanced edit stays, its list of the game’s files goes',
+    );
+    await full.getByRole('button', { name: 'Done' }).click();
+  }
   assertEq(errors, [], 'no errors');
   console.log('Stage items passed.');
 } catch (e) {

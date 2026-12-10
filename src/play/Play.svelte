@@ -364,7 +364,7 @@
     type StagePoint,
     type TokenAskReq,
   } from './rpg/hostops';
-  import { dropMenu, isMenuKey, showMenu, type MenuEntry } from '../lib/menustate.svelte';
+  import { closeMenu, dropMenu, isMenuKey, showMenu, type MenuEntry } from '../lib/menustate.svelte';
   import { browserMenuFits } from '../lib/nomenu';
   import { longPress } from '../lib/longpress';
   import { currentPlayer, ensureBoard, HOP_MS, spaceSaid, turnKey, unrevealed, waysNow } from '../lib/boardgame';
@@ -398,7 +398,7 @@
   import { stockAsk } from './host/shopask.svelte';
   import { SLIDE_H, SLIDE_W } from '../lib/model';
   import { clone } from '../lib/ops';
-  import type { ActionEvent, Clue, ClueCard, Dir8, FinalRound, Game, ScoreEvent, Session, StatField } from '../lib/model';
+  import type { ActionEvent, Clue, ClueCard, Dir8, FinalRound, Game, ScoreEvent, Session, SlideElement, StatField } from '../lib/model';
   import { codeOnCover, type Pop } from '../lib/live';
   import { CLICK, CLICK_AGAIN_MS, stageClick, type Click, type ClickAct, type ClickNow } from '../lib/stageclick';
   import {
@@ -5380,6 +5380,37 @@
     }
   }
 
+  const SHOW_IT = 'Show it to viewers first: in one window, viewers see what you edit';
+  const SHOW_THEM = 'Show them to viewers first: in one window, viewers see the editor and everything in it';
+  /** Covered, in one window: it isn't edited till it's shown (what's edited is on stream). */
+  const keptCovered = (el: SlideElement | undefined): boolean => !dual && !!el && isCovered(el, session.reveals);
+
+  // The audience window closed (one window now) with one of these open: what wouldn't open in one window goes, with the
+  // same words. (Only as it closes: a cover put on in ⚙ Advanced edit later doesn't shut it.)
+  $effect(() => {
+    if (!dual) untrack(closeForOneWindow);
+  });
+  function closeForOneWindow(): void {
+    // (A menu's lines were written for two windows: names, and editors that one window doesn't give.)
+    closeMenu();
+    if (picturePick) pictureDone();
+    if (itemAsk?.what === 'words' && keptCovered(findItem(session, itemAsk.id)?.el)) {
+      itemAsk = null;
+      toast(SHOW_IT, 4000);
+    }
+    const e = itemsEdit;
+    if (!e) return;
+    const el = e.id ? (e.placed ? placedAt(game, e.key, e.id) : findItem(session, e.id))?.el : undefined;
+    const why = e.image
+      ? keptCovered(el) && SHOW_IT
+      : e.placed
+        ? 'Closed the editor: in one window, viewers would see the names of the files in it'
+        : (session.stageItems?.[e.key] ?? []).some(keptCovered) && SHOW_THEM;
+    if (!why) return;
+    itemsEdit = null;
+    toast(why, 4000);
+  }
+
   /**
    * Edit an item: a text box's words (asked in the panel), a picture in the picture editor. In one window a covered one
    * stays covered: what's edited is on stream.
@@ -5388,7 +5419,7 @@
     const el = findItem(session, id)?.el;
     if (!el || !momentKey) return;
     stageSel.id = id;
-    if (!dual && isCovered(el, session.reveals)) return void toast('Show it to viewers first: in one window, viewers see what you edit', 4000);
+    if (keptCovered(el)) return void toast(SHOW_IT, 4000);
     if (el.kind === 'text') {
       hideControls = false;
       itemAsk = { what: 'words', id };
@@ -5404,8 +5435,7 @@
   function openItemsEdit(id?: string, image = false): void {
     const key = id ? findItem(session, id)?.key : momentKey;
     if (!key) return;
-    if (!image && !dual && (session.stageItems?.[key] ?? []).some((x) => isCovered(x, session.reveals)))
-      return void toast('Show them to viewers first: in one window, viewers see the editor and everything in it', 4000);
+    if (!image && (session.stageItems?.[key] ?? []).some(keptCovered)) return void toast(SHOW_THEM, 4000);
     itemsEdit = { key, id, image };
   }
 
@@ -5481,7 +5511,7 @@
     const key = momentKey;
     const el = key ? placedAt(game, key, id)?.el : undefined;
     if (!key || !el) return;
-    if (!dual && isCovered(el, session.reveals)) return void toast('Show it to viewers first: in one window, viewers see what you edit', 4000);
+    if (keptCovered(el)) return void toast(SHOW_IT, 4000);
     itemsEdit = { key, id, image: true, placed: true };
   }
 
