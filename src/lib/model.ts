@@ -3753,14 +3753,15 @@ function repairSavedCards(g: Game): void {
 
 /**
  * Board games saved before their movement dice were linked by id named them: link them to the saved dice of that
- * name (or id), so renaming the dice no longer breaks the link. Dice typed in ("2d6") stay as they are.
+ * name (or id), so renaming the dice no longer breaks the link. Dice typed in ("2d6") stay as they are. (`leave`: as
+ * linkDiceIn's, saved dice a Move by stays by name for.)
  */
-export function linkMoverDice(game: Pick<Game, 'dice' | 'rounds'>): void {
+export function linkMoverDice(game: Pick<Game, 'dice' | 'rounds'>, leave?: (d: DicePreset) => boolean): void {
   for (const r of game.rounds) {
     if (!isBoardGame(r) || r.mover?.kind !== 'dice' || r.mover.diceId) continue;
     const m = r.mover;
     const d = game.dice.find((x) => x.id === m.dice) ?? game.dice.find((x) => x.name === m.dice);
-    if (d) r.mover = { ...m, dice: d.name, diceId: d.id };
+    if (d && !leave?.(d)) r.mover = { ...m, dice: d.name, diceId: d.id };
   }
 }
 

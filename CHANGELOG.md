@@ -12,6 +12,12 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
+## Unreleased
+
+### Fixed
+
+- Dice: a board game round pasted or imported from another copy of the game rolls the same dice from its Move by as from its 🎲 Roll dice buttons, when it says them by name and its own dice came in as a copy (“d6 (copy)”). The Move by rolled this game's “d6”.
+
 ## 2026-12-10
 
 ### Added

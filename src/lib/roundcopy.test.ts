@@ -298,6 +298,44 @@ describe('rounds between games', () => {
     expect(rolls(same).map((a) => a.do === 'dice' && a.diceId)).toEqual([c.dice[1].id, c.dice[1].id]);
   });
 
+  it('a round’s Move by that says dice by name rolls the dice its buttons of that name roll, once the round is in (MERGES-4-SPEC §R.9)', () => {
+    /** A game whose dice “six” are `name`, of `sides`. */
+    const gameWith = (name: string, sides: number) => {
+      const g = migrateGame(newGame());
+      g.dice = [{ id: 'six', name, showTotal: true, dice: [{ id: 'sd', sides, count: 1 }] }];
+      return g;
+    };
+    /** In a game with 6-sided “d6”: a round of a copy of it whose dice (20-sided) are `name`, its Move by saying `says`. */
+    const broughtIn = (name: string, says: string) => {
+      const a = gameWith(name, 20);
+      const r = newBoardGameRound('Board');
+      r.mover = { kind: 'dice', dice: says };
+      r.spaces[1].onLand = [{ id: 'named', do: 'dice', dice: 'd6' }];
+      r.spaces[2].onLand = [{ id: 'linked', do: 'dice', dice: name, diceId: 'six' }];
+      a.rounds.push(r);
+      const b = gameWith('d6', 6);
+      const added = addBundledRound(b, bundleRound(a, r)) as BoardGameRound;
+      const [byName, linked] = added.spaces.flatMap((s) => s.onLand ?? []).map((x) => (x.do === 'dice' ? x.diceId : undefined));
+      // A load finds nothing to link, so the undo history goes on.
+      const plain = JSON.stringify(b);
+      expect(migrationKeeps(migrateGame(JSON.parse(plain)), plain)).toBe(true);
+      return { mover: added.mover, byName, linked, copy: b.dice[1].id, names: b.dice.map((d) => d.name) };
+    };
+    // Both games' dice are “d6”: all three roll the copy, as they rolled one dice there.
+    const same = broughtIn('d6', 'd6');
+    expect(same.names).toEqual(['d6', 'd6 (copy)']);
+    expect([same.byName, same.linked]).toEqual([same.copy, same.copy]);
+    expect(same.mover).toEqual({ kind: 'dice', dice: 'd6', diceId: same.copy });
+    // Theirs are “Attack”: a Move by “d6” is this game's own, as the button is; one that says “Attack” rolls the copy.
+    const other = broughtIn('Attack', 'd6');
+    expect([other.byName, other.linked]).toEqual(['six', other.copy]);
+    expect(other.mover).toEqual({ kind: 'dice', dice: 'd6', diceId: 'six' });
+    const attack = broughtIn('Attack', 'Attack');
+    expect(attack.mover).toEqual({ kind: 'dice', dice: 'Attack', diceId: attack.copy });
+    // Typed dice, and a name no saved dice have: as it came.
+    for (const says of ['2d6', 'Fate']) expect(broughtIn('d6', says).mover).toEqual({ kind: 'dice', dice: says });
+  });
+
   it('the same content is used as it is; pasting the round twice uses the same copies', () => {
     const a = newGame();
     a.rounds.push(dungeonRound(a));

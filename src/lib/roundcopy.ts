@@ -368,7 +368,11 @@ function addThings<T extends Things>(game: Game, bundle: T, ids: CopyIds, copied
   // a new id wherever it stands, in a button linked to this game's by it as well. Linked once they're in: addSettled,
   // addBundledRound.)
   const clash = (d: Named) => ((bundle.dice ?? []) as Named[]).some((x) => x.id === d.id && x.name !== d.name);
-  const named = settleNames(own, linkedTo(game, bundle, clash), ids, kinds);
+  const linked = linkedTo(game, bundle, clash);
+  // (A board game round's Move by with its buttons: a new id settleIds gives its dice reaches it as it reaches theirs.)
+  const round = (linked as Partial<RoundBundle>).round;
+  if (round) linkMoverDice({ dice: game.dice, rounds: [round] }, clash);
+  const named = settleNames(own, linked, ids, kinds);
   const { b, changed } = settleIds(own, named.b, ids);
   for (const id of named.copies) changed.add(id);
   for (const n of named.merged) if (!merged?.includes(n)) merged?.push(n);
@@ -568,7 +572,8 @@ export function addBundledRound(game: Game, bundle: RoundBundle, at = game.round
     roundName(round),
   );
   if (name !== roundName(round)) round.name = name;
-  // (Its 🎲 Roll dice buttons and its Move by that roll this game's saved dice by name: linked as a load would link them.)
+  // (Its 🎲 Roll dice buttons and its Move by that still roll this game's saved dice by name, what came in with it
+  // included: linked as a load would link them.)
   linkDiceIn(game, round);
   linkMoverDice({ dice: game.dice, rounds: [round] });
   game.rounds.splice(at, 0, round);
