@@ -5037,6 +5037,8 @@
     const q = tokenAsk ? tokenQuestion(game, session, tokenAsk, { viewer: panelViewer(!dual), oneWindow: !dual, home: 'strip' }) : null;
     if (!q) return null;
     return {
+      // (The ask itself: asked again, for another token or player, it's a new one.)
+      key: tokenAsk,
       text: q.text,
       field: q.field,
       number: q.number,
@@ -5091,6 +5093,7 @@
     const p = id ? session.players.find((x) => x.id === id) : undefined;
     if (!p) return null;
     return {
+      key: `score:${p.id}`,
       text: `${p.name}’s score:`,
       field: 'Score',
       value: String(score(session, p.id)),
@@ -5115,6 +5118,7 @@
     const n = teamsOn(game.settings) ? remote.phones.filter((p) => p.seatId === id && p.member).length : 0;
     if (teamsOn(game.settings))
       return {
+        key: `kick:${id}`,
         text: `Take everyone off ${name}? ${n === 1 ? 'The phone on it can’t' : `The ${n} phones on it can’t`} join it again for 2 minutes.`,
         ok: '⛔ Kick all',
         cancel: 'Keep them',
@@ -5123,6 +5127,7 @@
         oncancel: () => (kickAsk = null),
       };
     return {
+      key: `kick:${id}`,
       text: `Kick ${name} from their phone? That phone (and any on the same Wi-Fi) can’t take ${name}’s seat for 2 minutes.`,
       ok: '⛔ Kick',
       cancel: 'Keep them',

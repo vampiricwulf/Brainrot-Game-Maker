@@ -2650,7 +2650,7 @@
          and the stage viewers see keeps its size for a question only the host sees. -->
     <div class="askslot">
       <div class="confirm" data-confirm-strip role="alert">
-        {#key ask}
+        {#key ask.key ?? ask}
           <InlineAsk
             text={ask.text}
             ok={ask.ok}

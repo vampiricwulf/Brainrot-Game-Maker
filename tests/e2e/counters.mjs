@@ -650,6 +650,77 @@ try {
   await closePlayers();
   assert(true, 'Esc puts it away');
 
+  section('What the panel’s strip asks keeps what’s typed while the game goes on under it: a score, a token as the audience window closes');
+  {
+    const strip = confirmStrip(page);
+    /** This question, marked, so one asked afresh in its place is told apart. */
+    const mark = async () => {
+      await strip.locator('[data-ask][data-ready]').waitFor();
+      await strip.locator('[data-ask]').evaluate((el) => el.setAttribute('data-first-asked', ''));
+    };
+    const same = async () => (await strip.locator('[data-ask][data-first-asked][data-ready]').count()) === 1;
+    const annMenu = async (/** @type {string} */ item) => {
+      await plates().first().click({ button: 'right', force: true });
+      await openMenu(page).getByRole('menuitem', { name: item, exact: true }).click();
+    };
+    const annScore = async () => (await plates().first().locator('.score').innerText()).replace(/[^\d-]/g, '');
+    const undo = hostPanelIn(page).locator('button[title^="Undo:"]').first();
+    const redo = hostPanelIn(page).locator('button[title^="Redo:"]').first();
+    await setScore('Ann', 500);
+    await until(async () => (await annScore()) === '500', { what: 'Ann on 500' });
+    await annMenu('✎ Set the score…');
+    const scoreBox = strip.getByRole('textbox');
+    await mark();
+    assert((await scoreBox.inputValue()) === '500', '✎ Set the score… starts with the score she has');
+    await undo.click();
+    await until(async () => (await annScore()) === '0', { what: 'Ann back on 0' });
+    assert(
+      (await same()) && (await scoreBox.inputValue()) === '0',
+      `her score changed, nothing typed yet: the box goes with it (${await scoreBox.inputValue()})`,
+    );
+    await scoreBox.fill('800');
+    await redo.click();
+    await until(async () => (await annScore()) === '500', { what: 'Ann on 500 again' });
+    assert((await same()) && (await scoreBox.inputValue()) === '800', `changed again: what was typed stays (${await scoreBox.inputValue()})`);
+    await scoreBox.press('Enter');
+    await until(async () => (await annScore()) === '800', { what: 'Ann on the 800 typed' });
+    await strip.waitFor({ state: 'detached' });
+
+    // A 🔒 token, named for the host while the audience window is up; that window closed, this one is on stream.
+    await annMenu('Doom');
+    await openMenu(page).getByRole('menuitem', { name: '✎ Set…', exact: true }).click();
+    await mark();
+    const doomBox = strip.getByRole('textbox');
+    assert((await strip.innerText()).includes('Doom'), 'with the audience window, ✎ Set… names the 🔒 token');
+    await doomBox.pressSequentially('4');
+    const aud = page
+      .context()
+      .pages()
+      .find((p) => p !== page && p.url().endsWith('#audience'));
+    if (!aud) throw new Error('no audience window');
+    await aud.close();
+    await hostPanelIn(page).locator('[data-audience-lost]').waitFor();
+    const masked = await strip.evaluate((el) => ({
+      words: [
+        el.textContent,
+        ...[...el.querySelectorAll('*')].flatMap((x) => [x.getAttribute('aria-label'), x.getAttribute('placeholder'), x.getAttribute('title')]),
+      ].join(' '),
+      typed: el.querySelector('input')?.value,
+      keys: document.activeElement === el.querySelector('input'),
+    }));
+    const stillAsked = await same();
+    // (At once, as a host on the way to it would.)
+    await strip.getByRole('button', { name: '✎ Set', exact: true }).click();
+    assert(
+      !masked.words.includes('Doom') && masked.words.includes('🔒 Token 1'),
+      `the audience window closed: the question says “🔒 Token 1” at once, its name nowhere in it (${masked.words.replace(/\s+/g, ' ').trim()})`,
+    );
+    assert(stillAsked && masked.typed === '4' && masked.keys, `the same question, the 4 typed still in its box and the keys too (${masked.typed})`);
+    await strip.waitFor({ state: 'detached', timeout: 3000 });
+    await until(async () => (await undo.getAttribute('title'))?.includes('Ann’s tokens changed'), { what: 'the token set (↶ Undo says so)' });
+    assert(true, 'and ✎ Set pressed just then sets it');
+  }
+
   section('20 players with four tokens each on the plates: “+N”, nothing cut off');
   await play((game) => {
     game.settings.maxPlayers = 20;

@@ -27,6 +27,7 @@ import {
   startBuzzer,
   boardIn,
   boardTilesIn,
+  confirmStrip,
   hostPanelIn,
   stageBoxIn,
   statusBarIn,
@@ -581,6 +582,30 @@ try {
   await teamsDialog.getByRole('button', { name: 'Done' }).click();
   await host.keyboard.press('Escape');
   await boardIn(stageBoxIn(host)).waitFor();
+
+  // ---------- ⛔ Kick all asked in the panel's strip: people joining and leaving change its words, never ask it afresh ----------
+  await stageBoxIn(host).locator('button[data-player-id]').filter({ hasText: 'Player 1' }).first().click({ button: 'right', force: true });
+  await openMenu(host)
+    .getByRole('menuitem', { name: /^⛔ Kick all/ })
+    .click();
+  const kickAsk = confirmStrip(host).locator('[data-ask]');
+  await confirmStrip(host).locator('[data-ask][data-ready]').waitFor();
+  await kickAsk.evaluate((el) => el.setAttribute('data-first-asked', ''));
+  const sameKick = async () => (await confirmStrip(host).locator('[data-ask][data-first-asked][data-ready]').count()) === 1;
+  await kickAsk.getByText('The 3 phones on it can’t').waitFor();
+  const kit = await phone('Kit', 'Player 1');
+  await kickAsk.getByText('The 4 phones on it can’t').waitFor();
+  assert(await sameKick(), '⛔ Kick all asked, then someone joins the team: the same question, still taking clicks, now of 4 phones');
+  await kit.getByRole('button', { name: 'Change team or name' }).click();
+  await kit.getByRole('button', { name: 'Leave Player 1', exact: true }).click();
+  await kickAsk.getByText('The 3 phones on it can’t').waitFor();
+  assert(
+    (await sameKick()) && (await kickAsk.getByRole('button', { name: 'Keep them' }).evaluate((b) => b === document.activeElement)),
+    'and as they leave: the same question, of 3 again, the keys still on Keep them',
+  );
+  await host.keyboard.press('Escape');
+  await kickAsk.waitFor({ state: 'detached' });
+  await kit.context().close();
 
   // ---------- 🎡 Wheel › 🎯 Pick a team: viewers see "Pick a team" over the teams ----------
   await host.getByRole('button', { name: '🎡 Wheel' }).click();

@@ -44,6 +44,12 @@ export type NextAction = {
 
 /** A question for the confirmation strip (as InlineAsk takes it). */
 export type HostAsk = {
+  /**
+   * Which question this is, for one whose words follow the game (a phone joining, the audience window closing): while it
+   * stays the same, the words change in place, what's typed and the keys kept. Without one, any new object is a new
+   * question: a fresh box, taking no clicks in its first moment. (Never the words: two players can share a name.)
+   */
+  key?: unknown;
   text: string;
   ok: string;
   cancel?: string;
