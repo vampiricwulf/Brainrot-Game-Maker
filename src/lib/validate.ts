@@ -27,6 +27,7 @@ import {
   type Action,
   type BoardRound,
   type Choice,
+  type Clue,
   type ClueCard,
   type FinalRound,
   type Game,
@@ -174,31 +175,55 @@ function plural(n: number, word: string): string {
   return `${n} ${n === 1 ? word : word.endsWith('y') ? `${word.slice(0, -1)}ies` : `${word}s`}`;
 }
 
+/** A kind of tile a board's box asks a number of (⭐ Daily Doubles, 🤝 Partner clues), for how many it has and can have. */
+interface CountedKind {
+  /** What the box asks for. */
+  asked(round: BoardRound): number;
+  /** How many are on it, on tiles that play. */
+  placed(round: BoardRound): number;
+  /** How many more a category has room for. */
+  room(clues: readonly Clue[]): number;
+}
+
+/** One a category, on a standard tile, in a category without one yet. (Left out, the box asks for 1.) */
+const DAILY_DOUBLES: CountedKind = {
+  asked: (round) => round.dailyDoubleCount ?? 1,
+  placed: dailyDoublesPlaced,
+  // (A ✍ tile counts as room, though placing one skips it: session.ts DAILY_DOUBLE.)
+  room: (clues) => (!clues.some((cl) => cl.type === 'dailyDouble' && !cl.empty) && clues.some((cl) => !cl.empty && cl.type === 'standard') ? 1 : 0),
+};
+
+/** One on each tile with a written question and answer. (Left out, the box asks for none.) */
+const PARTNER_CLUES: CountedKind = {
+  asked: (round) => round.partnerCount ?? 0,
+  placed: partnerTilesPlaced,
+  room: (clues) => clues.filter(partnerSpot).length,
+};
+
+/** What a board's box asks for of `kind`, how many it has, and the most it can have: those, and the room for more. */
+function placedCounts(round: BoardRound, kind: CountedKind): { asked: number; placed: number; most: number } {
+  const placed = kind.placed(round);
+  return { asked: kind.asked(round), placed, most: round.categories.reduce((n, c) => n + kind.room(c.clues), placed) };
+}
+
 /**
  * A board with fewer Daily Doubles on it than its ⭐ Daily Doubles box asks for (🎲 Randomize, or the pre-game
  * screen, places the rest): how many it wants and has. Null when it has them all.
  */
 export function dailyDoublesShort(round: BoardRound): { want: number; placed: number } | null {
-  const placed = dailyDoublesPlaced(round);
-  const want = Math.min(round.dailyDoubleCount ?? 1, dailyDoublesMost(round));
+  const { asked, placed, most } = placedCounts(round, DAILY_DOUBLES);
+  const want = Math.min(asked, most);
   return placed < want ? { want, placed } : null;
 }
 
-/**
- * The most Daily Doubles a board can have once the rest are placed: those on it, and no more than placing them can
- * add (one a category, on a standard tile, in a category without one yet).
- */
+/** The most Daily Doubles a board can have once the rest are placed: those on it, and no more than placing them can add. */
 export function dailyDoublesMost(round: BoardRound): number {
-  const room = round.categories.filter(
-    (c) => !c.clues.some((cl) => cl.type === 'dailyDouble' && !cl.empty) && c.clues.some((cl) => !cl.empty && cl.type === 'standard'),
-  ).length;
-  return Math.min(playableClues(round).length, dailyDoublesPlaced(round) + room);
+  return placedCounts(round, DAILY_DOUBLES).most;
 }
 
 /** A board with more Daily Doubles placed than its ⭐ Daily Doubles box says (lowered after placing them): both. */
 export function dailyDoublesOver(round: BoardRound): { want: number; placed: number } | null {
-  const want = round.dailyDoubleCount ?? 1;
-  const placed = dailyDoublesPlaced(round);
+  const { asked: want, placed } = placedCounts(round, DAILY_DOUBLES);
   return placed > want ? { want, placed } : null;
 }
 
@@ -208,23 +233,20 @@ export function dailyDoublesOver(round: BoardRound): { want: number; placed: num
  * can have at most. Null with no count, or when it has them all.
  */
 export function partnerTilesShort(round: BoardRound): { want: number; placed: number; most: number } | null {
-  if (!round.partnerCount) return null;
-  const placed = partnerTilesPlaced(round);
-  const most = partnerTilesMost(round);
-  const want = Math.min(round.partnerCount, most);
-  return placed < want || most < round.partnerCount ? { want, placed, most } : null;
+  const { asked, placed, most } = placedCounts(round, PARTNER_CLUES);
+  const want = Math.min(asked, most);
+  return asked && (placed < want || most < asked) ? { want, placed, most } : null;
 }
 
 /** The most 🤝 partner clues a board can have: those on it, and a tile with a written question and answer each. */
 export function partnerTilesMost(round: BoardRound): number {
-  return partnerTilesPlaced(round) + round.categories.reduce((n, c) => n + c.clues.filter(partnerSpot).length, 0);
+  return placedCounts(round, PARTNER_CLUES).most;
 }
 
-/** A board with more partner clues than its 🤝 Partner clues box says (made by hand, or the box lowered): both. */
+/** A board with more partner clues than its 🤝 Partner clues box says (made by hand, or the box lowered): both. Null with no count. */
 export function partnerTilesOver(round: BoardRound): { want: number; placed: number } | null {
-  if (!round.partnerCount) return null;
-  const placed = partnerTilesPlaced(round);
-  return placed > round.partnerCount ? { want: round.partnerCount, placed } : null;
+  const { asked: want, placed } = placedCounts(round, PARTNER_CLUES);
+  return want && placed > want ? { want, placed } : null;
 }
 
 /**
