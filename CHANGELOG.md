@@ -16,7 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
-- A question in the host panel's strip is no longer asked afresh while you answer it: ✎ Set… on a token as the audience window closes or opens, ✎ Set the score… as a score changes, and ⛔ Kick as a phone joins or leaves. What you typed stays, and a press in the moment after counts. (A score box you haven't typed in shows the new score.)
+- A question in the host panel's strip is no longer asked afresh while you answer it: ✎ Set… on a token as the audience window closes or opens, ✎ Set the score… as a score changes, and ⛔ Kick as a phone joins or leaves. What you typed stays, and a press in the moment after counts. (A score box you haven't typed in shows the new score.) (d6128901).
 - If the audience window closes while 🚪 Exit asks, the question isn't asked afresh any more: a press on Keep & leave or Discard & leave in the moment after is no longer ignored (6d913920).
 
 ## 2026-12-10
