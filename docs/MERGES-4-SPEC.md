@@ -2,8 +2,8 @@
 
 **Status:** ready to build. Written 2026-12-10 from the round 4 report (`concept-merges-4.md`) and the owner's answers of
 the same day, revised the same day after a review against the code (6.4 lists what that changed), and revised again for
-the owner's last answers of that day (answers 8 to 11; 6.5 lists what they changed). No question is left open. Nothing
-here is built yet.
+the owner's last answers of that day (answers 8 to 11; 6.5 lists what they changed), with that revision's text read
+against the code once more (6.6). No question is left open. Nothing here is built yet.
 
 **Line numbers are those of `main` at `d2dd360d`.** The report was written at `c5ee14eb`; the four commits since then
 (dice links, a board game fix) change no function this spec changes, but they moved lines in five files. Two matter to the report's own numbers:
@@ -571,9 +571,15 @@ a wager tile would give nothing. That was this spec's first choice. Answer 8 rev
    in the panel's words).
 4. **✔ Right says it** (`FinalControls.svelte:904-913`, the wording table above): what a ✔ would give that player now,
    by `rewardText(session, game, finalTag(<clue id>), id, 0, panelViewer(!dual))` (`session.ts:2070`, as the chips'
-   ✔ do on any tile, `HostPanel.svelte:982-988`, `:1969`). '' for a Final, for a tile with no reward, and once the
-   player has it from this tile. (Judged right without being given a part: a part viewers see is still named while a
-   ✔ now would give it; a 🔒 part is not said again, given or not.)
+   ✔ do on any tile, `HostPanel.svelte:982-988`, `:1969`). '' for a Final, for a tile with no reward, and **once the
+   player's judgment that counts gave them any part of it** (`rewardDue`'s once-each test, `:2053-2056`, by
+   `gaveReward`). The title then stays empty, also when ✔ Right pressed again would give a part that has come free
+   since. An example: the tile gives 🎟 1 and one-of-a-kind Mario; Ann is judged right and has both; Bob is judged
+   right and gets the 🎟 alone ("Ann has Mario: not given"); Ann is judged wrong. Bob's title is empty, and ✔ Right
+   on Bob does give him Mario, as W.2 rule 10 says (`finalJudge` takes his earlier judgment back first, so he is
+   judged afresh). Only a player judged right and **given nothing at all** is still told a part viewers see, while a
+   ✔ now would give it. A row judged wrong is told as one not judged. A 🔒 part is not said again on a row judged
+   right, given or not.
 
 *Who sees what of it.*
 
@@ -605,8 +611,17 @@ each):
   they stand, rewards and all; a player judged again there is judged as above.
 - **"↩ Put back on the board" → ↶ Take them back** (`Play.svelte:4071-4073`, by `tilePoints`) switches the tile's
   judgments off one by one, and their rewards go with them.
-- **📜 Log:** ✕ Don't count and ↩ Count again on a judgment's row take the reward back and give it again
-  (`toggleEvent`). A reward that counts again is checked as if given now (one of a kind someone took meanwhile, a max:
+- **📜 Log:** on the row of a player's **only** judgment, ✕ Don't count takes the reward back with the points and
+  ↩ Count again gives both again (the row's menu calls `toggleStep`, `session.ts:455`, and Take them back
+  `toggleEvent`, `:350`: both end in `followFinals`). **On a judgment that replaced another** (the player was judged
+  again) ✕ Don't count brings the replaced judgment back, as Ctrl+Z does (`followFinals`, `:369-372`): its verdict,
+  its points, and the reward frozen on it. So after ✔ Right twice the player is still right and still has the
+  token; after right, wrong, right they are judged wrong again and it is gone. To leave a player with nothing from
+  the tile, turn off each row that comes back, newest first (what ↶ Take them back does). ↩ Count again on any of a
+  player's rows makes that judgment the one that counts, and their others stop counting (`:368`). A judgment given
+  again by a halved or zeroed wager has no row of its own: it is inside the "wager halved" step's row, which has
+  ↶ Undo to here and no ✕ Don't count (`timelineRows`, `src/lib/timeline.ts:97-101`; `ScoreLog.svelte:215`). A
+  reward that counts again is checked as if given now (one of a kind someone took meanwhile, a max:
   `settleGains`). Give to… and Change to ✔ / ✘ are not offered on a `final:` row, a tile's included
   (`ScoreLog.svelte:146`, `session.ts:969`, `:1000`): unchanged. A verdict is changed at the tile's reveals.
 - **Closing the tile, leaving it, a reload, Resume with my edits:** none of them touches a score event. A tile that an
@@ -732,13 +747,21 @@ Unit (Vitest), new cases:
       first judged wrong, nobody has it; the second judged right again, they have it. A token at its max: left out.
     - a 🔒 token: the note is "a token: not given"; `rewardText` for the tag, in the one-window panel's eyes, says
       "a token" for a player not yet judged right who would get it and for one who would not alike, and nothing of it
-      for a player judged right, given or not. A token viewers see: named for a player who would get it, '' once the
-      player has the tile's reward.
+      for a player judged right, given or not. A token viewers see: named for a player who would get it, one judged
+      wrong included; '' once the player's counted judgment gave them any part of the tile's reward.
+    - `rewardText` after a part was given (a tile that gives two tokens viewers see, one of them one of a kind): Bob
+      is judged right while Ann holds the one of a kind, so he is given the other alone; Ann is judged wrong: '' for
+      Bob all the same, and `finalJudge(…, true)` on Bob again gives him the one of a kind. On a tile that gives the
+      one of a kind alone, Bob (judged right, given nothing) is '' while Ann holds it, and is told its name once Ann
+      is judged wrong.
     - **a real Final gives nothing**: `finalJudge` on a Final round leaves no `gain` on the event, also when a board
       tile somewhere has a reward, and `rewardFor` for `final:<a Final round's id>` is undefined.
     - `undo` and `redo` of a judgment, and of one given again (the earlier judgment and its reward come back);
-      `toggleEvent` off and on; a removed player is not judged, and one judged before they left has the reward again
-      when put back.
+      `toggleEvent` off and on for a player judged once (the reward gone, then back); `toggleEvent` off on a judgment
+      that replaced a right one (✔ Right twice; a wager halved): the replaced judgment counts again, with its reward
+      and the points of its wager, and turned off in its turn it leaves the player with neither; off on the last of
+      right, wrong, right: the player is judged wrong, without the reward. A removed player is not judged, and one
+      judged before they left has the reward again when put back.
 - `src/lib/partner.test.ts`: `partnerSpot` is false for a wager tile. `src/lib/session.test.ts`:
   `randomizeDailyDoubles` never chooses one. `src/lib/validate.test.ts`: `dailyDoublesMost` and `partnerTilesMost`
   count without it, **on the boards area R's tests pin** (R.6: one fixture file for both areas, so R's "unchanged"
@@ -789,10 +812,14 @@ E2E: a new file `tests/e2e/wagertile.mjs` (helpers from `helpers.mjs` only; adde
 - **The 🎁 reward** (the game file has a token on the plates each player holds, and a 🔒 one; the tile gives one of
   each; the game's Final round is played later in the same run):
   - two players judged right: each plate shows the token, the third's (judged wrong) does not; ✔ Right's title on a
-    row names the token before the judgment and no longer after it.
-  - judged again as wrong: the token is off that plate; as right again: back on.
-  - Ctrl+Z after a judgment: the points and the token go together; Ctrl+Y: both back.
-  - 📜 Log: the judgment's row says the 🎁; ✕ Don't count takes the token off the plate.
+    row names the token before the judgment and no longer once the row is judged right; the row judged wrong still
+    names it.
+  - Ctrl+Z straight after a player's first judgment as right (before anyone is judged again): the points and the
+    token go together; Ctrl+Y: both back.
+  - one of the two judged again as wrong: the token is off that plate; as right again: back on.
+  - 📜 Log, on the row of the other one (judged right once, never again): it says the 🎁; ✕ Don't count takes the
+    token off that plate and the points back, and ↩ Count again gives both again. (Not on a row of the player judged
+    again: turning that one off brings back the judgment it replaced, W.4; the unit tests have that case.)
   - after the close, ↶ Reopen and "↩ Put back on the board" → ↶ Take them back: the tokens follow the judgments.
   - **in one window:** the 🔒 token's name is in no title, toast, History line or Log row of the panel at any step;
     ✔ Right's title says "a token" on every row not yet judged right, and no longer on a row once it is judged
@@ -1992,6 +2019,16 @@ the places it changed:
 | 6.2 item 6: no 🎁 reward | Reversed, with what is still the spec's own under it |
 
 In the same revision, not from an answer: steps 5 and 6 of area R (R.9), with their rows in 4.1 and Part 5.
+
+## 6.6 What the last review changed
+
+The text that answer 8 brought in was read against the code once more. Two sentences of it said more than the code
+does; nothing that is built changes, only what the builder is told to expect and to test.
+
+| The spec said | The code, and the fix |
+| --- | --- |
+| ✔ Right's title: "judged right without being given a part: a part viewers see is still named while a ✔ now would give it" | Only when the judgment gave nothing at all. Once it gave any part, `rewardDue` answers nothing (`session.ts:2053-2056`) and the title is empty, though ✔ Right again would give a part come free since (W.4 item 4, with the example; a unit case with a two-part reward; the e2e line says a row judged wrong still names the token) |
+| 📜 Log: ✕ Don't count on a judgment's row takes the reward back | On a judgment that replaced another it brings the replaced one back, reward and all (`followFinals`, `:369-372`), as the Ctrl+Z line already said. W.4's Log line says both cases; the unit test has each; the e2e Log step is on a player judged once |
 
 ---
 
