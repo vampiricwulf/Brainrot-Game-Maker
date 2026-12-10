@@ -18,6 +18,10 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 - Theme: a new ❓ Ask a question button's question and answer start in the game's clue text, as a new tile does. Buttons already made keep their look (c50ae2ce).
 
+### Fixed
+
+- Edit board in a show: a question button's window checks a card's name, shows the countdown's default and styles new text by the game being played, not the editor's copy.
+
 ## 2026-12-10
 
 ### Added

@@ -4,7 +4,7 @@
   Question is asked (a tile, the tiebreaker, a pop-up) and the Final, which shares the editor parts.
 -->
 <script lang="ts">
-  import { app } from '../../lib/app.svelte';
+  import { editedGame } from '../../lib/app.svelte';
   import { clip } from '../../lib/buzzproto';
   import { followClueText } from '../../lib/cluetext';
   import { clueCardName, setSlideText, slideText, type ClueCard, type Slide } from '../../lib/model';
@@ -65,7 +65,7 @@
       rows="2"
       placeholder={qplaceholder}
       value={slideText(qslide)}
-      oninput={(e) => setSlideText(qslide, e.currentTarget.value) && followClueText(app.game, [qslide])}></textarea>
+      oninput={(e) => setSlideText(qslide, e.currentTarget.value) && followClueText(editedGame(), [qslide])}></textarea>
   </label>
   <label class="field">
     Answer (hidden until revealed)
@@ -77,7 +77,7 @@
       placeholder="Type the answer…"
       style:-webkit-text-security={hide ? 'disc' : undefined}
       value={slideText(answer)}
-      oninput={(e) => setSlideText(answer, e.currentTarget.value) && followClueText(app.game, [answer])}></textarea>
+      oninput={(e) => setSlideText(answer, e.currentTarget.value) && followClueText(editedGame(), [answer])}></textarea>
   </label>
   {#if card}
     <!-- (The card open, else the last one opened: Card 1 at first. A long name is cut: a modal's height is fixed.
@@ -92,7 +92,7 @@
           rows="2"
           placeholder="Type what they’ll see…"
           value={slideText(card)}
-          oninput={(e) => setSlideText(card, e.currentTarget.value) && followClueText(app.game, [card])}></textarea>
+          oninput={(e) => setSlideText(card, e.currentTarget.value) && followClueText(editedGame(), [card])}></textarea>
       </label>
       {#if !slideHasContent(card) && oncopy}<SameAsAnswer {answer} {oncopy} />{/if}
     </div>

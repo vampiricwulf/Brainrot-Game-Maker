@@ -4,7 +4,7 @@
   Value, No Pass…); `only` picks the ones drawn here, in that order. Their row's styles reach them (`.opts :global(…)`).
 -->
 <script lang="ts">
-  import { app } from '../../lib/app.svelte';
+  import { editedGame } from '../../lib/app.svelte';
   import { clueCountdown, type QuestionParts } from '../../lib/model';
 
   let {
@@ -48,7 +48,7 @@
         step="1"
         class="secs"
         {disabled}
-        placeholder={app.game.settings.defaultTimerSeconds ? String(app.game.settings.defaultTimerSeconds) : 'none'}
+        placeholder={editedGame().settings.defaultTimerSeconds ? String(editedGame().settings.defaultTimerSeconds) : 'none'}
         value={q.timerSeconds ?? ''}
         oninput={(e) => (q.timerSeconds = clueCountdown(e.currentTarget.value))}
         onchange={(e) => (e.currentTarget.value = q.timerSeconds === null || q.timerSeconds === undefined ? '' : String(q.timerSeconds))}

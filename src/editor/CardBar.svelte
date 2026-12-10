@@ -5,7 +5,7 @@
   undo step (the watcher names it "Renamed card “…”"); Enter in it goes back to the card's tab.
 -->
 <script lang="ts">
-  import { app } from '../lib/app.svelte';
+  import { editedGame } from '../lib/app.svelte';
   import { CARD_NAME_MAX, clueCardWords, type CardGoesTo, type ClueCard, type Slide } from '../lib/model';
   import { sameAsAnswer, setCardName } from '../lib/partner';
   import { slideHasContent } from '../lib/usage';
@@ -54,7 +54,7 @@
     nameBox?.select();
   }
   /** Its name repeats what's on it, the question or the answer: in one window viewers read a card's name in the host panel. */
-  const repeats = $derived(nameGivesAway(app.game, card, [...question, answer]));
+  const repeats = $derived(nameGivesAway(editedGame(), card, [...question, answer]));
   const note = $derived(
     `For you to tell the cards apart: its tab, the host panel, 🤫 Cards and the checklist show it instead of “Card ${index + 1}”. Phones never get it, nor 📋 Copy words. In one window viewers can read it in the host panel: call it what it’s for (“Clue tip”, “Leader’s hint”), never what’s on it. F2 on its tab comes here.`,
   );

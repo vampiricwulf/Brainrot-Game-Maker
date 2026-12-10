@@ -22,7 +22,7 @@
 
 <script lang="ts">
   import { tick } from 'svelte';
-  import { app, toast } from '../lib/app.svelte';
+  import { app, editedGame, toast } from '../lib/app.svelte';
   import { clipboard, copySlide } from '../lib/clipboard.svelte';
   import { takeCopiedSlide } from '../lib/roundcopy';
   import { step } from '../lib/history.svelte';
@@ -139,7 +139,7 @@
   function copyOpen(): void {
     const s = openSlide();
     if (!s) return;
-    copySlide(app.game, s);
+    copySlide(editedGame(), s);
     toast('Slide copied: 📋 Paste slide by the tabs adds it as a new slide, here or in another game');
   }
   /** 📋 Paste slide: as a new slide after the question slide open (from the Answer or a card's tab: before the answer), or over the open one. */
@@ -149,7 +149,7 @@
       const after = tab === 'q' ? at : qslides.length - 1;
       let said = '';
       slides(`Pasted a slide as question slide ${after + 2} of ${what}`, () => {
-        const t = takeCopiedSlide(app.game, !!app.editGame)!;
+        const t = takeCopiedSlide(editedGame(), !!app.editGame)!;
         said = t.said;
         return insertClueSlide(holder, after, t.pasted);
       });
@@ -164,7 +164,7 @@
     step(
       `Pasted a slide over ${openName()} of ${what}`,
       () => {
-        const t = takeCopiedSlide(app.game, !!app.editGame)!;
+        const t = takeCopiedSlide(editedGame(), !!app.editGame)!;
         const s = t.pasted;
         said = t.said;
         // (Over a card: its covers stay behind, as nothing can take them off a card in play.)
