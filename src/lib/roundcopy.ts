@@ -364,7 +364,11 @@ const held = (f: Named & Record<string, unknown>) =>
  */
 function addThings<T extends Things>(game: Game, bundle: T, ids: CopyIds, copied?: string[], merged?: string[], kinds?: readonly NameKind[]): T {
   const own = linkedThings(game);
-  const named = settleNames(own, linkedTo(game, bundle), ids, kinds);
+  // (Not yet to dice whose id the bundle's own of another name have too (another copy of this game): settleIds gives those
+  // a new id wherever it stands, in a button linked to this game's by it as well. Linked once they're in: addSettled,
+  // addBundledRound.)
+  const clash = (d: Named) => ((bundle.dice ?? []) as Named[]).some((x) => x.id === d.id && x.name !== d.name);
+  const named = settleNames(own, linkedTo(game, bundle, clash), ids, kinds);
   const { b, changed } = settleIds(own, named.b, ids);
   for (const id of named.copies) changed.add(id);
   for (const n of named.merged) if (!merged?.includes(n)) merged?.push(n);
@@ -377,11 +381,11 @@ function addThings<T extends Things>(game: Game, bundle: T, ids: CopyIds, copied
  * A copy of `things` (a bundle, or what a paste holds) with its 🎲 Roll dice buttons that roll `game`'s saved dice by
  * name linked to them, as a load would link them: what came in before was linked as it came in (addSettled), so it
  * compares as the same thing again (settleNames, settleIds, addCopied's "Kept this game’s"). A copy: the clipboard keeps
- * its own, for pasting into another game, whose dice are others.
+ * its own, for pasting into another game, whose dice are others. (`leave`: as linkDiceIn's.)
  */
-function linkedTo<T>(game: Game, things: T): T {
+function linkedTo<T>(game: Game, things: T, leave?: (d: Named) => boolean): T {
   const c = clone(things);
-  linkDiceIn(game, c);
+  linkDiceIn(game, c, leave);
   return c;
 }
 

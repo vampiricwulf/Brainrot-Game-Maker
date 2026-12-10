@@ -33,7 +33,7 @@ import { newDice, newWheel } from './tools';
 import { DEAL_TEMPLATES, dealFromTemplate } from './deals';
 import { actionProblem } from './refs';
 import { newBoardGameRound } from './boardgame';
-import { newId, newTextEl, textSlide, type Action, type WheelSegment } from './model';
+import { newId, newTextEl, textSlide, type Action, type BoardGameRound, type WheelSegment } from './model';
 import { WHEEL_TEMPLATES, wheelFromTemplate } from './wheeltemplates';
 
 describe('rounds between games', () => {
@@ -265,6 +265,37 @@ describe('rounds between games', () => {
     expect(JSON.stringify(copy)).not.toContain(`"${potion.id}"`);
     expect(copied).toEqual([`“${world.name}” world`, '“Potion” token']);
     expect(copiesMessage(copied, 'the file')).toMatch(/^Brought the file’s “.+” world and “Potion” token as copies/);
+  });
+
+  it('dice with this game’s id but other ones come in as a copy; a button that rolls this game’s by name keeps rolling this game’s', () => {
+    /** A game whose dice “six” are `name`, of `sides`. */
+    const gameWith = (name: string, sides: number) => {
+      const g = newGame();
+      g.dice = [{ id: 'six', name, showTotal: true, dice: [{ id: 'sd', sides, count: 1 }] }];
+      return g;
+    };
+    /** A copy of the same game with the dice otherwise, whose round rolls “d6” by name and those dice by their link. */
+    const copyOf = (name: string) => {
+      const a = gameWith(name, 20);
+      const r = newBoardGameRound('Board');
+      r.mover = { kind: 'step' };
+      r.spaces[1].onLand = [{ id: 'fight', do: 'dice', dice: 'd6' }];
+      r.spaces[2].onLand = [{ id: 'attack', do: 'dice', dice: name, diceId: 'six' }];
+      a.rounds.push(r);
+      return bundleRound(a, r);
+    };
+    const rolls = (r: ReturnType<typeof addBundledRound>) => (r as BoardGameRound).spaces.flatMap((s) => s.onLand ?? []);
+    // (There, no saved dice were named “d6”: a plain one.)
+    const b = gameWith('d6', 6);
+    const copied: string[] = [];
+    const added = addBundledRound(b, copyOf('Attack'), undefined, copied);
+    expect([copied, b.dice.map((d) => d.name)]).toEqual([['“Attack” dice'], ['d6', 'Attack']]);
+    expect(rolls(added)).toEqual([expect.objectContaining({ dice: 'd6', diceId: 'six' }), expect.objectContaining({ dice: 'Attack', diceId: b.dice[1].id })]);
+    // Dice of the same name in both: “d6” was those there, so both buttons go on rolling the copy.
+    const c = gameWith('d6', 6);
+    const same = addBundledRound(c, copyOf('d6'));
+    expect(c.dice.map((d) => d.name)).toEqual(['d6', 'd6 (copy)']);
+    expect(rolls(same).map((a) => a.do === 'dice' && a.diceId)).toEqual([c.dice[1].id, c.dice[1].id]);
   });
 
   it('the same content is used as it is; pasting the round twice uses the same copies', () => {

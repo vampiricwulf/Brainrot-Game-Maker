@@ -3818,9 +3818,9 @@ export function linkButtonsTo(g: Game, d: DicePreset): void {
  * 🎲 Roll dice buttons in `x` that aren't in the game yet (a space's kind's or an enemy's, pasted ones, a pasted or
  * imported round's and what a paste brings along: roundcopy) and roll saved
  * dice of `g` by their id or name: linked as a load would link them (linkButtonDice), in the step that puts them in, so
- * the next load has nothing to link.
+ * the next load has nothing to link. (`leave`: saved dice whose buttons stay by name.)
  */
-export function linkDiceIn(g: Pick<Game, 'dice'>, x: unknown): void {
+export function linkDiceIn(g: Pick<Game, 'dice'>, x: unknown, leave?: (d: DicePreset) => boolean): void {
   const dice = objects<DicePreset>(g.dice);
   const walk = (v: unknown): void => {
     if (Array.isArray(v)) return v.forEach(walk);
@@ -3828,7 +3828,7 @@ export function linkDiceIn(g: Pick<Game, 'dice'>, x: unknown): void {
     const a = v as { do?: unknown; dice?: unknown; diceId?: unknown };
     if (a.do === 'dice' && typeof a.dice === 'string' && a.dice && !a.diceId) {
       const d = dice.find((y) => y.id === a.dice) ?? dice.find((y) => y.name === a.dice);
-      if (d && typeof d.name === 'string') Object.assign(a, { dice: d.name, diceId: d.id });
+      if (d && typeof d.name === 'string' && !leave?.(d)) Object.assign(a, { dice: d.name, diceId: d.id });
     }
     for (const y of Object.values(v)) walk(y);
   };
