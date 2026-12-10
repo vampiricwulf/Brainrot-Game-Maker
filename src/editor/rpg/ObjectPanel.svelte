@@ -111,9 +111,11 @@
     document.querySelector<HTMLButtonElement>('button[data-add-leads]')?.focus();
   }
   // Another object selected (the panel stays, with a new el) puts the picker away: back on this door, the button again.
+  // So does the door getting a way through or losing it (Class changed away from Doorway and back).
   const elId = $derived(el.id);
   $effect.pre(() => {
     void elId;
+    void noWay;
     leadsFor = null;
   });
   /** What a new shop made for it is called after (“Old Man’s shop”). */

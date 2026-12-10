@@ -2628,6 +2628,14 @@ try {
     (await page.getByRole('button', { name: '＋ Add where it leads' }).count()) === 1 && (await page.getByLabel('Leads to: screen').count()) === 0,
     'selecting another object and the door again shows ＋ Add where it leads, not the picker left open',
   );
+  // So is changing its Class away from Doorway and back.
+  await page.getByRole('button', { name: '＋ Add where it leads' }).click();
+  await page.getByLabel('Object class').selectOption('npc');
+  await page.getByLabel('Object class').selectOption('doorway');
+  assert(
+    (await page.getByRole('button', { name: '＋ Add where it leads' }).count()) === 1 && (await page.getByLabel('Leads to: screen').count()) === 0,
+    'its Class changed to Character and back to Doorway shows ＋ Add where it leads, not the picker left open',
+  );
   await page.getByRole('button', { name: '＋ Add where it leads' }).click();
   await page.getByLabel('Leads to: screen').selectOption({ label: 'Screen B1' });
   await page.getByText('Locked (you can still open it in play)').click();
