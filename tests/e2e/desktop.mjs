@@ -22,6 +22,7 @@ import {
   packGame,
   failureShots,
   assert,
+  assertEq,
   launchChromium,
   section,
   inspectorIn,
@@ -108,6 +109,7 @@ function fakeDesktop() {
         case 'can_self_update':
           return true;
         case 'install_update':
+          window.__installAsked = args;
           // (Done when the test says: window.__installGo.)
           await window.__installGo;
           if (window.__installFail) throw window.__installFail;
@@ -274,7 +276,8 @@ try {
   // ---------- Desktop app ----------
   const desk = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   await desk.addInitScript(fakeDesktop);
-  // GitHub's latest release (ℹ About › Check for updates), with the .exe and its signature: ⬆ Update offers it.
+  // GitHub's latest release (ℹ About › Check for updates), with the .exe and its signature: ⬆ Update offers it. (Shared
+  // Lists' files come out in the same release: never taken for the app's, whatever the order.)
   const DL = 'https://github.com/vampiricwulf/Brainrot-Game-Maker/releases/download/v99.0.0';
   const latest = {
     tag_name: 'v99.0.0',
@@ -282,7 +285,10 @@ try {
     body: '',
     draft: false,
     prerelease: false,
-    assets: ['brainrot-game-maker-portable.exe', 'brainrot-game-maker-portable.exe.sig'].map((name) => ({ name, browser_download_url: `${DL}/${name}` })),
+    assets: ['shared-lists-portable.exe', 'shared-lists.html', 'brainrot-game-maker-portable.exe', 'brainrot-game-maker-portable.exe.sig'].map((name) => ({
+      name,
+      browser_download_url: `${DL}/${name}`,
+    })),
   };
   await desk.route('https://api.github.com/**', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(latest) }),
@@ -603,6 +609,12 @@ try {
   const failed = d.getByRole('alertdialog').filter({ hasText: 'Access is denied' });
   await failed.waitFor();
   assert(true, 'a failed ⬆ Update says why, until OK');
+  const { exeUrl, signatureUrl } = await d.evaluate(() => window.__installAsked);
+  assertEq(
+    [exeUrl, signatureUrl],
+    [`${DL}/brainrot-game-maker-portable.exe`, `${DL}/brainrot-game-maker-portable.exe.sig`],
+    '⬆ Update asks for this app’s .exe and its signature, not Shared Lists’',
+  );
   await failed.getByRole('button', { name: 'OK' }).click();
   // Pressed again, then a game started while it downloads: when it fails, nothing pops up over the game.
   await d.evaluate(() => {

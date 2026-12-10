@@ -16,7 +16,14 @@ const release = (v) => ({
   body: '### Added\n- Something new',
   draft: false,
   prerelease: false,
-  assets: ['brainrot-game-maker.html', 'brainrot-game-maker-portable.exe', 'brainrot-game-maker-portable.exe.sig'].map((name) => ({
+  // Shared Lists' files come out in the same release: never taken for the app's, whatever the order.
+  assets: [
+    'shared-lists-portable.exe',
+    'shared-lists.html',
+    'brainrot-game-maker.html',
+    'brainrot-game-maker-portable.exe',
+    'brainrot-game-maker-portable.exe.sig',
+  ].map((name) => ({
     name,
     browser_download_url: `${DL}/v${v}/${name}`,
   })),
