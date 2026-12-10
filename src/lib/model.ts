@@ -3965,9 +3965,10 @@ export interface BoardGameState {
    * actions were run (bgops runLanding): by the undo step (`step:<id>`) or the points (`score:<id>`) that ran them, so an
    * Undo of those takes it back too; true when they made neither (a wheel put up, a sound). `id`: this landing's own
    * (movePlayer gives each move that lands a new one; older saves have none): a landing's score card pressed alone is
-   * that landing's, up only while it's the last move (an Undo of the move takes it off, a Redo brings it back).
+   * that landing's, up while it's the last move or one of `was`, the same turn's earlier landings a later move (anyone's,
+   * a Back 1, a fork's stop) carries on (an Undo of the move takes it off, a Redo brings it back).
    */
-  last?: { playerId: Id; passed: Id[]; landed?: Id; turn?: number; back?: boolean; ran?: true | string; id?: Id };
+  last?: { playerId: Id; passed: Id[]; landed?: Id; turn?: number; back?: boolean; ran?: true | string; id?: Id; was?: Id[] };
   /** How many times the turn has changed (Next turn, Previous turn): a move counts for the turn it was made in. */
   turns?: number;
   /** The zone on screen instead of the board (null: the board). */

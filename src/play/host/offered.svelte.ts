@@ -89,8 +89,9 @@ export interface WaitingScore extends ScoreOffer {
   /** Confirmed: the score step it made. An Undo of that step brings the card back, as a wheel's does. */
   done?: string;
   /**
-   * A landing's card with no step of its own: the landing it belongs to (the board's `last.id`, offersIn). It's up only
-   * while that's still the board's last move: an Undo of the move takes it off, a Redo brings it back.
+   * A landing's card with no step of its own: the landing it belongs to (the board's `last.id`, offersIn). It's up while
+   * that landing is still the board's last move or one the same turn's later moves carry on (`last.was`: a Back 1, a second
+   * Move): an Undo of the move takes it off, a Redo brings it back.
    */
   land?: string;
 }
@@ -141,12 +142,13 @@ export const offersIn = (
 
 /**
  * Whether a waiting card is up: its step (a ▶ Spend, a landing's ▶ Run all) is in the log, and the landing it belongs to
- * (`land`) is still a board's last move (an Undo of either takes the card off, a Redo brings it back), and it isn't
- * confirmed (or its score step was undone).
+ * (`land`) is still a board's last move or one of the turn's carried on in it (`was`: a player moving again in the turn
+ * doesn't take it off; an Undo of either takes the card off, a Redo brings it back), and it isn't confirmed (or its score
+ * step was undone).
  */
 export const scoreUp = (o: WaitingScore, session: Pick<Session, 'actionLog' | 'scoreLog' | 'boardgames'>): boolean =>
   (!o.step || !!session.actionLog?.some((e) => e.id === o.step)) &&
-  (!o.land || Object.values(session.boardgames ?? {}).some((b) => b?.last?.id === o.land)) &&
+  (!o.land || Object.values(session.boardgames ?? {}).some((b) => b?.last?.id === o.land || !!b?.last?.was?.includes(o.land!))) &&
   (!o.done || !session.scoreLog.some((e) => e.batchId === o.done && !e.undone));
 
 /** The score cards a CardOffers at `at` draws in this round: those put up there, or (none) the rest, at the top. */

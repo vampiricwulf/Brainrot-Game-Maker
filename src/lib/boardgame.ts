@@ -531,8 +531,19 @@ export function movePlayer(
   // Going back passes nothing (no Start bonus for being sent back past it, or onto it).
   const passed = steps > 0 ? [...new Set([...prevPassed, ...(w.fork ? w.path : w.path.slice(0, -1))])] : prevPassed;
   const landed = w.fork ? undefined : w.path.at(-1);
-  // (A landing has an id of its own: its score cards are its, whatever is pressed after it. A move that went nowhere has none.)
-  bs.last = { playerId, passed, landed, turn: bs.turns ?? 0, ...(steps < 0 ? { back: true } : {}), ...(landed ? { id: newId() } : {}) };
+  // (A landing has an id of its own: its score cards are its, whatever is pressed after it. A move that went nowhere has none.
+  // The turn's earlier landings go on in `was`, whoever moved: a card of theirs not dealt with stays up after a Back 1.)
+  const old = bs.last;
+  const was = old && (old.turn ?? 0) === (bs.turns ?? 0) ? [...(old.was ?? []), ...(old.id ? [old.id] : [])] : [];
+  bs.last = {
+    playerId,
+    passed,
+    landed,
+    turn: bs.turns ?? 0,
+    ...(steps < 0 ? { back: true } : {}),
+    ...(landed ? { id: newId() } : {}),
+    ...(was.length ? { was } : {}),
+  };
   const name = (id?: Id) => spaceSaid(seen, spaceById(round, id), hide);
   if (w.fork) return `At ${name(w.fork.at)}: which way? (${Math.abs(w.fork.stepsLeft)} to go)`;
   if (!w.path.length) return 'Nowhere to go from here';

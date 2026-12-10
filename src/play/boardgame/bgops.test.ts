@@ -899,6 +899,47 @@ describe('board game: the host’s moves on the stage', () => {
     expect(scoresAt(session, 'land')).toEqual([]);
   });
 
+  it('a landing’s card pressed alone stays up when its player moves again in the turn (Back 1, a second Move), till the first move is undone', () => {
+    const { game, session, round, bs } = playing();
+    const steal: Action = { id: 'steal', do: 'score', amount: 0, card: true, effect: { kind: 'steal', amount: 200 } };
+    const back: Action = { id: 'back', do: 'steps', steps: -1, who: 'ask' };
+    const thief = Object.assign(round.spaces[2], { name: 'Thief', onLand: [steal, back] as Action[] });
+    /** A landing box's button pressed (BoardHost run), for `chosen`. */
+    const press = (a: Action, chosen = ['a']) =>
+      runLanding(game, session, thief, () =>
+        runAction({ game, session, live: newLive(), board: round, bs: bs(), selected: chosen, chosen, ...offersIn(session, 'land', bs()) }, a),
+      );
+    scoreWaits.list = [];
+    moveNow(game, session, 2);
+    const landing = bs().last!.id;
+    press(steal);
+    expect(scoresAt(session, 'land').map((o) => o.land)).toEqual([landing]);
+    // Back 1: Ann is on Space 2 now, and nobody confirmed or skipped the card, so it waits (Next turn ▶ asks).
+    press(back);
+    expect([bs().positions.a.space, bs().last!.id === landing]).toEqual([round.spaces[1].id, false]);
+    expect(scoresAt(session, 'land').map((o) => o.land)).toEqual([landing]);
+    // A second ▶ Move by hand in the same turn, and a Move for Bob and Ann at once (Ann last or not): still up.
+    moveNow(game, session, 1);
+    expect(scoresAt(session, 'land')).toHaveLength(1);
+    press(back, ['b', 'a']);
+    expect(scoresAt(session, 'land')).toHaveLength(1);
+    // Undo of the later moves leaves it; Undo of the move that landed takes it off, Redo brings it back.
+    undoAction(session, game);
+    undoAction(session, game);
+    undoAction(session, game);
+    expect([bs().last!.id, scoresAt(session, 'land')]).toEqual([landing, [expect.objectContaining({ land: landing })]]);
+    undoAction(session, game);
+    expect(bs().last).toBeUndefined();
+    expect(scoresAt(session, 'land')).toEqual([]);
+    redoAction(session, game);
+    redoAction(session, game);
+    expect(scoresAt(session, 'land')).toHaveLength(1);
+    // The next turn's moves carry nothing of it.
+    turnNow(game, session);
+    moveNow(game, session, 1);
+    expect(bs().last!.was).toBeUndefined();
+  });
+
   it('a landing action that moves them on leaves the new landing still to run (and its Undo the old one)', () => {
     const { game, session, round, bs } = playing();
     const sp = round.spaces[2];
