@@ -1,6 +1,6 @@
 [package]
 name = "shared-lists"
-version = "0.1.0"
+version = "1.0.0"
 description = "Shared Lists desktop app"
 edition = "2021"
 

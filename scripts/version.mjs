@@ -7,8 +7,10 @@
 //                                              first release; raise it by hand for a deliberate step). Prints it (and
 //                                              sets the `version` output on GitHub Actions); writes those changelog
 //                                              lines as release notes to notes.md.
-//   node scripts/version.mjs set X.Y.Z         Stamp a version into every file that carries it (package.json and its
-//                                              lock file, the desktop app's tauri.conf.json, Cargo.toml, Cargo.lock).
+//   node scripts/version.mjs set X.Y.Z         Stamp a version into every file that carries it (scripts/version-files.mjs:
+//                                              package.json and its lock file, the desktop app's tauri.conf.json,
+//                                              Cargo.toml and Cargo.lock; and Shared Lists' own five, as it's released
+//                                              with this app, under the same number).
 //   node scripts/version.mjs check             Fail when those files don't all carry the same version.
 //   node scripts/version.mjs stamp [YYYY-MM-DD]
 //                                              Just before a push: move CHANGELOG.md's Unreleased lines under today's
@@ -19,44 +21,12 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { addedEntries, nextVersion, parseVersion, releaseNotes } from '../src/lib/semver.ts';
 import { pacificDate, stampChangelog } from '../src/lib/changelog.ts';
+import { FILES } from './version-files.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const write = (path, text) => writeFileSync(new URL(path, root), text);
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
-
-const CARGO_NAME = 'brainrot-game-maker';
-
-/** Every file that carries the version, with how to read it and how to set it. */
-const FILES = {
-  'package.json': {
-    get: (t) => JSON.parse(t).version,
-    set: (t, v) => t.replace(/("version":\s*")[^"]*(")/, `$1${v}$2`),
-  },
-  'package-lock.json': {
-    get: (t) => JSON.parse(t).version,
-    // The lock file has the version twice: at the top and for the root package ("packages" → "").
-    set: (t, v) => {
-      const lock = JSON.parse(t);
-      lock.version = v;
-      if (lock.packages?.['']) lock.packages[''].version = v;
-      return JSON.stringify(lock, null, 2) + '\n';
-    },
-  },
-  'src-tauri/tauri.conf.json': {
-    get: (t) => JSON.parse(t).version,
-    set: (t, v) => t.replace(/("version":\s*")[^"]*(")/, `$1${v}$2`),
-  },
-  'src-tauri/Cargo.toml': {
-    get: (t) => /^\[package\][^[]*?^version\s*=\s*"([^"]*)"/ms.exec(t)?.[1],
-    set: (t, v) => t.replace(/^(\[package\][^[]*?^version\s*=\s*")[^"]*(")/ms, `$1${v}$2`),
-  },
-  'src-tauri/Cargo.lock': {
-    // (\r?: a Windows checkout has Windows line ends.)
-    get: (t) => new RegExp(`name = "${CARGO_NAME}"\\r?\\nversion = "([^"]*)"`).exec(t)?.[1],
-    set: (t, v) => t.replace(new RegExp(`(name = "${CARGO_NAME}"\\r?\\nversion = ")[^"]*(")`), `$1${v}$2`),
-  },
-};
 
 const releaseTags = (...args) =>
   git('tag', '--list', 'v*', '--sort=-v:refname', ...args)

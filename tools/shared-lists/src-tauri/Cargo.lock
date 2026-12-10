@@ -3575,7 +3575,7 @@ dependencies = [
 
 [[package]]
 name = "shared-lists"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "rfd",
  "serde_json",
