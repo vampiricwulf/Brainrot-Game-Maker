@@ -125,7 +125,8 @@
   function setType(type: ClueType): void {
     const copy = type === 'partner' && clue.type !== 'partner' && answerCardDue(round, clue);
     record(`Made ${tileName()} ${TYPE_WORDS[type]}${copy ? ' (card: a copy of the answer)' : ''}`, () => {
-      // (A partner clue's starting cards take the theme's clue text, as new clues do: only the new ones.)
+      // (A partner clue's starting cards take the theme's clue text, as new clues do: only the new ones, and not a Card 1
+      // copied from the answer, which keeps the answer's look.)
       if (type === 'partner')
         followNewClueText(
           app.game,

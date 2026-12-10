@@ -159,7 +159,7 @@
   /** 🔀 Randomize partner clues: the ones on the board move, the box's number go on tiles with a written question and answer. */
   function randomizePartners(): void {
     const want = Math.min(ptMax, round.partnerCount ?? 0);
-    // (Their starting cards take the theme's clue text, as new clues do.)
+    // (Their starting cards take the theme's clue text, as new clues do; a Card 1 copied from the answer keeps its look.)
     const n = step('Placed partner clues at random', () => followTheme(() => randomizePartnerTiles(round, want)));
     toast(
       !n && want
