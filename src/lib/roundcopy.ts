@@ -364,11 +364,14 @@ const held = (f: Named & Record<string, unknown>) =>
  */
 function addThings<T extends Things>(game: Game, bundle: T, ids: CopyIds, copied?: string[], merged?: string[], kinds?: readonly NameKind[]): T {
   const own = linkedThings(game);
-  // (Not yet to dice whose id the bundle's own of another name have too (another copy of this game): settleIds gives those
-  // a new id wherever it stands, in a button linked to this game's by it as well. Linked once they're in: addSettled,
-  // addBundledRound.)
+  // (The bundle's buttons are linked the same way, but not yet to dice whose id the bundle's own of another name have too
+  // (another copy of this game): settleIds gives those a new id wherever it stands, in a button linked to this game's by it
+  // as well. Linked once they're in: addSettled, addBundledRound.)
   const clash = (d: Named) => ((bundle.dice ?? []) as Named[]).some((x) => x.id === d.id && x.name !== d.name);
   const linked = linkedTo(game, bundle, clash);
+  // (So this game's buttons that roll those dice are read by name as well: a Potion that rolls “d6” is then the same thing
+  // on both sides.)
+  nameDiceIn(own, game.dice, clash);
   // (A board game round's Move by with its buttons: a new id settleIds gives its dice reaches it as it reaches theirs.)
   const round = (linked as Partial<RoundBundle>).round;
   if (round) linkMoverDice({ dice: game.dice, rounds: [round] }, clash);
@@ -395,6 +398,24 @@ function linkedTo<T>(game: Game, things: T, leave?: (d: Named) => boolean): T {
 
 /** This game's own things, in a copy linked the same way: one of its own a load would still link compares as the same too. */
 const linkedThings = (game: Game) => linkedTo(game, Object.fromEntries(KINDS.map(([k]) => [k, game[k] ?? []])) as unknown as Pick<Game, Kind>);
+
+/**
+ * The 🎲 Roll dice buttons in `x` linked to saved dice of `dice` that `which` picks, put back as they'd be by name: what
+ * linkDiceIn would link to them again. (In a copy made to compare: addThings.)
+ */
+function nameDiceIn(x: unknown, dice: readonly Named[], which: (d: Named) => boolean): void {
+  if (Array.isArray(x)) return x.forEach((y) => nameDiceIn(y, dice, which));
+  if (!x || typeof x !== 'object') return;
+  const a = x as { do?: unknown; dice?: unknown; diceId?: unknown };
+  if (a.do === 'dice' && a.diceId) {
+    const d = dice.find((y) => y.id === a.diceId);
+    if (d && which(d)) {
+      a.dice = d.name;
+      delete a.diceId;
+    }
+  }
+  for (const y of Object.values(x)) nameDiceIn(y, dice, which);
+}
 
 /**
  * Add the things of a settled bundle `b` that `game` hasn't got by id: those in `changed` came in as copies, named apart

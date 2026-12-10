@@ -336,6 +336,73 @@ describe('rounds between games', () => {
     for (const says of ['2d6', 'Fate']) expect(broughtIn('d6', says).mover).toEqual({ kind: 'dice', dice: says });
   });
 
+  describe('a round that brings other dice with this game’s dice’s id, beside things that roll this game’s by name (MERGES-4-SPEC §R.9)', () => {
+    const byName: Action = { id: 'u', do: 'dice', dice: 'd6' };
+    const linked: Action = { ...byName, diceId: 'six' };
+    /** A game whose dice “six” are `name`, with a Potion (`id`) whose Spend does `roll`, a shop selling it, and a wheel whose slice does `roll`. */
+    const gameWith = (name: string, sides: number, roll: Action, id = 'potion', price = 5) => {
+      const g = newGame();
+      g.dice = [{ id: 'six', name, showTotal: true, dice: [{ id: 'sd', sides, count: 1 }] }];
+      g.statFields = [{ ...newStatField('Potion'), id, price, onUse: [roll] }];
+      g.shops = [{ id: `shop-${id}`, name: 'Alchemist', stock: [{ item: id, qty: null }] }];
+      g.wheels = [{ ...newWheel('Fate'), id: 'fate', segments: [{ id: 's', label: 'Roll', color: '#f00', weight: 1, actions: [roll] }] }];
+      return g;
+    };
+    /** `b` with a round of `a` brought in that gives a Potion, opens the shop, spins the wheel and rolls “six” by their link. */
+    const bring = (b: Game, a: Game) => {
+      const r = newBoardGameRound('Board');
+      r.mover = { kind: 'step' };
+      r.spaces[1].onLand = [
+        { id: 'give', do: 'stat', field: a.statFields![0].id, op: 'add', amount: 1 },
+        { id: 'buy', do: 'shop', shop: a.shops![0].id },
+        { id: 'spin', do: 'wheel', wheel: 'fate' },
+        { id: 'attack', do: 'dice', dice: a.dice[0].name, diceId: 'six' },
+      ];
+      a.rounds.push(r);
+      const copied: string[] = [];
+      const added = addBundledRound(b, bundleRound(a, r), undefined, copied) as BoardGameRound;
+      return { copied, does: added.spaces[1].onLand! };
+    };
+
+    it.each([
+      ['linked', linked, 'potion'],
+      ['still by name', byName, 'potion'],
+      ['linked, the token and the shop under other ids there', linked, 'elixir'],
+      ['still by name, the token and the shop under other ids there', byName, 'elixir'],
+    ])('the same token, shop and wheel are this game’s own, no copy: its buttons %s', (_, roll, id) => {
+      const b = gameWith('d6', 6, roll);
+      const { statFields, shops, wheels } = clone(b);
+      const { copied, does } = bring(b, gameWith('Attack', 20, byName, id));
+      expect(copied).toEqual(['“Attack” dice']);
+      expect(b.dice.map((d) => d.name)).toEqual(['d6', 'Attack']);
+      // As they were, and the round uses them.
+      expect([b.statFields, b.shops, b.wheels]).toEqual([statFields, shops, wheels]);
+      expect(does).toMatchObject([{ field: 'potion' }, { shop: 'shop-potion' }, { wheel: 'fate' }, { diceId: b.dice[1].id }]);
+    });
+
+    it.each<[string, Action, number, string[]]>([
+      ['its price', byName, 9, ['“Attack” dice', '“Potion” token', '“Alchemist” shop']],
+      [
+        'its Spend rolls the dice the round brings',
+        { ...byName, dice: 'Attack', diceId: 'six' },
+        5,
+        ['“Fate” wheel', '“Attack” dice', '“Potion” token', '“Alchemist” shop'],
+      ],
+      ['its Spend rolls other dice', { ...byName, dice: '2d6' }, 5, ['“Fate” wheel', '“Attack” dice', '“Potion” token', '“Alchemist” shop']],
+    ])('a token that really differs comes in as a copy: %s', (_, roll, price, said) => {
+      for (const mine of [linked, byName]) {
+        const b = gameWith('d6', 6, mine);
+        const { copied, does } = bring(b, gameWith('Attack', 20, roll, 'potion', price));
+        expect(copied).toEqual(said);
+        expect(b.statFields!.map((f) => [f.name, f.price])).toEqual([
+          ['Potion', 5],
+          ['Potion (copy)', price],
+        ]);
+        expect(does[0]).toMatchObject({ field: b.statFields![1].id });
+      }
+    });
+  });
+
   it('the same content is used as it is; pasting the round twice uses the same copies', () => {
     const a = newGame();
     a.rounds.push(dungeonRound(a));

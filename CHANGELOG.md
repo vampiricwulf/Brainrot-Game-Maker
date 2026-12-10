@@ -17,6 +17,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 ### Fixed
 
 - Dice: a board game round pasted or imported from another copy of the game rolls the same dice from its Move by as from its 🎲 Roll dice buttons, when it says them by name and its own dice came in as a copy (“d6 (copy)”). The Move by rolled this game's “d6”.
+- Import rounds…, Paste round: a round from another copy of the game no longer brings a second token, shop or wheel named “… (copy)” that is the same as this game's, when a button on it rolls saved dice by name and the round brings other dice of its own.
 
 ## 2026-12-10
 
