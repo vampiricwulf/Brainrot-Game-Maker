@@ -1198,7 +1198,8 @@ try {
   await roundTabsIn(page, { hasText: 'Dice board' }).click();
   await page.locator('.canvas').getByRole('button', { name: 'Fate', exact: true }).click();
   await page.locator('.side .warn', { hasText: 'These dice were deleted' }).waitFor();
-  assert(true, 'and its row says the dice were deleted');
+  // (The button was linked as “Fate dice” and the dice renamed since: deleting them puts the name they had last in its box.)
+  assert((await diceBox.inputValue()) === 'Chaos dice', `and its row says the dice were deleted, by the name they had (${await diceBox.inputValue()})`);
   // Copied and pasted on another space, the button keeps its link: flagged there too, not a box saying “Chaos dice”.
   await page.locator('.side').getByRole('button', { name: '📋 Copy buttons' }).click();
   await page.locator('.canvas').getByRole('button', { name: 'Finish', exact: true }).click();
@@ -1236,6 +1237,13 @@ try {
     await until(async () => ((await undoTitle()) ?? '').includes('Linked 1 🎲 Roll dice button to “Luck”')),
     `leaving the name box links Start’s button to the dice, as a step (${await undoTitle()})`,
   );
+  // Undone, the link alone: Start's button rolls “Luck” by name again, for the rename key by key below to link it first.
+  await page.locator('.editor > header').getByRole('button', { name: 'Undo (Ctrl+Z)' }).click();
+  const redoTitle = () => page.locator('.editor > header').getByRole('button', { name: 'Redo (Ctrl+Y)' }).getAttribute('title');
+  assert(
+    await until(async () => ((await redoTitle()) ?? '').includes('Linked 1 🎲 Roll dice button to “Luck”')),
+    `Undo takes back the link only (${await redoTitle()})`,
+  );
   await page.getByRole('button', { name: '🎡 Wheels, dice & deals' }).click();
   await diceList.filter({ hasText: 'Luck' }).click();
   await diceName.click();
@@ -1261,6 +1269,28 @@ try {
   assert(
     await until(async () => (await diceBox.inputValue()) === 'Ancient dice'),
     'a button from an older file that named its dice is linked as it opens: renamed from the list, its row says their new name',
+  );
+  // A button that says a name no dice have, then dice renamed to it from the list (F2): the rename links it, so a reload
+  // has nothing to link and the undo history goes on.
+  await page.locator('.side').getByRole('button', { name: '＋ Add button (when landed on)' }).click();
+  await page
+    .getByRole('menu')
+    .getByRole('menuitem', { name: /🎲 Roll dice/ })
+    .click();
+  await diceBox.last().fill('Gold dice');
+  await page.getByRole('button', { name: '🎡 Wheels, dice & deals' }).click();
+  await diceList.filter({ hasText: 'Ancient dice' }).click();
+  await page.keyboard.press('F2');
+  await renameBox.fill('Gold dice');
+  await renameBox.press('Enter');
+  assert(await until(async () => (await texts(diceList)).join() === 'Gold dice,Lucky dice'), 'F2 renames the dice “Gold dice”, the name a button says');
+  // (The autosave is written a moment after the last change.)
+  await page.waitForTimeout(900);
+  await page.reload();
+  await page.getByRole('button', { name: 'Open…' }).waitFor();
+  assert(
+    await until(async () => ((await undoTitle()) ?? '').includes('Renamed dice “Ancient dice” to “Gold dice”')),
+    `a reload keeps the undo history: the rename linked the button that said the new name (${await undoTitle()})`,
   );
   // In play: the space's card has 🎲 Roll Lucky dice, and it rolls them.
   await page.getByRole('button', { name: '▶ Play' }).click();
