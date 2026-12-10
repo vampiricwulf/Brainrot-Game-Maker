@@ -16,7 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
-- If the audience window closes while 🚪 Exit asks, the question isn't asked afresh any more: a press on Keep & leave or Discard & leave in the moment after is no longer ignored.
+- If the audience window closes while 🚪 Exit asks, the question isn't asked afresh any more: a press on Keep & leave or Discard & leave in the moment after is no longer ignored (6d913920).
 
 ## 2026-12-10
 
