@@ -13,18 +13,19 @@ Node 22). Then, from the repo root:
 ```sh
 npm ci                 # the app's packages
 (cd buzzer && npm ci)  # the buzzer server's packages (the phone e2e tests run it)
+(cd tools/shared-lists && npm ci)   # Shared Lists' packages (the gate checks it)
 npx playwright-core install --only-shell chromium   # the e2e tests' browser (add --with-deps on Linux for its libraries)
 ```
 
 Instead of installing a browser you can point the tests at a Chromium or Chrome you have, with `CHROMIUM_PATH` (below).
-The desktop app also needs Rust and the [Tauri prerequisites](https://tauri.app/start/prerequisites/).
+The desktop apps (this one's and Shared Lists') also need Rust and the [Tauri prerequisites](https://tauri.app/start/prerequisites/).
 
 ## Commands
 
 Run these from the repo root. The times are rough.
 
 ```sh
-npm run gate           # CI's checks in one command (all but the desktop app's builds and Rust tests): the build
+npm run gate           # CI's checks in one command (all but the desktop apps' builds and Rust tests): the build
                        # job's checks, stopping at the first failure, then every end-to-end file three at a time
                        # (--quiet); prints each step's time.
                        # npm run gate -- --jobs 4, or --e2e 3 (one shard) / --e2e none (no end-to-end files)
@@ -55,6 +56,13 @@ npm run screenshots    # regenerate docs/screenshots (build first)
 npm run desktop:dev    # the desktop app around the dev server (it starts npm run dev; needs Rust + Tauri prerequisites)
 npm run desktop:build  # Windows app (needs Rust + Tauri prerequisites)
 (cd src-tauri && cargo test)   # the desktop app's Rust tests; no build needed (CI runs them too; needs Rust + Tauri prerequisites)
+
+# Shared Lists (tools/shared-lists/), from its own folder: the gate and CI run the first three; the top folder's
+# npm run check, npm test and npm run build don't look at it
+npm run check          # type-check, about 3 s
+npm test               # unit tests, about 1 s, no network (npm run test:live reads real accounts: see its README)
+npm run build          # → its dist/index.html, about 1 s
+npm run desktop:build  # its Windows app, 1.5 minutes or more; (cd src-tauri && cargo test) for its Rust tests
 ```
 
 ### End-to-end tests
@@ -176,7 +184,8 @@ which every file imports, points Chromium at `tests/e2e/fonts.conf` (this machin
 | `src-tauri/` | The desktop app |
 | `buzzer/` | The buzzer server: a Cloudflare Worker (`src/`) and the phone page (`phone/`), with its own packages. [`buzzer/README.md`](../buzzer/README.md#local-development) says how to run one locally |
 | `tests/e2e/` | Browser tests (`helpers.mjs`: the shared steps) |
-| `scripts/` | The gate (`gate.mjs`, `npm run gate`), the e2e shard list and runner (`e2e-shard.mjs`), the version and changelog script (`version.mjs`), the build's version, commit and date shown in ℹ About (`build-info.mjs`, read by `vite.config.ts`) and the screenshot script (`screenshots.mjs`) |
+| `tools/shared-lists/` | Shared Lists, a tool of its own that compares accounts' anime and manga lists: its own packages, page and desktop app. [Its README](../tools/shared-lists/README.md) says how it's used and worked on |
+| `scripts/` | The gate (`gate.mjs`, `npm run gate`), the e2e shard list and runner (`e2e-shard.mjs`), the version and changelog script (`version.mjs`, with the files that carry the version in `version-files.mjs`), the build's version, commit and date shown in ℹ About (`build-info.mjs`, read by `vite.config.ts`) and the screenshot script (`screenshots.mjs`) |
 
 Unit tests sit next to the code they test (`*.test.ts`).
 
@@ -239,9 +248,22 @@ The release notes are the changelog lines added since the last release. The same
 (https://vampiricwulf.github.io/Brainrot-Game-Maker/, the `site` job uploads it and the `pages` job deploys it); Pages must be on in the repository's
 Settings, Pages, with Source "GitHub Actions".
 
+Each release has five files, and CI publishes nothing while one of them is missing (but the `.sig`, which needs the
+signing key below):
+
+| File | What it is |
+|---|---|
+| `brainrot-game-maker.html` | The app in one file |
+| `brainrot-game-maker-portable.exe`, `brainrot-game-maker-portable.exe.sig` | The desktop app and its signature, for updates in place |
+| `shared-lists.html` | Shared Lists (`tools/shared-lists/`) in one file. It isn't on the Pages site |
+| `shared-lists-portable.exe` | Shared Lists' desktop app: not signed, and it doesn't update itself |
+
+The app's update check finds its own files by their exact names (`ASSETS` in `src/lib/update.svelte.ts`), as every
+version released so far does: the other files never matter to it, and its own can't be renamed.
+
 - `package.json`'s version is a floor. To make a deliberate jump, set it by hand: `node scripts/version.mjs set 2.0.0`.
 - `node scripts/version.mjs check` makes sure `package.json`, `package-lock.json`, `src-tauri/tauri.conf.json`,
-  `Cargo.toml` and `Cargo.lock` agree.
+  `Cargo.toml` and `Cargo.lock` agree, and Shared Lists' own five with them: it has the release's number too.
 - `node scripts/version.mjs stamp` moves the lines under **Unreleased** in `CHANGELOG.md` under today's heading in
   Pacific time (it works the date out, whatever the computer's clock zone is), merging them into that day's sections if
   it has a heading already. It does nothing when Unreleased is empty or missing, and stops with an error on a heading
@@ -252,7 +274,7 @@ Settings, Pages, with Source "GitHub Actions".
 Every change people who make or host games would notice gets a line in `CHANGELOG.md`:
 
 - in **Added**, **Changed**, **Fixed** or **Removed**, which also picks the version step above (only Fixed: a patch);
-- in plain words, with the commit hashes;
+- in plain words, with the commit hashes (a change to Shared Lists starts "Shared Lists: ");
 - under the heading for the day it's pushed (Pacific time, PST/PDT).
 
 In practice that takes three steps:

@@ -12,6 +12,12 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
+## Unreleased
+
+### Added
+
+- Shared Lists: a separate tool, now in every release. It compares several accounts' anime and manga lists from MyAnimeList, Kitsu and AniList: which titles they have in common, each account's score and status for them, and what the shared titles are (genres, themes, studios, years), in charts and a table. Get `shared-lists-portable.exe` (Windows, no install, reads all three sites) or `shared-lists.html` (opens in a browser, reads Kitsu and AniList only).
+
 ## 2026-12-10
 
 ### Added

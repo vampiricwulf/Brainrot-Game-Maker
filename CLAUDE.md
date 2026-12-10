@@ -7,19 +7,18 @@ Brainrot Games Maker: Svelte 5 and TypeScript, built by Vite into one self-conta
 - `buzzer/` the phone buzzer server (a Cloudflare Worker, with its own packages); `src-tauri/` the desktop app.
 - `tools/shared-lists/` Shared Lists, a tool of its own: it compares accounts' anime and manga lists from MyAnimeList,
   Kitsu and AniList (what they share, each account's score and status, what the shared titles are). The same stack,
-  with its own packages, page (`dist/index.html`) and desktop app (`src-tauri/`). It is to become part of this
-  program's build, gate, CI and releases, and isn't yet: see "Shared Lists" below, and its `README.md`.
+  with its own packages, page (`dist/index.html`) and desktop app (`src-tauri/`). The gate and CI check it, and each
+  release has it, under the same version number: see "Shared Lists" below, and its `README.md`.
 - `tests/e2e/` browser tests (`helpers.mjs`: the shared steps); `scripts/` the e2e shard runner, the gate, the
   version and changelog script.
 - Specs: `docs/SPEC.md` (current), `docs/GAMES-MAKER-SPEC.md`. More in `docs/development.md`.
 
 ## Setup (once)
 
-Node 22.18 or newer (`.nvmrc`). `npm ci && (cd buzzer && npm ci)`. A browser for the e2e tests:
+Node 22.18 or newer (`.nvmrc`). `npm ci && (cd buzzer && npm ci) && (cd tools/shared-lists && npm ci)` (the gate checks
+all three). A browser for the e2e tests:
 `npx playwright-core install --only-shell chromium` (add `--with-deps` on Linux), or set `CHROMIUM_PATH` to a
 Chromium you have.
-
-To work on Shared Lists: `(cd tools/shared-lists && npm ci)`. Its desktop app needs Rust, as this one's does.
 
 ## Checks, fastest first (rough times)
 
@@ -37,8 +36,8 @@ To work on Shared Lists: `(cd tools/shared-lists && npm ci)`. Its desktop app ne
   gate: 25–55 s the first time, about 3 s after, as it keeps Prettier's cache; CI checks without one; Markdown is left
   alone). Now and then a long call chain needs a second `npm run format`.
 - `npm run gate`: the checks in order (version check, format check, svelte-check, e2e type check, unit tests, buzzer
-  check, shard check, build, then every e2e file, 3 at a time with quiet output), ending with a summary of what failed. It takes
-  over 10 minutes: run it in the background.
+  check, shard check, Shared Lists' type check, unit tests and page build, build, then every e2e file, 3 at a time with
+  quiet output), ending with a summary of what failed. It takes over 10 minutes: run it in the background.
 - More e2e at once: `node scripts/e2e-shard.mjs <1–5|rest|buzzer|all> --jobs N --quiet`. A CI shard is 6–8 min; the
   whole suite is about 35 min one file after another. Never run all of it in the foreground.
 - Fonts are handled: `helpers.mjs` points Chromium at `tests/e2e/fonts.conf` (CI's fonts, no Inter) unless
@@ -46,16 +45,25 @@ To work on Shared Lists: `(cd tools/shared-lists && npm ci)`. Its desktop app ne
 
 ## Shared Lists (`tools/shared-lists/`)
 
-Run from its folder. Nothing at the top folder runs these yet (not `npm test`, the gate or CI), so run them yourself
-after a change there; only Prettier covers it already (`npm run format` and `format:check` here, and CI's check).
+Run these from its folder. At the top folder, `npm run gate` and CI's build job run the first line's three, and Prettier
+covers it (`npm run format` and `format:check`); `npm run check`, `npm test` and `npm run build` there don't look at it.
 
 - `npm test`, 1 s (Vitest, no network). `npm run check`, 3 s (svelte-check). `npm run build`, 1 s (`dist/index.html`).
+- Each release has its `shared-lists-portable.exe` and `shared-lists.html` next to this app's files, and isn't published
+  without them (`.github/workflows/build.yml`: the `shared-lists-windows` job builds the .exe; `shared-lists-rust` runs
+  its Rust tests without holding the release up; `desktop.yml` builds it for pull requests). It is not on the GitHub
+  Pages site, isn't signed and has no update check. Keep its artifacts named `shared-lists*`: the release job takes them
+  by that name, and this app's by `brainrot-game-maker*`. This app's update finds its own files by their exact names
+  (`ASSETS` in `src/lib/update.svelte.ts`), in every version released: never rename those.
+- Its version is this app's: `scripts/version.mjs` sets and checks its five files too (`scripts/version-files.mjs`).
+- Its lines in `CHANGELOG.md` go under the usual Added / Changed / Fixed, each starting "Shared Lists: ".
 - `npm run test:live`, about 30 s: reads real accounts from the three sites, to see they still answer as the code
   reads them. The one check that uses the network, by design: never part of `npm test`, and not to be made so.
   The accounts are listed in its git-ignored `live-accounts.txt` (without it, two are read). The repository is public:
   in anything committed (tests, docs, commit messages), name no real account but VampiricWulf and KanashiiWolf; invent
   the others, and a Kitsu number far over the real ones (990000001).
-- `npm run desktop:build`, about 1.5 minutes (several the first time): `src-tauri/target/release/Shared Lists.exe`.
+- `npm run desktop:build`, about 1.5 minutes (several the first time): `src-tauri/target/release/Shared Lists.exe`
+  (needs Rust).
   The exe holds the page as it was built: build it again after a change to `src/`. `cargo test` in `src-tauri/` for
   its Rust. Keep `@tauri-apps/api` and `@tauri-apps/plugin-http` on the same major.minor as the `tauri` and
   `tauri-plugin-http` crates in its `Cargo.lock`: `tauri build` refuses a mismatch. (`tauri-plugin-window-state`,
@@ -87,10 +95,8 @@ after a change there; only Prettier covers it already (`npm run format` and `for
   port don't reach WebView2's own zoom), and a file dragged in from Explorer.
 - In `src-tauri/tauri.conf.json`, `dragDropEnabled` is off so that the page is given dropped files (and its own
   drags), as in a browser; `zoomHotkeysEnabled` is on.
-- Bringing it into the full build is still to do: its checks in `scripts/gate.mjs`; its checks and its exe in
-  `.github/workflows/build.yml` (which builds and publishes the release; `desktop.yml` checks pull requests); its
-  version from `scripts/version.mjs` (it has its own `0.1.0` for now); and e2e files for it written as `tests/e2e/`'s
-  are (`helpers.mjs`, with the sites routed to fakes: no test contacts a real one).
+- Still to do: e2e files for it, written as `tests/e2e/`'s are (`helpers.mjs`, with the sites routed to fakes: no test
+  contacts a real one).
 
 ## Decided: don't change these
 

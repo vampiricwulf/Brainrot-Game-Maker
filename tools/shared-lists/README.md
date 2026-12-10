@@ -2,13 +2,16 @@
 
 Compares the anime and manga lists of several accounts on MyAnimeList, Kitsu and AniList: which titles they have in
 common, each account's score and status for them, the average, and what the shared titles are (genres, themes,
-studios, magazines, years). A tool of its own, apart from Brainrot Games Maker: its own packages, its own build.
+studios, magazines, years). A tool of its own, apart from Brainrot Games Maker, with its own packages, but checked,
+numbered and released with it.
 
 Svelte 5 and TypeScript, built by Vite into one self-contained file, `dist/index.html`, which Tauri wraps as a desktop
 app.
 
-- **The desktop app** (`Shared Lists.exe`) reads all three sites.
-- **The page** (`dist/index.html`, opened in a browser) reads Kitsu and AniList. MyAnimeList sends no CORS headers,
+Both are in every [release](../../../../releases/latest). Neither updates itself: download the newer file.
+
+- **The desktop app** (`shared-lists-portable.exe`, for Windows, no install) reads all three sites.
+- **The page** (`shared-lists.html`, opened in a browser) reads Kitsu and AniList. MyAnimeList sends no CORS headers,
   so a browser refuses a page its answer; the page says so when a MyAnimeList account is added.
 
 ## Using it
@@ -91,6 +94,10 @@ Node 22.18 or newer. From this folder:
   in these docs (invent names there). Without the file it reads two, and says how to add more (an AniList one too).
 - `npm run desktop:dev`: the desktop app, live. `npm run desktop:build`: `src-tauri/target/release/Shared Lists.exe`
   (Rust and the WebView2 runtime needed; several minutes the first time).
+
+The repository's gate (`npm run gate` at the top folder) and CI run the type check, the unit tests and the page's build.
+CI also runs the Rust tests and builds the desktop app, as the release's `shared-lists-portable.exe`. The version is the
+release's: `scripts/version.mjs` at the top folder sets it in this folder's files too.
 
 The code is formatted by the repository's Prettier (`npm run format` at the top folder covers this one too).
 
