@@ -8,8 +8,8 @@ Run the whole gate and report what failed. $ARGUMENTS
    `ln -s <main checkout>/node_modules node_modules` and the same for `buzzer/node_modules` and
    `tools/shared-lists/node_modules`.
 2. Start `npm run gate` **in the background** (it takes over 10 minutes: the version check, the format check,
-   svelte-check, the e2e type check, the unit tests, the buzzer check, the shard check, Shared Lists' type check, unit tests and
-   page build, the build, then every e2e file 3 at a time with quiet output).
+   svelte-check, the e2e type check, the unit tests, the buzzer check, the shard check, Shared Lists' packages, type check, unit
+   tests and page build, the build, then every e2e file 3 at a time with quiet output).
    Send its output to a file, e.g. `npm run gate > gate.log 2>&1`. Don't start it twice, and don't run the e2e suite
    in the foreground.
 3. While it runs, do nothing that rebuilds `dist/` or edits `src/`: the e2e files would test a different build.

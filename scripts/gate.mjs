@@ -42,7 +42,10 @@ const steps = [
   ['Unit tests (npm test: Vitest, src/, buzzer/ and scripts/)', npm, ['test']],
   ['Buzzer room type check (buzzer/)', npm, ['--prefix', 'buzzer', 'run', 'check']],
   ['Every e2e file is in one shard', 'node', ['scripts/e2e-shard.mjs', '--check']],
-  // Shared Lists (its packages: npm ci in its folder). Nothing at the top folder looks at its code but Prettier.
+  // Shared Lists. Nothing at the top folder looks at its code but Prettier. Its own packages are checked first: the top
+  // folder has every one it needs, so without its own the three steps after would pass on those. (npm ls, not "is the
+  // folder there": Vite and Vitest make a node_modules for their caches.)
+  ['Shared Lists: its own packages are installed (npm ci in its folder)', npm, ['--prefix', 'tools/shared-lists', 'ls']],
   ['Shared Lists: type check (tools/shared-lists/)', npm, ['--prefix', 'tools/shared-lists', 'run', 'check']],
   ['Shared Lists: unit tests', npm, ['--prefix', 'tools/shared-lists', 'test']],
   ['Shared Lists: page build (its dist/index.html)', npm, ['--prefix', 'tools/shared-lists', 'run', 'build']],

@@ -36,8 +36,8 @@ Chromium you have.
   gate: 25–55 s the first time, about 3 s after, as it keeps Prettier's cache; CI checks without one; Markdown is left
   alone). Now and then a long call chain needs a second `npm run format`.
 - `npm run gate`: the checks in order (version check, format check, svelte-check, e2e type check, unit tests, buzzer
-  check, shard check, Shared Lists' type check, unit tests and page build, build, then every e2e file, 3 at a time with
-  quiet output), ending with a summary of what failed. It takes over 10 minutes: run it in the background.
+  check, shard check, Shared Lists' packages, type check, unit tests and page build, build, then every e2e file, 3 at a
+  time with quiet output), ending with a summary of what failed. It takes over 10 minutes: run it in the background.
 - More e2e at once: `node scripts/e2e-shard.mjs <1–5|rest|buzzer|all> --jobs N --quiet`. A CI shard is 6–8 min; the
   whole suite is about 35 min one file after another. Never run all of it in the foreground.
 - Fonts are handled: `helpers.mjs` points Chromium at `tests/e2e/fonts.conf` (CI's fonts, no Inter) unless
