@@ -11,7 +11,7 @@ import { prefs, savePrefs } from '../../lib/prefs.svelte';
 import { streamMovesThoughAsked } from '../../lib/motion.svelte';
 import { commit, history, redo as redoStep, step, undo as undoStep } from '../../lib/history.svelte';
 import { createFieldTracker, isTextField, undoKeyOf } from '../../lib/undokeys';
-import { isBoard, isRpg, MAX_PLAYERS, newId, type BoardRound } from '../../lib/model';
+import { isBoard, isRpg, MAX_PLAYERS, newId, type BoardRound, type Clue } from '../../lib/model';
 import { randomizeDailyDoubles } from '../../lib/session';
 import { askServerFiles, fileLimitsNow } from '../../lib/serverlimits.svelte';
 import { soonLeft as soonLeftAt } from '../../lib/live';
@@ -44,6 +44,42 @@ import { knownVerdict } from '../../lib/shrink/checks.svelte';
 import { shrinkDialog } from '../../lib/shrink/dialog.svelte';
 import { shrinkable, shrinksFurther } from '../../lib/shrink/apply';
 import { shrinkMaybe } from '../../lib/shrink/probe';
+
+/** A kind of tile this screen places at random, the ones missing (placeKind): ⭐ Daily Doubles and 🤝 partner clues. */
+interface PlacedAtStart {
+  type: 'dailyDouble' | 'partner';
+  /** One, in the step's and the toasts' words. */
+  one: string;
+  /** Where they go, for when there's no room for another. */
+  where: string;
+  /** Scatter the missing ones of those the board's box asks for; how many that was. */
+  scatter(r: BoardRound): number;
+  /** The editor's copy of a tile (a standard one still) becomes what it became in this game (`now`). */
+  write(cl: Clue, now: Clue): void;
+}
+const DAILY_DOUBLES: PlacedAtStart = {
+  type: 'dailyDouble',
+  one: 'Daily Double',
+  where: 'one a category, on a standard tile',
+  scatter: (r) => randomizeDailyDoubles(r, r.dailyDoubleCount ?? 1, Math.random, { keepExisting: true }),
+  write: (cl) => void (cl.type = 'dailyDouble'),
+};
+const PARTNER_CLUES: PlacedAtStart = {
+  type: 'partner',
+  one: 'partner clue',
+  where: 'they go on tiles with a written question and answer',
+  // (Each with a copy of its answer as its card, whatever the round says: an empty card can't be filled in now. The
+  // editor's 🔀 Randomize is where the host fills one in.)
+  scatter: (r) => randomizePartnerTiles(r, r.partnerCount ?? 0, Math.random, { keepExisting: true, cardFrom: 'answer' }),
+  // (Its rules, its cards, its countdown.)
+  write: (cl, now) => {
+    cl.type = 'partner';
+    if (now.partner) cl.partner = clone(now.partner);
+    if (now.cards) cl.cards = clone(now.cards);
+    else delete cl.cards;
+    if (now.timerSeconds != null && cl.timerSeconds == null) cl.timerSeconds = now.timerSeconds;
+  },
+};
 
 /** What the pre-game's part reads from (and does through) the rest of the host screen: Play's own, live. */
 export interface PregameHost {
@@ -482,33 +518,42 @@ export function createPregame(host: PregameHost) {
   }
 
   /**
-   * Scatter the missing Daily Doubles now (in this game and in the editor's copy, so they're kept).
-   * The ones placed by hand stay where they are.
+   * Scatter the missing tiles of `kind` on a board now (in this game and in the editor's copy, so they're kept: one
+   * undoable step there). The ones already on it stay where they are. Returns how many; `tell`: say it in a toast.
    */
-  function placeDailyDoubles(ri: number, tell = true): number {
+  function placeKind(ri: number, kind: PlacedAtStart, tell: boolean): number {
     const r = game.rounds[ri];
     if (!isBoard(r)) return 0;
-    const dds = () => r.categories.flatMap((c) => c.clues.filter((cl) => cl.type === 'dailyDouble').map((cl) => cl.id));
-    const before = new Set(dds());
-    const n = randomizeDailyDoubles(r, r.dailyDoubleCount ?? 1, Math.random, { keepExisting: true });
-    const added = new Set(dds().filter((id) => !before.has(id)));
+    const ofKind = () => r.categories.flatMap((c) => c.clues.filter((cl) => cl.type === kind.type));
+    const before = new Set(ofKind().map((cl) => cl.id));
+    const n = kind.scatter(r);
     // Nowhere to put one: no step (🎲 Place now says why).
     if (!n) {
-      if (tell) toast(`No room for another Daily Double in ${r.name}: one a category, on a standard tile`);
+      if (tell) toast(`No room for another ${kind.one} in ${r.name}: ${kind.where}`);
       return 0;
     }
+    // (What each became, as plain copies for the editor's game.)
+    const added = new Map(ofKind().flatMap((cl) => (before.has(cl.id) ? [] : [[cl.id, $state.snapshot(cl) as Clue] as const])));
     const edited = app.game.rounds.find((x) => x.id === r.id);
+    const text = `Placed ${n} ${kind.one}${n === 1 ? '' : 's'} in ${r.name}`;
     step(
-      `Placed ${n} Daily Double${n === 1 ? '' : 's'} in ${r.name}`,
+      text,
       () => {
         for (const c of isBoard(edited) ? edited.categories : [])
-          for (const cl of c.clues) if (added.has(cl.id) && cl.type === 'standard') cl.type = 'dailyDouble';
+          for (const cl of c.clues) {
+            const now = added.get(cl.id);
+            if (now && cl.type === 'standard') kind.write(cl, now);
+          }
       },
       { during: 'play' },
     );
-    if (tell) toast(`Placed ${n} Daily Double${n === 1 ? '' : 's'} in ${r.name}`);
+    if (tell) toast(text);
     return n;
   }
+  /** Place the missing Daily Doubles of a board's ⭐ Daily Doubles box (placeKind). */
+  const placeDailyDoubles = (ri: number, tell = true): number => placeKind(ri, DAILY_DOUBLES, tell);
+  /** Place the missing 🤝 partner clues of a board's 🤝 Partner clues box (placeKind). */
+  const placePartnerTiles = (ri: number, tell = true): number => placeKind(ri, PARTNER_CLUES, tell);
 
   /**
    * 📱 Use phone buzzers (✅ Before you start's note for what's copied by hand): turned on as the 📱 card's tick box does
@@ -540,46 +585,6 @@ export function createPregame(host: PregameHost) {
     const s = partnerTilesShort(r);
     return !!s && s.placed < s.want;
   };
-
-  /**
-   * Scatter the missing 🤝 partner clues now (in this game and in the editor's copy, so they're kept), on tiles with a
-   * written question and answer. The ones already on the board stay where they are.
-   */
-  function placePartnerTiles(ri: number, tell = true): number {
-    const r = game.rounds[ri];
-    if (!isBoard(r)) return 0;
-    const before = new Set(r.categories.flatMap((c) => c.clues.filter((cl) => cl.type === 'partner').map((cl) => cl.id)));
-    // (Each with a copy of its answer as its card, whatever the round says: an empty card can't be filled in now. The
-    // editor's 🔀 Randomize is where the host fills one in.)
-    const n = randomizePartnerTiles(r, r.partnerCount ?? 0, Math.random, { keepExisting: true, cardFrom: 'answer' });
-    if (!n) {
-      if (tell) toast(`No room for another partner clue in ${r.name}: they go on tiles with a written question and answer`);
-      return 0;
-    }
-    // (What each became: its rules, its cards, its countdown, as plain copies for the editor's game.)
-    const added = new Map(
-      r.categories.flatMap((c) => c.clues.filter((cl) => cl.type === 'partner' && !before.has(cl.id)).map((cl) => [cl.id, $state.snapshot(cl)] as const)),
-    );
-    const edited = app.game.rounds.find((x) => x.id === r.id);
-    step(
-      `Placed ${n} partner clue${n === 1 ? '' : 's'} in ${r.name}`,
-      () => {
-        for (const c of isBoard(edited) ? edited.categories : [])
-          for (const cl of c.clues) {
-            const now = added.get(cl.id);
-            if (!now || cl.type !== 'standard') continue;
-            cl.type = 'partner';
-            if (now.partner) cl.partner = clone(now.partner);
-            if (now.cards) cl.cards = clone(now.cards);
-            else delete cl.cards;
-            if (now.timerSeconds != null && cl.timerSeconds == null) cl.timerSeconds = now.timerSeconds;
-          }
-      },
-      { during: 'play' },
-    );
-    if (tell) toast(`Placed ${n} partner clue${n === 1 ? '' : 's'} in ${r.name}`);
-    return n;
-  }
 
   // ---------- The game's players and rules (pre-game) ----------
 
