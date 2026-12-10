@@ -1503,6 +1503,46 @@ try {
   assert(!(await four.locator('.ac').count()), 'Esc again closes it, its score effect with it');
   await ctx4.close();
 
+  section('A movement wheel’s ↔ Move with its score effect not given: the first press says so, the second moves');
+  // The same +$100 slices, each with a Forward 1 space for whoever's up. No tool step to ask in the check here either:
+  // the first press says so in the status line and the wheel stays, a second one moves without the score effect.
+  const paidMove = {
+    ...paid,
+    id: 'g_board_paid_move',
+    title: 'Board paid move',
+    wheels: paid.wheels.map((w) =>
+      w.id === 'w_move' ? { ...w, segments: w.segments.map((s) => ({ ...s, actions: [{ id: `mv${s.id}`, do: 'steps', steps: 1, who: 'picker' }] })) } : w,
+    ),
+  };
+  const paidMoveFile = resultsPath('boardgame-paid-move.json');
+  writeFileSync(paidMoveFile, JSON.stringify(paidMove));
+  const ctxMove = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const moving = await ctxMove.newPage();
+  moving.on('pageerror', (e) => errors.push(`[paid move] ${e.message}`));
+  await moving.goto(pathToFileURL(file).href);
+  await openGameFile(moving, paidMoveFile);
+  await moving.getByText(/^Opened “/).waitFor();
+  await moving.getByRole('button', { name: '▶ Play' }).click();
+  await moving.getByRole('button', { name: 'Start game ▶' }).click();
+  await moving.locator('.bh').waitFor();
+  if (await stageBoxIn(moving).locator('.title-card').count()) await stageBoxIn(moving).locator('.title-card').click();
+  await moving.getByRole('button', { name: '🎡 Spin to move' }).click();
+  await moving.locator('.ac').waitFor({ timeout: 8000 });
+  const moveWheel = stageBoxIn(moving).locator('.ov .wheel');
+  const forward = moving.locator('[data-tool-controls]').getByRole('button', { name: 'Forward 1 space', exact: true });
+  await forward.click();
+  await moving.getByText('Score effect not given yet: Confirm or Skip it (press the move again to go without it)').waitFor();
+  assert(
+    (await moveWheel.count()) === 1 && !(await toastsIn(moving, { hasText: 'Forward 1 space' }).count()),
+    'a movement wheel’s Move with its score effect not given says so first: the wheel stays, nobody moves',
+  );
+  await forward.click();
+  await moveWheel.waitFor({ state: 'detached', timeout: 5000 });
+  const forwardSaid = toastsIn(moving, { hasText: 'Forward 1 space' });
+  await forwardSaid.waitFor({ timeout: 5000 });
+  assert((await forwardSaid.innerText()).includes('Ann'), `pressed again, the wheel goes and Ann moves on, without it (${await forwardSaid.innerText()})`);
+  await ctxMove.close();
+
   section('A Chance wheel’s ↔ Move: it puts the wheel away, the slice’s other buttons wait under the landing box (MERGES-3-SPEC §B)');
   // One window (the panel is on stream). Chance, five on from Start, spins a wheel whose slices are “Back 3”: a score card
   // (+$100), ↔ Move −3 and +1 Coins. Back 3 from Chance is Trap Door, a secret space. Each player holds a “Get out of
@@ -1665,7 +1705,17 @@ try {
   await kept.waitFor({ state: 'detached', timeout: 5000 });
   await stepButton(box, '🎡 Spin!').click();
   await back3.waitFor({ timeout: 8000 });
-  await box.locator('.row', { hasText: 'Who was it for?' }).locator('.chip[data-player-id="p1"]').click();
+  // For Bob, still on Start: nowhere to go back to. The press says so and does nothing else (no check, the wheel stays).
+  const forWhom = box.locator('.row', { hasText: 'Who was it for?' });
+  await forWhom.locator('.chip[data-player-id="p2"]').click();
+  await back3.click();
+  await toastsIn(five, { hasText: 'Nowhere to go from here' }).waitFor({ timeout: 5000 });
+  assert(
+    (await wheelUp.count()) === 1 && (await back3.count()) === 1 && !(await goOnCheck(five).count()) && !(await kept.count()),
+    'Back 3 for Bob on Start: “Nowhere to go from here”, and the wheel and its buttons stay',
+  );
+  await forWhom.locator('.chip[data-player-id="p2"]').click();
+  await forWhom.locator('.chip[data-player-id="p1"]').click();
   // N in the Move's check: the move without the card. The wheel goes, Ann walks back 3 again, and the coin waits again.
   await back3.click();
   await goOnCheck(five, { ready: true }).waitFor();
