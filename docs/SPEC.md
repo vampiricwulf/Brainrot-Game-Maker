@@ -2277,8 +2277,8 @@ there.
   Put up by a step (a ▶ Spend, a ▶ Run all), it shows only while that step is in the log: Undo of it takes the card
   off, Redo brings it back. A landing's card pressed alone belongs to the move that landed (whatever was pressed
   between), so Undo of the move takes it off too, and an Undo of another button pressed after the move doesn't; a
-  later move in the same turn (the landing's own Back 1, a second Move, anyone's) carries the landing on, also when the
-  player who made it is then removed from the show, so the card stays up till it's confirmed or skipped (or the turn
+  later move in the same turn (the landing's own Back 1, a second Move, anyone's) carries the landing on, also when it
+  was another player's and they are then removed from the show, so the card stays up till it's confirmed or skipped (or the turn
   ends: Next turn ▶ asks first). One ▶ Run all put up stays with
   its step; pressed on the card of the space the turn landed on, it waits under the landing box, as ▶ Run all's
   does. A player removed from the show counts for nothing on it (a steal's share goes to the others). A ▶ Spend whose

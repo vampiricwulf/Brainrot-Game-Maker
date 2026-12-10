@@ -4,7 +4,7 @@ import { spaceSeen } from '../../lib/hidden';
 import { newGame } from '../../lib/model';
 import { addScreenBeside, ensureWorld, newRpgRound } from '../../lib/rpg';
 import { newLive } from '../../lib/live';
-import { ensureBoard, movePlayer, newBoardGameRound, spaceSaid, spaceShown } from '../../lib/boardgame';
+import { currentPlayer, ensureBoard, movePlayer, newBoardGameRound, spaceSaid, spaceShown } from '../../lib/boardgame';
 import { goToRound, newSession, removePlayer } from '../../lib/session';
 import { newWheel } from '../../lib/tools';
 import { forgetGameParts, newStatField, redoAction, stepText, undoAction } from '../../lib/toolset';
@@ -977,6 +977,25 @@ describe('board game: the host’s moves on the stage', () => {
     // The next turn takes it off.
     turnNow(game, session);
     expect(scoresAt(session, 'land')).toEqual([]);
+  });
+
+  it('the player whose turn it is removed from the show: the turn passes on, so their landing’s card goes, also after a Back 1', () => {
+    const { game, session, round, bs } = playing();
+    const steal: Action = { id: 'steal', do: 'score', amount: 0, card: true, effect: { kind: 'steal', amount: 200 } };
+    const back: Action = { id: 'back', do: 'steps', steps: -1, who: 'ask' };
+    const thief = Object.assign(round.spaces[2], { name: 'Thief', onLand: [steal, back] as Action[] });
+    const press = (a: Action) =>
+      runLanding(game, session, thief, () =>
+        runAction({ game, session, live: newLive(), board: round, bs: bs(), selected: ['a'], chosen: ['a'], ...offersIn(session, 'land', bs()) }, a),
+      );
+    scoreWaits.list = [];
+    moveNow(game, session, 2);
+    press(steal);
+    press(back);
+    expect([bs().last!.was?.length, scoresAt(session, 'land').length]).toEqual([1, 1]);
+    removePlayer(session, 'a', game);
+    ensureBoard(session, game, round);
+    expect([currentPlayer(bs()), bs().last, scoresAt(session, 'land')]).toEqual(['b', undefined, []]);
   });
 
   it('a landing action that moves them on leaves the new landing still to run (and its Undo the old one)', () => {

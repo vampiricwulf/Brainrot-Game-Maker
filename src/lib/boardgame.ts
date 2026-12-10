@@ -246,6 +246,7 @@ function syncPlayers(session: Session, round: BoardGameRound, bs: BoardGameState
   const ids = session.players.map((p) => p.id);
   // The same player keeps the turn when someone before them left; when they left, it goes to the next one still in.
   const keep = [...bs.order.slice(bs.turn), ...bs.order.slice(0, bs.turn)].find((id) => ids.includes(id));
+  const sameTurn = !!keep && keep === bs.order[bs.turn];
   const was = bs.order.join();
   bs.order = bs.order.filter((id) => ids.includes(id));
   for (const id of ids) if (!bs.order.includes(id)) bs.order.push(id);
@@ -259,12 +260,12 @@ function syncPlayers(session: Session, round: BoardGameRound, bs: BoardGameState
   bs.turn = keep ? bs.order.indexOf(keep) : 0;
   // A way to pick for someone who left isn't asked any more.
   if (bs.fork && !ids.includes(bs.fork.playerId)) bs.fork = undefined;
-  // Nor their last move's buttons, nor their move being shown. The turn's earlier landings it carried on (`was`) stay: a
-  // score card of one not dealt with stays up till the turn ends. (Left as it is once stripped: this runs on every
-  // roster change.)
+  // Nor their last move's buttons, nor their move being shown. The turn's earlier landings it carried on (`was`) stay
+  // while the turn is the same player's: a score card of one not dealt with stays up till the turn ends. (Left as it is
+  // once stripped: this runs on every roster change.)
   if (bs.last && !ids.includes(bs.last.playerId)) {
     const { playerId, passed, turn, was, ...own } = bs.last;
-    if (!was?.length) bs.last = undefined;
+    if (!was?.length || !sameTurn) bs.last = undefined;
     else if (passed.length || Object.values(own).some((x) => x !== undefined)) bs.last = { playerId, passed: [], turn, was };
   }
   if (bs.hop && !ids.includes(bs.hop.playerId)) bs.hop = undefined;
