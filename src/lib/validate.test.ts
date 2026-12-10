@@ -24,7 +24,23 @@ import { newBoardGameRound } from './boardgame';
 import { newRpgRound, newVariant } from './rpg';
 import { addClueSlide, setClueType } from './ops';
 import { addCard } from './partner';
-import { byHand, nameGivesAway, phoneUses, phoneUsesLine, savedCardProblems, validate } from './validate';
+import { BOARDS, type BoardName } from './placement.fixtures';
+import {
+  byHand,
+  dailyDoublesLine,
+  dailyDoublesMost,
+  dailyDoublesOver,
+  dailyDoublesShort,
+  nameGivesAway,
+  partnersLine,
+  partnerTilesMost,
+  partnerTilesOver,
+  partnerTilesShort,
+  phoneUses,
+  phoneUsesLine,
+  savedCardProblems,
+  validate,
+} from './validate';
 import { DEAL_TEMPLATES, dealFromTemplate } from './deals';
 import { OLD_FILE_LIMITS } from './buzzproto';
 import type { Verdict } from './shrink/playable';
@@ -1323,5 +1339,52 @@ describe('a round’s own plates list (platesProblems)', () => {
     const [p] = listed(['doom', 'ring', 'gone', 'pts']);
     expect(p.text).toBe('Jeopardy!: its plates name 3 tokens that are gone or 🔒, left out');
     expect(p.text).not.toMatch(/Doom|Ring/);
+  });
+});
+
+describe('how many Daily Doubles and 🤝 partner clues a board has, wants and has room for', () => {
+  const dds = (r: BoardRound) => [dailyDoublesShort(r), dailyDoublesMost(r), dailyDoublesOver(r), dailyDoublesLine(r)];
+  const partners = (r: BoardRound) => [partnerTilesShort(r), partnerTilesMost(r), partnerTilesOver(r), partnersLine(r)];
+
+  it.each<[BoardName, unknown[], unknown[]]>([
+    [
+      'empty tiles',
+      [{ want: 2, placed: 0 }, 4, null, '0 on the board · Start places 2 at random'],
+      [{ want: 3, placed: 0, most: 13 }, 13, null, '0 on the board · Start places 3 at random'],
+    ],
+    [
+      '✍ tiles',
+      // (A category of ✍ tiles only is counted as room for a Daily Double, though none lands on one.)
+      [{ want: 5, placed: 0 }, 5, null, '0 on the board · Start places 5 at random'],
+      [{ want: 2, placed: 0, most: 13 }, 13, null, '0 on the board · Start places 2 at random'],
+    ],
+    [
+      'hand-placed',
+      [{ want: 4, placed: 2 }, 5, null, '2 on the board · Start places 2 at random'],
+      [{ want: 5, placed: 2, most: 11 }, 11, null, '2 on the board · Start places 3 at random'],
+    ],
+    [
+      'fewer spots than the count',
+      [{ want: 2, placed: 0 }, 2, null, '0 on the board · Start places 2 at random (one a category, 2 at most)'],
+      [{ want: 2, placed: 0, most: 2 }, 2, null, '0 on the board · Start places 2 at random (on written tiles, 2 at most)'],
+    ],
+  ])('%s', (name, dd, pt) => {
+    const r = BOARDS[name]();
+    expect(dds(r)).toEqual(dd);
+    expect(partners(r)).toEqual(pt);
+  });
+
+  it('a box left out asks for 1 Daily Double and no partner clue; a board past its box says so, but for a 🤝 box of 0', () => {
+    const r = BOARDS['hand-placed']();
+    delete r.dailyDoubleCount;
+    delete r.partnerCount;
+    expect(dds(r)).toEqual([null, 5, { want: 1, placed: 2 }, '2 on the board · all placed']);
+    expect(partners(r)).toEqual([null, 11, null, '2 on the board']);
+    Object.assign(r, { dailyDoubleCount: 0, partnerCount: 0 });
+    expect(dds(r)).toEqual([null, 5, { want: 0, placed: 2 }, '2 on the board']);
+    expect(partners(r)).toEqual([null, 11, null, '2 on the board']);
+    Object.assign(r, { dailyDoubleCount: 2, partnerCount: 1 });
+    expect(dds(r)).toEqual([null, 5, null, '2 on the board · all placed']);
+    expect(partners(r)).toEqual([null, 11, { want: 1, placed: 2 }, '2 on the board · all placed']);
   });
 });

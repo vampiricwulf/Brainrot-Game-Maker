@@ -20,6 +20,7 @@ import { clueSlides, followClueText, keepCardTitles, lookOf, makeClueText } from
 import { ANY_SERVER, phoneCard } from './phonecard';
 import { addCard, setPartnerGame } from './partner';
 import { newBoardGameRound } from './boardgame';
+import { scattered, type BoardName } from './placement.fixtures';
 
 const board = (g: Game, i: number = 0) => g.rounds[i] as BoardRound;
 import {
@@ -35,6 +36,7 @@ import {
   insertRow,
   moveRow,
   pasteCategory,
+  randomizePartnerTiles,
   neighbourClue,
   noPassBadge,
   noPassFixed,
@@ -627,5 +629,27 @@ describe('a board game round copied (reidRound)', () => {
     expect(copy.spaces[0].id).not.toBe(round.spaces[0].id);
     expect(zone.actions![1]).toMatchObject({ zone: zone.id });
     expect(copy.spaces[1].onLand![0]).toMatchObject({ zone: zone.id });
+  });
+});
+
+describe('🤝 partner clues placed at random (randomizePartnerTiles)', () => {
+  // [the board, keepExisting (both when they give the same), the seed, the board after, how many were placed]
+  it.each<[BoardName, boolean[], number, string, number]>([
+    ['empty tiles', [false, true], 1, 'P-.-. .-P.. --.-P .-...', 3],
+    ['empty tiles', [false, true], 2024, 'P-.-P .-... --P-. .-...', 3],
+    ['empty tiles', [false, true], 777777, '.-P-P P-... --.-. .-...', 3],
+    ['✍ tiles', [false, true], 1, 'e-... --P.. ePe.. -....', 2],
+    ['✍ tiles', [false, true], 2024, 'e-... --... ePe.. -.P..', 2],
+    ['✍ tiles', [false, true], 777777, 'e-P.. --... e.e.. -P...', 2],
+    ['hand-placed', [false], 1, 'D.d_. PPP_P .P-qD ...__', 5],
+    ['hand-placed', [false], 2024, 'DPd_P PP._. ..-qD ..P__', 5],
+    ['hand-placed', [false], 777777, 'DPd_. P.._P P.-qD ..P__', 5],
+    ['hand-placed', [true], 1, 'D.d_. PPP_P ..pqD .P.__', 3],
+    ['hand-placed', [true], 2024, 'D.d_P PPP_. ..pqD .P.__', 3],
+    ['fewer spots than the count', [false, true], 1, '__- Pq- _P-', 2],
+    ['fewer spots than the count', [false, true], 777777, '__- Pq- _P-', 2],
+  ])('land on the same tiles for the same random numbers: %s, keepExisting %j, seed %i', (name, keeps, seed, grid, placed) => {
+    // (The last: one random number asked for each one placed, none for a place not found.)
+    for (const keep of keeps) expect(scattered(randomizePartnerTiles, 'partnerCount')(name, keep, seed)).toEqual([grid, placed, placed]);
   });
 });

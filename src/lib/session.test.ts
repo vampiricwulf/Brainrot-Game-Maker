@@ -107,6 +107,7 @@ import { finalNextStep, lastAction, logged, redoAction, revealStep, setPicker, u
 import { timelineRows } from './timeline';
 import { newRpgRound } from './rpg';
 import { applyAction } from './tools';
+import { scattered, type BoardName } from './placement.fixtures';
 
 function setup(players = 3) {
   const game = jeopardyGame();
@@ -371,6 +372,26 @@ describe('flow', () => {
     const before = JSON.stringify(round);
     expect(randomizeDailyDoubles(round, 3, () => 0.5, { keepExisting: true })).toBe(0);
     expect(JSON.stringify(round)).toBe(before);
+  });
+
+  // [the board, keepExisting (both when they give the same), the seed, the board after, how many were placed]
+  it.each<[BoardName, boolean[], number, string, number]>([
+    ['empty tiles', [false, true], 1, 'D-.-. .-... --D-. .-...', 2],
+    ['empty tiles', [false, true], 2024, '.-.-. D-... --.-. .-D..', 2],
+    ['empty tiles', [false, true], 777777, '.-.-. .-... --D-. D-...', 2],
+    ['✍ tiles', [false, true], 1, 'e-... --... eDe.. -.DDD', 4],
+    ['✍ tiles', [false, true], 2024, 'e-... --... eDe.D -.DD.', 4],
+    ['✍ tiles', [false, true], 777777, 'e-... --... e.e.. -DDDD', 4],
+    ['hand-placed', [false], 1, 'D.-_. .P._D .Dpq. .PD__', 4],
+    ['hand-placed', [false], 2024, 'D.-_. .PD_. .DpD. .P.__', 4],
+    ['hand-placed', [false], 777777, '..-_. .P._D DDpq. .PD__', 4],
+    ['hand-placed', [true], 1, 'DDd_. .P._. ..pqD .PD__', 2],
+    ['hand-placed', [true], 777777, 'D.d_. .PD_. .DpqD .P.__', 2],
+    ['fewer spots than the count', [false, true], 1, '__- DD- _.-', 2],
+    ['fewer spots than the count', [false, true], 777777, '__- DD- _.-', 2],
+  ])('places Daily Doubles on the same tiles for the same random numbers: %s, keepExisting %j, seed %i', (name, keeps, seed, grid, placed) => {
+    // (The last: one random number asked for each one placed, none for a place not found.)
+    for (const keep of keeps) expect(scattered(randomizeDailyDoubles, 'dailyDoubleCount')(name, keep, seed)).toEqual([grid, placed, placed]);
   });
 
   it('runs the round intro steps and detects tied leaders', () => {
