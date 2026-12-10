@@ -1340,7 +1340,8 @@ try {
     .click();
   const goldBtns = gp.getByRole('dialog', { name: 'Buttons on Nap time' });
   await goldBtns.waitFor();
-  await goldBtns.getByRole('button', { name: '📋 Paste 1 button' }).click();
+  // (When passed and When landed on each have a Paste: the last is When landed on's, where it was copied from.)
+  await goldBtns.getByRole('button', { name: '📋 Paste 1 button' }).last().click();
   const counted = toastsIn(gp, { hasText: /^Pasted: / });
   await counted.waitFor({ timeout: 5000 });
   const countWords = (await counted.innerText()).trim();
