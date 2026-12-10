@@ -849,7 +849,8 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
 - **Autosave** of the editing session to IndexedDB after every change: the next launch opens where you left off (a game
   in progress offers Resume game). The desktop app can also write timed autosaves into BrainrotSaves (⚙ Settings).
   A game left in the middle in one window (the window on stream) never shows the editor, with every clue still to
-  play: Exit › Keep & leave (its question says so), a reload (a flag in the tab's sessionStorage), or the tab closed and
+  play: Exit › Keep & leave (its question says so, if it was one window when Exit was pressed: the question never changes
+  while it asks), a reload (a flag in the tab's sessionStorage), or the tab closed and
   the app opened again within 12 hours (a timestamped mark in localStorage, kept while such a game plays: `midgame.ts`)
   opens on the game's cover card, laid out where the stage is, with Resume game and Go to the editor under it. Go to
   the editor, Discard, the game's end or the audience window clear the mark; a tab taking over from one still playing
