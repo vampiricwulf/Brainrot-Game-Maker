@@ -631,9 +631,9 @@ describe('a Spend’s 🚪 Go to a screen in one window (MERGES-3-SPEC §D.4)', 
     addStat(game, session, 'a', potion, 2, 'host');
     const w = { ...where(session), world, st, hide: true };
     expect(spendToken(game, session, 'a', potion, w)).toBe('Ann spends 1 🧪 Potion: Go to ? (not visited)');
-    // (Its one step, the spend's, reads the same in both windows: it holds nothing one window masks.)
+    // (Its one step, the spend's, names no screen in either window: nothing for one window to mask.)
     const last = session.actionLog!.at(-1)!;
-    expect(stepText(last, false)).toBe(stepText(last, true));
+    expect([stepText(last, false), stepText(last, true)]).toEqual(['Ann spends 1 🧪 Potion', 'Ann spends 1 🧪 Potion']);
     expect(st.positions.a.screen).toBe(cave.id);
   });
 });
