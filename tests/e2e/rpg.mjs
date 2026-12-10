@@ -440,10 +440,12 @@ async function scoreCards() {
     assert(true, 'Confirm gives it, and the card goes');
     await chest.getByRole('button', { name: 'Close', exact: true }).click();
     await chest.waitFor({ state: 'detached' });
-    // One window: the hidden Trap's card is headed “A hidden object”, never its name.
+    // One window: the hidden Trap's card is headed “A hidden object”, never its name. (Its object card keeps its name
+    // and buttons behind 🫣 Peek; the score card stays headed “A hidden object” with Peek on.)
     await p.locator('.rh .objs button', { hasText: 'Hidden object' }).click();
     const trap = p.getByRole('dialog', { name: /^Object: / });
     await trap.waitFor();
+    await trap.getByRole('button', { name: '🫣 Peek', exact: true }).click();
     await trap.getByRole('button', { name: 'Halve score', exact: true }).click();
     const trapCard = trap.locator('xpath=..').locator('[data-score-card^="wait-"]');
     await trapCard.waitFor({ timeout: 5000 });
@@ -2260,7 +2262,8 @@ async function doorWays() {
     // The way added by hand asks too, the door being locked, and plays the door sound.
     await gate.getByRole('button', { name: '🚪 Go through to Lake (party)' }).click();
     await gate.getByText('Gate is locked. Go through anyway?').waitFor();
-    await gate.getByRole('button', { name: '🚪 Go through', exact: true }).click();
+    // (The ask takes no clicks in its first moment.)
+    await answerAsk(gate.getByRole('button', { name: '🚪 Go through', exact: true }));
     await until(async () => (await here()).includes('Lake'), 'through the locked door to the Lake');
     await until(async () => (await cues()).includes('doorway'), 'a way through added by hand plays the door sound');
 
@@ -2271,7 +2274,7 @@ async function doorWays() {
     gate = await cardOf('Gate');
     await gate.getByRole('button', { name: '🚪 Go through to Cave (party)' }).click();
     await gate.getByText('Gate is locked. Go through anyway?').waitFor();
-    await gate.getByRole('button', { name: '🚪 Go through', exact: true }).click();
+    await answerAsk(gate.getByRole('button', { name: '🚪 Go through', exact: true }));
     await until(async () => (await here()).includes('Cave'), 'an old file’s door goes through to where it led');
     assert(await nextTo('el_rock'), 'and arrives at its old Arrive at (the Rock)');
     await p.close();
