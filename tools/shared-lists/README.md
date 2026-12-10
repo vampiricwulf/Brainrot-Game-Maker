@@ -109,8 +109,8 @@ The code is formatted by the repository's Prettier (`npm run format` at the top 
   `focused` and draws itself for the whole window), `Titles.svelte` (the table), `Matches.svelte` (titles matched by
   name). A chart's colour is `--c-<its id>` in `src/app.css`.
 - `Side.svelte` (the titles beside a chart), `Tip.svelte` and `lib/tip.svelte.ts` (the charts' tips: `use:tip`).
-- The layout is checked from 360 px wide and 400 px tall up: the desktop window can be made that small. It opens
-  where it was closed, at the size it had (`tauri-plugin-window-state`). Its own handling of dropped files is off
-  (`dragDropEnabled` in `tauri.conf.json`), so the page is given them, as in a browser.
+- The layout is checked from 360 px wide and 400 px tall up (the desktop window's least is 480 by 400). The window
+  opens where it was closed, at the size it had (`tauri-plugin-window-state`). Its own handling of dropped files is
+  off (`dragDropEnabled` in `tauri.conf.json`), so the page is given them, as in a browser.
 - `src-tauri/`: the desktop app. Its native fetch is allowed to reach MyAnimeList only
   (`capabilities/default.json`).
