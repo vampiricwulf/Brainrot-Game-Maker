@@ -14,6 +14,7 @@
     isFinal,
     isRpg,
     isSlides,
+    linkMoverDice,
     migrateGame,
     newFinalRound,
     newSlidesRound,
@@ -335,6 +336,8 @@
       );
     else if (isFinal(round)) followClueText(game, [round.questionSlide, round.answerSlide]);
     else if (isSlides(round)) followClueText(game, [round.questionSlide]);
+    // (A board game's Move by “d6” is linked to saved dice of that name, as a load would link it.)
+    linkMoverDice({ dice: game.dice, rounds: [round] });
     return round;
   }
 

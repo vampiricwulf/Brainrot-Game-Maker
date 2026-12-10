@@ -49,7 +49,7 @@
   import BoardSpaces from '../../lib/boardgame/BoardSpaces.svelte';
   import ColorBox from '../../lib/ColorBox.svelte';
   import { mediaUrls } from '../../lib/media.svelte';
-  import { newId, SLIDE_H, SLIDE_W, textSlide, type BoardGameRound, type BoardSpace, type BoardZone } from '../../lib/model';
+  import { linkMoverDice, newId, SLIDE_H, SLIDE_W, textSlide, type BoardGameRound, type BoardSpace, type BoardZone } from '../../lib/model';
   import { clone } from '../../lib/ops';
   import SlideView from '../../lib/slide/SlideView.svelte';
   import { newShop, numberStat } from '../../lib/rpgpresets';
@@ -851,6 +851,8 @@
           }
           step(`Move by: ${e.currentTarget.selectedOptions[0]?.text}`, () => {
             round.mover = v === 'dice' ? { kind: 'dice', dice: 'd6' } : v === 'step' ? { kind: 'step' } : { kind: 'wheel', wheel: v };
+            // (Its “d6” is linked to saved dice of that name, as typing it there links it.)
+            linkMoverDice({ dice: game.dice, rounds: [round] });
           });
         }}
       >

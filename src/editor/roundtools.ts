@@ -7,7 +7,7 @@ import { clueSlides, followClueText } from '../lib/cluetext';
 import { OTHER_GAME_FILES, pickFile } from '../lib/fileio';
 import { nameStep, step } from '../lib/history.svelte';
 import { ROUND_MODES } from '../lib/modes';
-import { roundName, type Game } from '../lib/model';
+import { linkMoverDice, roundName, type Game } from '../lib/model';
 import { readGameFile, storeFiles } from '../lib/pack';
 import { addBundledRound, bundleName, copiesMessage, copyRound, mergedMessage, placeFor, uniqueName } from '../lib/roundcopy';
 import { addClassroomGame, addSampleGame, TEMPLATES, type Template } from '../lib/samples';
@@ -31,6 +31,8 @@ export function templateStep(name: string, label: string): string {
 export function addTemplate(game: Game, t: Template): number {
   const at = step(null, () => {
     const round = t.make(game);
+    // (A board game's Move by “d6” is linked to saved dice of that name, as a load would link it: linkMoverDice.)
+    linkMoverDice({ dice: game.dice, rounds: [round] });
     // Its clues take the theme's clue text, as a blank round's do.
     followClueText(game, clueSlides({ ...game, rounds: [round], tiebreaker: undefined }));
     // A second "Jeopardy!" is "Jeopardy! (2)".
@@ -52,6 +54,8 @@ export function addTemplate(game: Game, t: Template): number {
 export function addSample(game: Game): number {
   const at = step(SAMPLE_STEP, () => {
     const at = addSampleGame(game);
+    // (Its board game's Move by: as a template's.)
+    linkMoverDice({ dice: game.dice, rounds: game.rounds.slice(at) });
     // Its clues take the theme's clue text (only the new rounds': a clue already here keeps the look it has).
     followClueText(game, clueSlides({ ...game, rounds: game.rounds.slice(at), tiebreaker: undefined }));
     // Added to a game with rounds: a second "Jeopardy!" is "Jeopardy! (2)", as for a template.

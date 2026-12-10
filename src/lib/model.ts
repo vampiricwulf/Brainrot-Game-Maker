@@ -3805,7 +3805,9 @@ export function unlinkedButtonsOf(g: Game, d: DicePreset): Extract<Action, { do:
  * soon as it comes to have a name buttons roll (renamed, a new button's "d20"), so a load mostly finds nothing to link
  * (a link made on load would start the undo history again: migrationKeeps). Mostly: an Undo of only the name box's link
  * step, a reload with the caret still in the Dice name box, or dice that come in with a name buttons already roll (a
- * pasted or imported round's, ＋ Add dice, a duplicate) leave one for the load.
+ * pasted or imported round's, ＋ Add dice, a duplicate) leave one for the load. A board game's Move by is
+ * linked as its round comes in or 🎲 Dice is picked there (linkMoverDice), not by a rename to the name it says: that one
+ * is left for the load too.
  */
 export function linkButtonsTo(g: Game, d: DicePreset): void {
   for (const a of unlinkedButtonsOf(g, d)) {

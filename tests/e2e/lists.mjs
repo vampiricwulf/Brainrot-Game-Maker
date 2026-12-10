@@ -1298,6 +1298,35 @@ try {
   assert(await until(() => diceNamed('Ancient dice')), 'Undo of the rename shows the dice, named “Ancient dice” again');
   await page.locator('.editor > header').getByRole('button', { name: 'Redo (Ctrl+Y)' }).click();
   assert(await until(() => diceNamed('Gold dice')), 'and Redo shows them, named “Gold dice”');
+  // Dice named “d6”, what a board game moves by at first: picking 🎲 Dice in Move by and adding a board-game round link
+  // it to them (✎ Edit dice beside the box), so a reload has nothing to link and the undo history goes on.
+  await diceName.fill('d6');
+  assert(await until(async () => (await texts(diceList)).join() === 'd6,Lucky dice'), 'the dice renamed “d6”');
+  await roundTabsIn(page, { hasText: 'Dice board' }).click();
+  await page.getByLabel('Move by').selectOption('dice');
+  const editDice = page.getByRole('button', { name: '✎ Edit dice' });
+  assert(await until(async () => (await editDice.count()) === 1), 'Move by › 🎲 Dice moves by the saved dice named “d6”');
+  await page.getByRole('button', { name: '＋ Add round' }).click();
+  await page.getByRole('menuitem', { name: /Board game/ }).click();
+  assert(
+    await until(async () => (await page.locator('[data-round-name]').inputValue()) !== 'Dice board' && (await editDice.count()) === 1),
+    'and so does a board-game round added now',
+  );
+  // (The autosave is written a moment after the last change.)
+  await page.waitForTimeout(900);
+  const added = await undoTitle();
+  await page.reload();
+  await page.getByRole('button', { name: 'Open…' }).waitFor();
+  assert(
+    !!added?.includes('Added') && (await until(async () => (await undoTitle()) === added)),
+    `a reload keeps the undo history: the new round’s Move by was linked already (${added} / ${await undoTitle()})`,
+  );
+  // (Back to the one round, one space a turn.)
+  for (let i = 0; i < 2; i++) await page.locator('.editor > header').getByRole('button', { name: 'Undo (Ctrl+Z)' }).click();
+  assert(
+    await until(async () => (await roundTabsIn(page).count()) === 1 && (await page.getByLabel('Move by').inputValue()) === 'step'),
+    'Undo takes the round away again, then puts Move by back',
+  );
   // In play: the space's card has 🎲 Roll Lucky dice, and it rolls them.
   await page.getByRole('button', { name: '▶ Play' }).click();
   await startNewGame(page);
