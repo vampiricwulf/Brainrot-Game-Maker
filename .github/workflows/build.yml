@@ -5,6 +5,9 @@ name: Build
 # version this push is released as (scripts/version.mjs: the last release's, stepped up by the changelog lines the
 # push adds), then publish them as GitHub Release vX.Y.Z, marked latest. The app checks that release for updates.
 # The single-file app is also put up as the GitHub Pages site.
+# Shared Lists (tools/shared-lists/), a tool of its own, is checked, built and released along with it, under the same
+# number: its page and its .exe. Its artifacts are named shared-lists*, never brainrot-game-maker*, and it isn't on the
+# site.
 on:
   push:
     branches: [main]
@@ -57,10 +60,11 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-          # Both lockfiles: this job also installs the buzzer room's packages (buzzer/).
+          # Every lockfile: this job also installs the buzzer room's packages (buzzer/) and Shared Lists'.
           cache-dependency-path: |
             package-lock.json
             buzzer/package-lock.json
+            tools/shared-lists/package-lock.json
       - run: npm ci
       # The code is as Prettier lays it out (npm run format fixes it). Without npm run format:check's cache, so this is
       # the check that a stale cache can't fool.
@@ -75,6 +79,14 @@ jobs:
       - name: Buzzer room (buzzer/) dependencies and type check
         run: npm ci && npm run check
         working-directory: buzzer
+      # Nothing above looks at Shared Lists' code but Prettier. (Its live check, npm run test:live, reads real accounts
+      # from the sites: never run here.)
+      - name: Shared Lists (tools/shared-lists/) dependencies, type check and unit tests
+        run: npm ci && npm run check && npm test
+        working-directory: tools/shared-lists
+      - name: Shared Lists, the page
+        run: npm run build
+        working-directory: tools/shared-lists
       - name: Every end-to-end file is in one e2e shard
         run: node scripts/e2e-shard.mjs --check
       - name: Install Chromium (headless shell) for the end-to-end test
@@ -115,6 +127,14 @@ jobs:
         with:
           name: brainrot-game-maker
           path: out/brainrot-game-maker.html
+      # An artifact of its own: the site job puts everything in the one above up as the site.
+      - name: Name Shared Lists' page
+        run: mkdir -p out && cp tools/shared-lists/dist/index.html out/shared-lists.html
+      - uses: actions/upload-artifact@v6
+        with:
+          name: shared-lists
+          path: out/shared-lists.html
+          if-no-files-found: error
 
   e2e:
     # The full end-to-end suite, split into shards that run side by side (scripts/e2e-shard.mjs says which files each
@@ -222,6 +242,27 @@ jobs:
         run: mkdir -p dist && echo '<!doctype html>' > dist/index.html
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
 
+  shared-lists-rust:
+    # Shared Lists' Rust unit tests (tools/shared-lists/src-tauri: which addresses it opens, the names it saves under),
+    # as the job above does the app's. It doesn't hold up the release either: a failure marks the run red. A job of its
+    # own, so the two apps' Rust caches stay apart (rust-cache keeps one for each job's id).
+    name: Shared Lists' Rust tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tools/shared-lists/src-tauri
+      - name: Tauri's Linux build prerequisites (WebKitGTK), and Wayland's for its Save dialog (rfd)
+        timeout-minutes: 15
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libssl-dev libwayland-dev
+      # As above: the page is built into the binary, and the tests don't use it.
+      - name: Placeholder page
+        run: mkdir -p tools/shared-lists/dist && echo '<!doctype html>' > tools/shared-lists/dist/index.html
+      - run: cargo test --locked --manifest-path tools/shared-lists/src-tauri/Cargo.toml
+
   windows:
     # The desktop app (Tauri). Skipped for pull requests (desktop.yml covers src-tauri changes there).
     if: github.event_name != 'pull_request'
@@ -274,6 +315,45 @@ jobs:
             out/*.exe
             out/*.sig
 
+  shared-lists-windows:
+    # Shared Lists' desktop app (Tauri), stamped with the release's version. A job of its own, beside the app's: neither
+    # waits for the other, and their caches stay apart (npm's by the lockfile named below, Rust's by the job's id). It
+    # isn't signed, and doesn't update itself.
+    if: github.event_name != 'pull_request'
+    needs: version
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: tools/shared-lists/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tools/shared-lists/src-tauri
+      - run: npm ci
+        working-directory: tools/shared-lists
+      # (At the top folder: the script uses none of its packages.)
+      - name: Stamp the version (${{ needs.version.outputs.version }})
+        run: node scripts/version.mjs set "${{ needs.version.outputs.version }}"
+      # (It builds the page first: beforeBuildCommand in tauri.conf.json.)
+      - run: npx tauri build
+        working-directory: tools/shared-lists
+      - name: Collect the .exe
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item 'tools/shared-lists/src-tauri/target/release/Shared Lists.exe' out/shared-lists-portable.exe
+          Get-ChildItem out
+      - uses: actions/upload-artifact@v6
+        with:
+          name: shared-lists-windows
+          path: out/shared-lists-portable.exe
+          if-no-files-found: error
+
   site:
     # Every push to main: the release file is also the GitHub Pages site (https://vampiricwulf.github.io/Brainrot-Game-Maker/),
     # so the app runs in a browser with nothing to download. It waits only for the build, so the site is up before the
@@ -315,7 +395,8 @@ jobs:
   release:
     # Every push to main: release vX.Y.Z (a new tag on this commit), marked latest. The app's update check reads it.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [version, build, windows]
+    # (With the app's files go Shared Lists', so it waits for both .exe files.)
+    needs: [version, build, windows, shared-lists-windows]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -329,8 +410,25 @@ jobs:
           merge-multiple: true
       - uses: actions/download-artifact@v7
         with:
+          pattern: shared-lists*
+          path: out
+          merge-multiple: true
+      - uses: actions/download-artifact@v7
+        with:
           name: release-notes
           path: out
+      # A pattern that matches no artifact isn't an error to download-artifact, so a missing file is caught here, before
+      # anything is published. (The .sig isn't asked for: there is none without the UPDATE_SIGNING_KEY secret.)
+      - name: Every file of the release is here
+        run: |
+          missing=0
+          for file in brainrot-game-maker.html brainrot-game-maker-portable.exe shared-lists.html shared-lists-portable.exe; do
+            if [ ! -s "out/$file" ]; then
+              echo "::error title=Not released::$file is missing (or empty)"
+              missing=1
+            fi
+          done
+          exit $missing
       - name: Publish release v${{ needs.version.outputs.version }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -346,6 +444,10 @@ jobs:
             echo '**Downloads**'
             echo '- `brainrot-game-maker.html`: the whole app in one file. Download it and double-click to open it in Chrome, Edge or Firefox.'
             echo '- `brainrot-game-maker-portable.exe`: Windows desktop app, no install needed (uses the WebView2 runtime that Windows 10/11 already have). It updates itself: ⬆ Update in the editor when a new version is out.'
+            echo
+            echo 'Shared Lists, a separate tool, compares accounts’ anime and manga lists from MyAnimeList, Kitsu and AniList:'
+            echo '- `shared-lists-portable.exe`: Windows desktop app, no install needed (uses WebView2 too). It reads all three sites. It doesn’t update itself: download it again for a newer one.'
+            echo '- `shared-lists.html`: the same in one file, to open in Chrome, Edge or Firefox. It reads Kitsu and AniList only (MyAnimeList answers the desktop app only).'
             echo
             echo "Built from ${SHA:0:7}. Every push to \`main\` is released; see CHANGELOG.md for the whole history."
           } > notes.md
