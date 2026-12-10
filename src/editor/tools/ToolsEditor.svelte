@@ -121,11 +121,16 @@
     renaming = null;
     const to = name.trim();
     // (🎲 Roll dice buttons that roll the dice by their old name or say the new one are linked to them: renameDice.)
+    // (Filed under the dice, also when it links a button on a space: Undo and Redo come back here.)
     if (to && to !== item.name)
-      step(`Renamed ${kind} “${item.name}” to “${to}”`, () => {
-        if (kind === 'dice') renameDice(game, item as DicePreset, to);
-        else item.name = to;
-      });
+      step(
+        `Renamed ${kind} “${item.name}” to “${to}”`,
+        () => {
+          if (kind === 'dice') renameDice(game, item as DicePreset, to);
+          else item.name = to;
+        },
+        kind === 'dice' ? { place: { tab: 'tools', dice: item.id } } : undefined,
+      );
     if (refocus) focusItem(item.id);
   }
   const focusAll = (el: HTMLInputElement) => {

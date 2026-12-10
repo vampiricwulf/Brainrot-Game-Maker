@@ -1292,6 +1292,12 @@ try {
     await until(async () => ((await undoTitle()) ?? '').includes('Renamed dice “Ancient dice” to “Gold dice”')),
     `a reload keeps the undo history: the rename linked the button that said the new name (${await undoTitle()})`,
   );
+  // Its Undo and Redo come back to the dice, not to the space whose button it linked.
+  const diceNamed = async (name) => (await diceName.count()) === 1 && (await diceName.inputValue()) === name;
+  await page.locator('.editor > header').getByRole('button', { name: 'Undo (Ctrl+Z)' }).click();
+  assert(await until(() => diceNamed('Ancient dice')), 'Undo of the rename shows the dice, named “Ancient dice” again');
+  await page.locator('.editor > header').getByRole('button', { name: 'Redo (Ctrl+Y)' }).click();
+  assert(await until(() => diceNamed('Gold dice')), 'and Redo shows them, named “Gold dice”');
   // In play: the space's card has 🎲 Roll Lucky dice, and it rolls them.
   await page.getByRole('button', { name: '▶ Play' }).click();
   await startNewGame(page);
