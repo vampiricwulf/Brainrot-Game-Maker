@@ -1577,7 +1577,7 @@ try {
   const back3 = box.getByRole('button', { name: 'Back 3 spaces', exact: true });
   await back3.waitFor({ timeout: 8000 });
   // For Ann (the spin's “Who was it for?”): the coin, the card and the move are hers.
-  await box.locator('.chip[data-player-id="p1"]').click();
+  await box.locator('.row', { hasText: 'Who was it for?' }).locator('.chip[data-player-id="p1"]').click();
   const coinWords = (
     await box
       .locator('.row', { has: five.getByRole('button', { name: 'Back 3 spaces', exact: true }) })
@@ -1665,7 +1665,7 @@ try {
   await kept.waitFor({ state: 'detached', timeout: 5000 });
   await stepButton(box, '🎡 Spin!').click();
   await back3.waitFor({ timeout: 8000 });
-  await box.locator('.chip[data-player-id="p1"]').click();
+  await box.locator('.row', { hasText: 'Who was it for?' }).locator('.chip[data-player-id="p1"]').click();
   // N in the Move's check: the move without the card. The wheel goes, Ann walks back 3 again, and the coin waits again.
   await back3.click();
   await goOnCheck(five, { ready: true }).waitFor();
