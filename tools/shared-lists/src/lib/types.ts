@@ -1,4 +1,4 @@
-// What the tool knows of an account's list, in one shape for both sites.
+// What the tool knows of an account's list, in one shape for every site.
 
 export type Site = 'mal' | 'kitsu' | 'anilist';
 export type Kind = 'anime' | 'manga';

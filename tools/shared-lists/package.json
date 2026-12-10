@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Compare anime and manga lists from MyAnimeList and Kitsu accounts: what they share, each account's score and status, and the average.",
+  "description": "Compare anime and manga lists from MyAnimeList, Kitsu and AniList accounts: what they share, each account's score and status, and the average.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
