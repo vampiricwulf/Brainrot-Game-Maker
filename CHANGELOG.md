@@ -12,16 +12,11 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
-## Unreleased
-
-### Added
-
-- Shared Lists: a separate tool, now in every release. It compares several accounts' anime and manga lists from MyAnimeList, Kitsu and AniList: which titles they have in common, each account's score and status for them, and what the shared titles are (genres, themes, studios, years), in charts and a table. Get `shared-lists-portable.exe` (Windows, no install, reads all three sites) or `shared-lists.html` (opens in a browser, reads Kitsu and AniList only) (569eefca, 7217631f, 39113098).
-
 ## 2026-12-10
 
 ### Added
 
+- Shared Lists: a separate tool, now in every release. It compares several accounts' anime and manga lists from MyAnimeList, Kitsu and AniList: which titles they have in common, each account's score and status for them, and what the shared titles are (genres, themes, studios, years), in charts and a table. Get `shared-lists-portable.exe` (Windows, no install, reads all three sites) or `shared-lists.html` (opens in a browser, reads Kitsu and AniList only) (569eefca, 7217631f, 39113098).
 - A picture on a question pop-up's slide can be 🙈 Hidden in play (in ✎ Question…) and uncovered by a click on the stage, the 🙈 Hidden here row or Q; it's covered again each time the question is asked, and one ticked 🏅 Ranked when uncovered is ranked afresh each time (an earlier time's placement points stay). A 👁 Show button aimed at such a picture names it in play in one window by its card only ("card 1"), never the secret space, 🔒 token or object it's on. An older version keeps such a picture covered (57b30327, 36c731f5, b2ceb529, 1ebfdd12).
 - 📺 Show their answers on a ✍ question pop-up: once its answer is up, its box puts the typed answers on the stage, grouped (or how many picked each choice), with names if you like, in the pop-up itself; it comes down when you hide the answer or put the pop-up away (efcc413b, 36c731f5).
 - A 🚪 Go to a screen button has Arrive at, so a lever, a character, a token's Spend or a wheel slice can choose where the party arrives (2e741b2f).
