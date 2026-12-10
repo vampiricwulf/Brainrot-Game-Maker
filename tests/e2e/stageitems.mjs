@@ -262,6 +262,19 @@ try {
   assertEq(await stage.locator('.item-handles .guide').count(), 0, 'the guide goes once it’s let go');
   const snapped = /** @type {{ x: number, y: number, width: number, height: number }} */ (await items.nth(1).boundingBox());
   assert(Math.abs(snapped.x + snapped.width / 2 - midX) < 1, `a drag near the middle snapped it there (${snapped.x + snapped.width / 2} vs ${midX})`);
+  // The text box's words being typed, the picture's move taken back and done again under them: they stay.
+  await items.first().click({ button: 'right' });
+  await openMenu(page)
+    .getByRole('menuitem', { name: /Edit its words/ })
+    .click();
+  await strip.locator('input').fill('Half typed');
+  const pictureX = async () => ((await items.nth(1).boundingBox()) ?? { x: NaN }).x;
+  await hostPanelIn(page).locator('button[title^="Undo"]').first().click();
+  await until(async () => Math.abs((await pictureX()) - pb.x) < 1, 'the picture back where it was');
+  assertEq(await strip.locator('input').inputValue(), 'Half typed', '↶ Undo of something else on the stage keeps the words being typed for the text box');
+  await strip.getByRole('button', { name: 'Cancel' }).click();
+  await hostPanelIn(page).locator('button[title^="Redo"]').first().click();
+  await until(async () => Math.abs((await pictureX()) - snapped.x) < 1, 'the picture in the middle again');
   await items.first().click({ button: 'right' });
   const itemLines = await menuLines(page);
   for (const l of [

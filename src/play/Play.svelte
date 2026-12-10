@@ -5215,6 +5215,7 @@
     const el = findItem(session, a.id)?.el;
     if (el?.kind !== 'text') return null;
     return {
+      key: a,
       text: 'The text box’s words:',
       field: 'Text',
       value: el.text,

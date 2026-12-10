@@ -161,6 +161,17 @@ try {
     (await plainPlayers.locator('[data-score-chip]').first().innerText()).includes('$500'),
     '👥 Players: ✎ on Ann’s score asks under the row, and sets it ($500)',
   );
+  // Asked again, the score changing under it (↶ Undo, ↷ Redo): the box goes with it until it's typed in.
+  await scoreSet.click();
+  const rowBox = rowAsk.getByRole('textbox');
+  await hostPanelIn(page).locator('button[title^="Undo:"]').first().dispatchEvent('click');
+  await until(async () => (await rowBox.inputValue()) === '0', { what: 'the row’s score box on the score Ann is back on' });
+  await rowBox.fill('800');
+  await hostPanelIn(page).locator('button[title^="Redo:"]').first().dispatchEvent('click');
+  await until(async () => (await plates().first().locator('.score').innerText()) === '$500', { what: 'Ann on $500 again' });
+  assert((await rowBox.inputValue()) === '800', 'that box follows her score until something is typed in it, which then stays');
+  await rowBox.press('Escape');
+  await rowAsk.waitFor({ state: 'detached' });
   await page.keyboard.press('Escape');
   await plainPlayers.waitFor({ state: 'detached' });
   const setTip = (await hostPanelIn(page).locator('button[title^="Undo:"]').getAttribute('title')) ?? '';
@@ -641,12 +652,20 @@ try {
   await page.keyboard.press('Escape');
 
   section('With the audience window: I opens 👥 Players with the cards');
-  await play(counters, { dual: true });
+  await play(
+    (game) => {
+      counters(game);
+      // (One of a kind, 🔒: what moving it asks is checked below. A bar, so that it's on the menu of who hasn't got it too.)
+      game.statFields.push({ id: 'f_crown', name: 'Crown', type: 'number', start: 0, min: 0, max: 1, unique: true, audience: 'hidden', display: 'bar' });
+    },
+    { dual: true },
+  );
   await page.locator('body').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('i');
   const dualWin = page.getByRole('dialog', { name: 'Players' });
   await dualWin.waitFor();
   assert((await dualWin.getByRole('group', { name: "Ann's card" }).count()) === 1, 'two windows: I opens 👥 Players with the cards');
+  await dualWin.getByLabel('Give Bob a token').selectOption({ label: 'Crown' });
   await closePlayers();
   assert(true, 'Esc puts it away');
 
@@ -719,6 +738,41 @@ try {
     await strip.waitFor({ state: 'detached', timeout: 3000 });
     await until(async () => (await undo.getAttribute('title'))?.includes('Ann’s tokens changed'), { what: 'the token set (↶ Undo says so)' });
     assert(true, 'and ✎ Set pressed just then sets it');
+
+    // ＋ 1 on a 🔒 one of a kind Bob holds asks to move it: its name goes as the window closes, and who holds it.
+    const [aud2] = await Promise.all([page.waitForEvent('popup'), hostPanelIn(page).getByRole('button', { name: 'Reopen (A)' }).click()]);
+    await hostPanelIn(page).locator('[data-audience-lost]').waitFor({ state: 'detached' });
+    await annMenu('Crown');
+    await openMenu(page).getByRole('menuitem', { name: '＋ 1', exact: true }).click();
+    await mark();
+    const moveSays = async () => (await strip.innerText()).replace(/\s+/g, ' ');
+    assert((await moveSays()).includes('Bob has Crown: move to Ann?'), `with the audience window, ＋ 1 asks to move it by name (${await moveSays()})`);
+    await aud2.close();
+    await hostPanelIn(page).locator('[data-audience-lost]').waitFor();
+    const moveMasked = `${await moveSays()} ${await strip.locator('[data-ask]').getAttribute('aria-label')}`;
+    assert(
+      (await same()) && /Someone else has 🔒 Token \d: move it to Ann\?/.test(moveMasked) && !/Crown|Bob/.test(moveMasked),
+      `the audience window closed: the same question names neither it nor who holds it (${moveMasked})`,
+    );
+    await strip.getByRole('button', { name: 'Cancel' }).click();
+    await strip.waitFor({ state: 'detached' });
+
+    // The same asked on her card in 👥 Players.
+    const [aud3] = await Promise.all([page.waitForEvent('popup'), hostPanelIn(page).getByRole('button', { name: 'Reopen (A)' }).click()]);
+    await hostPanelIn(page).locator('[data-audience-lost]').waitFor({ state: 'detached' });
+    await page.locator('body').click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press('i');
+    const cards = dualWin;
+    await cards.waitFor();
+    await cards.getByLabel('Give Ann a token').selectOption({ label: 'Crown' });
+    const cardAsk = cards.getByRole('group', { name: "Ann's card" }).locator('[data-ask]');
+    await cardAsk.getByText('Bob has Crown: move to Ann?').waitFor();
+    await aud3.close();
+    await hostPanelIn(page).locator('[data-audience-lost]').waitFor({ state: 'attached' });
+    const cardSays = (await cardAsk.innerText()).replace(/\s+/g, ' ');
+    assert(/Someone else has 🔒 Token \d: move it to Ann\?/.test(cardSays) && !/Crown|Bob/.test(cardSays), `and so on her card in 👥 Players (${cardSays})`);
+    await cardAsk.getByRole('button', { name: 'Cancel' }).click();
+    await closePlayers();
   }
 
   section('20 players with four tokens each on the plates: “+N”, nothing cut off');
