@@ -849,7 +849,8 @@ in one window as it does for a 🤫 offer (`:46`), and Confirm's score events an
   button pressed alone, a ▶ Run all that did nothing else) belongs to the move that landed, not to whatever step is
   newest when it's pressed (build review: the board's last move has an id of its own, and the card keeps it; a later
   move in the same turn, such as the landing's own Back 1 or a second Move, carries the turn's earlier landings on, so
-  the card stays up and Next turn ▶ still asks about it), and the button pressed on the landed space's own card puts
+  the card stays up and Next turn ▶ still asks about it; the player who made that move removed from the show, the
+  landings it carried stay), and the button pressed on the landed space's own card puts
   it under the landing box, as ▶ Run all there does.
 - **Not included**: a card for "Everyone"; 🎁 reward lists (tokens only); a slice's Score and a question's Worth stay
   two things.

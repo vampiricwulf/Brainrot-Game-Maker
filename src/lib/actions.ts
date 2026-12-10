@@ -835,7 +835,9 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
  * (`hide`: one window, “? (secret)” for a secret space not revealed yet).
  */
 function moveEach(board: BoardGameRound, bs: BoardGameState, who: string[], steps: number, hide: boolean, seen: SpaceSeen): string {
-  const before = bs.last;
+  // (The last move of a player since removed from the show, kept only for the turn's earlier landings (syncPlayers), is
+  // nobody's to keep: the move made now is the last.)
+  const before = bs.last && bs.order.includes(bs.last.playerId) ? bs.last : undefined;
   // The mover's buttons from this turn (the spaces passed, and the one landed on: landing counts as passing) stay offered
   // after a "Back 3" from there, so a Start bonus passed on the way isn't lost by pressing that first.
   const kept = before && (before.turn ?? 0) === (bs.turns ?? 0) ? [...before.passed, ...(before.landed ? [before.landed] : [])] : [];

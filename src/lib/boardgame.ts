@@ -259,8 +259,14 @@ function syncPlayers(session: Session, round: BoardGameRound, bs: BoardGameState
   bs.turn = keep ? bs.order.indexOf(keep) : 0;
   // A way to pick for someone who left isn't asked any more.
   if (bs.fork && !ids.includes(bs.fork.playerId)) bs.fork = undefined;
-  // Nor their last move's buttons, nor their move being shown.
-  if (bs.last && !ids.includes(bs.last.playerId)) bs.last = undefined;
+  // Nor their last move's buttons, nor their move being shown. The turn's earlier landings it carried on (`was`) stay: a
+  // score card of one not dealt with stays up till the turn ends. (Left as it is once stripped: this runs on every
+  // roster change.)
+  if (bs.last && !ids.includes(bs.last.playerId)) {
+    const { playerId, passed, turn, was, ...own } = bs.last;
+    if (!was?.length) bs.last = undefined;
+    else if (passed.length || Object.values(own).some((x) => x !== undefined)) bs.last = { playerId, passed: [], turn, was };
+  }
   if (bs.hop && !ids.includes(bs.hop.playerId)) bs.hop = undefined;
   rehome(round, bs);
 }

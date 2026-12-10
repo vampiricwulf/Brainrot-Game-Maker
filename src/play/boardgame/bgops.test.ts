@@ -5,7 +5,7 @@ import { newGame } from '../../lib/model';
 import { addScreenBeside, ensureWorld, newRpgRound } from '../../lib/rpg';
 import { newLive } from '../../lib/live';
 import { ensureBoard, movePlayer, newBoardGameRound, spaceSaid, spaceShown } from '../../lib/boardgame';
-import { goToRound, newSession } from '../../lib/session';
+import { goToRound, newSession, removePlayer } from '../../lib/session';
 import { newWheel } from '../../lib/tools';
 import { forgetGameParts, newStatField, redoAction, stepText, undoAction } from '../../lib/toolset';
 import { runAction, type CardOffer } from '../../lib/actions';
@@ -938,6 +938,45 @@ describe('board game: the host’s moves on the stage', () => {
     turnNow(game, session);
     moveNow(game, session, 1);
     expect(bs().last!.was).toBeUndefined();
+  });
+
+  it('a landing’s card pressed alone stays up when the turn’s last mover, another player, is removed from the show', () => {
+    const { game, session, round, bs } = playing();
+    const steal: Action = { id: 'steal', do: 'score', amount: 0, card: true, effect: { kind: 'steal', amount: 200 } };
+    const move = (steps: number): Action => ({ id: `m${steps}`, do: 'steps', steps, who: 'ask' });
+    const thief = Object.assign(round.spaces[1], { name: 'Thief', onLand: [steal, move(3), move(1)] as Action[] });
+    // (A fork on Space 3: Bob's move stops there, and the way picked for him makes him the last mover.)
+    round.spaces[2].next = [round.spaces[3].id, round.spaces[8].id];
+    const press = (a: Action, chosen: string[]) =>
+      runLanding(game, session, thief, () =>
+        runAction({ game, session, live: newLive(), board: round, bs: bs(), selected: chosen, chosen, ...offersIn(session, 'land', bs()) }, a),
+      );
+    scoreWaits.list = [];
+    moveNow(game, session, 1);
+    const landing = bs().last!.id;
+    press(steal, ['a']);
+    // Thief's Move 3 for Bob stops at the fork; the host picks his way.
+    press(move(3), ['b']);
+    expect(bs().fork?.playerId).toBe('b');
+    moveNow(game, session, bs().fork!.stepsLeft, round.spaces[3].id);
+    expect([bs().last!.playerId, bs().last!.was]).toEqual(['b', [landing]]);
+    // Bob leaves the show: it's still Ann's turn, and nobody confirmed or skipped her card, so it waits (Next turn ▶ asks).
+    removePlayer(session, 'b', game);
+    ensureBoard(session, game, round);
+    expect(scoresAt(session, 'land').map((o) => o.land)).toEqual([landing]);
+    // (No landing box for Bob's move: nothing of his is offered.)
+    expect(bs().last).toMatchObject({ passed: [], was: [landing] });
+    expect([bs().last!.landed, bs().last!.id]).toEqual([undefined, undefined]);
+    const kept = bs().last;
+    ensureBoard(session, game, round);
+    expect(bs().last).toBe(kept);
+    // Thief's Move 1 for Ann: her new landing is shown, the card still up.
+    press(move(1), ['a']);
+    expect([bs().last!.playerId, bs().last!.landed]).toEqual(['a', round.spaces[2].id]);
+    expect(scoresAt(session, 'land').map((o) => o.land)).toEqual([landing]);
+    // The next turn takes it off.
+    turnNow(game, session);
+    expect(scoresAt(session, 'land')).toEqual([]);
   });
 
   it('a landing action that moves them on leaves the new landing still to run (and its Undo the old one)', () => {
