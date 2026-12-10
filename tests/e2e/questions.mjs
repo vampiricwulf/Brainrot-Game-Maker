@@ -521,6 +521,8 @@ try {
   await goOnCheck(host).waitFor();
   const coming = await checkItem(host, 'answers').innerText();
   assert(coming.includes('❓') && coming.includes('Cy hasn’t yet'), `👁 Reveal answer asks while Cy’s answer is still coming (${coming.replace(/\s+/g, ' ')})`);
+  // (A click in its first moment is held back: wait for its guard to end.)
+  await goOnCheck(host, { ready: true }).waitFor();
   await anyway(host).click();
   await goOnCheck(host).waitFor({ state: 'detached' });
   await strip.locator('.choice.right').waitFor();
