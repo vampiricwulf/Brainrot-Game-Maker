@@ -921,7 +921,8 @@ try {
   const fc3 = finalControlsIn(p3);
   const rows3 = fc3.locator('.pl');
   const played3 = () => wagerTile.evaluate((e) => e.classList.contains('used'));
-  const scores3 = async () => (await playerRowsIn(p3).locator('.score').allInnerTexts()).join(' ');
+  // (The stage's plates: the host panel has no player rows during the reveals.)
+  const scores3 = async () => (await stageBoxIn(p3).locator('.plate .score').allInnerTexts()).map((t) => t.trim()).join(' ');
   const scoresAre = async (/** @type {string} */ want, /** @type {string} */ what) =>
     assert(await until(async () => (await scores3()) === want, { timeout: 10_000 }), `${what} (${await scores3()})`);
   const said3 = (/** @type {string} */ words) => toastsIn(p3, { hasText: words }).first().waitFor();
