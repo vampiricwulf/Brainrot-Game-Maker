@@ -1113,7 +1113,10 @@ export interface FinalState {
    * clue's id: rounds and clues have their ids from one set).
    */
   roundId?: Id;
-  /** A 💰 wager tile's only: who picked it as it first opened (null: nobody was picking). Kept until it is left unplayed. */
+  /**
+   * A 💰 wager tile's only: who picked it as this play of it opened (null: nobody was picking). Kept for an Undo of its
+   * close and a ↶ Reopen; left unplayed, or put back and picked again, whoever picks it then.
+   */
   picker?: Id | null;
   /** Players taking part (others sat out, e.g. score ≤ 0). */
   players: Id[];

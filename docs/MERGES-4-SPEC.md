@@ -242,8 +242,9 @@ marks a choice of this spec, listed again in Part 6):
       above). The Type hint has no second line.
     - **A Final round still never gives a reward** (`docs/SPEC.md:1778`): the giving is tied to the tile, W.4 "The 🎁
       reward".
-11. **Turn order and the pick afterwards.** Who picked the tile is noted as it first opens (the picker then, or
-    nobody) and kept with its state until it is left unplayed. When it closes, `pickerAfterClose(game, session, false)`
+11. **Turn order and the pick afterwards.** Who picked the tile is noted as this play of it opens (the picker
+    then, or nobody) and kept with its state for an Undo of its close and a ↶ Reopen. Left unplayed, or put back on the
+    board and picked again, whoever picks it then picked it. When it closes, `pickerAfterClose(game, session, false)`
     (`src/lib/picker.ts:91-104`) names who picks next: in a seat-order round the seat after whoever picked it; in an
     alternating round the same (as when nobody got a tile right); in the other policies the picker stays. A right
     answer on a wager tile never takes the pick (the spec's: several players can be right at once). **Closing it a
@@ -297,7 +298,8 @@ marks a choice of this spec, listed again in Part 6):
 wager?: true;
 
 // src/lib/model.ts, in FinalState (:1083)
-/** A 💰 wager tile's only: who picked it as it first opened (null: nobody was picking). Kept until it is left unplayed. */
+/** A 💰 wager tile's only: who picked it as this play of it opened (null: nobody was picking). Kept for an Undo of its
+ *  close and a ↶ Reopen; left unplayed, or put back and picked again, whoever picks it then. */
 picker?: Id | null;
 ```
 
@@ -652,11 +654,12 @@ Final, except the exits, the clock and the words named above.
 **Four new functions, all in `src/lib/toolset.ts` beside `closeClue`.** (`toolset.ts` imports `session.ts`, never the
 other way: `stashFinal`, `session.ts:1248`, is exported for them.)
 
-- `openWagerTile(session, game, ref)`: not a step, as opening a tile is not. It reads the kept state's `picker` first
-  (`session.finals[id]`, or `session.final` when it names this tile). Then: `openedAt` to now (so an older tile's quick
+- `openWagerTile(session, game, ref, again = false)`: not a step, as opening a tile is not. `again` is the same play of
+  it opened again: an Undo of its close, a ↶ Reopen. It reads the kept state's `picker` first (`session.finals[id]`, or
+  `session.final` when it names this tile). Then: `openedAt` to now (so an older tile's quick
   ↶ Reopen is refused, `closedClue`, `:1615`); `currentClue`, `slide`, `revealed`, `answerWall`, `dd`, `partner`
   cleared; `startFinal(session, game, wagerView(…))`, which lands on the wagers, or on the reveals for a state kept at
-  them. Last, `session.final.picker` is the kept one if there was one (null counts), else the picker now
+  them. Last, `session.final.picker` is the kept one if it opens `again` and there was one (null counts), else the picker now
   (`currentPickerId ?? null`), and `session.tilePicker` is set from it (deleted for null). Called from `pick`
   (`Play.svelte:2689`) in place of `openClue` when `isWagerTile`; `pick` then plays the tile-open cue and starts no
   countdown.

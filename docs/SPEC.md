@@ -1152,7 +1152,8 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    nobody named gives the card nobody): a Daily Double's player or a
    🤝 partner clue's picker as the host named them ("Who picked it?", "Ann picked it · Change"), also when nobody was
    picking as it opened; else whoever was picking as it opened (`Session.tilePicker`; nobody: the seat after the picker
-   now); a 💰 wager tile's is whoever was picking as it first opened, kept with its wagers (`FinalState.picker`), and its
+   now); a 💰 wager tile's is whoever was picking as this play of it opened, kept with its wagers (`FinalState.picker`) for
+   an Undo of its close and a ↶ Reopen (put back and picked again: whoever picks it then), and its
    close counts as one nobody got right, so a right answer there never takes the pick. Naming another player there never moves the ★ itself. ↩ Put back and ✓ Mark as played never move
    it, and Ctrl+Z on the close gives it back. The status line says the rule: "Maya picks (in seat order: Sam next)",
    "Maya picks (a right answer takes the pick, else Sam)", "Maya picks (keeps the pick)", on the ★ chip (its menu's ★

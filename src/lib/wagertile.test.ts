@@ -775,6 +775,30 @@ describe('opening, leaving and closing it (toolset.ts)', () => {
     }
   });
 
+  it('put back and picked again by another player, its pick passes on from them, not from who picked it the first time', () => {
+    for (const picker of ['seat', 'alternate'] as const)
+      for (const again of ['undo', 'reopen'] as const) {
+        const { game, session, round, clue } = wagerShow();
+        const said = `${picker} ${again}`;
+        round.picker = picker;
+        toReveals(session, game);
+        closeWagerTile(session, game);
+        expect(session.currentPickerId, said).toBe('b');
+        // (Other tiles played meanwhile, the pick gone on to Cat.)
+        setPicker(session, 'c');
+        toggleUsed(session, clue.id);
+        later();
+        openWagerTile(session, game, WAGER_REF);
+        closeWagerTile(session, game);
+        expect(session.currentPickerId, said).toBe('a');
+        // That play's own close done again: the same seat.
+        if (again === 'undo') undoAction(session, game);
+        else expect(reopenWagerTile(session, game, clue.id), said).toBe(true);
+        closeWagerTile(session, game);
+        expect(session.currentPickerId, said).toBe('a');
+      }
+  });
+
   it('opened again, and whoever the host had named since taken out: closed again, the pick stays where its close left it', () => {
     for (const picker of ['seat', 'alternate'] as const) {
       const { game, session, round, clue } = wagerShow();

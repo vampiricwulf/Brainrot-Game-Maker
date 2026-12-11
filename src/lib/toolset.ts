@@ -1695,15 +1695,16 @@ export function reopenClue(session: Session, game: Game, clueId: string): boolea
 
 /**
  * Open a 💰 Everyone wagers tile: its category on stage and the wagers taken (or its reveals, for one closed at them).
- * Not a step, as opening a tile isn't. Who picked it is noted with its state as it first opens, and kept until it's left
- * unplayed, so closing it again passes the pick on from the same player.
+ * Not a step, as opening a tile isn't. Who picked it is noted with its state as this play of it opens, and read back when
+ * the same play opens `again` (its close undone, or ↶ Reopen), so closing it again passes the pick on from the same
+ * player. Put back on the board and picked again, whoever picks it then picked it.
  */
-export function openWagerTile(session: Session, game: Game, ref: ClueRef): void {
+export function openWagerTile(session: Session, game: Game, ref: ClueRef, again = false): void {
   const found = getClue(game, ref);
   if (!found || !isWagerTile(found.clue)) return;
   const { category, clue } = found;
   const kept = session.final?.roundId === clue.id ? session.final : session.finals?.[clue.id]?.state;
-  const picker = kept?.picker !== undefined ? kept.picker : (session.currentPickerId ?? null);
+  const picker = again && kept?.picker !== undefined ? kept.picker : (session.currentPickerId ?? null);
   session.openedAt = Date.now();
   session.currentClue = null;
   delete session.slide;
@@ -1794,7 +1795,7 @@ function wagerTileOpens(session: Session, game: Game, clueId: string): ClueRef |
 function openWagerAgain(session: Session, game: Game | undefined, w: PlayedWager): void {
   const ref = game && wagerTileOpens(session, game, w.clue);
   if (!ref) return;
-  openWagerTile(session, game, ref);
+  openWagerTile(session, game, ref, true);
   if (w.at !== undefined) session.openedAt = w.at;
 }
 
