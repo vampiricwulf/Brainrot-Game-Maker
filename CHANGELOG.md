@@ -14,6 +14,10 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ## Unreleased
 
+### Added
+
+- 🖨 Answer key: it lists the questions that ❓ Ask a question buttons ask (a board game's spaces and zones, an RPG world's objects, wheel slices, die faces and tokens), each by where its button is, with what it's worth and who answers, and the tiebreaker's 🤫 cards.
+
 ### Fixed
 
 - Dice: a board game round pasted or imported from another copy of the game rolls the same dice from its Move by as from its 🎲 Roll dice buttons, when it says them by name and its own dice came in as a copy (“d6 (copy)”). The Move by rolled this game's “d6” (7eadc625).

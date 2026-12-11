@@ -3,7 +3,7 @@ import { uploadedFamily } from './fonts';
 import { defaultEdits } from './imageedit';
 import { isBoard, isFinal, newImageEl, newVideoEl, textSlide, type Action, type MediaRef, type Slide } from './model';
 import { jeopardyGame } from './testgame';
-import { allCardSlides, allSlides, coveredItems, fileDeleted, itemFileDeleted, mediaPath, mediaPaths, mediaUsage } from './usage';
+import { allCardSlides, allSlides, buttonLists, coveredItems, fileDeleted, itemFileDeleted, mediaPath, mediaPaths, mediaUsage } from './usage';
 import { cardUses } from './phonecopies';
 import { newBoardGameRound, newBoardSpace } from './boardgame';
 import { newDeal } from './deals';
@@ -284,5 +284,49 @@ describe('a board game zone’s buttons (MERGES-3-SPEC §Z.5)', () => {
     for (const id of ['zcard', 'zpop', 'zsound']) expect(used.get(id), id).toBeGreaterThan(0);
     // (A question button's covered picture is a card a Show button can aim at.)
     expect(coveredItems(game).map((x) => x.where)).toContain('Race · Shadow Realm › question › Card 1');
+  });
+});
+
+describe('every Buttons list in the game (buttonLists)', () => {
+  it('says where each is, and what it belongs to: a board game round, an RPG world, or the tools', () => {
+    const game = jeopardyGame();
+    const sound = (id: string): Action[] => [{ id, do: 'sound', media: 'm' }];
+    const rpg = newRpgRound(game, 'Quest');
+    const world = game.worlds![0];
+    world.name = 'Hyrule';
+    const map = world.maps[0];
+    map.name = 'Overworld';
+    const cave = map.screens[0];
+    cave.name = 'Cave';
+    cave.slide.elements = [
+      { ...newImageEl('m'), name: 'Cat', role: { class: 'npc', actions: sound('cat') } },
+      { ...newImageEl('m'), name: '' },
+    ];
+    cave.variants = [
+      { id: 'v', name: 'Night', slide: { background: {}, elements: [{ ...newImageEl('m'), name: 'Cat', role: { class: 'npc', actions: sound('night') } }] } },
+    ];
+    const bg = newBoardGameRound('Race');
+    const space = newBoardSpace(0, 0, 'Space 3');
+    space.onPass = sound('pass');
+    space.onLand = sound('land');
+    bg.spaces = [space];
+    bg.zones = [{ id: 'z', name: 'Jail', slide: textSlide(''), actions: sound('zone') }];
+    const wheel = newWheel('Prizes');
+    wheel.segments = [{ ...wheel.segments[0], label: 'Quiz', actions: sound('slice') }];
+    game.wheels = [wheel];
+    game.statFields = [{ id: 'k', name: 'Scroll', type: 'number', start: 0, audience: 'sheet', spendCost: 1, onUse: sound('token') }];
+    game.rounds.push(rpg, bg);
+    const inWorld = { kind: 'world', id: world.id };
+    const inRound = { kind: 'round', id: bg.id };
+    const ids = (l: Action[] | undefined) => (l ?? []).map((a) => a.id).join();
+    expect(buttonLists(game).map((l) => [ids(l.actions), l.where, l.name, l.group])).toEqual([
+      ['cat', 'Hyrule · Overworld · Cave · Cat', 'Overworld · Cave · Cat', inWorld],
+      ['', 'Hyrule · Overworld · Cave · object', 'Overworld · Cave · object', inWorld],
+      ['night', 'Hyrule · Overworld · Cave (Night) · Cat', 'Overworld · Cave · Cat', inWorld],
+      ['pass,land', 'Race · Space 3', 'Space 3', inRound],
+      ['zone', 'Race · Jail', 'Jail (zone)', inRound],
+      ['slice', 'Prizes: Quiz', 'Prizes: Quiz', { kind: 'tools' }],
+      ['token', 'Token: Scroll', 'Token: Scroll', { kind: 'tools' }],
+    ]);
   });
 });

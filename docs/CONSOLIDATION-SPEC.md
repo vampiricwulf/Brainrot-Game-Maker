@@ -5714,7 +5714,7 @@ Every question an area spec asked that isn't in Part 6 is settled as below. The 
 | D | Q5 🤫 cards on a pop-up | Moved to Part 6 Q16 (approved with the concept; D13 built unless the owner says no) |
 | D | Q6 a 🎁 reward on the tiebreaker | None |
 | D | Q7 non-tied phones' words before `notIn` | Moot on an up-to-date room (Part 4.1); a room without `'results'` says "Wait · You've had your go on this one" |
-| D | Q8 the answer key | Lists every pop-up question by object or space name (it's off stream) |
+| D | Q8 the answer key | Lists every pop-up question by object or space name (it's off stream). Built by `docs/MERGES-4-SPEC.md`, area K |
 | D | Q9 a pop-up over an open clue, the Final or the tiebreaker | Plays out loud |
 | E | 1 "You came 2nd" | "You came 2nd of 6" |
 | E | 2 "Tie — you rolled 2nd" | Kept |

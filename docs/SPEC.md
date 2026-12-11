@@ -1049,10 +1049,16 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     either (no answer preview in one window): the Single window card, the Going live note and the status line ("Answer
     hidden (one window: check your 🖨 answer key)") say so. The host's sheet is the 🖨 Answer key (the pre-game
     screen's 🖥 Display card, ❔ Help during the game, and that status line, whose "🖨 answer key" is a link to it,
-    with 📄 Save beside it to save it as a file): every clue, answer and host note, the Final and the
-    tiebreaker, as a page in a window of its own or saved as a file (src/lib/answerkey.ts), never drawn in the host
-    panel or on the stage. A board tile shows its focus ring only once the
-    host moves the keys with Tab or the arrow keys (not when Esc, N or a click puts them back on a tile: a stream crops
+    with 📄 Save beside it to save it as a file): every clue, answer and host note, the Final, the questions that
+    ❓ Ask a question buttons ask and the tiebreaker, as a page in a window of its own or saved as a file
+    (src/lib/answerkey.ts), never drawn in the host panel or on the stage. A button's question is listed by where the
+    button is (Where · Question · Answer · Notes), with what it's worth and who answers under that: a board game's under
+    its round, by space or zone; an RPG's after the rounds under "World: <name>", by map, screen and object (once, when
+    a screen's looks ask it alike; a look's own version is listed too, by the look); then wheel slices', die faces' and
+    tokens' under "Wheels, dice and tokens". Secret spaces and hidden objects go by their own names there, as the sheet
+    is off stream. Notes are the host notes, then the 🤫 cards (a tile's, a Final's, the tiebreaker's, a button's). A
+    button's question has no "played" mark, and a 🪧 Show a slide pop-up or a 💬 Talk isn't listed. A board tile
+    shows its focus ring only once the host moves the keys with Tab or the arrow keys (not when Esc, N or a click puts them back on a tile: a stream crops
     the stage), so the status line names the tile the keys are on ("Maya picks · pick a tile Enter opens Memes $200 ·
     arrows move"; not a secret, the stage shows the tile). The ring (white, in a dark band) stays at least 3 screen px
     on a scaled-down stage. `H` (⛶ Stage only: "H: your controls go away; in one window viewers see only the stage") hides the host controls (then

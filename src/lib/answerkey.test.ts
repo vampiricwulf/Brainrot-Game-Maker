@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from './testgame';
-import { newImageEl, newTextEl, setSlideText, textSlide, type BoardRound, type FinalRound } from './model';
+import { newImageEl, newTextEl, setSlideText, textSlide, type Action, type BoardRound, type FinalRound, type SlideElement, type World } from './model';
 import { answerKeyHtml, slideWords } from './answerkey';
+import { newBoardGameRound, newBoardSpace } from './boardgame';
+import { newRpgRound } from './rpg';
+import { newDice, newWheel } from './tools';
+import { duplicateLook } from './worldedit';
 import { wagerShow } from './wagertile.fixtures';
 
 function game() {
@@ -81,5 +85,167 @@ describe('answer key', () => {
     hidden.y = 900;
     s.elements.push(hidden, newImageEl('m1'));
     expect(slideWords(s)).toBe('Seen\nSecret line\n(🖼️ picture)');
+  });
+});
+
+type Ask = Extract<Action, { do: 'question' }>;
+const ask = (id: string, q: string, a: string, more: Partial<Ask> = {}): Ask => ({ id, do: 'question', question: textSlide(q), answer: textSlide(a), ...more });
+
+/** The sheet's part under a heading (up to the next one), as text: a cell a line, a cell's own lines kept as " / ". */
+function under(html: string, heading: string): string[] {
+  const part = html.split(/<h2>/).find((p) => p.startsWith(`${heading}</h2>`));
+  if (!part) return [];
+  return part
+    .slice(heading.length + 5)
+    .split(/<\/t[dh]>|<\/p>/)
+    .map((x) =>
+      x
+        .replace(/<br>|<div class="tags">/g, ' / ')
+        .replace(/<[^>]+>/g, '')
+        .trim(),
+    )
+    .filter(Boolean);
+}
+const HEAD = ['Where', 'Question', 'Answer', 'Notes'];
+
+describe('answer key: the questions that buttons ask', () => {
+  it('a board game round’s, by space and zone, with what each is worth and who answers', () => {
+    const g = game();
+    const bg = newBoardGameRound('Race');
+    const space = newBoardSpace(0, 0, 'Space 12');
+    space.secret = true;
+    space.onPass = [ask('p', 'Toll question', 'Pay up')];
+    space.onLand = [
+      ask('l', 'What has keys?', 'A piano', { value: 100, answers: 'trigger', hostNotes: 'A keyboard too' }),
+      { id: 'pop', do: 'popup', slide: textSlide('Only a sign') },
+    ];
+    bg.spaces = [space, newBoardSpace(1, 0, 'Nap time')];
+    bg.zones = [{ id: 'z', name: 'Jail', slide: textSlide(''), actions: [ask('z', 'The way out?', 'Doubles')] }];
+    g.rounds.push(bg);
+    const html = answerKeyHtml(g);
+    expect(under(html, 'Race')).toEqual([
+      ...HEAD,
+      ...['Space 12 / everyone answers', 'Toll question', 'Pay up', '—'],
+      ...['Space 12 / worth 100 · whoever set it off answers', 'What has keys?', 'A piano', 'A keyboard too'],
+      ...['Jail (zone) / everyone answers', 'The way out?', 'Doubles', '—'],
+    ]);
+    // (A 🪧 Show a slide pop-up asks nothing, and a space with no question has no row.)
+    expect(html).not.toContain('Only a sign');
+    expect(html).not.toContain('Nap time');
+  });
+
+  it('a board game, or an RPG round, whose buttons ask nothing says so; slides have no clues', () => {
+    const g = game();
+    g.rounds.push(newBoardGameRound('Race'), newRpgRound(g, 'Quest'), { id: 's', name: 'Intro', mode: 'slides', questionSlide: textSlide('Hi') });
+    const html = answerKeyHtml(g);
+    expect(under(html, 'Race')).toEqual(['Board game round: no questions to list.']);
+    expect(under(html, 'Quest')).toEqual(['RPG round: no questions to list.']);
+    expect(under(html, 'Intro')).toEqual(['Slides: no clues to list.']);
+    expect(html).not.toContain('World: ');
+    expect(html).not.toContain('Wheels, dice and tokens');
+  });
+
+  /** A game with two rounds in one world, whose Cave has a cat with a riddle, on its own picture and a look copied from it. */
+  function quest() {
+    const g = game();
+    const rpg = newRpgRound(g, 'Quest');
+    const world: World = g.worlds![0];
+    world.name = 'Hyrule';
+    const map = world.maps[0];
+    map.name = 'Overworld';
+    const cave = map.screens[0];
+    cave.name = 'Cave';
+    const cat: SlideElement = { ...newImageEl('m1'), name: 'Riddle cat', role: { class: 'npc', actions: [ask('r', 'A riddle?', 'An echo', { value: 50 })] } };
+    cave.slide.elements.push(cat);
+    cave.variants = [{ id: 'v1', name: 'Night', slide: JSON.parse(JSON.stringify(cave.slide)) }];
+    duplicateLook(cave, cave.variants[0]).name = 'Fire';
+    g.rounds.push(rpg, { ...rpg, id: 'again', name: 'Quest 2' });
+    const onLook = (i: number) => (cave.variants![i].slide.elements.find((e) => e.name === 'Riddle cat')!.role!.actions as Ask[])[0];
+    return { g, cave, onLook };
+  }
+
+  it('an RPG world’s, once for the rounds that play it, and once across a screen’s looks', () => {
+    const { g } = quest();
+    const html = answerKeyHtml(g);
+    for (const name of ['Quest', 'Quest 2']) expect(under(html, name)).toEqual(['RPG round: its questions are under World: Hyrule, below.']);
+    expect(under(html, 'World: Hyrule')).toEqual([...HEAD, ...['Overworld · Cave · Riddle cat / worth 50 · everyone answers', 'A riddle?', 'An echo', '—']]);
+    // After the rounds, before the tiebreaker.
+    const at = (h: string) => html.indexOf(`<h2>${h}</h2>`);
+    expect(at('Quest 2')).toBeLessThan(at('World: Hyrule'));
+    expect(at('World: Hyrule')).toBeLessThan(at('Tiebreaker'));
+  });
+
+  it('a look’s copy of a question with another answer is listed too, by its look', () => {
+    const { g, onLook } = quest();
+    setSlideText(onLook(1).answer, 'The fire');
+    expect(under(answerKeyHtml(g), 'World: Hyrule').filter((x) => x.includes('Riddle cat') || x === 'The fire' || x === 'An echo')).toEqual([
+      'Overworld · Cave · Riddle cat / worth 50 · everyone answers',
+      'An echo',
+      'Overworld · Cave (Fire) · Riddle cat / worth 50 · everyone answers',
+      'The fire',
+    ]);
+  });
+
+  it('two objects of one look asking the same are two rows', () => {
+    const { g, cave } = quest();
+    const twin: SlideElement = { ...newImageEl('m1'), name: 'Twin', role: { class: 'npc', actions: [ask('t', 'A riddle?', 'An echo', { value: 50 })] } };
+    cave.slide.elements.push(twin);
+    expect(under(answerKeyHtml(g), 'World: Hyrule').filter((x) => x.includes('answers'))).toEqual([
+      'Overworld · Cave · Riddle cat / worth 50 · everyone answers',
+      'Overworld · Cave · Twin / worth 50 · everyone answers',
+    ]);
+  });
+
+  it('a wheel slice’s, a die face’s and a token’s, together after the rounds', () => {
+    const g = game();
+    const wheel = newWheel('Prizes');
+    wheel.segments[0].label = 'Quiz';
+    wheel.segments[0].actions = [ask('w', 'Wheel question', 'Wheel answer')];
+    const dice = newDice('Fate');
+    dice.dice[0].customFaces = [{ label: 'Skull', actions: [ask('d', 'Face question', 'Face answer')] }];
+    g.wheels = [wheel];
+    g.dice = [dice];
+    g.statFields = [
+      { id: 'k', name: 'Scroll', type: 'number', start: 0, audience: 'sheet', spendCost: 1, onUse: [ask('s', 'Scroll question', 'Scroll answer')] },
+    ];
+    expect(under(answerKeyHtml(g), 'Wheels, dice and tokens')).toEqual([
+      ...HEAD,
+      ...['Prizes: Quiz / everyone answers', 'Wheel question', 'Wheel answer', '—'],
+      ...['Fate: Skull / everyone answers', 'Face question', 'Face answer', '—'],
+      ...['Token: Scroll / everyone answers', 'Scroll question', 'Scroll answer', '—'],
+    ]);
+  });
+
+  it('with all its question slides, its choices (the right one marked), its notes and its 🤫 cards; every word escaped', () => {
+    const g = game();
+    const bg = newBoardGameRound('Race');
+    const space = newBoardSpace(0, 0, 'A <b>bold</b> space');
+    space.onLand = [
+      ask('q', 'Look here', 'Bob', {
+        extraSlides: [{ id: 'x', ...textSlide('Who is it?') }],
+        everyone: true,
+        choices: [
+          { id: 'a', text: 'Ann' },
+          { id: 'b', text: 'Bob', right: true },
+        ],
+        hostNotes: 'Bobby is fine',
+        cards: [{ id: 'c', ...textSlide('It is <you>'), to: 'picker' }],
+      }),
+    ];
+    bg.spaces = [space];
+    g.rounds.push(bg);
+    expect(under(answerKeyHtml(g), 'Race').slice(HEAD.length)).toEqual([
+      'A &lt;b&gt;bold&lt;/b&gt; space / everyone answers',
+      'Look here / — next slide — / Who is it? / A. Ann / B. Bob ✔',
+      'Bob',
+      'Bobby is fine / 🤫 Card 1: It is &lt;you&gt;',
+    ]);
+  });
+
+  it('the tiebreaker’s Notes have its 🤫 cards, after its host notes', () => {
+    const g = game();
+    g.tiebreaker!.hostNotes = 'Closest wins';
+    g.tiebreaker!.cards = [{ id: 'c', name: 'Tip', ...textSlide('Under five'), to: 'playing' }];
+    expect(under(answerKeyHtml(g), 'Tiebreaker').at(-1)).toBe('Closest wins / 🤫 Card “Tip”: Under five');
   });
 });
