@@ -25,8 +25,8 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 - Theme: a new ❓ Ask a question button's question and answer start in the game's clue text, as a new tile does. Buttons already made keep their look (c50ae2ce).
 - Ask a question: its window has the slide and card tools a tile's editor has (duplicate, copy and paste, reorder, the keys and the right-click menu on the tabs; a card can be duplicated and moved), and an undo shows the tab it changed (791123ba).
-- On a tile ticked No answer the phone buzzers stay off until you press U, whatever Buzzers open says. Until then 1–9 only picks a player, and 0 lets go of the pick without opening them. (0f8a743a)
-- ▦ Done ▶ board on a tile ticked No answer asks about a picked player with no points only when there are points to give. (26f99af9)
+- On a tile ticked No answer the phone buzzers stay off until you press U, whatever Buzzers open says. Until then 1–9 only picks a player, and 0 lets go of the pick without opening them. Once you press it, viewers see “🔔 Buzz now!”. (0f8a743a, d14dcbe2)
+- ▦ Done ▶ board on a tile ticked No answer asks about a picked player with no points, or ✍ answers not judged, only when there are points to give (the Amount box, or the tile’s value). (26f99af9, c46953b6)
 
 ### Fixed
 
@@ -44,6 +44,8 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - ✅ Before you start in one window: a line about a missing file says which slide it was on, not the file's name, which could be the answer (5b0dbaeb).
 - A Daily Double or a partner clue placed at random never lands on a tile ticked No answer. (92d82f7a)
 - A tile ticked No answer no longer shows an Answer in the host's info box, “Answer hidden” in the host panel, or its unused answer slide in Find. The checklist no longer offers to copy that unused answer onto a 🤫 card, and calls an empty one “a tile with nothing on its slide”, not “a clue with no question”. (1d40cda4, 963cb67f)
+- A 🤝 partner clue ticked No answer, once judged or missed by everyone, says ▦ Done ▶ board comes next, not 👁 Reveal answer, which it doesn't have. (f8804ea1)
+- 📥 Import clues, with Replace the board: a tile ticked No answer before is a plain tile again, as a wheel or ✍ one is. (c38e06a5)
 
 ## 2026-12-10
 
