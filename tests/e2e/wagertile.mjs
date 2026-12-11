@@ -25,6 +25,7 @@ import {
   flowIs,
   forgetSeen,
   hostPanelIn,
+  keepAndLeave,
   launchChromium,
   leaveAnswer,
   logIn,
@@ -299,6 +300,10 @@ try {
   assert((await badges()) === '🎁 💰', `Make it a… 💰 Everyone wagers makes it one again, its 🎁 kept (${await badges()})`);
 
   section('A tile made in the editor plays as one');
+  // (Cheese $400 gets No answer first, for the section after this one.)
+  await ed.locator('.grid [data-tile="1,1"]').click();
+  await clueDlg.locator('[data-no-answer]').check();
+  await closeClue();
   await ed.getByRole('button', { name: '▶ Play' }).click();
   await startNewGame(ed);
   await boardIn(stageBoxIn(ed)).locator('.tile[data-cat="1"][data-row="0"]').click();
@@ -306,6 +311,26 @@ try {
   await statusLineIn(ed).getByText('Everyone wagers · Cheese $200').waitFor();
   await stageBoxIn(ed).locator('.final-label', { hasText: 'EVERYONE WAGERS' }).waitFor();
   assert(true, 'picked in a show, everyone wagers on it');
+
+  section('A No answer tile open in a show, made one in the editor: it plays on as a plain clue, its answer there to reveal');
+  await finalControlsIn(ed).locator('[data-wager-back]').click();
+  await boardIn(stageBoxIn(ed)).locator('.tile[data-cat="1"][data-row="1"]').click();
+  await stageBoxIn(ed).getByText('Another plain one').waitFor();
+  assert(await until(() => flowIs(ed, '▦ Done ▶ board')), `No answer: the blue button is ▦ Done ▶ board (${await mainLabel(ed)})`);
+  await ed.getByRole('button', { name: 'Exit' }).click();
+  await keepAndLeave(ed);
+  await editorReady(ed);
+  await ed.locator('.grid [data-tile="1,1"]').click();
+  await type.selectOption({ label: '💰 Everyone wagers' });
+  await closeClue();
+  await ed.getByRole('button', { name: 'Resume with my edits' }).click();
+  await ed.locator('.mode-ask .mode', { hasText: 'Single window' }).click();
+  await hostPanelIn(ed).waitFor();
+  await stageBoxIn(ed).getByText('Another plain one').waitFor();
+  assert(await until(() => flowIs(ed, '👁 Reveal answer')), `the blue button offers its answer (${await mainLabel(ed)})`);
+  await mainButton(ed).click();
+  await stageBoxIn(ed).getByText('Edam').waitFor();
+  assert((await ed.getByText('Nothing to reveal').count()) === 0, 'and shows it');
   await ctx0.close();
 
   // =====================================================================================================================

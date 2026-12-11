@@ -1,8 +1,10 @@
 // 💰 An Everyone wagers tile: a tile played by the Final's machine (docs/MERGES-4-SPEC.md, area W).
+import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FINAL_V1_ROUND_ID, WAGER_FLOOR, type BoardRound, type Game, type Session } from './model';
 import { clone, moveClueSlide } from './ops';
 import {
+  answerless,
   currentFinal,
   finalChoose,
   finalClock,
@@ -323,6 +325,30 @@ describe('a reload and an edited game', () => {
     expect([gone.session.phase, gone.kept?.state.wagers]).toEqual(['board', { a: 50 }]);
     const noBoard = edit((_, g) => g.rounds.shift());
     expect([noBoard.session.phase, noBoard.session.final?.roundId, noBoard.kept?.state.wagers]).toEqual(['final', noBoard.edited.rounds[0].id, { a: 50 }]);
+  });
+
+  it('a No answer tile open as it was made a wager tile plays on as a plain clue, and has its answer to reveal', () => {
+    const { game, session, clue } = wagerShow();
+    delete clue.wager;
+    clue.noAnswer = true;
+    openClue(session, WAGER_REF, game);
+    expect(answerless(clue)).toBe(true);
+    const edited = clone(game);
+    const tile = (edited.rounds[0] as BoardRound).categories[WAGER_REF.cat].clues[WAGER_REF.row];
+    tile.wager = true;
+    rebaseSession(session, game, edited);
+    expect(session.phase).toBe('clue');
+    expect(answerless(tile)).toBe(false);
+    revealStep(session, edited);
+    expect(session.revealed).toBe(true);
+  });
+
+  it('no part of play reads the No answer tick itself (a wager tile keeps it unused): all of them ask answerless', () => {
+    const root = new URL('../play/', import.meta.url);
+    const readers = readdirSync(root, { recursive: true, encoding: 'utf8' })
+      .filter((f) => /\.(ts|svelte)$/.test(f) && !f.endsWith('.test.ts'))
+      .filter((f) => /\.noAnswer\b/.test(readFileSync(new URL(f.replaceAll('\\', '/'), root), 'utf8')));
+    expect(readers).toEqual([]);
   });
 
   it('things put on its second question slide follow that slide when the maker moved it', () => {

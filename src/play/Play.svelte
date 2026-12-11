@@ -2828,7 +2828,7 @@
     // phones. (One an older save has revealed still hides.)
     if (session.phase === 'clue' && info && !session.revealed && toolOnlyClue(info.clue))
       return hint(`Nothing to reveal: this tile is just its ${info.clue.type === 'dice' ? 'dice' : 'wheel'}`);
-    if (session.phase === 'clue' && info && !session.revealed && info.clue.noAnswer)
+    if (session.phase === 'clue' && info && !session.revealed && answerless(info.clue))
       return hint('Nothing to reveal: this tile has no answer (▦ Done ▶ board when it’s over)');
     const wasFinalQuestion = session.phase === 'final' && session.finalStep === 'question';
     revealStep(session, game);
