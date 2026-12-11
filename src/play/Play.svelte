@@ -97,6 +97,7 @@
     ownPlayers,
     clueMarks,
     partnerSteal,
+    questionNext,
     stealersLeft,
     slidePosition,
     switchVerdict,
@@ -6923,9 +6924,10 @@
             break;
           }
           // Every phone passed: nobody is left to award; the answer comes next (👁 Reveal answer wears the ring), or the
-          // board on a tile with no answer step.
+          // board on a tile with no answer step; with question slides left, the next of them.
           if (allPassed) {
-            hint(`Everyone passed: N ${answerless(info.clue) ? 'goes back to the board' : 'reveals the answer'}, 0 lets them all buzz again`);
+            const then = { slide: 'shows the next slide', answer: 'reveals the answer', board: 'goes back to the board' };
+            hint(`Everyone passed: N ${then[questionNext(session, game, info.clue)]}, 0 lets them all buzz again`);
             break;
           }
         }

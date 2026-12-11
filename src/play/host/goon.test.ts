@@ -13,7 +13,7 @@ import {
   type Session,
   type WheelSegment,
 } from '../../lib/model';
-import { applyScore, goToRound, newSession, openClue, removePlayer, startTiebreaker, undo } from '../../lib/session';
+import { applyScore, goToRound, newSession, openClue, questionNext, removePlayer, startTiebreaker, stepSlide, undo } from '../../lib/session';
 import { buzzArm, buzzClueOpened, buzzDone, buzzMissed, buzzReset, buzzTake, newBuzz } from '../../lib/buzz';
 import { newLive } from '../../lib/live';
 import { draftPick, openDice, openWheel, quickDice, scoreCards, spinWheel, toggleScoreboard } from '../../lib/overlay';
@@ -946,6 +946,25 @@ describe('a 🤝 partner clue (3.4 H)', () => {
     expect(mainStep(ctx(g, s, { partner: pnow({ wheel: 'turning' }) }))!.busy).toBe('Still spinning: wait for it to land');
     // (No ▦ Done ▶ board as a skip before the question.)
     expect(doneStep(ctx(g, s, { partner: pnow() }))).toBeNull();
+  });
+
+  it('judged on a question slide before the last, Next slide ▶ is next, with an answer step or without: the words (questionNext) go by the button', () => {
+    const { g, s } = partnerUp();
+    const clue = board(g).categories[0].clues[1];
+    clue.extraSlides = [{ ...clue.questionSlide, id: 'q2' }];
+    s.partner!.stage = 'live';
+    const now = () => [mainStep(ctx(g, s, { partner: pnow({ judged: true }) }))!.id, questionNext(s, g, clue)];
+    expect(now()).toEqual(['slide', 'slide']);
+    clue.noAnswer = true;
+    expect(now()).toEqual(['slide', 'slide']);
+    stepSlide(s, g, 1);
+    expect(now()).toEqual(['done', 'board']);
+    delete clue.noAnswer;
+    expect(now()).toEqual(['reveal', 'answer']);
+    // (The answer up from the first slide: nothing left but the board.)
+    stepSlide(s, g, -1);
+    s.revealed = true;
+    expect(now()).toEqual(['done', 'board']);
   });
 
   it('PARTNER UP!: who picked it, then the partner, are must items (no anyway); 1–9 pick, W spins, the spin ringed', () => {

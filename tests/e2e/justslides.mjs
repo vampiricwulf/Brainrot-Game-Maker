@@ -481,6 +481,7 @@ try {
               points: 'game',
               steal: true,
             },
+            extraSlides: [{ id: 's0b', ...textSlide('One more look') }],
           }),
           tile('q2', 'Which dog says wow?', 'Doge'),
         ],
@@ -502,11 +503,20 @@ try {
   await pair.keyboard.press('3');
   await until(async () => (await pickedCount(pair)) === 1);
   await pair.keyboard.press('Shift+Enter');
-  await stealRow.getByText('🔔 Nobody stole it: everyone missed (▦ Done ▶ board)').waitFor();
-  const nextSays = (await hostPanelIn(pair).locator('[data-partner-next]').getAttribute('title')) ?? '';
-  assert(nextSays.startsWith('Next: ▦ Done ▶ board'), `nobody is left to steal it: its box says so, and what is next (${nextSays})`);
-  assert(await until(() => flowIs(pair, '▦ Done ▶ board')), 'as the blue button does');
+  await stealRow.getByText('🔔 Nobody stole it: everyone missed (Next slide ▶)').waitFor();
+  const nextSays = async () => (await hostPanelIn(pair).locator('[data-partner-next]').getAttribute('title')) ?? '';
+  assert(
+    (await nextSays()).startsWith('Next: Next slide ▶'),
+    `nobody is left to steal it, on the first of its two slides: its box says the next slide comes next (${await nextSays()})`,
+  );
+  assert(await until(() => flowIs(pair, 'Next slide ▶')), 'as the blue button does');
   await until(async () => (await pickedCount(pair)) === 0);
+  await pair.keyboard.press('Enter');
+  await toastsIn(pair, { hasText: 'Everyone missed the steal: N shows the next slide' }).waitFor();
+  await pair.keyboard.press('n');
+  await stealRow.getByText('🔔 Nobody stole it: everyone missed (▦ Done ▶ board)').waitFor();
+  assert((await nextSays()).startsWith('Next: ▦ Done ▶ board'), `N shows its last slide, and the box says the board comes next (${await nextSays()})`);
+  assert(await until(() => flowIs(pair, '▦ Done ▶ board')), 'and so does the blue button');
   await pair.keyboard.press('Enter');
   await toastsIn(pair, { hasText: 'Everyone missed the steal: N goes back to the board' }).waitFor();
   await pair.keyboard.press('n');

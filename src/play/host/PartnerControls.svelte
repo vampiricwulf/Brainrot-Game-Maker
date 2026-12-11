@@ -94,7 +94,7 @@
     rivalsOn,
   } from '../../lib/partner';
   import { cardItems, cardLinks, cardWords, phoneCard } from '../../lib/phonecard';
-  import { answerless, clueName, nameList, partnerSteal, stealersLeft } from '../../lib/session';
+  import { clueName, nameList, partnerSteal, questionNext, stealersLeft } from '../../lib/session';
   import { buzzerOn, remote, roomHasAnswers, roomHasCards, roomHasFiles, roomMembers } from '../../lib/remote.svelte';
   import { cardFileCounts, filesCounted, phoneCan, retryFiles, unputGone } from '../../lib/cardfiles.svelte';
   import { cardsFullText, partnerAnswerId, roomCardsFull, sendOf, teamsOn } from '../../lib/buzz';
@@ -834,6 +834,8 @@
   const toCopy = $derived(
     handStep ? cards.flatMap((card, i) => (recipients(card).length && (!cardsOn || recipients(card).some((t) => !hasPhone(t.seat))) ? [{ card, i }] : [])) : [],
   );
+  /** What the blue button has next once it's judged: its next question slide, its answer, or the board. */
+  const thenLabel = $derived({ slide: VERBS.nextSlide, answer: VERBS.reveal, board: VERBS.done }[questionNext(session, game, clue)].label);
   /**
    * The box's first line: what to do next, in plain words, as the moment goes on. While the cards are handed out it
    * shows `short` (the foot's buttons say the rest), the whole of it in its tooltip: so it reads whole on a laptop.
@@ -855,11 +857,10 @@
       // (A sheet or the scores put up over it: the blue button puts that away first, so this says so too.)
       const o = app.live.overlay?.kind;
       const away = o === 'sheet' ? 'the sheet' : o === 'scoreboard' ? 'the standings' : '';
-      const then = session.revealed || answerless(clue) ? VERBS.done.label : VERBS.reveal.label;
       return {
         text: away
-          ? `Next: Next ▶ puts ${away} away (the blue button${keyNote('N', ', or ')}), then ${then}`
-          : `Next: ${then} (the blue button${keyNote('N', ', or ')})`,
+          ? `Next: Next ▶ puts ${away} away (the blue button${keyNote('N', ', or ')}), then ${thenLabel}`
+          : `Next: ${thenLabel} (the blue button${keyNote('N', ', or ')})`,
       };
     }
     if (handStep) {
@@ -1533,7 +1534,7 @@
         {:else if session.revealed}
           <span class="muted">🔔 Nobody stole it</span>
         {:else if !stealLeft.length}
-          <span class="muted">🔔 Nobody stole it: everyone missed ({answerless(clue) ? VERBS.done.label : VERBS.reveal.label})</span>
+          <span class="muted">🔔 Nobody stole it: everyone missed ({thenLabel})</span>
         {:else}
           <b>🔔 Steal!</b>
           <span>{buzzerOn(game.settings) ? 'The others can buzz in, or choose who:' : 'Who steals it?'}</span>

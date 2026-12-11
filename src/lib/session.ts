@@ -895,6 +895,16 @@ export function answerless(clue: Clue): boolean {
   return toolOnlyClue(clue) || playsNoAnswer(clue);
 }
 
+/**
+ * What N does with an open clue's question up, as the blue button has it (goon.ts clueStep): its next question slide, then
+ * its answer, then the board. For the host's words about what comes next.
+ */
+export function questionNext(session: Session, game: Game, clue: Clue): 'slide' | 'answer' | 'board' {
+  const pos = slidePosition(session, game);
+  if (pos && !answerShowing(session) && pos.at < pos.of) return 'slide';
+  return session.revealed || answerless(clue) ? 'board' : 'answer';
+}
+
 /** Points were given (and not undone) for this clue: an award, or what its tile's own wheel or dice gave. */
 export function clueScored(session: Session, clueId: string): boolean {
   return session.scoreLog.some((e) => !e.undone && (e.clueId === clueId || e.toolTile === clueId));

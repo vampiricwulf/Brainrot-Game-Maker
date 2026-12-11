@@ -1913,7 +1913,7 @@ there.
      open hint, which goes once anyone has passed), and the chips of who passed fade (opacity 0.55) with "passed" in
      their mark's place, so no chip changes width. Once every player not out of the clue has passed, "Everyone passed:
      reveal the answer, or ↺ Reset to let them all buzz again" (the status line just "everyone passed"; Enter with
-     nobody selected says N reveals it and 0 lets them all buzz again) and 👁 Reveal answer wears the ring, the
+     nobody selected says N reveals it, or shows the next question slide while there is one, and 0 lets them all buzz again) and 👁 Reveal answer wears the ring, the
      buzzers-never-opened item no longer asked; a countdown up then stops, as its own step (“Countdown stopped:
      everyone passed”: Ctrl+Z puts it back with the time it had left). ↺ Reset buzzers (0, or U while someone answers)
      is a step too: Ctrl+Z puts the buzzers back as they were, with the buzz order, who missed it and the round of
