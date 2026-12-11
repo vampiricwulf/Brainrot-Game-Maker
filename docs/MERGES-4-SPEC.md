@@ -673,12 +673,12 @@ other way: `stashFinal`, `session.ts:1248`, is exported for them.)
   In it: `used[id] = true`, `lastClosed = id`, `currentPickerId = next` when there is one, `stashFinal` (the state keeps
   its `picker`), `phase = 'board'`, `tilePicker` cleared, `dropOverCards(game, session)` (as `backToBoard` does,
   `session.ts:1177`: a card sent from the tile's panel lasts until it closes). Its action event carries
-  `closedWager: { clue: <id>, at: <session.openedAt> }`.
+  `closedWager: { clue: <id>, at: <session.openedAt>, picker: <that play's picker> }`.
 - **Undo and redo of the close** (`undoAction`, `redoAction`, `toolset.ts:1643`, `:1666`; today's lines for an
   `OpenClue` are `:1649-1650` and `:1670-1671`, each just before its `restore`): undo, if that board is up with no intro and nothing open (`canOpen`'s
   rule, `:1539`), opens the tile again **before** the step's parts are put back, as a plain tile's does; the open
-  takes the picker from the kept state, never from `currentPickerId` (which at that moment is still the picker after
-  the close), and the parts then put `used`, `lastClosed` and `currentPickerId` back. Redo shuts it again (`stashFinal`,
+  takes the picker from that close (`closedWager.picker`: the kept state has only the newest play's), never from
+  `currentPickerId` (which at that moment is still the picker after the close), and the parts then put `used`, `lastClosed` and `currentPickerId` back. Redo shuts it again (`stashFinal`,
   `phase = 'board'`, `tilePicker` cleared) and puts the step's parts back.
 - `reopenWagerTile(session, game, id)`: ↶ Reopen on the status line, as a step of its own ("Memes $400 opened
   again"), under `closedClue`'s rules (`:1608-1619`) with `closedWager.at` in place of `clueAt`: the tile is used, its

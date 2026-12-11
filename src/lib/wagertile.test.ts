@@ -799,6 +799,45 @@ describe('opening, leaving and closing it (toolset.ts)', () => {
       }
   });
 
+  it('its first play’s close undone after a second play’s: closed again, the pick passes on from who picked it that first time', () => {
+    for (const picker of ['seat', 'alternate'] as const)
+      for (const [from, next] of [
+        ['a', 'b'],
+        [undefined, 'a'],
+      ] as const) {
+        const { game, session, round, clue } = wagerShow();
+        const said = `${picker} ${from}`;
+        const who = () => [session.final!.picker, session.tilePicker];
+        round.picker = picker;
+        session.currentPickerId = from;
+        toReveals(session, game);
+        closeWagerTile(session, game);
+        expect(session.currentPickerId, said).toBe(next);
+        // (Other tiles played meanwhile, the pick gone on to Cat.)
+        logged(session, 'Cat picks', () => setPicker(session, 'c'));
+        logged(session, 'Memes $400 back on the board', () => toggleUsed(session, clue.id));
+        later();
+        openWagerTile(session, game, WAGER_REF);
+        closeWagerTile(session, game);
+        expect(session.currentPickerId, said).toBe('a');
+        // 📜 Log › ↶ Undo to here, on a step between the two: the second play opens again, and is put away.
+        undoAction(session, game);
+        expect(who(), said).toEqual(['c', 'c']);
+        shutWagerTile(session, game);
+        // Then Ctrl+Z, on to the first close.
+        for (let i = 0; i < 3; i++) undoAction(session, game);
+        expect(who(), said).toEqual([from ?? null, from]);
+        // All redone, the second play is Cat's again.
+        for (let i = 0; i < 4; i++) redoAction(session, game);
+        undoAction(session, game);
+        expect(who(), said).toEqual(['c', 'c']);
+        shutWagerTile(session, game);
+        for (let i = 0; i < 3; i++) undoAction(session, game);
+        closeWagerTile(session, game);
+        expect(session.currentPickerId, said).toBe(next);
+      }
+  });
+
   it('opened again, and whoever the host had named since taken out: closed again, the pick stays where its close left it', () => {
     for (const picker of ['seat', 'alternate'] as const) {
       const { game, session, round, clue } = wagerShow();

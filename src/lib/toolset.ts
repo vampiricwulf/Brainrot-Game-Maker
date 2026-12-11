@@ -1765,6 +1765,7 @@ export function closeWagerTile(session: Session, game: Game): string | null {
     (shut.next === session.currentPickerId || (!!shut.next && !order.includes(shut.next) && session.currentPickerId === nextInTurn(order, shut.from)));
   const from = again ? shut.from : session.currentPickerId;
   const next = pickerAfterClose(game, again ? { ...session, tilePicker: from, currentPickerId: from && session.currentPickerId } : session, false);
+  const picker = session.final?.picker;
   const last = session.actionLog?.at(-1);
   const [text, quiet] = clueSaid(game, tile.ref, (name) => `${name} closed`);
   logged(
@@ -1780,7 +1781,7 @@ export function closeWagerTile(session: Session, game: Game): string | null {
     quiet,
   );
   const a = session.actionLog?.at(-1);
-  if (a && a !== last) a.closedWager = { clue: id, at, from, next: session.currentPickerId };
+  if (a && a !== last) a.closedWager = { clue: id, at, picker, from, next: session.currentPickerId };
   return id;
 }
 
@@ -1791,12 +1792,19 @@ function wagerTileOpens(session: Session, game: Game, clueId: string): ClueRef |
   return clue && isWagerTile(clue) && session.phase === 'board' && !session.intro && session.currentRound === ref.round ? ref : null;
 }
 
-/** Wager tile `w` open again at the step it was closed at, if it can be: the same play of it, so opened when it was. */
+/**
+ * Wager tile `w` open again at the step it was closed at, if it can be: the same play of it, so opened when it was and
+ * picked by who picked it then (its own state has the picker of a later play, with the tile put back and picked again).
+ */
 function openWagerAgain(session: Session, game: Game | undefined, w: PlayedWager): void {
   const ref = game && wagerTileOpens(session, game, w.clue);
   if (!ref) return;
   openWagerTile(session, game, ref, true);
   if (w.at !== undefined) session.openedAt = w.at;
+  if (w.picker === undefined) return;
+  session.final!.picker = w.picker;
+  if (w.picker) session.tilePicker = w.picker;
+  else delete session.tilePicker;
 }
 
 /** Wager tile `w` shut again, if it's the one up. */

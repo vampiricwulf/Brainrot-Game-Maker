@@ -1976,12 +1976,14 @@ export interface ActionEvent {
 
 /**
  * A 💰 Everyone wagers tile a step closed, or opened again: its clue, and when it was opened (Session.openedAt, as the
- * quick ↶ Reopen asks). How far it got, its wagers and who picked it are in its own state (Session.finals). Closed: the
- * picker it passed the pick on from (none: nobody was picking) and the one it left.
+ * quick ↶ Reopen asks). How far it got and its wagers are in its own state (Session.finals). Closed: the picker it passed
+ * the pick on from (none: nobody was picking) and the one it left. `picker`: who picked it for that play (null: nobody was
+ * picking), as its own state has only the newest play's.
  */
 export interface PlayedWager {
   clue: Id;
   at?: number;
+  picker?: Id | null;
   from?: Id;
   next?: Id;
 }
