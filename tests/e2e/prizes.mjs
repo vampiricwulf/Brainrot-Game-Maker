@@ -691,6 +691,36 @@ try {
     assertEq([await dlg.count(), await badges.count()], [1, 3], `with the keys ${where}, Esc puts only the box away`);
   }
   assertEq(await prize.count(), 1, 'the item picked is still picked');
+  // What's typed in a field that Esc cancels is that field's: the box waits for the next Esc.
+  const newToken = dlg.getByRole('dialog', { name: 'New token', exact: true });
+  const layerName = dlg.getByRole('textbox', { name: 'Layer name' });
+  const typedLayer = dlg.locator('[data-layer] button.name', { hasText: 'Nothing to give here' });
+  const undoSays = () => ed.getByRole('button', { name: 'Undo (Ctrl+Z)' }).first().getAttribute('title');
+  const stepBefore = await undoSays();
+  await tokensBtn.click();
+  await openMenu(ed).getByRole('menuitem', { name: '＋ Add new token…' }).click();
+  await newToken.waitFor();
+  await typedLayer.click();
+  await typedLayer.press('F2');
+  await layerName.fill('HALF TYPED');
+  await ed.keyboard.press('Escape');
+  await layerName.waitFor({ state: 'detached' });
+  assertEq(
+    [await typedLayer.count(), await undoSays(), await newToken.count(), await dlg.count()],
+    [1, stepBefore, 1, 1],
+    'Esc in a Layers rename drops the typed name (no step), the New token box still open',
+  );
+  // (Any picture that gives it: the one added from a file is named by that, much the same.)
+  await dlg.locator('[data-layer] button.name', { hasText: WARIO }).first().click();
+  const gave = await prizeBox.inputValue();
+  await prizeBox.selectOption({ label: '＋ New token from this picture…' });
+  await prize.getByRole('textbox', { name: 'New token’s name' }).fill('Peach');
+  await ed.keyboard.press('Escape');
+  await prize.locator('[data-token-name]').waitFor({ state: 'detached' });
+  assertEq([await prizeBox.inputValue(), await newToken.count(), await dlg.count()], [gave, 1, 1], 'Esc in the Prize section’s name box puts that one away');
+  await ed.keyboard.press('Escape');
+  await newToken.waitFor({ state: 'detached' });
+  assertEq([await dlg.count(), await badges.count(), await undoSays()], [1, 3, stepBefore], 'and the next Esc the New token box: nothing made');
   await tokensBtn.click();
   await openMenu(ed).getByRole('menuitem', { name: '＋ Add new token…' }).click();
   await nameField.fill(DAISY);

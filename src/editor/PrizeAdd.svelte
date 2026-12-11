@@ -34,12 +34,14 @@
   }
   /**
    * Esc puts the box away wherever the keys are (it stays open as you click around the slide), and goes no further: it
-   * would close the tile's window. Not with a menu, or a window over the slide, open: Esc is theirs.
+   * would close the tile's window. Not with a menu, or a window over the slide, open: Esc is theirs. Nor from what puts
+   * itself away with it (a name typed in Layers, the Prize section's name box, 🌐 Link's): a rename would be saved.
    */
   function onesc(e: KeyboardEvent): void {
     if (!naming || e.key !== 'Escape' || document.querySelector('[role="menu"]')) return;
     const top = topModal();
     if (top && root && !top.contains(root)) return;
+    if ((e.target as HTMLElement).closest?.('[data-layer] input, [data-token-name], .linkbox')) return;
     e.stopImmediatePropagation();
     cancel();
   }
