@@ -1,6 +1,7 @@
 <!--
   💠 Tokens ▾, a slide editor's add button: the tokens players hold, each put on the slide with a press, and one for a new
-  token. What a token becomes there (`make`) and how a new one is made (`onnew`) are its home's: an RPG screen's piles.
+  token. What a token becomes there (`make`) and how a new one is made (`onnew`) are its home's: an RPG screen's piles, a
+  tile's slide's prizes (PrizeAdd).
 -->
 <script module lang="ts">
   import { app, editedGame } from '../lib/app.svelte';

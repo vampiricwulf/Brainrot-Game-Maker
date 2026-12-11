@@ -761,7 +761,7 @@
         {#if el.kind === 'text'}<p class="hint">These words are yours: they don’t change if the token is renamed.</p>{/if}
         {#if rewardsOffered(game)}<p class="hint">For tokens that come with a ✔ Right, use 🎁 in the tile’s head.</p>{/if}
       {:else if !tokens.length && el.kind === 'text'}
-        <p class="hint">Add a token in 💠 Tokens & stats first.</p>
+        <p class="hint">Add a token in 💠 Tokens & stats first, or use 💠 Tokens ▾ above the slide.</p>
       {/if}
     </section>{/if}
 

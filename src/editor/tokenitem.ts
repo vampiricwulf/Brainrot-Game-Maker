@@ -1,4 +1,5 @@
-// What 💠 Tokens ▾ puts on a slide (TokensAdd.svelte), before its home says what it's for: a pile on an RPG screen.
+// What 💠 Tokens ▾ puts on a slide (TokensAdd.svelte), before its home says what it's for: a pile on an RPG
+// screen, a prize on a tile's slide.
 import { newImageEl, newTextEl, type SlideElement, type StatField } from '../lib/model';
 
 /** A token as a thing on a slide: its picture, or its emoji and name as text, named after it. */

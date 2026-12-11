@@ -113,6 +113,8 @@ video, audio or YouTube, arranged freely.
 - **💠 Prize** (a picture or a text box on a tile's question slides): a token you hand out yourself in play. Pick the token,
   or **＋ New token from this picture…** and type its name (one of a kind, on the plates, with that picture). It wears
   a 💠 badge here, and none in play.
+- **💠 Tokens ▾** (above a tile's question slides) puts a token's picture on the slide, already set to give it, or makes a
+  new token and puts that there.
 
 ### Prizes: pictures that give tokens
 

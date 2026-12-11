@@ -23,12 +23,14 @@
     type ExtraSlide,
     type FinalRound,
     type Slide,
+    type SlideElement,
     type TextEl,
     type Tiebreaker,
   } from '../../lib/model';
   import type { SlideHolder } from '../../lib/ops';
   import CardBar from '../CardBar.svelte';
   import PhoneCardPreview from '../PhoneCardPreview.svelte';
+  import PrizeAdd from '../PrizeAdd.svelte';
   import RecapNote from '../RecapNote.svelte';
   import SlideEditor from '../slide/SlideEditor.svelte';
   import SlideTabs, { slideKeyOf } from '../SlideTabs.svelte';
@@ -157,6 +159,8 @@
   const card = $derived<ClueCard | undefined>(hide ? undefined : cards[cardAt]);
   /** The tab shown: a card's when there's one to show (deleted, undone, shut: the question or the answer). */
   const shown = $derived<ClueSide>(onCard && card ? 'card' : under === 'a' && !plain && !hide ? 'a' : 'q');
+  /** A question slide is open whose pictures and words can be 💠 Prizes. */
+  const prizes = $derived(gives && shown === 'q');
   const slideKey = $derived(slideKeyOf(shown === 'card' ? card : shown === 'q' ? qslide : undefined));
   /** 📺 On stream › Show the question above the answer: its ▶ Preview draws the question's band, as the stage does. */
   const recap = $derived(shown === 'a' && editedGame().settings.stream?.questionOnAnswer ? questionText(qslides.at(-1)) : '');
@@ -319,7 +323,8 @@
     <!-- (Its pictures can be 🙈 Hidden in play, as a clue's: never on its 🤫 cards.) -->
     <SlideEditor
       coverable
-      gives={gives && shown === 'q'}
+      gives={prizes}
+      tools={prizes ? prizeTools : undefined}
       slide={shown === 'card' ? card! : shown === 'a' ? holder.answerSlide : qslide}
       {styletargets}
       {stylescope}
@@ -344,6 +349,8 @@
 </div>
 <!-- (No clue but a tile's: elsewhere a card has no role or hint line, and is its players' own, as sessionCards sends it.) -->
 {#snippet phone()}{#if phoneCard}<PhoneCardPreview game={editedGame()} {clue} card={phoneCard} />{/if}{/snippet}
+<!-- (💠 Tokens ▾: a token's picture onto the slide, already set to give it.) -->
+{#snippet prizeTools(add: (el: SlideElement) => void)}<PrizeAdd slide={qslide} {add} />{/snippet}
 {#if recap}<RecapNote whose={recapwhose} />{/if}
 
 <style>

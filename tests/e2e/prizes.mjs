@@ -8,7 +8,9 @@
 // prize; Esc after a give uses the tile up, ↩ Put back leaves it on the board with the prize still taken, and the played
 // tile's menu says who got what. The stage keeps its size with the group there. With the audience window, viewers see
 // nothing new on a given picture. The 🖨 answer key says what every card gives, in a window of its own. The editor: a
-// picture made a 💠 Prize with a new token, its name typed into an empty box; its badge; the token deleted and brought back.
+// picture made a 💠 Prize with a new token, its name typed into an empty box; its badge;
+// 💠 Tokens ▾ above the slide, for a token the game has and for a new one; a token deleted and brought back; and that game
+// played: the new token, given, is a chip on the plate.
 import { pathToFileURL } from 'node:url';
 import {
   answerAsk,
@@ -28,6 +30,7 @@ import {
   launchChromium,
   mainButton,
   menuLines,
+  openMenu,
   openGameFile,
   playerRowsIn,
   png,
@@ -86,6 +89,8 @@ const PEACH = 'Peachzq';
 const SECRET = 'Doomzq';
 /** A token made in the editor, and the file of the picture it's made from, whose name its box must not start with. */
 const WARIO = 'Wario';
+/** One made from 💠 Tokens ▾ above the slide, with no picture. */
+const DAISY = 'Daisy';
 const FILE = 'wario-final-v2';
 
 const game = () => ({
@@ -285,10 +290,10 @@ async function stepsWith(page, item, n) {
   await until(async () => ((await session(page))?.prizes?.[item] ?? []).length === n, { what: `${n} gives of ${item} saved` });
   return (await session(page)).actionLog.length;
 }
-/** Back to the board from a tile, by the button. @param {Page} page */
-async function putBack(page) {
+/** Back to the board from a tile, by its key. @param {Page} page @param {string} [id] a tile to wait for there */
+async function putBack(page, id = 'walls') {
   await page.keyboard.press('Shift+Escape');
-  await tileIn(page, 'walls').waitFor();
+  await tileIn(page, id).waitFor();
 }
 
 try {
@@ -639,7 +644,6 @@ try {
   await lastStep(`Added token “${WARIO}” from a picture`);
   assertEq((await line(prize)).includes('How many'), false, 'one of a kind: no How many');
   assert((await line(prize)).includes('the host panel gets a Give button for it once viewers can see it'), 'and the section says what play does');
-  await dlg.getByRole('tab', { name: 'Slide', exact: true }).waitFor();
 
   // Its words can give a token too, and how many.
   await dlg.locator('[data-layer]', { hasText: 'Nothing to give here' }).click();
@@ -650,6 +654,35 @@ try {
   await lastStep('Changed what text box “Nothing to give here” gives');
   assert((await line(prize)).includes('These words are yours'), 'and is told its words don’t follow the token’s name');
 
+  section('💠 Tokens ▾ above a tile’s slide: a token’s picture put there, already set to give it');
+  const tokensBtn = dlg.getByRole('button', { name: '💠 Tokens ▾' });
+  await tokensBtn.click();
+  assertEq(
+    await menuLines(ed),
+    [MARIO, PEACH, SECRET, '🎟 Tickets', 'Yoshi', 'Toad', 'Luigi', WARIO, '—', '＋ Add new token…'],
+    'its menu: every token players hold, then a new one',
+  );
+  await openMenu(ed).getByRole('menuitem', { name: WARIO, exact: true }).click();
+  await badgesSay(['💠 2 🎟 Tickets', `💠 ${WARIO}`, `💠 ${WARIO}`], 'picked, it’s on the slide as a prize');
+  await lastStep(`Added image “${WARIO}”`);
+  await tokensBtn.click();
+  await openMenu(ed).getByRole('menuitem', { name: '＋ Add new token…' }).click();
+  await nameField.waitFor();
+  assertEq([await nameField.inputValue(), await makeIt.isDisabled()], ['', true], '＋ Add new token… asks its name first, in an empty box');
+  await ed.keyboard.press('Escape');
+  await nameBox.waitFor({ state: 'detached' });
+  assertEq([await dlg.count(), await badges.count()], [1, 3], 'Esc puts the box away: nothing made, the tile’s window still open');
+  await until(() => tokensBtn.evaluate((e) => e === document.activeElement), { what: 'the keys back on 💠 Tokens ▾' });
+  await tokensBtn.click();
+  await openMenu(ed).getByRole('menuitem', { name: '＋ Add new token…' }).click();
+  await nameField.fill(DAISY);
+  await ed.keyboard.press('Enter');
+  await badgesSay(['💠 2 🎟 Tickets', `💠 ${WARIO}`, `💠 ${WARIO}`, `💠 ${DAISY}`], 'named, it’s on the slide as a prize');
+  await lastStep(`Added token “${DAISY}” and its prize on this slide`);
+  // (The slide's own words: the badge over them reads the same.)
+  await dlg.locator('.text .inner', { hasText: `💠 ${DAISY}` }).waitFor();
+  assert(true, 'with no picture yet, as its words');
+
   section('A token deleted: the note says how many pictures no longer give it, and Undo brings them back');
   await dlg.getByRole('button', { name: /^Done/ }).click();
   await dlg.waitFor({ state: 'detached' });
@@ -657,9 +690,29 @@ try {
   await ed.getByRole('button', { name: `Delete ${WARIO}`, exact: true }).click();
   const note = ed.locator('.history-notice', { hasText: `Deleted token “${WARIO}”` });
   await note.waitFor();
-  assert((await line(note)).includes('1 picture no longer gives it'), `the note (${await line(note)})`);
+  assert((await line(note)).includes('2 pictures no longer give it'), `the note (${await line(note)})`);
   await note.getByRole('button', { name: /Undo/ }).click();
   await ed.getByRole('button', { name: `Delete ${WARIO}`, exact: true }).waitFor();
+  const daisyRow = ed.locator('[data-place^="stat:"]').filter({ has: ed.getByRole('button', { name: `Delete ${DAISY}`, exact: true }) });
+  const onPlate = daisyRow.getByRole('checkbox', { name: /plate/i });
+  assertEq(await onPlate.isChecked(), true, `${DAISY} is a token in 💠 Tokens & stats, on the plates`);
+
+  section('That game played: the token made above the slide, given, is a chip on the plate');
+  await ed.getByRole('button', { name: '▶ Play' }).click();
+  await ed.getByRole('button', { name: 'Start game ▶' }).waitFor();
+  await startNewGame(ed);
+  await tileIn(ed, 'plain').waitFor();
+  await ed.keyboard.press('p');
+  await open(ed, 'plain');
+  assertEq(await ed.locator('.gives-badge').count(), 0, 'no badge in play');
+  await pickOnly(ed, 2);
+  const daisyBtn = group(ed).locator('[data-give]', { hasText: DAISY });
+  await daisyBtn.click();
+  await until(async () => (await line(daisyBtn)) === `✓ ${DAISY} to Bob`, { what: `${DAISY} given to Bob` });
+  assert(true, `the Give row hands ${DAISY} to Bob`);
+  await putBack(ed, 'plain');
+  await stageBoxIn(ed).locator('[data-player-id="p2"] [data-plate-chip="token"]', { hasText: DAISY }).waitFor();
+  assert(true, `and ${DAISY} is a chip on Bob’s plate`);
 
   // =====================================================================================================================
   assert(errors.length === 0, `no page errors (${errors.join(' | ')})`);

@@ -1,10 +1,13 @@
 // 💠 Prizes in a tile's editor (docs/JUST-SLIDES-SPEC.md, area G): what a picture or words that give a token say of it, and
-// the one way a token is made from a tile's slide (the 💠 Prize section's "New token from this picture…").
+// the one way a token is made from a tile's slide (the 💠 Prize section's "New token from this picture…", and 💠 Tokens ▾ ›
+// ＋ Add new token… above the slide).
 import { editedGame, toast } from '../lib/app.svelte';
+import { freeSpot } from '../lib/editing';
 import { step } from '../lib/history.svelte';
 import type { Game, Id, SlideElement, StatField } from '../lib/model';
 import { newPrizeToken, prizeProblem, prizeQty, tokenNamed } from '../lib/prizes';
 import { HOST_VIEWER, tokenWords } from '../lib/visibility';
+import { tokenItem } from './tokenitem';
 
 /** Can it be a prize: a picture or a text box (model.ts repairGives). */
 export const canGive = (el: SlideElement): boolean => el.kind === 'image' || el.kind === 'text';
@@ -22,6 +25,12 @@ export function lostPrize(game: Game, token: Id): string | null {
   if (!f) return '⚠ Deleted token — pick another';
   if (f.type !== 'number') return '⚠ Not a token — pick another';
   return f.owner ? '⚠ Not a player’s token — pick another' : null;
+}
+
+/** A token as a prize on a tile's slide: its picture, or its words, set to give it, not right on top of one of `on`'s items. */
+export function prizeItem(f: StatField, on: readonly SlideElement[] = []): SlideElement {
+  const el: SlideElement = { ...tokenItem(f), gives: { token: f.id } };
+  return Object.assign(el, freeSpot(el, [...on]));
 }
 
 /**

@@ -152,7 +152,7 @@
     fitheight?: boolean;
     /** Extra inspector settings for the selected item (RPG screens: class, secret, host notes). */
     objectsection?: Snippet<[SlideElement]>;
-    /** Extra toolbar buttons (RPG screens: spawn point, items). `add` puts an element on the slide. */
+    /** Extra toolbar buttons (RPG screens: spawn point, items; a tile's question slides: 💠 Tokens ▾). `add` puts an element on the slide. */
     tools?: Snippet<[(el: SlideElement) => void]>;
     /** ⬚ Hotspot in Shape ▾ (RPG screens, where a hotspot's class makes it a doorway, a shop…; it does nothing elsewhere). */
     hotspots?: boolean;
@@ -206,6 +206,8 @@
   let editingImage = $state<string | null>(null);
   const imageEl = $derived(slide.elements.find((e) => e.id === editingImage && e.kind === 'image') as ImageEl | undefined);
 
+  /** An RPG screen's own buttons fill the toolbar's row: they wrap inside it, and Background ▾ leads the group at the right. */
+  const crowded = $derived(!!tools && hotspots);
   const game = $derived(editedGame());
   /** The slide's background follows the theme when it has none of its own (not a board game's or RPG screen's). */
   const themedBg = $derived(fallbackBg === 'var(--tile)');
@@ -1402,9 +1404,9 @@
   onpointerdowncapture={activate}
   onfocusin={activate}
 >
-  <div class="toolbar">
+  <div class="toolbar" class:more={!!tools && !crowded}>
     <!-- Preview is look-only: everything that edits the slide is off until it stops. -->
-    <fieldset class="tools" class:wraps={!!tools} disabled={previewing}>
+    <fieldset class="tools" class:wraps={crowded} disabled={previewing}>
       <button onclick={() => addText()} title="Add a text box">🅣 Text</button>
       <div class="pop">
         <button
@@ -1512,7 +1514,7 @@
         {/if}
       </div>
       {#if tools}{@render tools((el: SlideElement) => add(el))}{/if}
-      {#if !tools}
+      {#if !crowded}
         <span class="sep"></span>
         {@render bgBox()}
       {/if}
@@ -1524,7 +1526,7 @@
          tabs, and in the slide's right-click menu.) -->
     <div class="right">
       <!-- (On an RPG screen, whose own objects fill the row, Background ▾ leads this group: the add buttons wrap instead.) -->
-      {#if tools}{@render bgBox()}{/if}
+      {#if crowded}{@render bgBox()}{/if}
       <div class="pv" bind:this={previewCell}>
         <div class="layer" class:hide={previewing} inert={previewing}>
           <button class="small" data-preview onclick={togglePreview} title="Play entrance animations and media">▶ Preview</button>
@@ -1841,6 +1843,13 @@
   .toolbar :global(button:not(:is(.menu, .linkbox) button)) {
     padding: 2px 8px;
     font-size: 12px;
+  }
+  /* (With one button more, beside the inspector in a window just wide enough for it: slimmer buttons keep the row one line,
+     as a second one would come off the slide's height.) */
+  @media (min-width: 901px) and (max-width: 1000px) {
+    .toolbar.more :global(button:not(:is(.menu, .linkbox, [data-token-name]) button)) {
+      padding-inline: 4px;
+    }
   }
   .pop {
     position: relative;

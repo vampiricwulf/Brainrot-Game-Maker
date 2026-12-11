@@ -629,7 +629,11 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
 - Insert: 🅣 Text, 🖼️ Picture, 🎞️ Video, 🔊 Sound, Shape. Drag-drop files onto the canvas. Shape ▾ is in sections: Shapes (▭ ◯ ― ➝),
   Draw (✏ Freehand line…, one stroke, named "Freehand line" in Layers and the History, "Freehand shape" closed with
   Shift; 🖌 Drawpad…, a whole drawing inserted as a picture named "Drawing"), and on an RPG screen only ⬚ Hotspot (one
-  already on another slide keeps showing).
+  already on another slide keeps showing). On a tile's question slides, **💠 Tokens ▾** after them (the RPG screen's button,
+  `TokensAdd.svelte`, whose token there is a pile; here `PrizeAdd.svelte`): each token players hold, put on the slide as its
+  picture (or "💠 Mario", its words, with no picture) already set as a 💠 Prize, a little off one already there; then ＋ Add
+  new token…, whose box under the button asks its name first, always empty. (From 901 to 1000 px wide the
+  toolbar's buttons are slimmer there, so it stays one line and the slide keeps its size.)
 - **Background ▾** (on the toolbar, its swatch the background as it is: the picture's thumbnail when it has one; on an RPG
   screen, whose objects fill the row, it leads the right-hand group before ▶ Preview, and the add buttons wrap instead): Color
   with ↺ Theme color (↺ Default color on a board game's or RPG screen's slide); the picture as a thumbnail with Change…
@@ -697,7 +701,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   slides, whatever its Type but 💰 Everyone wagers; never its answer slide or a 🤫 card, nor a Final's, the tiebreaker's or a
   slides round's): Not a prize · each token players hold · **＋ New token from this picture…** (a picture's; its box for the
   token's name is always empty to start with, as the name reaches the plates on stream and a file's name must not; the
-  token is one of a kind, on the plates, in the next color, with the picture; a name the game has already links that token,
+  token is one of a kind, on the plates, in the next color, with the picture, as 💠 Tokens ▾ above the slide makes one; a name the game has already links that token,
   with a toast). A token players can have several of has **How many**. What it gives is handed out by hand in play (§6.2, the
   Give group), any of them or none: not the tile's 🎁, which a ✔ Right gives whole and the board tile names (each points at
   the other). In the editor the item wears a badge of it beside its 🙈 one ("💠 Mario", "💠 3 🎟 Tickets", "💠 ⚠" when the token is
