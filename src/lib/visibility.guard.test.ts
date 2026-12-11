@@ -20,6 +20,7 @@ const read = (path: string) => readFileSync(new URL(path, ROOT), 'utf8');
 const FILES = [
   'src/lib/toolset.ts',
   'src/lib/tokens.ts',
+  'src/lib/bank.ts',
   'src/lib/actions.ts',
   'src/lib/rewards.ts',
   'src/lib/phonesheet.ts',

@@ -12,9 +12,9 @@ import { whoPickedTile } from './picker';
 import { askedUp, clueMarks, clueSlideIndex } from './session';
 import { coverLabel, roundSlideOnStage } from './stageitems';
 import { moveToken, pileFits, pileStep, tokenCount, tokenOf, uniqueOffer } from './tokens';
-import { addStat, holderName, logged, newStatField, nextTokenColor, playerTokens, statRoom } from './toolset';
+import { addStat, chipAtZero, holderName, logged, newStatField, nextTokenColor, playerTokens, statNumber, statRoom } from './toolset';
 import { allSlides } from './usage';
-import { authored, HOST_VIEWER, liveGame, PANEL_VIEWER, statSeenBy, tokenWords, type Viewer } from './visibility';
+import { authored, baseGame, HOST_VIEWER, liveGame, PANEL_VIEWER, statSeenBy, tokenWords, type Viewer } from './visibility';
 
 // ---------- The editor: what an item gives ----------
 
@@ -71,6 +71,20 @@ export function prizeProblem(game: Game, gives: Gives): string | null {
 /** Every item that gives token `token`, on any slide of the game (an Empty tile's too). */
 export function givesOf(game: Game, token: Id): SlideElement[] {
   return [...new Set(allSlides(game, { empty: true }).flatMap(({ slide }) => slide.elements.filter((el) => el.gives?.token === token)))];
+}
+
+/**
+ * A prize viewers may not have seen yet, so the 🏦 Bank holds it back in one window (docs/TOKEN-BANK-SPEC.md C.8; the
+ * panel never names a prize before viewers can see it): some item on a slide gives token `f` (covered or not, its tile
+ * played or not), it isn't a plain count (🎟 Tickets is on every plate and card at 0 from the start, so a card giving it
+ * hides nothing by its name), and nobody holds any of it (in the game or taken out of it) nor was handed any of it as a
+ * prize this show. Holds back a little too much (a prize shown on its tile and not given), never too little.
+ */
+export function prizeNotOut(game: Game, session: Session, f: StatField): boolean {
+  if (f.owner || f.type !== 'number' || chipAtZero(f) || !givesOf(baseGame(game), f.id).length) return false;
+  const live = liveGame(game, session);
+  if ([...session.players, ...(session.removedPlayers ?? [])].some((p) => statNumber(live, session, p.id, f) !== 0)) return false;
+  return !Object.values(session.prizes ?? {}).some((gs) => gs.some((g) => g.token === f.id));
 }
 
 /** Token `token` is deleted: nothing on any slide of the game gives it any more. How many items did. */

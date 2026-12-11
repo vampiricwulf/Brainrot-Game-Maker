@@ -14,6 +14,7 @@ import {
   repairGives,
   textSlide,
   type BoardRound,
+  type StatField,
   type SlideElement,
 } from './model';
 import { prizeShow, PRIZE_REF } from './prizes.fixtures';
@@ -28,6 +29,7 @@ import {
   prizeGivenTo,
   prizeGoesBackTo,
   prizeLeft,
+  prizeNotOut,
   prizeReceiver,
   prizesEntering,
   prizesHere,
@@ -643,6 +645,44 @@ describe('one of a kind moved to whoever won it, and a give taken back', () => {
     removePlayer(s.session, 'a');
     expect(back(s, 'p-mario')).toBeNull();
     expect(prizeGiven(s.session, 'p-mario')).toHaveLength(1);
+  });
+});
+
+describe('a prize not out yet: the 🏦 Bank holds it back in one window', () => {
+  it('a prize token nobody holds is held back, covered or not, its tile played or not', () => {
+    const s = prizeShow(false);
+    // (Mario is under a card, Peach in plain sight; the tile isn't open.)
+    expect(prizeNotOut(s.game, s.session, s.f.mario)).toBe(true);
+    expect(prizeNotOut(s.game, s.session, s.f.peach)).toBe(true);
+    openClue(s.session, PRIZE_REF, s.game);
+    expect(prizeNotOut(s.game, s.session, s.f.peach)).toBe(true);
+    closeClue(s.session, s.game);
+    expect(prizeNotOut(s.game, s.session, s.f.peach)).toBe(true);
+  });
+
+  it('a plain count a card gives is never held back, nor a token nothing gives, nor the game’s own', () => {
+    const s = prizeShow();
+    expect(prizeNotOut(s.game, s.session, s.f.tix)).toBe(false);
+    const luigi: StatField = { ...newStatField('Luigi'), id: 'luigi', min: 0, unique: true };
+    s.game.statFields!.push(luigi);
+    expect(prizeNotOut(s.game, s.session, luigi)).toBe(false);
+    const pot = { ...newStatField('Pot'), id: 'pot', owner: 'game' as const };
+    s.game.statFields!.push(pot);
+    s.mario.gives = { token: 'pot' };
+    expect(prizeNotOut(s.game, s.session, pot)).toBe(false);
+  });
+
+  it('held by anyone (one taken out of the game too), or given as a prize this show, it is listed', () => {
+    const s = prizeShow();
+    setStat(s.session, 'b', s.f.mario, 1);
+    expect(prizeNotOut(s.game, s.session, s.f.mario)).toBe(false);
+    removePlayer(s.session, 'b', s.game);
+    expect(prizeNotOut(s.game, s.session, s.f.mario)).toBe(false);
+    // Peach given, then taken back by hand (no player holds it, but it was out on stream).
+    givePrize(s.game, s.session, s.peach, 'a', host);
+    setStat(s.session, 'a', s.f.peach, 0);
+    expect(tokenCount(s.game, s.session, 'a', s.f.peach)).toBe(0);
+    expect(prizeNotOut(s.game, s.session, s.f.peach)).toBe(false);
   });
 });
 

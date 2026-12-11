@@ -18,15 +18,17 @@ import {
 } from '../../lib/model';
 import { addScreenBeside, ensureWorld, mapState, newRpgRound, splitParty } from '../../lib/rpg';
 import { prizeShow } from '../../lib/prizes.fixtures';
-import { backToBoard, goToRound, newSession, score } from '../../lib/session';
+import { backToBoard, goToRound, newSession, removePlayer, score } from '../../lib/session';
 import { liveGame } from '../../lib/tokens';
-import { panelViewer } from '../../lib/visibility';
+import { HOST_VIEWER as HOST_VIEWER_, panelViewer } from '../../lib/visibility';
 import { newStatField, setShown, setStat, statNumber, undoAction } from '../../lib/toolset';
 import {
   addLive,
   hiddenObjectsHere,
   objectRowLabel,
   avatarRange,
+  bankGive,
+  bankNew,
   bumpStat,
   counterChips,
   convertNow,
@@ -1796,5 +1798,117 @@ describe('an RPG object’s 🛒 Open a shop buttons on its card', () => {
     expect(none).toMatchObject({ label: '🛒 Shop', disabled: true, title: 'No shop chosen: pick one with ✎ Edit' });
     expect(none.run().text).toBe('No shop chosen: pick one with ✎ Edit');
     expect(run.live.overlay).toBeNull();
+  });
+});
+
+describe('🏦 the Bank’s gives (TOKEN-BANK-SPEC C.5, C.8)', () => {
+  /** Ann (a), Bob (b), Cy (c): 🎟 Tickets (at most 5), Mario (one of a kind), a 🔒 Ring (host only, one of a kind), a 🔒 Charm (host only, at most 2), Pot (the game's). */
+  function bank() {
+    const game = newGame();
+    game.players = ['Ann', 'Bob', 'Cy'].map((name) => ({ id: name[0].toLowerCase(), name, color: '#e6194b' }));
+    const tok = (id: string, name: string, more: Partial<StatField> = {}): StatField => ({ ...newStatField(name), id, min: 0, audience: 'sheet', ...more });
+    game.statFields = [
+      tok('tix', 'Tickets', { symbol: '🎟', max: 5 }),
+      tok('mario', 'Mario', { unique: true, max: 1 }),
+      tok('ring', 'Ring', { unique: true, max: 1, audience: 'hidden' }),
+      tok('charm', 'Charm', { max: 2, audience: 'hidden' }),
+      { ...newStatField('Pot'), id: 'pot', owner: 'game', audience: 'sheet' },
+    ];
+    const session = newSession(game);
+    const count = (id: string, f: string) =>
+      statNumber(
+        game,
+        session,
+        id,
+        game.statFields!.find((x) => x.id === f)!,
+      );
+    const steps = () => session.actionLog?.length ?? 0;
+    return { game, session, count, steps };
+  }
+  const two = { viewer: HOST_VIEWER_, oneWindow: false };
+  const one = { viewer: PANEL_VIEWER, oneWindow: true };
+
+  it('a count, one picked: they get that many, one step, its words', () => {
+    const { game, session, count, steps } = bank();
+    expect(bankGive(game, session, 'tix', ['a'], 2, two)).toEqual({ say: 'Ann: Tickets +2' });
+    expect(count('a', 'tix')).toBe(2);
+    expect(steps()).toBe(1);
+    setStat(session, 'a', game.statFields![0], 5);
+    expect(bankGive(game, session, 'tix', ['a'], 1, two)).toEqual({ say: 'Ann can’t carry any more Tickets (at most 🎟5)' });
+  });
+
+  it('a count, several picked: one step for them all; the full ones named; nobody picked asks who', () => {
+    const { game, session, count, steps } = bank();
+    expect(bankGive(game, session, 'tix', ['a', 'b', 'c'], 2, two)).toEqual({ say: '🎟 Tickets +2: Ann, Bob and Cy' });
+    expect(steps()).toBe(1);
+    undoAction(session, game);
+    expect(['a', 'b', 'c'].map((id) => count(id, 'tix'))).toEqual([0, 0, 0]);
+    setStat(session, 'c', game.statFields![0], 5);
+    expect(bankGive(game, session, 'tix', ['a', 'b', 'c'], 1, two)).toEqual({ say: 'Cy can’t carry any more Tickets (at most 🎟5): Ann and Bob got theirs' });
+    expect(bankGive(game, session, 'tix', [], 1, two)).toEqual({ say: 'Click who gets it first' });
+    expect(bankGive(game, session, 'pot', ['a'], 1, two)).toEqual({ say: null });
+  });
+
+  it('one of a kind: not held, given; held by another, asked (Shift: moved at once); held by them, or several picked, not given', () => {
+    const { game, session, count } = bank();
+    expect(bankGive(game, session, 'mario', ['a'], 5, two)).toEqual({ say: 'Ann: Mario +1' });
+    expect(bankGive(game, session, 'mario', ['a'], 1, two)).toEqual({ say: 'Ann already has Mario' });
+    expect(bankGive(game, session, 'mario', ['b'], 1, two)).toEqual({ ask: { what: 'move', field: 'mario', player: 'b' } });
+    expect(count('a', 'mario')).toBe(1);
+    expect(bankGive(game, session, 'mario', ['b'], 1, { ...two, move: true })).toEqual({ say: 'Ann gives Mario to Bob' });
+    expect([count('a', 'mario'), count('b', 'mario')]).toEqual([0, 1]);
+    expect(bankGive(game, session, 'mario', ['a', 'c'], 1, two)).toEqual({ say: 'Mario is one of a kind: pick one player' });
+    expect(bankGive(game, session, 'mario', ['a', 'c'], 1, { ...two, teams: true })).toEqual({ say: 'Mario is one of a kind: pick one team' });
+    // Its holder taken out of the game: not given to anyone, with Shift or without.
+    removePlayer(session, 'b', game);
+    expect(bankGive(game, session, 'mario', ['a'], 1, two)).toEqual({ say: 'Bob has Mario: not given' });
+    expect(bankGive(game, session, 'mario', ['a'], 1, { ...two, move: true })).toEqual({ say: 'Bob has Mario: not given' });
+  });
+
+  it('masked (one window): the same refusal for each of the four causes, never a question; Shift moves it with “tokens changed”', () => {
+    const { game, session, count } = bank();
+
+    const charm = game.statFields![3];
+    // Given: the step's quiet words.
+    expect(bankGive(game, session, 'ring', ['a'], 1, one)).toEqual({ say: 'Ann’s tokens changed' });
+    // 1. Someone else has the one of a kind.
+    expect(bankGive(game, session, 'ring', ['b'], 1, one)).toEqual({ say: '🔒 Token 1 wasn’t given to Bob' });
+    // 2. They have it already.
+    expect(bankGive(game, session, 'ring', ['a'], 1, one)).toEqual({ say: '🔒 Token 1 wasn’t given to Ann' });
+    // 3. At its max.
+    setStat(session, 'c', charm, 2);
+    expect(bankGive(game, session, 'charm', ['c'], 1, one)).toEqual({ say: '🔒 Token 2 wasn’t given to Cy' });
+    // Shift+click: the one of a kind moves, in the same words as a give.
+    expect(bankGive(game, session, 'ring', ['b'], 1, { ...one, move: true })).toEqual({ say: 'Bob’s tokens changed' });
+    expect([count('a', 'ring'), count('b', 'ring')]).toEqual([0, 1]);
+    // 4. Its holder is out of the game: not even with Shift.
+    removePlayer(session, 'b', game);
+    expect(bankGive(game, session, 'ring', ['a'], 1, { ...one, move: true })).toEqual({ say: '🔒 Token 1 wasn’t given to Ann' });
+    // Several picked: one set of words for every kind.
+    expect(bankGive(game, session, 'charm', ['a', 'c'], 1, one)).toEqual({ say: 'A 🔒 token goes to one player at a time: pick one' });
+    expect(bankGive(game, session, 'ring', ['a', 'c'], 1, { ...one, teams: true })).toEqual({ say: 'A 🔒 token goes to one team at a time: pick one' });
+  });
+
+  it('with 🫣 Peek on (the host’s eyes in one window), plain words and the move question', () => {
+    const { game, session } = bank();
+    const peek = { viewer: HOST_VIEWER_, oneWindow: true };
+    expect(bankGive(game, session, 'ring', ['a'], 1, peek)).toEqual({ say: 'Ann: Ring +1' });
+    expect(bankGive(game, session, 'ring', ['b'], 1, peek)).toEqual({ ask: { what: 'move', field: 'ring', player: 'b' } });
+  });
+
+  it('＋ Something new…: made up for this show, one each for the players picked, one step', () => {
+    const { game, session, steps } = bank();
+    expect(bankNew(game, session, '  Sticker ', ['a', 'b'])).toBe('Ann and Bob get Sticker');
+    expect(steps()).toBe(1);
+    const f = session.madeUp![0];
+    expect(f.name).toBe('Sticker');
+    expect([statNumber(liveGame(game, session), session, 'a', f), statNumber(liveGame(game, session), session, 'b', f)]).toEqual([1, 1]);
+    expect(bankNew(game, session, 'Sticker', ['c'])).toBe('Cy gets Sticker');
+    expect(session.madeUp).toHaveLength(1);
+    expect(bankNew(game, session, '', ['a'])).toBeNull();
+    expect(bankNew(game, session, 'Rock', [])).toBe('Click who gets it first');
+    undoAction(session, game);
+    undoAction(session, game);
+    expect(session.madeUp).toBeUndefined();
   });
 });

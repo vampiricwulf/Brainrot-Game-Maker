@@ -160,6 +160,41 @@ export function giveToken(game: Game, session: Session, playerId: string, f: Sta
   return bump(game, session, playerId, f, Math.abs(n), viewer, live);
 }
 
+/** Names as a give says them: "Ann", "Ann and Bob", "Ann, Bob and Cy". */
+export const andList = (names: readonly string[]): string =>
+  names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : (names[0] ?? '');
+
+/**
+ * The host's ＋ for several players at once (the 🏦 Bank, docs/TOKEN-BANK-SPEC.md C.5): `n` of player token `f` for each
+ * of `to` (players in the game), as one step: "🎟 Tickets +2: Ann, Bob and Cy" (a 🔒 one's quiet words: "Tokens
+ * changed: Ann and Bob"). Each gets what fits under its max; one with no room at all (at the max, or one of a kind
+ * someone else holds) is left out. Nobody with room: no step. Returns who got some and who had no room, by id.
+ */
+export function giveMany(game: Game, session: Session, to: readonly string[], f: StatField, n = 1): { got: string[]; full: string[] } {
+  const g = liveGame(game, session);
+  const k = Math.max(1, Math.round(Math.abs(n)) || 1);
+  const here = [...new Set(to)].filter((id) => session.players.some((p) => p.id === id));
+  if (f.owner || f.type !== 'number') return { got: [], full: here };
+  const full = here.filter((id) => tokenRoom(game, session, id, f) <= 0);
+  const going = here.filter((id) => !full.includes(id));
+  if (!going.length) return { got: [], full };
+  const names = andList(going.map((id) => nameOf(session, id)));
+  const text = `${tokenHeading(f)} +${k}: ${names}`;
+  // (By the token as the game has it: see bump.)
+  const quiet = going.some((id) => !statSeenBy(authored(f), PANEL_VIEWER, id)) ? `Tokens changed: ${names}` : undefined;
+  const got: string[] = [];
+  logged(
+    session,
+    text,
+    () => {
+      for (const id of going) if (addStat(g, session, id, f, k, 'host')) got.push(id);
+    },
+    undefined,
+    quiet,
+  );
+  return { got, full: [...full, ...going.filter((id) => !got.includes(id))] };
+}
+
 /** The host's own − on a token: giveToken the other way (the ones not worn go first). */
 export function takeToken(game: Game, session: Session, playerId: string, f: StatField, n = 1, viewer: Viewer = PANEL_VIEWER, live?: Live): string | null {
   return bump(game, session, playerId, f, -Math.abs(n), viewer, live);

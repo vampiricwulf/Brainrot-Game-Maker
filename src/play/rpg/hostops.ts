@@ -61,13 +61,19 @@ import {
   setStat,
   counterName,
   gameFields,
+  holderName,
   statNumber,
+  statRoom,
   stepText,
   tokenMax,
+  uniqueHolder,
 } from '../../lib/toolset';
 import {
+  andList,
   chipFacts,
   dropToken,
+  fullWords,
+  giveMany,
   giveToken,
   liveGame,
   makeUpToken,
@@ -1356,6 +1362,104 @@ export function convertNow(game: Game, session: Session, ids: string[], cf: Stat
  */
 export function counterChips(game: Game, session: Session | null | undefined, oneWindow: boolean): StatField[] {
   return gameFields(liveGame(game, session)).filter((f) => f.type === 'number' && statSeenBy(f, panelViewer(oneWindow), GAME_OWNER));
+}
+
+// ---------- 🏦 The Bank's gives (docs/TOKEN-BANK-SPEC.md C.5, C.8) ----------
+
+/** What a give from the Bank comes to: what to tell the host (the step's words, or why not), or a question to ask in it. */
+export type BankResult = { say: string | null; ask?: undefined } | { ask: TokenAskReq; say?: undefined };
+
+/** How the Bank gives: who reads it, one window (the panel's on stream), Shift held (move without asking), teams. */
+export interface BankHow {
+  /** The panel's viewer: in one window the viewers, but with 🫣 Peek on (then the host's). */
+  viewer: Viewer;
+  oneWindow: boolean;
+  /** Shift+click (or Shift at a drop): a one of a kind someone else in the game holds moves at once, no question. */
+  move?: boolean;
+  /** Each player is a team: "pick one team". */
+  teams?: boolean;
+}
+
+/**
+ * The 🏦 Bank's click on token `tokenId` (or a drop on a name or a plate: `to` that one player): `n` of it for each of
+ * `to` (players in the game), one undoable step or none (C.5's and C.8's tables in one place). A count or a thing: each
+ * gets that many, several as one step (those with no room left out, and named). One of a kind: one player only; not held,
+ * they get it; held by another player in the game, the move question ("Bob has Mario: move to Ann?", asked in the Bank),
+ * or with `move` it moves at once; held by them already, or by someone taken out of the game, it isn't given. A token
+ * masked to `viewer` (one window, a 🔒 one) says the same whatever it is: given ("Ann’s tokens changed"), or "🔒 Token 2
+ * wasn’t given to Ann" for every cause; never a question, one player at a time. A game's or an opponent's token is
+ * never given to a player. Every give tells the host its step's words (in one window the quiet ones for a 🔒 token).
+ */
+export function bankGive(game: Game, session: Session, tokenId: string, to: readonly string[], n: number, how: BankHow): BankResult {
+  const f = tokenOf(game, session, tokenId);
+  if (!f || f.owner) return { say: null };
+  const who = how.teams ? 'team' : 'player';
+  const ids = [...new Set(to)].filter((id) => session.players.some((p) => p.id === id));
+  if (!ids.length) return { say: 'Click who gets it first' };
+  const live = liveGame(game, session);
+  const { viewer } = how;
+  const k = f.unique ? 1 : Math.max(1, Math.round(n) || 1);
+  /** The newest step's words, if a step was taken since `before` (one window: a 🔒 one's quiet words). */
+  const said = (before: string | undefined): string | null => {
+    const step = lastAction(session);
+    if (!step || step.id === before) return null;
+    return how.oneWindow && !statSeenBy(f, viewer) ? stepText(step, true) : step.text;
+  };
+  const before = lastAction(session)?.id;
+  if (!statSeenBy(f, viewer)) {
+    if (ids.length > 1) return { say: `A 🔒 token goes to one ${who} at a time: pick one` };
+    const [id] = ids;
+    const refused = { say: `${maskedTokenLabel(live, f, viewer, tokenHeading(f))} wasn’t given to ${holderName(session, id)}` };
+    const holder = uniqueHolder(live, session, f, id);
+    if (holder) {
+      // (Blind: only a Shift+click moves it, and only from a player still in the game.)
+      if (!how.move || !session.players.some((p) => p.id === holder)) return refused;
+      return moveToken(game, session, holder, id, f, 1, viewer) === null ? { say: said(before) } : refused;
+    }
+    if (statRoom(live, session, id, f) <= 0) return refused;
+    return giveToken(game, session, id, f, k, viewer, app.live) === null ? { say: said(before) } : refused;
+  }
+  if (f.unique) {
+    if (ids.length > 1) return { say: `${f.name} is one of a kind: pick one ${who}` };
+    const [id] = ids;
+    if (tokenCount(game, session, id, f) >= 1) return { say: `${holderName(session, id)} already has ${f.name}` };
+    const offer = uniqueOffer(game, session, f, id, viewer);
+    if (offer && !how.move) return { ask: { what: 'move', field: f.id, player: id } };
+    if (offer) return { say: moveToken(game, session, offer.from, id, f, 1, viewer) ?? said(before) };
+    // (Not held, or held by someone taken out of the game: giveToken gives it, or says "Bob has Mario: not given".)
+    return { say: giveToken(game, session, id, f, 1, viewer, app.live) ?? said(before) };
+  }
+  if (ids.length === 1) {
+    const [id] = ids;
+    // (At its max: why, as a give to several says it, not "is already at its max".)
+    if (statRoom(live, session, id, f) <= 0) return { say: fullWords(f, holderName(session, id), viewer, id) };
+    return { say: giveToken(game, session, id, f, k, viewer, app.live) ?? said(before) };
+  }
+  const { got, full } = giveMany(game, session, ids, f, k);
+  if (!full.length) return { say: said(before) };
+  const names = (list: string[]) => andList(list.map((id) => holderName(session, id)));
+  // ("Cy can’t carry any more Tickets (at most 5)", or "Cy and Dee can’t…".)
+  const fullSaid = fullWords(f, names(full), viewer);
+  return { say: got.length ? `${fullSaid}: ${names(got)} got theirs` : fullSaid };
+}
+
+/**
+ * The 🏦 Bank's ＋ Something new…: a token made up for this show called `name` (never saved to the game; the one of that
+ * name made up already, if any), one for each of `to`, as one step: "Ann and Bob get Sticker". Returns the step's words,
+ * or what to tell the host (nobody picked); null for no name.
+ */
+export function bankNew(game: Game, session: Session, name: string, to: readonly string[]): string | null {
+  const typed = name.trim();
+  if (!typed) return null;
+  const ids = [...new Set(to)].filter((id) => session.players.some((p) => p.id === id));
+  if (!ids.length) return 'Click who gets it first';
+  const text = `${andList(ids.map((id) => holderName(session, id)))} ${ids.length > 1 ? 'get' : 'gets'} ${typed}`;
+  logged(session, text, () => {
+    const f = makeUpToken(session, typed);
+    const live = liveGame(game, session);
+    for (const id of ids) addStat(live, session, id, f, 1);
+  });
+  return text;
 }
 
 /** A token as its menus and chips head it: its symbol (an emoji, not a "$"), then its name ("🎟 Tickets", "The Boss: HP"). Never its value. */

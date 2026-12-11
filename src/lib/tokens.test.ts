@@ -11,6 +11,7 @@ import {
   chipFacts,
   chipShown,
   dropToken,
+  giveMany,
   giveToken,
   makeUpToken,
   moveToken,
@@ -31,6 +32,8 @@ import {
 } from './tokens';
 import { HOST_VIEWER, liveGame as tokenGame, PANEL_VIEWER } from './visibility';
 import { jeopardyGame } from './testgame';
+import { prizeShow } from './prizes.fixtures';
+import { givePrize } from './prizes';
 import { addScreenBeside, ensureWorld, newRpgRound } from './rpg';
 
 /** Ann (a), Bob (b); 🎟 Tickets (never down from play), ❤ HP, a 🧪 Potion that heals, a ⛑ Helmet, Mario, a 🔒 Ring. */
@@ -727,5 +730,56 @@ describe('a pile handed over (an RPG screen’s, a 💠 Prize on a tile): pileFi
     expect(session.madeUp?.map((f) => f.name)).toEqual(['Rock']);
     undoAction(session, game);
     expect(session.madeUp).toBeUndefined();
+  });
+});
+
+describe('the 🏦 Bank’s give to several players at once (giveMany)', () => {
+  it('one step for all of them, and one Undo takes it all back', () => {
+    const { game, session, tix } = setup();
+    game.players.push({ id: 'c', name: 'Cy', color: '#4363d8' });
+    session.players.push({ id: 'c', name: 'Cy', color: '#4363d8', startScore: 0 });
+    const steps = session.actionLog?.length ?? 0;
+    expect(giveMany(game, session, ['a', 'b', 'c'], tix, 2)).toEqual({ got: ['a', 'b', 'c'], full: [] });
+    expect(session.actionLog!.length).toBe(steps + 1);
+    expect(session.actionLog!.at(-1)!.text).toBe('🎟 Tickets +2: Ann, Bob and Cy');
+    expect(session.actionLog!.at(-1)!.quiet).toBeUndefined();
+    expect([n(game, session, 'a', tix), n(game, session, 'b', tix), n(game, session, 'c', tix)]).toEqual([7, 7, 7]);
+    undoAction(session, game);
+    expect([n(game, session, 'a', tix), n(game, session, 'b', tix), n(game, session, 'c', tix)]).toEqual([5, 5, 5]);
+  });
+
+  it('a player at the max is left out and named; nobody with room: no step', () => {
+    const { game, session, hp } = setup();
+    setStat(session, 'b', hp, 10);
+    expect(giveMany(game, session, ['a', 'b'], hp, 1)).toEqual({ got: ['a'], full: ['b'] });
+    expect(session.actionLog!.at(-1)!.text).toBe('HP +1: Ann');
+    setStat(session, 'a', hp, 10);
+    const steps = session.actionLog!.length;
+    expect(giveMany(game, session, ['a', 'b'], hp, 1)).toEqual({ got: [], full: ['a', 'b'] });
+    expect(session.actionLog!.length).toBe(steps);
+  });
+
+  it('a 🔒 one’s step says “Tokens changed” in one window; the game’s own token is never given', () => {
+    const { game, session, ring } = setup();
+    giveMany(game, session, ['a', 'b'], ring, 1);
+    expect(stepText(session.actionLog!.at(-1)!, true)).toBe('Tokens changed: Ann and Bob');
+    const pot: StatField = { ...newStatField('Pot'), id: 'pot', owner: 'game' };
+    game.statFields!.push(pot);
+    expect(giveMany(game, session, ['a'], pot, 1).got).toEqual([]);
+  });
+});
+
+describe('a one of a kind the host gives is never a second one (TOKEN-BANK-SPEC C.4)', () => {
+  it('given by hand, its RPG pile and its prize then refuse or ask for anyone else', () => {
+    const s = prizeShow();
+    // (Not held: ＋ gives it, as the Bank does.)
+    expect(giveToken(s.game, s.session, 'a', s.f.mario, 1, HOST_VIEWER)).toBeNull();
+    // A pile of it on an RPG screen, picked up by Bob: not given.
+    expect(pileFits(s.game, s.session, s.f.mario, 1, 'b', HOST_VIEWER)).toEqual({ why: 'Ann has Mario: not given' });
+    // Its prize on the open tile pressed for Cy: asks to move it, never a second one.
+    expect(givePrize(s.game, s.session, s.mario, 'c', { viewer: HOST_VIEWER })).toMatchObject({ did: 'ask', from: 'a' });
+    // Ann can't hold two.
+    expect(giveToken(s.game, s.session, 'a', s.f.mario, 1, HOST_VIEWER)).toBe('Ann’s Mario is already at its max (1)');
+    expect(['a', 'b', 'c'].map((id) => tokenCount(s.game, s.session, id, s.f.mario))).toEqual([1, 0, 0]);
   });
 });
