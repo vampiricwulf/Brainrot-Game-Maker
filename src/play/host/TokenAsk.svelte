@@ -4,6 +4,7 @@
   👥 Players (home 'card'); the host panel's strip asks the same questions through Play's tokenAsk. ▶ Spend never asks.
 -->
 <script lang="ts">
+  import { untrack } from 'svelte';
   import type { Game, Session } from '../../lib/model';
   import type { Viewer } from '../../lib/visibility';
   import { tokenQuestion, type TokenAskReq } from '../rpg/hostops';
@@ -34,6 +35,11 @@
   } = $props();
 
   const q = $derived(tokenQuestion(game, session, ask, { viewer, oneWindow, home }));
+  // Nothing to ask any more (nobody else holds the one of a kind it would move): the ask goes, so it doesn't come
+  // back by itself once someone does.
+  $effect(() => {
+    if (!q) untrack(onclose);
+  });
 </script>
 
 {#if q}

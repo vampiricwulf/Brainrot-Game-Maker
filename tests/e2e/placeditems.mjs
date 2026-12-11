@@ -274,7 +274,6 @@ try {
     const lost = page.locator('[data-audience-lost]');
     const slideEditor = page.locator('[data-items-editor]');
     const editSlide = openMenu(page).getByRole('menuitem', { name: /Edit the slide…/ });
-    const words = stage.locator('.slide-area [data-el="t1"]');
     const photo = stage.locator('.slide-area [data-el="e1"]');
     await photo.click({ button: 'right' });
     await editSlide.click();
@@ -292,11 +291,8 @@ try {
     await lost.waitFor();
     await openMenu(page).waitFor({ state: 'detached' });
     assert(true, 'a menu open then closes: its lines were for two windows');
-    await words.waitFor();
     await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: 'Reopen (A)' }).click()]);
     await lost.waitFor({ state: 'detached' });
-    // (The right-click picked it, if it's unlocked.)
-    await page.keyboard.press('Control+z');
   }
 
   section('Points given and a picture picked: ▦ Done shows no Esc, as Esc puts the picture down first');

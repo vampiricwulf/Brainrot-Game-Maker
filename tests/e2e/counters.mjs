@@ -23,6 +23,7 @@ import {
   roundRulesIn,
   roundTabsIn,
   section,
+  sleep,
   setRoundRule,
   stageBoxIn,
   stored,
@@ -747,6 +748,21 @@ try {
     await mark();
     const moveSays = async () => (await strip.innerText()).replace(/\s+/g, ' ');
     assert((await moveSays()).includes('Bob has Crown: move to Ann?'), `with the audience window, ＋ 1 asks to move it by name (${await moveSays()})`);
+    // Nobody holds it any more: nothing to ask, and it isn't asked again by itself once Bob has it back.
+    const bobMenu = async (/** @type {string} */ item) => {
+      await plates().nth(1).click({ button: 'right', force: true });
+      await openMenu(page).getByRole('menuitem', { name: 'Crown', exact: true }).click();
+      await openMenu(page).getByRole('menuitem', { name: item, exact: true }).click();
+    };
+    await bobMenu('− 1');
+    await strip.waitFor({ state: 'detached' });
+    await bobMenu('＋ 1');
+    await sleep(300);
+    assert((await strip.count()) === 0, 'Bob’s Crown taken away and given back: the question that went isn’t asked again by itself');
+    await annMenu('Crown');
+    await openMenu(page).getByRole('menuitem', { name: '＋ 1', exact: true }).click();
+    assert((await moveSays()).includes('Bob has Crown: move to Ann?'), `(Bob has it: ＋ 1 on Ann asks again) (${await moveSays()})`);
+    await mark();
     await aud2.close();
     await hostPanelIn(page).locator('[data-audience-lost]').waitFor();
     const moveMasked = `${await moveSays()} ${await strip.locator('[data-ask]').getAttribute('aria-label')}`;
@@ -766,6 +782,14 @@ try {
     await cards.waitFor();
     await cards.getByLabel('Give Ann a token').selectOption({ label: 'Crown' });
     const cardAsk = cards.getByRole('group', { name: "Ann's card" }).locator('[data-ask]');
+    await cardAsk.getByText('Bob has Crown: move to Ann?').waitFor();
+    await cards.getByRole('button', { name: 'Bob Crown minus 1' }).click();
+    await cardAsk.waitFor({ state: 'detached' });
+    await cards.getByLabel('Give Bob a token').selectOption({ label: 'Crown' });
+    await cards.getByRole('button', { name: 'Bob Crown minus 1' }).waitFor();
+    await sleep(300);
+    assert((await cardAsk.count()) === 0, 'nor on her card, the same way');
+    await cards.getByLabel('Give Ann a token').selectOption({ label: 'Crown' });
     await cardAsk.getByText('Bob has Crown: move to Ann?').waitFor();
     await aud3.close();
     await hostPanelIn(page).locator('[data-audience-lost]').waitFor({ state: 'attached' });

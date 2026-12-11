@@ -5052,6 +5052,11 @@
       oncancel: () => (tokenAsk = null),
     };
   });
+  // Nothing to ask any more (nobody else holds the one of a kind it would move): the ask goes, so it doesn't come back
+  // by itself once someone does.
+  $effect(() => {
+    if (tokenAsk && !tokenQuestionAsked) untrack(() => (tokenAsk = null));
+  });
   /** The one token menu (hostops.ts tokenMenu) for player `who`'s token (GAME_OWNER: a game's), asking in the strip. */
   const tokenMenuFor = (f: StatField, who: string): MenuEntry[] =>
     tokenMenu(game, session, f, who, {
@@ -5395,8 +5400,14 @@
     closeMenu();
     if (picturePick) pictureDone();
     if (itemAsk?.what === 'words' && keptCovered(findItem(session, itemAsk.id)?.el)) {
+      const { id } = itemAsk;
       itemAsk = null;
       toast(SHOW_IT, 4000);
+      // (The keys go back to the text box that asked, as Cancel gives them, unless something else has them by then.)
+      void tick().then(() => {
+        const has = document.activeElement;
+        if (!has || has === document.body) document.querySelector<HTMLElement>(`.play [data-stage-item="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+      });
     }
     const e = itemsEdit;
     if (!e) return;

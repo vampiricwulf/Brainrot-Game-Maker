@@ -803,7 +803,9 @@ try {
     assertEq(await strip.locator('input').inputValue(), 'Hello stage', 'with the audience window, a covered text box’s words are asked in the strip');
     await strip.locator('input').fill('Hello secret');
     await close();
-    assertEq(await strip.count(), 0, 'that window closed: the question goes, with its words and what was typed');
+    await strip.waitFor({ state: 'detached' });
+    assert(true, 'that window closed: the question goes, with its words and what was typed');
+    await until(() => textBox.evaluate((el) => el === document.activeElement), 'the keys are back on the text box that asked, as its Cancel puts them');
     assert(await toldToShow(), 'and it says why, as asking for it in one window does');
     await open('Reopen (A)');
 
@@ -811,13 +813,15 @@ try {
     await menuOn(photo, /Edit the picture/);
     await picEditor.waitFor();
     await close();
-    assertEq(await picEditor.count(), 0, 'the picture editor on a covered picture goes');
+    await picEditor.waitFor({ state: 'detached' });
+    assert(true, 'the picture editor on a covered picture goes');
     await open('Reopen (A)');
 
     await menuOn(textBox, /Advanced edit/);
     await full.waitFor();
     await close();
-    assertEq(await full.count(), 0, '⚙ Advanced edit goes, with covered items in it');
+    await full.waitFor({ state: 'detached' });
+    assert(true, '⚙ Advanced edit goes, with covered items in it');
     await open('Reopen (A)');
 
     // (The $400 tile: no item lies over it.)
@@ -827,7 +831,7 @@ try {
       .click();
     await until(filesNamed, '🖼️ Picture here… lists the game’s files');
     await close();
-    assert(!(await filesNamed()), 'the list of 🖼️ Picture here… goes');
+    await until(async () => !(await filesNamed()), 'the list of 🖼️ Picture here… goes');
     await open('Reopen (A)');
 
     await menuOn(photo, /Show to viewers/);
@@ -843,6 +847,7 @@ try {
     await full.locator('.toolbar button', { hasText: /Picture$/ }).click();
     await page.locator('.picker[role="dialog"]').waitFor();
     await close();
+    await page.locator('.picker[role="dialog"]').waitFor({ state: 'detached' });
     assertEq(
       [await full.count(), await page.locator('.picker[role="dialog"]').count()],
       [1, 0],
