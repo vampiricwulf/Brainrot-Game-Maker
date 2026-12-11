@@ -23,7 +23,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Dice: a board game round pasted or imported from another copy of the game rolls the same dice from its Move by as from its 🎲 Roll dice buttons, when it says them by name and its own dice came in as a copy (“d6 (copy)”). The Move by rolled this game's “d6” (7eadc625).
 - Import rounds…, Paste round: a round from another copy of the game no longer brings a second token, shop or wheel named “… (copy)” that is the same as this game's, when a button on it rolls saved dice by name and the round brings other dice of its own (a2fd1150).
 - Checklist: a ❓ Ask a question button's multiple choice and 🤫 cards, and the tiebreaker's 🤫 cards, are checked as a tile's are (an empty choice or card, two choices the same, a card a phone can't show whole). An empty card of the tiebreaker's gets ⧉ Same as the answer beside its line. Before the game, the note on what a game uses phones for counts them, and the cards that 🤫 Send a card buttons send (d2f34d58, 7a8b0f66, 593e6a05).
-- ▶ Play in one window: the tooltip of a line under The game no longer gives away an answer by saying which 🤫 card's name repeats it; it says “check its cards’ names”. The editor's checklist still says which card and why (e345a275).
+- ▶ Play in one window: a line under The game, and its tooltip, no longer give away an answer by saying the name of a question's 🤫 card: one whose name repeats the answer is “check its cards’ names”, and an empty one or one with a file phones can't take is “card 1”. The editor's checklist still says which card and why (e345a275).
 
 ## 2026-12-10
 

@@ -84,8 +84,8 @@ export interface Problem {
   sameAsAnswer?: boolean;
   /**
    * Its words where viewers read them (▶ Play in one window), when they name a place the game keeps from them: a tile
-   * (it may be a Daily Double or a partner clue), a secret board-game space, a secret RPG object; or when they say a 🤫
-   * card's name repeats the answer (`player`: as `player`).
+   * (it may be a Daily Double or a partner clue), a secret board-game space, a secret RPG object; or when they say the
+   * name of a Question's 🤫 card, which may be its answer (`player`: as `player`).
    */
   quiet?: { text: string; player?: string };
   /**
@@ -935,7 +935,8 @@ function choiceLines(choices: readonly Choice[] | undefined, name: string, tab: 
  * A Question's 🤫 cards (`q`: a tile, a Final, the tiebreaker, an ❓ Ask a question button), by its `name` ("Final
  * Jeopardy!"): more than MAX_CARDS ("<holder> holds 6"), an empty one (with ⧉ Same as the answer when there's an
  * answer), what of one won't reach a phone (`room`: what the buzzer server in use takes), and their names
- * (cardNameProblems). Each goes to its card (`at`).
+ * (cardNameProblems). Each goes to its card (`at`). (Viewers read a named card by its place, "card 1": its name may be
+ * the answer.)
  */
 function questionCardProblems(
   game: Game,
@@ -949,11 +950,25 @@ function questionCardProblems(
   const out: Problem[] = [];
   const { questionSlide, extraSlides, answerSlide, parts } = questionOf(q);
   const cards = cardSlides(parts);
-  const warn = (text: string, card: ClueCard, same = false) => out.push({ text, tab, level: 'warn', place: at(card), ...(same ? { sameAsAnswer: true } : {}) });
-  if (cards.length > MAX_CARDS) warn(`${name} has ${cards.length} cards: ${holder} holds ${MAX_CARDS} (＋ 🤫 Card adds no more)`, cards[MAX_CARDS]);
+  if (cards.length > MAX_CARDS)
+    out.push({
+      text: `${name} has ${cards.length} cards: ${holder} holds ${MAX_CARDS} (＋ 🤫 Card adds no more)`,
+      tab,
+      level: 'warn',
+      place: at(cards[MAX_CARDS]),
+    });
   cards.forEach((card, n) => {
-    if (!slideHasContent(card)) warn(`${name}: ${clueCardWords(card, n)} is empty: there's nothing on it to send`, card, slideHasContent(answerSlide));
-    out.push(...cardLines(game, [card], `${name}: ${clueCardWords(card, n)}`, tab, at(card), room));
+    const says = `${name}: ${clueCardWords(card, n)}`;
+    const mine = cardLines(game, [card], says, tab, at(card), room);
+    if (!slideHasContent(card))
+      mine.unshift({
+        text: `${says} is empty: there's nothing on it to send`,
+        tab,
+        level: 'warn',
+        place: at(card),
+        ...(slideHasContent(answerSlide) ? { sameAsAnswer: true } : {}),
+      });
+    out.push(...(card.name?.trim() ? hushed(mine, says, `${name}: ${clueCardWords({}, n)}`) : mine));
   });
   out.push(...cardNameProblems(game, cards, [questionSlide, ...extraSlides, answerSlide], name, tab, at));
   return out;
@@ -991,7 +1006,7 @@ function askedProblems(
  * A Question's card names (`where`: "Movies $200", "Final Jeopardy!", "The tiebreaker"): one that repeats what's on its
  * card or on `secret` (the question and answer slides: a Final's cards, and a Daily Double's, are in the panel before
  * its question is shown), and two cards that read alike (one with no name is "Card 2"; said once, going
- * to the second). Info only. (Viewers read the first without the name, nor that it repeats the answer.)
+ * to the second). Info only. (Viewers read neither with the name, nor that it repeats the answer.)
  */
 function cardNameProblems(game: Game, cards: ClueCard[], secret: Slide[], where: string, tab: Problem['tab'], at: (c: ClueCard) => Place): Problem[] {
   const out: Problem[] = [];
@@ -1014,6 +1029,7 @@ function cardNameProblems(game: Game, cards: ClueCard[], secret: Slide[], where:
         tab,
         level: 'info',
         place: at(c),
+        quiet: { text: `${where} has two cards with the same name` },
       });
     }
     seen.add(key);

@@ -576,7 +576,7 @@ describe('🤝 partner clues', () => {
         tab: 0,
         level: 'info',
         place: at(second.id),
-        quiet: { text: 'A tile in Jeopardy! has two cards called “Card 2”: in the host panel you can’t tell them apart' },
+        quiet: { text: 'A tile in Jeopardy! has two cards with the same name' },
       },
     ]);
   });
@@ -1023,6 +1023,12 @@ describe('a Final’s 🤫 cards', () => {
         place: at(final, card.id),
         player:
           'Final Jeopardy!: card “Leader hint” has a video too big to send to phones (40.0 MB; this buzzer server takes files up to 16.0 MB): the host shows it on stream instead',
+        // (Viewers read its place, not its name: it may be the answer.)
+        quiet: {
+          text: 'Final Jeopardy!: card 1 has a video too big to send to phones (40.0 MB; this buzzer server takes files up to 16.0 MB): add it from a link instead',
+          player:
+            'Final Jeopardy!: card 1 has a video too big to send to phones (40.0 MB; this buzzer server takes files up to 16.0 MB): the host shows it on stream instead',
+        },
       },
     ]);
     expect(mine(game, true).map((p) => p.text)).toContain(
@@ -1063,6 +1069,7 @@ describe('a Final’s 🤫 cards', () => {
         tab: 1,
         level: 'info',
         place: at(final, second.id),
+        quiet: { text: 'Final Jeopardy! has two cards with the same name' },
       },
     ]);
   });
@@ -1107,11 +1114,10 @@ describe('the tiebreaker’s 🤫 cards', () => {
     card.elements.push({ ...newImageEl('pic'), y: 20 });
     game.media.push({ id: 'pic', name: 'ogre.png', mime: 'image/png', size: 1000, kind: 'image' });
     expect(mine(game)).toEqual([]);
-    expect(mine(game, true).map((p) => [p.text, p.place])).toEqual([
-      [
-        "The tiebreaker: card “Leader hint” has a picture that's a file on this computer, and this buzzer server isn't taking files: phones get the words and links only (📋 Copy picture)",
-        at(card.id),
-      ],
+    const FILE =
+      "has a picture that's a file on this computer, and this buzzer server isn't taking files: phones get the words and links only (📋 Copy picture)";
+    expect(mine(game, true).map((p) => [p.text, p.quiet?.text, p.place])).toEqual([
+      [`The tiebreaker: card “Leader hint” ${FILE}`, `The tiebreaker: card 1 ${FILE}`, at(card.id)],
     ]);
   });
 
@@ -1136,6 +1142,7 @@ describe('the tiebreaker’s 🤫 cards', () => {
         tab: 'tiebreaker',
         level: 'info',
         place: at(second.id),
+        quiet: { text: 'The tiebreaker has two cards with the same name' },
       },
     ]);
   });
