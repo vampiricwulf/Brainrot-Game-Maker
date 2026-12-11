@@ -25,12 +25,15 @@ export function hideHint(clue: Tile): string {
 
 /**
  * 🙈 for a whole row or a whole category in its menu (`clues`: its tiles): which way it goes (on, unless every tile played
- * is ticked already), and whether there's a tile to tick. An Empty tile isn't one.
+ * is ticked already), and whether there's a tile to tick. An Empty tile isn't one. A tile with words or a picture of its own
+ * shows those, so “?” is promised alone only where none has.
  */
-export function hideAll(clues: readonly Pick<Clue, 'empty' | 'hideValue'>[]): { on: boolean; none: boolean; hint: string } {
+export function hideAll(clues: readonly (Tile & Pick<Clue, 'empty'>)[]): { on: boolean; none: boolean; hint: string } {
   const played = clues.filter((c) => !c.empty);
   const on = !played.length || !played.every((c) => c.hideValue);
-  return { on, none: !played.length, hint: on ? 'Viewers see “?” in their place until you show them in play' : 'Viewers see them again' };
+  const own = played.some((c) => !!words(c) || !!c.tileFace?.image);
+  const seen = own ? '“?”, or a tile’s own words or picture,' : '“?”';
+  return { on, none: !played.length, hint: on ? `Viewers see ${seen} in their place until you show them in play` : 'Viewers see them again' };
 }
 
 /** The Tile shows box's tooltip: what its words do, and (the tick off) what they don't. */

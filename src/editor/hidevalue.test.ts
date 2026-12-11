@@ -37,6 +37,14 @@ describe('🙈 Hidden in play on a tile’s value: what the editor says', () => 
     expect(hideAll([empty, tile({ empty: true, hideValue: true })])).toMatchObject({ on: true, none: true });
   });
 
+  it('a row or a category with words or a picture on a tile doesn’t promise “?” for all of them', () => {
+    const own = 'Viewers see “?”, or a tile’s own words or picture, in their place until you show them in play';
+    expect(hideAll([tile({ tileFace: { text: 'Mystery' } }), tile()]).hint).toBe(own);
+    expect(hideAll([tile({ tileFace: { image: 'm' } })]).hint).toBe(own);
+    // (Blank words are none, and an Empty tile's are never seen.)
+    expect(hideAll([tile({ tileFace: { text: ' ' } }), tile({ empty: true, tileFace: { image: 'm' } })]).hint).not.toContain('picture');
+  });
+
   it('ticked, its menu line says what unticking does; Tile shows says what its words do either way', () => {
     expect(hideHint(tile({ hideValue: true }))).toBe('👁 Viewers see the value again');
     expect(faceTitle(tile({ hideValue: true }))).toBe('Viewers see this on the tile until you show its value in play');
