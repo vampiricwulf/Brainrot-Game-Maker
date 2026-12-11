@@ -609,6 +609,22 @@ export function scaleValues(round: BoardRound, factor: number): void {
   for (const c of round.categories) for (const cl of c.clues) if (cl.value !== null && cl.value !== undefined) cl.value = Math.round(cl.value * factor);
 }
 
+/**
+ * 🙈 Hide (or stop hiding) in play the value of every tile of a row or a category: each playable tile is ticked by itself
+ * (Clue.hideValue), so a row added later isn't hidden. Empty tiles are left as they are. Returns how many changed.
+ */
+export function setValuesHidden(round: BoardRound, where: { row: number } | { cat: number }, on: boolean): number {
+  const clues = 'row' in where ? round.categories.map((c) => c.clues[where.row]) : (round.categories[where.cat]?.clues ?? []);
+  let n = 0;
+  for (const cl of clues) {
+    if (!cl || cl.empty || !!cl.hideValue === on) continue;
+    if (on) cl.hideValue = true;
+    else delete cl.hideValue;
+    n++;
+  }
+  return n;
+}
+
 /** Deep copy of plain game data (works on Svelte state proxies, unlike structuredClone). */
 export function clone<T>(v: T): T {
   return JSON.parse(JSON.stringify(v));

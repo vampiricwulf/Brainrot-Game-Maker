@@ -839,6 +839,23 @@ describe('📽️ Just slides tiles in saved games', () => {
   });
 });
 
+describe('🙈 a tile’s hidden value in saved games', () => {
+  it('keeps the tick as true, and drops anything else', () => {
+    const g = JSON.parse(JSON.stringify(jeopardyGame()));
+    const clues = g.rounds[0].categories[0].clues;
+    clues[0].hideValue = true;
+    clues[1].hideValue = false;
+    clues[2].hideValue = 'yes';
+    const out = (migrateGame(g).rounds[0] as BoardRound).categories[0].clues;
+    expect(out.slice(0, 4).map((c) => ['hideValue' in c, c.hideValue])).toEqual([
+      [true, true],
+      [false, undefined],
+      [false, undefined],
+      [false, undefined],
+    ]);
+  });
+});
+
 describe('a Final’s 🤫 cards in saved games', () => {
   const plain = (g: unknown) => JSON.parse(JSON.stringify(g));
   const finalOf = (g: Game) => {
@@ -2220,9 +2237,18 @@ describe('One record of what the host showed: shows saved before it (docs/CONSOL
   it('the record as saved is put right: a key that names nothing, a value that isn’t true or false, an item hidden by it', () => {
     const game = newGame();
     const s: any = plain(newSession(game));
-    s.reveals = { 'item:a': true, 'item:b': false, 'object:w/c': false, 'space:r/s': 'yes', other: true, 'object:w': true };
+    s.reveals = {
+      'item:a': true,
+      'item:b': false,
+      'object:w/c': false,
+      'space:r/s': 'yes',
+      other: true,
+      'object:w': true,
+      'value:r/c': true,
+      'value:c': true,
+    };
     migrateSession(s, game);
-    expect(s.reveals).toEqual({ 'item:a': true, 'object:w/c': false });
+    expect(s.reveals).toEqual({ 'item:a': true, 'object:w/c': false, 'value:r/c': true });
     s.reveals = [];
     migrateSession(s, game);
     expect('reveals' in s).toBe(false);
