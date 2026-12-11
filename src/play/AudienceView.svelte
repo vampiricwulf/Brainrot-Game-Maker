@@ -46,6 +46,8 @@
     askedSlides,
     askedOnStream,
     askedUp,
+    valueSaid,
+    wagerTile,
   } from '../lib/session';
   import { everyoneElse, manyVerb, partnerRoles, partnerRules, partSides, raceVerb, rivalPart, rivalsOn, sideIds, sidesOn } from '../lib/partner';
   import { onMount, untrack } from 'svelte';
@@ -80,7 +82,7 @@
   import CuePlayer from './CuePlayer.svelte';
   import { cueRow, ownFile, soundUrl } from './cues';
   import { choiceStrip, JOIN_ROOM, PILL_BAND, QUESTION_BAND, slideFit, TIMER_BAND, TIMER_CORNER, TIMER_ROOM, wallStrip } from './stagefit';
-  import { questionText, teamsOn } from '../lib/buzz';
+  import { buzzOpensShut, questionText, teamsOn } from '../lib/buzz';
   import { answeringWords, questionsOnAir, roundAskingSomeone, roundPlayers, type RoundOnAir } from '../lib/onair';
   import { letter, pickOf, rightChoice, usableChoices, type UsableChoice } from '../lib/choices';
   import { foldLines } from '../lib/buzzproto';
@@ -441,9 +443,12 @@
   const pipsW = (of: number) => (of > PIPS_MAX ? 180 : 50 * of + 22);
   /** The clue's caption is up (bottom left): pops along the foot go above it. */
   const captionUp = $derived(!!stream?.clueCaption && session.phase === 'clue' && !own?.setup);
-  /** The clue's caption: "Movies · $400" ("Movies · Daily Double", a partner clue's "Movies · $400 · 🤝"). */
+  /**
+   * The clue's caption: "Movies · $400" ("Movies · Daily Double", a partner clue's "Movies · $400 · 🤝"), a value hidden in
+   * play as its tile's words, or "Movies · ?".
+   */
   const captionText = $derived(
-    info ? `${categoryLabel(info.category)} · ${session.dd ? 'Daily Double' : formatPoints(info.value, sym)}${pt ? ' · 🤝' : ''}` : '',
+    info ? `${categoryLabel(info.category)} · ${session.dd ? 'Daily Double' : valueSaid(game, session, info)}${pt ? ' · 🤝' : ''}` : '',
   );
   const decorBehind = $derived((round?.decor ?? []).filter((d) => d.behind));
   const decorAbove = $derived((round?.decor ?? []).filter((d) => !d.behind));
@@ -637,7 +642,8 @@
       session.phase === 'clue' && c
         ? `clue:${c.round}.${c.cat}.${c.row}`
         : session.phase === 'final' || session.phase === 'tiebreaker' || session.phase === 'slides'
-          ? `${session.phase}:${session.currentRound}`
+          ? // (A 💰 wager tile by its own id: a board can have several.)
+            `${session.phase}:${(session.phase === 'final' && wagerTile(session, game)?.clue.id) || session.currentRound}`
           : '',
     );
   });
@@ -656,10 +662,13 @@
     if (session.phase === 'slides') return 'corner';
     return null;
   });
-  /** The host just opened the buzzers ("When I press U"): a cue on the clue's slide while they're open. */
+  /**
+   * The host just opened the buzzers ("When I press U", or a tile with no answer step, which always waits for U): a cue on
+   * the clue's slide while they're open.
+   */
   const buzzNow = $derived(
     !!live.room &&
-      game.settings.buzzArm === 'host' &&
+      (game.settings.buzzArm === 'host' || (session.phase === 'clue' && buzzOpensShut(info?.clue))) &&
       ((session.phase === 'clue' && !own && !session.revealed) || (session.phase === 'tiebreaker' && !session.tiebreakerRevealed)) &&
       live.buzz?.phase === 'armed' &&
       !live.overlay,
@@ -1560,8 +1569,8 @@
     </div>
   {/if}
 
-  <!-- Buzzers opened by the host (⚖ Rules › Countdown: "When I press U"): viewers see it, a light around the stage and a
-     moment's "🔔 Buzz now!". -->
+  <!-- Buzzers opened by the host (⚖ Rules › Countdown: "When I press U", or a tile with no answer step, always opened with
+     U): viewers see it, a light around the stage and a moment's "🔔 Buzz now!". -->
   {#if buzzNow}
     <div class="buzz-now" data-buzz-now aria-hidden="true">
       <!-- (Not after a miss: "🔔 Buzzers open" says it there, with who may still buzz.) -->

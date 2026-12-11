@@ -158,6 +158,8 @@ Category { id, title: RichText, headerSlide?: Slide, clues: Clue[] /* length = r
 Clue {
   id,
   value: number | null,             // override of round.values[row]; null = inherit
+  hideValue?: true                  // viewers see "?" (or tileFace's words) for the value until the host shows it or points
+                                    //   are given for the tile (§6.2, "A tile's hidden value"); older apps ignore it
   type: 'standard' | 'dailyDouble' | 'wheel' | 'dice' | 'partner',
   wheelPresetId?, dicePresetId?,    // for wheel/dice clue types
   partner?: PartnerRules, cards?: ClueCard[],  // a tile's 🤫 cards: a partner clue hands them out (PARTNER-CLUES-SPEC.md §18); any other tile offers them in its panel (§12.2)
@@ -167,9 +169,25 @@ Clue {
   timerSeconds?: number | null,     // override
   tileFace?: { text?: RichText, image?: MediaRef },  // optional custom tile face instead of the value ("???", emoji, meme)
   empty?: boolean,                  // blank tile (not playable)
-  noAnswer?: true                   // No answer (just its slides): no Reveal step, ▦ Done ▶ board after the last slide;
-                                    //   its answer slide is kept, unused (a board of covered pictures, say)
+  noAnswer?: true                   // 📽️ Just slides, on a 'standard' tile (isJustSlides): no Reveal step, ▦ Done ▶ board
+                                    //   after the last slide; its answer slide is kept, unused, for when the Type changes.
+                                    //   Beside another type (ticked there before it was a Type) it stays, and the tile
+                                    //   plays with no answer step too. Gone from a 💰 wager tile as the game loads
+  wager?: true                      // 💰 Everyone wagers, on a 'standard' tile only: it plays as a Final does and closes back
+                                    //   to its board (§6.4, "An Everyone wagers tile"). Beside another type it makes the tile
+                                    //   'standard' again as the game loads. mustPlay is kept on it, unused
 }
+// An app from before 💰 Everyone wagers keeps the field as it saves, but doesn't know it:
+// - It shows and plays the tile as a plain one for its value (✍ Everyone answers, if that's ticked).
+// - Its Start game and its 🔀 Randomize may make the tile a Daily Double or a partner clue, for good there (never one with
+//   ✍ ticked). This app makes it a wager tile again as it loads the game; the board is then one short, and Start game
+//   here places the missing one elsewhere. A partner clue placed so leaves its rules, card and 45 s countdown on the tile.
+// - A Type changed by hand there goes back to 💰 Everyone wagers here. To change it for good, change it in this app.
+// - Its cards for "everyone playing" go to "nobody" there and are saved so: set Goes to again here.
+// - A show kept with a wager tile up doesn't resume cleanly there (▶ Resume it, or a reload): its panel shows a Final with
+//   no question, whose ways out go to another round; in a game first made in version 1, its Final takes the tile's players and
+//   wagers. Finish the tile, or ↩ Back to the board, before opening the show in an older app. Resume with my edits is
+//   fine: the board comes back with the tile unplayed. Points and tokens already given stay, in the 📜 Log.
 
 // A partner clue's rules and its play in progress: the whole of them in PARTNER-CLUES-SPEC.md §18. Sides (§25 there),
 // several players to a part; left out, one each (the picker and one partner), as before:
@@ -193,7 +211,7 @@ Slide {
 }
 
 SlideElement = TextEl | ImageEl | VideoEl | AudioEl | ShapeEl | EmbedEl
-  common: { id, x, y, w, h, rotation, opacity, zIndex, entrance?: Animation, locked?, cover?: Cover }
+  common: { id, x, y, w, h, rotation, opacity, zIndex, entrance?: Animation, locked?, cover?: Cover, gives?: Gives }
   // coordinates are in a fixed 1920x1080 logical space, scaled to fit
 
 // 🙈 Hidden in play: viewers see a card, a blur or nothing ("Gone") in the item's place until the host shows it
@@ -202,6 +220,11 @@ Cover { look: CoverLook, label?: string /* the card's words, ≤ 40; left out: i
         color?: string /* the card's color; left out: the theme's tile color */,
         ranked?: true /* 🏅 Ranked when uncovered: uncovering it opens 🏅 Rank */ }
 CoverLook = 'card' | 'blur' | 'hidden'     // a hand-written unknown look is read as 'card'
+
+// 💠 Prize: the token a picture or a text box on a tile's question slide hands a player in play (prizes.ts), by the host's
+// press in the panel's Give group. Anywhere else (an answer, a card, a Final, a 💰 Everyone wagers tile) it's kept and does nothing.
+// An older app keeps it through a save and shows a plain picture: the host gives the token by hand there.
+Gives { token: Id, qty?: number /* left out: 1; a one-of-a-kind token: always 1 */ }
 
 TextEl  { text: RichText, font, size, weight, italic, underline, color, align, vAlign,
           lineHeight, letterSpacing, stroke?:{color,width}, shadow?:{color,x,y,blur},
@@ -285,6 +308,11 @@ Session {
                                     //   world's `knowledge` is read only in rpg.ts). A show saved before it (`uncovered`, an
                                     //   object override's `shown`, a board's `revealed`, a world's 'discovered' screens) is
                                     //   moved into it when resumed, its Undo and Redo steps too.
+  prizes?: Record<elementId, { clue, to, token, n, at, from? }[]>,  // 💠 what each prize gave this show, oldest first:
+                                    //   the tile, the player, the token, how many, when (Date.now(), against clueAt: was it
+                                    //   this visit), and who a one of a kind was moved from. A part of the undo list. An older
+                                    //   app ignores it, and an Undo of a give pressed there takes the token back and leaves
+                                    //   the entry: here its ✓ then says "Ann no longer has it: nothing taken back"
   looseEls?: Record<elementId, true>,   // pictures placed in the editor (a slide's, the board's 🖼️ Board images) the
                                     //   host unlocked in play: they drag and resize as the stage's own items do
   liveSlides?: string[]             // the slides (and boards' pictures) changed in play, by their moment's key: the
@@ -362,7 +390,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   there); a file the clipboard's other things show keeps the copy it was held with. Board images and stage items during
   a show bring only their files.
 - **Every editor menu, one order** (menustate.svelte.ts `menuOf`, with `menuItem`'s standard items, unit-tested): a heading
-  naming the thing, then ✎ Edit / ▶ Open (what a click does), what it can do or be set to and its kinds (Make it a…),
+  naming the thing, then ✎ Edit / ▶ Open (what a click does), what it can do or be set to, its kinds (Make it a…) and its other ticks,
   ✎ Rename F2 · ⧉ Duplicate Ctrl+D · ✂ Cut · 📋 Copy Ctrl+C · 📋 Paste Ctrl+V, ▲ ▼ (Alt+↑/↓) or ◀ ▶ (Alt+←/→) and
   ＋ Insert…, its own extras, each row's or column's own headed group with its red delete at its end ("Row 2 · $400",
   "Column B"), then ⌫ Clear · 🗑 Delete, red, last ("…" when it asks first). A line between the parts; a part with
@@ -391,9 +419,20 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   (▾); it starts folded on a window under 800 px high, where the lines would cover the sidebar's own tabs, and the
   choice is kept (`prefs.checklistFolded`). When more of the sidebar is below, a fade over the checklist's top edge says
   it scrolls. A round's problems make one line, and so do the tiebreaker's ("Tiebreaker: no question, no answer", going
-  to the first side left empty): two or three are named in it, the round's name once, more are counted ("3 things to
-  fix"), as is a line that wouldn't fit (checklist.ts `inline`). Until the game has a round it leaves out a new game's own lines (no title, players or rounds yet: `Problem.starter`), as the first screen says what to do. No
-  label is cut to "…": a long one goes on two lines, and "(optional)" sits on a small line under its name.
+  to the first side left empty, else to its 🤫 card, checked as a Final's are): two or three are named in it, the round's name once, more are counted ("3 things to
+  fix"), as is a line that wouldn't fit (checklist.ts `inline`). Until the game has a round it leaves out a new game's own lines (no title, players or rounds yet: `Problem.starter`), as the first screen says what to do.
+  A question is checked wherever it's asked (validate.ts): its ✍ multiple choice, with ✍ ticked (an empty choice, only
+  one, two the same; a note when none is marked ✔ Right), and its 🤫 cards (an empty one, more than six, what of one won't
+  reach a phone; notes on a name that repeats the question, the answer or what's on it, and on two named alike): a
+  tile's, a Final's, the tiebreaker's, and an ❓ Ask a question button's on a board game's space or zone, an RPG object, a
+  wheel slice, a die face or a token's Spend ("Race: a question on “Jail” has an empty choice"). A button's goes to where
+  the button is, is said once for an object on several looks of a screen, and its choices' faults once for a board game
+  round, at the first place with each; an empty question or answer there gets no line (a dare or a prompt has none). In
+  one window ✅ Before you start says "a secret space", "a hidden object on “Cave”" or "🔒 Token 1: check its settings" in
+  place of a name viewers mustn't read, and never the name of a question's 🤫 card, which may be the answer: it's "card
+  1", a name that repeats the answer is "check its cards’ names", and a deleted file on a card, or on a 🔒 token, is said
+  with only how many places use it ("1 deleted file still used (1 place)"). No label is cut to "…": a long one goes on
+  two lines, and "(optional)" sits on a small line under its name.
 - **A slides round's page** says how it plays in its header's line, and its slide is no taller than the window has
   room for below the round name, notes, slide tabs and Text box, so the whole slide shows on a laptop screen. The Text
   box (the slide's main text) comes under the slide tabs that pick the slide.
@@ -444,7 +483,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   that isn't the default. Before the game, under a rule some rounds set their own way, a muted line names them, by name
   only ("Double Jeopardy! sets its own", "Round 1 & Round 2 set their own": rulesgist.ts roundsOwning). With phone buzzers on, Countdown has **Open the buzzers** (When the clue opens / When I press U
   (after reading it)), before and during the game, after the auto-start tick: set mid-game, it counts from the next
-  clue (a clue already open keeps how it opened); its closed line says "Buzzers open on U" when that's set. With phone
+  clue (a clue already open keeps how it opened; a tile with no answer step always opens on U); its closed line says "Buzzers open on U" when that's set. With phone
   buzzers off it isn't shown (the value is kept). The 📱 chip's pop-up says it in one line ("Buzzers open with the clue ·
   ⚖ Rules ›"), whose ⚖ Rules › opens this window with the select ringed and the keys in it. At the window's foot, after
   Every round, **📺 On stream** (OnStream.svelte, the pre-game fold's body, `during`): the cover card's words, the
@@ -457,33 +496,55 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   category and `Alt`+`↑`/`↓` on a tile for its row, the keys going with it). Duplicate a category. Make a tile a
   **⬚ Empty tile** (its one name: the clue editor's "⬚ Empty tile (not played)", the tile menu's ⬚ Empty tile).
 - A tile's right-click menu has a **Make it a…** group, the kind it is ticked: Standard · ⭐ Daily Double · 🤝 Partner
-  clue · 🎡 Wheel tile… · 🎲 Dice tile…, then ✍ Everyone answers (standard tiles; on or off), 🚫 No Pass (on or off, one
+  clue · 🎡 Wheel tile… · 🎲 Dice tile… · 💰 Everyone wagers · 📽️ Just slides, then ✍ Everyone answers (standard tiles; on or off), 🚫 No Pass (on or off, one
   step; ticked and greyed where it's always on, its tooltip saying why) and ⬚ Empty tile. A wheel or dice tile opens
   the clue editor with the keys in its Which wheel / Which dice box. Which wheel lists 🎯 Pick a player, the game's own
   wheels, a **Ready-made (adds a copy to the game)** group (the wheels of 🎡 › 📋 Ready-made wheel ▾: picked, one is added to the game and the tile
   uses it, one undo step) and ＋ Add wheel…. In play, a wheel or dice tile with nothing to ask says so in the host
   panel's status line as what to do: "🎡 Wheel tile · spin it (W)" / "🎲 Dice tile · roll it (D)", then "· spun" /
   "· rolled".
-- Every clue editor has **🚫 No Pass (everyone must play)** beside ✍ Everyone answers (under 1600 px wide, just "🚫 No
+- Every clue editor has **🚫 No Pass (everyone must play)** beside ✍ Everyone answers (under 1900 px wide, just "🚫 No
   Pass"). On a standard (not ✍), wheel or dice tile it's the author's (`Clue.mustPlay`, off by default and in older
   games): with phone buzzers its phones offer no Pass (§6.3), and the tile wears a 🚫 badge on the board (", no Pass"
-  in its spoken label). On a ✍ clue, a Daily Double or a partner clue, and in the Final's editor, it shows ticked and
+  in its spoken label). On a ✍ clue, a Daily Double, a partner clue or a 💰 wager tile, and in the Final's editor, it shows ticked and
   greyed, its tooltip saying why: those never offer Pass, and their tiles wear no 🚫.
-- Every clue editor has **No answer (just its slides)** after ⬚ Empty tile (greyed on an empty tile; `Clue.noAnswer`):
-  the tile is its question slides alone, with no Reveal step (§6.3), say a board of covered pictures the host uncovers
-  as the players (or teams) pick them. Its answer slide is kept, unused, and the checklist and the validation panel
-  don't count it as a missing answer.
-- Tile badges show the clue type (DD, wheel, dice), whether media is attached, and whether the answer is missing.
+- **💰 Everyone wagers** (the Type box, or Make it a…; `Clue.wager`, §6.4 "An Everyone wagers tile"): a line under the
+  options says how it plays. Its ✍ tick reads as a Final's, "✍ Players type their answers on their phones" ("✍ Players type
+  their answers" in the tile's menu; `Clue.everyone`, steps "Typed answers on / off for Memes $400"), its choices as a
+  Final's (no ✔ Judge all), and its 🤫 cards go to everyone playing it (a new one's start) or nobody.
+  The 🎁 chip is as on any tile, its tooltip saying every player judged right gets it. Taking another Type takes
+  the field off; a reward stays, and cards for everyone playing go to nobody. On the board page it wears one 💰 (", everyone
+  wagers" in its spoken label), never ✍ nor 🚫.
+- **📽️ Just slides** (the Type box, or Make it a…; a Standard tile with `Clue.noAnswer`): the tile is its slides alone,
+  with no Reveal step (§6.3), say a board of covered pictures the host uncovers as the players (or teams) pick them. Its
+  editor is a slides round's: tabs Slide 1, Slide 2… and its 🤫 cards, no Answer tab or box, the first quick box **Text**,
+  no ⧉ Same as the answer. A line under the options says Next (N) goes back to the board after the last slide, then what
+  its phones do (a ✍ tile's box opens with the tile and never locks; else, in a game with phone buzzers, they stay off
+  until `U`), then that its answer slide is kept, if anything is on it. The Value box's tooltip says that at 0 ▦ Done
+  never asks about a picked player's points. Its answer slide is kept, unused, until it's given another Type, and the
+  checklist and the validation panel don't count it as a missing answer. Picking the Type says so in a toast.
+  - What it keeps turns up nowhere in its editor: ＋ Multiple choice starts with four empty choices (`startingChoices`), a
+    card's bar never says it shows the answer, and a 👁 Show / 🙈 Hide button offers nothing hidden on that slide (one
+    aimed there already keeps it). The History's places for its slides are "Slide", "Slide 2".
+  - On the board page it wears 📽️ (", just slides" in its spoken label) and no red "No answer"; with its first slide
+    empty it says "Nothing on its slide yet".
+  - A Daily Double, partner clue, wheel or dice tile ticked No answer before this was a Type keeps both (no new one can be
+    made). Its window has the same tabs and boxes, says "This ⭐ Daily Double was ticked No answer in an earlier version…"
+    and has **＋ Give it an answer step**, which brings the Answer tab back with what was on it; its tile on the board
+    page says "No answer step" in grey. Any other Type gives it its answer step back too, with a toast.
+  - The Type box and Make it a… make a tile's Type by the same `makeTile` (tiletype.ts).
+- Tile badges show the clue type (DD, wheel, dice, 🤝, 💰, 📽️), whether media is attached, and whether the answer is missing.
 - **Daily Doubles**: toggle any tile as a DD by hand, or press **Randomize Daily Doubles** to place `dailyDoubleCount`
   of them at random, one a category (asked for more, it places what fits, says “Placed 6 of 8 Daily Doubles: one a
   category”, and the box then says 6; at 0 it's greyed). Placement is weighted toward the lower (higher-value) rows like
-  on TV, and it never picks empty or wheel/dice tiles. The hint under it says how many are on the board and how many
+  on TV, and it never picks empty, wheel/dice or 💰 Everyone wagers tiles, nor one with no answer step (`Clue.noAnswer`). The hint under it says how many are on the board and how many
   Start game places, by the checklist's rule. ⭐ Daily Doubles and 🤝 Partner clues sit on a line of their own under the
   row values, as two fixed columns (one on a phone), each hint under its box, so a box never moves while you type; the
   two hints are level, even where Partner clues' Plays and 🤫 Card take a second line (a laptop). Pressing it again re-rolls the placement. The DD positions are visible only in the editor and the host view.
 - **🤝 Partner clues** (PARTNER-CLUES-SPEC.md §21, P4): make any tile one by hand, or set how many next to ⭐ Daily
   Doubles and press **🔀 Randomize** to place `partnerCount` of them at random, spread over the categories, only on
-  tiles with a written question and answer and never on a Daily Double. A tile that was a partner clue keeps its own
+  tiles with a written question and answer and never on a Daily Double, a 💰 Everyone wagers tile or a tile with no answer
+  step (the answer it keeps is unused). A tile that was a partner clue keeps its own
   rules and cards; any other plays the round's game (`partnerGame`, Describe it by default) with a first 🤫 card that
   copies the tile's answer (or an empty one, `partnerCardFrom`). Start game places the ones still missing. One made or
   pasted by hand raises the box to the number on the board, as a Daily Double does, and the Plays and 🤫 Card choices
@@ -492,7 +553,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   (`partnerCardFrom` 'empty' keeps it empty): one step, "Made Movies $400 a partner clue (card: a copy of the answer)",
   and a toast. A pasted or copy-dropped one keeps the cards it was set up with (who each goes to, their phone lines):
   the copy goes on its Card 1 when that one goes to the giver, and none at all when it goes to anyone else. **⧉ Same as the answer** is in the corner of an empty card's words box (the clue and Final editors), and
-  a checklist line about an empty card on a tile or Final with an answer has a ⧉ beside it (and in its menu) for the
+  a checklist line about an empty card on a tile, a Final or the tiebreaker with an answer has a ⧉ beside it (and in its menu) for the
   first such card. In the clue editor a partner clue's rules are one line, always in view: 🤝 Game [▾] · Who describes:
   (•) the partner ( ) the picker · Who plays [▾] (the picker and one partner, partners the wheel picks with how many,
   2–12, the picker against everyone else, or two teams you make when it opens; against everyone else, **Everyone else
@@ -505,8 +566,74 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   keeps of a card is in 📱 On their phone's tooltip. Both hints read alike: "2 on the board · Start places 1 at random", or
   "· all placed", or, short with nothing more to place, why the rest can't go ("· 3 can't go yet: write a question and
   answer on more tiles first"; 🔀 Randomize partner clues is greyed while no tile is written).
+- **The Question editor**: a Question is edited in four places, each a head of its own over the same body: the quick boxes
+  (Question, Answer, the open 🤫 card's words, 📝 Host notes), the slide tabs with the open slide's tools, keys and menus
+  (§5.3), the open card's bar (its name, Goes to, 📱 On their phone), the slide editor, and the note that the question shows
+  above the answer. What each head keeps:
+  - **a tile's window** (ClueEditor): Type, Value, 🎁, 🚫 No Pass, ⬚ Empty tile, ⏱️ Countdown and the tile's face;
+  - **the Final's page**: its name, category, Think time, ✍ Players type their answers, 🚫 No Pass (fixed) and its rules;
+  - **the tiebreaker's page**: its ☑ Include a tiebreaker clue, ✍ Everyone answers and ⏱️ Countdown;
+  - **an "❓ Ask a question" button's ✎ Question… window** (QuestionDialog): Worth, Who answers, ✍ Everyone answers, ⏱️
+    Countdown and 🎁. An undo or redo while it's open shows the tab it changed, and leaves the page under it as it is (the
+    place's `ask`, which only this window reads).
+
+  All four mount one `QuestionBody` (question/QuestionBody.svelte), with the slide tabs (SlideTabs) and the steps on a card
+  (cardsteps.svelte.ts) written once. The body reads the game being edited (`editedGame()`): in ✎ Edit board during a show,
+  the played one. A tile's window holds which tab is open itself (the body's `side`, `qi`, `onCard`, `ci`, `phoneView`), as
+  it walks from tile to tile and an ⬚ Empty one has no body. A tile with no answer step gives it `plain`: no Answer tab,
+  box or card tools, and its slides are called slides. Alt+←/→ on a slide's tab with nothing to move go to the tile
+  beside there (SlideTabs' `tile`); in every other place they do nothing, and never reach the browser's Back.
+- **Copying a question between homes**: a question is five parts, its question slides, answer slide, 📝 host notes, multiple
+  choices and 🤫 cards; everything else a home has is its own. **📋 Question ▾** in the slide's group (§5.3) of a tile's,
+  a Final's and the tiebreaker's editor has 📋 Copy question and 📋 Paste question (questionclip.ts over
+  lib/questioncopy.ts). An ⬚ Empty tile's window has the button alone, under its note (QuestionMenu); a button's window
+  and a slides round have neither, nor has a tiebreaker that's off.
+  - **One slot** (`clipboard.clue`, with `clueFrom` and `clueName`, never saved): 📋 Copy question on a tile is 📋 Copy clue,
+    the whole tile; on a Final or the tiebreaker it makes a Standard clue of the five parts. So each paste takes what its
+    name says: a **question** is the five parts, a **clue** the whole tile. 📋 Paste clue here on a Final's or the
+    tiebreaker's copy makes a Standard tile at the row's value, buzz-in, with the game's default countdown.
+  - **📋 Paste question** is one step, replaces the five parts (with fresh ids) and keeps the rest: a Final's name, category,
+    Think time, typed tick and rules; the tiebreaker's countdown and ✍ tick; a tile's Type, Value, face, 🎁, 🚫 No Pass,
+    countdown and ✍ tick. Only a tile's ⬚ Empty goes. A 🤝 partner clue refuses it: its cards are its game.
+  - **An answer and a tile with no answer step**: onto a 📽️ Just slides tile, a question with something on its answer slide
+    makes it Standard ("the tile is Standard now: the question has an answer"), one with none leaves it as it is; onto an
+    older tile of another type ticked No answer its answer step comes back ("the tile has an answer step again"). A
+    question copied from either comes with an empty answer, as its maker never sees the one it keeps: "no answer came with
+    it (a Just slides tile)", or "(its tile has no answer step)". 📋 Paste clue still brings the whole tile, that slide too.
+  - **Choices** travel only from a home whose players type their answers (a Standard tile or the tiebreaker with ✍, a Final
+    unless unticked): elsewhere the maker doesn't see them. Where this home's own tick is off they wait, and the note says so.
+  - **Cards** keep their names; six at most. One whose Goes to this home hasn't got goes to nobody: "whoever picked it" and
+    "everyone else" are a tile's, "everyone playing" a Final's, the tiebreaker's and a 💰 tile's, a partner clue's parts no
+    one else's. (📋 Paste clue here maps a Final's or the tiebreaker's the same way.)
+  - **One note** says it ("Pasted the question of Memes $400 onto Final Jeopardy! · 1 card now goes to nobody: Leader
+    hint"), with Undo when something was replaced; the first paste since the page opened also says, at its end, what stays the
+    home's own. Over the tile's window it's a toast, read there alone: a toast over any window takes up to two lines
+    (three up to 600px wide) in the room at its top.
+    What the question uses comes along into another game, as a pasted clue's does.
+  - **Use as the Final's question**, in a tile's menu after 📋 Paste clue here: copy and paste in one step onto the game's
+    Final, what's copied left as it is; the board stays up, and undoing it goes to the Final's tab. Several Finals: a line
+    each, "Use as the question of Final round 2" (two of one name add "(round 5)"); none: greyed, "Add a Final Jeopardy
+    round first". Not on an Empty tile or a partner clue, and there is none for the tiebreaker.
 - **Tile face**: by default a tile shows its value. Optionally, show custom text or an image instead ("???", an emoji,
   a meme face). The value still drives the prefilled score.
+- **🙈 Hidden in play, beside a tile's Value** (`Clue.hideValue`; how it plays: §6.2, "A tile's hidden value"; its words:
+  hidevalue.ts): the Tile shows box's words are what viewers see in the value's place, with nothing typed "?" (its grey
+  placeholder then), and its label ends "(until you show the value)". Without the tick that box's tooltip says the value
+  is still said once the tile opens. On a tile with a picture and no words the placeholder is "the picture" and the tick
+  promises no "?". Steps: "Hid the value of Memes $400 in play" / "Stopped hiding the value of Memes $400". On the board
+  page the tile keeps its real value, with a 🙈 badge (", value hidden in play" in its spoken label). It's the tile's, as
+  Value is: 📋 Copy clue and a swap take it along, 📋 Paste question, another Type and ⌫ Clear clue leave it; greyed on an
+  Empty tile. The options' row is no taller than it was before the tick at 1000 px wide and from 1280 up (but for a dice
+  or 💰 wager tile near 1300 with 🎁 in the row too); between about 1015 and 1275 it can take a line more. What makes the
+  room: the words in brackets go as the window narrows (✍'s and No Pass's under 1900 px; Tile shows', Empty's and the
+  tick's "in play" under 1600), and Tile shows' and Empty's at any width when 🎁, a Which wheel or Which dice box or a
+  💰 wager tile's ✍ is in the row; the wheel or dice box is at most 130 px wide under 1600; Value (with no up and down
+  buttons) and Tile shows are narrower from 1300 down; and from 1100 px down the other ticks go after the boxes.
+  - In the tile's menu: **🙈 Value hidden in play**, ticked, in a group of its own after Make it a…. In the row's part of
+    it and a row value's menu: **🙈 Hide this row's values in play**, or **👁 Stop hiding this row's values** once every tile
+    played in it is ticked; in a category's: **🙈 Hide its values in play** / **👁 Stop hiding its values**. One step each
+    ("Hid the values of row 2 in play", "Stopped hiding the values of “Memes”") that ticks each tile (`setValuesHidden`):
+    Empty ones are left as they are, and a row added later isn't hidden.
 - Validation panel: empty clues, missing answers, broken media, and duplicate player colors.
 
 ### 5.3 Slide editor (question / answer / category header / Final)
@@ -522,7 +649,11 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
 - Insert: 🅣 Text, 🖼️ Picture, 🎞️ Video, 🔊 Sound, Shape. Drag-drop files onto the canvas. Shape ▾ is in sections: Shapes (▭ ◯ ― ➝),
   Draw (✏ Freehand line…, one stroke, named "Freehand line" in Layers and the History, "Freehand shape" closed with
   Shift; 🖌 Drawpad…, a whole drawing inserted as a picture named "Drawing"), and on an RPG screen only ⬚ Hotspot (one
-  already on another slide keeps showing).
+  already on another slide keeps showing). On a tile's question slides, **💠 Tokens ▾** after them (the RPG screen's button,
+  `TokensAdd.svelte`, whose token there is a pile; here `PrizeAdd.svelte`): each token players hold, put on the slide as its
+  picture (or "💠 Mario", its words, with no picture) already set as a 💠 Prize, a little off one already there; then ＋ Add
+  new token…, whose box under the button asks its name first, always empty. (From 901 to 1000 px wide the
+  toolbar's buttons are slimmer there, so it stays one line and the slide keeps its size.)
 - **Background ▾** (on the toolbar, its swatch the background as it is: the picture's thumbnail when it has one; on an RPG
   screen, whose objects fill the row, it leads the right-hand group before ▶ Preview, and the add buttons wrap instead): Color
   with ↺ Theme color (↺ Default color on a board game's or RPG screen's slide); the picture as a thumbnail with Change…
@@ -535,11 +666,11 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   when its file can't be edited there), a link its Link box, a shape its Fill (a line its Color); the item menu's ✎ Edit shows the keys for every
   kind. F2 edits a text box's text, and renames any other item in the Layers list. After an item is added (🖼️ Picture,
   🎞️ Video, 🔊 Sound, 🌐 Link, a drop or a paste) the keys are on the slide.
-- **Slide tabs** (a clue's, the tiebreaker's, a Final's, a slides round's): right after them, one group for the open
+- **Slide tabs** (a clue's, the tiebreaker's, a Final's, a question button's, a slides round's): right after them, one group for the open
   slide (SlideGroup), always there and greyed where it can't act, all the same small button: ＋ Add slide (＋ 🤫 Card) · ⧉ Duplicate slide · 📋 Copy
   slide · 📋 Paste slide (the safe paste: the copied slide as a new slide after this one, before the answer from the
-  Answer's tab; its ▾: Paste over this slide, one undo step with ↶ Undo in the note) · ◀ ▶ · 🗑 Delete slide apart at the
-  right. On a 🤫 card's tab they're the card's: ⧉ Duplicate card, ◀ ▶ among the cards, 🗑 Delete card (it left the card's
+  Answer's tab; its ▾: Paste over this slide, one undo step with ↶ Undo in the note) · 📋 Question ▾ (a tile's, a Final's and
+  the tiebreaker's: 📋 Copy question, 📋 Paste question, §5.2) · ◀ ▶ · 🗑 Delete slide apart at the right. On a 🤫 card's tab they're the card's: ⧉ Duplicate card, ◀ ▶ among the cards, 🗑 Delete card (it left the card's
   bar). The tab row stays one line from 900 px up (the tabs scroll first). A right-click on a tab, or Shift+F10 on it,
   opens it with its menu (slidetabs.ts, in the one order): a question slide's ⧉ Duplicate slide · 📋 Copy slide · 📋
   Paste as a new slide after it · 📋 Paste over it · ◀ Move earlier · ▶ Move later · 🗑 Delete slide; the Answer's 📋
@@ -586,6 +717,18 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   color until set). In the editor a covered item shows as it is, with a 🙈 badge of its card's words. In play
   viewers see the card, the item blurred, or nothing, until the host clicks it or uncovers it from its menu or the host
   panel's 🙈 Hidden here row (§6.2), one at a time or all at once.
+- **💠 Prize** (the Inspector's section after it, `ElementBase.gives`, for a picture or a text box on a tile's question
+  slides, whatever its Type but 💰 Everyone wagers; never its answer slide or a 🤫 card, nor a Final's, the tiebreaker's or a
+  slides round's): Not a prize · each token players hold · **＋ New token from this picture…** (a picture's; its box for the
+  token's name is always empty to start with, as the name reaches the plates on stream and a file's name must not; the
+  token is one of a kind, on the plates, in the next color, with the picture, as 💠 Tokens ▾ above the slide makes one; a name the game has already links that token,
+  with a toast). A token players can have several of has **How many**. ⧉ Duplicate slide copies it; ＋ Add slide's empty
+  box and one emptied by ⌫ Clear clue or 📥 Import clues have none. What it gives is handed out by hand in play (§6.2, the
+  Give group), any of them or none: not the tile's 🎁, which a ✔ Right gives whole and the board tile names (each points at
+  the other). In the editor the item wears a badge of it beside its 🙈 one ("💠 Mario", "💠 3 🎟 Tickets", "💠 ⚠" when the token is
+  gone, a stat, or not each player's own: the select says which); in play it wears none, in either window. Deleting the
+  token takes it off every slide, and the note counts them ("2 pictures no longer give it"). The checklist warns of prizes
+  that give nothing, by round only.
 - "Apply style to all clues in round/game" and "Save as slide template."
 - Default template: centered, auto-fit clue text in the classic style: the game's **clue text** (🎨 Theme › Clue text,
   §5.7), which **Use this style elsewhere › Everything in the whole game** sets from any question's text. The other
@@ -788,7 +931,9 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   and color, or a new text box's), so a clue with its own size still takes a new color, and a clue made bold or given a
   drop shadow by hand in a look without them keeps it. New clues take the look (a row, a category, an import, a partner
   clue's cards that start empty; a Card 1 made as a copy of the answer keeps the answer's look as it is, font and
-  color too), and the clues already there keep theirs. Presets keep the game's clue text; a saved or shared
+  color too), and the clues already there keep theirs; and a new ❓ Ask a question button's question and answer, once,
+  as it is made (＋ Add button, or a space made a ❓ Question: a later change of the clue text doesn't reach a button's
+  question, and a pasted or duplicated button keeps its look). Presets keep the game's clue text; a saved or shared
   theme, or another game's, brings its own (or none); theme files, codes and My themes carry the look, each field
   checked as the theme's colors are. The Final's category on stream is drawn in the whole look (it always shrinks to fit its own box). An older app keeps a
   look in the game it saves but doesn't use it, so a look no text matches is an ordinary state.
@@ -899,8 +1044,8 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    question over answers"; **Show the question above the answer**, decision 21: a clue's, the Final's, the tiebreaker's
    and a question pop-up's answer slide (the pop-up's inside its own layer: §7, the Question on air) gets the question's words, as the phones get them, in a band across its top (QUESTION_BAND, under a badge's band when
    one is up, clear of the countdown's corner), the slide drawn smaller under it; none for a question with no words; on
-   in a new game, off in one saved before it (`stream.questionOnAnswer`); the clue editor's and the Final's answer tab say so under
-   the slide ("📺 The question shows above this answer on stream … Turn off", one editor step) and its ▶ Preview
+   in a new game, off in one saved before it (`stream.questionOnAnswer`); the answer tab of a clue, the Final, the tiebreaker and a question button's
+   window say so under the slide ("📺 The question shows above this answer on stream … Turn off", one editor step) and its ▶ Preview
    draws the band the same way (`QuestionBand.svelte`, the stage's own),
    remembered, open by itself while its countdown runs; at 0 the card says "Starting now!" for 30 s, then its own words
    again, and the host's line is ▶ Start countdown again), all saved with the game, and choose **Single window** or **📺 Separate
@@ -969,7 +1114,8 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    for 6 s that the lock has to come off, and the chip's label keeps saying it ("📱 3/4 · Ann waiting, seats 🔒", phones.svelte.ts
    lockedWait) until the seats open, a phone takes the seat or the room closes. Nobody left to
    wait for otherwise (that room gone too, phones off, their players removed): the code comes off, the cover stays. With phone
-   buzzers off it says what the game uses phones for (🤝 partner cards, 🤫 cards, 🎭 deals, ✍ multiple choice) and what
+   buzzers off it says what the game uses phones for (🤝 partner cards, 🤫 cards, 🎭 deals, ✍ multiple choice: a tile's, a
+   Final's, the tiebreaker's and a button's question all count, and so does a 🤫 Send a card button) and what
    the host does without them. **✅ Before you start** (at the foot of the right column on a wide window, after the
    players' cards on a narrow one) is one card in two groups: *Going live* (not "On stream", the name of the 📺 On
    stream card above it; one window: "Viewers see this page now", with what they see in the game, first; the audience
@@ -1007,7 +1153,9 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    nobody named gives the card nobody): a Daily Double's player or a
    🤝 partner clue's picker as the host named them ("Who picked it?", "Ann picked it · Change"), also when nobody was
    picking as it opened; else whoever was picking as it opened (`Session.tilePicker`; nobody: the seat after the picker
-   now). Naming another player there never moves the ★ itself. ↩ Put back and ✓ Mark as played never move
+   now); a 💰 wager tile's is whoever was picking as this play of it opened, kept with its wagers (`FinalState.picker`) for
+   an Undo of its close and a ↶ Reopen (put back and picked again: whoever picks it then), and its
+   close counts as one nobody got right, so a right answer there never takes the pick. Naming another player there never moves the ★ itself. ↩ Put back and ✓ Mark as played never move
    it, and Ctrl+Z on the close gives it back. The status line says the rule: "Maya picks (in seat order: Sam next)",
    "Maya picks (a right answer takes the pick, else Sam)", "Maya picks (keeps the pick)", on the ★ chip (its menu's ★
    Next seat picks passes the pick on); a seat-order round never asks "Who picks first?" (with nobody picking, its chip
@@ -1032,8 +1180,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
 
 - **Dual window** (📺 Separate audience window)
   - *Host window*: board, host-only info (answer preview, host notes, clue value, and type indicator,
-    including Daily Doubles before they are revealed: the host's board marks a Daily Double, 🤝 partner or ✍ tile still
-    to play with ⭐, 🤝 or ✍ in its corner, never in one window nor in the editor's previews of the board), scoring
+    including Daily Doubles before they are revealed: the host's board marks a Daily Double, 🤝 partner, 💰 wager, ✍ or 📽️
+    Just slides tile still to play with ⭐, 🤝, 💰, ✍ or 📽️ in its corner, and one whose value viewers don't see with
+    "🙈 $400" in the other corner, never in one window nor in the editor's previews of the board), scoring
     panel, media controls, timer controls, and tools.
   - *Audience window*: opened with a button. Clean, full-screen friendly, no controls, and never shows answers until the
     host reveals them. Meant to be captured in OBS (window capture). It mirrors state via `postMessage`.
@@ -1050,10 +1199,22 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     either (no answer preview in one window): the Single window card, the Going live note and the status line ("Answer
     hidden (one window: check your 🖨 answer key)") say so. The host's sheet is the 🖨 Answer key (the pre-game
     screen's 🖥 Display card, ❔ Help during the game, and that status line, whose "🖨 answer key" is a link to it,
-    with 📄 Save beside it to save it as a file): every clue, answer and host note, the Final and the
-    tiebreaker, as a page in a window of its own or saved as a file (src/lib/answerkey.ts), never drawn in the host
-    panel or on the stage. A board tile shows its focus ring only once the
-    host moves the keys with Tab or the arrow keys (not when Esc, N or a click puts them back on a tile: a stream crops
+    with 📄 Save beside it to save it as a file): every clue, answer and host note, the Final, the questions that
+    ❓ Ask a question buttons ask and the tiebreaker, as a page in a window of its own or saved as a file
+    (src/lib/answerkey.ts), never drawn in the host panel or on the stage. Under each question slide's words comes a
+    line for every covered item on it (`cardLines`), by what viewers see of it (its card's words or number) and what's
+    under it: "Card 3: cat.png" (the item's layer name, else its words or its file's name), "Card 5 (blurred): …",
+    "Card 6 (gone): …"; on a tile's question, where an item can give a token (`SlideElement.gives`), what it gives instead
+    ("Card 3: gives Mario"), and the same of one in plain sight ("In plain sight: luigi.png gives Luigi"), 🔒 tokens by
+    name. A button's question is listed by where the
+    button is (Where · Question · Answer · Notes), with what it's worth and who answers under that: a board game's under
+    its round, by space or zone; an RPG's after the rounds under "World: <name>", by map, screen and object (once, when an
+    object's copies on a screen's looks ask it alike, renamed or not; a look's own version, with other words or another
+    picture, video or sound, is listed too, by the look); then wheel slices', die faces' and tokens' under "Wheels, dice and
+    tokens". Secret spaces and hidden objects go by their own names there, as the sheet is off stream. Notes are the host
+    notes, then the 🤫 cards (a tile's, a Final's, the tiebreaker's, a button's). A
+    button's question has no "played" mark, and a 🪧 Show a slide pop-up or a 💬 Talk isn't listed. A board tile
+    shows its focus ring only once the host moves the keys with Tab or the arrow keys (not when Esc, N or a click puts them back on a tile: a stream crops
     the stage), so the status line names the tile the keys are on ("Maya picks · pick a tile Enter opens Memes $200 ·
     arrows move"; not a secret, the stage shows the tile). The ring (white, in a dark band) stays at least 3 screen px
     on a scaled-down stage. `H` (⛶ Stage only: "H: your controls go away; in one window viewers see only the stage") hides the host controls (then
@@ -1073,7 +1234,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     keeps a quiet text for one window), its Name box behind 🫣 Peek while it stays picked, and its ⚙ Buttons… window's
     buttons and notes behind 🫣 Peek, on till the window closes or it's pressed again). In ⚙ Buttons… (any space, in one window) a ❓ Ask a question button's
     Answer shows as "••••", still typable, its 🫣 Peek showing it while the keys stay in its row, and its ✎ Question… dialog keeps the answer, the notes and the
-    right choice "••••" and its Answer tab shut ("Answer ••••": the answer slide would draw it in full) unless that Peek
+    right choice "••••" and its Answer and 🤫 card tabs shut ("Answer ••••", "🤫 Card 1 ••••", by click, key and menu, with no
+    words in their tooltips: the slides would draw them in full), ＋ 🤫 Card greyed, unless that Peek
     is on when it's pressed, or the dialog's own 🫣 Peek: then the Answer tab opens the answer slide, lighting ⚠ Viewers
     see this while it's open (or edit its pictures in the editor or with an audience window); its 🤫 cards' 📱 On their
     phone is off, Peek or not (it names the card's files); a 🤫 Send
@@ -1205,6 +1367,19 @@ The mode isn't saved with the game: it's dual while the audience window is open.
      not in the page until its 🫣 Peek is held (`winLine`, bgops.ts); its step, "Show How to win to viewers", never
      quotes it. A 👁 Show / 🙈 Hide button can aim at it too (🏆 How to win: "Show How to win"), so a space can reveal
      the real rule when someone lands on it; outside a board-game round it says so and changes nothing.
+  6. **A tile's hidden value** (JUST-SLIDES-SPEC area H; `Clue.hideValue`, "Hidden in play"): viewers see "?", or what
+     the tile's Tile shows says, in its place, on the board, in the caption and on the phones; a tile with a picture and
+     no words shows its picture alone. It shows once the host presses 👁 Show value (`V`, the status line or the tile's
+     menu; 🙈 Hide value puts it back; one undo step, kept in `Session.reveals` as `value:<round>/<tile>`), or while
+     points given for the tile count (`valueHidden`, hidden.ts); Ctrl+Z of them hides it again. In one window the host
+     panel hides it too: the value chip says "?", the green and red buttons, the chips' ✔ / ✘ and the checks say "+?" and
+     "−?" (`worthHidden`, `amountHidden`: worth.ts), the Amount box is empty with a grey "?" until an amount is typed,
+     and steps, toasts, ↶ Reopen and the 📜 Log's lines name the tile by its "?" or its words (`clueNameSeen`,
+     `clueSaid`). Points given show the value, so a score's own line says it. A Daily Double's and a wager tile's wagers
+     are said as always (their tile's value shows once it's judged: `V` says so meanwhile), and a question pop-up over
+     the tile has its own worth. With the audience window open the host's window says "$400 🙈". The 🖨 answer key
+     always lists the value, with a tag. Nothing in `src/play/` or `src/audience/` reads `hideValue` itself
+     (`hidden.guard.test.ts`).
 - **Who sees tokens and stats** (Forge Phase 1, then tokens: `docs/TOKENS-SPEC.md`; `src/lib/visibility.ts`, the one
   place that reads a token's or stat's `audience`; GAMES-MAKER-SPEC §7.7–7.9). A **token** is anything someone has a
   count of (🎟 Tickets, ❤ Lives, 🪙 Gold, a 🧪 Potion, a ⛑ Helmet, the 🏦 Pot): counters and items are one thing now. A
@@ -1590,7 +1765,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   - *⚙ Advanced edit…* (`src/play/LiveItemsEditor.svelte`): the slide editor on the moment's items ("⚙ Items on the
     stage", or "⚙ Items on every screen"), the slide on stage under them as a guide only; it and the picture editor work
     on the game being played (`app.editGame = app.playGame`) and the host's keys are off while it's open. Everything
-    done there is one undo step ("Edit the stage's items", "Edit a picture on the stage"). With an audience window it
+    done there is one undo step ("Edit the stage's items", "Edit a picture on the stage"). What's pasted into it is
+    named by what it is and drops its settings for elsewhere, as a paste on the stage does (`asStageItem`), with an
+    audience window too: that may close with the editor still open. With an audience window it
     says "Viewers see changes as you make them."; in one window "One window: viewers see this editor, covered items
     too. Open 📺 Audience to edit off stream." `Esc` or Done closes it.
     In one window (`SlideEditor`'s `quiet`) it's on stream, so: it doesn't open while an item kept with that moment is
@@ -1648,6 +1825,19 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   in the row (nor `Q`). With a question pop-up up, the slide on stage is its (stageitems.ts `slideOnStage`, the pop-up on
   top; `roundSlideOnStage` the round's under it): the row, `Q` and a click on the stage reach its covered pictures (the
   click never reveals its answer); placed stage pictures stay the moment's under it.
+- **Prizes** (💠, `ElementBase.gives`, §5.3; `host/GiveRow.svelte`, `data-give-row`; prizes.ts): beside the 🙈 Hidden here
+  group, in the same wrapping line, **Give Ann: [Mario] [2 🎟 Tickets]**, one press each, any of them or none. A prize is
+  listed only while viewers see it, as the panel is on stream in one window: the open tile's question slide is on stage
+  with nothing over it (its wheel or dice, a pop-up, the scores, Be right back), it isn't covered, secret or see-through,
+  and one that comes in late is in (its clock starts again each time the slide comes up). Until then no button, tooltip or
+  attribute names its token. It goes to the first player selected, else the one player marked right on this visit (a ✔
+  lets go of the selection), else whoever picked the tile; with nobody the buttons are greyed. A press gives as many as
+  they can carry, as an RPG pile does (tokens.ts `pileFits`, `pileStep`), as one undo step ("Mario to Ann"); the button
+  turns into **✓ Mario to Ann**, which takes it back when pressed (from a double-click's second press it's guarded). A
+  one-of-a-kind token another player has asks the strip's move question, and its ✓ gives it back to them. The picture
+  stays as it is. A 🔒 token is "a token (3)", by its card, in the panel, the steps and the toasts of one window. A prize
+  given stays given however its tile comes back. After one given on this visit Esc is ▦ Done; ↩ Put back stays; ▦ Done's
+  check doesn't ask about a player given one; the played tile's menu says who got what. A give is no score event.
 - **The board-game and RPG stage by keyboard**: the host's board-game board is one Tab stop (a roving tabindex: the space
   the keys were last on, else the turn player's, else Start), the arrows go to the nearest space that way (spaceToward,
   as in the editor), `Enter` or `Space` opens its card (the controls come back for it) and `Shift+F10` its menu. A space
@@ -1779,10 +1969,11 @@ The mode isn't saved with the game: it's dual while the audience window is open.
 (✔ / ✔ Right while it's up, a Daily Double's right answer whatever the wager, ✍ Everyone answers' rows and ✔ Judge all,
 a partner clue's guesser on ✔ Got it — with sides everyone guessing, each for themselves whoever got it first (the
 others describing: the picker, who guessed), never whoever described it, by ✔ Got it or a ✔ on their chip, nor by a
-switch of their mark once the clue closed (`ScoreEvent.noReward`, stamped as they're judged) — and the stealer on a
-steal) gets what the clue also gives (`rewardFor`, by `clueOnRight`), once per player per opening of the clue: a second
+switch of their mark once the clue closed (`ScoreEvent.noReward`, stamped as they're judged) — the stealer on a
+steal, and each player judged right at an Everyone wagers tile's reveals (`finalJudge`, for a tile only; judged again, the
+earlier judgment's reward is taken back with it)) gets what the clue also gives (`rewardFor`, by `clueOnRight`), once per player per opening of the clue: a second
 ＋ Give gives points, not a second reward, and a Change to ✔ from 📜 Log or Give to… gives none to a player who still
-has the clue's (the reward moves without it). The host panel's ✔ Right and ✔ name what `rewardFor` would give. Never the Final, 🏅 Rank, the tiebreaker, a
+has the clue's (the reward moves without it). The host panel's ✔ Right and ✔ name what `rewardFor` would give. Never a Final round, 🏅 Rank, the tiebreaker, a
 wheel or dice tile with nothing to ask, or the host's own ± with no question up. A miss never gives or takes any (no
 cost for a wrong answer). The reward rides on the right answer's score event (`ScoreEvent.gain`, frozen at judging: a
 token by what it could still take under its max; a one-of-a-kind token someone holds is skipped, "Bob has Mario: not
@@ -1822,7 +2013,7 @@ there.
      open hint, which goes once anyone has passed), and the chips of who passed fade (opacity 0.55) with "passed" in
      their mark's place, so no chip changes width. Once every player not out of the clue has passed, "Everyone passed:
      reveal the answer, or ↺ Reset to let them all buzz again" (the status line just "everyone passed"; Enter with
-     nobody selected says N reveals it and 0 lets them all buzz again) and 👁 Reveal answer wears the ring, the
+     nobody selected says N reveals it, or shows the next question slide while there is one, and 0 lets them all buzz again) and 👁 Reveal answer wears the ring, the
      buzzers-never-opened item no longer asked; a countdown up then stops, as its own step (“Countdown stopped:
      everyone passed”: Ctrl+Z puts it back with the time it had left). ↺ Reset buzzers (0, or U while someone answers)
      is a step too: Ctrl+Z puts the buzzers back as they were, with the buzz order, who missed it and the round of
@@ -1967,11 +2158,26 @@ there.
      so a tile can be purely "spin the punishment wheel" with no question at all.
    - *Dice clue*: the dice roll animation, then the outcome. The question slide is optional too.
    - For wheel/dice tiles with no question, the scoring panel stays available but is collapsed by default.
-   - *No answer* (`Clue.noAnswer`, `answerless()` in session.ts, as a wheel or dice tile with nothing to ask): its
+   - *📽️ Just slides* (`Clue.noAnswer`, `answerless()` in session.ts, as a wheel or dice tile with nothing to ask): its
      question slides are all it shows (a board of covered pictures the host uncovers as the players or teams pick them,
      say). There's no 👁 Reveal answer anywhere (the flow row, the stage's menu, the check): after its last slide the
-     blue button is ▦ Done ▶ board, and `R` only says "Nothing to reveal: this tile has no answer (▦ Done ▶ board when
-     it's over)". Scoring works as on any clue.
+     blue button is ▦ Done ▶ board, and `R` (as a click on its last slide) only says "Nothing to reveal: this tile is just
+     its slides (▦ Done ▶ board when it's over)". The status line says **📽️ Just slides** (a Standard tile; "No answer step"
+     on another type's), never "Answer hidden"; in one window, while its slide still has something covered, it adds
+     "· what's hidden: 🖨 answer key", the words a link to the sheet. With the audience window open the host's info box has
+     "Slide 2 of 5 (on screen)" and no Answer, and the host's own board marks a Just slides tile 📽️. The answer slide it
+     keeps, unused, is drawn, offered, copied and compared nowhere. Scoring works as on any clue.
+     **Its phone buzzers stay off until U**, whatever Open the buzzers says (`buzzOpensShut`, `buzzWaitsForU` in buzz.ts:
+     every such tile that buzzes at all, so not a ✍ one, a Daily Double, a partner clue or a wheel or dice tile with nothing
+     to ask). Until then a player picked (1–9, a click) is only picked, for ✔ / ✘ / ＋ / −: nobody is answering on the stage
+     or the phones, which say "Get ready… / Don't buzz yet" with no Pass; `0` lets go of the pick and opens nothing, there's
+     no ↺ Reset, and the buzzers' row says "Buzzers off on this tile until you open them (U) · 1–6 only picks a player, 0
+     lets go". `U` (or 🔔 Open the buzzers, there with a player picked too) lets the pick go and opens them: an ordinary
+     buzz-in tile from then on, till it's opened again, and viewers see "🔔 Buzz now!" as in a game set to "When I press U". Its row then says ▦ Done ▶ board where an ordinary tile's says
+     reveal the answer.
+     **▦ Done's check asks about a picked player only with points to give**: "Ann is picked and has no points for this tile
+     yet." when the amount its buttons would give (the Amount box, else the tile's value) isn't 0, never at 0; nor, on a ✍
+     one, about the answers not judged when that amount is 0.
 3. Optional timer starts automatically or manually: ⚖ Rules › Countdown's **Start the countdown when a question shows**
    starts it as a clue opens, the tiebreaker opens or a question pop-up shows (`autoTimer`; actions.ts for the pop-up,
    leaving a clue's countdown already running alone), at the question's own seconds, else `defaultTimerSeconds` (0:
@@ -2024,8 +2230,8 @@ there.
    besides) and offers ↶ Take them back (📜 Log: ↩ Count again gives them back). ✓ Mark as played (skip it), from a tile's right-click menu,
    is a step too, and the status line's quick ↶ Reopen names the tile changed last, played or skipped. By the blue
    button, `N` or a click, with points not given it asks first (✔ Right … ▶ board, or ▦ Done anyway); `Esc` goes at once,
-   once points were given or the answer shown (a toast says Ctrl+Z or ↶ Reopen opens it again). Before that, `Esc` is ↩ Put
-   back (keep tile): a reflex Esc never uses a tile up.
+   once points or a prize were given, or the answer shown (a toast says Ctrl+Z or ↶ Reopen opens it again). Before that,
+   `Esc` is ↩ Put back (keep tile): a reflex Esc never uses a tile up.
 7. When all tiles in a round are used (or the host clicks "Next round"), move to the next round, then Final.
 
 ### 6.4 Final Jeopardy (optional)
@@ -2125,6 +2331,52 @@ there.
    (🏁 Finished game › View results)" (Leave / Stay, not in red), and the editor's line offers View results; only that
    line's Discard throws them away. A player-only file has no editor: it asks "Leave the results? They stay here (View
    results) until you press New game", and its start screen offers View results / New game.
+
+#### An Everyone wagers tile
+
+A board tile of the Type 💰 Everyone wagers (`Clue.wager`) is played by the Final's own steps and goes back to its board.
+While it's up `session.phase` is `'final'`, `session.final.roundId` is the tile's id, `currentRound` stays the board and
+`currentClue` stays null; `currentFinal` gives a view of the tile shaped as a Final round (`wagerView`, never saved), and
+`wagerTile` tells a tile from a Final.
+
+1. **Making one.** The Type box or Make it a… (§5.2). Start game and 🔀 Randomize never land on one.
+2. **Who plays.** Everyone, whatever their score; the host can untick anyone at the wagers. Classic Final and a Final's
+   own Players at 0 or less don't reach it: at 0 or less a player wagers up to the game's wager floor, as on a Daily
+   Double (with the floor at 0, an automatic 0). A removed player leaves its reveals and comes back to them if put back, a
+   late one is ticked in while the wagers are open, and with teams it's one wager and one answer a team.
+3. **The limits** are the Final's: 0 up to the score or the wager floor, or any with Ignore the limit.
+4. **The clock** is the tile's own ⏱️ Countdown, else the game's default (none in a new game). It starts as the question
+   shows. With none, no clock starts, and the host's ⏱️ Start (T) works as on any tile.
+5. **Answers.** With its ✍ tick (`Clue.everyone`, off at first) players type them, or pick one of its choices, on their
+   phones while the question is up; else they answer out loud or on paper.
+6. **The check** before the question is the Final's: it names who has no wager yet, and a wager over the limit blocks it.
+7. **The reveals** are the Final's: the lowest score first, the answer, right or wrong, then the wager. A judgment can be
+   changed. There is no answers wall and no ✔ Judge all.
+8. **Its value** is only what its face shows, as a Daily Double's; the wager is what's won or lost.
+9. **A miss** costs the wager unless the board's Misses rule makes misses free.
+10. **Its 🎁 reward** (its own, else its category's, else its row's) goes to every player judged right, on a wager of 0
+    too, in the judgment's own step: judged wrong after, they lose it. A one-of-a-kind token goes to the first judged
+    right who can take it ("Ann has Mario: not given" for the rest; after Ann is judged wrong, ✔ Right again on another
+    gives it to them). A wrong answer gives and takes none. A Final round never gives one.
+11. **The pick after it** goes as after a tile nobody got right: in seat order and alternating, the seat after whoever
+    picked it; else the picker stays (§6.2). Closed a second time (after an Undo, or ↶ Reopen), it goes to the same seat.
+12. **Undo** is the Final's: each step on from the wagers, who plays, the order, the wagers and each judgment. The close
+    is one step, and undoing it opens the tile again where it was closed.
+13. **Leaving it.** At the wagers **↩ Back to the board** (the box's foot and the stage's menu) leaves it unplayed, its
+    wagers and who plays kept for the next time it's picked; whoever picks it then picked it. At the question and the
+    answer Ctrl+Z goes back to the wagers. With nobody ticked the blue button is ▦ Done ▶ board, which closes it as
+    played, as the last reveal and Finish now… do. ↶ Reopen, or picking it after ↩ Put back on the board, opens it at the
+    step it was closed at. Resume with my edits, when they took the tile away, goes to the round now in that place.
+14. **The board after it**: the tile is used, and the round is complete with its last one. 🏅 Rank and the board's big
+    number are off while it's up, as in a Final.
+15. **Never both**: a tile has one Type, so it's never also a Daily Double, a partner clue, a wheel, a dice or a
+    📽️ Just slides tile. 🚫 No Pass is always on.
+16. **Its 🤫 cards** go to everyone playing or nobody, until it closes.
+17. **Sounds.** Picking it plays the tile's open sound. A clock that starts with the question has the think music with it, to
+    the answer; with no clock, or one started by hand, there is none.
+
+The panel, the phones, the 📜 Log and the toasts call it "Everyone wagers · Memes $400" or "Memes $400", never a Final,
+and its last steps say back to the board, never the round after it.
 
 ### 6.5 Scores & players
 - Edit any player's score directly at any time (click the score, then type).
@@ -2390,13 +2642,14 @@ moves something adds its line there. The main keys:
 | `R` | Reveal (or hide) the answer |
 | `N` / `Shift+N` | The blue button, Next or Reveal: the round intro, a clue's next slide, 👁 Reveal answer, ▦ Done ▶ board, the Final's steps, Next turn ▶; with something left it asks first (the check), `N` again goes on anyway, except into an answer (`R`) / one step back, never asking |
 | `Shift`+click on the blue button | Its step without asking (must items still ask) |
-| `Esc` / `Shift+Esc` | Back to board (marks the tile used; with no points given and the answer not shown, ↩ Put back instead) / ↩ Put back (keep tile): the tile stays playable |
+| `Esc` / `Shift+Esc` | Back to board (marks the tile used; with no points or prize given and the answer not shown, ↩ Put back instead) / ↩ Put back (keep tile): the tile stays playable |
 | `K` or `B` | "Be right back" cover: the countdown and media wait under it, and so do phone buzzers (`HostState.held`: no buzz counts or is early, answers and wagers wait; off, the buzzers open on a new armId. `HostState.cover`, to a room that lists `'results'`: the card's words, in every phase, which phones show paused; a room from before gets `held` alone and its phones say "Paused") |
 | `Q` | 👁 Show next: the next hidden thing in 🙈 Hidden here, in its order (the cards 1, 2, 3…; a question pop-up's, when one is up; an RPG screen's hidden objects) |
+| `V` | 👁 Show value / 🙈 Hide value: the open tile's hidden value, or that of the tile the keys are on (§6.2, "A tile's hidden value"). On a value that isn't hidden, one whose points count, or a tile open for a wager, it says why nothing changes |
 | `T` / `Shift+T` | Start/pause the countdown / 10 more seconds |
 | `Shift+M` | 🔇 Stop sounds: everything viewers hear (§6.7, Playing now): the slide's media paused, game sounds ended, the RPG music silenced until its track changes. `M` mutes the slide's media only |
 | `D` dice · `W` wheel · `O` roll-off (a buzzer tie: 🏁 Roll-off: who answers, never asking; a tie for first at the end: 🏁 Roll-off for the win) · `S` 📊 Standings on screen | Tools |
-| `U` | Buzzer mode: open the buzzers (while someone answers, or once everyone has missed, reset them as `0` does) |
+| `U` | Buzzer mode: open the buzzers (while someone answers, or once everyone has missed, reset them as `0` does). On a tile with no answer step they stay off until `U`: `0` only lets go of the pick till then |
 | `P`, then `1`–`9` | Player N is up: the current picker, or in a board game their turn |
 | `Shift+P` | ★ Next seat picks: the seat after the picker (the last wraps round to the first); in a board game Next turn ▶ |
 | `Shift+Q` | 🏅 Rank (§6.6): then `1`–`9` place players best first, `=` ties, `Backspace` takes the last off, `Enter` gives the points as one step, `Esc` closes |
@@ -2434,7 +2687,7 @@ clue's PARTNER UP! `Enter` is the blue button wherever the keys are, then the �
 countdown), then ✔ Got it; in the Final's
 steps it says which key (or click) goes on (with the spotlit player's verdict due, “C: right · X: wrong”; in its wager
 boxes `Enter` is the next box to fill, then Show question ▶), and on a wheel or dice tile not spun or rolled yet
-the key that does it (“Spin the wheel first: W”). `Enter` in a Daily Double's Wager box is its Show question ▶; on its question, with nobody selected (its player's number
+the key that does it (“Spin the wheel first: W”). A 💰 Everyone wagers tile has the Final's keys, none of its own. `Enter` in a Daily Double's Wager box is its Show question ▶; on its question, with nobody selected (its player's number
 pressed again lets them go), `Enter` / `Shift+Enter` judge its player, the only one who can answer it. With players
 selected on the board, `Enter` on a tile takes the keys to the Amount box (type the points, then `Enter`, and they're
 back on the tile) instead of opening it; while the keys are there, number keys type and the chips hide theirs.
@@ -2443,7 +2696,9 @@ back on the tile) instead of opening it; while the keys are there, number keys t
 
 ## 7. Audience View Requirements
 - Always renders at 16:9, letterboxed to fit any window size. Designed for a 1920×1080 capture.
-- Never renders answer slides, host notes, DD locations, or wagers until they are explicitly revealed.
+- Never renders answer slides, host notes, DD locations, or wagers until they are explicitly revealed. The board never marks a
+  💰 Everyone wagers tile to viewers either; picked, the stage says **EVERYONE WAGERS** over its category while the wagers
+  are taken, where a Final has its name.
 - A covered item (§6.2) is never drawn until the host uncovers it: a card is drawn in its place, or nothing (hidden);
   blurred, the item itself is drawn under a heavy blur (a video, a sound or an online player can't be blurred: it gets
   the card, so nothing plays). Phones never get a covered text box's words in the question's text, nor 🤫 Send a card's
@@ -2744,7 +2999,7 @@ checked by Vitest; **manual** = not automated yet.
 | Pictures and text put on the stage in play | The session's, kept by the moment they're on (or on every screen), never written into the game's slides: the game stays as it was written, and they go with Undo, a reload and the audience window like any other step. |
 | Covered items | A cover is the item's (`ElementBase.cover`); what's uncovered is the session's. Both are resolved when the item is drawn, so a slide never changes in play and a rematch starts covered. |
 | Partner clues by sides | Sides extend the existing pair: the picker and the partner lead each side and keep `pickerId` / `partnerId`, with the others in `pickerSide` / `partnerSide`, so old saves and every path that knows one player per part (who picks next, Solo, a team's describer, the steal) stay as they were. 'everyone' (the picker against everyone else) is stored, and `syncSides` keeps it in step with who's in the game. A side of several: each gets the side's share by default (`sideScore` 'each'), 'split' shares it. |
-| No answer | A clue flag (`Clue.noAnswer`), not a clue type: any tile can be its slides alone, and it keeps its type, value, cards and answer slide. |
+| Just slides | A Type in the editor, stored as a Standard tile with `Clue.noAnswer`, so an older app still plays it. A tile ticked No answer on another type before keeps both. |
 | Tokens | Counters and items are one thing, a token (a number `StatField`): each can be spent for something, worn, one of a kind, priced, on the plates or not. There is no currency tick: a shop charges whichever token (or points) its author picks. Tokens made up mid-show stay with that show. An older app version opening a newer file keeps the counts and loses icons, spend results and worn looks. `docs/TOKENS-SPEC.md`. |
 
 ## 15. Open Questions

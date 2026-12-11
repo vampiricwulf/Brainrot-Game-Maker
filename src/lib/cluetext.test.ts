@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from './testgame';
-import { cardSlides, newRound, newTextEl, setSlideText, textSlide, type BoardRound, type Game, type TextEl } from './model';
+import { cardSlides, newRound, newTextEl, setSlideText, textSlide, type Action, type BoardRound, type Game, type TextEl } from './model';
 import { addCard } from './partner';
 import { ANY_SERVER, phoneCard } from './phonecard';
 import {
@@ -9,6 +9,7 @@ import {
   followClueLook,
   followClueText,
   followNewClueText,
+  followQuestionButtons,
   lookOf,
   lookWords,
   setClueLook,
@@ -265,6 +266,41 @@ describe('the clue text, a whole look', () => {
     r.partnerCardFrom = 'empty';
     followNewClueText(g, slides, () => setClueType(r, three, 'partner'));
     expect([(cardSlides(three)[0].elements[0] as TextEl).weight, (cardSlides(three)[0].elements[0] as TextEl).size]).toEqual([400, 72]);
+  });
+
+  it('a new ❓ Ask a question button’s question and answer take it, once; its other slides and other buttons don’t', () => {
+    const question = (): Extract<Action, { do: 'question' }> => ({
+      id: 'q',
+      do: 'question',
+      question: textSlide(''),
+      answer: textSlide('The answer'),
+      cards: [{ id: 'k', to: 'picker', ...textSlide('Psst') }],
+    });
+    const text = (s: { elements: unknown[] }) => s.elements[0] as TextEl;
+    const g = jeopardyGame();
+    // No clue text set: nothing changes.
+    const plain = question();
+    const before = JSON.stringify(plain);
+    followQuestionButtons(g, [plain]);
+    expect(JSON.stringify(plain)).toBe(before);
+    g.theme.clueFont = 'Bangers';
+    g.theme.clueColor = '#ffcc00';
+    g.theme.clueLook = JSON.parse(JSON.stringify(WHOLE));
+    const a = question();
+    const show: Action = { id: 's', do: 'popup', slide: textSlide('Hello') };
+    const shown = JSON.stringify(show);
+    followQuestionButtons(g, [a, show]);
+    for (const s of [a.question, a.answer]) {
+      expect([text(s).font, text(s).color]).toEqual(['Bangers', '#ffcc00']);
+      expect(lookOf(text(s))).toEqual(WHOLE);
+    }
+    expect(text(a.answer).text).toBe('The answer');
+    expect(text(a.cards![0]).font).toBe(FACTORY_FONT);
+    expect(JSON.stringify(show)).toBe(shown);
+    // A later change of the clue text doesn't walk the game's buttons.
+    g.statFields = [{ id: 'f', name: 'Orb', type: 'number', start: 1, onUse: [a] } as NonNullable<Game['statFields']>[number]];
+    setClueText(g, 'font', 'Anton');
+    expect(text(a.question).font).toBe('Bangers');
   });
 
   it('the Theme page’s line', () => {

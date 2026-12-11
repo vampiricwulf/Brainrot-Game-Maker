@@ -22,6 +22,7 @@ import {
   stepButton,
   leaveAnswer,
   assert,
+  assertEq,
   launchChromium,
   section,
   hostPanelIn,
@@ -2322,18 +2323,18 @@ try {
     'a new 💠 Give or take tokens button gives 1 of the first token',
   );
   await potionButton.getByLabel('Give, take or set').selectOption('take');
-  // A ❓ Ask a question button's ✎ Question… (it was Edit slides…) opens its dialog: ＋ Slide adds a second question slide,
+  // A ❓ Ask a question button's ✎ Question… (it was Edit slides…) opens its dialog: ＋ Add slide adds a second question slide,
   // its tab beside the first. (Taken off again: the Potion only takes HP.)
   await potionRow.getByRole('button', { name: '＋ Add button' }).click();
   await page.getByRole('menuitem', { name: '❓ Ask a question' }).click();
   await potionRow.locator('[data-action]').last().getByRole('button', { name: '✎ Question…' }).click();
   const qDialog = page.locator('[data-question-dialog]');
   await qDialog.waitFor();
-  await qDialog.getByRole('button', { name: '＋ Slide' }).click();
+  await qDialog.getByRole('button', { name: '＋ Add slide' }).click();
   await qDialog.getByRole('tab', { name: 'Question 2' }).waitFor();
   assert(
     (await qDialog.getByRole('tab').count()) === 3 && (await qDialog.getByLabel('Who answers').count()) === 1,
-    '✎ Question… opens the question’s dialog: ＋ Slide makes Question 1, Question 2 and Answer tabs, with Who answers',
+    '✎ Question… opens the question’s dialog: ＋ Add slide makes Question 1, Question 2 and Answer tabs, with Who answers',
   );
   // ＋ 🤫 Card: a card tab after the question slides, its bar's Goes to starting with whoever set it off.
   await qDialog.getByRole('button', { name: '＋ 🤫 Card' }).click();
@@ -2342,6 +2343,111 @@ try {
     (await qDialog.getByRole('tab').count()) === 4 && (await qDialog.locator('.cardbar select').inputValue()) === 'picker',
     '＋ 🤫 Card adds a 🤫 Card 1 tab, going to whoever set it off',
   );
+  // Its tabs have a tile's tools, keys and menus.
+  {
+    const qTab = (name) => qDialog.getByRole('tab', { name, exact: true });
+    const openTab = () => qDialog.getByRole('tab', { selected: true }).innerText();
+    const tabNames = async () => (await qDialog.getByRole('tab').allInnerTexts()).join('|');
+    const field = (which) => qDialog.locator(`textarea[data-field="${which}"]`);
+    /** Each question slide's words, in order. */
+    const words = async () => {
+      const said = [];
+      const n = await qDialog.getByRole('tab', { name: /^Question/ }).count();
+      for (let i = 0; i < n; i++) {
+        await qDialog
+          .getByRole('tab', { name: /^Question/ })
+          .nth(i)
+          .click();
+        said.push(await field('q').inputValue());
+      }
+      return said.join('|');
+    };
+    await field('card').fill('A hint');
+    await qTab('Question 1').click();
+    await field('q').fill('One');
+    await qTab('Question 2').click();
+    await field('q').fill('Two');
+    await qDialog.getByRole('button', { name: '⧉ Duplicate slide' }).click();
+    await qTab('Question 3').waitFor();
+    assert(
+      (await openTab()) === 'Question 3' && (await words()) === 'One|Two|Two',
+      `✎ Question…: ⧉ Duplicate slide copies the open one right after it (${await words()})`,
+    );
+    // Copied from one tab, pasted after another.
+    await qTab('Question 1').click();
+    await qDialog.getByRole('button', { name: '📋 Copy slide' }).click();
+    await qTab('Question 3').click();
+    const paste = qDialog.getByRole('button', { name: '📋 Paste slide', exact: true });
+    await until(() => paste.isEnabled(), 'a copied slide can be pasted');
+    await paste.click();
+    await qTab('Question 4').waitFor();
+    assert((await words()) === 'One|Two|Two|One', `✎ Question…: 📋 Copy slide, then 📋 Paste slide puts it after the open one (${await words()})`);
+    // The keys on a tab: Alt+← moves it, ← → Home End go along all of them, Delete deletes it.
+    await qTab('Question 4').focus();
+    await page.keyboard.press('Alt+ArrowLeft');
+    await until(async () => (await openTab()) === 'Question 3', 'Alt+← on its tab moves the slide earlier');
+    assert((await words()) === 'One|Two|One|Two', `✎ Question…: Alt+← moves the slide, its tab still open (${await words()})`);
+    await qTab('Question 1').click();
+    await qTab('Question 1').focus();
+    const went = [];
+    for (const k of ['End', 'ArrowLeft', 'Home', 'ArrowRight']) {
+      await page.keyboard.press(k);
+      went.push(await openTab());
+    }
+    assertEq(went, ['Answer', '🤫 Card 1', 'Question 1', 'Question 2'], '✎ Question…: End, ←, Home and → go along the tabs, the card’s and the answer’s too');
+    await page.keyboard.press('Delete');
+    await qTab('Question 4').waitFor({ state: 'detached' });
+    // A tab's menu: the slide's lines, and one deletes it.
+    await qTab('Question 3').click({ button: 'right' });
+    const lines = await menuLines(page);
+    assert(
+      (await openTab()) === 'Question 3' &&
+        ['⧉ Duplicate slide', '📋 Copy slide', '◀ Move earlier', '🗑 Delete slide'].every((w) => lines.some((l) => l.includes(w))),
+      `✎ Question…: a right-click on a tab opens it with its menu (${lines.join(' | ')})`,
+    );
+    await openMenu(page).getByRole('menuitem', { name: '🗑 Delete slide' }).click();
+    await qTab('Question 3').waitFor({ state: 'detached' });
+    assert((await words()) === 'One|One', `✎ Question…: Delete on a tab and its menu’s 🗑 Delete slide take slides away (${await words()})`);
+    // A card is duplicated and moved too.
+    await qTab('🤫 Card 1').click();
+    await qDialog.getByRole('button', { name: '⧉ Duplicate card' }).click();
+    await qTab('🤫 Card 2').waitFor();
+    assert(
+      (await openTab()) === '🤫 Card 2' && (await field('card').inputValue()) === 'A hint',
+      '✎ Question…: ⧉ Duplicate card opens the copy, with its words',
+    );
+    await field('card').fill('Another hint');
+    await qTab('🤫 Card 2').focus();
+    await page.keyboard.press('Alt+ArrowLeft');
+    await until(
+      async () => (await openTab()) === '🤫 Card 1' && (await field('card').inputValue()) === 'Another hint',
+      'Alt+← moves the card earlier, its tab still open',
+    );
+    // An undo shows the tab it changed: the card's move, from the answer's tab.
+    await qTab('Answer').click();
+    await qTab('Answer').focus();
+    await page.keyboard.press('Control+z');
+    await until(
+      async () => (await openTab()) === '🤫 Card 2' && (await field('card').inputValue()) === 'Another hint',
+      'Ctrl+Z from the Answer tab shows the card it put back',
+    );
+    assert((await tabNames()) === 'Question 1|Question 2|🤫 Card 1|🤫 Card 2|Answer', `✎ Question…: the tabs after it all (${await tabNames()})`);
+    // The answer's ▶ Preview has the question above it, as on stream (📺 On stream's setting, on in a new game): the last
+    // question slide's words. Esc stops the preview, not the window.
+    const note = qDialog.locator('[data-recap-note]');
+    assert((await note.count()) === 0, '✎ Question…: no note about the question above the answer on a card’s tab');
+    await qTab('Question 2').click();
+    await field('q').fill('Which door?');
+    await qTab('Answer').click();
+    await note.waitFor();
+    await qDialog.getByRole('button', { name: '▶ Preview' }).click();
+    const band = qDialog.locator('.canvas [data-question-recap]');
+    await band.waitFor();
+    assert((await band.innerText()).includes('Which door?'), '✎ Question…: the answer’s ▶ Preview draws the question in a band above it');
+    await page.keyboard.press('Escape');
+    await band.waitFor({ state: 'detached' });
+    assert(await qDialog.isVisible(), 'Esc stops the preview, the window still open');
+  }
   await qDialog.getByRole('button', { name: 'Done' }).click();
   await qDialog.waitFor({ state: 'detached' });
   await potionRow.getByRole('button', { name: /^Delete button 2/ }).click();

@@ -1,7 +1,8 @@
 // The guard (consolidation spec C.4): only hidden.ts reads what the host showed or hid. The stage, the panel and the
 // steps ask it (hiddenNow, itemHidden, objectHidden, spaceHidden, audienceSees…), never the old stores (a session's
 // `uncovered`, a board's `revealed`, an object override's `shown`, a board round's `winPublic`, which only says how its
-// How to win starts: MERGES-3-SPEC §W.5) nor the record's entries themselves. And a world's
+// How to win starts: MERGES-3-SPEC §W.5) nor the record's entries themselves. Nor does what viewers get read a tile's
+// 🙈 Hidden in play (`hideValue`): it asks valueHidden, or one of the tile's names (session.ts). And a world's
 // `knowledge` (where the party has stood) is read only in rpg.ts: the rest ask mapState and screenVisited (merges spec
 // round 2, §M.7).
 import { readFileSync, readdirSync } from 'node:fs';
@@ -20,6 +21,7 @@ const FILES = [
   ...dir('src/play/boardgame/'),
   'src/lib/boardgame/BoardSpaces.svelte',
   'src/play/host/CoverRow.svelte',
+  'src/play/host/GiveRow.svelte',
   'src/play/host/stageops.ts',
   'src/lib/stageitems.ts',
   'src/lib/slide/SlideView.svelte',
@@ -31,6 +33,7 @@ const FILES = [
   'src/lib/rpg.ts',
   'src/lib/boardgame.ts',
   'src/lib/actions.ts',
+  'src/lib/prizes.ts',
 ];
 
 /**
@@ -42,6 +45,12 @@ const READ =
 
 /** A read of How to win's tick: nothing under src/play reads it (the stage and the panel ask hidden.ts' winHidden). */
 const WIN = /\.winPublic\b/;
+
+/**
+ * A read of a tile's 🙈 Hidden in play: nothing that draws or words a tile in a show reads it (hidden.ts' valueHidden says
+ * whether viewers see its value; session.ts' clueNameSeen, clueNameHere and clueSaid name the tile).
+ */
+const HIDE_VALUE = /\.hideValue\b|\{[^}]*\bhideValue\b[^}]*\}\s*=/;
 
 /** Every file under `path`, its folders' too. */
 const tree = (path: string): string[] =>
@@ -94,6 +103,20 @@ describe('the guard: only hidden.ts reads what the host showed or hid', () => {
     expect(WIN.test('{#if round.winPublic && round.winNotes}')).toBe(true);
   });
 
+  it('nothing in a show reads a tile’s 🙈 Hidden in play (hidden.ts and the tile’s names say what viewers see)', () => {
+    const files = [...tree('src/play/'), ...tree('src/audience/'), 'src/lib/buzz.ts', 'src/lib/onair.ts', 'src/lib/stageitems.ts'];
+    for (const f of ['src/play/Board.svelte', 'src/play/HostPanel.svelte', 'src/play/host/goon.ts', 'src/play/AudienceView.svelte']) expect(files).toContain(f);
+    const bad = files.flatMap((file) =>
+      code(read(file))
+        .split('\n')
+        .map((line, i) => ({ line, n: i + 1 }))
+        .filter(({ line }) => HIDE_VALUE.test(line))
+        .map(({ line, n }) => `${file}:${n}: ${line.trim()}`),
+    );
+    expect(bad).toEqual([]);
+    for (const line of ['{#if clue.hideValue}', 'const { hideValue } = clue;']) expect(HIDE_VALUE.test(line), line).toBe(true);
+  });
+
   it('covers the files it means to, and would catch a read', () => {
     for (const f of [
       'src/play/rpg/RpgStage.svelte',
@@ -102,6 +125,8 @@ describe('the guard: only hidden.ts reads what the host showed or hid', () => {
       'src/play/boardgame/SpaceCard.svelte',
       'src/play/boardgame/BoardHost.svelte',
       'src/play/boardgame/BoardGameStage.svelte',
+      'src/play/host/GiveRow.svelte',
+      'src/lib/prizes.ts',
     ])
       expect(FILES).toContain(f);
     for (const line of [

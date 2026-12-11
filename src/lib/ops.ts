@@ -10,10 +10,12 @@ import {
   isBoardGame,
   isFinal,
   isSlides,
+  isWagerTile,
   newCategory,
   newClue,
   newId,
   newTextEl,
+  playsNoAnswer,
   questionSlides,
   textSlide,
   type Action,
@@ -31,6 +33,7 @@ import {
   type TextEl,
 } from './model';
 import { cardKept, newCard, partnerRules, partnerSpot, sameAsAnswer, startingCards } from './partner';
+import { scatter, type PlacedKind } from './placement';
 import { answerCopied, clueSlides } from './cluetext';
 import { CLUE_LOOK_KEYS } from './theme';
 import { slideHasContent } from './usage';
@@ -177,7 +180,12 @@ export function addClueSlide(clue: SlideHolder, at: number): number {
   const slide = textSlide();
   slide.background = clone(from.background);
   const main = from.elements.find((e): e is TextEl => e.kind === 'text');
-  if (main) slide.elements = [{ ...clone(main), id: newId(), text: '' }];
+  if (main) {
+    // (Its look only: what it gives as a 💠 prize stays on its own slide.)
+    const box: TextEl = { ...clone(main), id: newId(), text: '' };
+    delete box.gives;
+    slide.elements = [box];
+  }
   const i = list.indexOf(from) + 1;
   list.splice(i, 0, slide);
   setQuestionSlides(clue, list);
@@ -228,10 +236,13 @@ export function moveClueSlide(clue: SlideHolder, at: number, d: -1 | 1): number 
   return to;
 }
 
-/** A slide with nothing on it, keeping the look of its main text (so a restyled board stays restyled). */
+/** A slide with nothing on it and no 💠 prize, keeping the look of its main text (so a restyled board stays restyled). */
 function clearSlide(slide: Slide): void {
   const main = slide.elements.find((e): e is TextEl => e.kind === 'text');
-  if (main) main.text = '';
+  if (main) {
+    main.text = '';
+    delete main.gives;
+  }
   slide.elements = [main ?? newTextEl()];
   slide.background = {};
 }
@@ -291,11 +302,12 @@ function partnerStartCards(clue: Clue, cardFrom: 'answer' | 'empty'): void {
 
 /**
  * Why 🚫 No Pass (everyone must play) is always on for this clue, when it is ('' when it's the author's to set): a Daily
- * Double, a partner clue and a ✍ clue are played by everyone in them, so their phones never offer Pass.
+ * Double, a partner clue, a 💰 wager tile and a ✍ clue are played by everyone in them, so their phones never offer Pass.
  */
 export function noPassFixed(clue: Clue): string {
   if (clue.type === 'dailyDouble') return 'a Daily Double is played by the player who picked it';
   if (clue.type === 'partner') return 'a partner clue is played by its two partners';
+  if (isWagerTile(clue)) return 'everyone plays an Everyone wagers tile';
   if (clue.type === 'standard' && clue.everyone) return 'everyone answers a ✍ clue';
   return '';
 }
@@ -317,9 +329,28 @@ export function setNoPass(clue: Clue, on: boolean): void {
  * when it stops being one, and with them rules that are a game's own and the 45 s countdown it started with (whichever
  * game it was moved to after): a card the host wrote or named, or rules they changed, stay. Returns whether Card 1 is a
  * copy of the answer now.
+ *
+ * `wager`: 💰 Everyone wagers, a standard tile with Clue.wager (so `type` is 'standard'); any other choice takes it off.
+ * Its cards go to everyone playing or nobody, as a Final's: one that goes to someone the tile doesn't have now goes to
+ * nobody, either way. Its ✍, No Pass and 🎁 are left alone.
+ *
+ * `slides`: 📽️ Just slides, a standard tile with Clue.noAnswer; any other choice takes it off. Its answer slide is never
+ * touched: it's kept for when the Type changes again.
  */
-export function setClueType(round: BoardRound, clue: Clue, type: ClueType): boolean {
+export function setClueType(
+  round: BoardRound,
+  clue: Clue,
+  type: ClueType,
+  { wager = false, slides = false }: { wager?: boolean; slides?: boolean } = {},
+): boolean {
+  if (wager || slides) type = 'standard';
   const was = clue.type;
+  const playing = (c: ClueCard) => c.to === 'playing';
+  for (const c of cardSlides(clue)) if (wager ? !playing(c) : playing(c)) c.to = 'nobody';
+  if (wager) clue.wager = true;
+  else delete clue.wager;
+  if (slides) clue.noAnswer = true;
+  else delete clue.noAnswer;
   const copy = type === 'partner' && was !== 'partner' && answerCardDue(round, clue);
   clue.type = type;
   if (type === 'partner') {
@@ -349,10 +380,10 @@ export function setClueType(round: BoardRound, clue: Clue, type: ClueType): bool
 /**
  * Whether a 🤝 partner clue pasted or copied onto a tile of this round gets a copy of its answer on Card 1, as one made
  * by hand does (answerCardDue): one with no cards yet, or whose Card 1 goes to the giver (on a card set up for the
- * guesser or the others, the answer would show to them).
+ * guesser or the others, the answer would show to them). Never one with no answer step: the answer it keeps isn't seen.
  */
 export function pastedCardDue(round: BoardRound, clue: Clue): boolean {
-  if (clue.type !== 'partner' || clue.empty || !answerCardDue(round, clue)) return false;
+  if (clue.type !== 'partner' || clue.empty || playsNoAnswer(clue) || !answerCardDue(round, clue)) return false;
   const first = cardSlides(clue)[0];
   return !first || first.to === 'giver';
 }
@@ -421,6 +452,24 @@ function unplacePartner(round: BoardRound, clue: Clue): void {
 }
 
 /**
+ * A 🤝 partner clue placed at random: on a tile with a written question and answer (partnerSpot), in a category with the
+ * fewest so far. (Made for each scatter: `cardFrom`, its first card, is that scatter's.)
+ */
+const partnerKind = (cardFrom?: 'answer' | 'empty'): PlacedKind => ({
+  is: (cl) => cl.type === 'partner',
+  mayLand: partnerSpot,
+  takeOff: unplacePartner,
+  spot: (cat, row) => ({ cat, row }),
+  choose: (open, { perCat }, rand) => {
+    if (!open.length) return null;
+    const fewest = Math.min(...open.map((x) => perCat[x.cat]));
+    const pool = open.filter((x) => perCat[x.cat] === fewest);
+    return pool[Math.min(pool.length - 1, Math.floor(rand() * pool.length))];
+  },
+  give: (round, cl) => placePartner(round, cl, cardFrom),
+});
+
+/**
  * Scatter `count` 🤝 partner clues over a board (🔀 Randomize; Start game with `keepExisting`, for the ones missing):
  * only on tiles with a written question and answer (partnerSpot: never a Daily Double), spread over the categories (one
  * with the fewest first). Each gets its own rules and cards, or the round's (placePartner; `cardFrom`: their first
@@ -434,30 +483,7 @@ export function randomizePartnerTiles(
   rand = Math.random,
   { keepExisting = false, cardFrom }: { keepExisting?: boolean; cardFrom?: 'answer' | 'empty' } = {},
 ): number {
-  let have = 0;
-  const perCat = round.categories.map(() => 0);
-  round.categories.forEach((c, ci) =>
-    c.clues.forEach((cl) => {
-      if (cl.type !== 'partner') return;
-      if (!keepExisting) unplacePartner(round, cl);
-      else if (!cl.empty) {
-        have++;
-        perCat[ci]++;
-      }
-    }),
-  );
-  const spots = round.categories.flatMap((c, ci) => c.clues.flatMap((cl, row) => (partnerSpot(cl) ? [{ cat: ci, row }] : [])));
-  let placed = 0;
-  while (have + placed < count && spots.length) {
-    const fewest = Math.min(...spots.map((x) => perCat[x.cat]));
-    const pool = spots.filter((x) => perCat[x.cat] === fewest);
-    const pick = pool[Math.min(pool.length - 1, Math.floor(rand() * pool.length))];
-    spots.splice(spots.indexOf(pick), 1);
-    placePartner(round, round.categories[pick.cat].clues[pick.row], cardFrom);
-    perCat[pick.cat]++;
-    placed++;
-  }
-  return placed;
+  return scatter(round, count, rand, partnerKind(cardFrom), keepExisting);
 }
 
 /**
@@ -589,6 +615,22 @@ export function scaleValues(round: BoardRound, factor: number): void {
   round.values = round.values.map((v) => Math.round(v * factor));
   // Tiles with a value of their own go with them.
   for (const c of round.categories) for (const cl of c.clues) if (cl.value !== null && cl.value !== undefined) cl.value = Math.round(cl.value * factor);
+}
+
+/**
+ * 🙈 Hide (or stop hiding) in play the value of every tile of a row or a category: each playable tile is ticked by itself
+ * (Clue.hideValue), so a row added later isn't hidden. Empty tiles are left as they are. Returns how many changed.
+ */
+export function setValuesHidden(round: BoardRound, where: { row: number } | { cat: number }, on: boolean): number {
+  const clues = 'row' in where ? round.categories.map((c) => c.clues[where.row]) : (round.categories[where.cat]?.clues ?? []);
+  let n = 0;
+  for (const cl of clues) {
+    if (!cl || cl.empty || !!cl.hideValue === on) continue;
+    if (on) cl.hideValue = true;
+    else delete cl.hideValue;
+    n++;
+  }
+  return n;
 }
 
 /** Deep copy of plain game data (works on Svelte state proxies, unlike structuredClone). */

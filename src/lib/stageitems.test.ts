@@ -10,6 +10,7 @@ import { addClueSlide, clone, deleteClueSlide, duplicateClueSlide, insertClueSli
 import { logged, redoAction, startStep, undoAction } from './toolset';
 import {
   addItem,
+  asStageItem,
   centredAt,
   coverLabel,
   coveredNow,
@@ -658,6 +659,20 @@ describe('textSized', () => {
     expect(wide.h).toBe(1080);
     const edge = textSized({ ...box, x: 1800, y: 1000 }, 1)!;
     expect(clampOnStage({ ...edge, rotation: 0 })).toEqual({ x: edge.x, y: edge.y });
+  });
+});
+
+describe('an item pasted on the stage', () => {
+  it('is named by what it is, and leaves its 💠 Prize and its settings for elsewhere behind', () => {
+    const prize: SlideElement = { ...newImageEl('m1', 200, 200), name: 'Doom', gives: { token: 'doom' }, cover: { look: 'card' } };
+    const words: SlideElement = { ...newTextEl('A skull'), name: 'Doom', secret: true };
+    asStageItem(prize);
+    asStageItem(words);
+    expect(prize).toMatchObject({ name: 'Picture', media: 'm1', cover: { look: 'card' } });
+    expect(prize).not.toHaveProperty('gives');
+    expect(words).toMatchObject({ text: 'A skull' });
+    expect(words).not.toHaveProperty('name');
+    expect(words).not.toHaveProperty('secret');
   });
 });
 

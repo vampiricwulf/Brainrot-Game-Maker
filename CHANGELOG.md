@@ -12,6 +12,50 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
+## Unreleased
+
+### Added
+
+- Board: a tile can be 💰 Everyone wagers (its Type, or Make it a… in its right-click menu): everyone wagers in private, the question shows, each answer and wager is revealed as in a Final, and the board comes back. Its 🎁 reward goes to every player judged right. An older app plays it as a plain tile. (c01832da, 2ca27fa3, 4dcee02f, ed549aea, a5093c80)
+- Editor: 📋 Question ▾ by the slide tabs of a tile’s, a Final’s and the tiebreaker’s editor has 📋 Copy question and 📋 Paste question, which move a whole question (its slides, answer, notes, choices and 🤫 cards) between them, in this game or another. Each keeps its own clock and its own typed-answers tick, and a tile its Type and Value (but a Just slides tile becomes Standard when the question has an answer); pasted on an ⬚ Empty tile, the question brings the tile back into play. A Final’s or the tiebreaker’s question copied this way pastes on the board as a clue too. (e275f8e9, d3c67731, e20deca8, 0a646bf1)
+- Board: a tile’s menu has “Use as the Final’s question”, which puts the tile’s question on the game’s Final in one step (with several Finals, a line for each). (8514ace9)
+- 🖨 Answer key: it lists the questions that ❓ Ask a question buttons ask (a board game's spaces and zones, an RPG world's objects, wheel slices, die faces and tokens), each by where its button is, with what it's worth and who answers, and the tiebreaker's 🤫 cards (932eb1da, 5a5cc120, 32d79a21).
+- 🖨 Answer key: under each question, what every covered card holds (“Card 3: cat.png”, “Card 4: gives Mario”). (ab6204b8)
+- A picture or words on a tile’s slide can be a prize that gives a token (💠 Prize in its settings, or ＋ New token from this picture… there). In a show, once viewers can see it, the host panel’s Give row hands it to the selected player, to the one just marked right, or to whoever picked the tile. What a covered picture gives is never shown first. Once a prize is given, Esc uses the tile up, as it does after points; ↩ Put back (Shift+Esc) keeps it on the board. (e23e2873, acda8b5b, 5cbd2721, 6fef3824)
+- 💠 Tokens ▾ on a tile’s slide puts a token’s picture there, already set to give it, or makes a new token and puts it there. (f3f6d309)
+- A tile’s value can be hidden: tick 🙈 Hidden in play beside its Value. The board shows what Tile shows says, or “?”, until you press 👁 Show value (V) in play, or give points for it. A whole row or category can be hidden from its menu. An older version of the app doesn’t hide it: update before hosting. (d73293ca, 108b7421, e87cf9ba, 770cd12e, da46ae00, c5aa93c1, edbdbb16, 321bfeea, fc7bde86, b0fb1ef6)
+
+### Changed
+
+- Theme: a new ❓ Ask a question button's question and answer start in the game's clue text, as a new tile does. Buttons already made keep their look (c50ae2ce).
+- Ask a question: its window has the slide and card tools a tile's editor has (duplicate, copy and paste, reorder, the keys and the right-click menu on the tabs; a card can be duplicated and moved), and an undo shows the tab it changed (791123ba).
+- On a tile ticked No answer the phone buzzers stay off until you press U, whatever Buzzers open says. Until then 1–9 only picks a player, and 0 lets go of the pick without opening them. Once you press it, viewers see “🔔 Buzz now!”. (0f8a743a, d14dcbe2)
+- ▦ Done ▶ board on a tile ticked No answer asks about a picked player with no points, or ✍ answers not judged, only when there are points to give (the Amount box, or the tile’s value). (26f99af9, c46953b6)
+- Just slides is a Type now (the Type box and Make it a…), in place of the No answer tick: its editor has no Answer tab or box, and a line says Next goes back to the board. Tiles ticked No answer are Just slides tiles; one that is also a Daily Double, a partner clue or a wheel or dice tile stays as it is, and its editor says so. The board page no longer shows a red No answer on one. (a98ab321, 18f1958c)
+
+### Fixed
+
+- Editor: a long message over an open window takes two lines, instead of being cut off at the end of one (aa56ecb9).
+- Edit board in a show: a question button's window checks a card's name, shows the countdown's default and styles new text by the game being played, not the editor's copy (a4cee647).
+- The tiebreaker's and an Ask a question button's answer preview show the question above the answer when 📺 On stream has it on, as the stream does (7ef47d6c).
+- History: a change to a button on a die face or a dice total is named by the button ("Changed value of button “Ask the question”"), not the dice, as a wheel slice's is; and an undo in its question's window shows the tab it changed (df3ee475).
+- Media: the “used 3× ▾” list names a file on a die face's or a dice total's button by its place there (“Dares › question”, “Dares › pop-up”), as a wheel slice's is, not only “a face” or “a total” (68f357c5).
+- Dice: a board game round pasted or imported from another copy of the game rolls the same dice from its Move by as from its 🎲 Roll dice buttons, when it says them by name and its own dice came in as a copy (“d6 (copy)”). The Move by rolled this game's “d6” (7eadc625).
+- Import rounds…, Paste round: a round from another copy of the game no longer brings a second token, shop or wheel named “… (copy)” that is the same as this game's, when a button on it rolls saved dice by name and the round brings other dice of its own (a2fd1150).
+- Editor: Alt+← on the Answer tab of a Final's, the tiebreaker's or an Ask a question button's slides no longer goes back a page in the browser (aee14183).
+- Checklist: a ❓ Ask a question button's multiple choice and 🤫 cards, and the tiebreaker's 🤫 cards, are checked as a tile's are (an empty choice or card, two choices the same, a card a phone can't show whole). An empty card of the tiebreaker's gets ⧉ Same as the answer beside its line. Before the game, the note on what a game uses phones for counts them, and the cards that 🤫 Send a card buttons send (d2f34d58, 7a8b0f66, 593e6a05).
+- ▶ Play in one window: a line under The game, and its tooltip, no longer give away an answer by saying the name of a question's 🤫 card: one whose name repeats the answer is “check its cards’ names”, and an empty one or one with a file phones can't take is “card 1”. A deleted or missing file on such a card, or on a 🔒 token, is said without where it is. The editor's checklist still says which card and why (e345a275, 64f31b43, e11ee121).
+- 🖨 Answer key: opened before the game, it no longer says Start game puts more Daily Doubles on the board when no tile is left for one (a box asking for more than one a category, or a board of 💰 Everyone wagers tiles) (b822f91c).
+- ✅ Before you start in one window: a line about a missing file says which slide it was on, not the file's name, which could be the answer (5b0dbaeb).
+- A Daily Double or a partner clue placed at random never lands on a tile ticked No answer. (92d82f7a)
+- A tile ticked No answer no longer shows an Answer in the host's info box, “Answer hidden” in the host panel, or its unused answer slide in Find. The checklist no longer offers to copy that unused answer onto a 🤫 card, and calls an empty one “a tile with nothing on its slide”, not “a clue with no question”. (1d40cda4, 963cb67f)
+- A 🤝 partner clue ticked No answer, once judged or missed by everyone, says ▦ Done ▶ board comes next, not 👁 Reveal answer, which it doesn't have. (f8804ea1)
+- A clue with several question slides, on one before the last: a 🤝 partner clue's box, once it's judged, says Next slide ▶ comes next, as the blue button does, and `Enter` once everyone has passed says `N` shows the next slide. They skipped ahead to the answer or the board. (fbb78a54)
+- The answer a tile with no answer step keeps unused no longer turns up in its editor: ＋ Multiple choice starts with four empty choices, a 🤫 card's bar no longer says the card shows the answer, and a 👁 Show or 🙈 Hide button doesn't offer a card hidden on it. The History calls such a tile's slides Slide 1, Slide 2…, not questions. (1c216324)
+- 📥 Import clues, with Replace the board: a tile ticked No answer before is a plain tile again, as a wheel or ✍ one is. (c38e06a5)
+- ⚙ Advanced edit on the stage’s items: what you paste is called Picture, Video or Sound in its Layers, not by the name it had in the editor, which could be a 🔒 token’s, on stream. (fd34ba16)
+- A ❓ Ask a question pop-up over an open tile: once it's put away, the Amount box has the tile's value again, not the pop-up's. (770cd12e)
+
 ## 2026-12-10
 
 ### Added

@@ -35,6 +35,8 @@ import {
   isBoard,
   PARTNER_GAMES,
   roundName,
+  playsNoAnswer,
+  type Clue,
   type SentCard,
   type CardTo,
   type FinalRound,
@@ -87,6 +89,7 @@ import {
   ddCap,
   finalTag,
   finalWagerCap,
+  toolOnlyClue,
   nameList,
   partnerSteal,
   partnerTonight,
@@ -101,6 +104,7 @@ import {
   askedUp,
   askTag,
   tbTag,
+  valueSaid,
 } from './session';
 
 export interface BuzzState {
@@ -253,6 +257,16 @@ export const buzzAnswerUp = (session: Pick<Session, 'phase' | 'revealed' | 'tieb
  */
 export const buzzNeverOpened = (b: BuzzState | null | undefined): boolean =>
   !!b && b.phase === 'closed' && b.armAt === b.armId && !b.done && !b.lockedOut.length;
+
+/**
+ * A tile with no answer step (📽️ Just slides, or an older one of another type) opens with the buzzers shut, whatever
+ * Buzzers open says: the host talks over its slides, and opens them (U) if it's to be a race. Not a wheel or dice tile
+ * with nothing to ask.
+ */
+export const buzzOpensShut = (clue: Clue | undefined): boolean => !!clue && playsNoAnswer(clue) && !toolOnlyClue(clue);
+
+/** Such a tile, its buzzers not opened yet (U): a pick is only a pick, 0 only lets it go, and the phones wait. */
+export const buzzWaitsForU = (clue: Clue | undefined, b: BuzzState | null | undefined): boolean => buzzOpensShut(clue) && buzzNeverOpened(b);
 
 /** Open the buzzers (for everyone not locked out). With everyone locked out they stay closed. */
 export function buzzArm(b: BuzzState, players: Id[]): BuzzState {
@@ -1178,13 +1192,14 @@ export function wagerAsk(game: Game, session: Session, limitsOff: boolean, got: 
  * Whether players may pass on the open clue (HostState.pass), and its round of passes: an ordinary buzz-in clue only (a
  * standard tile, a wheel or dice tile's question, or a partner clue played as a normal one tonight: partnerTonight), with
  * the buzzers out (`b`); never a Daily Double, a partner clue,
- * a ✍ clue everyone answers, nor one the author marked No Pass (Clue.mustPlay). Null otherwise. Its id is
+ * a ✍ clue everyone answers, nor one the author marked No Pass (Clue.mustPlay), nor a tile with no answer step before the
+ * host opens its buzzers (buzzWaitsForU: there's nothing to pass on yet). Null otherwise. Its id is
  * the clue's and when its passes began (BuzzState.passAt), so the clue reopened, or ↺ Reset, starts them over.
  */
 export function passAsk(game: Game, session: Session, b: BuzzState): PassAsk | null {
   if (session.phase !== 'clue' || session.dd || session.partner || b.phase === 'lobby') return null;
   const clue = currentClueInfo(session, game)?.clue;
-  if (!clue || clue.everyone || clue.mustPlay) return null;
+  if (!clue || clue.everyone || clue.mustPlay || buzzWaitsForU(clue, b)) return null;
   if (!['standard', 'wheel', 'dice'].includes(clue.type) && !(clue.type === 'partner' && !partnerTonight(session, clue))) return null;
   return { id: clip(`${clue.id}@${b.passAt ?? 0}`, 100) };
 }
@@ -1518,9 +1533,9 @@ export function hostState(
     clue: info
       ? {
           // (A Daily Double's wager screen: no question yet. Its caption says Daily Double, not the tile's value: the
-          // wager is what's at stake.)
+          // wager is what's at stake. A value hidden in play: its tile's words, or "?", until it shows.)
           text: dd?.stage === 'splash' ? '' : questionText(shownQuestionSlide(session, info.clue), session.reveals),
-          caption: `${categoryLabel(info.category)} · ${dd ? 'Daily Double' : formatPoints(info.value, game.settings.currencySymbol)}`,
+          caption: `${categoryLabel(info.category)} · ${dd ? 'Daily Double' : valueSaid(game, session, info)}`,
         }
       : fin
         ? {

@@ -150,6 +150,10 @@ A facade every UI file uses. The UI never branches on what a token used to be.
     counts again (`keptGains[…].worn`, each reward's own share). A player taken out of the game (👥 Players' Remove)
     still holds theirs: it isn't given, offered or sold to anyone else until they're back ("Ann has Mario: not
     given"), so restoring them never makes a second.
+  - **A 💠 Prize** (a picture or words on a tile's question slide, `SlideElement.gives`, prizes.ts) is the RPG pile on a
+    tile: the same two facts (which token, how many) and the same give, `pileFits` (how many fit, or why none) and
+    `pileStep` (one step, with quiet words for a 🔒 token). The host's press in the panel's Give group hands it out; being
+    the host's own, it offers to move a unique token someone holds, as ＋ 1 does (an RPG pile says "not given").
   - **A max**: a reward that counts again (Redo, ↩ Count again, Give to…) never puts a player past a token's max. What
     would is left out ("Bob can't carry any more Lives: 2 ❤ Lives not given"; masked as "a token: not given"): the
     rewards counting again first, then the latest, only as much as doesn't fit. It's kept in `Session.cutGains`, by

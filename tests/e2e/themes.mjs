@@ -7,7 +7,8 @@
 // the box changing live, a hex typed then Enter as one undo step, a bad one turned down, and Esc leaving no step.
 // The clue text is a whole look: Use this style elsewhere › Everything in the whole game makes a text's look the game's
 // (one Undo puts back both), the Theme page's line says it, new tiles and a main text brought back come in it, a theme
-// file takes it to another game, and ✕ Reset look puts each clue's own back.
+// file takes it to another game, and ✕ Reset look puts each clue's own back. A new ❓ Ask a question button's question
+// comes in it too, on the stage; one made before it was set keeps its look, but a slide added to it later is in it.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
@@ -28,6 +29,9 @@ import {
   toastsIn,
   resultsPath,
   inspectorIn,
+  hostPanelIn,
+  stageBoxIn,
+  stepButton,
   until,
 } from './helpers.mjs';
 
@@ -1132,6 +1136,123 @@ try {
     assert(look.outline, `and the clues took the look back (${JSON.stringify(look)})`);
     await clue.getByRole('button', { name: 'Done' }).click();
     await ctx3.close();
+  }
+
+  // ---------- A new ❓ Ask a question button's question starts in the clue text; one made before keeps its look ----------
+  {
+    const sp = (id, name, x, next) => ({ id, name, x, y: 500, color: '#4363d8', next });
+    const quizPath = resultsPath('themes-quiz.json');
+    writeFileSync(
+      quizPath,
+      JSON.stringify({
+        id: 'g_themes_quiz',
+        version: 2,
+        platesVersion: 1,
+        title: 'Quiz night',
+        settings: { roundIntro: { titleCard: false, tileFill: false, categoryReveal: 'off' } },
+        players: [{ id: 'p1', name: 'Ann', color: '#e6194b' }],
+        rounds: [
+          {
+            id: 'r_quiz',
+            name: 'Quiz board',
+            mode: 'boardgame',
+            slide: { background: { color: '#1d5e3a' }, elements: [] },
+            spaces: [sp('b0', 'Start', 300, ['b1']), sp('b1', 'Quiz', 900, ['b2']), sp('b2', 'Dare', 1500, [])],
+            mover: { kind: 'dice', dice: 'd6' },
+            zones: [],
+          },
+        ],
+        media: [],
+        audio: {},
+        theme: {},
+        wheels: [],
+        dice: [],
+        statFields: [],
+        items: [],
+      }),
+    );
+    const ctx4 = await browser.newContext({ viewport: { width: 1500, height: 1000 } });
+    const p = await ctx4.newPage();
+    p.on('pageerror', (e) => errors.push(`[question button] ${e.message}`));
+    p.on('dialog', (d) => d.accept());
+    await p.goto(pathToFileURL(file).href);
+    await openGameFile(p, quizPath);
+    await p.getByText(/^Opened “/).waitFor();
+    /** A space of the board picked in the editor, its settings beside it. */
+    const pickSpace = async (name) => {
+      await roundTabsIn(p, { hasText: 'Quiz board' }).click();
+      await p.locator('.canvas').getByRole('button', { name, exact: true }).click();
+      await p.locator('.side [data-space-kind]').waitFor();
+    };
+    /** ＋ Add button › ❓ Ask a question on Quiz (when landed on), its question typed. */
+    const askOnQuiz = async (words) => {
+      await pickSpace('Quiz');
+      await p.locator('.side').getByRole('button', { name: '＋ Add button (when landed on)' }).click();
+      await p.getByRole('menu').getByRole('menuitem', { name: '❓ Ask a question' }).click();
+      await p.locator('.side [data-action]').last().getByRole('textbox', { name: 'Question', exact: true }).fill(words);
+    };
+    const fontOf = (text) => text.evaluate((e) => getComputedStyle(e).fontFamily);
+    const dialog = p.locator('[data-question-dialog]');
+    await askOnQuiz('Made before?');
+    await p.getByRole('button', { name: '🎨 Theme' }).click();
+    await p.getByRole('combobox', { name: 'Clue text font' }).selectOption({ label: 'Anton' });
+    await askOnQuiz('Made after?');
+    // A slide added in the older button's window is new, so it takes the clue text, though the slide before it is plain.
+    await p.locator('.side [data-action]').first().getByRole('button', { name: '✎ Question…' }).click();
+    await dialog.waitFor();
+    const plainFont = await fontOf(dialog.locator('.canvas').getByText('Made before?'));
+    await dialog.getByRole('button', { name: '＋ Add slide' }).click();
+    await dialog.getByRole('tab', { name: 'Question 2', exact: true, selected: true }).waitFor();
+    await dialog.locator('textarea[data-field="q"]').fill('Added later?');
+    const addedFont = await fontOf(dialog.locator('.canvas').getByText('Added later?'));
+    assert(
+      !plainFont.includes('Anton') && addedFont.includes('Anton'),
+      `✎ Question…: a slide added to a button made before the clue text was set starts in it (${plainFont} | ${addedFont})`,
+    );
+    // (Deleted again: the play below asks one slide.)
+    await dialog.getByRole('button', { name: '🗑 Delete slide' }).click();
+    await dialog.getByRole('tab', { name: 'Question 2', exact: true }).waitFor({ state: 'detached' });
+    await dialog.getByRole('button', { name: 'Done' }).click();
+    await dialog.waitFor({ state: 'detached' });
+    // A space made a ❓ Question: its button is new too.
+    await pickSpace('Dare');
+    await p.locator('.side [data-space-kind]').selectOption('question');
+    await p.locator('.side').getByRole('button', { name: '✎ Question…' }).click();
+    const kindFont = await fontOf(dialog.locator('.canvas').getByText('Write the question here'));
+    assert(kindFont.includes('Anton'), `a space made a ❓ Question: its question starts in the clue text (${kindFont})`);
+    await dialog.getByRole('button', { name: 'Done' }).click();
+    await dialog.waitFor({ state: 'detached' });
+    // In play: Ann lands on Quiz, and each of its two questions is asked.
+    await p.getByRole('button', { name: '▶ Play' }).click();
+    await p.getByRole('button', { name: 'Start game ▶' }).click();
+    await p.getByLabel('Steps').fill('1');
+    await p.getByLabel('Steps').blur();
+    await stepButton(p, '▶ Move Ann: 1').click();
+    const landing = p.locator('[data-landing]', { hasText: 'Landed on Quiz' });
+    await landing.waitFor();
+    const asked = stageBoxIn(p).locator('[data-asked]');
+    const askedFont = async (n, words) => {
+      await landing
+        .getByRole('button', { name: /Ask the question/ })
+        .nth(n)
+        .click();
+      const text = asked.getByText(words);
+      await text.waitFor();
+      const font = await fontOf(text);
+      await hostPanelIn(p)
+        .locator('[data-asked]')
+        .getByRole('button', { name: /^✕ Close/ })
+        .click();
+      await asked.waitFor({ state: 'detached' });
+      return font;
+    };
+    const was = await askedFont(0, 'Made before?');
+    const now = await askedFont(1, 'Made after?');
+    assert(
+      !was.includes('Anton') && now.includes('Anton'),
+      `on the stage a ❓ button made after the clue text was set asks in it, one made before keeps its look (${was} | ${now})`,
+    );
+    await ctx4.close();
   }
 
   assert(errors.length === 0, `no page errors (${errors.join(' | ')})`);

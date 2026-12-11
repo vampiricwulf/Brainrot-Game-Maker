@@ -22,6 +22,7 @@ import {
   gameRules,
   isBoard,
   isFinal,
+  isJustSlides,
   MAX_PLAYERS,
   MAX_ROUND_PLATES,
   MAX_POINTS,
@@ -775,6 +776,83 @@ describe('🤝 partner clues in saved games', () => {
     expect(clueCardWords({}, 1, true)).toBe('Card 2');
     expect(clueCardWords({ name: 'Tip' }, 0)).toBe('card “Tip”');
     expect(clueCardWords({ name: ' Tip ' }, 0, true)).toBe('Card “Tip”');
+  });
+});
+
+describe('💰 Everyone wagers tiles in saved games', () => {
+  const plain = (g: unknown) => JSON.parse(JSON.stringify(g));
+  const cluesOf = (g: Game) => (g.rounds[0] as BoardRound).categories[0].clues;
+
+  it('keeps the field on a standard tile, only as true, and puts back the type an older app changed under it', () => {
+    const g = plain(jeopardyGame());
+    const clues = g.rounds[0].categories[0].clues;
+    clues[0].wager = true;
+    clues[1].wager = 'yes';
+    clues[2].wager = false;
+    expect(cluesOf(migrateGame(plain(g))).map((c) => c.wager)).toEqual([true, undefined, undefined, undefined, undefined]);
+    expect('wager' in cluesOf(migrateGame(plain(g)))[1]).toBe(false);
+    for (const type of ['dailyDouble', 'partner', 'wheel', 'dice', 'DD']) {
+      clues[0].type = type;
+      expect(cluesOf(migrateGame(plain(g)))[0], type).toMatchObject({ type: 'standard', wager: true });
+    }
+  });
+
+  it('keeps its cards for everyone playing (also while the tile is Empty), and those for anyone else go to nobody', () => {
+    const g = plain(jeopardyGame());
+    const clues = g.rounds[0].categories[0].clues;
+    const cards = () => ['playing', 'nobody', 'picker', 'others'].map((to, i) => ({ id: newTextEl('').id + i, to, ...textSlide('x') }));
+    Object.assign(clues[0], { wager: true, cards: cards() });
+    Object.assign(clues[1], { wager: true, empty: true, cards: cards() });
+    clues[2].cards = cards();
+    const to = cluesOf(migrateGame(g)).map((c) => c.cards?.map((x) => x.to));
+    expect(to[0]).toEqual(['playing', 'nobody', 'nobody', 'nobody']);
+    expect(to[1]).toEqual(to[0]);
+    expect(to[2]).toEqual(['nobody', 'nobody', 'picker', 'others']);
+  });
+
+  it('a game with one saved and loaded is the same, so its undo history is kept', () => {
+    const g = migrateGame(plain(jeopardyGame()));
+    Object.assign(cluesOf(g)[0], { wager: true, everyone: true, cards: [{ id: 'c1', to: 'playing', ...textSlide('x') }] });
+    const text = JSON.stringify(g);
+    const once = JSON.stringify(migrateGame(JSON.parse(text)));
+    expect(JSON.stringify(migrateGame(JSON.parse(once)))).toBe(once);
+    expect(migrationKeeps(migrateGame(JSON.parse(text)), text)).toBe(true);
+  });
+});
+
+describe('📽️ Just slides tiles in saved games', () => {
+  const plain = (g: unknown) => JSON.parse(JSON.stringify(g));
+  const cluesOf = (g: Game) => (g.rounds[0] as BoardRound).categories[0].clues;
+
+  it('keeps a tile’s “no answer step” and its type, but for a 💰 wager tile’s, which never played by it', () => {
+    for (const type of ['standard', 'dailyDouble', 'partner', 'wheel', 'dice'] as const) {
+      const g = plain(jeopardyGame());
+      const clues = g.rounds[0].categories[0].clues;
+      Object.assign(clues[0], { type, noAnswer: true });
+      Object.assign(clues[1], { type, noAnswer: 'yes' });
+      Object.assign(clues[2], { type, noAnswer: true, wager: true });
+      const [kept, junk, wager] = cluesOf(migrateGame(g));
+      expect([kept.type, kept.noAnswer, isJustSlides(kept)], type).toEqual([type, true, type === 'standard']);
+      expect(['noAnswer' in junk, junk.type], type).toEqual([false, type]);
+      expect(['noAnswer' in wager, wager.wager, wager.type], type).toEqual([false, true, 'standard']);
+    }
+  });
+});
+
+describe('🙈 a tile’s hidden value in saved games', () => {
+  it('keeps the tick as true, and drops anything else', () => {
+    const g = JSON.parse(JSON.stringify(jeopardyGame()));
+    const clues = g.rounds[0].categories[0].clues;
+    clues[0].hideValue = true;
+    clues[1].hideValue = false;
+    clues[2].hideValue = 'yes';
+    const out = (migrateGame(g).rounds[0] as BoardRound).categories[0].clues;
+    expect(out.slice(0, 4).map((c) => ['hideValue' in c, c.hideValue])).toEqual([
+      [true, true],
+      [false, undefined],
+      [false, undefined],
+      [false, undefined],
+    ]);
   });
 });
 
@@ -2159,9 +2237,18 @@ describe('One record of what the host showed: shows saved before it (docs/CONSOL
   it('the record as saved is put right: a key that names nothing, a value that isn’t true or false, an item hidden by it', () => {
     const game = newGame();
     const s: any = plain(newSession(game));
-    s.reveals = { 'item:a': true, 'item:b': false, 'object:w/c': false, 'space:r/s': 'yes', other: true, 'object:w': true };
+    s.reveals = {
+      'item:a': true,
+      'item:b': false,
+      'object:w/c': false,
+      'space:r/s': 'yes',
+      other: true,
+      'object:w': true,
+      'value:r/c': true,
+      'value:c': true,
+    };
     migrateSession(s, game);
-    expect(s.reveals).toEqual({ 'item:a': true, 'object:w/c': false });
+    expect(s.reveals).toEqual({ 'item:a': true, 'object:w/c': false, 'value:r/c': true });
     s.reveals = [];
     migrateSession(s, game);
     expect('reveals' in s).toBe(false);

@@ -41,7 +41,7 @@ export const FLOW = {
   reveal: { label: '👁 Reveal answer', title: 'The answer goes on screen (R shows or hides it at once) · or click the slide', anyway: '👁 Reveal anyway' },
   done: {
     label: '▦ Done ▶ board',
-    title: 'Back to the board, the tile used (Esc closes at once once points were given or the answer shown)',
+    title: 'Back to the board, the tile used (Esc closes at once once points or a prize were given, or the answer shown)',
     anyway: '▦ Done anyway',
   },
   // Leaving a round (played out, a slides round's last slide, past the Final): one name, where it goes. The next round by
@@ -114,7 +114,7 @@ export const VERBS = {
   done: {
     label: '▦ Done ▶ board',
     key: 'Esc',
-    title: 'Esc: back to the board (marks the tile used; with no points given and the answer not shown, Esc puts it back instead)',
+    title: 'Esc: back to the board (marks the tile used; with no points or prize given and the answer not shown, Esc puts it back instead)',
   },
   putBack: { label: '↩ Put back (keep tile)', key: '⇧Esc', title: 'Shift+Esc: back to the board without using up this tile' },
 
@@ -170,6 +170,10 @@ export const VERBS = {
   tileOpen: { label: '▶ Open' },
   tileSkip: { label: '✓ Mark as played (skip it)' },
   tileReopen: { label: '↩ Put back on the board' },
+
+  // ---------- A tile's value hidden in play (the status line, the tile's menu): its tooltips are stageops.ts' valueTitle ----------
+  valueShow: { label: '👁 Show value', key: 'V' },
+  valueHide: { label: '🙈 Hide value', key: 'V' },
 
   // ---------- A tie at the end (its box; ↩ Back to results from the tiebreaker is FLOW's) ----------
   tiebreakerClue: { label: '❓ Tiebreaker clue' },

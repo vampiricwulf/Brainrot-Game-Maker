@@ -21,7 +21,7 @@
 </script>
 
 {#if all.length}
-  <div class="covers" role="group" aria-label="Hidden here" data-cover-row>
+  <div class="here-group" role="group" aria-label="Hidden here" data-cover-row>
     <span class="nm">🙈 Hidden here</span>
     {#each all as h (h.kind === 'object' ? `o:${h.el.id}` : h.kind === 'item' ? h.el.id : '')}
       {@const shut = hiddenNow(session, h)}
@@ -48,30 +48,7 @@
 {/if}
 
 <style>
-  .covers {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 8px;
-    background: var(--panel-2);
-    border-radius: 8px;
-  }
-  .nm {
-    font-weight: 600;
-    margin-right: 4px;
-  }
-  .small {
-    padding: 2px 10px;
-  }
   .open {
     opacity: 0.65;
-  }
-  /* A touch screen: big enough for a finger. */
-  @media (hover: none) {
-    .small {
-      min-height: 32px;
-      min-width: 32px;
-    }
   }
 </style>

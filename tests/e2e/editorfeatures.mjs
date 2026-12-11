@@ -1,7 +1,9 @@
 // Editor features: the sample game and round templates, Import clues (and a column pasted on a category), Find
 // (Ctrl+F), Copy / Paste round, Most players, my theme (and its contrast warning), the Wheels, dice & deals tab's whole
 // name, its ready-made menus' whole names (described in their tooltips) and what its number boxes keep, the Media and
-// shortcuts filters, and the board-game spaces that move players back, skip a turn or roll again (played, with undo).
+// shortcuts filters, the board-game spaces that move players back, skip a turn or roll again (played, with undo), and a
+// whole question copied between a tile, the Final and the tiebreaker, and into another game (📋 Question ▾, and
+// “Use as the Final’s question” in a tile’s menu).
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,12 +15,16 @@ import {
   openRules,
   openThemeShare,
   leaveAnswer,
+  lineOf,
   returningHost,
   failureShots,
   assert,
   launchChromium,
   hostPanelIn,
   inspectorIn,
+  openGameFileAnyway,
+  packGame,
+  png,
   roundTabsIn,
   toastsIn,
   until,
@@ -951,6 +957,275 @@ try {
   await page.keyboard.press('n');
   await checkItem(page, 'roll').waitFor();
   assert(true, 'after Ask again, Next turn with the roll not done asks first again');
+
+  // ---------- A whole question copied between a tile, the Final and the tiebreaker (📋 Question ▾) ----------
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errors.push(e.message));
+    const slide = (id, text, more = []) => ({
+      background: {},
+      elements: [{ id, kind: 'text', x: 100, y: 100, w: 1720, h: 880, text, size: 96 }, ...more],
+    });
+    const clue = (id, q = '', a = '', more = {}) => ({
+      id,
+      value: null,
+      type: 'standard',
+      questionSlide: slide(`${id}-q`, q),
+      answerSlide: slide(`${id}-a`, a),
+      ...more,
+    });
+    const picture = { id: 'cat-pic', kind: 'image', media: 'cat', x: 100, y: 100, w: 400, h: 240 };
+    const first = clue('c1', 'Who is the cat?', 'Maxwell', {
+      value: 350,
+      hostNotes: 'Accept Max',
+      cards: [{ ...slide('tip-t', 'It spins'), id: 'tip', to: 'picker', name: 'Leader hint' }],
+    });
+    first.questionSlide.elements.push(picture);
+    const game = (id, title, clues, media) => ({
+      version: 2,
+      id,
+      title,
+      settings: { allowNegativeScores: true, deductOnWrong: true, defaultTimerSeconds: null, finalTimerSeconds: 30, currencySymbol: '$', rollOffDie: 20 },
+      theme: {},
+      audio: {},
+      wheels: [],
+      dice: [],
+      players: [],
+      media,
+      rounds: [
+        { id: `${id}-b`, name: 'Cats', mode: 'board', values: [200, 400, 600], dailyDoubleCount: 0, categories: [{ id: `${id}-k`, title: 'Lore', clues }] },
+        {
+          id: `${id}-f`,
+          name: 'Final Jeopardy!',
+          mode: 'final',
+          category: 'Presidents',
+          questionSlide: slide(`${id}-fq`, 'Old last question'),
+          answerSlide: slide(`${id}-fa`, 'Old last answer'),
+          timerSeconds: 45,
+        },
+      ],
+    });
+    const cat = { id: 'cat', name: 'cat.png', kind: 'image', mime: 'image/png', size: 1 };
+    const load = async (g, files) =>
+      openGameFileAnyway(p, { name: `${g.title}.brainrot`, mimeType: 'application/octet-stream', buffer: await packGame(g, files) }, g.title);
+    await p.goto(pathToFileURL(file).href);
+    await load(game('g_from', 'Cats from', [first, clue('c2'), clue('c3')], [cat]), { cat: png(240, 120, 40) });
+
+    const tab = (name) => roundTabsIn(p).filter({ hasText: name }).first();
+    const tiles = p.locator('.grid .tile');
+    const dialog = p.getByRole('dialog', { name: 'Edit clue' });
+    const main = p.locator('main');
+    const note = p.locator('.history-notice');
+    /** The toast over the tile's window: its words, its lines, and whether it's whole and above the window. */
+    const overWindow = async () => {
+      const t = toastsIn(p);
+      const top = (await dialog.boundingBox()).y;
+      const box = await t.evaluate((e) => ({
+        whole: e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight,
+        bottom: e.getBoundingClientRect().bottom,
+      }));
+      return { text: await t.innerText(), lines: (await t.evaluate(lineOf)).lines, clear: box.whole && box.bottom <= top };
+    };
+    /** 📋 Question ▾ in `where`, and a line of its menu. */
+    const question = async (where, line) => {
+      await where.getByRole('button', { name: '📋 Question ▾' }).click();
+      await p.getByRole('menuitem', { name: new RegExp(`^📋 ${line} question`) }).click();
+    };
+    const words = async (where) => [await where.locator('[data-field="q"]').inputValue(), await where.locator('[data-field="a"]').inputValue()].join(' | ');
+    const openTile = async (n) => {
+      await tab('Cats').click();
+      await tiles.nth(n).click();
+      await dialog.waitFor();
+    };
+    const close = async () => {
+      await dialog.getByRole('button', { name: 'Close' }).click();
+      await dialog.waitFor({ state: 'detached' });
+    };
+
+    // Tile → Final: with nothing copied 📋 Paste question is greyed.
+    await openTile(0);
+    await dialog.getByRole('button', { name: '📋 Question ▾' }).click();
+    assert(
+      (await p.getByRole('menuitem', { name: /^📋 Copy question/ }).isEnabled()) &&
+        (await p.getByRole('menuitem', { name: /^📋 Paste question/ }).isDisabled()),
+      'a tile’s editor has 📋 Question ▾: 📋 Copy question, and 📋 Paste question greyed with none copied',
+    );
+    await p.getByRole('menuitem', { name: /^📋 Copy question/ }).click();
+    await toastsIn(p, { hasText: 'Copied the question of Lore $350' }).waitFor();
+    await close();
+    await tab('Final Jeopardy!').click();
+    await question(main, 'Paste');
+    await note.filter({ hasText: 'Pasted the question of Lore $350 onto Final Jeopardy!' }).waitFor();
+    const said = (await note.innerText()).replace(/\s+/g, ' ');
+    assert(
+      said.includes('its Think time and typed tick are the Final’s own') && said.includes('1 card now goes to nobody: Leader hint'),
+      `one note says what stays the Final's own and whose card has no one there (${said})`,
+    );
+    assert(
+      (await words(main)) === 'Who is the cat? | Maxwell' &&
+        (await main.locator('[data-field="round-notes"]').inputValue()) === 'Accept Max' &&
+        (await main.locator('[data-field="final-category"]').inputValue()) === 'Presidents' &&
+        (await main.getByLabel('Think time (seconds)').inputValue()) === '45',
+      `the Final has the tile's question, answer and notes, and keeps its category and Think time (${await words(main)})`,
+    );
+    const tip = main.getByRole('tab', { name: '🤫 Leader hint' });
+    await tip.click();
+    assert((await main.getByLabel('Goes to').inputValue()) === 'nobody', 'its card came with its name, going to nobody');
+    await note.getByRole('button', { name: '↶ Undo' }).click();
+    await until(async () => (await words(main)) === 'Old last question | Old last answer', 'the note’s ↶ Undo puts the Final’s old question back');
+    assert((await tip.count()) === 0, 'and takes the card away again');
+    await p.getByRole('button', { name: 'Redo (Ctrl+Y)' }).click();
+    await tip.click();
+    await main.getByLabel('Goes to').selectOption('playing');
+
+    // Final → tile, by 📋 Paste question: the five parts alone.
+    await question(main, 'Copy');
+    await toastsIn(p, { hasText: 'Copied the question of Final Jeopardy!' }).waitFor();
+    await openTile(1);
+    await dialog.getByLabel(/^Type/).selectOption('dailyDouble');
+    await dialog.getByLabel(/^Value/).fill('900');
+    await question(dialog, 'Paste');
+    await until(async () => (await words(dialog)) === 'Who is the cat? | Maxwell', 'the tile has the Final’s question');
+    assert(
+      (await dialog.getByLabel(/^Type/).inputValue()) === 'dailyDouble' && (await dialog.getByLabel(/^Value/).inputValue()) === '900',
+      '📋 Paste question on a tile keeps its Type and Value',
+    );
+    await toastsIn(p, { hasText: 'onto Lore $900' }).waitFor();
+    const onTile = await overWindow();
+    assert(
+      onTile.clear && onTile.text.includes('1 card now goes to nobody: Leader hint'),
+      `over the tile's window its note is read whole, the card's name too (${JSON.stringify(onTile)})`,
+    );
+    await dialog.getByRole('tab', { name: '🤫 Leader hint' }).click();
+    assert((await dialog.getByLabel('Goes to').inputValue()) === 'nobody', 'and its card for everyone playing goes to nobody there');
+    await close();
+
+    // Final → an Empty tile: its window has 📋 Question ▾ too, and the question brings the tile back.
+    const emptyBox = dialog.getByRole('checkbox', { name: '⬚ Empty tile (not played)' });
+    await openTile(2);
+    // (Just slides too: that goes as well, and the note is over one line long in any font.)
+    await dialog.getByRole('combobox', { name: /^Type/ }).selectOption({ label: '📽️ Just slides' });
+    await emptyBox.check();
+    await dialog.getByText("An empty tile isn't played").waitFor();
+    await question(dialog, 'Copy');
+    await toastsIn(p, { hasText: 'Nothing on this tile to copy' }).waitFor();
+    await question(dialog, 'Paste');
+    await toastsIn(p, { hasText: 'the tile is no longer Empty · the tile is Standard now: the question has an answer' }).waitFor();
+    assert(
+      !(await emptyBox.isChecked()) && (await words(dialog)) === 'Who is the cat? | Maxwell',
+      'a question pasted on an Empty tile takes the mark off, and is there',
+    );
+    assert(
+      (await dialog.getByRole('combobox', { name: /^Type/ }).inputValue()) === 'standard',
+      'and a Just slides tile is Standard then: the question has an answer',
+    );
+    const onEmpty = await overWindow();
+    assert(
+      onEmpty.clear && onEmpty.lines === 2 && onEmpty.text.includes('1 card now goes to nobody: Leader hint'),
+      `its longer note takes two lines, whole and above the window (${JSON.stringify(onEmpty)})`,
+    );
+    await until(
+      () => dialog.locator('[data-field="q"]').evaluate((e) => e === document.activeElement),
+      'the keys go to the question that came (its button went with the Empty note)',
+    );
+    await close();
+    // (Undo opens the tile's window again, where the step was made.)
+    await p.getByRole('button', { name: 'Undo (Ctrl+Z)' }).click();
+    await dialog.waitFor();
+    await until(() => emptyBox.isChecked(), 'one Undo makes it Empty again');
+    await close();
+
+    // Final → tile, by 📋 Paste clue here: a Standard tile at the row's value.
+    await tiles.nth(2).click({ button: 'right' });
+    await p.getByRole('menuitem', { name: /^📋 Paste clue here/ }).click();
+    await toastsIn(p, { hasText: '1 card now goes to nobody: Leader hint' }).waitFor();
+    await openTile(2);
+    assert(
+      (await words(dialog)) === 'Who is the cat? | Maxwell' &&
+        (await dialog.getByLabel(/^Type/).inputValue()) === 'standard' &&
+        (await dialog.getByLabel(/^Value/).inputValue()) === '' &&
+        (await dialog.locator('header .value').innerText()) === '$600',
+      '📋 Paste clue here makes the tile a Standard one at its row’s value, with the Final’s question',
+    );
+    await question(dialog, 'Copy');
+    await close();
+
+    // The tiebreaker: nothing to paste on while it's off; ticked on, its countdown stays its own.
+    await p.locator('nav button', { hasText: 'tiebreaker' }).click({ button: 'right' });
+    assert((await p.getByRole('menuitem', { name: /Paste|Copy/ }).count()) === 0, 'the tiebreaker’s tab menu has no copy or paste');
+    await p.keyboard.press('Escape');
+    await p.locator('nav button', { hasText: 'tiebreaker' }).click();
+    const tick = p.getByLabel('Include a tiebreaker clue');
+    await tick.waitFor();
+    // (＋ Add tiebreaker turns it on at once.)
+    if (await tick.isChecked()) await tick.uncheck();
+    await main.getByText('No tiebreaker in this game.').waitFor();
+    assert((await main.getByRole('button', { name: '📋 Question ▾' }).count()) === 0, 'a tiebreaker that’s off has no 📋 Question ▾');
+    await tick.check();
+    await main.locator('[data-field="q"]').waitFor();
+    await question(main, 'Paste');
+    await toastsIn(p, { hasText: 'Pasted the question of Lore $600 onto the tiebreaker' }).waitFor();
+    assert((await words(main)) === 'Who is the cat? | Maxwell', 'ticked on, 📋 Paste question gives it the tile’s question');
+    await p.getByRole('button', { name: 'Undo (Ctrl+Z)' }).click();
+    await until(async () => (await words(main)) === ' | ', 'Undo empties the tiebreaker again');
+
+    // Into another game: its picture comes along.
+    await load(game('g_to', 'Cats to', [clue('d1'), clue('d2'), clue('d3')], []), {});
+    await tab('Final Jeopardy!').click();
+    await question(main, 'Paste');
+    await note.filter({ hasText: 'onto Final Jeopardy!' }).waitFor();
+    assert((await words(main)) === 'Who is the cat? | Maxwell', 'a question copied in one game pastes in another');
+    await p.locator('nav button', { hasText: /Media \(1\)/ }).waitFor({ timeout: 5000 });
+    assert(
+      (await main.locator('.canvas img').count()) > 0 &&
+        (await main
+          .locator('.canvas img')
+          .first()
+          .evaluate((i) => i.complete && i.naturalWidth > 0)),
+      'and brings its picture along',
+    );
+
+    // "Use as the Final's question" in a tile's menu: greyed with no Final, one line for one, a line each for several.
+    const useLines = async (n) => {
+      await tiles.nth(n).click({ button: 'right' });
+      return (await p.getByRole('menuitem', { name: /^Use as the/ }).allInnerTexts()).map((t) => t.split('\n')[0]);
+    };
+    const menuNames = async () => (await p.getByRole('menuitem').allInnerTexts()).map((t) => t.split('\n')[0]);
+    await tab('Cats').click();
+    assert(JSON.stringify(await useLines(0)) === '["Use as the Final’s question"]', 'a tile’s menu has “Use as the Final’s question”');
+    const lines = await menuNames();
+    const pasteAt = lines.findIndex((t) => t.startsWith('📋 Paste clue here'));
+    assert(lines[pasteAt + 1].startsWith('Use as the Final’s question'), `right after 📋 Paste clue here (${lines.join(' | ')})`);
+    await p.getByRole('menuitem', { name: /^⬚ Empty tile/ }).click();
+    assert((await useLines(0)).length === 0, 'not on an Empty tile');
+    await p.getByRole('menuitem', { name: /^✓ ⬚ Empty tile/ }).click();
+    await tiles.nth(1).click({ button: 'right' });
+    await p.getByRole('menuitem', { name: /^🤝 Partner clue/ }).click();
+    assert((await useLines(1)).length === 0, 'nor on a partner clue');
+    await p.keyboard.press('Escape');
+    await p.locator('nav').getByRole('button', { name: '＋ Add round' }).click();
+    await p.getByRole('menuitem', { name: /Final Jeopardy/ }).click();
+    await p.locator('[data-round-name]:focus').waitFor();
+    await tab('Cats').click();
+    const two = await useLines(0);
+    assert(
+      JSON.stringify(two) === '["Use as the question of Final Jeopardy!","Use as the question of Final round 2"]',
+      `with two Finals, a line each (${two.join(' | ')})`,
+    );
+    await p.keyboard.press('Escape');
+    for (const name of ['Final round 2', 'Final Jeopardy!']) {
+      await tab(name).click();
+      await main.getByRole('button', { name: 'Delete round' }).click();
+    }
+    await tab('Cats').click();
+    await useLines(0);
+    const greyed = p.getByRole('menuitem', { name: /^Use as the Final’s question/ });
+    const why = await greyed.getAttribute('title');
+    assert((await greyed.isDisabled()) && why === 'Add a Final Jeopardy round first', `with no Final it is greyed, saying to add one (${why})`);
+    await p.keyboard.press('Escape');
+    await ctx.close();
+  }
 
   assert(errors.length === 0, `no page errors (${errors.join('; ')})`);
   console.log('editor features: all passed');

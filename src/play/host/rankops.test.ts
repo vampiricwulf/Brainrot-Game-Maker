@@ -3,6 +3,8 @@ import { jeopardyGame } from '../../lib/testgame';
 import { newId, textSlide, type BoardRound } from '../../lib/model';
 import { applyRank, backToBoard, newSession, openClue } from '../../lib/session';
 import { addItem, livePictureItem, setCover, STAGE_EVERY } from '../../lib/stageitems';
+import { openWagerTile } from '../../lib/toolset';
+import { WAGER_REF, wagerShow } from '../../lib/wagertile.fixtures';
 import { coverHeading, rankBack, rankFor, rankKeyNow, rankPick, rankPreview, rankTie, rankWhyNot, rankedNow, unrankedCovers } from './rankops';
 
 function setup() {
@@ -29,6 +31,9 @@ describe('🏅 Rank row', () => {
     session.phase = 'final';
     expect(rankWhyNot(game, session)).toBe('A Final has no placement points: its wagers decide');
     expect(rankFor(game, session)).toBeNull();
+    const wager = wagerShow();
+    openWagerTile(wager.session, wager.game, WAGER_REF);
+    expect(rankWhyNot(wager.game, wager.session)).toBe('An Everyone wagers tile has no placement points: its wagers decide');
     session.phase = 'end';
     expect(rankWhyNot(game, session)).toBe('Nothing to rank now');
     session.phase = 'clue';

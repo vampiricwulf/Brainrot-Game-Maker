@@ -19,7 +19,7 @@ import { copyActions } from './listedit';
 import { actionProblem } from './refs';
 import { addBundledRound, addCopied, bundleRound, copyRound } from './roundcopy';
 import { newBoardGameRound } from './boardgame';
-import { clone, pasteCategory } from './ops';
+import { clone, copyClue, pasteCategory } from './ops';
 import { jeopardyGame } from './testgame';
 import { newScreen } from './rpg';
 import { newStatField } from './toolset';
@@ -150,6 +150,62 @@ describe('copying a category that gives tokens into another game', () => {
     round.categories[0] = paste(b, round.categories[0]);
     expect(b.statFields?.map((x) => x.name)).toEqual(['Tickets', 'Key']);
     expect(round.categories[0].onRight?.map((x) => (x.do === 'stat' ? x.field : ''))).toEqual([tix.id, key.id]);
+  });
+});
+
+describe('a tile with a 💠 Prize, into another game (docs/JUST-SLIDES-SPEC.md, G.5)', () => {
+  /** A game whose tile's picture gives Mario, a one-of-a-kind token with a picture of its own. */
+  function withPrize() {
+    const game = jeopardyGame();
+    const mario: StatField = { ...newStatField('Mario'), unique: true, onPlates: true, icon: 'm-icon' };
+    game.statFields = [newStatField('Unused'), mario];
+    game.media.push(
+      { id: 'm-icon', name: 'icon.png', mime: 'image/png', size: 10, kind: 'image' },
+      { id: 'm-pic', name: 'mario.png', mime: 'image/png', size: 10, kind: 'image' },
+    );
+    const round = game.rounds[0] as BoardRound;
+    const clue = round.categories[0].clues[0];
+    clue.questionSlide.elements = [{ ...newImageEl('m-pic'), gives: { token: mario.id, qty: 2 } }];
+    return { game, round, clue, mario };
+  }
+  const empty = () => {
+    clipboard.statFields = [];
+    clipboard.shops = [];
+    clipboard.media = [];
+  };
+  const giving = (clue: { questionSlide: { elements: { gives?: unknown }[] } }) => clue.questionSlide.elements[0].gives;
+
+  it('a copied tile brings the token and both pictures; its copy’s items are its own', () => {
+    const { game, clue, mario } = withPrize();
+    empty();
+    holdUsedBy(game, clue);
+    const b = jeopardyGame();
+    const pasted = paste(b, copyClue(clue));
+    expect(pasted.questionSlide.elements[0].id).not.toBe(clue.questionSlide.elements[0].id);
+    expect(b.statFields?.map((f) => f.name)).toEqual(['Mario']);
+    expect(giving(pasted)).toEqual({ token: mario.id, qty: 2 });
+    expect(b.media.map((m) => m.id).sort()).toEqual(['m-icon', 'm-pic']);
+  });
+
+  it('where the game has the same token by name, the prize gives that one, and no second one comes in: a tile, an item, a round', () => {
+    const { game, round, clue } = withPrize();
+    const own: StatField = { ...newStatField('mario'), unique: true };
+    const into = () => {
+      const b = jeopardyGame();
+      b.statFields = [{ ...own }];
+      return b;
+    };
+    empty();
+    holdUsedBy(game, clue);
+    const b = into();
+    expect(giving(paste(b, copyClue(clue)))).toEqual({ token: own.id, qty: 2 });
+    expect(b.statFields).toHaveLength(1);
+    copyElements(game, clue.questionSlide.elements, null);
+    expect(paste(into(), clipboard.elements)[0].gives).toEqual({ token: own.id, qty: 2 });
+    const c = into();
+    addBundledRound(c, bundleRound(game, round));
+    expect(giving((c.rounds.at(-1) as BoardRound).categories[0].clues[0])).toEqual({ token: own.id, qty: 2 });
+    expect(c.statFields).toHaveLength(1);
   });
 });
 

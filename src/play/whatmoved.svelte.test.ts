@@ -99,6 +99,8 @@ describe('what moved lately', () => {
       'The plates show',
       'Everyone, on the stats strip',
       'Score bar → Plates',
+      '📽️ Just slides',
+      '＋ Give it an answer step',
     ])
       expect(editor).toContain(w);
     // (Never a name that's gone since: they were renamed again with tokens.)

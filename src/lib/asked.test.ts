@@ -271,7 +271,7 @@ describe('a question pop-up has the Question’s parts (D5)', () => {
     expect(askedPosition(askedUp(ctx.session)!)).toBeNull();
   });
 
-  it('its button’s slides take the clue’s slide steps (✎ Question…’s ＋ Slide, 🗑 Delete slide)', () => {
+  it('its button’s slides take the clue’s slide steps (✎ Question…’s ＋ Add slide, 🗑 Delete slide)', () => {
     const q: Q = { id: 'q', do: 'question', question: textSlide('One'), answer: textSlide('A') };
     const h = questionHolder(q);
     expect(h.questionSlide).toBe(q.question);

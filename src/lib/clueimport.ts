@@ -170,6 +170,8 @@ function write(round: BoardRound, row: number, clue: Clue, c: ImportedClue): voi
     delete clue.wheelId;
     delete clue.diceId;
   }
+  // (An answer came: a tile with no answer step gets one, so a 📽️ Just slides tile is Standard again.)
+  if (c.answer.trim()) delete clue.noAnswer;
   setSlideText(clue.questionSlide, c.question);
   setSlideText(clue.answerSlide, c.answer);
   // Its own value only when it differs from the row's.
@@ -273,11 +275,13 @@ export function planImport(source: BoardRound, clues: ImportedClue[], mode: 'fil
         clearClue(clue);
         clue.value = null;
         clue.empty = undefined;
-        // A plain clue again: not the wheel, dice, ✍ (and its choices), No Pass, partner rules and cards or countdown of the clue
-        // that was there.
+        // A plain clue again: not the wheel, dice, 💰, 📽️ (no answer step), ✍ (and its choices), No Pass, partner rules and
+        // cards or countdown of the clue that was there.
         clue.type = 'standard';
         delete clue.wheelId;
         delete clue.diceId;
+        delete clue.wager;
+        delete clue.noAnswer;
         delete clue.everyone;
         delete clue.mustPlay;
         delete clue.choices;

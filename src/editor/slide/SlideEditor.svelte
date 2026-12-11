@@ -92,10 +92,12 @@
   import LayerMenu from './LayerMenu.svelte';
   import ItemBar from './ItemBar.svelte';
   import { itemsNamed, layerLabel, lockedNote, type Align, type LayerAction, type MenuExtra } from '../../lib/layerlabel';
+  import { asStageItem } from '../../lib/stageitems';
   import { themeStyle } from '../../lib/theme';
   import { itemsFor, placeElement, take } from '../../lib/nav.svelte';
   import { gameUndo, slideHistory } from '../../lib/slideundo.svelte';
   import { itemPlace } from '../../lib/historylabel';
+  import { prizeBadge } from '../prizetoken';
   import { aThing, countOf, Page, setSlideNouns, SLIDE_NOUNS, type SlideNouns } from './nouns';
 
   let {
@@ -119,7 +121,9 @@
     nouns = SLIDE_NOUNS,
     overlay,
     coverable = false,
+    gives = false,
     quiet = false,
+    stageitems = false,
     previewabove = '',
   }: {
     slide: Slide;
@@ -150,7 +154,7 @@
     fitheight?: boolean;
     /** Extra inspector settings for the selected item (RPG screens: class, secret, host notes). */
     objectsection?: Snippet<[SlideElement]>;
-    /** Extra toolbar buttons (RPG screens: spawn point, items). `add` puts an element on the slide. */
+    /** Extra toolbar buttons (RPG screens: spawn point, items; a tile's question slides: 💠 Tokens ▾). `add` puts an element on the slide. */
     tools?: Snippet<[(el: SlideElement) => void]>;
     /** ⬚ Hotspot in Shape ▾ (RPG screens, where a hotspot's class makes it a doorway, a shop…; it does nothing elsewhere). */
     hotspots?: boolean;
@@ -182,11 +186,21 @@
      */
     coverable?: boolean | 'screen';
     /**
+     * Its pictures and text boxes can be 💠 Prizes (Inspector's 💠 Prize), each with a badge that says what it gives: a
+     * tile's question slides, but for a 💰 Everyone wagers tile's.
+     */
+    gives?: boolean;
+    /**
      * On stream (the stage's items edited in play, in one window): nothing here names a file. A picture, video, sound
      * or font is taken from this computer, in the computer's own window, not from the game's files (the picker lists
      * them by name); what's added is named by what it is, so Layers never shows its file's name; a toast doesn't either.
      */
     quiet?: boolean;
+    /**
+     * The stage's own items, edited in play (⚙ Advanced edit): what's pasted becomes one of them (asStageItem), with an
+     * audience window too. Once that closes, this window is the one on stream, its Layers with it.
+     */
+    stageitems?: boolean;
     /**
      * Words ▶ Preview draws in a band across the top, the slide smaller under it, as the stage does (a clue's answer
      * with 📺 the question above it). Nothing while it's edited.
@@ -199,6 +213,8 @@
   let editingImage = $state<string | null>(null);
   const imageEl = $derived(slide.elements.find((e) => e.id === editingImage && e.kind === 'image') as ImageEl | undefined);
 
+  /** An RPG screen's own buttons fill the toolbar's row: they wrap inside it, and Background ▾ leads the group at the right. */
+  const crowded = $derived(!!tools && hotspots);
   const game = $derived(editedGame());
   /** The slide's background follows the theme when it has none of its own (not a board game's or RPG screen's). */
   const themedBg = $derived(fallbackBg === 'var(--tile)');
@@ -898,6 +914,7 @@
       // (Its covers stay behind where nothing can take them off, as for pasted items.)
       if (!coverable || onCard) for (const e of s.elements) delete e.cover;
       if (coverable === 'screen') for (const e of s.elements) repairScreenCover(e);
+      if (stageitems) s.elements.forEach(asStageItem);
       slide.background = s.background;
       slide.elements = s.elements;
       selected = [];
@@ -981,6 +998,8 @@
       replacing = null;
       return;
     }
+    // (A box one of its tools has open, 💠 Tokens ▾'s New token, closes itself before anything is deselected.)
+    if (e.key === 'Escape' && root?.querySelector('[data-takes-esc]')) return;
     // Esc in the slide's own fields (a text box's text…) leaves the field, the item still selected: the next Esc
     // deselects, and the one after that closes the clue. (After the field's own Esc, which may cancel a rename.)
     if (e.key === 'Escape' && typing(e) && !picker && root?.contains(e.target as Node)) {
@@ -1169,6 +1188,7 @@
     // (A cover stays behind where nothing can take it off: a card, an RPG screen, a slice's slide. It would stay a card all game.)
     if (!coverable || onCard) for (const c of copies) delete c.cover;
     if (coverable === 'screen') for (const c of copies) repairScreenCover(c);
+    if (stageitems) copies.forEach(asStageItem);
     if (at) centreOn(copies, at, SLIDE_W, SLIDE_H);
     else {
       // Copies that would land exactly on an existing item (pasting onto the same slide) shift down-right.
@@ -1395,9 +1415,9 @@
   onpointerdowncapture={activate}
   onfocusin={activate}
 >
-  <div class="toolbar">
+  <div class="toolbar" class:more={!!tools && !crowded}>
     <!-- Preview is look-only: everything that edits the slide is off until it stops. -->
-    <fieldset class="tools" class:wraps={!!tools} disabled={previewing}>
+    <fieldset class="tools" class:wraps={crowded} disabled={previewing}>
       <button onclick={() => addText()} title="Add a text box">🅣 Text</button>
       <div class="pop">
         <button
@@ -1505,7 +1525,7 @@
         {/if}
       </div>
       {#if tools}{@render tools((el: SlideElement) => add(el))}{/if}
-      {#if !tools}
+      {#if !crowded}
         <span class="sep"></span>
         {@render bgBox()}
       {/if}
@@ -1517,7 +1537,7 @@
          tabs, and in the slide's right-click menu.) -->
     <div class="right">
       <!-- (On an RPG screen, whose own objects fill the row, Background ▾ leads this group: the add buttons wrap instead.) -->
-      {#if tools}{@render bgBox()}{/if}
+      {#if crowded}{@render bgBox()}{/if}
       <div class="pv" bind:this={previewCell}>
         <div class="layer" class:hide={previewing} inert={previewing}>
           <button class="small" data-preview onclick={togglePreview} title="Play entrance animations and media">▶ Preview</button>
@@ -1583,7 +1603,15 @@
               {/if}
             {/key}
           {:else}
-            <SlideView slide={editView} mode="edit" {placeholder} {fallbackBg} card={onCard} onfit={(id, r) => (fits[id] = r)} />
+            <SlideView
+              slide={editView}
+              mode="edit"
+              {placeholder}
+              {fallbackBg}
+              card={onCard}
+              onfit={(id, r) => (fits[id] = r)}
+              givesLabel={gives ? (el) => prizeBadge(game, el) : undefined}
+            />
             <!-- (Under the edit layer: the selection's frames and handles go over the badge.) -->
             <!-- (Files deleted in 🖼️ Media that this slide still uses: marked ⚠ here, in the editor only.) -->
             <GoneLayer slide={editView} {game} />
@@ -1691,6 +1719,7 @@
         el={single}
         {game}
         coverable={coverable === true && !onCard}
+        {gives}
         card={onCard}
         onTile={themedBg && !slide.background.color && !slide.background.gradient && !slide.background.image}
         fit={fits[single.id]}
@@ -1825,6 +1854,13 @@
   .toolbar :global(button:not(:is(.menu, .linkbox) button)) {
     padding: 2px 8px;
     font-size: 12px;
+  }
+  /* (With one button more, beside the inspector in a window just wide enough for it: slimmer buttons keep the row one line,
+     as a second one would come off the slide's height.) */
+  @media (min-width: 901px) and (max-width: 1000px) {
+    .toolbar.more :global(button:not(:is(.menu, .linkbox, [data-token-name]) button)) {
+      padding-inline: 4px;
+    }
   }
   .pop {
     position: relative;

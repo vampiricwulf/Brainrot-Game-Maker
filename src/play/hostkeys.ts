@@ -75,7 +75,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ],
       [
         'Esc',
-        'Close the log, a tool (with its score effect not given, it asks in the check, as N does; a board game’s own roll or movement wheel says so first, Esc again closes it), Who was who or a card; on a clue: back to the board, the tile used up (with no points given and the answer not shown: put back, still to play); else clear the selection',
+        'Close the log, a tool (with its score effect not given, it asks in the check, as N does; a board game’s own roll or movement wheel says so first, Esc again closes it), Who was who or a card; on a clue: back to the board, the tile used up (with no points or prize given and the answer not shown: put back, still to play); else clear the selection',
       ],
       [
         'K or B',
@@ -222,6 +222,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ],
       ['Ctrl+V', 'Put a copied picture on the stage (a picture file dropped on it goes on too), or a copy of an item copied with Ctrl+C'],
       ['Q', '👁 Show next: the next hidden thing in 🙈 Hidden here, in its order (the cards 1, 2, 3…; on an RPG screen, its hidden objects)'],
+      ['V', "👁 Show value: the open tile's hidden value, or on the board the tile the keys are on (again: 🙈 Hide value, until points are given)"],
       ['Tab to one', 'Picks it, as a click does (Tab on past it puts it down)'],
       ['Shift+F10 with one picked', 'Its menu (cover, duplicate, delete…)'],
       ['Esc with one picked', 'Put it down (a click beside it does too, and opens nothing)'],
@@ -309,7 +310,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ['0', 'During a clue: reset the buzzers (↺): nobody is locked out any more, and they open for everyone (Ctrl+Z puts them back as they were, passes too)'],
       [
         'U',
-        'Open the buzzers (🔔 in the buzzers’ row: when they open on your key, after reading the clue; after a right answer, for the rest). While someone answers, or once everyone has missed, U resets them too, as 0 does. Not once the answer is up, nor on a partner clue but for its steal',
+        'Open the buzzers (🔔 in the buzzers’ row: when they open on your key, after reading the clue; after a right answer, for the rest). While someone answers, or once everyone has missed, U resets them too, as 0 does. On a 📽️ Just slides tile the buzzers stay off until U: 1–9 only picks a player till then, and 0 lets go. Not once the answer is up, nor on a partner clue but for its steal',
       ],
       ['O in a buzzer tie', '🏁 Roll-off: who answers (in the buzzers’ row): the tied players roll, and the order they roll in is the order they answer in'],
       [

@@ -36,6 +36,8 @@
     formatPoints,
     isBoard,
     isBoardGame,
+    isJustSlides,
+    playsNoAnswer,
     typedPoints,
     wholePoints,
     type AskedQuestion,
@@ -46,10 +48,11 @@
     answerShowing,
     awardOpen,
     clueMarks,
-    clueName,
+    clueNameHere,
     clueScored,
     currentClueInfo,
     currentFinal,
+    finalClock,
     findClueRef,
     ownPlayers,
     partnerSteal,
@@ -67,10 +70,14 @@
     askedUp,
     askTag,
     tbTag,
+    wagerTile,
+    valueWords,
+    wagerTitle,
   } from '../lib/session';
   import { awardJob, pressIds } from './flow';
   import MediaControls from './MediaControls.svelte';
   import CoverRow from './host/CoverRow.svelte';
+  import GiveRow from './host/GiveRow.svelte';
   import { peeks } from './host/peeks.svelte';
   import Peek from './host/Peek.svelte';
   import { localMedia } from '../lib/mediactl.svelte';
@@ -86,10 +93,12 @@
     cardSlides,
     partnerPickStep,
     partnerRules,
+    HIDDEN_WORTH,
     noLoss,
     partnerShares,
     partnerVerdict,
     sentTo,
+    signed,
     sideIds,
     sidesOn,
     rivalsOn,
@@ -104,19 +113,24 @@
   import InlineAsk from './host/InlineAsk.svelte';
   import { setTypedScore } from './host/scoreset';
   import RpgHost from './rpg/RpgHost.svelte';
-  import type { RpgAsk } from './rpg/hostops';
+  import type { RpgAsk, TokenAskReq } from './rpg/hostops';
   import BoardHost from './boardgame/BoardHost.svelte';
   import { isMover } from './boardgame/bgops';
   import { raceLine, raceWonNow } from '../lib/boardgame';
   import { app, hint, toast } from '../lib/app.svelte';
   import { dropMenu } from '../lib/menustate.svelte';
   import { buzzerOn, remote, roomHasCards, roomMembers } from '../lib/remote.svelte';
-  import { answerRoundId, buzzAnswerUp, buzzedAgain, teamsOn, tiebreakerRoundId, tiebreakOut } from '../lib/buzz';
+  import { answerRoundId, buzzAnswerUp, buzzedAgain, buzzWaitsForU, teamsOn, tiebreakerRoundId, tiebreakOut } from '../lib/buzz';
   import { usableChoices } from '../lib/choices';
   import { choicesLineOnStream, questionsOnAir } from '../lib/onair';
   import { clockFits as fitsClock } from './host/clock';
   import { scoresWindow } from '../lib/sync.svelte';
   import { tileToolUp, timerRemaining, toolOverlay } from '../lib/live';
+  import { hiddenLeft, hiddenRow, valueHidden } from '../lib/hidden';
+  import { clip } from '../lib/buzzproto';
+  import { amountHidden, worthHidden } from './host/worth';
+  import { showValue, valueAway, valueTitle, valueTurn } from './host/stageops';
+  import { roundSlideOnStage } from '../lib/stageitems';
   import { onMount, tick, untrack, type Snippet } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
 
@@ -126,6 +140,7 @@
     missFree = false,
     selected = $bindable(),
     amount = $bindable(),
+    amountOwn = $bindable(false),
     adjust = $bindable(false),
     rpgObject = $bindable(null),
     rpgSelObjects = $bindable([]),
@@ -161,6 +176,7 @@
     onback,
     oncancelclue,
     askcancel = null,
+    onasktoken,
     onreopen,
     onanswerkey,
     onundo,
@@ -239,6 +255,8 @@
     session: Session;
     selected: string[];
     amount: number | null;
+    /** The Amount is a number of its own, not the open tile's value: the host typed it, or it's a question pop-up's worth. */
+    amountOwn?: boolean;
     /**
      * The Amount row opened by hand (± Points…): on the board, and in one window in an RPG or board-game round, a
      * player's number key too (Play's keys).
@@ -322,6 +340,8 @@
      * status line's "check your 🖨 answer key" link while a clue's answer is hidden.
      */
     onanswerkey?: (save?: boolean) => void;
+    /** A token question for the strip (Play's askToken): 💠 Give's, for a one-of-a-kind token someone else holds. */
+    onasktoken?: (a: TokenAskReq) => void;
     onundo: () => void;
     onredo: () => void;
     onnextround: () => void;
@@ -601,7 +621,7 @@
       return `${more ? `${VERBS.nextSlide.label} (or a tap on the stage) shows the next slide` : 'The last slide: the blue button goes on (or two taps on the stage)'} · ${VERBS.prevSlide.label} the one before`;
     return `${more ? 'N (or a click on the stage) shows the next slide' : 'The last slide: N goes on (or two clicks on the stage)'} · Shift+N the one before`;
   });
-  /** The status line's link to the 🖨 Answer key (one window, a clue's answer hidden): see keyLink. */
+  /** The status line's link to the 🖨 Answer key (one window, a clue's answer or a tile's cards hidden): see keyLink. */
   const KEY_LINK = '🖨 answer key';
   /** What the status line says of the open clue: where it is. */
   const clueSay = $derived.by((): string => {
@@ -609,27 +629,36 @@
     if (session.revealed) return 'Answer is showing';
     if (ddWager) return 'Daily Double: who picked it, and their wager';
     if (partner?.stage === 'pick') return pickLine;
-    if (steal && !steal.by)
-      return stealersLeft(session.players, steal, marks).length
-        ? 'Answer hidden · 🔔 a steal: the others can answer'
-        : 'Answer hidden · nobody stole it: reveal the answer';
-    if (partnerJudged) return 'Answer hidden · judged';
-    if (allPassed) return 'Answer hidden · everyone passed';
+    const sent = sentNote ? ` · ${sentNote}` : '';
+    // (A tile with no answer step: nothing is called hidden but what its slide covers, which in one window is on the
+    // answer key and never here. Its slide's place is the line's own "Slide 2 of 5", before these words.)
+    const stepless = !!info && playsNoAnswer(info.clue);
+    const slideOnly = (): string => {
+      const covered = !dual && !toolFirst && hiddenLeft(session, hiddenRow(roundSlideOnStage(session, game), [])).length;
+      return `${info && isJustSlides(info.clue) ? '📽️ Just slides' : 'No answer step'}${covered ? ` · what’s hidden: ${KEY_LINK}` : ''}${sent}`;
+    };
+    if (stepless && !partner) return slideOnly();
+    if (steal && !steal.by) {
+      const left = stealersLeft(session.players, steal, marks).length;
+      if (stepless) return left ? '🔔 A steal: the others can answer' : 'Nobody stole it';
+      return left ? 'Answer hidden · 🔔 a steal: the others can answer' : 'Answer hidden · nobody stole it: reveal the answer';
+    }
+    if (partnerJudged) return stepless ? 'Judged' : 'Answer hidden · judged';
+    if (allPassed) return stepless ? 'Everyone passed' : 'Answer hidden · everyone passed';
     // (T started the clock with phone cards still to send: Enter sends them.)
     if (partner?.stage === 'distribute' && partnerUnsent && clockRuns)
       return `Countdown running: Enter sends the ${partnerUnsent === 1 ? 'card' : `${partnerUnsent} cards`}`;
-    const sent = sentNote ? ` · ${sentNote}` : '';
+    if (partner?.stage === 'distribute') return `${stepless ? 'Hand out the cards' : 'Answer hidden · hand out the cards'}${sent}`;
+    if (stepless) return slideOnly();
     // (One window: the host doesn't see it either, unlike with the audience window's preview. Said where nothing else is.)
-    return partner?.stage === 'distribute'
-      ? `Answer hidden · hand out the cards${sent}`
-      : `Answer hidden${dual ? '' : ` (one window: check your ${KEY_LINK})`}${sent}`;
+    return `Answer hidden${dual ? '' : ` (one window: check your ${KEY_LINK})`}${sent}`;
   });
   /**
-   * One window, a clue's answer hidden: the status line's "check your 🖨 answer key" is a link to the sheet (in a window of
-   * its own), with 📄 Save beside it. Its words are in the line's words (`clueSay`, its tooltip and what's read out): the
-   * link is drawn in their place.
+   * One window, a clue's answer hidden (or a card on a tile with no answer step): the status line's "🖨 answer key" is a
+   * link to the sheet (in a window of its own), with 📄 Save beside it. Its words are in the line's words (`clueSay`, its
+   * tooltip and what's read out): the link is drawn in their place.
    */
-  const keyLink = $derived(!!onanswerkey && !dual && clueSay.startsWith(`Answer hidden (one window: check your ${KEY_LINK})`));
+  const keyLink = $derived(!!onanswerkey && !dual && clueSay.includes(KEY_LINK));
   /** PARTNER UP!'s status line: what it waits on, in the main button's order (partnerPickStep), so the two agree. */
   const pickLine = $derived.by(() => {
     if (partner?.stage !== 'pick') return '';
@@ -655,7 +684,8 @@
   const clueSecs = $derived(Math.round((askedUp(session)?.q ?? (session.phase === 'tiebreaker' ? game.tiebreaker : info?.clue))?.timerSeconds ?? 0));
   const timerDefault = $derived(
     session.phase === 'final' && !askedUp(session)
-      ? currentFinal(session, game)?.timerSeconds || game.settings.finalTimerSeconds || 30
+      ? // (A 💰 wager tile with no countdown of its own: the host's own ⏱️ Start still starts one, as on any tile.)
+        (finalClock(session, game) ?? (game.settings.defaultTimerSeconds || 30))
       : (clueSecs >= 1 ? clueSecs : 0) || game.settings.defaultTimerSeconds || 30,
   );
   // (Where a countdown fits: host/clock.ts.)
@@ -732,12 +762,14 @@
     // (Players picked: Enter on a tile goes to the Amount box instead, see Play's onkeydown.)
     if (!keyTile || session.used[keyTile] || session.phase !== 'board' || selected.length) return '';
     const ref = findClueRef(game, keyTile);
-    return ref?.round === session.currentRound ? clueName(game, ref) : '';
+    return ref?.round === session.currentRound ? clueNameHere(game, session, ref, dual) : '';
   });
   /** A wheel/dice tile with nothing to ask: no answer to reveal (closing the tool goes back to the board). */
   const toolOnly = $derived(session.phase === 'clue' && !!info && toolOnlyClue(info.clue));
   /** No answer to reveal (a tool-only tile, or one ticked No answer): no 👁 Reveal answer or 🙈 Hide answer buttons. */
   const noReveal = $derived(session.phase === 'clue' && !!info && answerless(info.clue));
+  /** What comes next once nobody is left to answer, in the buzzers' row: the answer, or the board where there's none. */
+  const afterBuzz = $derived(noReveal ? VERBS.done.label : 'reveal the answer');
   /** A wheel or dice tile's tool, in words. */
   const toolName = $derived(info?.clue.type === 'dice' ? 'dice' : 'wheel');
   /**
@@ -937,6 +969,28 @@
    * Show wager, as it was in the wager box. Typing an amount over it makes it the host's, and shows it.
    */
   const ddHidden = $derived(!dual && session.dd?.stage === 'question' && session.dd.draftFrom === 'phone' && !session.dd.shown);
+  /**
+   * One window: the open tile's value is hidden in play, so nothing here says it: what's given at it (a chip's ✔ / ✘) says
+   * "+?" and "−?", as what goes by the Amount box does while its number is the tile's (worth.ts).
+   */
+  const worthMasked = $derived(worthHidden(game, session, dual));
+  const amountMasked = $derived(amountHidden(game, session, dual, amount, amountOwn));
+  /**
+   * The Amount box typed in: a number of the host's own. Emptied while the tile's value is hidden it's the tile's again,
+   * not nothing: the box looks the same either way (empty, "?"), and the host can't type back a value they can't see.
+   */
+  function typeAmount(v: number | null): void {
+    const n = wholePoints(v === null ? null : Math.abs(v));
+    const back = n === null && worthMasked;
+    amount = back ? (info?.value ?? null) : n;
+    amountOwn = !back && n !== null;
+  }
+  /** 👁 Show value / 🙈 Hide value by the open tile's value: only while it's hidden in play and no points show it (stageops.ts). */
+  const valueNow = $derived.by(() => {
+    const ref = session.phase === 'clue' ? session.currentClue : null;
+    const turn = ref && valueTurn(game, session, ref);
+    return ref && turn && 'shown' in turn ? { ref, shown: turn.shown } : null;
+  });
   /** 0 is an amount too: a Daily Double wagered at 0 or a clue worth 0 (a 0 result), the tiebreaker's winner (no points). */
   const zeroOk = $derived(
     (amount === 0 && ((session.phase === 'clue' && (own ? !own.setup : info?.value === 0 && !toolOnly)) || session.phase === 'tiebreaker')) ||
@@ -970,7 +1024,8 @@
   const scoreLabel = (verdictWord: string, addWord: string, sign: string) => {
     const add = pressed.length > 1 ? `${addWord} (${pressed.length})` : addWord;
     const [head, other] = job === 'verdict' ? [verdictWord, add] : [add, verdictWord];
-    const tail = pressed.length && amount && !ddHidden ? `${sign}${formatPoints(Math.abs(amount), sym)}` : '';
+    // (Hidden, a tile worth 0 says "+?" too: no tail would give it away.)
+    const tail = !pressed.length || ddHidden ? '' : amountMasked ? `${sign}?` : amount ? `${sign}${formatPoints(Math.abs(amount), sym)}` : '';
     return { head, other, tail, text: [head, pickedName, tail].filter(Boolean).join(' ') };
   };
   /**
@@ -1015,9 +1070,11 @@
         ? `Shift+Enter: ${pickedName} is wrong on this ${popQ ? 'question' : 'clue'}; the other one switches it`
         : 'Shift+Enter: takes it away',
   );
+  /** What a quick ✔ gives one player (not a partner clue's two): the clue's value. */
+  const quickGets = $derived(ddHidden ? '+ the wager' : worthMasked ? '+?' : `+${formatPoints(quickValue, sym)}`);
   /** What a quick ✘ takes from one player: their partner share, $0 when misses cost nothing, else the clue's value. */
   const missLoses = (id: string): string =>
-    quickShare(id, false) ?? (missFree ? formatPoints(0, sym) : ddHidden ? '− the wager' : `−${formatPoints(quickValue, sym)}`);
+    quickShare(id, false) ?? (missFree ? formatPoints(0, sym) : ddHidden ? '− the wager' : worthMasked ? '−?' : `−${formatPoints(quickValue, sym)}`);
 
   // The NEXT cell and the confirmation strip, filled by the parts in here too (see slots).
   const slots = hostSlots();
@@ -1299,8 +1356,10 @@
     // (Misses cost nothing: a missed share takes nothing.)
     const rules = noLoss(partnerRules(info.clue), !got && missFree);
     // (Each for themselves: a ✔ on one of the others is them getting it, the others' share in full.)
-    const p = partnerShares(partnerValue, rules, partner, got, {}, rivalsOn(partner) ? [id] : []).find((x) => x.id === id)?.points;
-    return p === undefined ? null : `${p > 0 ? '+' : ''}${formatPoints(p, sym)}`;
+    const p = partnerShares(amountMasked ? HIDDEN_WORTH : partnerValue, rules, partner, got, {}, rivalsOn(partner) ? [id] : []).find(
+      (x) => x.id === id,
+    )?.points;
+    return p === undefined ? null : signed(p, sym, amountMasked);
   }
   /** ⏱️'s ✕ where no clock fits (it goes with the countdown): the focus goes on to the main button, as after ✔ / ✘. */
   function clockHidden(): void {
@@ -1376,6 +1435,11 @@
    * they're put away until its question shows.)
    */
   const buzzClosed = $derived(buzzing && buzz?.phase === 'closed' && !selected.length);
+  /**
+   * A tile with no answer step before the host opens its buzzers (U): a pick, by a number or a click, is only a pick, and
+   * there's nothing to reset. The row says so, whoever is picked.
+   */
+  const waitsForU = $derived(buzzing && session.phase === 'clue' && !session.revealed && buzzWaitsForU(info?.clue, buzz));
   /**
    * Someone got the open clue right (the buzzers closed on it, or a ✔ / ＋ Award on it, after a reload too): the answer
    * comes next (🔔 Open the buzzers in the buzzers' row opens them again for the rest).
@@ -1472,7 +1536,7 @@
     if (scoring && !showAward) out.push({ label: amountFold, onclick: openAmount });
     if (session.phase === 'board' && !session.intro && lastClosedRef && session.lastClosed) {
       const id = session.lastClosed;
-      out.push({ label: `↶ Reopen ${clueName(game, lastClosedRef)}`, onclick: () => onreopen(id, true) });
+      out.push({ label: `↶ Reopen ${clueNameHere(game, session, lastClosedRef, dual)}`, onclick: () => onreopen(id, true) });
     }
     return out;
   });
@@ -1540,7 +1604,7 @@
           : partner && !steal && quickShare(id, true) === null
             ? `${p.name} isn’t in this partner clue`
             : '';
-    const gets = quickShare(id, true) ?? (ddHidden ? '+ the wager' : `+${formatPoints(quickValue, sym)}`);
+    const gets = quickShare(id, true) ?? quickGets;
     const loses = missLoses(id);
     // (Enter and Shift+Enter do these for the one selected, at the clue's value: a partner clue's Enter judges the pair.)
     const enter = selected.length === 1 && selected[0] === id && (!partner || !!steal) && (amount ?? quickValue) === quickValue;
@@ -1682,7 +1746,7 @@
           onclick={() => reopenPicked(id, true)}
           title="The last tile you closed opens again as it was (Ctrl+Z closes it again); one marked as played goes back on the board"
         >
-          ↶ Reopen {clueName(game, lastClosedRef)}
+          ↶ Reopen {clueNameHere(game, session, lastClosedRef, dual)}
         </button>
       {/if}
       {#if !session.intro && used.length}
@@ -1692,14 +1756,41 @@
           aria-haspopup="menu"
           title="Put a used tile back on the board (or right-click it on the board)"
           onclick={(e) =>
-            dropMenu(e, [{ heading: 'Put back on the board' }, ...used.map((t) => ({ label: clueName(game, t.ref), onclick: () => reopenPicked(t.id) }))])}
+            dropMenu(e, [
+              { heading: 'Put back on the board' },
+              ...used.map((t) => ({ label: clueNameHere(game, session, t.ref, dual), onclick: () => reopenPicked(t.id) })),
+            ])}
         >
           ↩ Put back on the board… ▾
         </button>
       {/if}
     {:else if session.phase === 'clue' && info}
       <b>{categoryLabel(info.category)}</b>
-      <span class="val">{formatPoints(info.value, sym)}</span>
+      {#if !valueHidden(session, info.round.id, info.clue)}
+        <span class="val" data-value-chip>{formatPoints(info.value, sym)}</span>
+      {:else if dual}
+        <span class="val" data-value-chip title={valueAway(info.clue)}>{formatPoints(info.value, sym)} 🙈</span>
+      {:else}
+        <!-- (As viewers see it, cut at 16 characters, shorter on a phone: the line keeps to one.) -->
+        {@const words = valueWords(info.clue)}
+        <span
+          class="val"
+          class:worded={words !== '?'}
+          data-value-chip
+          title="{words === '?' ? '' : `“${words}” · `}Hidden value: 👁 Show value shows it to everyone"><span dir="auto">{clip(words, 16)}</span></span
+        >
+      {/if}
+      {#if valueNow}
+        {@const { ref, shown } = valueNow}
+        {@const [icon, ...words] = (shown ? VERBS.valueHide : VERBS.valueShow).label.split(' ')}
+        <button
+          class="ghost small showvalue"
+          data-show-value
+          onclick={() => showValue(game, session, ref, !shown)}
+          title={valueTitle(game, ref, shown, dual)}
+          aria-label={words.join(' ')}>{icon}<span class="word">{' '}{words.join(' ')}</span></button
+        >
+      {/if}
       {#if session.dd?.stage === 'question'}
         {@const dd = session.dd}
         <span class="ddtag">DD {ddHidden ? '📱' : formatPoints(dd.wager ?? 0, sym)}</span>
@@ -1761,7 +1852,9 @@
             title="Host notes (viewers can see them in this window): {info.clue.hostNotes}">📝 {info.clue.hostNotes}</span
           >{:else}{@render notesPeek(info.clue.hostNotes)}{/if}{/if}
     {:else if session.phase === 'final'}
-      <b>{finalRound ? finalName(finalRound) : 'Final'}</b>
+      <!-- (A 💰 wager tile by its own name: mid-board it's no Final.) -->
+      {@const wager = wagerTile(session, game)}
+      <b>{wager ? wagerTitle(game, session, wager.ref, dual) : finalRound ? finalName(finalRound) : 'Final'}</b>
       {#if session.intro?.stage === 'title'}
         <!-- Its title card is up: viewers don't see the category yet. -->
         <span class="muted" title="Title card · {goOnSay}" use:tinyCut={goOnSay}>Title card <span class="hint">· {goOnSay}</span></span>
@@ -1866,7 +1959,11 @@
 
   <SoundWarnings {dual} onhelp={onsound} />
   <MediaControls {dual} {game} {session} />
-  <CoverRow {game} {session} {dual} />
+  <!-- (One wrapping line: 💠 Give beside 🙈 Hidden here when both fit, else on a line of its own.) -->
+  <div class="here">
+    <CoverRow {game} {session} {dual} />
+    <GiveRow {game} {session} {selected} {dual} {onasktoken} />
+  </div>
 
   {#if showPlayers}
     <div
@@ -1973,7 +2070,7 @@
                 {@const was = marks[p.id]?.right}
                 <!-- (A partner clue: each of the two's own share, a ✘ often 0 for the partner.) -->
                 {@const prize = rewardNow(p.id)}
-                {@const gets = `${quickShare(p.id, true) ?? (ddHidden ? '+ the wager' : `+${formatPoints(quickValue, sym)}`)}${prize ? ` · ${prize}` : ''}`}
+                {@const gets = `${quickShare(p.id, true) ?? quickGets}${prize ? ` · ${prize}` : ''}`}
                 {@const loses = missLoses(p.id)}
                 <button
                   class="small quick right"
@@ -2157,7 +2254,7 @@
         note={choicesNote}
         onjudgeall={onaskjudgeall}
         onwall={onanswerwall}
-        worth={formatPoints(Math.abs(amount ?? a.value ?? 0), sym)}
+        worth={amountMasked ? '?' : formatPoints(Math.abs(amount ?? a.value ?? 0), sym)}
         loses={missFree ? formatPoints(0, sym) : ''}
       />
     {/if}
@@ -2201,6 +2298,7 @@
             clue={info.clue}
             {dual}
             value={partnerValue}
+            worthHidden={amountMasked}
             {marks}
             onspin={onpartnerspin}
             onclock={onpartnerclock}
@@ -2243,7 +2341,7 @@
             onwall={onanswerwall}
             enterJudges={!selected.length}
             ring={goon?.ring === 'judgeall'}
-            worth={formatPoints(Math.abs(amount ?? info.value ?? 0), sym)}
+            worth={amountMasked ? '?' : formatPoints(Math.abs(amount ?? info.value ?? 0), sym)}
             loses={missFree ? formatPoints(0, sym) : ''}
           />
         </div>
@@ -2350,10 +2448,16 @@
               >
             {/if}
             <span class="muted hint">{touchScreen.on ? 'or tap one' : `or pick one (1–${pickN})`}</span>
+          {:else if waitsForU}
+            <span class="muted hint" data-buzz-waits
+              >Buzzers off on this tile until you open them {touchScreen.on
+                ? '(🔔) · a tap only picks a player'
+                : `(U) · 1–${pickN} only picks a player, 0 lets go`}</span
+            >
           {:else if answerUp && !selected.length}
             <span class="muted hint">Answer on screen: the buzzers stay closed (🙈 Hide answer to open them again)</span>
           {:else if allPassed}
-            <span class="passed-all" role="status">Everyone passed: reveal the answer, or ↺ Reset to let them all buzz again</span>
+            <span class="passed-all" role="status">Everyone passed: {afterBuzz}, or ↺ Reset to let them all buzz again</span>
           {:else if buzz?.phase === 'armed' && !selected.length}
             <!-- (Once anyone has passed, their names get this hint's room.) -->
             {#if !phonesDown && !phonesPaused && !passNames}
@@ -2363,10 +2467,10 @@
             <span class="muted hint"
               >{session.phase === 'tiebreaker'
                 ? '🏆 Won: the buzzers are closed (another 🏆 changes it)'
-                : '✔ Answered: reveal the answer, or 🔔 open the buzzers again'}</span
+                : `✔ Answered: ${afterBuzz}, or 🔔 open the buzzers again`}</span
             >
           {:else if buzzClosed && allMissed}
-            <span class="muted hint">Everyone missed: reveal the answer, or U / ↺ Reset lets them all buzz again</span>
+            <span class="muted hint">Everyone missed: {afterBuzz}, or U / ↺ Reset lets them all buzz again</span>
           {:else if buzz?.phase === 'lobby' && !selected.length}
             <!-- A wheel or dice tile's own tool is up: its question isn't on screen yet (or it has none: the tool is all). -->
             <span class="muted hint"
@@ -2382,14 +2486,16 @@
           {/if}
           {@render buzzExtra?.()}
           <span class="spacer"></span>
-          <!-- Closed: they open on U, here (after a right answer, for the rest). -->
-          {#if buzzClosed && !answerUp && !tieNames && !allMissed && !(session.phase === 'tiebreaker' && gotIt)}
+          <!-- Closed: they open on U, here (after a right answer, for the rest; on a tile that waits for U, with someone picked
+               too). -->
+          {#if (buzzClosed || waitsForU) && !answerUp && !tieNames && !allMissed && !(session.phase === 'tiebreaker' && gotIt)}
             <button class:ring={goon?.ring === 'buzzers'} data-box="buzzers" onclick={openBuzzers} title={VERBS.openBuzzers.title}
               >{VERBS.openBuzzers.label} <kbd aria-hidden="true">U</kbd></button
             >
           {/if}
-          <!-- (Not while they're put away for the tile's own tool: nobody can buzz yet. Nor with the answer on screen.) -->
-          {#if buzz?.phase !== 'lobby' && !answerUp}
+          <!-- (Not while they're put away for the tile's own tool: nobody can buzz yet. Nor with the answer on screen, nor on a
+               tile that waits for U: there's nothing to reset.) -->
+          {#if buzz?.phase !== 'lobby' && !answerUp && !waitsForU}
             <button class="ghost small" onclick={() => onopenbuzzers?.(true)} title={VERBS.resetBuzzers.title}>{VERBS.resetBuzzers.label}</button>
           {/if}
         </div>
@@ -2479,8 +2585,8 @@
               <input
                 type="number"
                 min="0"
-                bind:value={() => (ddHidden ? null : amount), (v) => (amount = wholePoints(v === null ? null : Math.abs(v)))}
-                placeholder={ddHidden ? 'hidden' : side && !dual ? 'Amount' : undefined}
+                bind:value={() => (ddHidden || amountMasked ? null : amount), typeAmount}
+                placeholder={ddHidden ? 'hidden' : amountMasked ? '?' : side && !dual ? 'Amount' : undefined}
                 bind:this={amountBox}
                 onfocus={(e) => {
                   amountKeys = true;
@@ -2493,7 +2599,13 @@
                   if (e.key === 'Enter') {
                     e.preventDefault();
                     // The points typed first (± Points…): who gets them next.
-                    if (!pressed.length && amount && !ddHidden)
+                    if (!pressed.length && amountMasked)
+                      hint(
+                        `Now ${touchScreen.on ? 'tap' : 'pick'} who ${e.shiftKey ? 'loses' : 'gets'} the tile’s value${
+                          touchScreen.on ? `, then ${e.shiftKey ? '− Take' : '＋ Give'}` : ` (1–${pickN}), then ${e.shiftKey ? 'Shift+Enter' : 'Enter'}`
+                        }`,
+                      );
+                    else if (!pressed.length && amount && !ddHidden)
                       hint(
                         touchScreen.on
                           ? `Now tap who ${e.shiftKey ? 'loses' : 'gets'} ${e.shiftKey && missFree ? formatPoints(0, sym) : `${e.shiftKey ? '−' : '+'}${formatPoints(Math.abs(amount), sym)}`}, then ${e.shiftKey ? '− Take' : '＋ Give'}`
@@ -2954,6 +3066,20 @@
      row in RPG and board-game rounds, so less scrolling). */
   .panel.side.dual {
     width: clamp(420px, 36vw, 720px);
+  }
+  /* What's on stage to show or give, in one wrapping line (no line at all with neither). */
+  .here {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .here > :global(*) {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .here:not(:has(> *)) {
+    display: none;
   }
   /* The action row and its NEXT cell: the main button keeps its place at the right, level with the row's foot. */
   .act {
@@ -3949,6 +4075,30 @@
   .status > :global([data-tiny]),
   .status > .sep:has(+ :global([data-tiny])) {
     opacity: 0;
+  }
+  /* 👁 Show value: beside the value, never wrapping; just its picture on a phone (its name in its tooltip and for screen
+     readers), so the line stays one line. */
+  .showvalue {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  @media (max-width: 600px) {
+    .showvalue .word {
+      display: none;
+    }
+  }
+  .panel.side:not(.dual) .showvalue .word {
+    display: none;
+  }
+  /* (A hidden value's words are cut short before the line wraps, at any width: whole in the tooltip, and whole here where
+     there's room.) */
+  .val.worded {
+    flex: 1000000 1 0;
+    min-width: 2em;
+    max-width: max-content;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
   /* (A chip, never wrapping: the status line keeps one line.) */
   .viewers {

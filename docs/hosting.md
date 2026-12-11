@@ -85,10 +85,12 @@ In two-window mode, **📺 Open it now** (or **Start game**) opens the audience 
 > them only to you.
 
 **🖨 Answer key** (under the mode cards, in **❔ Help** during the game, and in one window the status line's "check
-your 🖨 answer key" while a clue's answer is hidden, with **📄 Save** beside it) opens every round's clues, answers and host
-notes, the Final and the tiebreaker on a sheet in a window of its own, with a 🖨 Print button: keep that window off your
-stream. **📄 Save it as a file** saves the same page to open on your phone (the desktop app always saves it). Opened
-during the game, it marks the tiles already played and the Daily Doubles Start placed.
+your 🖨 answer key" while a clue's answer is hidden, or "what's hidden: 🖨 answer key" on a 📽️ Just slides tile with a
+card still covered, with **📄 Save** beside it) opens every round's clues, answers and host
+notes, what every covered card on a question holds (“Card 3: cat.png”, “Card 4: gives Mario”), the Final, the questions that ❓ Ask a question
+buttons ask (each by where its button is: “Space 12”, “Cave · Riddle cat”, a wheel's slice) and the tiebreaker on a
+sheet in a window of its own, with a 🖨 Print button: keep that window off your stream. **📄 Save it as a file** saves the same page to open on your phone (the desktop app always
+saves it). Opened during the game, it marks the tiles already played and the Daily Doubles Start placed.
 
 In a single window the stage keeps one size and place for the whole game, from the first board to the Final and the
 results, so a crop you set in OBS once fits every round. The host panel under it is the same height throughout (RPG and
@@ -224,8 +226,24 @@ video set to Sound only works the same, but viewers never see the video; if they
 place, you can also click that on your stage to play or pause it. If it won't play, viewers see nothing there, and the row's **▶ Open on YouTube ↗** opens it for you.
 
 **± Points…** gives a different amount. **↩ Put back (keep tile)** (`Shift+Esc`) closes the clue but keeps the
-tile playable. `Esc` does the same while no points were given and the answer isn't showing; after that it's ▦ Done ▶
-board at once.
+tile playable. `Esc` does the same while no points or prize were given and the answer isn't showing; after that it's
+▦ Done ▶ board at once.
+
+### A tile with a hidden value
+
+Some tiles may not say what they're worth: the board shows **?**, or words like "Mystery", in the value's place. It's
+the game's maker who hides them, with the tile's 🙈 Hidden in play tick. Viewers see the value once you show it:
+
+- **👁 Show value** (`V`), beside the value in the panel or in the tile's right-click menu, shows it on the board, on the
+  stage and on the phones. **🙈 Hide value** (`V` again) or `Ctrl+Z` hides it again.
+- Giving points for the tile shows it too. `Ctrl+Z` of the points hides it again.
+
+In a single window, where viewers see your panel, the panel doesn't say the value either: the buttons say **✔ Right Ann
++?**, and still give the tile's real value. Type an amount to give another. With the audience window open your own board
+and panel say it with a 🙈 (**$400 🙈**): viewers don't see it yet. The 🖨 answer key always has it.
+
+A Daily Double's or an Everyone wagers tile's value can't be shown while it's open, as it's played for the wagers: it
+shows once it's judged.
 
 ### Pictures and text on the stage
 
@@ -293,9 +311,22 @@ words and color), or on the stage from a picture's menu (**🙈 Hide it under a 
   window you see what viewers see (a hidden one isn't there to click: use the 🙈 Hidden here row), and you can't edit a
   covered one until you uncover it.
 
-**A reveal board**: make a tile whose slide holds covered pictures (cards 1, 2, 3…), and tick **No answer (just its
-slides)** in its clue editor. In play, uncover them one by one as the players (or teams) pick them. There's no
-**👁 Reveal answer** on that tile: after its last slide the blue button is **▦ Done ▶ board**.
+**A reveal board**: make a tile whose slide holds covered pictures (cards 1, 2, 3…), and make its **Type** 📽️ **Just
+slides** in its clue editor. In play, uncover them one by one as the players (or teams) pick them. There's no
+**👁 Reveal answer** on that tile: after its last slide the blue button is **▦ Done ▶ board**. With phone buzzers on, they
+stay off on that tile until you press `U`: a number key only picks a player, and `0` lets go of them.
+
+**Prizes**: a picture set to give a token (its 💠 Prize in the editor) gets a button in the host panel once viewers can
+see it, beside 🙈 Hidden here: **Give Ann: [Mario] [Peach]**.
+
+- It goes to the player you picked; with nobody picked, to the one you marked right on this visit, else to whoever
+  picked the tile. The name shows before you press.
+- One press gives one prize, and the button becomes **✓ Mario to Ann**. Press that, or `Ctrl+Z`, to take it back. Give any
+  of them, or none. The picture stays as it is.
+- A one-of-a-kind token someone already has asks first: "Bob has Mario: move to Ann?".
+- A 🔒 token says only "a token" in a single window, with its card's number.
+- After a prize, `Esc` uses the tile up. **↩ Put back** (`Shift+Esc`) keeps the tile on the board with that prize
+  taken, for a wall of prizes you come back to.
 
 ### Questions that give tokens
 
@@ -399,6 +430,15 @@ shows it at once.
 
 In the reveals, **½ Halve** and **0 Nullify** beside a player's wager halve it (rounded down) or make it 0. If
 they're already judged, their points change with it. `Ctrl+Z` undoes it.
+
+### Everyone wagers tiles
+
+Picking a 💰 Everyone wagers tile on a board plays it as a Final, with the same steps and keys: the wagers (from phones, or
+typed by you), **Show question ▶**, **👁 Reveal answer**, then each player's answer and wager, judged with **✔ Right** or
+**✘ Wrong**. Everyone can play it, also at 0 or less; untick whoever sits out. After the last player **▦ Done ▶ board** goes
+back to the board, and the pick goes on as after a clue nobody got right. The tile's 🎁 reward, if it has one, goes to every
+player you judge right. Picked by mistake? At the wagers, **↩ Back to the board** leaves it to play later, its wagers kept.
+Your board marks the tile 💰 only while the audience window is open, since viewers aren't told which tile it is.
 
 ### Ties
 
@@ -536,7 +576,8 @@ latecomer's phone can be checked mid-show. Opening a tile ends a test that's run
 ### Buzzing
 
 - The buzzers open when the clue does, or when you press `U` (**🔔 Open the buzzers**), as **⚖ Rules › Countdown** says.
-  Changed during the game, it counts from the next clue.
+  Changed during the game, it counts from the next clue. On a 📽️ **Just slides** tile they always wait for `U`: until
+  then `1`–`9` only picks a player (the phones still say "Get ready…", with no Pass) and `0` lets go of them.
 - The fastest reaction wins, timed on each phone, so the usual delay of a phone's connection doesn't cost the buzz. A very
   slow one (more than about 0.4 s there and back) can still lose a close race.
 - Every buzz is listed in the panel, fastest first. A wrong answer locks that player out and the next one answers.
@@ -571,7 +612,7 @@ can’t join it again for 2 minutes.", **Keep them** or **⛔ Kick all**); under
 
 ### Wagers and answers on phones
 
-On a Daily Double or Final, players type their wager on their phone; it fills your wager box (marked 📱), and viewers
+On a Daily Double, an Everyone wagers tile or the Final, players type their wager on their phone; it fills your wager box (marked 📱), and viewers
 see it only when you show it (a Daily Double's as its question opens, with ⚖ Show the Daily Double wager; the Final's at
 the reveals). The phone's box says which ("Your wager (shown on stream with the question)", "… if the host shows it").
 The phone shows their max and won't send more (unless you ticked Ignore the limit), and over the box where

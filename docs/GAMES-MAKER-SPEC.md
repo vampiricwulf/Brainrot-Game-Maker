@@ -325,6 +325,7 @@ interface Session {
 - Today's `game.final` becomes a round with `mode: 'final'`: name, category, question and answer slides, think time,
   and "players with $0 or less can play".
 - It can go **anywhere in the round list and appear more than once**, e.g. a mid-game wager round.
+- A wager question in the middle of a board is a tile instead, of the Type 💰 Everyone wagers (`SPEC.md` §6.4, "An Everyone wagers tile").
 - Its state (wagers, order, shown, results, step) moves into `session.rounds[roundId]`.
 - Its host controls, keys (N, C/X) and audience screens are today's, unchanged.
 - The "Final is off" toggle disappears. To skip it, the round is removed or not added.

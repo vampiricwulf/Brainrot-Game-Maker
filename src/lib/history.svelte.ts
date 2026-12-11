@@ -91,6 +91,8 @@ export interface StepOptions {
   during?: 'play';
   /** Show "‹label› · Undo" once it's made (for editors without a notice of their own). */
   notify?: boolean;
+  /** More for that note to say after the label (" · 2 cards now go to nobody…"), which the History leaves out. */
+  said?: string;
 }
 
 /**
@@ -179,7 +181,7 @@ let dropped: { steps: HistoryEntry[]; marks: Mark[]; after: string } | null = nu
 
 const applyingFns = new Set<() => void>();
 const appliedFns = new Set<(e: HistoryEntry, dir: 1 | -1, via: Via) => void>();
-const notifyFns = new Set<(e: HistoryEntry) => void>();
+const notifyFns = new Set<(e: HistoryEntry, said: string) => void>();
 const droppedFns = new Set<(count: number, after: HistoryEntry) => void>();
 
 const focused = (): Element | null => (typeof document === 'undefined' ? null : document.activeElement);
@@ -326,7 +328,7 @@ function finish(explicit: { label: string | null; opts: StepOptions } | null): v
   if (media.length) entry.media = media;
   if (blobs.length) entry.blobs = blobs;
   if (!merge(entry, before, after)) add(entry);
-  if (opts.notify) for (const fn of notifyFns) fn(entry);
+  if (opts.notify) for (const fn of notifyFns) fn(entry, opts.said ?? '');
 }
 
 /** Two rows of one list (two cards, two wheels), neither a slide item. */
@@ -851,8 +853,8 @@ export function onDropped(fn: (count: number, after: HistoryEntry) => void): () 
   return () => droppedFns.delete(fn);
 }
 
-/** Called when a step made with `notify: true` is made. */
-export function onNotify(fn: (e: HistoryEntry) => void): () => void {
+/** Called when a step made with `notify: true` is made (`said`: what its note says after the label, or ''). */
+export function onNotify(fn: (e: HistoryEntry, said: string) => void): () => void {
   notifyFns.add(fn);
   return () => notifyFns.delete(fn);
 }

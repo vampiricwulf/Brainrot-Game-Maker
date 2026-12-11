@@ -19,6 +19,7 @@ import {
   formatPoints,
   isBoard,
   isBoardGame,
+  playsNoAnswer,
   roundName,
   type Action,
   type AskedQuestion,
@@ -29,6 +30,7 @@ import {
   type Session,
 } from '../../lib/model';
 import { cardDone, draftDeltas, scoreCards, scoreCardsLeft, scoreDraft, wheelSpentUp, type ScoreCard } from '../../lib/overlay';
+import { prizeGivenTo } from '../../lib/prizes';
 import { partnerCandidates, partnerChoiceLabel, partnerPickStep, sidesOn } from '../../lib/partner';
 import {
   answerShowing,
@@ -51,6 +53,7 @@ import {
   typedAnswer,
   askedUp,
   askTag,
+  wagerTile,
 } from '../../lib/session';
 import { isRespin, needsSource, sliceLabel } from '../../lib/tools';
 import { boardNow, decidingAction, isMover, landingRan, moverDiceName, moverResult } from '../boardgame/bgops';
@@ -392,6 +395,11 @@ export type GoCtx = {
   cards: { id: Id; name: string; to: Id[]; full?: string }[];
   /** One window: a Daily Double wager sent from a phone, not on screen yet. */
   ddHidden: boolean;
+  /**
+   * One window, and the Amount is the open tile's value, hidden in play (worth.ts amountHidden): the lines say "+?" and
+   * "−?", never it. (A pop-up's worth, a Daily Double's wager and a number the host typed are said.)
+   */
+  worthHidden: boolean;
   /** Misses cost nothing now (the round's rule, else the game's): a − on a question marks it wrong and takes nothing. */
   missFree?: boolean;
   /** "Ignore the limit" is ticked: a Daily Double's or the Final's wager may be over the max. */
@@ -566,14 +574,16 @@ export function mainStep(c: GoCtx): Step | null {
   return null;
 }
 
-/** On past the Final: the next round by its name, or 🏆 Results ▶. */
-const finishVerb = (c: GoCtx): FlowVerb => onVerb(c.game, c.session.currentRound);
+/** On past the Final: the next round by its name, or 🏆 Results ▶. From a 💰 wager tile: ▦ Done ▶ board. */
+const finishVerb = (c: GoCtx): FlowVerb =>
+  // (Not the clue's whole tooltip: Esc doesn't close a wager tile.)
+  wagerTile(c.session, c.game) ? { ...FLOW.done, title: 'Back to the board, the tile used' } : onVerb(c.game, c.session.currentRound);
 
 /**
  * The Final's step: Show question ▶ (the wagers; nobody plays: on past it), its question slides, 👁 Reveal answer, Start
  * player reveals ▶, then the reveals one by one (Show their answer ▶, Show their wager ▶, Next player ▶) and 🏆 Results ▶ (or
  * Next: <round> ▶). With the spotlit player's verdict due, it's what comes after it: Next player ▶, or for the last one
- * 🏆 Results ▶ (it asks for the verdict first).
+ * 🏆 Results ▶ (it asks for the verdict first). A 💰 wager tile's are the same, with ▦ Done ▶ board at the end.
  */
 function finalStepOf(c: GoCtx): Step | null {
   const s = c.session;
@@ -585,7 +595,11 @@ function finalStepOf(c: GoCtx): Step | null {
     return f.players.length
       ? n({ ...FLOW.showQuestion, title: 'The question goes on screen, for the wagers in' }, 'finalshow', c.act.finalShow, { enterIsNext: true })
       : // (Nobody plays it: N twice goes on, as at the reveals' end; a click at once.)
-        n({ ...finishVerb(c), title: 'Nobody plays this Final: on past it' }, 'finalshow', c.act.finalShow);
+        n(
+          { ...finishVerb(c), title: wagerTile(s, c.game) ? 'Nobody plays this tile: back to the board' : 'Nobody plays this Final: on past it' },
+          'finalshow',
+          c.act.finalShow,
+        );
   if (step === 'question') {
     const pos = slidePosition(s, c.game);
     if (pos && pos.at < pos.of) return n(FLOW.nextSlide(pos.at, pos.of), 'slide', c.act.slide, { flow: 'pager' });
@@ -768,6 +782,15 @@ const minusWord = (c: GoCtx) => (c.missFree ? '✘ Wrong' : '− Take');
 const minusAria = (c: GoCtx, who: string, pts: string, verdict = false) =>
   c.missFree ? `Mark ${who} wrong (it costs nothing)` : verdict ? `${who} is wrong, minus ${pts}` : `Take ${pts} from ${who}`;
 
+/** The points `a` as a line's + and − say them, and read aloud: the tile's value not while it's hidden (GoCtx.worthHidden). */
+const ptsSaid = (c: GoCtx, a: number): { up: string; down: string; aria: string } => {
+  if (c.worthHidden) return { up: '+?', down: '?', aria: 'the tile’s value' };
+  const pts = formatPoints(a, sym(c));
+  return { up: pts, down: pts, aria: pts };
+};
+/** The points ✔ / ✘ would give now: the Amount box's, else the tile's value. */
+const amountNow = (c: GoCtx, value: number): number => (c.amount != null && Number.isFinite(c.amount) ? Math.abs(c.amount) : value);
+
 /** Points not given before the tile closes: a Daily Double's player, the players picked (3.4 A). */
 function scoreItems(c: GoCtx): LeftItem[] {
   const s = c.session;
@@ -806,10 +829,14 @@ function scoreItems(c: GoCtx): LeftItem[] {
       ],
     });
   }
-  const picked = c.selected.filter((id) => id !== ddId && !c.marks[id] && s.players.some((p) => p.id === id));
+  // (One handed a 💠 Prize on this visit got what the tile had for them.)
+  const picked = c.selected.filter((id) => id !== ddId && !c.marks[id] && !prizeGivenTo(s, info.clue.id, id) && s.players.some((p) => p.id === id));
   if (!picked.length) return out;
-  const a = c.amount != null && Number.isFinite(c.amount) ? Math.abs(c.amount) : info.value;
-  const pts = formatPoints(a, sym(c));
+  const a = amountNow(c, info.value);
+  // (A tile with no answer step: a pick there is often just whose go it is, so it's asked about only with points to give.)
+  const stepless = playsNoAnswer(info.clue);
+  if (stepless && a === 0) return out;
+  const { up, down, aria } = ptsSaid(c, a);
   if (picked.length === 1) {
     const id = picked[0];
     const who = name(c, id);
@@ -817,24 +844,24 @@ function scoreItems(c: GoCtx): LeftItem[] {
     out.push({
       id: 'picked',
       kind: 'loss',
-      text: `${who} is answering and has no points for this clue yet.`,
+      text: stepless ? `${who} is picked and has no points for this tile yet.` : `${who} is answering and has no points for this clue yet.`,
       lost: 'no points',
       quick: [
         {
-          label: `${plus(who, pts, v)} ▶ board`,
+          label: `${plus(who, up, v)} ▶ board`,
           enter: true,
           then: 'go',
           tone: 'good',
           run: () => c.act.award(1, [id], a, false, v),
-          aria: `${plusAria(who, pts, v)}, then back to the board`,
+          aria: `${plusAria(who, aria, v)}, then back to the board`,
         },
         {
-          label: `${minus(c, who, pts, v)} ▶ board`,
+          label: `${minus(c, who, down, v)} ▶ board`,
           key: '⇧⏎',
           then: 'go',
           tone: 'bad',
           run: () => c.act.award(-1, [id], a, false, v),
-          aria: `${minusAria(c, who, pts, v)}, then back to the board`,
+          aria: `${minusAria(c, who, aria, v)}, then back to the board`,
         },
       ],
     });
@@ -849,18 +876,21 @@ function scoreItems(c: GoCtx): LeftItem[] {
       quick: picked.flatMap((id): Quick[] => {
         const who = name(c, id);
         return [
-          { line: who, label: `＋ Give ${pts}`, then: 'keep', tone: 'good', run: () => c.act.award(1, [id], a, true), aria: `Give ${who} ${pts}` },
-          { line: who, label: minusWord(c), then: 'keep', tone: 'bad', run: () => c.act.award(-1, [id], a, true), aria: minusAria(c, who, pts) },
+          { line: who, label: `＋ Give ${up}`, then: 'keep', tone: 'good', run: () => c.act.award(1, [id], a, true), aria: `Give ${who} ${aria}` },
+          { line: who, label: minusWord(c), then: 'keep', tone: 'bad', run: () => c.act.award(-1, [id], a, true), aria: minusAria(c, who, aria) },
         ];
       }),
     });
   return out;
 }
 
-/** A ✍ clue's answers in and not judged, at ▦ Done ▶ board (3.4 C): names and counts, never the words. */
+/**
+ * A ✍ clue's answers in and not judged, at ▦ Done ▶ board (3.4 C): names and counts, never the words. Not on a tile with
+ * no answer step with no points to give (amountNow): nobody loses points there.
+ */
 function judgeItems(c: GoCtx): LeftItem[] {
   const info = currentClueInfo(c.session, c.game);
-  if (!c.everyone || !c.answers || !info) return [];
+  if (!c.everyone || !c.answers || !info || (playsNoAnswer(info.clue) && amountNow(c, info.value) === 0)) return [];
   const judged = judgedOn(c.session, info.clue.id);
   const inIds = c.session.players.filter((p) => c.answers?.seats[p.id]).map((p) => p.id);
   const left = inIds.filter((id) => !judged[id]);
@@ -1168,7 +1198,7 @@ function cardItems(c: GoCtx, final = false): LeftItem[] {
     id: `card:${k.id}`,
     kind: 'first',
     box: `card:${k.id}`,
-    text: `${final ? `The Final’s ${k.name.charAt(0).toLowerCase()}${k.name.slice(1)}` : k.name} hasn’t gone to ${named(c, k.to)} yet.`,
+    text: `${final ? `The ${wagerTile(c.session, c.game) ? 'tile' : 'Final'}’s ${k.name.charAt(0).toLowerCase()}${k.name.slice(1)}` : k.name} hasn’t gone to ${named(c, k.to)} yet.`,
     quick: [
       {
         label: '📤 Send it',
@@ -1369,7 +1399,7 @@ function partnerPlayItems(c: GoCtx): LeftItem[] {
     // (One picked to steal it, with their number: right or wrong next.)
     if (on) {
       const who = name(c, on);
-      const pts = formatPoints(a, sym(c));
+      const { up, down, aria } = ptsSaid(c, a);
       // (A steal open: right or wrong at the clue's value, as the green and red buttons say; another amount on top.)
       const v = a === (info?.value ?? 0);
       return [
@@ -1380,20 +1410,20 @@ function partnerPlayItems(c: GoCtx): LeftItem[] {
           lost: 'nobody steals it',
           quick: [
             {
-              label: `${plus(who, pts, v)} ▶ reveal`,
+              label: `${plus(who, up, v)} ▶ reveal`,
               enter: true,
               then: 'go',
               tone: 'good',
               run: () => c.act.award(1, [on], a, false, v),
-              aria: `${plusAria(who, pts, v)}, then the answer`,
+              aria: `${plusAria(who, aria, v)}, then the answer`,
             },
             {
-              label: minus(c, who, pts, v),
+              label: minus(c, who, down, v),
               key: '⇧⏎',
               then: 'keep',
               tone: 'bad',
               run: () => c.act.award(-1, [on], a, false, v),
-              aria: minusAria(c, who, pts, v),
+              aria: minusAria(c, who, aria, v),
             },
           ],
         },
@@ -1715,7 +1745,7 @@ function popupItems(c: GoCtx, o: AskedQuestion): LeftItem[] {
   const picked = c.selected.filter((id) => !has(id) && c.session.players.some((p) => p.id === id));
   const a = c.amount != null && Number.isFinite(c.amount) ? Math.abs(c.amount) : (o.value ?? 0);
   if (!picked.length || !a) return [];
-  const pts = formatPoints(a, sym(c));
+  const { up, down, aria } = ptsSaid(c, a);
   if (picked.length === 1) {
     const id = picked[0];
     const who = name(c, id);
@@ -1729,20 +1759,20 @@ function popupItems(c: GoCtx, o: AskedQuestion): LeftItem[] {
         lost: 'no points',
         quick: [
           {
-            label: `${plus(who, pts, verdict)} and close it`,
+            label: `${plus(who, up, verdict)} and close it`,
             enter: true,
             then: 'go',
             tone: 'good',
             run: () => c.act.award(1, [id], a, false, verdict),
-            aria: `${plusAria(who, pts, verdict)}, then the question goes`,
+            aria: `${plusAria(who, aria, verdict)}, then the question goes`,
           },
           {
-            label: `${minus(c, who, pts, verdict)} and close it`,
+            label: `${minus(c, who, down, verdict)} and close it`,
             key: '⇧⏎',
             then: 'go',
             tone: 'bad',
             run: () => c.act.award(-1, [id], a, false, verdict),
-            aria: `${minusAria(c, who, pts, verdict)}, then the question goes`,
+            aria: `${minusAria(c, who, aria, verdict)}, then the question goes`,
           },
         ],
       },
@@ -1758,8 +1788,8 @@ function popupItems(c: GoCtx, o: AskedQuestion): LeftItem[] {
       quick: picked.flatMap((id): Quick[] => {
         const who = name(c, id);
         return [
-          { line: who, label: `＋ Give ${pts}`, then: 'keep', tone: 'good', run: () => c.act.award(1, [id], a, true), aria: `Give ${who} ${pts}` },
-          { line: who, label: minusWord(c), then: 'keep', tone: 'bad', run: () => c.act.award(-1, [id], a, true), aria: minusAria(c, who, pts) },
+          { line: who, label: `＋ Give ${up}`, then: 'keep', tone: 'good', run: () => c.act.award(1, [id], a, true), aria: `Give ${who} ${aria}` },
+          { line: who, label: minusWord(c), then: 'keep', tone: 'bad', run: () => c.act.award(-1, [id], a, true), aria: minusAria(c, who, aria) },
         ];
       }),
     },

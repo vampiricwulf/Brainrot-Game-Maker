@@ -8,16 +8,18 @@ import { app, hint, toast } from '../../lib/app.svelte';
 import { clueCardWords, formatPoints, newId } from '../../lib/model';
 import {
   backToBoard,
-  clueName,
+  clueNameSeen,
   clueScored,
   currentClueInfo,
   nameList,
+  answerless,
   playerName,
   score,
   ownPlayers,
   clueMarks,
   judgePartner,
   partnerSteal,
+  questionNext,
   stealersLeft,
 } from '../../lib/session';
 import {
@@ -508,7 +510,10 @@ export function createPartner(host: PartnerHost) {
       cardRecipients(session, s, card).map((t) => t.seat),
     );
     if (cardWords(card) || cardLinks(game, card).length)
-      void copyText(cardCopyText(game, card, i + 1, clueName(game, session.currentClue), to), `${W}’s words copied: paste them to ${to.join(', ') || 'them'}`);
+      void copyText(
+        cardCopyText(game, card, i + 1, clueNameSeen(game, session, session.currentClue), to),
+        `${W}’s words copied: paste them to ${to.join(', ') || 'them'}`,
+      );
     else void copyCardPicture(game, card, W, to.join(', ') || 'them');
   }
 
@@ -660,7 +665,13 @@ export function createPartner(host: PartnerHost) {
       const steal = partnerSteal(session);
       if (steal && !steal.by && !session.revealed) {
         // (Everyone who could steal it missed: nothing more to judge.)
-        hint(stealOpen() ? stealHint() : 'Everyone missed the steal: R reveals the answer');
+        const then =
+          !info || !answerless(info.clue)
+            ? 'R reveals the answer'
+            : questionNext(session, game, info.clue) === 'slide'
+              ? 'N shows the next slide'
+              : 'N goes back to the board';
+        hint(stealOpen() ? stealHint() : `Everyone missed the steal: ${then}`);
       } else hint(`${judgedText()} (Ctrl+Z takes it back)`);
       return true;
     }

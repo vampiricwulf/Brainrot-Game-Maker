@@ -8,6 +8,7 @@ import {
   clueCardName,
   clueValue,
   formatPoints,
+  playsNoAnswer,
   roundName,
   savedCardName,
   type Action,
@@ -30,14 +31,26 @@ import { cueName, hasBuiltin, type CueKey } from './sounds';
 import { letter } from './choices';
 import { fontLabel } from './fonts';
 import { PICKER_WORDS } from './picker';
-import { mediaPaths } from './usage';
+import { buttonPath, mediaPaths } from './usage';
 
 export type Side = 'q' | 'a';
 /** A board clue's or a Final's tabs: a question slide, the answer, or one of its 🤫 cards (its id in `slide`). */
 export type ClueSide = Side | 'card';
 
-/** A place in the editor: the tab, and what's open or selected in it. */
-export type Place =
+/**
+ * The tab of an "❓ Ask a question" button's ✎ Question… window: the button's id (`action`), then the side and the slide
+ * as a clue's. Only that window reads it, while it's open: nothing opens the window from it.
+ */
+export interface AskPart {
+  action: string;
+  side?: ClueSide;
+  slide?: string;
+}
+
+/** A place in the editor: the tab, and what's open or selected in it (and in a question button's window over it: `ask`). */
+export type Place = PagePlace & { ask?: AskPart };
+
+type PagePlace =
   | { tab: 'title' }
   /** `cue`: one sound's row (its key). */
   | { tab: 'sounds'; cue?: string }
@@ -150,17 +163,20 @@ export function placeAt(game: Game, path: readonly Seg[]): At {
     if (path[i + 3] === 'actions') actions(el.role.actions, i + 4, placeFor);
   }
 
-  /** Into a list of buttons (an object's, a space's, a zone's, an item's, a wheel slice's). */
+  /** Into a list of buttons (an object's, a space's, a zone's, an item's, a wheel slice's, a die face's or total's). */
   function actions(list: Action[] | undefined, i: number, placeFor: (element: string) => Place): void {
     owned = true;
     const a = byId<Action>(list, path[i]);
     if (!a) return;
+    /** In a question's ✎ Question… window: the place stays on the button's owner, with the window's tab. */
+    const ask = (side: ClueSide, slide?: string) => at.place && (at.place = { ...at.place, ask: { action: a.id, side, slide } });
     reached(i + 1, 'button', describeAction(game, a), undefined, false);
     if ((a.do === 'popup' || a.do === 'card') && path[i + 1] === 'slide') {
       at.crumbs.push(a.do === 'card' ? 'card' : a.do === 'popup' && a.talk ? 'dialogue' : 'pop-up');
       slide(a.slide, i + 2, placeFor);
     } else if (a.do === 'question' && (path[i + 1] === 'question' || path[i + 1] === 'answer')) {
       at.crumbs.push('question');
+      ask(path[i + 1] === 'question' ? 'q' : 'a');
       slide(a[path[i + 1] as 'question' | 'answer'], i + 2, placeFor);
     } else if (a.do === 'question' && (path[i + 1] === 'extraSlides' || path[i + 1] === 'cards')) {
       // (Its ✎ Question… dialog: a question slide after the first, "question 2", or a 🤫 card, "Card 2" or its name.)
@@ -171,9 +187,11 @@ export function placeAt(game: Game, path: readonly Seg[]): At {
       if (path[i + 1] === 'cards') {
         const card = list[n] as ClueCard;
         at.crumbs.push(clueCardName(card, n));
+        ask('card', card.id);
         reached(i + 3, 'card', card.name?.trim() || `card ${n + 1}`, '🤫', false);
       } else {
         at.crumbs.push(`${SIDE_NAME.q} ${n + 2}`);
+        ask('q', list[n].id);
         reached(i + 3, 'slide', `question slide ${n + 2}`, undefined, false);
       }
       slide(list[n], i + 3, placeFor);
@@ -211,18 +229,21 @@ export function placeAt(game: Game, path: readonly Seg[]): At {
         const clue = cat.clues[row];
         reached(6, 'clue', formatPoints(clueValue(r, row, clue), game.settings.currencySymbol));
         part({ kind: 'clue', category: cat.id, clue: clue.id });
+        // (A tile with no answer step asks nothing: its slides are "Slide 1, 2…", as its tabs and a slides round's are.)
+        const slidesOnly = playsNoAnswer(clue);
+        const question = slidesOnly ? 'Slide' : SIDE_NAME.q;
         if (path[6] === 'extraSlides') {
           // One of the clue's extra question slides ("Question 2").
-          at.crumbs.push(SIDE_NAME.q);
+          at.crumbs.push(question);
           part({ kind: 'clue', category: cat.id, clue: clue.id, side: 'q' });
           const n = clue.extraSlides?.findIndex((s) => s.id === path[7]) ?? -1;
           if (n < 0) return;
           const sl = clue.extraSlides![n];
-          at.crumbs[at.crumbs.length - 1] = `${SIDE_NAME.q} ${n + 2}`;
-          reached(8, 'slide', `question slide ${n + 2}`, undefined, false);
+          at.crumbs[at.crumbs.length - 1] = `${question} ${n + 2}`;
+          reached(8, 'slide', `${slidesOnly ? '' : 'question '}slide ${n + 2}`, undefined, false);
           const at8 = { kind: 'clue', category: cat.id, clue: clue.id, side: 'q', slide: sl.id } as const;
           part(at8);
-          slide(sl, 8, (element) => ({ tab: 'round', round: id, part: { ...at8, element } }), 'q');
+          slide(sl, 8, (element) => ({ tab: 'round', round: id, part: { ...at8, element } }), slidesOnly ? undefined : 'q');
           return;
         }
         if (path[6] === 'choices') {
@@ -255,13 +276,13 @@ export function placeAt(game: Game, path: readonly Seg[]): At {
         const side = path[6] === 'questionSlide' ? 'q' : path[6] === 'answerSlide' ? 'a' : null;
         if (!side) return;
         // (A clue with more question slides: "Question 1".)
-        at.crumbs.push(side === 'q' && clue.extraSlides?.length ? `${SIDE_NAME.q} 1` : SIDE_NAME[side]);
+        at.crumbs.push(side === 'a' ? SIDE_NAME.a : clue.extraSlides?.length ? `${question} 1` : question);
         part({ kind: 'clue', category: cat.id, clue: clue.id, side });
         slide(
           clue[path[6] as 'questionSlide'],
           7,
           (element) => ({ tab: 'round', round: id, part: { kind: 'clue', category: cat.id, clue: clue.id, side, element } }),
-          side,
+          side === 'q' && slidesOnly ? undefined : side,
         );
       }
     } else if (r.mode === 'final') {
@@ -431,6 +452,16 @@ export function placeAt(game: Game, path: readonly Seg[]): At {
       if (!tool) break;
       reached(2, path[0] === 'wheels' ? 'wheel' : 'dice', tool.name);
       go({ tab: 'tools', [path[0] === 'wheels' ? 'wheel' : 'dice']: tool.id });
+      if (path[0] === 'dice') {
+        // A die face's buttons (its faces have no ids: by its place among them), or a total's.
+        const d = tool as Game['dice'][number];
+        const here = (): Place => ({ tab: 'tools', dice: d.id });
+        if (path[2] === 'dice' && path[4] === 'customFaces' && path[6] === 'actions')
+          actions(byId<(typeof d.dice)[number]>(d.dice, path[3])?.customFaces?.[Number(path[5])]?.actions, 7, here);
+        else if (path[2] === 'totalOutcomes' && path[4] === 'outcome' && path[5] === 'actions')
+          actions(byId<NonNullable<typeof d.totalOutcomes>[number]>(d.totalOutcomes, path[3])?.outcome.actions, 6, here);
+        break;
+      }
       const slice = path[2] === 'segments' ? byId<NonNullable<typeof tool.segments>[number]>(tool.segments, path[3]) : undefined;
       if (!slice) break;
       reached(4, 'slice', slice.label, undefined, false);
@@ -565,8 +596,9 @@ function useWord(path: readonly Seg[], at: At): string | null {
   if (k === 'icon') return 'icon';
   if (k === 'music') return 'music';
   if (at.noun === 'slice') return `slice “${at.name}”`;
-  if (path.includes('customFaces')) return 'a face';
-  if (path.includes('totalOutcomes')) return 'a total';
+  // (Not one on a button there: placeAt goes on to it, and names the slide and the item.)
+  if (at.noun === 'dice' && path.includes('customFaces')) return 'a face';
+  if (at.noun === 'dice' && path.includes('totalOutcomes')) return 'a total';
   if (at.noun === 'button') return 'a button';
   return null;
 }
@@ -618,6 +650,15 @@ export function placeWhere(place: Place): string | null {
     default:
       return null;
   }
+}
+
+/**
+ * The page the button `id` is on (its space, its object's screen, its token, its wheel…), as the steps made in its list
+ * have it: where a step made in its ✎ Question… window leads, with the window's own `ask`. Null: not in the game.
+ */
+export function buttonPlace(game: Game, id: string): Place | null {
+  const path = buttonPath(game, id);
+  return path && placeAt(game, path).place;
 }
 
 /** Where an item on a clue's (or its cards'), a Final's or the tiebreaker's slide is (a restyle starts there but changes other slides). */
@@ -731,6 +772,8 @@ const TOGGLES: Record<string, (on: boolean, who: string) => string> = {
   showName: (on, who) => (on ? `Showed the name of ${who}` : `Hid the name of ${who}`),
   statsShown: (on, who) => (on ? `Showed the stats of ${who} to viewers` : `Hid the stats of ${who} from viewers`),
 };
+/** 🙈 Hidden in play on a tile's value, or on every value of a row or a category (`what`: "the value of Memes $400"). */
+export const hidWords = (what: string, on: boolean): string => (on ? `Hid ${what} in play` : `Stopped hiding ${what}`);
 /** Fields that are words people type: a change says what they say now. */
 const TEXTS = new Set(['text', 'category', 'hostNotes', 'details', 'description', 'label', 'winNotes', 'notes']);
 const TILE_TYPES: Record<string, (tile: string) => string> = {
@@ -1020,6 +1063,9 @@ function itemChange(op: Op & { t: 'set' }, at: At, game: Game): string | null {
   return `Changed ${name} of ${what(at)}`;
 }
 
+/** A change to a slide item's 💠 Prize: which token it gives, or how many ("Changed what image “mario.png” gives"). */
+const prizeChange = (op: Op, at: At): string | null => (opPath(op)[at.depth] === 'gives' ? `Changed what ${what(at)} gives` : null);
+
 /**
  * A change to a partner clue's rules only: its points (the four boxes typed in, which make its Points Custom too) or its
  * part words. The editor names its other choices itself.
@@ -1194,7 +1240,9 @@ function labelOf(ops: readonly Op[], op: Op, at: At, moved: string[], alike: num
   // (Its words or its picture, or the whole of it.)
   if (at.noun === 'clue' && (own ? k === 'tileFace' : op.p.length === at.depth + 1 && op.p[at.depth] === 'tileFace')) return `Changed the tile face of ${tile}`;
   if (own && at.noun === 'clue' && k === 'everyone') return v ? `Made ${tile} ✍ Everyone answers` : `Took ✍ Everyone answers off ${tile}`;
+  if (own && at.noun === 'clue' && k === 'wager') return v ? `Made ${tile} 💰 Everyone wagers` : `Took 💰 Everyone wagers off ${tile}`;
   if (own && at.noun === 'clue' && k === 'mustPlay') return v ? `Set 🚫 No Pass on ${tile}` : `Took 🚫 No Pass off ${tile}`;
+  if (own && at.noun === 'clue' && k === 'hideValue') return hidWords(`the value of ${tile}`, !!v);
   if (own && at.noun === 'clue' && k === 'value') {
     const sym = after.settings.currencySymbol;
     const r = byId<Round>(after.rounds, op.p[1]);
@@ -1214,7 +1262,7 @@ function labelOf(ops: readonly Op[], op: Op, at: At, moved: string[], alike: num
     const field = k === 'text' ? (at.main ?? 'text') : fieldName(k);
     return typeof v === 'string' && v.trim() ? `Edited ${field}${quoted(v)}` : `Cleared the ${field}`;
   }
-  const textChange = op.t === 'set' ? (textBoxChange(op, at) ?? itemChange(op, at, after)) : null;
+  const textChange = op.t === 'set' ? (prizeChange(op, at) ?? textBoxChange(op, at) ?? itemChange(op, at, after)) : null;
   if (textChange) return textChange;
   return `Changed ${fieldName(typeof k === 'number' ? (op.p[op.p.length - 1] ?? k) : k)} of ${what(at)}`;
 }

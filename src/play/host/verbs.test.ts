@@ -35,6 +35,8 @@ describe('the host screen’s words for each step', () => {
       sendAndStart: '📤 Send and start [⏎]',
       sendCards: '📤 Send the cards (countdown running) [⏎]',
       startClock: '⏱️ Start the countdown (45 s) [⏎]',
+      valueShow: '👁 Show value [V]',
+      valueHide: '🙈 Hide value [V]',
       tiebreakerClue: '❓ Tiebreaker clue',
       rollOff: '🏁 Roll-off for the win [O]',
       keepPlaying: 'Keep playing',
@@ -65,6 +67,14 @@ describe('the host screen’s words for each step', () => {
   it('calls the T countdown the countdown, in a step’s words and its tooltip, and in the keys list (never the clock or a timer)', () => {
     const said = [...all().flatMap(([, v]) => [v.label, v.title ?? '']), ...[false, true].flatMap((p) => hostKeys(p).flatMap((g) => g.keys.flat()))];
     expect(said.filter((w) => /\bclock\b|\btimer\b/i.test(w))).toEqual([]);
+  });
+
+  it('says of Esc on a clue that a prize given uses the tile up, as points and a shown answer do', () => {
+    const keys = hostKeys(false)
+      .flatMap((g) => g.keys)
+      .find(([key]) => key === 'Esc')!;
+    for (const words of [FLOW.done.title, VERBS.done.title, keys[1]])
+      expect(words).toMatch(/points or (a )?prize (were )?given,? (or|and) the answer (not )?shown/);
   });
 
   it('gives each step its own words, and a key cap a few signs long', () => {

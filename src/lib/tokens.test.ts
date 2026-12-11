@@ -14,6 +14,8 @@ import {
   giveToken,
   makeUpToken,
   moveToken,
+  pileFits,
+  pileStep,
   setToken,
   shownLabel,
   spendLabel,
@@ -678,5 +680,52 @@ describe('a Spend whose 💯 score card waits (MERGES-3-SPEC §S.5, the owner’
     const { game, session, f } = lockpick();
     expect(spendToken(game, session, 'a', f, where(session))).toBe('🧪 Potion did nothing, so Ann keeps it (Open its card to confirm this one)');
     expect(n(game, session, 'a', f)).toBe(2);
+  });
+});
+
+describe('a pile handed over (an RPG screen’s, a 💠 Prize on a tile): pileFits and pileStep', () => {
+  it('pileFits: as many as there’s room for, or why none, in the viewer’s words', () => {
+    const { game, session, potion, hp, mario } = setup();
+    expect(pileFits(game, session, potion, 3, 'a', HOST_VIEWER)).toEqual({ fits: 3 });
+    setStat(session, 'a', hp, 8);
+    expect(pileFits(game, session, hp, 5, 'a', HOST_VIEWER)).toEqual({ fits: 2 });
+    setStat(session, 'a', hp, 10);
+    expect(pileFits(game, session, hp, 5, 'a', HOST_VIEWER)).toEqual({ why: 'Ann can’t carry any more HP (at most 10)' });
+    expect(pileFits(game, session, hp, 0, 'a', HOST_VIEWER)).toEqual({ fits: 0 });
+    setStat(session, 'b', mario, 1);
+    expect(pileFits(game, session, mario, 1, 'a', HOST_VIEWER)).toEqual({ why: 'Bob has Mario: not given' });
+    mario.audience = 'hidden';
+    hp.audience = 'hidden';
+    expect(pileFits(game, session, mario, 1, 'a', PANEL_VIEWER)).toEqual({ why: 'a token: not given' });
+    expect(pileFits(game, session, hp, 5, 'a', PANEL_VIEWER)).toEqual({ why: 'Ann can’t take more of that' });
+  });
+
+  it('pileStep: the tokens and the pile’s own record in one step, with its quiet words and the sound; Undo takes both back', () => {
+    const { game, session, tix, ring } = setup();
+    const live = newLive();
+    pileStep(game, session, 'a', tix, 2, ['2 for Ann'], () => (session.looseEls = { pile: true }), live);
+    expect(n(game, session, 'a', tix)).toBe(7);
+    expect(session.actionLog).toHaveLength(1);
+    expect(session.actionLog![0]).toMatchObject({ text: '2 for Ann' });
+    expect('quiet' in session.actionLog![0]).toBe(false);
+    expect(JSON.stringify(live)).toContain('pickUp');
+    undoAction(session, game);
+    expect(n(game, session, 'a', tix)).toBe(5);
+    expect(session.looseEls?.pile).toBeUndefined();
+    pileStep(game, session, 'a', ring, 1, ['The Ring', 'A token'], () => {});
+    expect(stepText(session.actionLog!.at(-1)!, true)).toBe('A token');
+    // (A token made up as it's picked up: inside the step, so Undo takes it away too.)
+    pileStep(
+      game,
+      session,
+      'b',
+      () => makeUpToken(session, 'Rock'),
+      1,
+      ['Rock'],
+      () => {},
+    );
+    expect(session.madeUp?.map((f) => f.name)).toEqual(['Rock']);
+    undoAction(session, game);
+    expect(session.madeUp).toBeUndefined();
   });
 });

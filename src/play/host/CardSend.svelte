@@ -33,11 +33,8 @@
   import {
     boardRounds,
     cardSlides,
-    categoryLabel,
     clueCardName,
-    clueValue,
     finalName,
-    formatPoints,
     getClue,
     isFinal,
     isRpg,
@@ -58,8 +55,21 @@
   import { buzzerOn, remote, roomHasCards, roomHasFiles, roomMembers } from '../../lib/remote.svelte';
   import { findIn, focusRef, screenElements, screenSlide, worldById } from '../../lib/rpg';
   import { objectSeen } from '../../lib/hidden';
-  import { cleanTo, fileItem, linkItem, listedCards, memberTo, quickSlide, savedCard, sendCard, sentSlide, sentToText, tileCard } from '../../lib/sentcards';
-  import { askedOnStream, currentClueInfo, currentFinal, finalReached, shownQuestionSlide, slidesRound } from '../../lib/session';
+  import {
+    cleanTo,
+    fileItem,
+    linkItem,
+    listedCards,
+    memberTo,
+    quickSlide,
+    savedCard,
+    sendCard,
+    sentSlide,
+    sentToText,
+    tileCard,
+    tileNow,
+  } from '../../lib/sentcards';
+  import { askedOnStream, clueNameHere, currentClueInfo, currentFinal, finalReached, shownQuestionSlide, slidesRound } from '../../lib/session';
   import { hideFromViewers } from '../../lib/sync.svelte';
   import { cardWindow, openCardWindow } from '../../lib/cardwindow.svelte';
   import { copyText } from '../standings';
@@ -191,20 +201,20 @@
       return { key: `saved:${c.id}`, saved: c.id, label: `${savedCardName(c, i)} · ${cardSummary(game, c)}${mark}` };
     });
   });
-  /** The tile open now (its clue id): its cards are listed in one window too. */
-  const openId = $derived(session.phase === 'clue' && session.currentClue ? getClue(game, session.currentClue)?.clue.id : undefined);
+  /** The tile open now (its clue id; a 💰 wager tile while it's up too): its cards are listed in one window too. */
+  const openId = $derived(tileNow(game, session));
   /**
    * Every tile's 🤫 card in the game, by tile and name ("Movies $400 · Clue tip · 1 line of words"; Card 1 unnamed):
    * never what's on it. In one window only those of tiles played or open: the list would tell viewers where an unplayed
    * Daily Double or partner clue is (the board never marks them).
    */
   const tiles = $derived.by((): FromEditor[] => {
-    const sym = game.settings.currencySymbol;
     const rounds = boardRounds(game);
     const out: FromEditor[] = [];
     for (const r of rounds) {
-      const prefix = rounds.length > 1 ? `${roundName(r, game.rounds.indexOf(r))} · ` : '';
-      for (const c of r.categories)
+      const round = game.rounds.indexOf(r);
+      const prefix = rounds.length > 1 ? `${roundName(r, round)} · ` : '';
+      for (const [cat, c] of r.categories.entries())
         c.clues.forEach((cl, row) => {
           if (cl.empty || (!dual && !session.used[cl.id] && cl.id !== openId)) return;
           cardSlides(cl).forEach((card, i) =>
@@ -212,7 +222,7 @@
               key: `${cl.id}/${card.id}`,
               clue: cl.id,
               card: card.id,
-              label: `${prefix}${categoryLabel(c)} ${formatPoints(clueValue(r, row, cl), sym)} · ${clueCardName(card, i)} · ${cardSummary(game, card)}`,
+              label: `${prefix}${clueNameHere(game, session, { round, cat, row }, dual)} · ${clueCardName(card, i)} · ${cardSummary(game, card)}`,
             }),
           );
         });

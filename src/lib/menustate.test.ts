@@ -74,7 +74,16 @@ describe('a thing’s menu (menuOf)', () => {
       kinds: { heading: 'Make it a…', items: [{ label: '✓ Standard', onclick: go }] },
       verbs: [{ label: '▶ Test it', onclick: go }],
       open: [menuItem.edit(go)],
-      lines: [{ heading: 'Row 2 · $400', delete: menuItem.delete('row 2', go), insert: [{ label: '＋ Insert below', onclick: go }], move: [menuItem.up(go)] }],
+      ticks: [{ label: '🙈 Value hidden in play', onclick: go }],
+      lines: [
+        {
+          heading: 'Row 2 · $400',
+          delete: menuItem.delete('row 2', go),
+          verbs: [{ label: '🙈 Hide this row’s values in play', onclick: go }],
+          insert: [{ label: '＋ Insert below', onclick: go }],
+          move: [menuItem.up(go)],
+        },
+      ],
       heading: 'Memes',
     });
     expect(names(m)).toEqual([
@@ -84,6 +93,8 @@ describe('a thing’s menu (menuOf)', () => {
       '▶ Test it',
       '[Make it a…]',
       '✓ Standard',
+      '—',
+      '🙈 Value hidden in play',
       '—',
       '✎ Rename',
       '⧉ Duplicate',
@@ -100,6 +111,7 @@ describe('a thing’s menu (menuOf)', () => {
       '[Row 2 · $400]',
       '▲ Move up',
       '＋ Insert below',
+      '🙈 Hide this row’s values in play',
       '🗑 Delete row 2',
       '—',
       '⌫ Clear its clues',

@@ -3,8 +3,14 @@
   Drawn inline (no box of their own), so they sit in the place's own row of options among its own fields (a tile's
   Value, No Pass…); `only` picks the ones drawn here, in that order. Their row's styles reach them (`.opts :global(…)`).
 -->
+<script module lang="ts">
+  /** The tooltip of "✍ Players type their answers on their phones", where everyone plays the question (a Final, a 💰 wager tile). */
+  export const PLAYERS_TYPE_TITLE =
+    'With phone buzzers: once the question shows, each player in it types their answer on their phone (on a team, anyone on it) until you show the answer. Only you see them until you reveal each one. Off, or without phone buzzers: they answer out loud or on paper.';
+</script>
+
 <script lang="ts">
-  import { app } from '../../lib/app.svelte';
+  import { editedGame } from '../../lib/app.svelte';
   import { clueCountdown, type QuestionParts } from '../../lib/model';
 
   let {
@@ -36,7 +42,7 @@
         aria-label="✍ Everyone answers {everyoneWords}"
         bind:checked={() => !!q.everyone, (v) => (v ? (q.everyone = true) : delete q.everyone)}
       />
-      ✍ Everyone answers<span class="more-words">{' '}{everyoneWords}</span></label
+      ✍ Everyone answers<span class="more-words typed-words">{' '}{everyoneWords}</span></label
     >
   {:else}
     <label class="field" title="Countdown when this {what} opens. Blank = game default, 0 = no countdown.">
@@ -48,7 +54,7 @@
         step="1"
         class="secs"
         {disabled}
-        placeholder={app.game.settings.defaultTimerSeconds ? String(app.game.settings.defaultTimerSeconds) : 'none'}
+        placeholder={editedGame().settings.defaultTimerSeconds ? String(editedGame().settings.defaultTimerSeconds) : 'none'}
         value={q.timerSeconds ?? ''}
         oninput={(e) => (q.timerSeconds = clueCountdown(e.currentTarget.value))}
         onchange={(e) => (e.currentTarget.value = q.timerSeconds === null || q.timerSeconds === undefined ? '' : String(q.timerSeconds))}

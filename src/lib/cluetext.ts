@@ -2,7 +2,20 @@
 // clues and their 🤫 cards, Final rounds and theirs, slides rounds, the tiebreaker and its): a font, a color and the rest of a
 // whole look (size, weight, outline…: Theme.clueLook). A clue whose text was given a look of its own keeps it, field by
 // field: one with its own size still takes a new color.
-import { cardSlides, isBoard, isFinal, isSlides, newTextEl, questionSlides, slidesOfClue, type Clue, type Game, type Slide, type TextEl } from './model';
+import {
+  cardSlides,
+  isBoard,
+  isFinal,
+  isSlides,
+  newTextEl,
+  questionSlides,
+  slidesOfClue,
+  type Action,
+  type Clue,
+  type Game,
+  type Slide,
+  type TextEl,
+} from './model';
 import { cardTitle } from './phonecard';
 import { CLUE_LOOK_KEYS, type ClueLook, type ClueLookKey, type Theme } from './theme';
 
@@ -168,6 +181,17 @@ export function followClueText(game: Game, slides: Slide[] = clueSlides(game)): 
     const t = mainText(s);
     if (t) followClueLook(game.theme, t);
   }
+}
+
+/**
+ * ❓ Ask a question buttons just made: their question and answer take the clue text, this once (clueSlides leaves
+ * buttons out, so a later Theme change doesn't reach them). Only for new ones: pass none that was there before.
+ */
+export function followQuestionButtons(game: Game, actions: readonly Action[]): void {
+  followClueText(
+    game,
+    actions.flatMap((a) => (a.do === 'question' ? [a.question, a.answer] : [])),
+  );
 }
 
 /**

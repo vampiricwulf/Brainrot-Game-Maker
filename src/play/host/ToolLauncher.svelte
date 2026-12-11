@@ -158,8 +158,8 @@
   /** A die from d2 to d1000 (a blank box, or a d1 that would tie every round, can't be rolled). */
   const sidesOk = $derived(!!sides && sides >= 2 && sides <= 1000);
 
-  /** On a board: how many of its categories have clues left (null: not on a board). */
-  const cats = $derived(game.rounds[session.currentRound]?.mode === 'board' ? openCategories(game, session).length : null);
+  /** On a board: how many of its categories have clues left (null: not on a board, or a 💰 wager tile of it is up, as in a Final). */
+  const cats = $derived(session.phase !== 'final' && game.rounds[session.currentRound]?.mode === 'board' ? openCategories(game, session).length : null);
 
   /** The button that opened the menu: Esc gives it the focus back. */
   let opener: HTMLElement | null = null;
@@ -182,9 +182,10 @@
   }
   /** What 🤫 Cards' tooltip says: what it's for, or how many are out and what to do. */
   const cardsTip = $derived(
+    // (Never the Final by name: this is on stream in one window, mid-board and over a 💰 Everyone wagers tile too.)
     out
       ? `🤫 Cards · ${out} out: ${outWarn ? '⚠ one isn’t all on the phones: open Out now to see which, and what to do' : 'Out now sends one again or takes it back; Send a card sends another'}`
-      : '🤫 Cards: send a private card to some players’ phones, any time (one of your 🤫 Cards, a tile’s or a Final’s, or a quick one), or show it in a 🪟 card window for one with no phone: only they see it, never on stream',
+      : '🤫 Cards: send a private card to some players’ phones, any time (one of your 🤫 Cards, one made on a question, or a quick one), or show it in a 🪟 card window for one with no phone: only they see it, never on stream',
   );
   /** A Tab (or Shift+Tab) press is moving the focus now (until the next task), while a menu is open. */
   let tabbing = false;

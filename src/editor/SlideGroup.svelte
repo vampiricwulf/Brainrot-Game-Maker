@@ -1,13 +1,16 @@
 <!--
-  The open slide's buttons, one group right after the slide tabs (the clue editor's and SlideTabs'): ＋ Add slide (and
+  The open slide's buttons, one group right after the slide tabs (SlideTabs): ＋ Add slide (and
   ＋ 🤫 Card), ⧉ Duplicate slide, 📋 Copy slide, 📋 Paste slide (as a new slide; its ▾: over this one, one undo step), ◀ ▶,
   then 🗑 Delete slide apart at the right. Always there, greyed where the open tab can't do it (the Answer); on a 🤫
-  card's tab they're the card's (⧉ Duplicate card, ◀ ▶ among the cards, 🗑 Delete card).
+  card's tab they're the card's (⧉ Duplicate card, ◀ ▶ among the cards, 🗑 Delete card). Where the whole question can be
+  copied (a tile's, a Final's and the tiebreaker's editor), 📋 Question ▾ (QuestionMenu) after 📋 Paste slide has
+  📋 Copy question and 📋 Paste question (one button, so the group still fits beside the tabs of a laptop's clue editor).
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { dropMenu } from '../lib/menustate.svelte';
   import { oneShot } from '../lib/oneshot';
+  import QuestionMenu from './QuestionMenu.svelte';
 
   let {
     tab,
@@ -24,13 +27,16 @@
     onpaste,
     onmove,
     ondelete,
+    onquestioncopy,
+    onquestionpaste,
+    questionCopied = false,
   }: {
     /** The tab open: a question slide, the Answer or a 🤫 card. */
     tab: 'q' | 'a' | 'card';
     /** The open slide's place among the question slides (a card's among the cards), and how many there are. */
     at: number;
     count: number;
-    /** Slides with nothing to answer (a slides round). */
+    /** Slides with nothing to answer (a slides round, a 📽️ Just slides tile). */
     plain?: boolean;
     /** A slide is copied (📋 Paste slide works). */
     copied: boolean;
@@ -46,6 +52,11 @@
     onpaste: (over: boolean) => void;
     onmove: (d: -1 | 1) => void;
     ondelete: () => void;
+    /** 📋 Question ▾'s 📋 Copy question and 📋 Paste question, on whichever tab (left out: not offered: a slides round, a button's window). */
+    onquestioncopy?: () => void;
+    onquestionpaste?: () => void;
+    /** A question (or a whole clue) is copied. */
+    questionCopied?: boolean;
   } = $props();
 
   const card = $derived(tab === 'card');
@@ -79,7 +90,7 @@
       title={!copied
         ? noCopy
         : card
-          ? 'On a card’s tab, ▾ pastes over the card; a new slide is pasted from a question slide’s tab'
+          ? `On a card’s tab, ▾ pastes over the card; a new slide is pasted from a ${plain ? '' : 'question '}slide’s tab`
           : tab === 'a'
             ? 'The copied slide as a new question slide, before the answer (Ctrl+V on its tab)'
             : 'The copied slide as a new slide, right after this one (Ctrl+V on its tab)'}>📋 Paste slide</button
@@ -100,6 +111,9 @@
       title={copied ? 'Paste over this one instead' : noCopy}>▾</button
     >
   </span>
+  {#if onquestioncopy && onquestionpaste}
+    <QuestionMenu oncopy={onquestioncopy} onpaste={onquestionpaste} copied={questionCopied} />
+  {/if}
   <button
     class="ghost small"
     onclick={() => onmove(-1)}

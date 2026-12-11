@@ -126,7 +126,15 @@
         <button class="ghost modal-x" onclick={onclose} aria-label="Close" title="Close (Esc)">✕</button>
       </div>
       <div class="body"
-        ><SlideEditor {slide} quiet={!dual} coverable={!(placed && isBoardMoment(key))} placeholder="Click to type" fill fallbackBg="var(--tile)" /></div
+        ><SlideEditor
+          {slide}
+          quiet={!dual}
+          stageitems={!placed}
+          coverable={!(placed && isBoardMoment(key))}
+          placeholder="Click to type"
+          fill
+          fallbackBg="var(--tile)"
+        /></div
       >
     </div>
   </div>

@@ -11,7 +11,7 @@
   import { bringBackDropped, canBringBack, history, onApplied, onDropped, onNotify, redo, undo, type HistoryEntry } from '../lib/history.svelte';
   import { goTo } from '../lib/nav.svelte';
   import { announce } from '../lib/announce';
-  import { toast } from '../lib/app.svelte';
+  import { toast, toastMs } from '../lib/app.svelte';
 
   /** The History tab is showing: it shows the steps itself. */
   let { quiet = false }: { quiet?: boolean } = $props();
@@ -20,19 +20,22 @@
   /**
    * `count`: the undone steps a new step dropped (`entry`, that step); `named`: that step is one an editor announces
    * ("Deleted category “Memes”"), said in the same note, whose ↶ Undo brings the dropped steps back too.
+   * `more`: what that step's note says after its name (StepOptions.said).
    */
-  let notice = $state<{ kind: Kind; entry: HistoryEntry; index: number; count?: number; named?: boolean } | null>(null);
+  let notice = $state<{ kind: Kind; entry: HistoryEntry; index: number; count?: number; named?: boolean; more?: string } | null>(null);
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  function show(kind: Kind, entry: HistoryEntry, ms: number): void {
+  function show(kind: Kind, entry: HistoryEntry, ms: number, more = ''): void {
     // (Once the page has caught up: a window that made the step as it closes, like Import clues, is gone by then.)
     const index = history.index;
     setTimeout(() => {
       if (history.index !== index) return;
-      const said = [kind === 'made' ? entry.label : `${kind === 'undid' ? 'Undid' : 'Redid'} ${entry.label}`, entry.where].filter(Boolean).join(' · ');
+      const said = [kind === 'made' ? entry.label + more : `${kind === 'undid' ? 'Undid' : 'Redid'} ${entry.label}`, entry.where].filter(Boolean).join(' · ');
       // A window is open (the clue editor): the note would be under it, so a toast above it says what happened.
       if (document.querySelector('[aria-modal="true"]')) return toast(`${kind === 'undid' ? '↶ ' : kind === 'redid' ? '↷ ' : ''}${said}`);
-      place(kind, entry, ms, said);
+      // (One with more to say stays as long as a toast of its words.)
+      place(kind, entry, more ? Math.max(ms, toastMs(said)) : ms, said);
+      if (notice && more) notice.more = more;
     });
   }
 
@@ -54,10 +57,10 @@
       else announce([`${dir < 0 ? 'Undid' : 'Redid'} ${e.label}`, e.where].filter(Boolean).join(' · '));
     });
     // (A step announced that also dropped undone steps: its note says both, so its ↶ Undo never loses them unsaid.)
-    const offNotify = onNotify((e) => {
+    const offNotify = onNotify((e, more) => {
       if (quiet) return;
-      if (notice?.kind === 'dropped' && notice.entry.id === e.id) notice = { ...notice, named: true };
-      else show('made', e, 6000);
+      if (notice?.kind === 'dropped' && notice.entry.id === e.id) notice = { ...notice, named: true, more };
+      else show('made', e, 6000, more);
     });
     const offDropped = onDropped((count, e) => {
       const said = `Dropped ${count} undone ${count === 1 ? 'step' : 'steps'}`;
@@ -154,15 +157,15 @@
       aria-label="Last change"
       title={kind === 'dropped'
         ? 'A new change drops the steps you undid (↷): Undo takes it back and brings them back (over a window, Shift+Tab reaches it)'
-        : [entry.label, entry.where].filter(Boolean).join(' · ')}
+        : [entry.label + (notice.more ?? ''), entry.where].filter(Boolean).join(' · ')}
     >
-      <span class="text">
+      <span class="text" class:long={!!notice.more}>
         {#if kind === 'dropped'}
-          {#if notice.named}{entry.label} ·{/if}
+          {#if notice.named}{entry.label}{notice.more} ·{/if}
           {notice.named ? 'dropped' : 'Dropped'}
           {notice.count} undone {notice.count === 1 ? 'step' : 'steps'}
         {:else if kind === 'made'}
-          {entry.label}
+          {entry.label}{notice.more}
         {:else}
           {kind === 'undid' ? '↶ Undid' : '↷ Redid'} <b>{entry.label}</b>
         {/if}
@@ -204,6 +207,10 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  /* (What it says besides its name is read whole, over more than one line.) */
+  .text.long {
+    white-space: normal;
   }
   button {
     flex-shrink: 0;

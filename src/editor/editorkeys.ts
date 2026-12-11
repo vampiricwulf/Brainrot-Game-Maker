@@ -60,7 +60,7 @@ export const EDITOR_KEYS: KeyGroup[] = [
       ['Drag a category', 'Move it'],
       [
         'Right-click a tile',
-        'Edit; Make it a… (standard, ⭐ Daily Double, 🤝 partner clue, 🎡 wheel or 🎲 dice tile, ✍ Everyone answers, ⬚ empty); copy, paste; its row (“Row 2 · $400”: move, insert above or below, delete); clear it last',
+        'Edit; Make it a… (standard, ⭐ Daily Double, 🤝 partner clue, 🎡 wheel or 🎲 dice tile, 💰 Everyone wagers, ✍ Everyone answers, ⬚ empty); copy, paste; its row (“Row 2 · $400”: move, insert above or below, delete); clear it last',
       ],
       ['Ctrl+C / Ctrl+V on a category’s ⋯', 'Copy the whole category / paste it over this one (between rounds and games)'],
       [

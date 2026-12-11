@@ -31,6 +31,8 @@ export interface MenuLine {
   heading: string;
   move?: MenuItem[];
   insert?: MenuItem[];
+  /** What the whole row or column can be set to ("🙈 Hide this row’s values in play"). */
+  verbs?: MenuItem[];
   delete?: MenuItem;
 }
 
@@ -49,6 +51,8 @@ export interface MenuParts {
   verbs?: MenuItem[];
   /** …then its kinds, under their heading ("Make it a…"). */
   kinds?: { heading: string; items: MenuItem[] };
+  /** Its ticks that aren't a kind (a tile's 🙈 Value hidden in play), in a group of their own after the kinds. */
+  ticks?: MenuItem[];
   rename?: MenuItem;
   duplicate?: MenuItem;
   cut?: MenuItem;
@@ -70,7 +74,7 @@ export interface MenuParts {
 /**
  * The one order of a thing's menu (the editors', and a thing's in play): its name, then
  * 1. ✎ Edit / ▶ Open (Enter), the same as a click on it (during play, what this moment asks first);
- * 2. what it can do now, and its kinds ("Make it a…");
+ * 2. what it can do now, and its kinds ("Make it a…"), then its other ticks;
  * 3. ✎ Rename F2 · ⧉ Duplicate Ctrl+D · ✂ Cut · 📋 Copy · 📋 Paste;
  * 4. ▲ ▼ / ◀ ▶ (Alt+arrows), then ＋ Insert…;
  * 5. its own extras;
@@ -85,10 +89,17 @@ export function menuOf(m: MenuParts): MenuEntry[] {
     m.now ?? [],
     m.open ?? [],
     [...(m.verbs ?? []), ...(m.kinds?.items.length ? [{ heading: m.kinds.heading }, ...m.kinds.items] : [])],
+    m.ticks ?? [],
     [...some(m.rename, m.duplicate, m.cut, m.copy), ...(m.paste === undefined ? [] : [m.paste].flat())],
     [...(m.move ?? []), ...(m.insert ?? [])],
     m.extras ?? [],
-    ...(m.lines ?? []).map((l): MenuEntry[] => [{ heading: l.heading }, ...(l.move ?? []), ...(l.insert ?? []), ...some(l.delete).map(red)]),
+    ...(m.lines ?? []).map((l): MenuEntry[] => [
+      { heading: l.heading },
+      ...(l.move ?? []),
+      ...(l.insert ?? []),
+      ...(l.verbs ?? []),
+      ...some(l.delete).map(red),
+    ]),
     some(m.clear, m.delete).map(red),
   ];
   const out: MenuEntry[] = m.heading ? [{ heading: m.heading }] : [];

@@ -68,11 +68,12 @@ import {
 import {
   chipFacts,
   dropToken,
-  fullWords,
   giveToken,
   liveGame,
   makeUpToken,
   moveToken,
+  pileFits,
+  pileStep,
   setShown,
   setToken,
   shownLabel,
@@ -85,7 +86,6 @@ import {
   tokenRoom,
   tokenWords,
   uniqueOffer,
-  uniqueSkip,
   unwearToken,
   wearToken,
   wornCount,
@@ -96,6 +96,7 @@ import { describeAction, holdScores, needsPlayers, runAction, screenTargetWords,
 import { authored, HOST_VIEWER, maskedTokenLabel, PANEL_VIEWER, panelViewer, statSeenBy, statWords, type Viewer } from '../../lib/visibility';
 import { boardNow } from '../boardgame/bgops';
 import { teamsOn } from '../../lib/buzz';
+import { movePrize, prizeStands, type PrizeAsk } from '../../lib/prizes';
 import { buzzerOn } from '../../lib/remote.svelte';
 import { offersIn } from '../host/offered.svelte';
 import { blip } from '../../lib/live';
@@ -1029,12 +1030,9 @@ export function pickUp(game: Game, session: Session, st: WorldState, el: SlideEl
   if (role?.class !== 'item' || role.nothing) return `${oneWindow && secret ? 'A hidden object' : title} gives nothing: pick its token with ✎ Edit`;
   const f = pileToken(game, session, el);
   const amount = pileAmount(st, el);
-  if (f) {
-    const skip = uniqueSkip(liveGame(game, session), session, f, playerId, viewer);
-    if (skip) return skip;
-  }
-  const fits = f ? Math.min(amount, tokenRoom(game, session, playerId, f)) : amount;
-  if (f && amount > 0 && fits <= 0) return fullWords(f, who, viewer, playerId);
+  const room = f ? pileFits(game, session, f, amount, playerId, viewer) : { fits: amount };
+  if (room.why !== undefined) return room.why;
+  const { fits } = room;
   // What they got ("3 🧪 Potion"), and the object's name when it says something else ("(Treasure)"); only part of it:
   // what's left. (`name`: the object's, or for one window "a hidden object", which a pile of no token is all of.)
   const words = (name: string): string => {
@@ -1049,19 +1047,19 @@ export function pickUp(game: Game, session: Session, st: WorldState, el: SlideEl
   // time a redo row or a toast says them. A hidden pile's never name it.)
   const hidden = !!f && !statSeenBy(authored(f), PANEL_VIEWER, playerId);
   const quiet = hidden ? `${who} picks up ${tokenWords(authored(f), fits, PANEL_VIEWER, playerId)}` : secret ? words(hiddenCount(1)) : undefined;
-  logged(
+  pileStep(
+    game,
     session,
-    text,
+    playerId,
+    f ?? (() => makeUpToken(session, title)),
+    fits,
+    [text, quiet],
     () => {
-      const t = f ?? makeUpToken(session, title);
-      addStat(liveGame(game, session), session, playerId, t, fits, 'transfer');
       if (fits < amount) override(st, el.id).amount = amount - fits;
       else override(st, el.id).taken = true;
     },
-    undefined,
-    quiet,
+    app.live,
   );
-  blip(app.live, 'pickUp');
   if (oneWindow && !!f && !statSeenBy(f, PANEL_VIEWER, playerId) && quiet) return quiet;
   return oneWindow && secret ? words(hiddenCount(1)) : text;
 }
@@ -1418,13 +1416,14 @@ export function revealAsk(game: Game, session: Session, f: StatField, owner: str
  * What a token's menu asks its home for (the card under the chip in 👥 Players, or the host panel's strip): its new
  * value (✎ Set…), how many to give or drop (with more than one, or a masked one), or moving a one-of-a-kind token from
  * whoever holds it (＋ 1). `player`: whose token (GAME_OWNER for a game's or an opponent's). ▶ Spend never asks.
+ * `prize`: the move hands over a tile's 💠 Prize (the Give group's press), so its yes notes that too (movePrize).
  * No words here: tokenQuestion makes them as it's read, so a 🔒 token is masked once the audience window closes.
  */
 export type TokenAskReq =
   | { what: 'set'; field: string; player: string }
   | { what: 'give'; field: string; player: string; to: string }
   | { what: 'drop'; field: string; player: string }
-  | { what: 'move'; field: string; player: string };
+  | { what: 'move'; field: string; player: string; prize?: PrizeAsk };
 
 /** Where a token's menu was opened, and how it asks. */
 export interface TokenMenuCtx {
@@ -1609,7 +1608,18 @@ export function tokenQuestion(game: Game, session: Session, a: TokenAskReq, ctx:
     case 'move': {
       // (Whoever holds it now. Nobody else any more: nothing to ask.)
       const offer = uniqueOffer(game, session, f, a.player, ctx.viewer);
-      return offer && { text: offer.text, ok: 'Move', onok: () => moveToken(game, session, offer.from, a.player, f, 1, ctx.viewer) };
+      if (!offer) return null;
+      const { prize } = a;
+      // (The prize's tile closed meanwhile, or it went another way: nothing to ask either.)
+      if (prize && !prizeStands(game, session, prize)) return null;
+      return {
+        text: offer.text,
+        ok: 'Move',
+        onok: () =>
+          prize
+            ? movePrize(game, session, prize, offer.from, a.player, f, ctx.viewer, app.live)
+            : moveToken(game, session, offer.from, a.player, f, 1, ctx.viewer),
+      };
     }
   }
 }

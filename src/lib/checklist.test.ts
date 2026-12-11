@@ -1,9 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from './testgame';
-import { newFinalRound, newGame, newRound, PLAYER_WHEEL, setSlideText, textSlide, type BoardRound, type FinalRound, type StatField } from './model';
+import {
+  newFinalRound,
+  newGame,
+  newImageEl,
+  newRound,
+  PLAYER_WHEEL,
+  setSlideText,
+  textSlide,
+  type Action,
+  type BoardRound,
+  type FinalRound,
+  type StatField,
+  type Tiebreaker,
+} from './model';
 import { validate } from './validate';
 import { answerCardAt, checklistLines, quietTooltip, shownShrink } from './checklist';
 import { newRpgRound, newScreen } from './rpg';
+import { newBoardGameRound } from './boardgame';
 import { raceRound } from './samples';
 import { STD_DICE, tileDice, toolChosen } from './tools';
 import { FACTORY_FONT, followClueText, setClueText, setTheme } from './cluetext';
@@ -125,6 +139,24 @@ describe('the tiebreaker in the checklist', () => {
     setSlideText(game.tiebreaker!.questionSlide, 'Closest wins');
     expect(line().map((l) => l.text)).toEqual(['The tiebreaker has no answer']);
     expect(line()[0].place).toEqual({ tab: 'tiebreaker', side: 'a' });
+    // Its 🤫 cards are in the same line: an empty one is what it goes to when all before it are notes, with ⧉ for it.
+    const tb = game.tiebreaker!;
+    setSlideText(tb.answerSlide, 'Ninety-seven');
+    tb.everyone = true;
+    tb.choices = [
+      { id: '1', text: '97' },
+      { id: '2', text: '100' },
+    ];
+    const card = addCard(tb, 'playing')!;
+    const at = { tab: 'tiebreaker', card: card.id };
+    expect(line().map((l) => [l.text, l.level, l.details.length])).toEqual([['Tiebreaker: 2 things to fix', 'warn', 2]]);
+    expect(line()[0]).toMatchObject({ place: at, answerCard: at });
+    expect(answerCardAt(game, line()[0].answerCard!)).toMatchObject({ holder: tb, card, name: 'card 1 of the tiebreaker' });
+    // (Something on it now, or the tiebreaker off: nothing to copy onto.)
+    setSlideText(card, 'Go low');
+    expect(answerCardAt(game, { tab: 'tiebreaker', card: card.id })).toBeNull();
+    delete game.tiebreaker;
+    expect(answerCardAt(game, { tab: 'tiebreaker', card: card.id })).toBeNull();
   });
 });
 
@@ -338,6 +370,66 @@ describe('the clue text default', () => {
   });
 });
 
+it('goes to a 💰 Everyone wagers tile with no answer, its kept No answer tick counting for nothing', () => {
+  const game = jeopardyGame();
+  const board = game.rounds[0] as BoardRound;
+  board.dailyDoubleCount = 0;
+  fill(board);
+  const clue = board.categories[1].clues[2];
+  clue.noAnswer = true;
+  setSlideText(clue.answerSlide, '');
+  const line = () => checklistLines(game, validate(game)).find((l) => l.tab === 0);
+  expect(line()).toBeUndefined();
+  clue.wager = true;
+  expect([line()?.text, line()?.place]).toMatchObject(['Jeopardy!: 1 clue with no answer', { part: { clue: clue.id } }]);
+});
+
+describe('📽️ Just slides tiles in the checklist', () => {
+  /** A finished board but for one Just slides tile, its answer kept from before. */
+  const withSlides = () => {
+    const game = jeopardyGame();
+    game.settings.buzzer = true;
+    const board = game.rounds[0] as BoardRound;
+    board.dailyDoubleCount = 0;
+    fill(board);
+    const clue = board.categories[1].clues[2];
+    setSlideText(clue.answerSlide, 'Shrek');
+    setClueType(board, clue, 'standard', { slides: true });
+    return { game, board, clue, line: () => checklistLines(game, validate(game)).find((l) => l.tab === 0) };
+  };
+
+  it('an empty slide is “nothing on its slide”, a clue to finish among others, never “no question”', () => {
+    const { board, clue, line } = withSlides();
+    expect(line()).toBeUndefined();
+    clue.questionSlide.elements = [];
+    expect(line()!.text).toBe('Jeopardy!: 1 tile with nothing on its slide');
+    expect(line()!.place).toMatchObject({ part: { kind: 'clue', clue: clue.id } });
+    board.categories[2].clues[0].answerSlide.elements = [];
+    expect(line()!.text).toBe('Jeopardy!: 2 clues to finish');
+    const other = board.categories[3].clues[0];
+    other.noAnswer = true;
+    other.questionSlide.elements = [];
+    expect(line()!.details).toEqual(['Jeopardy!: 1 clue with no answer', 'Jeopardy!: 2 tiles with nothing on their slides']);
+    expect(line()!.text).toBe('Jeopardy!: 3 clues to finish');
+  });
+
+  it('its empty 🤫 card gets no ⧉ Same as the answer: the answer it keeps goes on no card', () => {
+    const { game, board, clue, line } = withSlides();
+    const card = addCard(clue)!;
+    expect(line()!.text).toMatch(/card 1 is empty/);
+    expect(line()!.answerCard).toBeUndefined();
+    const place = {
+      tab: 'round',
+      round: board.id,
+      part: { kind: 'clue', category: board.categories[1].id, clue: clue.id, side: 'card', slide: card.id },
+    } as const;
+    expect(answerCardAt(game, place)).toBeNull();
+    setClueType(board, clue, 'standard');
+    expect(line()!.answerCard).toEqual(place);
+    expect(answerCardAt(game, place)?.card).toBe(card);
+  });
+});
+
 describe('🤝 partner clues in the checklist', () => {
   it('counts a partner clue whose card is empty as a clue to finish, and goes to it', () => {
     const game = jeopardyGame();
@@ -427,6 +519,132 @@ describe('a 🔒 token in the checklist', () => {
     // One viewers see: a line for each thing wrong, as before.
     expect(plain.filter((l) => l.place?.tab === 'stats' && l.place.stat === 'tix').length).toBeGreaterThan(1);
   });
+
+  it('one viewers see has a line for each 🤫 card’s name, though viewers read other words; its 🗜 stays in one window', () => {
+    const game = jeopardyGame();
+    const ask: Extract<Action, { do: 'question' }> = { id: 'a', do: 'question', question: textSlide('How many?'), answer: textSlide('Ninety-seven') };
+    for (const name of ['Ninety-seven tip', 'Ninety-seven hint']) {
+      const card = addCard(ask, 'playing')!;
+      setSlideText(card, 'Go low');
+      card.name = name;
+    }
+    const ticket: StatField = { id: 'ticket', name: 'Ticket', type: 'number', audience: 'sheet', onUse: [ask] };
+    game.statFields = [ticket];
+    const problems = validate(game);
+    const mine = (quiet = false) =>
+      checklistLines(
+        game,
+        problems.map((p) => ({ ...p, text: (quiet && p.quiet?.text) || p.text })),
+      ).filter((l) => l.place?.tab === 'stats' && l.place.stat === 'ticket');
+    expect(mine().map((l) => [/“(Ninety-seven \w+)”/.exec(l.text)?.[1], l.details.length])).toEqual([
+      ['Ninety-seven tip', 1],
+      ['Ninety-seven hint', 1],
+    ]);
+    expect(mine(true).map((l) => l.text)).toEqual(Array(2).fill('Token “Ticket”: a Spend button’s question: check its cards’ names'));
+    expect(shownShrink({ ...mine()[0], shrink: 'm1' }, true)).toBe('m1');
+    ticket.audience = 'hidden';
+    expect(mine().map((l) => l.details.length)).toEqual([2]);
+    expect(shownShrink({ ...mine()[0], shrink: 'm1' }, true)).toBeUndefined();
+  });
+});
+
+describe('a 🤫 card’s name that repeats the answer, beside an empty card', () => {
+  it('viewers read neither the name nor that it’s the answer: the tiebreaker’s, a Final’s, a tile’s, a secret space’s question', () => {
+    const game = jeopardyGame();
+    game.tiebreaker = { questionSlide: textSlide('Closest to 100?'), answerSlide: textSlide('Paris') };
+    const final = newFinalRound();
+    const tile = (game.rounds[0] as BoardRound).categories[0].clues[0];
+    tile.type = 'dailyDouble';
+    const ask: Extract<Action, { do: 'question' }> = { id: 'a', do: 'question', question: textSlide('Capital?'), answer: textSlide('Paris') };
+    for (const q of [tile, final]) (setSlideText(q.questionSlide, 'Capital?'), setSlideText(q.answerSlide, 'Paris'));
+    for (const q of [game.tiebreaker, final, tile, ask]) {
+      const card = addCard(q, 'playing')!;
+      setSlideText(card, 'Go low');
+      card.name = 'Paris, maybe';
+      addCard(q, 'playing');
+    }
+    const board = newBoardGameRound('Race');
+    board.spaces[1] = { ...board.spaces[1], name: 'Dragon Lair', secret: true, onLand: [ask] };
+    game.rounds = [game.rounds[0], final, board];
+    const problems = validate(game);
+    const plain = checklistLines(game, problems);
+    const hushed = checklistLines(
+      game,
+      problems.map((p) => ({ ...p, text: p.quiet?.text ?? p.text })),
+    );
+    for (const [tab, says] of [
+      ['tiebreaker', 'The tiebreaker'],
+      [0, 'A tile in Jeopardy!'],
+      [1, 'Final Jeopardy!'],
+      [2, 'Race: a question on a secret space'],
+    ] as const) {
+      const i = plain.findIndex((l) => l.tab === tab);
+      expect([plain[i].level, plain[i].details.join()]).toEqual(['warn', expect.stringContaining('“Paris, maybe” repeats')]);
+      const tip = quietTooltip(plain[i], hushed[i])!;
+      expect(tip).toEqual(expect.arrayContaining([`${says}: check its cards’ names`, `${says}: card 2 is empty: there's nothing on it to send`]));
+      expect([hushed[i].text, ...tip].join()).not.toMatch(/Paris|the answer|Dragon/);
+    }
+  });
+
+  it('nor in the card’s other lines, said in the line itself or in its tooltip: an empty card, a file phones can’t take, two cards of one name', () => {
+    const game = jeopardyGame();
+    const tb: Tiebreaker = { questionSlide: textSlide('Closest to 100?'), answerSlide: textSlide('Ninety-seven') };
+    const final = newFinalRound();
+    setSlideText(final.questionSlide, 'How many?');
+    setSlideText(final.answerSlide, 'Ninety-seven');
+    const tile = (game.rounds[0] as BoardRound).categories[0].clues[0];
+    setSlideText(tile.questionSlide, 'How many?');
+    setSlideText(tile.answerSlide, 'Ninety-seven');
+    const ask: Extract<Action, { do: 'question' }> = { id: 'a', do: 'question', question: textSlide('How many?'), answer: textSlide('Ninety-seven') };
+    const board = newBoardGameRound('Race');
+    board.spaces[1] = { ...board.spaces[1], name: 'Dragon Lair', onLand: [ask] };
+    game.tiebreaker = tb;
+    game.rounds = [game.rounds[0], final, board];
+    game.media.push({ id: 'pic', name: 'ogre.png', mime: 'image/png', size: 1000, kind: 'image' });
+    const first = [tb, final, tile, ask].map((q) => addCard(q, 'playing')!);
+    for (const c of first) c.name = 'Ninety-seven';
+    /** The line of one tab as viewers read it, and its tooltip there. */
+    const seen = (tab: 'tiebreaker' | number) => {
+      const problems = validate(game, { filesOff: true });
+      const plain = checklistLines(game, problems);
+      const hushed = checklistLines(
+        game,
+        problems.map((p) => ({ ...p, text: p.quiet?.text ?? p.text })),
+      );
+      const i = plain.findIndex((l) => l.tab === tab);
+      expect([plain[i].text, ...plain[i].details].join()).toContain('“Ninety-seven”');
+      return [hushed[i].text, ...(quietTooltip(plain[i], hushed[i]) ?? [])];
+    };
+    const EMPTY = "card 1 is empty: there's nothing on it to send";
+    // (Short enough for the line itself, which is on stream without a hover.)
+    expect(seen('tiebreaker')).toEqual([`Tiebreaker: ${EMPTY}, check its cards’ names`, `The tiebreaker: ${EMPTY}`, 'The tiebreaker: check its cards’ names']);
+    expect(seen(1)[0]).toBe(`Final Jeopardy!: ${EMPTY}, check its cards’ names`);
+    for (const tab of [0, 2]) expect(seen(tab).join()).toContain(EMPTY);
+    for (const tab of ['tiebreaker', 0, 1, 2] as const) expect(seen(tab).join()).not.toMatch(/ninety/i);
+    // Two of one name, the first with a file this server doesn't take, and a third that's empty.
+    for (const [i, q] of [tb, final, tile, ask].entries()) {
+      first[i].elements.push({ ...newImageEl('pic'), y: 20 });
+      const second = addCard(q, 'playing')!;
+      setSlideText(second, 'Go low');
+      second.name = 'Ninety-seven';
+      addCard(q, 'playing');
+    }
+    for (const [tab, says] of [
+      ['tiebreaker', 'The tiebreaker'],
+      [0, 'A tile in Jeopardy!'],
+      [1, 'Final Jeopardy!'],
+      [2, 'Race: a question on “Dragon Lair”'],
+    ] as const) {
+      const words = seen(tab);
+      expect(words).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining(`${says}: card 1 has a picture that's a file on this computer`),
+          `${says} has two cards with the same name`,
+        ]),
+      );
+      expect(words.join()).not.toMatch(/ninety/i);
+    }
+  });
 });
 
 describe('🗜 on a 🔒 token’s line in ▶ Play’s ✅ Before you start', () => {
@@ -452,7 +670,7 @@ describe('🗜 on a 🔒 token’s line in ▶ Play’s ✅ Before you start', (
     const checks = plain.map((l, i) => ({
       shrink: l.shrink?.[0],
       quiet: hushed[i].text !== l.text ? hushed[i].text : undefined,
-      fix: l.round ?? String(l.tab),
+      secretToken: l.secretToken,
       level: l.level,
     }));
     const mine = checks[plain.findIndex((l) => l.place?.tab === 'stats' && l.place.stat === 'ring')];

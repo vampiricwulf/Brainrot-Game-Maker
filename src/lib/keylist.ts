@@ -96,6 +96,8 @@ export const RENAMED: [string, string][] = [
   ['❔ Help', '⌨ Keyboard shortcuts'],
   ['🔊 Sound', '🔊 Test the sound'],
   ['⚖ Rules', '⚖ Game rules'],
+  // (A tile's tick that became one of its Types.)
+  ['📽️ Just slides', 'No answer (just its slides)'],
   // (⇄ means only Swap.)
   ['Convert', '⇄ Convert'],
   ['Everyone else', '⇄ Everyone else'],
@@ -167,6 +169,8 @@ export const RENAMED: [string, string][] = [
   ['❓ … question', '🖼️ Question'],
   // (An "❓ Ask a question" button's dialog: every part of its Question.)
   ['✎ Question…', 'Edit slides…'],
+  // (Its slide tools are a tile's.)
+  ['＋ Add slide', '＋ Slide'],
   // (⚖ Rules' auto-start tick covers every question: a clue, the tiebreaker, a question pop-up.)
   ['Start the countdown when a question shows', 'Start the countdown automatically when a clue opens'],
 ];

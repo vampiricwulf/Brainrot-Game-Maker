@@ -6,12 +6,14 @@ import {
   cardSlides,
   formatPoints,
   gameRules,
+  isWagerTile,
   MAX_CARDS,
   MAX_SHARE,
   newId,
   newTextEl,
   PART_WORD_MAX,
   PARTNER_GAMES,
+  playsNoAnswer,
   questionSlides,
   wholePoints,
   type CardGoesTo,
@@ -363,10 +365,19 @@ export function sameAsAnswer(clue: Pick<Clue, 'answerSlide'>, card: Slide): bool
 
 /**
  * A tile a 🤝 partner clue can be placed on at random (🔀 Randomize, Start game): a standard tile that plays, with a
- * written question and answer. Never a Daily Double, a wheel or dice tile, or a ✍ Everyone answers clue.
+ * written question and answer. Never a Daily Double, a wheel or dice tile, a ✍ Everyone answers clue, a 💰 wager tile or
+ * a 📽️ Just slides tile (the answer it keeps is unused).
  */
 export function partnerSpot(clue: Clue): boolean {
-  return !clue.empty && clue.type === 'standard' && !clue.everyone && questionSlides(clue).some(slideHasContent) && slideHasContent(clue.answerSlide);
+  return (
+    !clue.empty &&
+    clue.type === 'standard' &&
+    !clue.everyone &&
+    !isWagerTile(clue) &&
+    !playsNoAnswer(clue) &&
+    questionSlides(clue).some(slideHasContent) &&
+    slideHasContent(clue.answerSlide)
+  );
 }
 
 /**
@@ -991,15 +1002,24 @@ export function partnerVerdict(s: Parts, marks: Record<Id, Mark>): { judged: boo
   return { judged: players.length > 0 && players.every((p) => !!marks[p.id]), got: guessers.some((p) => !!marks[p.id]?.right) };
 }
 
-/** "+$400", "−$200", "$0". */
-const signed = (n: number, sym: string) => `${n > 0 ? '+' : ''}${formatPoints(n, sym)}`;
+/**
+ * What partnerShares works on while the tile's value is hidden in one window: only the shares' signs are said then
+ * (signed), by the rules' percentages, so a tile worth 0 reads as any other.
+ */
+export const HIDDEN_WORTH = 10_000;
 
-/** What ✔ Got it or ✘ Missed gives, by its button: "Bob +$400 · Ann +$200" (a 0 left out; none at all: "no points"). */
-export function sharesText(shares: { id: Id; points: number }[], name: (id: Id) => string, sym: string): string {
+/** "+$400", "−$200", "$0". `hidden` (shares of HIDDEN_WORTH): "+?", "−?", "$0". */
+export const signed = (n: number, sym: string, hidden = false) => (hidden && n ? (n > 0 ? '+?' : '−?') : `${n > 0 ? '+' : ''}${formatPoints(n, sym)}`);
+
+/**
+ * What ✔ Got it or ✘ Missed gives, by its button: "Bob +$400 · Ann +$200" (a 0 left out; none at all: "no points").
+ * `hidden`: "Bob +? · Ann +?" (see signed).
+ */
+export function sharesText(shares: { id: Id; points: number }[], name: (id: Id) => string, sym: string, hidden = false): string {
   return (
     shares
       .filter((x) => x.points)
-      .map((x) => `${name(x.id)} ${signed(x.points, sym)}`)
+      .map((x) => `${name(x.id)} ${signed(x.points, sym, hidden)}`)
       .join(' · ') || 'no points'
   );
 }

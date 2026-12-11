@@ -4,7 +4,7 @@
 // file dropped on the stage goes where it's dropped. An item drags, resizes by a handle, and has its own menu (cover it,
 // delete…); a press beside the picked one only puts it down (the tile under it doesn't open). Items stay with their
 // moment: the board's come back on the board, a clue's question and answer have their own. Delete and Ctrl+Z.
-// A No answer tile of covered pictures (a card, a blur, hidden): viewers see the card's number, never the picture under
+// A 📽️ Just slides tile of covered pictures (a card, a blur, hidden): viewers see the card's number, never the picture under
 // it, and nothing of a hidden one; a click on one, or its button in the panel's Covered row, uncovers it; the blue
 // button goes to Done ▶ board (no Reveal). Two windows: the audience window draws the items and the covers; the host's
 // copy shows a covered picture faded. In one window no file name reaches the host panel or a toast.
@@ -359,7 +359,7 @@ try {
   await boardTilesIn(page).first().waitFor();
   await until(async () => (await items.count()) === 2, "the board's two items again");
 
-  section('A No answer tile of covered pictures');
+  section('A Just slides tile of covered pictures');
   await boardTilesIn(page).first().click();
   await stage.locator('[data-slide]').waitFor();
   const slideEl = (/** @type {string} */ id) => stage.locator(`.slide-area [data-el="${id}"]`);
@@ -693,6 +693,21 @@ try {
   await ed.locator('.toolbar button', { hasText: /Shape/ }).first().click();
   await ed.locator('.toolbar button', { hasText: 'Rectangle' }).click();
   await until(async () => (await items.count()) === inOne + 2, 'a shape added in the editor is on the stage');
+  // A picture named in Layers (as 💠 Tokens ▾ names a token's, a 🔒 one's too), copied and pasted: named by what it is.
+  const namedIn = (/** @type {string} */ name) => ed.locator('[aria-label="Layers"] [data-layer] button.name', { hasText: name });
+  await layerRow.click();
+  await layerRow.press('F2');
+  await nameBox.fill('Doom');
+  await nameBox.press('Enter');
+  await namedIn('Doom').waitFor();
+  const pictures = await namedIn('Picture').count();
+  await namedIn('Doom').click();
+  await page.keyboard.press('Control+c');
+  await page.keyboard.press('Control+v');
+  await until(async () => (await items.count()) === inOne + 3, 'the picture pasted in the editor is on the stage');
+  assertEq([await namedIn('Doom').count(), await namedIn('Picture').count()], [1, pictures + 1], 'Layers names the pasted one Picture, not by its name');
+  await ed.getByTitle(/Undo/).first().click();
+  await until(async () => (await items.count()) === inOne + 2, 'the editor’s Undo takes it off again');
   await ed.getByRole('button', { name: 'Done' }).click();
   await ed.waitFor({ state: 'detached' });
 
@@ -844,6 +859,11 @@ try {
     await open('Reopen (A)');
     await menuOn(textBox, /Advanced edit/);
     await full.waitFor();
+    // (The picture copied before, named Doom there, pasted while viewers don't see this window: they will.)
+    const inTwo = await items.count();
+    await page.bringToFront();
+    await page.keyboard.press('Control+v');
+    await until(async () => (await items.count()) === inTwo + 1, 'with the audience window, the copied picture pasted in ⚙ Advanced edit');
     await full.locator('.toolbar button', { hasText: /Picture$/ }).click();
     await page.locator('.picker[role="dialog"]').waitFor();
     await close();
@@ -853,6 +873,7 @@ try {
       [1, 0],
       'nothing covered: ⚙ Advanced edit stays, its list of the game’s files goes',
     );
+    assertEq(await namedIn('Doom').count(), 1, 'the picture pasted before it closed isn’t named Doom in Layers, on stream now');
     await full.getByRole('button', { name: 'Done' }).click();
   }
   assertEq(errors, [], 'no errors');

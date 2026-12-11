@@ -101,7 +101,8 @@ describe('the keys filter', () => {
       '📺 Show answers',
       'Leave shop',
     ];
-    expect(rows.filter((r) => old.some((o) => r.includes(o)))).toEqual([]);
+    // (🙈 Hide alone was the one for the controls: V's 🙈 Hide value is another button.)
+    expect(rows.map((r) => r.replace('🙈 Hide value', '')).filter((r) => old.some((o) => r.includes(o)))).toEqual([]);
   });
 
   it('knows leaving a round’s old names', () => {
@@ -295,6 +296,13 @@ describe('the game’s keys: the blue button and the check', () => {
   it('knows a join ask’s ✔ Add as a new player and 📺 Show the Starting soon card by their old names', () => {
     expect(Object.fromEntries(RENAMED.map(([now, was]) => [was, now]))['✔ Add']).toBe('✔ Add as a new player');
     expect(Object.fromEntries(RENAMED.map(([now, was]) => [was, now]))['📺 Show the join screen']).toBe('📺 Show the Starting soon card');
+  });
+  it('finds the row about 📽️ Just slides tiles by the tick they had', () => {
+    const u = filterKeys(hostKeys(false), '(just its slides)')
+      .flatMap((g) => g.rows)
+      .find((r) => r.keys === 'U');
+    expect(u).toMatchObject({ was: 'No answer (just its slides)' });
+    expect(u?.words).toContain('📽️ Just slides');
   });
   it('knows 🤫 Cards, its Out now and 🪟 Card window: Ann by their old names', () => {
     expect(Object.fromEntries(RENAMED.map(([now, was]) => [was, now]))).toMatchObject({

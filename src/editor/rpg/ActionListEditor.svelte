@@ -65,6 +65,7 @@
   import { layerLabel } from '../../lib/layerlabel';
   import MediaPicker from '../slide/MediaPicker.svelte';
   import { mediaDrop } from '../../lib/mediadrop';
+  import { newQuestionButton } from './questionbutton';
   import ScreenPicker from './ScreenPicker.svelte';
   import ShopSelect from './ShopSelect.svelte';
   import SlideModal from './SlideModal.svelte';
@@ -197,6 +198,12 @@
    */
   const covered = $derived(coveredItems(game));
   /**
+   * Those a button aimed at `t` can have: not one on the answer slide a tile with no answer step keeps, shown nowhere, but
+   * for the one it's aimed at already.
+   */
+  const coveredFor = (t: string | null) => covered.filter((x) => !x.kept || `i:${x.el.id}` === t);
+  const itemsFor = (t: string | null) => coveredFor(t).map((x) => x.el.id);
+  /**
    * Which board-game buttons this list holds (listedit.ts boardKindFits): a space's all four; a token's Spend, a slice's
    * and a face's the three moves; any other none.
    */
@@ -229,7 +236,7 @@
    * What a new Show / Hide aims at here (null: nothing). Masked (one window, in play), never a map screen, as the Screens
    * group is hidden there; How to win is said by name, so it stays.
    */
-  const newTarget = (k: 'reveal' | 'hide'): string | null => newShowTarget(k, masked ? { ...showHere, screens: [] } : showHere);
+  const newTarget = (k: 'reveal' | 'hide'): string | null => newShowTarget(k, { ...showHere, items: itemsFor(null), ...(masked ? { screens: [] } : {}) });
   /**
    * Whether a kind can be added (or pasted) here: a Hide needs something to aim at (a map screen too, unless the list is
    * masked, which hides the Screens group), a Show always has the next hidden thing. A board move is offered (`adding`)
@@ -274,7 +281,7 @@
       case 'card':
         return { id, do: 'card', slide: textSlide(''), to: 'trigger' };
       case 'question':
-        return { id, do: 'question', question: textSlide(''), answer: textSlide(''), value: 100 };
+        return newQuestionButton(game, id);
       case 'sound':
         return { id, do: 'sound', media: '' };
       case 'move': {
@@ -485,7 +492,7 @@
       }
       // Spaces and objects of somewhere else: pick them again here.
       if (a.do === 'goto' && !board?.spaces.some((s) => s.id === a.space) && !board?.zones.some((z) => z.id === a.zone)) a.space = a.zone = undefined;
-      if (a.do === 'reveal' || a.do === 'hide') retargetShow(a, showHere);
+      if (a.do === 'reveal' || a.do === 'hide') retargetShow(a, { ...showHere, items: itemsFor(showTarget(a)) });
       if (a.do === 'move') aimPastedMove(a, world);
     }
     let said = '';
@@ -924,6 +931,7 @@
         {:else if a.do === 'reveal' || a.do === 'hide'}
           {@const t = showTarget(a)}
           {@const here = showTargetHere(t, a.do, showHere)}
+          {@const offered = coveredFor(t)}
           <select value={t} onchange={(e) => setShowTarget(a, e.currentTarget.value)} aria-label="What it shows or hides" data-show-target>
             {#if !here}<option value={t}
                 >{t.startsWith('s:')
@@ -951,9 +959,9 @@
                 {#each board.spaces as sp (sp.id)}<option value="s:{sp.id}">{spaceNames?.get(sp.id) ?? sp.name}</option>{/each}
               </optgroup>
             {/if}
-            {#if covered.length && !inPlay}
+            {#if offered.length && !inPlay}
               <optgroup label="Hidden slide items">
-                {#each covered as x (x.el.id)}<option value="i:{x.el.id}">{x.where}</option>{/each}
+                {#each offered as x (x.el.id)}<option value="i:{x.el.id}">{x.where}</option>{/each}
               </optgroup>
             {:else if here && t.startsWith('i:')}
               <!-- (Masked, in play in one window: only its card, as its button says it, never where it is: a secret space, a 🔒 token.) -->

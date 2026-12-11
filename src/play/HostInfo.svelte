@@ -6,6 +6,7 @@
     clueCardName,
     finalName,
     formatPoints,
+    playsNoAnswer,
     questionSlides,
     slideText,
     type ClueCard,
@@ -27,6 +28,8 @@
     toolOnlyClue,
     askedSlide,
     askedUp,
+    wagerTile,
+    wagerTitle,
   } from '../lib/session';
   import {
     cardSends,
@@ -53,6 +56,8 @@
   import { boardNow, busyZones } from './boardgame/bgops';
   import { app } from '../lib/app.svelte';
   import { tileToolUp } from '../lib/live';
+  import { valueHidden } from '../lib/hidden';
+  import { valueAway } from './host/stageops';
   import { dealHeld, dealOut } from '../lib/deals';
   import { sidesOn, sidesText, toKey } from '../lib/partner';
   import ShrinkButton from './host/ShrinkButton.svelte';
@@ -61,6 +66,8 @@
 
   let { game, session }: { game: Game; session: Session } = $props();
   const info = $derived(currentClueInfo(session, game));
+  /** A 💰 Everyone wagers tile that is up (named as the tile it is, never as a Final). */
+  const wager = $derived(wagerTile(session, game));
   const finalRound = $derived(currentFinal(session, game));
   const sym = $derived(game.settings.currencySymbol);
   const picker = $derived(session.players.find((p) => p.id === session.currentPickerId));
@@ -244,7 +251,11 @@
   {#if session.phase === 'clue' && info}
     <div class="meta">
       <span class="cat">{categoryLabel(info.category)}</span>
-      <span class="val">{formatPoints(info.value, sym)}</span>
+      {#if valueHidden(session, info.round.id, info.clue)}
+        <span class="val" title={valueAway(info.clue)}>{formatPoints(info.value, sym)} 🙈</span>
+      {:else}
+        <span class="val">{formatPoints(info.value, sym)}</span>
+      {/if}
     </div>
     {#if session.dd}
       <!-- (Before the question, the wager in the host's box, typed or sent from a phone: this column is never on stream.) -->
@@ -277,9 +288,14 @@
     <!-- A clue with several question slides: the one on screen, and the next one coming. -->
     {@const slides = questionSlides(info.clue)}
     {@const at = clueSlideIndex(session, info.clue)}
+    <!-- (A tile with no answer step is its slides: no Answer here, and nothing of the one it keeps. One already up, the tile
+         made Just slides in the editor since, is on screen, so it's said.) -->
+    {@const stepless = playsNoAnswer(info.clue)}
     <!-- (A wheel or dice tile's question comes up once its tool closes. One with nothing to ask is just its tool: no word.) -->
     <div class="label">
-      Question{slides.length > 1 ? ` · slide ${at + 1} of ${slides.length}` : ''}
+      {stepless
+        ? `Slide${slides.length > 1 ? ` ${at + 1} of ${slides.length}` : ''}`
+        : `Question${slides.length > 1 ? ` · slide ${at + 1} of ${slides.length}` : ''}`}
       {session.revealed || toolOnlyClue(info.clue)
         ? ''
         : ownPlayers(session)?.setup
@@ -293,8 +309,10 @@
       <div class="label">Next slide</div>
       <div class="notes">{slideText(slides[at + 1]) || '—'}</div>
     {/if}
-    <div class="label">Answer {session.revealed ? '(on screen)' : '(hidden from viewers)'}</div>
-    <div class="a">{slideText(info.clue.answerSlide) || '—'}</div>
+    {#if !stepless || session.revealed}
+      <div class="label">Answer {session.revealed ? '(on screen)' : '(hidden from viewers)'}</div>
+      <div class="a">{slideText(info.clue.answerSlide) || '—'}</div>
+    {/if}
     {#if info.clue.everyone && info.clue.type === 'standard' && usableChoices(info.clue.choices).length}
       <!-- (Lettered as the phones letter them: those with words only.) -->
       <div class="notes" data-choices-info>
@@ -314,12 +332,16 @@
         {@render cardsInfo(
           cardSlides(clue),
           (c) => (pt ? `${recipientsText(session, pt, rules, c)}${cardOut(c)}` : heldOut(clue.id, c, tileGoesToLabel(clue.type, c.to, false))),
-          (c) => sameAsAnswer(clue, c),
+          (c) => !stepless && sameAsAnswer(clue, c),
         )}
       </div>
     {/if}
   {:else if session.phase === 'final' && finalRound}
-    <div class="meta"><span class="cat">{finalName(finalRound)}{finalRound.category ? ` · ${finalRound.category}` : ''}</span></div>
+    <div class="meta"
+      ><span class="cat"
+        >{wager ? wagerTitle(game, session, wager.ref, true) : `${finalName(finalRound)}${finalRound.category ? ` · ${finalRound.category}` : ''}`}</span
+      ></div
+    >
     {@const slides = questionSlides(finalRound)}
     {@const at = clueSlideIndex(session, finalRound)}
     <div class="label">Question{slides.length > 1 && session.finalStep === 'question' ? ` · slide ${at + 1} of ${slides.length}` : ''}</div>
@@ -348,7 +370,9 @@
     {#if cardSlides(finalRound).length}
       {@const fr = finalRound}
       <div class="group" data-final-cards-info>
-        <div class="label">🤫 This Final’s cards {phones ? '(only the phones you send them to get them)' : '(you copy them to their players)'}</div>
+        <div class="label"
+          >🤫 This {wager ? 'tile' : 'Final'}’s cards {phones ? '(only the phones you send them to get them)' : '(you copy them to their players)'}</div
+        >
         {@render cardsInfo(
           cardSlides(fr),
           (c) => heldOut(fr.id, c, finalGoesToLabel(c.to, false)),

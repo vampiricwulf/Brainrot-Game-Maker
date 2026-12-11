@@ -2183,8 +2183,9 @@ the pop-up in the status line.
 `ActionListEditor`'s row (`ActionListEditor.svelte:478-490`) keeps Question, Answer and Worth inline, adds the "Who
 answers" select, and "Edit slides…" becomes "✎ Question…". That opens a `QuestionDialog` (a modal, as `SlideModal` is,
 `:620-640`) with the slide tabs and every pop-up field. It is no new window: the same modal home as today's "Edit
-slides…". Its steps are named "{object/space/slice}: question …" in the history (`historylabel.ts:160-162` grows the
-new paths).
+slides…". (Built first with a short strip of its own: only ＋ Slide, ＋ 🤫 Card and Delete. Since MERGES-4-SPEC §E it has
+the slide tabs specified here, the ones the Final and the tiebreaker have, with their tools, keys and menus.) Its
+steps are named "{object/space/slice}: question …" in the history (`historylabel.ts:160-162` grows the new paths).
 
 #### D.6.4 The tiebreaker's page
 
@@ -5714,7 +5715,7 @@ Every question an area spec asked that isn't in Part 6 is settled as below. The 
 | D | Q5 🤫 cards on a pop-up | Moved to Part 6 Q16 (approved with the concept; D13 built unless the owner says no) |
 | D | Q6 a 🎁 reward on the tiebreaker | None |
 | D | Q7 non-tied phones' words before `notIn` | Moot on an up-to-date room (Part 4.1); a room without `'results'` says "Wait · You've had your go on this one" |
-| D | Q8 the answer key | Lists every pop-up question by object or space name (it's off stream) |
+| D | Q8 the answer key | Lists every pop-up question by object or space name (it's off stream). Built by `docs/MERGES-4-SPEC.md`, area K |
 | D | Q9 a pop-up over an open clue, the Final or the tiebreaker | Plays out loud |
 | E | 1 "You came 2nd" | "You came 2nd of 6" |
 | E | 2 "Tie — you rolled 2nd" | Kept |

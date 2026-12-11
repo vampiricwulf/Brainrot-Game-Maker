@@ -21,7 +21,7 @@ See [Hosting a game](hosting.md) for how the show runs.
 | `Shift`+click on the blue button | Go on without the check |
 | `R` | Reveal or hide the answer |
 | Arrow keys on the board | Move between tiles; `Enter` opens one |
-| `Esc` | Back to the board at once: the tile is used up once points were given or the answer shown (`Ctrl+Z` opens it again); before that, it's put back, still to play |
+| `Esc` | Back to the board at once: the tile is used up once points or a prize were given, or the answer shown (`Ctrl+Z` opens it again); before that, it's put back, still to play |
 | `Shift+Esc` | ↩ Put back (keep tile): the tile stays playable |
 | `K` or `B` | ⬛ Be right back: viewers see only your "Be right back" card (its words: 📺 On stream, the ⬛ Be right back card (K); right-click ⬛ › ✎ The card’s words…) (again: ▶ Back on) |
 | `Ctrl+Z` / `Ctrl+Shift+Z` or `Ctrl+Y` | Undo / redo (on a clue, a step from before it asks first: `Ctrl+Z` again does it) |
@@ -59,7 +59,7 @@ See [Hosting a game](hosting.md) for how the show runs.
 
 | Key | Action |
 |---|---|
-| `U` | Open the buzzers (when they open on your key); while someone answers, or once everyone has missed, reset them as `0` does. Not once the answer is up, nor on a partner clue but for its steal |
+| `U` | Open the buzzers (when they open on your key); while someone answers, or once everyone has missed, reset them as `0` does. On a 📽️ Just slides tile the buzzers stay off until `U`: `1`–`9` only picks a player till then, and `0` lets go. Not once the answer is up, nor on a partner clue but for its steal |
 | `0` | During a clue: reset the buzzers |
 
 ## Windows and media
@@ -93,6 +93,7 @@ screen):
 | Arrow keys / `Shift`+arrows | Move it 10 / 50 pixels |
 | `Ctrl+V` | Put a copied picture, or an item copied with `Ctrl+C`, on the stage (nothing needs to be picked) |
 | `Q` | 👁 Show next: the next hidden thing in the 🙈 Hidden here row, in its order (a slide's cards 1, 2, 3…, a question pop-up's when one is up; on an RPG screen, its hidden objects; nothing needs to be picked) |
+| `V` | 👁 Show value, for a tile whose value is hidden: the open tile, or the one the keys are on. `V` again hides it |
 | `Shift` while dragging | Move in a straight line; turn in 15° steps; a picture's corner stretches it (a text box's keeps its shape) |
 | `Alt` while dragging | Move freely (without it, it snaps to the stage's middle and edges and to the other items) |
 

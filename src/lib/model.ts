@@ -77,16 +77,29 @@ export interface ElementBase {
    * nothing in its place, the host's copy (two windows) sees it faded. What's uncovered is the session's (Session.reveals).
    */
   cover?: Cover;
+  /**
+   * A 💠 Prize: what it hands a player in play (a tile's question slides only: elsewhere it is kept and does nothing):
+   * which token, and how many (left out: 1; a one-of-a-kind token: always 1). The host presses its button in the panel's
+   * Give group, once viewers can see it (prizes.ts).
+   */
+  gives?: Gives;
   /** Never shown on stream. */
   hostNotes?: string;
+}
+
+/** What a 💠 Prize gives (ElementBase.gives): a player's token, and how many of it (left out: 1). */
+export interface Gives {
+  token: Id;
+  qty?: number;
 }
 
 /**
  * A thing in Session.reveals (hidden.ts): a slide or stage item by its id, an RPG object by its world and id, a board
  * space by its round and id, an RPG map screen (its place on the viewers' map) by its world and id, a board game's How
- * to win by its round (`win:<round>/rule`: one per round, its fixed `/rule` so the record's Undo slices cut it as the rest).
+ * to win by its round (`win:<round>/rule`: one per round, its fixed `/rule` so the record's Undo slices cut it as the rest),
+ * a tile's hidden value by its round and the tile.
  */
-export type RevealKey = `item:${Id}` | `object:${Id}/${Id}` | `space:${Id}/${Id}` | `screen:${Id}/${Id}` | `win:${Id}/rule`;
+export type RevealKey = `item:${Id}` | `object:${Id}/${Id}` | `space:${Id}/${Id}` | `screen:${Id}/${Id}` | `win:${Id}/rule` | `value:${Id}/${Id}`;
 /** What the host showed (true) or hid (false) this show, by RevealKey. */
 export type Reveals = Partial<Record<RevealKey, boolean>>;
 
@@ -448,7 +461,7 @@ export interface GameAudio {
   blocked?: Id;
   /** RPG: through a doorway (or a way that leads somewhere else). */
   doorway?: Id;
-  /** RPG: a player picks something up. */
+  /** A player picks something up (RPG), or is handed a 💠 Prize. */
   pickUp?: Id;
   /** Buying or selling in a shop. */
   coin?: Id;
@@ -722,6 +735,12 @@ export interface Clue extends QuestionParts {
   id: Id;
   /** Overrides round.values[row]; null means inherit. */
   value: number | null;
+  /**
+   * 🙈 Hidden in play: viewers see the tile's own words (tileFace.text), or "?", in place of its value until the host
+   * shows it (hidden.ts, kind 'value') or points on the tile count. Only `true` is kept. Play never reads it: it asks
+   * hidden.ts' valueHidden, or one of the tile's names (session.ts).
+   */
+  hideValue?: true;
   type: ClueType;
   questionSlide: Slide;
   answerSlide: Slide;
@@ -733,6 +752,12 @@ export interface Clue extends QuestionParts {
   /** Blank tile, not playable. */
   empty?: boolean;
   /**
+   * 💰 Everyone wagers: on a Standard tile, it plays as a Final does (private wagers, the question, reveals player by
+   * player) and closes back to its board. Only `true` is kept. A field and not a sixth type, so an app from before it
+   * keeps it (it would make a type it doesn't know 'standard' as it loads). Read it with isWagerTile.
+   */
+  wager?: true;
+  /**
    * No Pass (everyone must play): with phone buzzers, players' phones offer no Pass on this clue. Off (left out) by
    * default and in older games: an ordinary buzz-in clue lets players pass. (Kept when the type changes, unused then.)
    */
@@ -740,8 +765,10 @@ export interface Clue extends QuestionParts {
   /** A partner clue's rules (kept when the type changes away, like wheelId). */
   partner?: PartnerRules;
   /**
-   * No answer: the tile is its question slides alone (a board of covered pictures the host uncovers as players choose
-   * them, say): there's no Reveal step, and ▦ Done ▶ board follows the last slide. Its answer slide is kept, unused.
+   * 📽️ Just slides: on a Standard tile, the tile is its slides alone (no Reveal step; ▦ Done ▶ board follows the last
+   * slide). Its answer slide is kept, unused, for when the Type changes. Beside another type: a tile ticked No answer
+   * before Just slides was a Type; it plays with no answer step too. Read the Type with isJustSlides, and whether the
+   * tile plays with no answer step with playsNoAnswer.
    */
   noAnswer?: true;
 }
@@ -1081,8 +1108,16 @@ export type FinalStep = 'wagers' | 'question' | 'answer' | 'reveal';
 export type WagerSource = 'host' | 'phone' | 'auto';
 
 export interface FinalState {
-  /** The Final round this is for (absent in games saved before Final became a round). */
+  /**
+   * The Final round this is for (absent in games saved before Final became a round), or the 💰 Everyone wagers tile (its
+   * clue's id: rounds and clues have their ids from one set).
+   */
   roundId?: Id;
+  /**
+   * A 💰 wager tile's only: who picked it as this play of it opened (null: nobody was picking). Kept for an Undo of its
+   * close and a ↶ Reopen; left unplayed, or put back and picked again, whoever picks it then.
+   */
+  picker?: Id | null;
   /** Players taking part (others sat out, e.g. score ≤ 0). */
   players: Id[];
   /**
@@ -1454,6 +1489,20 @@ export interface AskedQuestion {
   revealed?: boolean;
 }
 
+/**
+ * One 💠 Prize handed over (Session.prizes): the tile it was on, who got it, which token and how many, and when
+ * (Date.now(), against Session.clueAt: on this visit to the tile, or an earlier one). `from`: the player a one-of-a-kind
+ * token was moved from, so taking it back gives it back to them.
+ */
+export interface PrizeGiven {
+  clue: Id;
+  to: Id;
+  token: Id;
+  n: number;
+  at: number;
+  from?: Id;
+}
+
 export interface Session {
   gameId: Id;
   players: Player[];
@@ -1629,6 +1678,8 @@ export interface Session {
    * is deleted. Read only through hidden.ts.
    */
   reveals?: Reveals;
+  /** 💠 Prizes handed out from tiles' slides this show (prizes.ts), by the item's id, oldest first. */
+  prizes?: Record<Id, PrizeGiven[]>;
   /** legacy: migrateSession only (Covered items the host uncovered, by item id: reveals' `item:` entries now). */
   uncovered?: Record<Id, true>;
   /**
@@ -1918,6 +1969,23 @@ export interface ActionEvent {
   closed?: OpenClue;
   /** The step opened this closed clue again as it was (↶ Reopen): its Undo closes it again, its Redo opens it again. */
   opened?: OpenClue;
+  /** `closed` and `opened` for a 💰 Everyone wagers tile (toolset.ts closeWagerTile, reopenWagerTile). */
+  closedWager?: PlayedWager;
+  openedWager?: PlayedWager;
+}
+
+/**
+ * A 💰 Everyone wagers tile a step closed, or opened again: its clue, and when it was opened (Session.openedAt, as the
+ * quick ↶ Reopen asks). How far it got and its wagers are in its own state (Session.finals). Closed: the picker it passed
+ * the pick on from (none: nobody was picking) and the one it left. `picker`: who picked it for that play (null: nobody was
+ * picking), as its own state has only the newest play's.
+ */
+export interface PlayedWager {
+  clue: Id;
+  at?: number;
+  picker?: Id | null;
+  from?: Id;
+  next?: Id;
 }
 
 /**
@@ -2184,7 +2252,8 @@ export function setSlideText(slide: Slide, text: string): TextEl | undefined {
 
 /** A clue's question slides in the order they show (the first, then its extra slides). */
 /** Any place a Question is asked: a tile, the tiebreaker, an "❓ Ask a question" button (its `question` and `answer`). */
-export type QuestionPlace = (Pick<Clue, 'questionSlide' | 'answerSlide'> & QuestionParts) | Extract<Action, { do: 'question' }>;
+export type QuestionPlace =
+  (Pick<Clue, 'questionSlide' | 'answerSlide'> & QuestionParts & Partial<Pick<Clue, 'type' | 'wager' | 'noAnswer'>>) | Extract<Action, { do: 'question' }>;
 
 /** A Question's slides and parts, wherever it's asked (a button's `question` is its question slide). */
 export function questionOf(place: QuestionPlace): { questionSlide: Slide; extraSlides: ExtraSlide[]; answerSlide: Slide; parts: QuestionParts } {
@@ -2308,6 +2377,21 @@ export function getClue(game: Game, ref: ClueRef): { round: BoardRound; category
   const clue = category?.clues[ref.row];
   return round && category && clue ? { round, category, clue } : null;
 }
+
+/**
+ * A 💰 Everyone wagers tile (Clue.wager): everyone wagers in private, then the question, then each player's reveal, as in
+ * a Final, and the board comes back. (Whatever Empty says: an Empty tile keeps what it is, its cards too.)
+ */
+export const isWagerTile = (clue: Partial<Pick<Clue, 'type' | 'wager'>>): boolean => clue.type === 'standard' && clue.wager === true;
+
+/**
+ * A tile with no answer step (Clue.noAnswer): a 📽️ Just slides tile, or one of another type ticked No answer before.
+ * (Never a 💰 wager tile: a wager needs an answer.)
+ */
+export const playsNoAnswer = (clue: Partial<Pick<Clue, 'type' | 'wager' | 'noAnswer'>>): boolean => !!clue.noAnswer && !isWagerTile(clue);
+
+/** A 📽️ Just slides tile: a Standard tile with no answer step. (Whatever Empty says, as isWagerTile.) */
+export const isJustSlides = (clue: Partial<Pick<Clue, 'type' | 'wager' | 'noAnswer'>>): boolean => clue.type === 'standard' && playsNoAnswer(clue);
 
 /** Playable clues in a round (not marked empty). Only board rounds have clues. */
 export function playableClues(round: Round): Clue[] {
@@ -3007,7 +3091,7 @@ function repairExtraSlides(o: { extraSlides?: ExtraSlide[] }, ids: Set<Id>): voi
   }
 }
 
-// (No 'playing' on a tile: it's a Final's.)
+// (No 'playing' on a tile: it's a Final's, or a wager tile's.)
 const CARD_TO = new Set<unknown>(['giver', 'guesser', 'both', 'others', 'nobody', 'picker'] satisfies CardGoesTo[]);
 const FINAL_CARD_TO = new Set<unknown>(['playing', 'nobody'] satisfies CardGoesTo[]);
 const POINTS = new Set<unknown>(['game', 'none', 'all', 'custom'] satisfies PartnerPoints[]);
@@ -3062,7 +3146,7 @@ function repairChoices(o: { choices?: Choice[] }): void {
  * dropped; a partner clue with none plays Describe it.
  */
 function repairPartner(cl: Clue, ids: Set<Id>): void {
-  repairCards(cl, CARD_TO, ids);
+  repairCards(cl, isWagerTile(cl) ? FINAL_CARD_TO : CARD_TO, ids);
   if (cl.partner !== undefined && !isObj(cl.partner)) delete cl.partner;
   const p = cl.partner;
   if (!p) {
@@ -3160,6 +3244,21 @@ export function repairElement(el: SlideElement): void {
   }
   repairNumbers(el);
   repairCover(el);
+  repairGives(el);
+}
+
+/**
+ * What a 💠 Prize gives, written by hand: only a picture or a text box gives, a token by its id, a whole number of it (1
+ * is left out). Whether the token exists is the checklist's to say (validate.ts prizeProblems), as a pile's is.
+ */
+export function repairGives(el: { kind?: unknown; gives?: unknown }): void {
+  if (el.gives === undefined) return;
+  const g = el.gives;
+  if (!isObj(g) || typeof g.token !== 'string' || !g.token || (el.kind !== 'image' && el.kind !== 'text')) return void delete el.gives;
+  if (g.qty === undefined) return;
+  const n = Math.max(1, Math.round(Number(g.qty)) || 1);
+  if (n > 1 && Number.isSafeInteger(n)) g.qty = n;
+  else delete g.qty;
 }
 
 /** A cover written by hand: an unknown look is a card, a label isn't longer than COVER_LABEL_MAX; anything else isn't a cover. */
@@ -3270,12 +3369,21 @@ function repairGame(g: Game): void {
           if (cl.value !== null && typeof cl.value !== 'number') cl.value = typeof cl.value === 'string' ? clueValueTyped(cl.value) : null;
           // A type the app doesn't know ("daily_double", "DD", "bonus"): a Daily Double's is one, any other a plain clue.
           if (!CLUE_TYPES.includes(cl.type)) cl.type = /daily|^dd$/i.test(String(cl.type ?? '').trim()) ? 'dailyDouble' : 'standard';
+          // 💰 Everyone wagers. (Beside another type: an app from before it changed the type under it, by its Start, its
+          // 🔀 Randomize or its Type box. The tile is a wager tile again. Before its cards, which go by it.)
+          if (cl.wager !== undefined) {
+            if (cl.wager !== true) delete cl.wager;
+            else if (cl.type !== 'standard') cl.type = 'standard';
+          }
           cl.questionSlide = repairSlide(cl.questionSlide);
           cl.answerSlide = repairSlide(cl.answerSlide);
           repairExtraSlides(cl, ids);
           repairPartner(cl, ids);
           repairChoices(cl);
-          if (cl.noAnswer !== undefined && cl.noAnswer !== true) delete cl.noAnswer;
+          // (A 💰 wager tile never plays by it. Beside any other type it stays: a tile ticked No answer before 📽️ Just
+          // slides was a Type.)
+          if (cl.noAnswer !== undefined && (cl.noAnswer !== true || cl.wager)) delete cl.noAnswer;
+          if (cl.hideValue !== undefined && cl.hideValue !== true) delete cl.hideValue;
           // 🎁 (null: none, the row's ignored; anything else not a list goes.)
           if (cl.onRight !== undefined && cl.onRight !== null) {
             const list = rewardList(cl.onRight);
@@ -3753,14 +3861,15 @@ function repairSavedCards(g: Game): void {
 
 /**
  * Board games saved before their movement dice were linked by id named them: link them to the saved dice of that
- * name (or id), so renaming the dice no longer breaks the link. Dice typed in ("2d6") stay as they are.
+ * name (or id), so renaming the dice no longer breaks the link. Dice typed in ("2d6") stay as they are. (`leave`: as
+ * linkDiceIn's, saved dice a Move by stays by name for.)
  */
-export function linkMoverDice(game: Pick<Game, 'dice' | 'rounds'>): void {
+export function linkMoverDice(game: Pick<Game, 'dice' | 'rounds'>, leave?: (d: DicePreset) => boolean): void {
   for (const r of game.rounds) {
     if (!isBoardGame(r) || r.mover?.kind !== 'dice' || r.mover.diceId) continue;
     const m = r.mover;
     const d = game.dice.find((x) => x.id === m.dice) ?? game.dice.find((x) => x.name === m.dice);
-    if (d) r.mover = { ...m, dice: d.name, diceId: d.id };
+    if (d && !leave?.(d)) r.mover = { ...m, dice: d.name, diceId: d.id };
   }
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { diff } from './historyops';
-import { describe as describeStep, filePlaces, itemPlace, placeAt, placeWhere, short } from './historylabel';
+import { buttonPlace, describe as describeStep, filePlaces, itemPlace, placeAt, placeWhere, short } from './historylabel';
 import {
   gameRules,
   newAudioEl,
@@ -15,6 +15,7 @@ import {
   type AudioEl,
   type BoardGameRound,
   type BoardRound,
+  type Clue,
   type EmbedEl,
   type FinalRound,
   type Game,
@@ -27,6 +28,7 @@ import {
 import { jeopardyGame } from './testgame';
 import { addSampleGame } from './samples';
 import { newRpgRound, newScreen, newVariant } from './rpg';
+import { setClueType } from './ops';
 import { newDice, newWheel } from './tools';
 import { setButtonDice } from './listedit';
 import { DEAL_TEMPLATES, dealFromTemplate } from './deals';
@@ -103,6 +105,33 @@ describe('step labels', () => {
     expect(second.label).toBe('Added text box “Hint”');
   });
 
+  it('calls the slides of a tile with no answer step slides, and their words text', () => {
+    /** A change to $400 of Category 1, with two slides and these fields before it. */
+    const on = (more: Partial<Clue>, fn: (c: Clue) => void) => {
+      const before = sample();
+      const at = (g: Game) => board(g).categories[0].clues[1];
+      Object.assign(at(before), { extraSlides: [{ id: 'x1', ...textSlide('More') }] }, more);
+      const after = structuredClone(before);
+      fn(at(after));
+      return describeStep(diff(before, after), before, after);
+    };
+    const first = (c: Clue) => ((c.questionSlide.elements[0] as TextEl).text = 'Pick a box');
+    // (An older tile of another type ticked No answer as a 📽️ Just slides one.)
+    for (const type of ['standard', 'dailyDouble'] as const) {
+      const one = on({ type, noAnswer: true }, first);
+      expect(one).toMatchObject({ label: 'Edited text “Pick a box”', where: 'Jeopardy! › Category 1 › $400 › Slide 1' });
+      expect(one.place).toMatchObject({ part: { kind: 'clue', side: 'q' } });
+      expect(on({ type, noAnswer: true }, (c) => ((c.extraSlides![0].elements[0] as TextEl).text = 'Thanks'))).toMatchObject({
+        label: 'Edited text “Thanks”',
+        where: 'Jeopardy! › Category 1 › $400 › Slide 2',
+      });
+    }
+    expect(on({ noAnswer: true, extraSlides: undefined }, first).where).toBe('Jeopardy! › Category 1 › $400 › Slide');
+    // A 💰 wager tile asks a question, as a Standard one does.
+    for (const more of [{}, { wager: true, noAnswer: true }] as Partial<Clue>[])
+      expect(on(more, first)).toMatchObject({ label: 'Edited question “Pick a box”', where: 'Jeopardy! › Category 1 › $400 › Question 1' });
+  });
+
   it('cuts long text to 40 characters', () => {
     const long = 'This is the question text for a clue, fairly long, maybe two lines';
     expect(step((g) => ((board(g).categories[0].clues[0].questionSlide.elements[0] as TextEl).text = long)).label).toBe(
@@ -135,6 +164,14 @@ describe('step labels', () => {
     const everyone = step((g) => (board(g).categories[0].clues[0].everyone = true));
     expect(everyone.label).toBe(`Made ${cat} $200 ✍ Everyone answers`);
     expect(describeStep(diff(everyone.after, everyone.before), everyone.after, everyone.before).label).toBe(`Took ✍ Everyone answers off ${cat} $200`);
+    // 💰 Everyone wagers, and a Standard tile again (it's one all the same, so its Type doesn't change).
+    const wager = step((g) => setClueType(g.rounds[0] as BoardRound, board(g).categories[0].clues[0], 'standard', { wager: true }));
+    expect(wager.label).toBe(`Made ${cat} $200 💰 Everyone wagers`);
+    expect(describeStep(diff(wager.after, wager.before), wager.after, wager.before).label).toBe(`Took 💰 Everyone wagers off ${cat} $200`);
+    // 🙈 Hidden in play on its value, by the value it has.
+    const hid = step((g) => (board(g).categories[0].clues[0].hideValue = true));
+    expect(hid.label).toBe(`Hid the value of ${cat} $200 in play`);
+    expect(describeStep(diff(hid.after, hid.before), hid.after, hid.before).label).toBe(`Stopped hiding the value of ${cat} $200`);
     const must = step((g) => (board(g).categories[0].clues[0].mustPlay = true));
     expect(must.label).toBe(`Set 🚫 No Pass on ${cat} $200`);
     expect(describeStep(diff(must.after, must.before), must.after, must.before).label).toBe(`Took 🚫 No Pass off ${cat} $200`);
@@ -485,6 +522,25 @@ describe('step labels', () => {
     expect(label).not.toContain('Start”');
   });
 
+  it('names a 💠 Prize change by the item that gives, never by its saved field', () => {
+    const on = (g: Game) => board(g).categories[0].clues[1].questionSlide.elements;
+    const base = sample();
+    base.media.push({ id: 'i1', name: 'mario.png', mime: 'image/png', size: 10, kind: 'image' });
+    on(base).push({ ...newImageEl('i1'), gives: { token: 'mario' } }, newTextEl('Tickets!'));
+    const n = on(base).length;
+    const label = (edit: (els: SlideElement[]) => void) => {
+      const after = structuredClone(base);
+      edit(on(after));
+      return describeStep(diff(base, after), base, after).label;
+    };
+    expect(label((e) => (e[n - 1].gives = { token: 'tix' }))).toBe('Changed what text box “Tickets!” gives');
+    const pic = 'Changed what image “mario.png” gives';
+    expect(label((e) => (e[n - 2].gives!.token = 'peach'))).toBe(pic);
+    expect(label((e) => (e[n - 2].gives!.qty = 3))).toBe(pic);
+    expect(label((e) => (e[n - 2].gives = { token: 'tix', qty: 2 }))).toBe(pic);
+    expect(label((e) => delete e[n - 2].gives)).toBe(pic);
+  });
+
   it("names an object's class", () => {
     const el = (g: Game) => screens(g)[1].slide.elements;
     expect(step((g) => (el(g)[0].role = { class: 'doorway' })).label).toBe('Made “Welcome” a doorway');
@@ -768,6 +824,37 @@ describe('🖼️ Media’s “used 3× ▾”', () => {
     // (Not the library's own entry.)
     expect(where.some((w) => w.startsWith('Media'))).toBe(false);
   });
+
+  it('on a die face’s or a total’s button: on one of its slides as a wheel slice’s is; “a button” for its own file, “a face” for the face’s', () => {
+    const pictures = (id: string): Action[] => {
+      const cover = newImageEl('m1');
+      cover.name = 'Cover';
+      const slide = (...elements: SlideElement[]) => ({ background: {}, elements });
+      return [
+        { id: `${id}_q`, do: 'question', question: slide(cover), answer: slide(newImageEl('m1')) },
+        { id: `${id}_p`, do: 'popup', slide: slide(newImageEl('m1')) },
+      ];
+    };
+    const sound = (id: string): Action => ({ id, do: 'sound', media: 'm1' });
+    const g = sample();
+    g.rounds = [];
+    g.worlds = [];
+    const [dares, sums] = [newDice('Dares', 1), newDice('Sums', 2)];
+    dares.dice[0].customFaces = [{ label: 'Sip' }, { label: 'Quiz', media: 'm1', actions: [...pictures('face'), sound('face_s')] }];
+    sums.totalOutcomes = [{ id: 't1', min: 2, max: 4, outcome: { label: 'Quiz', media: 'm1', actions: [...pictures('total'), sound('total_s')] } }];
+    g.dice = [dares, sums];
+    const wheel = newWheel('Wheely');
+    wheel.segments[0].actions = pictures('slice');
+    g.wheels = [wheel];
+    const under = (name: string) =>
+      filePlaces(g, 'm1')
+        .filter((u) => u.where.includes(name))
+        .map((u) => u.where.replace(`Wheels, dice & deals › ${name} › `, ''));
+    const slides = ['question › Cover', 'question', 'pop-up'];
+    expect(under('Wheely')).toEqual(slides);
+    expect(under('Dares')).toEqual(['a face', ...slides, 'a button']);
+    expect(under('Sums')).toEqual(['a total', ...slides, 'a button']);
+  });
 });
 
 describe('🤝 partner clues in the history', () => {
@@ -1035,6 +1122,69 @@ describe('a question button’s ✎ Question… dialog', () => {
     expect(edit((q) => ((q.cards![0].elements[0] as TextEl).text = 'Shhh')).where).toContain('question › Hint');
     expect(edit((q) => (q.choices![1].text = 'Bacon')).label).toContain('choice B');
     expect(edit((q) => (q.hostNotes = 'Be kind')).where).toContain('question');
+    // Where it leads: the object's screen, with the tab of the window the change is on (none for what no tab has).
+    const ask = (f: (q: Extract<Action, { do: 'question' }>) => void) => edit(f).place?.ask;
+    expect(edit((q) => ((q.answer.elements[0] as TextEl).text = 'An egg')).place).toMatchObject({ tab: 'world', ask: { action: 'q1', side: 'a' } });
+    expect(ask((q) => ((q.question.elements[0] as TextEl).text = 'What am I?'))).toEqual({ action: 'q1', side: 'q', slide: undefined });
+    expect(ask((q) => ((q.extraSlides![0].elements[0] as TextEl).text = 'Even more'))).toEqual({ action: 'q1', side: 'q', slide: 'x1' });
+    expect(ask((q) => (q.cards![0].name = 'Clue'))).toEqual({ action: 'q1', side: 'card', slide: 'k1' });
+    expect(ask((q) => (q.hostNotes = 'Be kind'))).toBeUndefined();
+  });
+
+  it('a step made in it stays on the page the button is on: its space, its object’s screen, its token, its wheel', () => {
+    const g = sample();
+    const q = (id: string): Action => ({ id, do: 'question', question: textSlide('?'), answer: textSlide('!') });
+    const race = newBoardGameRound('Race');
+    Object.assign(race.spaces[0], { id: 's1', onLand: [q('onSpace')] });
+    g.rounds.push(race);
+    screens(g)[1].slide.elements[1].role!.actions = [q('onObject')];
+    g.statFields = [{ ...newStatField('Potion'), id: 'potion', onUse: [q('onToken')] }];
+    g.wheels[0].segments[0].actions = [q('onSlice')];
+    expect(buttonPlace(g, 'onSpace')).toMatchObject({ tab: 'round', round: race.id, part: { kind: 'space', space: 's1' } });
+    expect(buttonPlace(g, 'onObject')).toMatchObject({ tab: 'world', screen: screens(g)[1].id });
+    expect(buttonPlace(g, 'onToken')).toMatchObject({ tab: 'stats' });
+    expect(buttonPlace(g, 'onSlice')).toMatchObject({ tab: 'tools' });
+    expect(buttonPlace(g, 'gone')).toBeNull();
+    // (An undo of one leads where its words say: the page's.)
+    const place = { ...buttonPlace(g, 'onSpace')!, ask: { action: 'onSpace', side: 'a' as const } };
+    expect(placeWhere(place)).toBe(placeWhere(buttonPlace(g, 'onSpace')!));
+  });
+
+  it('on a die face or a total of the dice: the dice, with the tab of the window a change is on', () => {
+    const before = sample();
+    const q = (id: string): Extract<Action, { do: 'question' }> => ({
+      id,
+      do: 'question',
+      question: textSlide('?'),
+      answer: textSlide('!'),
+      extraSlides: [{ id: `${id}_x`, ...textSlide('More') }],
+    });
+    const dice = newDice('Dares', 2);
+    dice.dice[0].customFaces = [{ label: 'Sip' }, { label: 'Quiz', actions: [q('onFace')] }];
+    dice.totalOutcomes = [{ id: 't1', min: 2, max: 4, outcome: { label: 'Quiz', actions: [q('onTotal')] } }];
+    before.dice = [dice];
+    const at = { tab: 'tools', dice: dice.id };
+    expect(buttonPlace(before, 'onFace')).toEqual(at);
+    expect(buttonPlace(before, 'onTotal')).toEqual(at);
+    const face = (g: Game) => g.dice[0].dice[0].customFaces![1].actions![0] as ReturnType<typeof q>;
+    const total = (g: Game) => g.dice[0].totalOutcomes![0].outcome.actions![0] as ReturnType<typeof q>;
+    for (const [button, id] of [
+      [face, 'onFace'],
+      [total, 'onTotal'],
+    ] as const) {
+      const place = (f: (b: ReturnType<typeof q>) => void) => {
+        const after = structuredClone(before);
+        f(button(after));
+        return describeStep(diff(before, after), before, after).undoPlace;
+      };
+      expect(place((b) => ((b.answer.elements[0] as TextEl).text = 'An egg'))).toEqual({ ...at, ask: { action: id, side: 'a', slide: undefined } });
+      expect(place((b) => ((b.extraSlides![0].elements[0] as TextEl).text = 'Even more'))).toEqual({ ...at, ask: { action: id, side: 'q', slide: `${id}_x` } });
+    }
+    // (The face's own words, or a path that's gone: the dice alone.)
+    const renamed = structuredClone(before);
+    renamed.dice[0].dice[0].customFaces![1].label = 'Riddle';
+    expect(describeStep(diff(before, renamed), before, renamed).place).toEqual(at);
+    expect(placeAt(before, ['dice', dice.id, 'dice', 'gone', 'customFaces', 9, 'actions', 'onFace']).place).toEqual(at);
   });
 });
 

@@ -10,6 +10,7 @@ import { liveGame, makeUpToken } from '../lib/tokens';
 import { newWheel } from '../lib/tools';
 import { app } from '../lib/app.svelte';
 import { newLive } from '../lib/live';
+import { toReveals, wagerShow } from '../lib/wagertile.fixtures';
 import { hostKeys } from './hostkeys';
 import { partnerUpVerbs, playerMenu, revealVerbs, rosterMenu, verdictVerbs, type PlayerMenuHost, type SeatPhone } from './playermenu';
 
@@ -522,16 +523,16 @@ describe('a player’s menu starts with this moment’s verbs', () => {
   });
 
   it('the Final’s reveals: Spotlight, Show wager, ✔ Right ⏎ / C, ✘ Wrong ⇧⏎ / X; greyed for one who sits it out', () => {
-    const { session } = playing(() => newRound('Jeopardy!'));
+    const { game, session } = playing(() => newRound('Jeopardy!'));
     const act = { spotlight: () => {}, showAnswer: () => {}, showWager: () => {}, judge: () => {} };
     session.phase = 'final';
     session.finalStep = 'reveal';
     session.final = { players: ['a', 'b'], order: ['a', 'b'], wagers: {}, shown: {}, current: 'a' } as unknown as NonNullable<Session['final']>;
-    const ann = revealVerbs(session, 'a', act);
+    const ann = revealVerbs(game, session, 'a', act);
     expect(labels(ann)).toEqual(['🔦 Spotlight', 'Show wager', '✔ Right', '✘ Wrong']);
     // (Ann is spotlit already: her number does nothing more, so 🔦 Spotlight shows no key; Bob's shows his.)
     expect(ann.map((i) => ('keys' in i ? (i.keys ?? '') : ''))).toEqual(['', '', '⏎ / C', '⇧⏎ / X']);
-    expect(revealVerbs(session, 'b', act)[0]).toMatchObject({ label: '🔦 Spotlight', keys: '2' });
+    expect(revealVerbs(game, session, 'b', act)[0]).toMatchObject({ label: '🔦 Spotlight', keys: '2' });
     // Each key tag says a key the keys list gives that job (Enter and C right, Shift+Enter and X wrong).
     const final = Object.fromEntries(hostKeys(false).find((g) => g.title === 'Final')!.keys);
     for (const [tag, right] of [
@@ -546,10 +547,15 @@ describe('a player’s menu starts with this moment’s verbs', () => {
         expect(ks.split(' / ').indexOf(k), k).toBe(right ? 0 : 1);
       }
     }
-    const cat = revealVerbs(session, 'c', act);
+    const cat = revealVerbs(game, session, 'c', act);
     expect(labels(cat)).toEqual(labels(ann));
     expect(cat.every((i) => 'disabled' in i && i.disabled)).toBe(true);
     expect(cat[0]).toMatchObject({ hint: 'Cat sits out this Final' });
+    // (A 💰 Everyone wagers tile's reveals say the tile.)
+    const wager = wagerShow();
+    toReveals(wager.session, wager.game);
+    wager.session.final!.order = ['a', 'b'];
+    expect(revealVerbs(wager.game, wager.session, 'c', act)[0]).toMatchObject({ hint: 'Cat sits out this tile' });
   });
 });
 

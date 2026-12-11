@@ -7,7 +7,9 @@
 // stays as it was. And a secret space's ✍ multiple-choice question with no phones (the Question on air, round 3
 // merges, Area Q): its strip of choices on stream and no ✍ pill; in one window the host's Choices line waits for its
 // answer and says “? (secret)”, the space's name nowhere on the page.
-// A button copied in another game and pasted in ⚙ Buttons… during the show says a count, no names.
+// A button copied in another game and pasted in ⚙ Buttons… during the show says a count, no names; a slide copied there
+// and pasted in a button's ✎ Question… window brings its picture into the game being played, and words typed there on a
+// slide with none take that game's clue font, not the one the editor's copy has since.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
@@ -20,6 +22,10 @@ import {
   openGameFile,
   openGameFileAnyway,
   openMenu,
+  menuLines,
+  inspectorIn,
+  packGame,
+  png,
   quick,
   stepButton,
   failureShots,
@@ -965,6 +971,34 @@ try {
     (await answerTab.isDisabled()) && (await answerTab.innerText()).includes('••••'),
     'one window: ✎ Question… keeps its Answer tab shut, "Answer ••••", never drawing the answer slide',
   );
+  // No key or right-click on its tabs opens the shut one, nor gives its menu, and ＋ 🤫 Card waits for 🫣 Peek too.
+  {
+    const open = qDialog.getByRole('tab', { selected: true });
+    await open.focus();
+    const went = [];
+    for (const k of ['ArrowRight', 'End', 'ArrowLeft', 'Home']) {
+      await page.keyboard.press(k);
+      went.push(await open.innerText());
+    }
+    const b = await answerTab.boundingBox();
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2, { button: 'right' });
+    await sleep(200);
+    assert(
+      went.every((t) => t.startsWith('Question')) && !(await openMenu(page).count()) && (await open.innerText()).startsWith('Question'),
+      `one window: ← → Home End and a right-click never open ✎ Question…'s shut Answer tab (${went.join(' | ')})`,
+    );
+    await open.focus();
+    await page.keyboard.press('Shift+F10');
+    const lines = await menuLines(page);
+    assert(
+      lines[0].includes('Question') && !lines.some((l) => /🤫|On their phone|as the answer/.test(l)),
+      `one window: Shift+F10 gives the question slide's own menu (${lines.join(' | ')})`,
+    );
+    await page.keyboard.press('Escape');
+    await openMenu(page).waitFor({ state: 'detached' });
+    assert(await qDialog.getByRole('button', { name: '＋ 🤫 Card' }).isDisabled(), 'one window: ＋ 🤫 Card is greyed until 🫣 Peek');
+    await nowhere('✎ Question… with its tabs shut', 'Quicksand');
+  }
   await qDialog.getByRole('button', { name: 'Done' }).click();
   await qDialog.waitFor({ state: 'detached' });
   // With its row's 🫣 Peek on when ✎ Question… is pressed, it opens peeking: the Answer tab opens the answer slide, ⚠
@@ -989,8 +1023,24 @@ try {
       !(await page.locator('.phone-preview').count()),
     `one window: ✎ Question…'s 🤫 card has 📱 On their phone off, even with 🫣 Peek, and nothing draws the card as a phone gets it (${await qPhone.getAttribute('title')})`,
   );
+  // 🫣 Peek off again with the card open: its tab shuts ("🤫 Card 1 ••••"), the question shows, and no key opens it.
+  await qDialog.locator('textarea[data-field="card"]').fill('Psst, bananas');
+  const dialogPeek = qDialog.getByRole('button', { name: /Peek/ });
+  await dialogPeek.click();
+  const cardTab = qDialog.getByRole('tab', { name: /^🤫 Card 1/ });
+  await until(() => cardTab.isDisabled(), '🫣 Peek off: the card’s tab shuts');
+  await qDialog.getByRole('tab', { selected: true }).focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('End');
+  assert(
+    (await cardTab.innerText()) === '🤫 Card 1 ••••' && (await qDialog.getByRole('tab', { selected: true }).innerText()) === 'Question slide',
+    `one window: with 🫣 Peek off again the 🤫 card is shut, and → and End stay on the question (${await cardTab.innerText()})`,
+  );
+  await nowhere('✎ Question… with its card shut', 'bananas');
+  await dialogPeek.click();
+  await cardTab.click();
   await qDialog.getByRole('button', { name: '🗑 Delete card' }).click();
-  await qDialog.getByRole('tab', { name: '🤫 Card 1' }).waitFor({ state: 'detached' });
+  await cardTab.waitFor({ state: 'detached' });
   await qDialog.getByRole('button', { name: 'Done' }).click();
   await qDialog.waitFor({ state: 'detached' });
   assert(
@@ -1297,22 +1347,41 @@ try {
   gp.on('pageerror', (e) => errors.push(`[paste] ${e.message}`));
   const goldField = (id) => ({ id, name: 'Gold', type: 'number', start: 10, min: 0, audience: 'sheet', display: 'counter' });
   const give3 = [{ id: 'give3', do: 'stat', field: 'gold_from', op: 'add', amount: 3 }];
+  // (And a question whose slide is a picture.)
+  const gold = png(240, 200, 40);
+  const coin = { id: 'e_coin', kind: 'image', media: 'm_coin', fit: 'contain', x: 500, y: 200, w: 900, h: 600, rotation: 0, opacity: 1, zIndex: 1 };
+  const ofCoin = [{ id: 'q_coin', do: 'question', question: { background: {}, elements: [coin] }, answer: words('A coin') }];
   const goldFrom = {
     ...game,
     id: 'g_boardedit_gold_from',
     title: 'Gold from',
     statFields: [goldField('gold_from')],
-    rounds: [{ ...board, spaces: board.spaces.map((x) => (x.id === 'b4' ? { ...x, onLand: give3 } : x)) }],
+    rounds: [{ ...board, spaces: board.spaces.map((x) => ({ ...x, ...(x.id === 'b4' ? { onLand: give3 } : x.id === 'b5' ? { onLand: ofCoin } : {}) })) }],
+    media: [{ id: 'm_coin', name: 'coin.png', mime: 'image/png', size: gold.length, kind: 'image' }],
   };
-  writeFileSync(resultsPath('boardedit-gold-from.json'), JSON.stringify(goldFrom));
+  writeFileSync(resultsPath('boardedit-gold-from.brainrot'), await packGame(goldFrom, { m_coin: gold }));
   writeFileSync(
     resultsPath('boardedit-gold.json'),
-    JSON.stringify({ ...game, id: 'g_boardedit_gold', title: 'Gold here', statFields: [goldField('gold_here')] }),
+    JSON.stringify({
+      ...game,
+      id: 'g_boardedit_gold',
+      title: 'Gold here',
+      statFields: [goldField('gold_here')],
+      theme: { clueFont: "'Anton', Impact, sans-serif" },
+    }),
   );
   await gp.goto(pathToFileURL(file).href);
-  await openGameFile(gp, resultsPath('boardedit-gold-from.json'));
+  await openGameFile(gp, resultsPath('boardedit-gold-from.brainrot'));
   await gp.getByText(/^Opened “Gold from”/).waitFor();
   await roundTabsIn(gp, { hasText: 'Board game' }).click();
+  // Its picture slide first (each copy keeps the other: a slide and buttons are copied apart).
+  const gq = gp.locator('[data-question-dialog]');
+  await gp.locator('.canvas').getByRole('button', { name: 'Space 5', exact: true }).click();
+  await gp.locator('.side [data-action]').getByRole('button', { name: '✎ Question…' }).click();
+  await gq.waitFor();
+  await gq.getByRole('button', { name: '📋 Copy slide' }).click();
+  await gq.getByRole('button', { name: 'Done' }).click();
+  await gq.waitFor({ state: 'detached' });
   await gp.locator('.canvas').getByRole('button', { name: 'Nap time', exact: true }).click();
   await gp.locator('.side').getByRole('button', { name: '📋 Copy buttons' }).click();
   // (Opened without a reload, which would empty the clipboard: start() reloads.)
@@ -1325,6 +1394,16 @@ try {
     .waitFor();
   if (await goldFresh.isVisible()) await goldFresh.click();
   await gp.getByRole('button', { name: 'Start game ▶' }).click();
+  await gp.locator('.bh').waitFor();
+  // The editor's copy loses its clue font while the game is kept, so the two differ: the game played on with has Anton.
+  await gp.getByRole('button', { name: 'Exit' }).click();
+  await keepAndLeave(gp);
+  await gp.getByRole('button', { name: '🎨 Theme' }).click();
+  const clueFont = gp.getByRole('combobox', { name: 'Clue text font' });
+  assert((await clueFont.inputValue()).includes('Anton'), 'the game was opened with a clue font');
+  await clueFont.selectOption('');
+  await gp.getByRole('button', { name: '▶ Play' }).click();
+  await gp.locator('.resume-card').getByRole('button', { name: '▶ Resume it' }).click();
   await gp.locator('.bh').waitFor();
   await gp
     .locator('.bh')
@@ -1350,6 +1429,48 @@ try {
     `one window: a button from another game pasted during the show says a count, naming no token (${countWords})`,
   );
   assert((await goldBtns.locator('.act').count()) === 1, 'the button is pasted on the space');
+  // The slide copied there, pasted in a new question button's window: its picture's file comes into the game being
+  // played. (Into the editor's copy of the game, and the slide would say its file was deleted.)
+  await goldBtns.getByRole('button', { name: '＋ Add button (when landed on)' }).click();
+  await gp.getByRole('menu').getByRole('menuitem', { name: '❓ Ask a question' }).click();
+  await goldBtns.getByRole('button', { name: '✎ Question…' }).click();
+  await gq.waitFor();
+  await gq.getByRole('button', { name: '📋 Paste slide', exact: true }).click();
+  await gq.getByRole('tab', { name: 'Question 2', exact: true, selected: true }).waitFor();
+  const coinRow = gq.locator('.layers .row');
+  await coinRow.locator('.name').click();
+  await inspectorIn(gq).waitFor();
+  const coinNotes = await inspectorIn(gq).locator('p.missing').allInnerTexts();
+  assert(
+    (await coinRow.count()) === 1 && (await coinRow.locator('.gone').count()) === 0 && coinNotes.length === 0,
+    `✎ Question… in a show: a slide pasted from another game has its picture in the game being played (${coinNotes.join(' | ') || 'no note'})`,
+  );
+  // Words typed in the quick boxes of a slide with none (the coin alone): the new text takes the played game's clue font.
+  const typedFont = async (field, text) => {
+    await gq.locator(`textarea[data-field="${field}"]`).fill(text);
+    return gq
+      .locator('.canvas')
+      .getByText(text)
+      .evaluate((e) => getComputedStyle(e).fontFamily);
+  };
+  /** The coin over the open tab's slide, so it has no words. */
+  const coinOver = async (item) => {
+    await gq.getByRole('button', { name: 'More ways to paste' }).click();
+    await gp.getByRole('menuitem', { name: item }).click();
+  };
+  const typedFonts = [await typedFont('q', 'Which coin is it?')];
+  await gq.getByRole('button', { name: /Peek/ }).click();
+  await gq.getByRole('tab', { name: /^Answer/ }).click();
+  await coinOver('📋 Paste over the answer slide');
+  typedFonts.push(await typedFont('a', 'A doubloon'));
+  await gq.getByRole('button', { name: '＋ 🤫 Card' }).click();
+  await gq.getByRole('tab', { name: '🤫 Card 1', selected: true }).waitFor();
+  await coinOver('📋 Paste over this card');
+  typedFonts.push(await typedFont('card', 'Psst, pirates'));
+  assert(
+    typedFonts.every((f) => f.includes('Anton')),
+    `✎ Question… in a show: words typed in an empty question, answer or card take the played game's clue font, not the editor's copy's (${typedFonts.join(' | ')})`,
+  );
   await ctxG.close();
 
   // ---------- A phone (390×844): the check's lines and its “Don't ask” tick get the card's whole width ----------

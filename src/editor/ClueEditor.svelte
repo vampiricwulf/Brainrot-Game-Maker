@@ -1,78 +1,53 @@
+<!--
+  A tile's window: its Type, Value and the rest over its Question (QuestionBody: the slides, the answer, the notes and its
+  🤫 cards, for who its type says). It walks from tile to tile (Prev / Next, Alt+arrows), the window staying as it is.
+-->
 <script lang="ts">
   import { focusRescue } from '../lib/focusrescue';
   import { modal, topModal } from '../lib/modal';
   import { onMount, tick, untrack } from 'svelte';
   import { app, toast } from '../lib/app.svelte';
   import { announce } from '../lib/announce';
-  import { take, type ClueSide, type Place, type RoundPart } from '../lib/nav.svelte';
+  import { take, type ClueSide, type Place, type Side } from '../lib/nav.svelte';
   import { imgFallback, mediaUrls } from '../lib/media.svelte';
+  import { followDailyDoubles, neighbourClue, noPassFixed, setNoPass, stepClue, textStyleTargets } from '../lib/ops';
   import {
-    addClueSlide,
-    answerCardDue,
-    CARD_COPIED,
-    cardFromAnswer,
-    deleteClueSlide,
-    duplicateClueSlide,
-    followDailyDoubles,
-    insertClueSlide,
-    moveClueSlide,
-    neighbourClue,
-    noPassFixed,
-    setClueType,
-    setNoPass,
-    stepClue,
-    textStyleTargets,
-  } from '../lib/ops';
-  import { clipboard, copySlide } from '../lib/clipboard.svelte';
-  import { isMenuKey, keyMenu, showMenu } from '../lib/menustate.svelte';
-  import { slideTabMenu, slideTabTitle } from '../lib/slidetabs';
-  import { copyIsTheBrowsers } from '../lib/undokeys';
-  import { slideHasContent } from '../lib/usage';
-  import {
-    cardSlides,
     categoryLabel,
-    clueCardName,
-    clueCardWords,
     clueValueTyped,
     formatPoints,
+    isJustSlides,
+    isWagerTile,
     MAX_CARDS,
     PLAYER_WHEEL,
+    playsNoAnswer,
     questionSlides,
     roundName,
-    type ClueType,
-    slideText,
     type BoardRound,
     type CardGoesTo,
     type ClueCard,
     type ExtraSlide,
-    type Slide,
-    type TextEl,
   } from '../lib/model';
-  import { addCard, deleteCard, duplicateCard, GOES_TO, goesToLabel, moveCard, partnerRules, TILE_GOES_TO, tileGoesToLabel } from '../lib/partner';
-  import { clip } from '../lib/buzzproto';
-  import { questionText } from '../lib/buzz';
-  import CardBar from './CardBar.svelte';
-  import QuestionQuick from './question/QuestionQuick.svelte';
-  import QuestionOptions from './question/QuestionOptions.svelte';
-  import RecapNote from './RecapNote.svelte';
+  import { FINAL_GOES_TO, finalGoesToLabel, GOES_TO, goesToLabel, partnerRules, TILE_GOES_TO, tileGoesToLabel } from '../lib/partner';
+  import QuestionBody from './question/QuestionBody.svelte';
+  import QuestionOptions, { PLAYERS_TYPE_TITLE } from './question/QuestionOptions.svelte';
+  import { copyQuestion, pasteCopiedQuestion, questionCopied } from './question/questionclip';
   import PartnerSettings from './PartnerSettings.svelte';
   import ChoicesEditor from './ChoicesEditor.svelte';
-  import PhoneCardPreview from './PhoneCardPreview.svelte';
-  import { followClueText, followNewClueText } from '../lib/cluetext';
-  import SlideEditor from './slide/SlideEditor.svelte';
-  import { NARROW_CARDS } from './SlideTabs.svelte';
-  import SlideGroup from './SlideGroup.svelte';
+  import QuestionMenu from './QuestionMenu.svelte';
   import MediaPicker from './slide/MediaPicker.svelte';
   import { mediaDrop } from '../lib/mediadrop';
   import { commit as commitHistory, step as record } from '../lib/history.svelte';
   import { QUICK_DICE, STD_DICE, tileDice } from '../lib/tools';
   import ToolPopup, { newTool } from './tools/ToolPopup.svelte';
   import { WHEEL_TEMPLATES, wheelFromTemplate } from '../lib/wheeltemplates';
-  import { takeCopiedSlide, uniqueName } from '../lib/roundcopy';
+  import { uniqueName } from '../lib/roundcopy';
   import RewardDialog from './RewardDialog.svelte';
   import { rewardsOffered, rewardWords } from '../lib/rewards';
   import { HOST_VIEWER } from '../lib/visibility';
   import { toolOnlyClue } from '../lib/session';
+  import { slideHasContent } from '../lib/usage';
+  import { makeTile, olderStepless, tileType, type TileType } from './tiletype';
+  import { facePlaceholder, faceTitle, hideTitle, setHideValue } from './hidevalue';
 
   let {
     round,
@@ -89,6 +64,12 @@
 
   const cat = $derived(round.categories[pos.cat]);
   const clue = $derived(cat?.clues[pos.row]);
+  /** 💰 Everyone wagers: it plays as a Final does, so its ✍ tick, its choices and its cards read as a Final's. */
+  const wager = $derived(!!clue && isWagerTile(clue));
+  /** 📽️ Just slides: its Type. */
+  const justSlides = $derived(!!clue && isJustSlides(clue));
+  /** No answer step (📽️ Just slides, or an older tile of another type ticked No answer): no Answer tab or box. */
+  const slidesOnly = $derived(!!clue && playsNoAnswer(clue));
   // Why No Pass (everyone must play) is always on for this clue, when it is: those are played by everyone in them.
   const mustWhy = $derived(clue ? noPassFixed(clue) : '');
   const sym = $derived(app.game.settings.currencySymbol);
@@ -109,365 +90,80 @@
   });
   const ownReward = $derived(clue?.onRight === undefined ? null : rewardWords(app.game, clue.onRight, HOST_VIEWER));
 
-  const TYPE_WORDS: Record<ClueType, string> = {
-    standard: 'a standard tile',
-    dailyDouble: 'a Daily Double',
-    wheel: 'a wheel tile',
-    dice: 'a dice tile',
-    partner: 'a partner clue',
-  };
   /** The tile as the board shows it ("Memes $400"), for the history. */
   const tileName = () => `${categoryLabel(cat)} ${formatPoints(clue.value ?? round.values[pos.row] ?? 0, sym)}`;
-  /**
-   * The tile's type (one step, with the ⭐ Daily Doubles count it raises). A partner clue made from a tile with an answer
-   * gets a copy of it on Card 1, as 🔀 Randomize gives one (the round's 🤫 Card choice), and a toast says so.
-   */
-  function setType(type: ClueType): void {
-    const copy = type === 'partner' && clue.type !== 'partner' && answerCardDue(round, clue);
-    record(`Made ${tileName()} ${TYPE_WORDS[type]}${copy ? ' (card: a copy of the answer)' : ''}`, () => {
-      // (A partner clue's starting cards take the theme's clue text, as new clues do: only the new ones, and not a Card 1
-      // copied from the answer, which keeps the answer's look.)
-      if (type === 'partner')
-        followNewClueText(
-          app.game,
-          () => cardSlides(clue),
-          () => setClueType(round, clue, type),
-        );
-      else setClueType(round, clue, type);
-    });
-    if (copy) toast(CARD_COPIED);
+  /** What an older tile with no answer step is, in its line. */
+  const OLDER: Partial<Record<TileType, string>> = {
+    dailyDouble: '⭐ Daily Double',
+    partner: '🤝 partner clue',
+    wheel: '🎡 wheel tile',
+    dice: '🎲 dice tile',
+  };
+  /** …and its way out: the Answer tab comes back. (One-way: no other Type goes without one now.) */
+  const giveAnswerStep = () => record(`Gave ${tileName()} an answer step`, () => delete clue.noAnswer);
+  /** ✍ Players type their answers, on a 💰 wager tile (a step with its own name, as a Final's). */
+  function setTyped(on: boolean): void {
+    record(`Typed answers ${on ? 'on' : 'off'} for ${tileName()}`, () => (on ? (clue.everyone = true) : delete clue.everyone));
   }
-  /** The tab open: a question slide, the answer, or one of a partner clue's 🤫 cards. */
-  let side = $state<ClueSide>('q');
 
-  // ---------- Question slides ----------
-  // A clue can have several question slides (a lead-in, then more information…), shown in order before the answer.
-  // Most have one: then it's the "Question slide" tab with a quiet ＋ Add slide beside it.
-  /** The question slide open (0: the first), kept while the Answer tab is open. */
-  let qi = $state(0);
-  const qslides = $derived(clue ? questionSlides(clue) : []);
-  /**
-   * 📺 On stream › Show the question above the answer is on: the answer slide has the question's words in a band over
-   * it on stage (the last question slide's, as the phones get them), so its ▶ Preview does too. None with no words.
-   */
-  const recap = $derived(app.game.settings.stream?.questionOnAnswer && clue && !clue.noAnswer ? questionText(qslides.at(-1)) : '');
-  const at = $derived(Math.min(qi, Math.max(0, qslides.length - 1)));
-  const qslide = $derived(qslides[at]);
-
-  // ---------- 🤫 Cards ----------
+  // ---------- Its Question ----------
+  // The tabs (Question 1…n · 🤫 Card 1…k, or their names · Answer), their steps and the slide are QuestionBody's; which
+  // one is open is held here, as the window walks on to other tiles and an ⬚ Empty one has no body.
   // A tile's cards: slides only the players the host sends them to see (a partner clue hands them out in its Distribute
-  // step; any other tile offers them in its panel: 🤫 Just you, 💡 Insider tip). Their tabs come after the question
-  // slides (Question 1…n · 🤫 Card 1…k, or their names · Answer), in the order things happen.
-  /** The card open (0: Card 1), kept while another tab is open. */
+  // step; any other tile offers them in its panel: 🤫 Just you, 💡 Insider tip).
+  let body = $state<ReturnType<typeof QuestionBody>>();
+  let side = $state<Side>('q');
+  let qi = $state(0);
+  let onCard = $state(false);
   let ci = $state(0);
-  /** 📱 On their phone: the open card as a phone gets it, beside the slide (kept on while moving between cards). */
   let phoneView = $state(false);
-  const cards = $derived(clue && !clue.empty ? cardSlides(clue) : []);
+  /** Open its first question slide. */
+  const toQuestion = () => ((onCard = false), (side = 'q'), (qi = 0), (ci = 0));
+  // With no Answer tab, what would open it (an undo of an edit there, a Find hit, the Type changed on it) opens the first slide.
+  $effect(() => {
+    if (slidesOnly && side === 'a') ((side = 'q'), (qi = 0));
+  });
   /** Who a card starts with, in words: a partner clue's parts ("the describer"), or on any other tile "the picker"… */
   const goesTo = (to: CardGoesTo, long = true): string =>
-    clue.type === 'partner' ? goesToLabel(partnerRules(clue), to, long) : tileGoesToLabel(clue.type, to, long);
-  const cardAt = $derived(Math.min(ci, Math.max(0, cards.length - 1)));
-  const card = $derived<ClueCard | undefined>(cards[cardAt]);
+    clue.type === 'partner' ? goesToLabel(partnerRules(clue), to, long) : wager ? finalGoesToLabel(to, long) : tileGoesToLabel(clue.type, to, long);
   /**
    * The Goes to choices for the open card's tile. (A partner clue's card kept on another tile goes to nobody there, and
-   * says so; one made on another tile that goes to the picker keeps that on a partner clue.)
+   * says so; one made on another tile that goes to the picker keeps that on a partner clue. A 💰 wager tile's are a Final's.)
    */
-  const goesList = $derived(clue?.type === 'partner' ? (card?.to === 'picker' ? [...GOES_TO, 'picker' as const] : GOES_TO) : TILE_GOES_TO);
-  /** The tab shown: a card's when there's one to show (its type changed, it was deleted: the question). */
-  const shown = $derived<ClueSide>(side === 'card' && !card ? 'q' : side);
-  /** Short card tab names (🤫 1, 🤫 2…) when there are many tabs; named ones cut shorter from four cards. */
-  const shortCards = $derived(qslides.length + cards.length > 6);
-  const narrow = $derived(cards.length >= NARROW_CARDS);
-  /** The open card's bar (its Card name box: F2 or a double-click on its tab). */
-  let bar = $state<ReturnType<typeof CardBar>>();
-  const focusName = () => tick().then(() => bar?.focusName());
-  /** The clue at one of its cards. */
-  const cardPart = (c: ClueCard): RoundPart => ({ kind: 'clue', category: cat.id, clue: clue.id, side: 'card', slide: c.id });
-  /** Where the tab open is (where a change made from it shows when undone). */
-  const openPart = (): RoundPart => (shown === 'card' && card ? cardPart(card) : shown === 'a' ? slidePart(undefined, 'a') : slidePart(qslide));
-  /**
-   * A change to the cards as one named step; the card it returns opens (-1: none left, the question opens). Undone, the
-   * tab open before shows again; redone, the card it opened.
-   */
-  function cardStep(label: string, fn: () => number, notify = false): void {
-    const undoPlace: Place = { tab: 'round', round: round.id, part: openPart() };
-    const place = { tab: 'round' as const, round: round.id, part: openPart() };
-    const to = record(
-      label,
-      () => {
-        const i = fn();
-        const c = cardSlides(clue)[i];
-        // (Filled in once it's made: the history reads the place after.)
-        place.part = c ? cardPart(c) : slidePart(questionSlides(clue)[0]);
-        return i;
-      },
-      { place, undoPlace, notify },
-    );
-    if (to < 0) side = 'q';
-    else ((side = 'card'), (ci = to));
-  }
-  /** ＋ 🤫 Card: a new card at the end, its words box ready to type in. */
-  function newCardTab(): void {
-    cardStep(`Added card ${cards.length + 1} to ${tileName()}`, () => {
-      const c = addCard(clue);
-      if (c) followClueText(app.game, [c]);
-      return cardSlides(clue).length - 1;
-    });
-    focusQuestion();
-  }
-  function deleteCardTab(): void {
-    cardStep(`Deleted ${clueCardWords(card!, cardAt)} of ${tileName()}`, () => deleteCard(clue, cardAt), true);
-    // (The last one: the question's tab opens, and the keys go on from there.)
-    if (!cardSlides(clue).length) void focusTab();
-  }
-  /** ⧉ Duplicate card: a copy right after it, open. */
-  function duplicateCardTab(): void {
-    if (!card) return;
-    if (cards.length >= MAX_CARDS) return void toast(`A clue holds ${MAX_CARDS} cards`);
-    cardStep(`Duplicated ${clueCardWords(card, cardAt)} of ${tileName()}`, () => duplicateCard(clue, cardAt));
-  }
-  /** ◀ ▶ on a card: one place earlier or later among the cards (its number changes with it). */
-  function moveCardTab(d: -1 | 1): void {
-    if (!card || cardAt + d < 0 || cardAt + d >= cards.length) return;
-    cardStep(`Moved ${clueCardWords(card, cardAt)} of ${tileName()} ${d < 0 ? 'earlier' : 'later'}`, () => moveCard(clue, cardAt, d));
-  }
-  /** Who the open card starts with when the cards are handed out. */
-  function setGoesTo(to: CardGoesTo): void {
-    const c = card;
-    if (!c) return;
-    record(`${clueCardWords(c, cardAt, true)} of ${tileName()} goes to ${goesTo(to, false)}`, () => (c.to = to), {
-      place: { tab: 'round', round: round.id, part: cardPart(c) },
-    });
-  }
-  /** ⧉ Same as the answer: a copy of the answer slide on the open (empty) card, once. */
-  function copyAnswer(): void {
-    const c = card;
-    if (!c) return;
-    record(`Copied the answer onto ${clueCardWords(c, cardAt)} of ${tileName()}`, () => cardFromAnswer(clue, c), {
-      place: { tab: 'round', round: round.id, part: cardPart(c) },
-    });
-  }
-
-  /**
-   * What tells the open slide apart, so the slide editor starts afresh on another one (moving, deleting or undoing can
-   * put another slide in the same place, and the first one has no id).
-   */
-  const slideNo = new WeakMap<object, number>();
-  let slideCount = 0;
-  const slideKey = $derived.by(() => {
-    const s = shown === 'card' ? card : shown === 'q' ? qslide : undefined;
-    if (!s) return 'a';
-    if (!slideNo.has(s)) slideNo.set(s, ++slideCount);
-    return `${shown === 'card' ? 'c' : 'q'}${slideNo.get(s)}`;
+  const goesList = (card: ClueCard): CardGoesTo[] =>
+    clue.type === 'partner' ? (card.to === 'picker' ? [...GOES_TO, 'picker'] : GOES_TO) : wager ? FINAL_GOES_TO : TILE_GOES_TO;
+  /** The clue at a question slide (the first one has no id), at its answer or at one of its cards: where a change there shows. */
+  const place = (sd: ClueSide, slide?: string): Place => ({
+    tab: 'round',
+    round: round.id,
+    part: { kind: 'clue', category: cat.id, clue: clue.id, side: sd, slide },
   });
-
-  /** The clue at its question slide `s` (the first one has no id) or at its answer: where a slide change shows. */
-  function slidePart(s: Slide | undefined, sd: 'q' | 'a' = 'q'): RoundPart {
-    return { kind: 'clue', category: cat.id, clue: clue.id, side: sd, slide: sd === 'q' ? (s as Partial<ExtraSlide> | undefined)?.id : undefined };
+  /** An ⬚ Empty tile at the tab it opens on once it's played again. (With a body, the body says which is open.) */
+  function emptyPlace(): Place {
+    if (side === 'a' && !onCard) return place('a');
+    const slides = questionSlides(clue);
+    return place('q', ((slides[qi] ?? slides.at(-1)) as Partial<ExtraSlide>).id);
   }
-  /**
-   * A change to the question slides as one named step; the slide it returns opens. Undone, the slide open before shows
-   * again (an undo brings the slides back with their ids); redone, the one it opened.
-   */
-  function slides(label: string, fn: () => number, notify = false): void {
-    const undoPlace: Place = { tab: 'round', round: round.id, part: openPart() };
-    const place = { tab: 'round' as const, round: round.id, part: slidePart(qslide) };
-    const to = record(
-      label,
-      () => {
-        const i = fn();
-        // (Filled in once it's made: the history reads the place after.)
-        place.part = slidePart(questionSlides(clue)[i]);
-        return i;
-      },
-      { place, undoPlace, notify },
-    );
-    side = 'q';
-    qi = to;
-  }
-  /** A new question slide after the one open (on the Answer or a card's tab: after the last one), its text box ready to type in. */
-  function addSlide(): void {
-    const after = shown === 'q' ? at : qslides.length - 1;
-    slides(`Added question slide ${after + 2} to ${tileName()}`, () => addClueSlide(clue, after));
-    focusQuestion();
-  }
-  function duplicateSlide(): void {
-    slides(`Duplicated question slide ${at + 1} of ${tileName()}`, () => duplicateClueSlide(clue, at));
-    focusQuestion();
-  }
-  const deleteSlide = () => slides(`Deleted question slide ${at + 1} of ${tileName()}`, () => deleteClueSlide(clue, at), true);
-  const moveSlide = (d: -1 | 1) => slides(`Moved question slide ${at + 1} of ${tileName()} ${d < 0 ? 'earlier' : 'later'}`, () => moveClueSlide(clue, at, d));
-
-  // ---------- The open slide's group (after the tabs) and the tabs' menus ----------
-  /** The slide the open tab shows. */
-  const openSlide = (): Slide => (shown === 'card' && card ? card : shown === 'a' ? clue.answerSlide : qslide);
-  /** The open tab, as the History names it. */
-  const openName = () => (shown === 'card' && card ? clueCardWords(card, cardAt) : shown === 'a' ? 'the answer slide' : `question slide ${at + 1}`);
-  function copyOpen(): void {
-    copySlide(app.game, openSlide());
-    // (Short: over this window the toast is one line.)
-    toast('Slide copied: 📋 Paste slide by the tabs adds it as a new slide, here or in another clue or game');
-  }
-  /** 📋 Paste slide: a new slide after the question slide open (from the Answer or a card's tab: before the answer), or over the open one. */
-  function pasteSlide(over: boolean): void {
-    if (!clipboard.slide) return void toast('Copy a slide first (📋 Copy slide, or Ctrl+C on its tab)');
-    if (!over) {
-      const after = shown === 'q' ? at : qslides.length - 1;
-      let said = '';
-      slides(`Pasted a slide as question slide ${after + 2} of ${tileName()}`, () => {
-        const t = takeCopiedSlide(app.game, !!app.editGame)!;
-        said = t.said;
-        return insertClueSlide(clue, after, t.pasted);
-      });
-      if (said) toast(said);
-      return void focusQuestion();
-    }
-    const target = openSlide();
-    const here: Place = { tab: 'round', round: round.id, part: openPart() };
-    const overCard = !!(shown === 'card' && card);
-    let said = '';
-    record(
-      `Pasted a slide over ${openName()} of ${tileName()}`,
-      () => {
-        const t = takeCopiedSlide(app.game, !!app.editGame)!;
-        const s = t.pasted;
-        said = t.said;
-        // (Over a card: its covers stay behind, as nothing can take them off a card in play.)
-        if (overCard) for (const e of s.elements) delete e.cover;
-        target.background = s.background;
-        target.elements = s.elements;
-      },
-      { place: here, undoPlace: here, notify: true },
-    );
-    if (said) toast(said);
-  }
-  /** A card's ⧉ Duplicate card, ◀ ▶ and 🗑 Delete card; else the question slide's (none on the Answer). */
-  const duplicateOpen = () => (shown === 'card' ? duplicateCardTab() : shown === 'q' ? duplicateSlide() : undefined);
-  function moveOpen(d: -1 | 1): void {
-    if (shown === 'card') return moveCardTab(d);
-    if (shown === 'q' && at + d >= 0 && at + d < qslides.length) moveSlide(d);
-  }
-  function deleteOpen(): void {
-    if (shown === 'card') return deleteCardTab();
-    if (shown === 'q' && qslides.length > 1) deleteSlide();
-  }
-  /** Open tab `i` (0…n-1 the question slides, n…n+k-1 the cards, n+k the answer). */
-  function openTab(i: number): void {
-    const n = qslides.length;
-    if (i >= n + cards.length) side = 'a';
-    else if (i >= n) ((side = 'card'), (ci = i - n));
-    else ((side = 'q'), (qi = i));
-  }
-  /** Question slide `i`'s tab name, as its menu heads it. */
-  const tabName = (i: number) => (qslides.length > 1 ? `Question ${i + 1}` : 'Question slide');
-  /** The open tab's menu (a right-click on a tab opens that tab first). */
-  function tabMenu() {
-    const c = shown === 'card' ? card : undefined;
-    return slideTabMenu(
-      {
-        tab: shown,
-        name: c ? `🤫 ${clueCardName(c, cardAt)}` : shown === 'a' ? 'Answer slide' : tabName(at),
-        at: c ? cardAt : at,
-        count: c ? cards.length : qslides.length,
-        copied: !!clipboard.slide,
-        newest: clipboard.slideNewest,
-        card: c && { empty: !slideHasContent(c), answer: slideHasContent(clue.answerSlide), phone: phoneView, full: cards.length >= MAX_CARDS },
-      },
-      {
-        duplicate: duplicateOpen,
-        copy: copyOpen,
-        paste: pasteSlide,
-        move: moveOpen,
-        remove: deleteOpen,
-        add: addSlide,
-        rename: () => void focusName(),
-        sameAsAnswer: copyAnswer,
-        phone: () => (phoneView = !phoneView),
-      },
-    );
-  }
-  function rightClick(e: MouseEvent, i: number): void {
-    // (The tab it's for opens first: its menu acts there.)
-    openTab(i);
-    showMenu(e, tabMenu());
+  /** 📋 Copy question: the whole tile, as 📋 Copy clue in its menu (so it pastes as a clue on a tile too). */
+  const copyWhole = () => copyQuestion({ home: 'tile', holder: clue, name: tileName() });
+  /** 📋 Paste question: its slides, answer, notes, choices and cards; its Type, Value, countdown and the rest stay. */
+  function pasteWhole(undoPlace: Place): void {
+    const wasEmpty = clue.empty;
+    const done = pasteCopiedQuestion({
+      home: 'tile',
+      holder: clue,
+      name: tileName(),
+      place: place('q'),
+      undoPlace,
+      // (A tile marked Empty plays again: its board's counts follow, as unticking it does.)
+      after: () => followDailyDoubles(round),
+    });
+    if (done) toQuestion();
+    // (An Empty tile's 📋 Question ▾ goes with its note, the keys on it: they go to the question that came.)
+    if (done && wasEmpty) focusQuestion();
   }
 
-  // ---------- The slide tabs' keys ----------
-  /** Many question slides: short tab names (Q1, Q2…), so the tabs stay on one line. */
-  const SHORT_TABS = 4;
-  let tablist = $state<HTMLElement>();
-  /** The focus on the open slide's tab (after a key changed the tabs). */
-  const focusTab = () => tick().then(() => tablist?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus());
-  /**
-   * On a tab: ←/→ (Home/End) open the slide beside it (the first, the last), the answer last. On a question slide's
-   * tab, Ctrl+D duplicates it (even the only one), and when there are several: Alt+←/→ move it (like Alt+↑/↓ on a
-   * list's rows), Delete deletes it. (Not on a card's tab, as not on the answer's.) On a card's tab, F2 goes to its
-   * Card name.
-   */
-  function tabKey(e: KeyboardEvent): void {
-    const n = qslides.length;
-    const k = cards.length;
-    // The tabs in order: 0…n-1 the question slides, n…n+k-1 the cards, n+k the answer.
-    const now = shown === 'a' ? n + k : shown === 'card' ? n + cardAt : at;
-    const mod = e.ctrlKey || e.metaKey;
-    const key = e.key.toLowerCase();
-    const open = (i: number) => {
-      e.preventDefault();
-      openTab(i);
-      focusTab();
-    };
-    if (isMenuKey(e)) return void keyMenu(e, tabMenu(), e.target as HTMLElement);
-    if (mod && !e.altKey && !e.shiftKey && key === 'c' && !copyIsTheBrowsers(e.currentTarget as Element, window.getSelection())) {
-      // The whole slide (not what's selected on it, nor the browser's copy).
-      e.preventDefault();
-      return copyOpen();
-    }
-    if (mod && !e.altKey && !e.shiftKey && key === 'v' && shown !== 'card' && clipboard.slide && clipboard.slideNewest) {
-      // The copied slide as a new one (items or a picture copied since go on the slide as before, as on a card's tab).
-      e.preventDefault();
-      pasteSlide(false);
-      return void focusTab();
-    }
-    if (!mod && !e.altKey && !e.shiftKey) {
-      if (e.key === 'ArrowLeft') return open(Math.max(0, now - 1));
-      if (e.key === 'ArrowRight') return open(Math.min(n + k, now + 1));
-      if (e.key === 'Home') return open(0);
-      if (e.key === 'End') return open(n + k);
-      if (e.key === 'F2' && shown === 'card') {
-        e.preventDefault();
-        return void focusName();
-      }
-    }
-    if (mod && !e.altKey && !e.shiftKey && key === 'd') {
-      // (Never the browser's Bookmark this page, on the Answer tab either.)
-      e.preventDefault();
-      if (shown === 'q') {
-        slides(`Duplicated question slide ${at + 1} of ${tileName()}`, () => duplicateClueSlide(clue, at));
-        focusTab();
-      } else if (shown === 'card') {
-        duplicateCardTab();
-        focusTab();
-      }
-      return;
-    }
-    if (e.altKey && !mod && !e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && (shown === 'card' ? k > 1 : shown === 'q' && n > 1)) {
-      // (Not the next clue, as Alt+arrows are elsewhere in the clue.)
-      e.preventDefault();
-      moveOpen(e.key === 'ArrowLeft' ? -1 : 1);
-      focusTab();
-      return;
-    }
-    if (shown !== 'q' || n < 2) return;
-    if ((e.key === 'Delete' || e.key === 'Backspace') && !mod && !e.altKey) {
-      e.preventDefault();
-      deleteSlide();
-      focusTab();
-    }
-  }
   let facePicker = $state(false);
-  let questionField = $state<HTMLTextAreaElement>();
-  let answerField = $state<HTMLTextAreaElement>();
-  let cardField = $state<HTMLTextAreaElement>();
   let emptyBox = $state<HTMLInputElement>();
 
   /** The wheel or dice open over the clue (one made from the list, or ✎ Edit). */
@@ -530,13 +226,14 @@
     ci = 0;
   });
 
-  // An undo or redo on this clue shows the side it changed.
+  // An undo or redo on this clue shows the side it changed. (Here, not in the body, as it can open another tile first.)
   const handled = { seq: 0 };
   $effect(() => {
     const place = take(handled);
     const part = place?.tab === 'round' ? place.part : undefined;
     if (part?.kind !== 'clue' || !part.side || part.clue !== untrack(() => clue?.id)) return;
-    side = part.side;
+    onCard = part.side === 'card';
+    if (part.side !== 'card') side = part.side;
     // (On one of its extra question slides, or one of its cards: that one.)
     if (part.side === 'q') qi = part.slide ? (untrack(() => clue?.extraSlides)?.findIndex((s) => s.id === part.slide) ?? -1) + 1 : 0;
     if (part.side === 'card') ci = Math.max(0, untrack(() => clue?.cards)?.findIndex((s) => s.id === part.slide) ?? 0);
@@ -545,7 +242,7 @@
   // Keyboard-first entry: the Question field has focus when the clue opens and after Prev/Next (on an
   // empty tile, the Empty tile box that brings it back).
   // (Opened at its answer or a card, by Find or an undo: the Answer or the card's field.)
-  const focusQuestion = () => tick().then(() => ((shown === 'a' ? answerField : shown === 'card' ? cardField : questionField) ?? emptyBox)?.focus());
+  const focusQuestion = () => tick().then(() => (body ? body.focusOpen() : emptyBox?.focus()));
   let toolBox = $state<HTMLSelectElement>();
   onMount(() => void (toolFirst ? tick().then(() => (toolBox ? toolBox.focus() : focusQuestion())) : focusQuestion()));
 
@@ -559,9 +256,7 @@
     commitHistory();
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     pos = to;
-    side = 'q';
-    qi = 0;
-    ci = 0;
+    toQuestion();
     focusQuestion();
     // (A screen reader hears only "Question, edit text" again: it's told which tile this is, the last one when keys come fast.)
     announce(tileName(), 'clue-editor-tile');
@@ -648,18 +343,26 @@
         <label class="field">
           Type
           <!-- (Making it a Daily Double raises the board's ⭐ Daily Doubles count when it's more than that.) -->
-          <select value={clue.type} disabled={clue.empty} onchange={(e) => setType(e.currentTarget.value as ClueType)}>
+          <select
+            class="type"
+            class:wager
+            value={tileType(clue)}
+            disabled={clue.empty}
+            onchange={(e) => makeTile(round, clue, e.currentTarget.value as TileType, tileName())}
+          >
             <option value="standard">Standard</option>
             <option value="dailyDouble">⭐ Daily Double</option>
             <option value="wheel">🎡 Wheel</option>
             <option value="dice">🎲 Dice</option>
             <option value="partner">🤝 Partner clue</option>
+            <option value="wager">💰 Everyone wagers</option>
+            <option value="slides">📽️ Just slides</option>
           </select>
         </label>
         {#if clue.type === 'wheel'}
           <label class="field">
             Which wheel
-            <select bind:this={toolBox} value={clue.wheelId ?? ''} disabled={clue.empty} onchange={(e) => pickTool('wheel', e.currentTarget)}>
+            <select class="tool-pick" bind:this={toolBox} value={clue.wheelId ?? ''} disabled={clue.empty} onchange={(e) => pickTool('wheel', e.currentTarget)}>
               <option value="">Choose a wheel…</option>
               {#if clue.wheelId && clue.wheelId !== PLAYER_WHEEL && !app.game.wheels.some((w) => w.id === clue.wheelId)}
                 <option value={clue.wheelId}>⚠ Deleted wheel — pick another</option>
@@ -683,7 +386,7 @@
         {:else if clue.type === 'dice'}
           <label class="field">
             Which dice
-            <select bind:this={toolBox} value={clue.diceId ?? ''} disabled={clue.empty} onchange={(e) => pickTool('dice', e.currentTarget)}>
+            <select class="tool-pick" bind:this={toolBox} value={clue.diceId ?? ''} disabled={clue.empty} onchange={(e) => pickTool('dice', e.currentTarget)}>
               <option value="">Choose dice…</option>
               {#if clue.diceId && !tileDice(app.game, clue.diceId)}<option value={clue.diceId}>⚠ Deleted dice — pick another</option>{/if}
               {#if app.game.dice.length}
@@ -701,7 +404,7 @@
             <button disabled={clue.empty} onclick={() => (tool = { kind: 'dice', id: clue.diceId! })} title="Change these dice">✎ Edit dice</button>
           {/if}
         {/if}
-        <!-- (Under 1300px its words in brackets go, so 🖼️ Tile image keeps the row: its name and tooltip keep them.) -->
+        <!-- (Under 1600px, or with more in the row, its words in brackets go, so 🖼️ Tile image keeps the row: its name and tooltip keep them.) -->
         <label class="check" title="⬚ Empty tile (not played): the board shows a blank here"
           ><input
             type="checkbox"
@@ -709,23 +412,27 @@
             aria-label="⬚ Empty tile (not played)"
             bind:checked={() => !!clue.empty, (v) => ((clue.empty = v), !v && followDailyDoubles(round))}
           />
-          ⬚ Empty tile<span class="more-words">{' '}(not played)</span></label
+          ⬚ Empty tile<span class="mid-words">{' '}(not played)</span></label
         >
-        <label
-          class="check"
-          title="No answer: the tile is its question slides alone (covered pictures you uncover as players pick them, say). There's no Reveal: ▦ Done ▶ board follows the last slide."
-          ><input
-            type="checkbox"
-            disabled={clue.empty}
-            aria-label="No answer (just its slides)"
-            data-no-answer
-            bind:checked={() => !!clue.noAnswer, (v) => (v ? (clue.noAnswer = true) : delete clue.noAnswer)}
-          />
-          No answer<span class="more-words wide-words">{' '}(just its slides)</span></label
-        >
-        {#if clue.type === 'standard'}<QuestionOptions q={clue} only={['everyone']} disabled={clue.empty} />{/if}
+        {#if wager}
+          <!-- (Its ✍ tick is a Final's, in its words.) -->
+          <label class="check" title={PLAYERS_TYPE_TITLE}
+            ><input
+              type="checkbox"
+              disabled={clue.empty}
+              aria-label="✍ Players type their answers on their phones"
+              data-wager-typed
+              checked={!!clue.everyone}
+              onchange={(e) => setTyped(e.currentTarget.checked)}
+            />
+            ✍ Players type their answers<span class="more-words typed-words">{' '}on their phones</span></label
+          >
+        {:else if clue.type === 'standard'}
+          <QuestionOptions q={clue} only={['everyone']} disabled={clue.empty} />
+        {/if}
         <!-- No Pass (everyone must play): the author's choice on an ordinary buzz-in tile; a ✍ clue (and its multiple
-             choice), a Daily Double and a partner clue are always played by everyone in them, so it shows ticked and fixed. -->
+             choice), a Daily Double, a partner clue and a 💰 wager tile are always played by everyone in them, so it shows
+             ticked and fixed. -->
         <label
           class="check"
           title={mustWhy
@@ -740,10 +447,11 @@
           />
           🚫 No Pass<span class="more-words wide-words">{' '}(everyone must play)</span></label
         >
-        <label class="field">
+        <label class="field" title={justSlides ? 'Points a ✔ Right gives here. At 0, ▦ Done never asks about a picked player’s points.' : undefined}>
           Value
           <!-- Whole points, never below 0 (blank: the row's value). -->
           <input
+            class="worth"
             type="number"
             min="0"
             step="1"
@@ -754,6 +462,18 @@
             onchange={(e) => (e.currentTarget.value = clue.value === null ? '' : String(clue.value))}
           />
         </label>
+        <!-- (On the Value box's line: under it, it would take a line of the slide's height.) -->
+        <label class="check hide-value" title={hideTitle(clue)}
+          ><input
+            type="checkbox"
+            disabled={clue.empty}
+            aria-label="🙈 Hidden in play"
+            data-hide-value
+            checked={!!clue.hideValue}
+            onchange={(e) => setHideValue(clue, e.currentTarget.checked, tileName())}
+          />
+          🙈 Hidden<span class="more-words">{' '}in play</span></label
+        >
         <!-- (Not on a wheel or dice tile with nothing to ask: it's never judged, so it gives none.) -->
         {#if rewardsOn && !clue.empty && !toolOnlyClue(clue)}
           <!-- 🎁 What a right answer also gives: blank goes by the category's, else the row's (shown greyed, as Value's
@@ -768,9 +488,11 @@
             aria-label="Also gives: {ownReward === null
               ? `as ${inheritedReward.from}${inheritedReward.words ? ` (${inheritedReward.words})` : ''}`
               : ownReward || 'none'}"
-            title="What a right answer also gives (tokens), with its points or instead of them (Value 0). Blank: its category’s, else its row’s{fromCat
+            title="{wager
+              ? 'What every player judged right also gets (tokens), with the wager they win'
+              : 'What a right answer also gives (tokens), with its points or instead of them (Value 0)'}. Blank: its category’s, else its row’s{fromCat
               ? ` (now the category’s: ${inheritedReward.words || 'nothing'})`
-              : ''}"
+              : ''}{wager ? '' : '. A picture you hand out yourself in play is a 💠 Prize, in that picture’s settings.'}"
             >🎁 {fromCat
               ? `As the category’s: ${inheritedReward.words || 'nothing'}`
               : ownReward === null
@@ -778,14 +500,17 @@
                 : ownReward || 'None'}</button
           >
         {/if}
-        <QuestionOptions q={clue} only={['countdown']} disabled={clue.empty} />
-        <label class="field" title="Show this on the board tile instead of the value">
-          Tile shows
+        <!-- (A 💰 wager tile's starts with its question, after the wagers, not as it opens.) -->
+        <QuestionOptions q={clue} only={['countdown']} disabled={clue.empty} what={wager ? 'question' : 'clue'} />
+        <label class="field" title={faceTitle(clue)}>
+          <span
+            >Tile shows{#if clue.hideValue}<span class="mid-words">{' '}(until you show the value)</span>{/if}</span
+          >
           <input
             class="face"
             data-field="tile-face"
             disabled={clue.empty}
-            placeholder="the value"
+            placeholder={facePlaceholder(clue)}
             value={clue.tileFace?.text ?? ''}
             oninput={(e) => (clue.tileFace = { ...clue.tileFace, text: e.currentTarget.value || undefined })}
           />
@@ -828,9 +553,14 @@
       {#if !clue.empty && clue.type === 'partner'}
         <PartnerSettings {clue} value={clue.value ?? round.values[pos.row] ?? 0} tile={tileName} />
       {/if}
+      {#if !clue.empty && wager}
+        <p class="hint" data-wager-hint>
+          Everyone wagers in private, then the question, then each player's answer and wager are shown. The board comes back after it.
+        </p>
+      {/if}
       {#if !clue.empty && clue.type === 'standard' && clue.everyone}
         <!-- (In a box of its own: with the choices taken off, the keys land on ＋ Multiple choice, not the header's Next ▶.) -->
-        <div><ChoicesEditor owner={clue} where={tileName} /></div>
+        <div><ChoicesEditor owner={clue} where={tileName} final={wager} /></div>
       {/if}
       {#if !clue.empty && (clue.type === 'wheel' || clue.type === 'dice')}
         <p class="hint">
@@ -838,158 +568,60 @@
           optional; it shows after the {clue.type} is closed.
         </p>
       {/if}
+      {#if !clue.empty && justSlides}
+        <!-- (Then what its phones do: never the buzzers' rule on a ✍ tile, which nobody buzzes on, nor in a game without them.) -->
+        <p class="hint" data-slides-hint>
+          📽️ Just slides: no answer slide. After the last slide, Next (N) goes back to the board.
+          {#if clue.everyone}✍ Phones get a box to type in as soon as the tile opens. It never locks: there is no answer to reveal.
+          {:else if app.game.settings.buzzer}Phone buzzers stay off until you press U.{/if}
+          {#if slideHasContent(clue.answerSlide)}Its answer slide is kept: pick another Type to get it back.{/if}
+        </p>
+      {:else if !clue.empty && olderStepless(clue)}
+        <p class="hint" data-older-hint>
+          This {OLDER[clue.type]} was ticked No answer in an earlier version: it has no answer step, and Next after its last slide goes back to the board.
+          <button class="small" data-answer-step onclick={giveAnswerStep} title="The Answer tab comes back, with what was on it"
+            >＋ Give it an answer step</button
+          >
+        </p>
+      {/if}
       {#if clue.empty}
         <p class="muted empty-note">⬚ An empty tile isn't played: the board shows a blank here. Untick <b>⬚ Empty tile</b> to use this tile again.</p>
+        <!-- (A copied question pasted here brings the tile back too.) -->
+        <div class="empty-note menu"><QuestionMenu oncopy={copyWhole} onpaste={() => pasteWhole(emptyPlace())} copied={questionCopied()} /></div>
       {:else}
-        <!-- Quick text: the main text of each slide, so plain clues never need the canvas. Tab moves along. -->
-        <QuestionQuick
-          kind="clue"
-          {qslide}
-          {at}
-          count={qslides.length}
-          qplaceholder={at ? 'Type what this slide adds…' : 'Type the question…'}
-          answer={clue.answerSlide}
-          notes={clue}
-          {card}
-          {cardAt}
-          oncopy={copyAnswer}
-          dir="auto"
-          bind:qField={questionField}
-          bind:aField={answerField}
-          bind:cardField
+        <QuestionBody
+          bind:this={body}
+          holder={clue}
+          {clue}
+          name={tileName()}
+          {place}
+          quick={{ kind: 'clue', qplaceholder: 'Type the question…', more: 'Type what this slide adds…', notes: clue, dir: 'auto' }}
+          click={{ q: 'the question', a: 'the answer', more: 'what this slide adds' }}
+          goes={{
+            list: goesList,
+            label: goesTo,
+            title: 'Who this card starts with when you hand the cards out: you can give it to anyone then',
+            // (A 💰 wager tile's start with everyone playing, as a Final's; any other tile's as its type says.)
+            start: wager ? 'playing' : undefined,
+            who: 'the players you hand it to',
+          }}
+          full={`A clue holds ${MAX_CARDS} cards`}
+          addtitle={clue.type === 'partner'
+            ? 'Add a 🤫 card: a slide only the players you hand it to see (never on stream)'
+            : 'Add a 🤫 card: a slide only the players you send it to see (never on stream), offered in the host panel when this tile is played (a private question, a tip before a Daily Double’s wager…)'}
+          fulltitle={`A clue holds ${MAX_CARDS} cards`}
+          styletargets={(el, scope) => textStyleTargets(app.game, round, el, scope, cat)}
+          stylecategory
+          plain={slidesOnly}
+          gives={!wager}
+          layout="tile"
+          whole={{ copy: copyWhole, paste: pasteWhole }}
+          bind:side
+          bind:qi
+          bind:onCard
+          bind:ci
+          bind:phoneView
         />
-        <div class="tabs">
-          <!-- The question slides in the order they show, then the answer. -->
-          <!-- (One Tab stop, the open slide's: ←/→ go along, see tabKey.) -->
-          <div class="tablist" role="tablist" aria-label="Slides" tabindex="-1" bind:this={tablist} onkeydown={tabKey}>
-            {#each qslides as s, i (i)}
-              {@const on = shown === 'q' && at === i}
-              <button
-                role="tab"
-                class:on
-                aria-selected={on}
-                tabindex={on ? 0 : -1}
-                data-qslide={i + 1}
-                aria-label={qslides.length > SHORT_TABS ? `Question ${i + 1}` : undefined}
-                onclick={() => ((side = 'q'), (qi = i))}
-                oncontextmenu={(e) => rightClick(e, i)}
-                title={slideTabTitle(
-                  qslides.length > SHORT_TABS ? `Q${i + 1}` : tabName(i),
-                  slideText(s),
-                  qslides.length > 1
-                    ? `Question slide ${i + 1} of ${qslides.length}: viewers see them in this order, then the answer. On the tab: Alt+←/→ move it, Ctrl+D duplicates it, Delete deletes it; right-click: its menu`
-                    : 'Right-click: its menu',
-                )}>{qslides.length > SHORT_TABS ? `Q${i + 1}` : qslides.length > 1 ? `Question ${i + 1}` : 'Question slide'}</button
-              >
-            {/each}
-            {#each cards as c, i (c.id)}
-              {@const on = shown === 'card' && cardAt === i}
-              <button
-                role="tab"
-                class="card-tab"
-                class:on
-                class:narrow
-                aria-selected={on}
-                tabindex={on ? 0 : -1}
-                data-card={i + 1}
-                aria-label={shortCards ? (c.name?.trim() ? `Card ${i + 1}: ${c.name.trim()}` : `Card ${i + 1}`) : undefined}
-                onclick={() => ((side = 'card'), (ci = i))}
-                ondblclick={() => ((side = 'card'), (ci = i), focusName())}
-                oncontextmenu={(e) => rightClick(e, qslides.length + i)}
-                title="🤫 {clueCardName(c, i)}: only the players you hand it to see it, never on stream. It starts with {goesTo(
-                  c.to,
-                  false,
-                )}. F2: rename it; right-click: its menu">{shortCards ? `🤫 ${i + 1}` : `🤫 ${clueCardName(c, i)}`}</button
-              >
-            {/each}
-            <button
-              role="tab"
-              class:on={shown === 'a'}
-              aria-selected={shown === 'a'}
-              tabindex={shown === 'a' ? 0 : -1}
-              onclick={() => (side = 'a')}
-              oncontextmenu={(e) => rightClick(e, qslides.length + cards.length)}
-              class:long-answer={!(qslides.length > 1 || cards.length)}
-              title={slideTabTitle('Answer', slideText(clue.answerSlide), 'Hidden until revealed. Right-click: its menu')}
-              >{qslides.length > 1 || cards.length ? 'Answer' : 'Answer slide (hidden until revealed)'}</button
-            >
-          </div>
-          <SlideGroup
-            tab={shown}
-            at={shown === 'card' ? cardAt : at}
-            count={shown === 'card' ? cards.length : qslides.length}
-            copied={!!clipboard.slide}
-            full={cards.length >= MAX_CARDS}
-            addTitle={shown === 'q'
-              ? 'Add a question slide after this one: lead in, then show more before the answer'
-              : 'Add a question slide before the answer'}
-            onadd={addSlide}
-            onduplicate={duplicateOpen}
-            oncopy={copyOpen}
-            onpaste={pasteSlide}
-            onmove={moveOpen}
-            ondelete={deleteOpen}
-          >
-            {#snippet cardButton()}
-              <button
-                class="ghost small add"
-                onclick={newCardTab}
-                disabled={cards.length >= MAX_CARDS}
-                title={cards.length >= MAX_CARDS
-                  ? `A clue holds ${MAX_CARDS} cards`
-                  : clue.type === 'partner'
-                    ? 'Add a 🤫 card: a slide only the players you hand it to see (never on stream)'
-                    : 'Add a 🤫 card: a slide only the players you send it to see (never on stream), offered in the host panel when this tile is played (a private question, a tip before a Daily Double’s wager…)'}
-                >＋ 🤫 Card</button
-              >
-            {/snippet}
-          </SlideGroup>
-        </div>
-        {#if shown === 'card' && card}
-          <CardBar
-            bind:this={bar}
-            {card}
-            index={cardAt}
-            {goesList}
-            {goesTo}
-            goesTitle="Who this card starts with when you hand the cards out: you can give it to anyone then"
-            question={qslides}
-            answer={clue.answerSlide}
-            bind:phoneView
-            ongoes={setGoesTo}
-            ondone={focusTab}
-          />
-        {/if}
-        <!-- (📱 On their phone sits beside the slide editor, never over its toolbar or inspector.) -->
-        <div class="card-edit">
-          {#key `${clue.id}-${slideKey}`}
-            <SlideEditor
-              slide={shown === 'card' && card ? card : shown === 'q' ? qslide : clue.answerSlide}
-              styletargets={(el: TextEl, scope: string) => textStyleTargets(app.game, round, el, scope, cat)}
-              stylecategory
-              coverable
-              quickfield={shown}
-              placeholder={shown === 'card'
-                ? 'Click to type what they’ll see'
-                : shown === 'a'
-                  ? 'Click to type the answer'
-                  : at
-                    ? 'Click to type what this slide adds'
-                    : 'Click to type the question'}
-              badge={shown === 'card' && card
-                ? `🤫 ${clip(clueCardName(card, cardAt), 16).toUpperCase()} · ONLY WHO YOU SEND IT TO SEES IT`
-                : shown === 'a'
-                  ? 'ANSWER'
-                  : undefined}
-              fill
-              tabbed
-              previewabove={shown === 'a' ? recap : ''}
-            />
-          {/key}
-          {#if shown === 'card' && card && phoneView}<PhoneCardPreview game={app.game} {clue} {card} />{/if}
-        </div>
-        <!-- (Under the answer: on stream, the question shows over it, the slide a little smaller; ▶ Preview shows it so.) -->
-        {#if shown === 'a' && recap}<RecapNote />{/if}
       {/if}
     </div>
   </div>
@@ -1007,8 +639,13 @@
     /* A fixed-height column: the slide editor takes whatever height the fields above leave. */
     height: 100%;
   }
-  /* Only the slide editor shrinks; everything else keeps its height (the modal scrolls if it must). */
+  /* Only the slide editor (QuestionBody's) shrinks; everything else keeps its height (the modal scrolls if it must). */
   .clue > * {
+    flex-shrink: 0;
+  }
+  /* (The window's own gap is the room around the tabs.) */
+  .clue > :global(.tabs) {
+    margin: 0;
     flex-shrink: 0;
   }
   header {
@@ -1043,6 +680,11 @@
   .opts :global(input[type='number']) {
     width: 9ch;
   }
+  /* (As wide as the other kinds need: the longest, 💰 Everyone wagers, gets its room only once it's picked, so the row
+     never breaks sooner for it.) */
+  .type:not(.wager) {
+    max-width: 10.1em;
+  }
   /* An empty tile has no type, value, timer or face. */
   .opts :global(:is(input, select):disabled) {
     opacity: 0.45;
@@ -1050,6 +692,9 @@
   .empty-note {
     margin: 24px 0;
     text-align: center;
+  }
+  .empty-note.menu {
+    margin-top: 0;
   }
   .opts :global(.secs) {
     width: 70px;
@@ -1071,16 +716,53 @@
   .face {
     width: 12ch;
   }
+  /* (Empty's, and Tile shows' on a tile whose value is hidden: their tooltips say the same. With 🎁, a wheel or dice or a
+     💰 wager tile's long words in the row too, there's no room for them at any width.) */
+  .opts:has(.gives, .tool-pick, .type.wager) .mid-words {
+    display: none;
+  }
+  @media (max-width: 1599px) {
+    .opts {
+      column-gap: 9px;
+    }
+    .opts :global(.more-words),
+    .mid-words {
+      display: none;
+    }
+    .tool-pick {
+      max-width: 130px;
+    }
+  }
+  /* (What makes room for the Value's tick on a 1280 laptop and narrower: the boxes, down to what they hold. Value goes
+     without its up and down buttons, which took as much.) */
   @media (max-width: 1300px) {
-    .opts :global(.more-words) {
+    .opts {
+      column-gap: 8px;
+    }
+    .opts input.worth {
+      width: 7ch;
+      appearance: textfield;
+    }
+    .worth::-webkit-inner-spin-button {
+      appearance: none;
+    }
+    .face {
+      width: 11ch;
+      padding-inline: 5px;
+    }
+  }
+  /* (✍'s and No Pass's are the row's last to show: with them a laptop's row spills Tile shows onto a row of its own, and
+     the slide shrinks under it.) */
+  @media (max-width: 1899px) {
+    .opts :global(:is(.wide-words, .typed-words)) {
       display: none;
     }
   }
-  /* (No Pass's are the row's last to show: with them a 1400-wide screen's row spills Tile shows onto a row of its own,
-     and the slide shrinks under it.) */
-  @media (max-width: 1599px) {
-    .wide-words {
-      display: none;
+  /* (A narrow window's second line is the ticks', which are shorter than the boxes: the boxes keep to the first, with the
+     Value's own tick beside it.) */
+  @media (max-width: 1100px) {
+    .opts :global(.check:not(.hide-value)) {
+      order: 1;
     }
   }
   .pop {
@@ -1093,75 +775,7 @@
     height: 31px;
     border-radius: 4px;
   }
-  /* The slide editor takes the height the fields above leave (and the width 📱 On their phone leaves). */
-  .clue > .card-edit {
-    display: flex;
-    gap: 8px;
-    flex: 1 1 0;
-    min-height: 300px;
-    min-width: 0;
-  }
-  .card-edit > :global(.se) {
-    min-width: 0;
-  }
-  /* The tabs and the slide's buttons on one line where they fit (short names past four; the tabs scroll if they must);
-     where the buttons can't sit whole beside 320px of tabs (a laptop beside the sidebar), they drop under them together,
-     never splitting or rising above the tabs. The same rule as a round's slides (SlideTabs). */
-  .tabs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    align-items: flex-end;
-    border-bottom: 1px solid var(--border);
-  }
-  /* (Its whole width decides whether the buttons drop under it; on a line narrower than that, a phone, the answer's tab
-     gives way.) */
-  .tablist {
-    flex: 1000 1 320px;
-    max-width: max-content;
-    display: flex;
-    gap: 4px;
-    min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: thin;
-  }
-  .tablist button {
-    flex: none;
-  }
-  /* "Answer slide (hidden until revealed)" is cut short with … where there isn't room for it (its tooltip says it), so
-     both tabs still show. */
-  .tablist button.long-answer {
-    flex: 0 1 auto;
-    min-width: 9ch;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  /* A long card name is cut on its tab (the tab's tooltip and the card's bar have it whole). */
-  .card-tab {
-    max-width: 18ch;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .card-tab.narrow {
-    max-width: 12ch;
-  }
-  .tablist button {
-    border-radius: 6px 6px 0 0;
-  }
-  /* ＋ 🤫 Card is one of the slide's buttons (SlideGroup), the same small button (a set line height: the ＋ comes from
-     another font). */
-  .tabs .add {
-    flex: none;
-    border-radius: 6px;
-    line-height: 1.25;
-  }
   @media (max-width: 900px) {
-    .clue > .card-edit {
-      flex-direction: column;
-      flex: none;
-    }
     .keys {
       display: none;
     }

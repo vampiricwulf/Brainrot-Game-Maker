@@ -873,17 +873,19 @@ export const SPACE_KINDS: {
 /**
  * Make a space a shop, a boss, a question…: its "When landed on" buttons (they replace the ones it had), its color and
  * the emoji drawn in it. A space still called "Space N" takes the kind's name, and viewers see its name on the board
- * (a special space with no name looks like any other).
+ * (a special space with no name looks like any other). Returns the buttons it made (a ❓ Question's starts in the game's
+ * clue text: followQuestionButtons).
  */
-export function applySpaceKind(s: BoardSpace, kind: SpaceKind, c: SpaceKindContext = {}): void {
+export function applySpaceKind(s: BoardSpace, kind: SpaceKind, c: SpaceKindContext = {}): Action[] {
   const k = SPACE_KINDS.find((x) => x.kind === kind);
-  if (!k) return;
+  if (!k) return [];
   s.onLand = k.onLand(c).map((a) => ({ id: newId(), ...a }) as Action);
   if (c.dice) linkDiceIn({ dice: c.dice }, s.onLand);
   s.color = k.color;
   s.mark = k.mark;
   if (!s.name.trim() || spaceNumber(s.name)) s.name = k.name;
   setNameShown(s, true);
+  return s.onLand;
 }
 
 /**

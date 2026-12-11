@@ -813,6 +813,35 @@ try {
     'Clear history clears every step; the keys go to 🕘 History’s tab (the button is off now)',
   );
 
+  // ---------- "Use as the Final's question" keeps the board up; undoing it goes to the Final's tab ----------
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errors.push(e.message));
+    await p.goto(pathToFileURL(file).href);
+    await addClassicRounds(p);
+    const tabOn = () => p.locator('nav button.round-tab.active').innerText();
+    const note = p.locator('.history-notice');
+    await roundTabsIn(p, { hasText: 'Final Jeopardy!' }).click();
+    await p.locator('main [data-field="q"]').fill('Old last question');
+    await roundTabsIn(p).first().click();
+    const board = await tabOn();
+    await p.locator('.tile').first().click();
+    await p.getByPlaceholder('Type the question…').fill('Who is Pepe?');
+    await p.getByRole('dialog', { name: 'Edit clue' }).getByRole('button', { name: 'Done' }).click();
+    await p.locator('.tile').first().click({ button: 'right' });
+    await p.getByRole('menuitem', { name: /^Use as the Final’s question/ }).click();
+    await note.filter({ hasText: /^Pasted the question of .+ onto Final Jeopardy!/ }).waitFor();
+    assert((await tabOn()) === board, '“Use as the Final’s question” leaves the board up, with a note');
+    await note.getByRole('button', { name: '↶ Undo' }).click();
+    await p.waitForFunction(() => document.querySelector('nav button.round-tab.active')?.textContent?.includes('Final Jeopardy!'));
+    assert((await p.locator('main [data-field="q"]').inputValue()) === 'Old last question', 'its ↶ Undo goes to the Final’s tab, the old question back');
+    await p.getByRole('button', { name: 'Redo (Ctrl+Y)' }).click();
+    await p.waitForFunction(() => document.querySelector('main [data-field="q"]')?.value === 'Who is Pepe?');
+    assert((await tabOn()).includes('Final Jeopardy!'), 'and redoing it stays there, the tile’s question on it');
+    await ctx.close();
+  }
+
   assert(dialogs.length === 0, `no browser dialogs (Open… asks in the page) (${dialogs.join(' | ')})`);
   assert(!errors.length, 'no page errors' + (errors.length ? `: ${errors.join('; ')}` : ''));
   console.log('History E2E passed.');

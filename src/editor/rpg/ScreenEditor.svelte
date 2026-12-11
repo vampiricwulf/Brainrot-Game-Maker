@@ -2,16 +2,15 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { app, editedGame } from '../../lib/app.svelte';
-  import { dropMenu } from '../../lib/menustate.svelte';
   import { step } from '../../lib/history.svelte';
-  import { goTo } from '../../lib/nav.svelte';
-  import { newImageEl, newShapeEl, newTextEl, type Screen, type Slide, type SlideElement, type StatField, type World } from '../../lib/model';
-  import { newStatField, playerTokens } from '../../lib/toolset';
-  import { tokenHeading } from '../../lib/visibility';
+  import { newShapeEl, newTextEl, type Screen, type Slide, type SlideElement, type StatField, type World } from '../../lib/model';
+  import { newStatField } from '../../lib/toolset';
   import { enemyObject } from '../../lib/rpgpresets';
   import { clearSpot, hiddenInPlay, setHiddenInPlay, type Box, type PlayLook } from '../../lib/rpg';
   import type { MenuExtra } from '../../lib/layerlabel';
   import SlideEditor from '../slide/SlideEditor.svelte';
+  import TokensAdd from '../TokensAdd.svelte';
+  import { tokenItem } from '../tokenitem';
   import ObjectPanel from './ObjectPanel.svelte';
   import { SCREEN_NOUNS } from '../slide/nouns';
 
@@ -33,15 +32,8 @@
     return clear(el);
   }
 
-  /** A pile of a token placed on the screen: its picture (or its emoji and name as text), ready to be picked up. */
-  function pileObject(f: StatField): SlideElement {
-    const el: SlideElement = f.icon
-      ? newImageEl(f.icon, 200, 200)
-      : { ...newTextEl(`${f.symbol || '💠'} ${f.name}`), x: 760, y: 480, w: 400, h: 120, size: 60 };
-    el.name = f.name;
-    el.role = { class: 'item', item: f.id, qty: 1 };
-    return clear(el);
-  }
+  /** A pile of a token placed on the screen (its picture, or its emoji and name as text), ready to be picked up. */
+  const pile = (f: StatField): SlideElement => clear({ ...tokenItem(f), role: { class: 'item', item: f.id, qty: 1 } });
 
   /** A doorway or a character to place: a big emoji (swap it for a picture, or class any object with Class). */
   function placeholder(cls: 'doorway' | 'npc'): SlideElement {
@@ -88,7 +80,7 @@
     const f: StatField = { ...newStatField(`Token ${n}`), min: 0, audience: 'sheet', price: 1 };
     const make = () => {
       game.statFields = [...(game.statFields ?? []), f];
-      add(pileObject(f));
+      add(pile(f));
     };
     // (Live in play, the game being edited isn't the editor's: no step of its history.)
     if (app.editGame) make();
@@ -132,28 +124,6 @@
         : []),
     ];
   }
-
-  /**
-   * The tokens players hold, under the button: a pile of one to pick up (a second click, Esc or a click elsewhere closes
-   * it). With none yet, it makes one here, or goes to 💠 Tokens & stats.
-   */
-  function pileMenu(e: MouseEvent, add: (el: SlideElement) => void): void {
-    const list = playerTokens(game);
-    dropMenu(
-      e,
-      list.length
-        ? [
-            ...list.map((f) => ({ label: tokenHeading(f), onclick: () => add(pileObject(f)) })),
-            { sep: true as const },
-            { label: '＋ Add new token…', hint: 'Into 💠 Tokens & stats, and a pile of it onto this screen', onclick: () => newTokenHere(add) },
-          ]
-        : [
-            { heading: 'No tokens yet' },
-            { label: '＋ Add new token here', hint: 'Into 💠 Tokens & stats, and a pile of it onto this screen', onclick: () => newTokenHere(add) },
-            ...(app.editGame ? [] : [{ label: '💠 Go to Tokens & stats', onclick: () => void goTo({ tab: 'stats' }) }]),
-          ],
-    );
-  }
 </script>
 
 <!-- (Objects on a screen, as the rest of the RPG says: its 💠 Tokens ▾ adds a pile of tokens, so they aren't “items” here.) -->
@@ -166,6 +136,13 @@
     <button onclick={() => addCharacter(add)} title="Someone to talk to: 💬 Talk, own stats, maybe a 🛒 Shop">🧙 Character</button>
     <button onclick={() => addEnemy(add)} title="Something to fight: a character with its own HP and Power, and buttons for the fight">👹 Enemy</button>
     <button onclick={() => add(spawnPoint())} title="Where players appear when they arrive on this screen (never shown to viewers)">🚩 Arrival point</button>
-    <button onclick={(e) => pileMenu(e, add)} aria-haspopup="menu" title="Put a pile of a token on this screen, for players to pick up">💠 Tokens ▾</button>
+    <TokensAdd
+      {add}
+      make={pile}
+      onnew={() => newTokenHere(add)}
+      title="Put a pile of a token on this screen, for players to pick up"
+      hint="Into 💠 Tokens & stats, and a pile of it onto this screen"
+      firstlabel="＋ Add new token here"
+    />
   {/snippet}
 </SlideEditor>

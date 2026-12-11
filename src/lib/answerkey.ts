@@ -1,7 +1,7 @@
 // 🖨 Answer key: a printable sheet of the game's clues and answers for the host (rounds, categories, values, the Final,
-// the tiebreaker). In one window the host panel never shows an answer before it's revealed (it's on stream), so the
-// host keeps this sheet instead: opened in a window of its own or saved as a file (to print, or open on a phone). It is
-// never drawn in the host panel or on the stage.
+// the questions that buttons ask, the tiebreaker). In one window the host panel never shows an answer before it's
+// revealed (it's on stream), so the host keeps this sheet instead: opened in a window of its own or saved as a file (to
+// print, or open on a phone). It is never drawn in the host panel or on the stage.
 import {
   cardSlides,
   categoryLabel,
@@ -10,8 +10,13 @@ import {
   finalName,
   formatPoints,
   isBoard,
+  isBoardGame,
   isFinal,
+  isRpg,
+  isJustSlides,
+  isWagerTile,
   PARTNER_GAMES,
+  playsNoAnswer,
   questionSlides,
   roundName,
   type Choice,
@@ -19,9 +24,17 @@ import {
   type Game,
   type Id,
   type Slide,
+  type SlideElement,
   type TextEl,
 } from './model';
 import { letter, usableChoices } from './choices';
+import { questionButtons, type QuestionButton } from './usage';
+import { dailyDoublesShort } from './validate';
+import { layerLabel } from './layerlabel';
+import { prizeProblem, prizeQty } from './prizes';
+import { coverLabel } from './stageitems';
+import { HOST_VIEWER, tokenWords } from './visibility';
+import { valueWords } from './session';
 
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -51,9 +64,39 @@ function choicesText(list: Choice[] | undefined): string {
     .join('\n');
 }
 
-/** A clue's question (all its question slides), with its multiple choices under it. */
-function question(c: Pick<Clue, 'questionSlide' | 'extraSlides'> & { choices?: Choice[] }): string {
-  const q = questionSlides(c).map(slideWords).filter(Boolean).join('\n— next slide —\n');
+/** What an item's 💠 Prize is, in full (the sheet is off stream): "gives Mario", "gives 2 🎟 Tickets"; '' for none. */
+function givesWords(el: SlideElement, game: Game): string {
+  if (!el.gives) return '';
+  const why = prizeProblem(game, el.gives);
+  if (why) return game.statFields?.some((f) => f.id === el.gives!.token) ? `gives nothing (${why})` : 'gives a token that no longer exists';
+  const f = game.statFields!.find((x) => x.id === el.gives!.token)!;
+  return `gives ${tokenWords(f, prizeQty(el, f), HOST_VIEWER)}`;
+}
+
+/**
+ * What a slide's covered items hold, a line each by what viewers see of them ("Card 3: gives Mario", "Card 4: cat.png",
+ * "Card 5 (blurred): …"), and the prizes in plain sight ("In plain sight: luigi.png gives Luigi"). `gives`: the slide is
+ * a tile's question, the one place a picture's 💠 Prize counts.
+ */
+function cardLines(s: Slide, game: Game, gives: boolean): string[] {
+  return s.elements.flatMap((el) => {
+    const prize = gives ? givesWords(el, game) : '';
+    if (!el.cover) return prize && !el.secret ? [`In plain sight: ${layerLabel(el, game)} ${prize}`] : [];
+    const name = el.cover.label ? `“${el.cover.label}”` : coverLabel(el, s.elements);
+    const look = { card: '', blur: ' (blurred)', hidden: ' (gone)' }[el.cover.look];
+    return [`Card ${name}${look}: ${prize || layerLabel(el, game)}`];
+  });
+}
+
+/**
+ * A clue's question (all its question slides, each with what its cards hold: cardLines), with its multiple choices under
+ * it. `gives`: it's a tile's, whose pictures may be 💠 Prizes (not a 💰 Everyone wagers one).
+ */
+function question(c: Pick<Clue, 'questionSlide' | 'extraSlides'> & { choices?: Choice[] }, game: Game, gives = false): string {
+  const q = questionSlides(c)
+    .map((s) => [slideWords(s), ...cardLines(s, game, gives)].filter(Boolean).join('\n'))
+    .filter(Boolean)
+    .join('\n— next slide —\n');
   const ch = choicesText(c.choices);
   return [q, ch].filter(Boolean).join('\n');
 }
@@ -65,16 +108,44 @@ function clueTags(c: Clue): string[] {
   if (c.type === 'partner') tags.push(`🤝 Partner clue${c.partner ? ` (${PARTNER_GAMES[c.partner.game]?.label ?? 'custom'})` : ''}`);
   if (c.type === 'wheel') tags.push('🎡 Wheel');
   if (c.type === 'dice') tags.push('🎲 Dice');
-  if (c.everyone) tags.push('✍ Everyone answers');
-  if (c.noAnswer) tags.push('No answer step');
+  // (A 💰 wager tile's ✍ tick says only whether phones type: everyone always answers.)
+  if (isWagerTile(c)) tags.push(`💰 Everyone wagers${c.everyone ? ' · typed answers' : ''}`);
+  else if (c.everyone) tags.push('✍ Everyone answers');
+  if (isJustSlides(c)) tags.push('📽️ Just slides');
+  // (A tile of another type ticked No answer before that was a Type.)
+  else if (playsNoAnswer(c)) tags.push('No answer step');
+  // (The Value cell keeps the value: this sheet is the host's.)
+  if (c.hideValue) {
+    const words = valueWords(c);
+    tags.push(`🙈 Value hidden in play${words === '?' ? '' : ` (tile shows “${words}”)`}`);
+  }
   return tags;
 }
 
-/** A tile's 🤫 cards: "Card 1: …" each. */
+/** A question's 🤫 cards: "Card 1: …" each. */
 function cardsText(c: Pick<Clue, 'cards'>): string {
   return cardSlides(c)
     .map((card, i) => `🤫 ${clueCardWords(card, i, true)}: ${slideWords(card) || '(empty)'}`)
     .join('\n');
+}
+
+/** A question's Notes: its host notes, then its 🤫 cards. */
+const notesText = (c: Pick<Clue, 'cards' | 'hostNotes'>): string => [c.hostNotes?.trim() ?? '', cardsText(c)].filter(Boolean).join('\n');
+
+/**
+ * The questions that "❓ Ask a question" buttons ask, a row each, by where the button is. By their own names, a secret
+ * space's and a hidden object's too: the sheet is off stream.
+ */
+function askedTable(list: QuestionButton[], game: Game): string {
+  const rows = list.map(({ ask, name }) => {
+    const tags = [ask.value ? `worth ${ask.value}` : '', ask.answers === 'trigger' ? 'whoever set it off answers' : 'everyone answers'].filter(Boolean);
+    return (
+      `<tr><td>${cell(name.trim())}<div class="tags">${esc(tags.join(' · '))}</div></td>` +
+      `<td>${cell(question({ questionSlide: ask.question, extraSlides: ask.extraSlides, choices: ask.choices }, game))}</td>` +
+      `<td class="ans">${cell(slideWords(ask.answer))}</td><td>${cell(notesText(ask))}</td></tr>`
+    );
+  });
+  return `<table><thead><tr><th>Where</th><th>Question</th><th>Answer</th><th>Notes</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
 }
 
 /**
@@ -85,11 +156,12 @@ function cardsText(c: Pick<Clue, 'cards'>): string {
 export function answerKeyHtml(game: Game, { used = {}, beforeStart = false }: { used?: Record<Id, true>; beforeStart?: boolean } = {}): string {
   const sym = game.settings.currencySymbol ?? '$';
   const parts: string[] = [];
-  const ddShort = game.rounds.some(
-    (r) => isBoard(r) && r.categories.flatMap((c) => c.clues).filter((c) => c.type === 'dailyDouble').length < (r.dailyDoubleCount ?? 1),
-  );
+  // (By the rule ✅ Before you start goes by: none for a board with no tile left for one.)
+  const ddShort = game.rounds.some((r) => isBoard(r) && !!dailyDoublesShort(r));
   if (beforeStart && ddShort)
     parts.push('<p class="muted">Start game puts the Daily Doubles not placed yet on tiles at random: open the key again during the game to see them.</p>');
+  const asked = questionButtons(game);
+  const askedIn = (kind: 'round' | 'world', id: Id) => asked.filter(({ group }) => group.kind === kind && group.id === id);
   game.rounds.forEach((r, ri) => {
     const name = esc(roundName(r, ri));
     if (isBoard(r)) {
@@ -100,11 +172,10 @@ export function answerKeyHtml(game: Game, { used = {}, beforeStart = false }: { 
             if (c.empty) return '';
             const tags = clueTags(c);
             if (used[c.id]) tags.push('played');
-            const notes = [c.hostNotes?.trim() ?? '', cardsText(c)].filter(Boolean).join('\n');
             return (
               `<tr${used[c.id] ? ' class="used"' : ''}><td class="val">${esc(formatPoints(clueValue(r, row, c), sym))}` +
               `${tags.length ? `<div class="tags">${esc(tags.join(' · '))}</div>` : ''}</td>` +
-              `<td>${cell(question(c))}</td><td class="ans">${cell(c.noAnswer ? '' : slideWords(c.answerSlide))}</td><td>${cell(notes)}</td></tr>`
+              `<td>${cell(question(c, game, !isWagerTile(c)))}</td><td class="ans">${cell(playsNoAnswer(c) ? '' : slideWords(c.answerSlide))}</td><td>${cell(notesText(c))}</td></tr>`
             );
           })
           .join('');
@@ -113,25 +184,35 @@ export function answerKeyHtml(game: Game, { used = {}, beforeStart = false }: { 
         );
       }
     } else if (isFinal(r)) {
-      const notes = [r.hostNotes?.trim() ?? '', cardsText(r)].filter(Boolean).join('\n');
       parts.push(
         `<h2>${esc(finalName(r))}</h2>` +
           `<table class="one"><tbody><tr><th>Category</th><td>${cell(r.category.trim())}</td></tr>` +
-          `<tr><th>Question</th><td>${cell(question(r))}</td></tr>` +
+          `<tr><th>Question</th><td>${cell(question(r, game))}</td></tr>` +
           `<tr><th>Answer</th><td class="ans">${cell(slideWords(r.answerSlide))}</td></tr>` +
-          `<tr><th>Notes</th><td>${cell(notes)}</td></tr></tbody></table>`,
+          `<tr><th>Notes</th><td>${cell(notesText(r))}</td></tr></tbody></table>`,
       );
-    } else {
-      const what = r.mode === 'slides' ? 'Slides' : r.mode === 'rpg' ? 'RPG round' : 'Board game round';
-      parts.push(`<h2>${name}</h2><p class="muted">${what}: no clues to list.</p>`);
-    }
+    } else if (isBoardGame(r)) {
+      const list = askedIn('round', r.id);
+      parts.push(`<h2>${name}</h2>${list.length ? askedTable(list, game) : '<p class="muted">Board game round: no questions to list.</p>'}`);
+    } else if (isRpg(r)) {
+      // (Its world's questions: several rounds can play one world, so they're listed once, after the rounds.)
+      const world = game.worlds?.find((w) => w.id === r.world);
+      const says = world && askedIn('world', world.id).length ? `its questions are under World: ${esc(world.name)}, below.` : 'no questions to list.';
+      parts.push(`<h2>${name}</h2><p class="muted">RPG round: ${says}</p>`);
+    } else parts.push(`<h2>${name}</h2><p class="muted">Slides: no clues to list.</p>`);
   });
+  for (const w of game.worlds ?? []) {
+    const list = askedIn('world', w.id);
+    if (list.length) parts.push(`<h2>World: ${esc(w.name)}</h2>${askedTable(list, game)}`);
+  }
+  const tools = asked.filter(({ group }) => group.kind === 'tools');
+  if (tools.length) parts.push(`<h2>Wheels, dice and tokens</h2>${askedTable(tools, game)}`);
   const t = game.tiebreaker;
   if (t)
     parts.push(
-      `<h2>Tiebreaker</h2><table class="one"><tbody><tr><th>Question</th><td>${cell(question(t))}</td></tr>` +
+      `<h2>Tiebreaker</h2><table class="one"><tbody><tr><th>Question</th><td>${cell(question(t, game))}</td></tr>` +
         `<tr><th>Answer</th><td class="ans">${cell(slideWords(t.answerSlide))}</td></tr>` +
-        `<tr><th>Notes</th><td>${cell(t.hostNotes?.trim() ?? '')}</td></tr></tbody></table>`,
+        `<tr><th>Notes</th><td>${cell(notesText(t))}</td></tr></tbody></table>`,
     );
   const title = esc(game.title.trim() || 'Untitled Game');
   return `<!doctype html>

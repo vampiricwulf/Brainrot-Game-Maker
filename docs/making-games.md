@@ -68,18 +68,37 @@ video, audio or YouTube, arranged freely.
 - A category's menu (right-click it, or its ⋯) has **📋 Copy category**, **📋 Paste category here** (over this column)
   and **📋 Paste as new category right** (in a new column beside it), to reuse a whole category (name, picture and
   clues) in another round or game; `Ctrl+C` / `Ctrl+V` on its ⋯ copy it and paste it over the column.
-- A tile's right-click menu has **Make it a…**: Standard, Daily Double, Partner clue, Wheel tile, Dice tile, Everyone
-  answers, 🚫 No Pass, or Empty tile. A wheel tile's **Which wheel** offers the game's wheels and the ready-made ones
+- A tile's right-click menu has **Make it a…**: Standard, Daily Double, Partner clue, Wheel tile, Dice tile,
+  Everyone wagers, Just slides, Everyone answers, 🚫 No Pass, or Empty tile. A wheel tile's **Which wheel** offers the game's wheels and the ready-made ones
   (Point wheel, Double or nothing…): picking a ready-made one adds it to the game.
 - With phone buzzers, players can **Pass** on an ordinary buzz-in clue. Tick **🚫 No Pass (everyone must play)** in the
   clue editor (or 🚫 No Pass in the tile's right-click menu) for a clue everyone has to try; the tile shows a 🚫 on the
-  board. On clues everyone answers, Daily Doubles, partner clues and the Final the tick is shown already on, and can't
+  board. On clues everyone answers, Daily Doubles, partner clues, Everyone wagers tiles and the Final the tick is shown already on, and can't
   be changed: they never offer Pass.
 - **Partner clues** are for two players without buzzers, with an optional steal on a miss. **Who plays** makes it
   sides of several instead: the picker and partners the wheel picks (how many: 2–12), the picker against everyone
   else, or two teams you make when it opens. Place them by hand or at random. Their less common settings are under
   **▸ More rules**.
-- **Wagers** (Daily Doubles and the Final) go up to the player's score, or up to $2,000 if they have less. Change the
+- **💰 Everyone wagers** makes a tile a small Final in the middle of the board: everyone wagers in private, the question
+  shows, each player's answer and wager are shown, then the board comes back. Pick it as the tile's **Type**, or with Make
+  it a…. Its value is only what the tile shows. Its ⏱️ Countdown, if it has one, starts with the question; tick **✍ Players
+  type their answers** to have them typed on phones. Its 🎁 reward goes to every player judged right. An older version of
+  the app plays it as a plain tile, and its Start game can make it a Daily Double: open the game here again and it's an
+  Everyone wagers tile once more.
+- **📽️ Just slides** makes a tile its slides alone, with no answer to reveal: house rules, a break, a set of covered
+  pictures to pick from. Pick it as the tile's **Type**, or with Make it a…. Its editor has no Answer, and after its last
+  slide `N` goes back to the board. An answer you had written is kept: another Type brings it back. Give it a Value of 0
+  when it isn't worth points, and **▦ Done ▶ board** never asks about a picked player. With phone buzzers on, they stay off
+  on it until you press `U`. (Tiles ticked **No answer** in an earlier version are Just slides tiles now. A Daily Double, a
+  partner clue, a wheel or a dice tile ticked so stays what it is; its editor says so, and can give it an answer step.)
+- **A hidden value**: tick **🙈 Hidden in play** beside a tile's **Value**. Viewers then see **?** in its place on the board,
+  in the caption and on their phones, or the words you type in **Tile shows** ("Mystery"), until you press **👁 Show value**
+  (`V`) in play or give points for the tile. With one window the host panel doesn't say it either. Words in Tile shows
+  alone, without the tick, change only the tile: the value is still said once it opens. A tile with a tile image and no words
+  keeps its image. The tile shows a 🙈 here. **🙈 Value hidden in play** in the tile's right-click menu is the same tick; a
+  row value's menu hides the whole row's, and a category's the whole category's. An older version of the app doesn't
+  hide the value: update before you host a game that uses it.
+- **Wagers** (Daily Doubles, Everyone wagers tiles and the Final) go up to the player's score, or up to $2,000 if they have less. Change the
   $2,000 to suit your point values in **⚖ Rules** on the play screen: “Wagers go up to their score, or at least”.
 
 ## The slide editor
@@ -98,6 +117,21 @@ video, audio or YouTube, arranged freely.
   a numbered card** (its own words and color if you like), **Blurred** or **Gone** until you show it in play. On an RPG
   screen each object has the same select in its panel (and **🙈 Hidden in play ▸** in its right-click menu), and a
   hidden object under a card or a blur shows as that to viewers, with no name.
+- **💠 Prize** (a picture or a text box on a tile's question slides): a token you hand out yourself in play. Pick the token,
+  or **＋ New token from this picture…** and type its name (one of a kind, on the plates, with that picture). It wears
+  a 💠 badge here, and none in play.
+- **💠 Tokens ▾** (above a tile's question slides) puts a token's picture on the slide, already set to give it, or makes a
+  new token and puts that there.
+
+### Prizes: pictures that give tokens
+
+For a wall of cards to choose from: put the pictures on a tile's slide (📽️ **Just slides** suits it), cover each under
+**🙈 Hidden in play › Under a numbered card**, and pick what it gives under **💠 Prize**. One with nothing picked is a dud.
+In play you turn a card, and the host panel gets a button that gives its token to the player you picked, or to whoever
+picked the tile. You give any of them, or none. Nothing names a prize before viewers see it; the 🖨 Answer key says what
+every card holds. (For tokens that come with a ✔ Right, all of them at once, use the tile's 🎁 Gives… instead.)
+
+An older version of the app shows the pictures and gives nothing: hand the tokens out by hand there.
 
 ### Pictures, video and sound
 
@@ -196,7 +230,8 @@ Slide items and whole slides copy and paste between clues, rounds and games, wit
 style one question's text in the slide editor and use **Use this style elsewhere › Everything in the whole game**: its
 whole look (size, bold, outline, shadow, glow, box, alignment…) becomes the game's clue text, 🤫 cards included. The
 Theme page shows that look in one line; **✕ Reset look** puts each clue's own back. Text you styled yourself keeps its
-own look, field by field. Saved and shared themes carry the clue text with them.
+own look, field by field. A new ❓ Ask a question button's question and answer start in the clue text too, but don't
+follow it afterwards. Saved and shared themes carry the clue text with them.
 
 ### Private cards
 

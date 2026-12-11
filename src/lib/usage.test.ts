@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { uploadedFamily } from './fonts';
 import { defaultEdits } from './imageedit';
-import { isBoard, isFinal, newImageEl, newVideoEl, textSlide, type Action, type MediaRef, type Slide } from './model';
+import { isBoard, isFinal, newImageEl, newVideoEl, textSlide, type Action, type BoardRound, type MediaRef, type Slide } from './model';
 import { jeopardyGame } from './testgame';
-import { allCardSlides, allSlides, coveredItems, fileDeleted, itemFileDeleted, mediaPath, mediaPaths, mediaUsage } from './usage';
+import { allCardSlides, allSlides, buttonLists, coveredItems, fileDeleted, itemFileDeleted, mediaPath, mediaPaths, mediaUsage } from './usage';
 import { cardUses } from './phonecopies';
 import { newBoardGameRound, newBoardSpace } from './boardgame';
 import { newDeal } from './deals';
@@ -54,6 +54,22 @@ describe('🤫 cards', () => {
     // A named one says its name (🖼️ Media's "where used").
     clue.cards[0].name = 'Clue tip';
     expect(allSlides(game).map((s) => s.where)).toContain('Jeopardy! · Category 1 #2 (card “Clue tip”)');
+  });
+
+  it('the answer slide a 📽️ Just slides tile keeps is still walked, so 🗑 Delete unused keeps its files, said as kept', () => {
+    const game = jeopardyGame();
+    const clue = (game.rounds[0] as BoardRound).categories[0].clues[1];
+    const pic = { ...newImageEl('pic'), cover: { look: 'blur' as const } };
+    clue.answerSlide.elements.push(pic);
+    const where = () => allSlides(game).find((s) => s.slide === clue.answerSlide)?.where;
+    expect(where()).toBe('Jeopardy! · Category 1 #2 (answer)');
+    expect(coveredItems(game)).toEqual([{ el: pic, slide: clue.answerSlide, where: 'Jeopardy! › Category 1 #2 (answer) › Card 1 (blurred)' }]);
+    clue.noAnswer = true;
+    expect(where()).toBe('Jeopardy! · Category 1 #2 (answer slide, kept)');
+    expect(mediaUsage(game).get('pic')).toBe(1);
+    expect(coveredItems(game)).toEqual([
+      { el: pic, slide: clue.answerSlide, where: 'Jeopardy! › Category 1 #2 (answer slide, kept) › Card 1 (blurred)', kept: true },
+    ]);
   });
 
   it('a Final’s are walked too, after its answer, by their place or name', () => {
@@ -284,5 +300,49 @@ describe('a board game zone’s buttons (MERGES-3-SPEC §Z.5)', () => {
     for (const id of ['zcard', 'zpop', 'zsound']) expect(used.get(id), id).toBeGreaterThan(0);
     // (A question button's covered picture is a card a Show button can aim at.)
     expect(coveredItems(game).map((x) => x.where)).toContain('Race · Shadow Realm › question › Card 1');
+  });
+});
+
+describe('every Buttons list in the game (buttonLists)', () => {
+  it('says where each is, and what it belongs to: a board game round, an RPG world, or the tools', () => {
+    const game = jeopardyGame();
+    const sound = (id: string): Action[] => [{ id, do: 'sound', media: 'm' }];
+    const rpg = newRpgRound(game, 'Quest');
+    const world = game.worlds![0];
+    world.name = 'Hyrule';
+    const map = world.maps[0];
+    map.name = 'Overworld';
+    const cave = map.screens[0];
+    cave.name = 'Cave';
+    cave.slide.elements = [
+      { ...newImageEl('m'), name: 'Cat', role: { class: 'npc', actions: sound('cat') } },
+      { ...newImageEl('m'), name: '' },
+    ];
+    cave.variants = [
+      { id: 'v', name: 'Night', slide: { background: {}, elements: [{ ...newImageEl('m'), name: 'Cat', role: { class: 'npc', actions: sound('night') } }] } },
+    ];
+    const bg = newBoardGameRound('Race');
+    const space = newBoardSpace(0, 0, 'Space 3');
+    space.onPass = sound('pass');
+    space.onLand = sound('land');
+    bg.spaces = [space];
+    bg.zones = [{ id: 'z', name: 'Jail', slide: textSlide(''), actions: sound('zone') }];
+    const wheel = newWheel('Prizes');
+    wheel.segments = [{ ...wheel.segments[0], label: 'Quiz', actions: sound('slice') }];
+    game.wheels = [wheel];
+    game.statFields = [{ id: 'k', name: 'Scroll', type: 'number', start: 0, audience: 'sheet', spendCost: 1, onUse: sound('token') }];
+    game.rounds.push(rpg, bg);
+    const inWorld = { kind: 'world', id: world.id };
+    const inRound = { kind: 'round', id: bg.id };
+    const ids = (l: Action[] | undefined) => (l ?? []).map((a) => a.id).join();
+    expect(buttonLists(game).map((l) => [ids(l.actions), l.where, l.name, l.group])).toEqual([
+      ['cat', 'Hyrule · Overworld · Cave · Cat', 'Overworld · Cave · Cat', inWorld],
+      ['', 'Hyrule · Overworld · Cave · object', 'Overworld · Cave · object', inWorld],
+      ['night', 'Hyrule · Overworld · Cave (Night) · Cat', 'Overworld · Cave · Cat', inWorld],
+      ['pass,land', 'Race · Space 3', 'Space 3', inRound],
+      ['zone', 'Race · Jail', 'Jail (zone)', inRound],
+      ['slice', 'Prizes: Quiz', 'Prizes: Quiz', { kind: 'tools' }],
+      ['token', 'Token: Scroll', 'Token: Scroll', { kind: 'tools' }],
+    ]);
   });
 });

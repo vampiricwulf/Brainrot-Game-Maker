@@ -3,7 +3,6 @@
 // a blur until the host uncovers it. Pure: the play screen does the steps (undoable, see toolset.ts PARTS) and draws them.
 import {
   getClue,
-  isFinal,
   newId,
   newImageEl,
   newTextEl,
@@ -18,8 +17,9 @@ import {
   type Slide,
   type SlideElement,
 } from './model';
-import { askedSlide, askedUp, clueSlideIndex, currentFinal, findClueRef, shownQuestionSlide, slidesRound } from './session';
+import { askedSlide, askedUp, clueSlideIndex, currentFinal, finalById, findClueRef, shownQuestionSlide, slidesRound } from './session';
 import { forgetShown, itemHidden, putItemShown } from './hidden';
+import { QUIET_NAME } from './layerlabel';
 
 /** The key of items that show on every moment (📌 On every screen). */
 export const STAGE_EVERY = '*';
@@ -49,9 +49,11 @@ export function stageMoment(session: Session, game: Game): string | null {
       return session.revealed ? `a:${clue.id}` : `q:${clue.id}:${slideKey(session, clue)}`;
     }
     case 'final': {
+      // (A 💰 wager tile's are its own, by its clue's id, not its board's.)
       const step = session.finalStep ?? 'wagers';
-      if (step === 'question' && isFinal(round)) return `fq:${rid}:${slideKey(session, round)}`;
-      return `f${step[0]}:${rid}`;
+      const fin = currentFinal(session, game);
+      if (step === 'question' && fin) return `fq:${fin.id}:${slideKey(session, fin)}`;
+      return `f${step[0]}:${fin?.id ?? rid}`;
     }
     case 'slides': {
       const sr = slidesRound(session, game);
@@ -151,14 +153,10 @@ export function slideHolder(game: Game, key: string): { get: () => SlideElement[
       return of(slideIn(clue(a), b));
     case 'a':
       return of(clue(a)?.answerSlide);
-    case 'fq': {
-      const r = round(a);
-      return of(r && isFinal(r) ? slideIn(r, b) : undefined);
-    }
-    case 'fa': {
-      const r = round(a);
-      return of(r && isFinal(r) ? r.answerSlide : undefined);
-    }
+    case 'fq':
+      return of(slideIn(finalById(game, a), b));
+    case 'fa':
+      return of(finalById(game, a)?.answerSlide);
     case 's': {
       const r = round(a);
       return of(r?.mode === 'slides' ? slideIn(r, b) : undefined);
@@ -333,6 +331,17 @@ export function livePictureItem(media: Id, size: { w: number; h: number }, at?: 
   const el = newImageEl(media, Math.round(size.w), Math.round(size.h));
   // (Named, so the advanced editor's Layers list never shows its file's name: in one window it's on stream.)
   return { ...el, ...centredAt(at, el.w, el.h), name: 'Picture' };
+}
+
+/**
+ * A copied item made one of the stage's own, as it's pasted there. Its settings for where it was (the board images, an
+ * RPG screen, a tile: its 💠 Prize) stay behind: a 🤫 secret one would be on the stage with nothing to see. And it's named
+ * by what it is, as one put on here is: an editor's layer name (a 🔒 token's), or its file's, would show in ⚙ Advanced
+ * edit's Layers, on stream in one window.
+ */
+export function asStageItem(el: SlideElement): void {
+  for (const k of ['behind', 'clickThrough', 'secret', 'role', 'hostNotes', 'gives', 'name'] as const) delete (el as unknown as Record<string, unknown>)[k];
+  if (el.kind === 'image' || el.kind === 'video' || el.kind === 'audio') el.name = QUIET_NAME[el.kind];
 }
 
 /** The smallest and biggest a stage text box's words get from 🔠 Bigger text / 🔡 Smaller text. */

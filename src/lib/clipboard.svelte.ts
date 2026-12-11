@@ -55,6 +55,10 @@ export const clipboard = $state<{
   screen: Screen | null;
   /** A board clue: both slides and its settings. */
   clue: Clue | null;
+  /** The clue is a Final's or the tiebreaker's question, made one by 📋 Copy question (null: a tile's own). */
+  clueFrom: 'final' | 'tiebreaker' | null;
+  /** What it was copied from, for a paste's note: "Memes $400", "Final Jeopardy!", "the tiebreaker". */
+  clueName: string;
   /** A board's category: its name, picture and clues. */
   category: Category | null;
   /** Board-game spaces, with their buttons and the links between them. */
@@ -83,6 +87,8 @@ export const clipboard = $state<{
   slideNewest: false,
   screen: null,
   clue: null,
+  clueFrom: null,
+  clueName: '',
   category: null,
   spaces: [],
   actions: [],
@@ -219,6 +225,17 @@ export function holdUsedBy(game: Game, x: unknown): void {
   const held = clipboard.media.filter((m) => !(m.phoneCopy && taken.has(m.phoneCopy.of)));
   const media = once([...held, ...mediaShownBy([x, ...USED.map((k) => clipboard[k])], game.media)]);
   clipboard.media = clone(withPhoneCopies(media, poolFor(game, taken)));
+}
+
+/**
+ * Put a clue in the one copied-clue slot, with what it uses: a tile's (📋 Copy clue, 📋 Copy question), or a Final's or the
+ * tiebreaker's question made into one (`from`: questioncopy.ts questionAsClue). `name`: what it was copied from.
+ */
+export function holdClue(game: Game, clue: Clue, from: 'final' | 'tiebreaker' | null, name: string): void {
+  clipboard.clue = clone(clue);
+  clipboard.clueFrom = from;
+  clipboard.clueName = name;
+  holdUsedBy(game, clipboard.clue);
 }
 
 /** Pasting what was copied in another game: add the files it shows that this game doesn't have. */

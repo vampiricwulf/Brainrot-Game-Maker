@@ -16,6 +16,7 @@ import {
   openGameFileAnyway,
   resultsPath,
   roundTabsIn,
+  showChecklist,
   toastsIn,
   until,
 } from './helpers.mjs';
@@ -451,9 +452,18 @@ try {
   await tile(2, 3).click({ button: 'right' });
   const kinds = (await menu.getByRole('menuitem').allInnerTexts()).map((t) => t.split('\n')[0]);
   assert(
-    ['✓ Standard', '⭐ Daily Double', '🤝 Partner clue', '🎡 Wheel tile…', '🎲 Dice tile…', '✍ Everyone answers', '🚫 No Pass', '⬚ Empty tile'].every((x) =>
-      kinds.includes(x),
-    ) && (await menu.getByText('Make it a…').count()) === 1,
+    [
+      '✓ Standard',
+      '⭐ Daily Double',
+      '🤝 Partner clue',
+      '🎡 Wheel tile…',
+      '🎲 Dice tile…',
+      '💰 Everyone wagers',
+      '📽️ Just slides',
+      '✍ Everyone answers',
+      '🚫 No Pass',
+      '⬚ Empty tile',
+    ].every((x) => kinds.includes(x)) && (await menu.getByText('Make it a…').count()) === 1,
     `a tile's menu has Make it a…, the kind it is ticked (${kinds.join(' | ')})`,
   );
   await menu.getByRole('menuitem', { name: '🎡 Wheel tile…' }).click();
@@ -707,6 +717,22 @@ try {
   await page.getByRole('tab', { name: 'Question 2' }).click();
   await page.getByRole('button', { name: '🗑 Delete slide' }).click();
   assert((await page.getByRole('tab', { name: 'Question slide' }).count()) === 1, '🗑 Delete slide takes it out (back to one question slide)');
+  // An empty 🤫 card of its own is on the checklist, as a Final's is: the line goes to the card's words, and its ⧉ copies
+  // the answer onto it.
+  await page.getByRole('tab', { name: /^Answer slide/ }).click();
+  await page.locator('main [data-field="a"]').fill('All of it');
+  await page.locator('main').getByRole('button', { name: '＋ 🤫 Card' }).click();
+  await page.getByRole('tab', { name: '🤫 Card 1' }).waitFor();
+  await page.getByRole('tab', { name: 'Question slide' }).click();
+  await showChecklist(page);
+  await page.locator('nav .problem', { hasText: 'The tiebreaker: card 1 is empty' }).click();
+  await page.waitForFunction(() => document.activeElement?.matches('main [data-field="card"]'), null, { timeout: 3000 });
+  assert(true, "the checklist's line about the tiebreaker's empty 🤫 card opens it, the keys in its words box");
+  await page.locator('nav [data-checklist-same]').click();
+  assert(
+    await until(async () => (await page.locator('main [data-field="card"]').inputValue()) === 'All of it'),
+    'the line’s ⧉ puts a copy of the tiebreaker’s answer on the card',
+  );
 
   await page.setViewportSize({ width: 1920, height: 1080 });
   await tabs.nth(0).click();
@@ -798,6 +824,24 @@ try {
     return { type: type.getBoundingClientRect().bottom, image: top(image) };
   });
   assert(typeRow.image < typeRow.type, `at 1280, 🖼️ Tile image is on the Type row (its top ${typeRow.image}, the row's foot ${Math.round(typeRow.type)})`);
+  // And 💰 Everyone wagers, the longest of its kinds, takes no more of that row: it is as tall
+  // without it. (Measured against itself: where the row breaks goes by the fonts.)
+  for (const width of [1280, 1366, 1400, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [tall, without] = await clueDlg.evaluate((d) => {
+      const row = d.querySelector('.opts');
+      const option = d.querySelector('select.type option[value="wager"]');
+      const after = option.nextSibling;
+      const list = option.parentNode;
+      const heights = [row.offsetHeight];
+      option.remove();
+      heights.push(row.offsetHeight);
+      list.insertBefore(option, after);
+      return heights;
+    });
+    assert(tall === without, `at ${width}, 💰 Everyone wagers in the Type box makes the Type row no taller (${tall}, ${without} without it)`);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
   const typed = async (field, text) => {
     await field.fill(text);
     await field.press('Tab');

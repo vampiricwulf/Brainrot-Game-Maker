@@ -1,26 +1,32 @@
 <script lang="ts">
   import Tips from './Tips.svelte';
   import { onMount, tick, untrack } from 'svelte';
-  import { dropMenu, isMenuKey, keyMenu, menuItem, menuOf, showMenu, typingIn, type MenuEntry, type MenuLine } from '../lib/menustate.svelte';
+  import { dropMenu, isMenuKey, keyMenu, menuItem, menuOf, showMenu, typingIn, type MenuEntry, type MenuItem, type MenuLine } from '../lib/menustate.svelte';
   import { take, type Place } from '../lib/nav.svelte';
   import { rememberClue, takeClue } from '../lib/editorplace';
   import { kindIcon } from '../lib/layerlabel';
   import { app } from '../lib/app.svelte';
   import { announce } from '../lib/announce';
-  import { clipboard, holdUsedBy } from '../lib/clipboard.svelte';
+  import { clipboard, holdClue, holdUsedBy } from '../lib/clipboard.svelte';
   import { addCopied } from '../lib/roundcopy';
+  import { finalsNamed, goesToIn, mapCards, nobodyWords } from '../lib/questioncopy';
+  import { putQuestion } from './question/questionclip';
   import { copyIsTheBrowsers } from '../lib/undokeys';
   import {
+    cardSlides,
     categoryLabel,
     clueValue,
     clueValueTyped,
     fitRowOnRight,
     formatPoints,
+    isJustSlides,
+    isWagerTile,
     newImageEl,
     PARTNER_COUNT_MAX,
     PARTNER_GAMES,
     partnerTilesPlaced,
     playableClues,
+    playsNoAnswer,
     roundName,
     slideText,
     type Action,
@@ -43,7 +49,6 @@
     clone,
     clueClearable,
     clueHasContent,
-    answerCardDue,
     CARD_COPIED,
     copyClue,
     deleteRow,
@@ -60,19 +65,22 @@
     randomizePartnerTiles,
     removeCategory,
     scaleValues,
-    setClueType,
     setNoPass,
     setRowCount,
+    setValuesHidden,
     followDailyDoubles,
     swapClues,
     type TilePos,
   } from '../lib/ops';
-  import { randomizeDailyDoubles, tileReward } from '../lib/session';
+  import { randomizeDailyDoubles, tileReward, toolOnlyClue } from '../lib/session';
   import { followNewClueText, textSlidesOf } from '../lib/cluetext';
   import { toast } from '../lib/app.svelte';
   import { addMediaFile, imgFallback, mediaUrls, slideImageSize } from '../lib/media.svelte';
   import { isGameDrop, wrongFile } from '../lib/mediadrop';
   import ClueEditor from './ClueEditor.svelte';
+  import { makeTile, tileType, type TileType } from './tiletype';
+  import { hideAll, hideHint, setHideValue } from './hidevalue';
+  import { hidWords } from '../lib/historylabel';
   import BoardDecorEditor from './BoardDecorEditor.svelte';
   import MediaPicker from './slide/MediaPicker.svelte';
   import ClueImport from './ClueImport.svelte';
@@ -391,18 +399,19 @@
 
   /** Copy a whole clue (both slides and its settings) with its files, so it pastes into another round or game. */
   function copyTile(p: TilePos): void {
-    clipboard.clue = clone(round.categories[p.cat].clues[p.row]);
-    holdUsedBy(app.game, clipboard.clue);
+    holdClue(app.game, round.categories[p.cat].clues[p.row], null, tileName(p));
     toast(`Copied ${tileName(p)}: paste it on any tile (Ctrl+V)`);
   }
 
   /**
    * Paste the copied clue over a tile, with fresh ids (and the files it shows, when it came from another game). What
-   * was on the tile goes at once: the note at the bottom offers Undo.
+   * was on the tile goes at once: the note at the bottom offers Undo. A Final's or the tiebreaker's question (📋 Copy
+   * question) comes as a Standard clue at the row's value: its cards for everyone playing go to nobody here, as a toast says.
    */
   function pasteTile(p: TilePos): void {
     if (!clipboard.clue) return void toast('Copy a clue first (right-click a tile, or Ctrl+C)');
     const c = copyClue(clipboard.clue);
+    const nobody = clipboard.clueFrom ? nobodyWords(mapCards(cardSlides(c), goesToIn('tile', c))) : '';
     const game = app.game;
     const notify = clueHasContent(round.categories[p.cat].clues[p.row]);
     // (A partner clue with its card empty gets a copy of its answer there, as one made by hand does.)
@@ -420,8 +429,9 @@
       },
       { notify, place: tilePlace(p.cat, c.id) },
     );
-    // (One toast at a time: what came along, then the card's copy.)
-    if (said || card) toast([said, card ? CARD_COPIED : ''].filter(Boolean).join('. '));
+    // (One toast at a time: the cards left with nobody, what came along, then the card's copy.)
+    const words = [nobody, said, card ? CARD_COPIED : ''].filter(Boolean).join('. ');
+    if (words) toast(words);
   }
 
   const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -592,39 +602,51 @@
   }
 
   /** The tile menu's "Make it a…" kinds, in the clue editor's Type order (a wheel or dice opens the clue at its picker). */
-  const KINDS: { type: ClueType; label: string; words: string }[] = [
-    { type: 'standard', label: 'Standard', words: 'a standard tile' },
-    { type: 'dailyDouble', label: '⭐ Daily Double', words: 'a Daily Double' },
-    { type: 'partner', label: '🤝 Partner clue', words: 'a partner clue' },
-    { type: 'wheel', label: '🎡 Wheel tile…', words: 'a wheel tile' },
-    { type: 'dice', label: '🎲 Dice tile…', words: 'a dice tile' },
+  const KINDS: { type: TileType; label: string }[] = [
+    { type: 'standard', label: 'Standard' },
+    { type: 'dailyDouble', label: '⭐ Daily Double' },
+    { type: 'partner', label: '🤝 Partner clue' },
+    { type: 'wheel', label: '🎡 Wheel tile…' },
+    { type: 'dice', label: '🎲 Dice tile…' },
+    { type: 'wager', label: '💰 Everyone wagers' },
+    { type: 'slides', label: '📽️ Just slides' },
   ];
 
   /**
    * Make it a… from the tile's menu: one step (its rules and cards stay on a partner clue made a standard tile again, for
    * when it's made one again). A wheel or dice tile opens the clue at its Which wheel / Which dice box.
    */
-  function makeKind(p: TilePos, type: ClueType): void {
+  function makeKind(p: TilePos, type: TileType): void {
     const clue = round.categories[p.cat].clues[p.row];
-    const words = KINDS.find((k) => k.type === type)!.words;
-    // (Undone, it shows on the board, where it was made: the clue doesn't open. A partner clue made from a tile with an
-    // answer gets a copy of it on Card 1, as 🔀 Randomize gives one.)
-    const card = type === 'partner' && clue.type !== 'partner' && answerCardDue(round, clue);
-    if (clue.type !== type)
-      step(
-        `Made ${tileName(p)} ${words}${card ? ' (card: a copy of the answer)' : ''}`,
-        () => (type === 'partner' ? followTheme(() => setClueType(round, clue, type)) : setClueType(round, clue, type)),
-        {
-          place: tilePlace(p.cat, clue.id),
-        },
-      );
-    if (card) toast(CARD_COPIED);
+    // (Undone, it shows on the board, where it was made: the clue doesn't open.)
+    if (tileType(clue) !== type) makeTile(round, clue, type, tileName(p), { place: tilePlace(p.cat, clue.id) });
     if (type === 'wheel' || type === 'dice') openAt(p.cat, p.row, true);
+  }
+
+  /**
+   * "Use as the Final's question" in a tile's menu (a line for each Final when there are several): its question copied onto
+   * the Final in one step, what's copied left as it is. The board stays up; undoing it goes to the Final's tab. Not on an
+   * Empty tile, which has no question, nor a partner clue, whose cards are its game.
+   */
+  function finalItems(p: TilePos): MenuItem[] {
+    const clue = round.categories[p.cat].clues[p.row];
+    if (clue.empty || clue.type === 'partner') return [];
+    const finals = finalsNamed(app.game.rounds);
+    if (!finals.length) return [{ label: 'Use as the Final’s question', disabled: true, hint: 'Add a Final Jeopardy round first', onclick: () => {} }];
+    return finals.map(({ round: final, name }) => ({
+      label: finals.length > 1 ? `Use as the question of ${name}` : 'Use as the Final’s question',
+      hint: 'In place of the one there: its slides, answer, notes, choices and 🤫 cards. The Final keeps its own category, Think time and typed tick',
+      onclick: () => {
+        const place: Place = { tab: 'round', round: final.id, part: { kind: 'final', side: 'q' } };
+        putQuestion({ home: 'final', holder: final, name, place, undoPlace: place }, { clue, from: null, name: tileName(p), here: true });
+      },
+    }));
   }
 
   function tileMenu(e: MouseEvent, p: TilePos): void {
     const clue = round.categories[p.cat].clues[p.row];
     const on = (yes: boolean, label: string) => `${yes ? '✓ ' : ''}${label}`;
+    const wager = isWagerTile(clue);
     cursor = p;
     showMenu(
       e,
@@ -634,14 +656,23 @@
         kinds: {
           heading: 'Make it a…',
           items: [
-            ...KINDS.map((k) => ({ label: on(clue.type === k.type, k.label), disabled: clue.empty, onclick: () => makeKind(p, k.type) })),
+            ...KINDS.map((k) => ({ label: on(tileType(clue) === k.type, k.label), disabled: clue.empty, onclick: () => makeKind(p, k.type) })),
             {
-              label: on(!!clue.everyone && clue.type === 'standard', '✍ Everyone answers'),
+              // (Everyone always answers a 💰 wager tile: the tick says whether they type it, as a Final's does.)
+              label: on(!!clue.everyone && clue.type === 'standard', wager ? '✍ Players type their answers' : '✍ Everyone answers'),
               disabled: clue.empty || clue.type !== 'standard',
-              hint: clue.type === 'standard' ? 'Every player types an answer on their phone, in secret' : 'For a standard tile',
+              hint: wager
+                ? 'On their phones, while the question is up'
+                : clue.type === 'standard'
+                  ? 'Every player types an answer on their phone, in secret'
+                  : 'For a standard tile',
               onclick: () =>
                 step(
-                  clue.everyone ? `Took ✍ Everyone answers off ${tileName(p)}` : `Made ${tileName(p)} ✍ Everyone answers`,
+                  wager
+                    ? `Typed answers ${clue.everyone ? 'off' : 'on'} for ${tileName(p)}`
+                    : clue.everyone
+                      ? `Took ✍ Everyone answers off ${tileName(p)}`
+                      : `Made ${tileName(p)} ✍ Everyone answers`,
                   () => (clue.everyone ? delete clue.everyone : (clue.everyone = true)),
                   { place: tilePlace(p.cat, clue.id) },
                 ),
@@ -671,12 +702,34 @@
             },
           ],
         },
+        ticks: [
+          {
+            label: on(!!clue.hideValue, '🙈 Value hidden in play'),
+            disabled: clue.empty,
+            hint: hideHint(clue),
+            onclick: () => setHideValue(clue, !clue.hideValue, tileName(p), { place: tilePlace(p.cat, clue.id) }),
+          },
+        ],
         copy: menuItem.copy(() => copyTile(p), { label: '📋 Copy clue' }),
-        paste: menuItem.paste(() => pasteTile(p), { label: '📋 Paste clue here', disabled: !clipboard.clue }),
+        paste: [menuItem.paste(() => pasteTile(p), { label: '📋 Paste clue here', disabled: !clipboard.clue }), ...finalItems(p)],
         lines: [rowLine(p.row, true)],
         clear: menuItem.clear(() => clearTile(p), { label: '⌫ Clear clue', disabled: !clueClearable(clue) }),
       }),
     );
+  }
+
+  /**
+   * 🙈 Hide the values of a whole row or category in play, from its menu: one step that ticks each of its tiles (`of`: what
+   * the step calls it; `names`: the line, and the one that stops it).
+   */
+  function hideValuesItem(where: { row: number } | { cat: number }, of: string, names: [hide: string, stop: string], place: Place): MenuItem {
+    const { on, none, hint } = hideAll('row' in where ? round.categories.map((c) => c.clues[where.row]) : round.categories[where.cat].clues);
+    return {
+      label: on ? names[0] : names[1],
+      disabled: none,
+      hint,
+      onclick: () => step(hidWords(`the values of ${of}`, on), () => setValuesHidden(round, where, on), { place }),
+    };
   }
 
   // ---------- Categories ----------
@@ -831,6 +884,11 @@
         { label: '🖼️ Image…', onclick: () => (catPicker = ci) },
         // (Once the game has a token a question could give, as its header's chip.)
         ...(rewardsOn ? [{ label: '🎁 Also gives…', onclick: () => (rewardCat = cat.id) }] : []),
+        hideValuesItem({ cat: ci }, `“${categoryLabel(cat)}”`, ['🙈 Hide its values in play', '👁 Stop hiding its values'], {
+          tab: 'round',
+          round: round.id,
+          part: { kind: 'category', category: cat.id },
+        }),
       ],
       duplicate: menuItem.duplicate(
         () => step(`Duplicated category “${categoryLabel(cat)}”`, () => (duplicateCategory(round, ci), followDailyDoubles(round))),
@@ -948,6 +1006,7 @@
         { label: '＋ Insert above', onclick: () => addRow(row), disabled: n >= 10 },
         { label: '＋ Insert below', onclick: () => addRow(row + 1), disabled: n >= 10 },
       ],
+      verbs: [hideValuesItem({ row }, `row ${row + 1}`, ['🙈 Hide this row’s values in play', '👁 Stop hiding this row’s values'], rowsPlace())],
       delete: menuItem.delete(`row ${row + 1}`, () => removeRow(row), { disabled: n <= 1, keys: false }),
     };
   }
@@ -1316,8 +1375,15 @@
         <!-- A wheel or dice tile's question is optional: what it needs is its wheel or dice (as the checklist says). -->
         {@const tool = clue.type === 'wheel' || clue.type === 'dice'}
         {@const noTool = tool && !clue.empty && !toolChosen(app.game, clue)}
-        {@const everyone = !!clue.everyone && clue.type === 'standard' && !clue.empty}
-        {@const choices = everyone && !!clue.choices?.length}
+        {@const wager = isWagerTile(clue) && !clue.empty}
+        {@const slides = isJustSlides(clue) && !clue.empty}
+        <!-- (No answer step: a 📽️ Just slides tile, or an older one of another type, which says so. Never "No answer".) -->
+        {@const noStep = playsNoAnswer(clue) && !clue.empty && !toolOnlyClue(clue)}
+        {@const noWords = noStep ? 'Nothing on its slide yet' : 'No question yet'}
+        <!-- (Its players type their answers: a ✍ tile's, or a 💰 wager tile's, whose one badge is 💰.) -->
+        {@const typed = !!clue.everyone && clue.type === 'standard' && !clue.empty}
+        {@const everyone = typed && !wager}
+        {@const choices = typed && !!clue.choices?.length}
         <!-- Its choices' first fault, as the checklist warns of it (not "none marked ✔ Right": the host judges then). -->
         {@const cf = choices ? choiceFaults(clue.choices!) : null}
         {@const choiceFault = cf ? (cf.one ? 'Only one choice' : cf.empty ? 'Empty choice' : cf.same ? 'Two choices the same' : '') : ''}
@@ -1331,12 +1397,12 @@
         <!-- (What its badges say, for a screen reader.) -->
         {@const kind = clue.empty
           ? ''
-          : `${clue.value !== null ? ' (custom)' : ''}${gives ? `, also gives ${gives}` : ''}${TILE_KIND[clue.type] ?? ''}${everyone ? ', everyone answers' : ''}${choices ? ', multiple choice' : ''}${noPassBadge(clue) ? ', no Pass' : ''}${clue.extraSlides?.length ? `, ${clue.extraSlides.length + 1} question slides` : ''}${faceText ? `, tile shows “${faceText}”` : ''}`}
+          : `${clue.value !== null ? ' (custom)' : ''}${clue.hideValue ? ', value hidden in play' : ''}${gives ? `, also gives ${gives}` : ''}${TILE_KIND[clue.type] ?? ''}${wager ? ', everyone wagers' : ''}${slides ? ', just slides' : ''}${everyone ? ', everyone answers' : ''}${choices ? ', multiple choice' : ''}${noPassBadge(clue) ? ', no Pass' : ''}${clue.extraSlides?.length ? `, ${clue.extraSlides.length + 1} ${noStep ? 'slides' : 'question slides'}` : ''}${faceText ? `, tile shows “${faceText}”` : ''}`}
         {@const what = clue.empty
           ? 'empty tile, not played'
           : tool
-            ? `${q || kinds.join(', ') || 'no question'}${noTool ? `, no ${clue.type} chosen` : ''}`
-            : `${q || kinds.join(', ') || 'no question yet'}${a ? '' : ', no answer'}${cardTodo === 'none' ? ', no card' : cardTodo ? `, card ${cardTodo} empty` : ''}${choiceFault ? `, ${choiceFault.toLowerCase()}` : ''}`}
+            ? `${q || kinds.join(', ') || 'no question'}${noStep ? ', no answer step' : ''}${noTool ? `, no ${clue.type} chosen` : ''}`
+            : `${q || kinds.join(', ') || noWords.toLowerCase()}${noStep ? (slides ? '' : ', no answer step') : a ? '' : ', no answer'}${cardTodo === 'none' ? ', no card' : cardTodo ? `, card ${cardTodo} empty` : ''}${choiceFault ? `, ${choiceFault.toLowerCase()}` : ''}`}
         <button
           class="tile"
           aria-label="{categoryLabel(cat) || `Category ${ci + 1}`}, {value}{kind}: {what}"
@@ -1368,25 +1434,34 @@
             {#if face}<img class="face" src={face} alt="" title="Tile image (shown instead of the value)" onerror={imgFallback} draggable="false" />{/if}
             {clue.empty ? 'EMPTY' : prizeFace ? `🎁 ${gives}` : formatPoints(clueValue(round, row, clue), sym)}
             {#if clue.value !== null && !clue.empty && !prizeFace}<span class="badge" title="Custom value">✎</span>{/if}
+            {#if clue.hideValue && !clue.empty}<span class="badge" data-value-hidden title="Value hidden in play until you show it">🙈</span>{/if}
             {#if gives && !prizeFace}<span class="dd" title="A right answer also gives {gives}" data-tile-gives>🎁</span>{/if}
             {#if clue.type === 'dailyDouble' && !clue.empty}<span class="dd" title="Daily Double">⭐ DD</span>{/if}
             {#if clue.type === 'wheel' && !clue.empty}<span class="dd" title="Wheel tile">🎡</span>{/if}
             {#if clue.type === 'dice' && !clue.empty}<span class="dd" title="Dice tile">🎲</span>{/if}
             {#if clue.type === 'partner' && !clue.empty}<span class="dd" title="Partner clue: played by the picker and a partner, nobody buzzes">🤝</span>{/if}
+            {#if wager}<span class="dd" title="Everyone wagers">💰</span>{/if}
+            {#if slides}<span class="dd" title="Just slides: its slides alone, no answer to reveal">📽️</span>{/if}
             {#if everyone}<span class="dd" title={choices ? 'Everyone answers · multiple choice' : 'Everyone answers, in secret on their phones'}>✍</span>{/if}
             {#if noPassBadge(clue)}<span class="dd" title="🚫 No Pass: everyone must play (players' phones offer no Pass on this clue)">🚫</span>{/if}
             {#if clue.extraSlides?.length && !clue.empty}
               {@const n = clue.extraSlides.length + 1}
-              <span class="dd" title="{n} question slides, shown in order before the answer">▤ {n}</span>
+              <span class="dd" title={noStep ? `${n} slides, shown in order` : `${n} question slides, shown in order before the answer`}>▤ {n}</span>
             {/if}
           </span>
-          {#if faceText}<span class="badge face-text" title="The board shows this on the tile instead of the value">“{faceText}”</span>{/if}
+          {#if faceText}<span
+              class="badge face-text"
+              title={clue.hideValue
+                ? 'The board shows this on the tile until you show its value in play'
+                : 'The board shows this on the tile instead of the value'}>“{faceText}”</span
+            >{/if}
           {#if !clue.empty}
-            <span class="q" class:missing={!tool && !q && !kinds.length}>{q || (kinds.length || tool ? '' : 'No question yet')}</span>
+            <span class="q" class:missing={!tool && !q && !kinds.length}>{q || (kinds.length || tool ? '' : noWords)}</span>
             {#if kinds.length}
               <span class="kinds">{[...new Set(clue.questionSlide.elements.filter((e) => e.kind !== 'text').map(kindIcon))].join(' ')}</span>
             {/if}
-            {#if !a && !tool}<span class="missing small">No answer</span>{/if}
+            {#if noStep && !slides}<span class="badge">No answer step</span>{/if}
+            {#if !a && !tool && !noStep}<span class="missing small">No answer</span>{/if}
             {#if cardTodo}<span class="missing small">{cardTodo === 'none' ? 'No card' : `Card ${cardTodo} empty`}</span>{/if}
             {#if choiceFault}<span class="missing small">{choiceFault}</span>{/if}
             {#if noTool}<span class="missing small">No {clue.type} chosen</span>{/if}

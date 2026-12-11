@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from '../../lib/testgame';
 import {
+  newImageEl,
   newSlidesRound,
   scoreCardAction,
   setSlideText,
@@ -11,16 +12,19 @@ import {
   type FinalRound,
   type Game,
   type Session,
+  type SlideElement,
   type WheelSegment,
 } from '../../lib/model';
-import { applyScore, goToRound, newSession, openClue, removePlayer, startTiebreaker, undo } from '../../lib/session';
+import { applyScore, goToRound, newSession, openClue, questionNext, removePlayer, startTiebreaker, stepSlide, undo } from '../../lib/session';
 import { buzzArm, buzzClueOpened, buzzDone, buzzMissed, buzzReset, buzzTake, newBuzz } from '../../lib/buzz';
 import { newLive } from '../../lib/live';
 import { draftPick, openDice, openWheel, quickDice, scoreCards, spinWheel, toggleScoreboard } from '../../lib/overlay';
 import { newWheel } from '../../lib/tools';
 import { ensureBoard, HOP_MS, movePlayer, newBoardGameRound } from '../../lib/boardgame';
 import { moveNow, rollMover, runLanding, runSpace, sendNow } from '../boardgame/bgops';
-import { undoAction } from '../../lib/toolset';
+import { newStatField, undoAction } from '../../lib/toolset';
+import { givePrize, prizeGiven, takePrizeBack } from '../../lib/prizes';
+import { HOST_VIEWER } from '../../lib/visibility';
 import { describeAction } from '../../lib/actions';
 import {
   answersBoxWords,
@@ -69,6 +73,9 @@ import {
   type Step,
 } from './goon';
 import { FLOW } from './verbs';
+import { amountHidden } from './worth';
+import { openWagerTile } from '../../lib/toolset';
+import { WAGER_REF, wagerShow } from '../../lib/wagertile.fixtures';
 import { confirmScore, pickScore, scoreNow, scoresAt, scoreWaits, skipScore } from './offered.svelte';
 
 const REF = { round: 0, cat: 0, row: 1 };
@@ -159,6 +166,7 @@ function ctx(g: Game, s: Session, over: Partial<GoCtx> = {}): GoCtx {
     clockUp: false,
     cards: [],
     ddHidden: false,
+    worthHidden: false,
     wagerLimitsOff: false,
     ddPhone: false,
     partner: null,
@@ -356,6 +364,66 @@ describe('what’s left (3.4)', () => {
     expect(leftNow(ctx(g, s), mainStep(c)!)).toEqual([]);
   });
 
+  it('A: a tile with no answer step: who’s picked is asked about only with points to give', () => {
+    const { g, s } = setup();
+    const clue = board(g).categories[0].clues[1];
+    clue.noAnswer = true;
+    openClue(s, REF, g);
+    const left = (over: Partial<GoCtx>) => {
+      const c = ctx(g, s, { selected: ['a'], ...over });
+      expect(mainStep(c)!.verb.label).toBe('▦ Done ▶ board');
+      return lines(leftNow(c, mainStep(c)!));
+    };
+    // Worth $400: asked, as picked (nobody need have buzzed), with the buttons any tile has.
+    expect(left({})).toEqual([
+      ['loss: Ann is picked and has no points for this tile yet.', '✔ Right Ann $400 ▶ board ⏎ · go', '✘ Wrong Ann −$400 ▶ board [⇧⏎] · go'],
+    ]);
+    expect(left({ selected: ['a', 'b'] })[0][0]).toBe('loss: Ann & Bob are picked, with no points yet.');
+    // Worth nothing: not asked, one or several picked, unless an amount is typed.
+    clue.value = 0;
+    expect([left({}), left({ amount: 0 }), left({ selected: ['a', 'b'] })]).toEqual([[], [], []]);
+    expect(left({ amount: 300 })).toEqual([
+      ['loss: Ann is picked and has no points for this tile yet.', '＋ Give Ann $300 ▶ board ⏎ · go', '− Take Ann $300 ▶ board [⇧⏎] · go'],
+    ]);
+    // A Standard tile worth nothing asks as it did.
+    delete clue.noAnswer;
+    s.revealed = true;
+    expect(left({})[0][0]).toBe('loss: Ann is answering and has no points for this clue yet.');
+  });
+
+  it('A: a player handed a 💠 Prize on this visit isn’t asked about, with or without an answer step; taken back, they are', () => {
+    for (const noAnswer of [true, false]) {
+      const { g, s } = setup();
+      const clue = board(g).categories[0].clues[1];
+      if (noAnswer) clue.noAnswer = true;
+      g.statFields = [{ ...newStatField('Mario'), id: 'mario', min: 0 }];
+      const prize: SlideElement = { ...newImageEl('m'), id: 'pic', gives: { token: 'mario', qty: 2 } };
+      clue.questionSlide.elements.push(prize);
+      openClue(s, REF, g);
+      if (!noAnswer) s.revealed = true;
+      const left = (selected: string[]) => {
+        const c = ctx(g, s, { selected });
+        return leftNow(c, mainStep(c)!);
+      };
+      expect(left(['a'])).toHaveLength(1);
+      expect(givePrize(g, s, prize, 'a', { viewer: HOST_VIEWER }).did).toBe('given');
+      expect(left(['a'])).toEqual([]);
+      // (Two picked, one of them given nothing: the other only.)
+      expect(left(['a', 'b'])[0].text).toMatch(/^Bob is /);
+      takePrizeBack(g, s, 'pic', prizeGiven(s, 'pic')[0].at);
+      expect(left(['a'])[0].text).toMatch(/^Ann is /);
+    }
+  });
+
+  it('A: an older Daily Double ticked No answer still asks about its player, worth nothing or not', () => {
+    const { g, s } = setup();
+    Object.assign(board(g).categories[0].clues[1], { type: 'dailyDouble', noAnswer: true, value: 0 });
+    openClue(s, REF, g);
+    s.dd = { stage: 'question', playerId: 'a', wager: 500 };
+    const c = ctx(g, s, { selected: ['a', 'b'] });
+    expect(leftNow(c, mainStep(c)!).map((i) => i.text)).toEqual(['Ann hasn’t been judged on this Daily Double.']);
+  });
+
   it('A: several picked: a line each, no ⏎ (Enter says how), and each keeps the others picked', () => {
     const { g, s } = setup();
     openClue(s, REF, g);
@@ -407,6 +475,62 @@ describe('what’s left (3.4)', () => {
     const hid = leftNow(ctx(g, s, { selected: ['b'], ddHidden: true }), mainStep(c)!);
     expect(hid[0].quick.map((q) => q.label)).toEqual(['✔ Right Bob (wager hidden) ▶ board', '✘ Wrong Bob (wager hidden) ▶ board']);
     expect(JSON.stringify(hid)).not.toContain('300');
+  });
+
+  it('A: a tile’s value hidden in play: in one window the lines say “+?” and “−?”, never it; a pop-up’s worth and a wager are said', () => {
+    const { g, s } = setup();
+    const clue = board(g).categories[0].clues[1];
+    Object.assign(clue, { value: 777, hideValue: true });
+    openClue(s, REF, g);
+    s.revealed = true;
+    /** The context as Play builds it (worth.ts): the Amount the tile's own, or one typed (`own`). */
+    const at = (over: Partial<GoCtx> = {}, own = false) => {
+      const c = ctx(g, s, { selected: ['a'], amount: 777, ...over });
+      return { ...c, worthHidden: amountHidden(g, s, c.dual, c.amount, own) };
+    };
+    const left = (c: GoCtx) => leftNow(c, mainStep(c)!);
+    const items = left(at());
+    expect(lines(items)).toEqual([
+      ['loss: Ann is answering and has no points for this clue yet.', '✔ Right Ann +? ▶ board ⏎ · go', '✘ Wrong Ann −? ▶ board [⇧⏎] · go'],
+    ]);
+    expect(items[0].quick.map((q) => q.aria)).toEqual([
+      'Ann is right, the tile’s value, then back to the board',
+      'Ann is wrong, minus the tile’s value, then back to the board',
+    ]);
+    expect(JSON.stringify(left(at({ selected: ['a', 'b'] })))).not.toContain('777');
+    // (It still gives the value: the host presses what they can't see.)
+    items[0].quick[0].run();
+    expect(did).toEqual(['+777 a verdict']);
+    // A number the host typed is said; with the audience window open the panel says the value.
+    expect(left(at({ amount: 50 }, true))[0].quick[0].label).toBe('＋ Give Ann $50 ▶ board');
+    expect(left(at({ dual: true }))[0].quick[0].label).toBe('✔ Right Ann $777 ▶ board');
+    // A Just slides tile worth 0: nothing is asked, hidden or not.
+    Object.assign(clue, { noAnswer: true, value: 0 });
+    s.revealed = false;
+    expect(left(at({ amount: 0 }))).toEqual([]);
+    Object.assign(clue, { noAnswer: undefined, value: 777 });
+    // A question pop-up over the tile, worth 200.
+    s.asked = {
+      id: 'q1',
+      at: 5,
+      round: 0,
+      from: 'Riddle',
+      value: 200,
+      revealed: true,
+      q: { questionSlide: clue.questionSlide, answerSlide: clue.answerSlide },
+    };
+    expect(left(at({ amount: 200 }, true))[0].quick[0].label).toBe('✔ Right Ann $200 and close it');
+    s.asked = null;
+    // A Daily Double at its question: what's played for is the wager.
+    clue.type = 'dailyDouble';
+    s.revealed = true;
+    s.dd = { stage: 'question', playerId: 'a', wager: 500 };
+    expect(left(at({ amount: 500 }))[0].quick[0].label).toBe('✔ Right Ann $500 ▶ board');
+    // Points on the tile show its value: said again.
+    s.dd = null;
+    clue.type = 'standard';
+    applyScore(s, g, ['b'], -777, 'x', clue.id);
+    expect(left(at())[0].quick[0].label).toBe('✔ Right Ann $777 ▶ board');
   });
 
   it('B: phone buzzers never opened, at 👁 Reveal answer (not once opened and closed again)', () => {
@@ -635,6 +759,20 @@ describe('what’s left (3.4)', () => {
     // Multiple choice: ✔ Judge all ▶ board, ringed.
     const mc = leftNow(ctx(g, s, { everyone: true, answers: { seats, locked: true }, judgeAll: { right: ['b'], wrong: [] } }), mainStep(done)!);
     expect([lines(mc), ringOf(mc)]).toEqual([[['loss: Not judged yet: Bob.', '✔ Judge all ▶ board ⏎ · go']], 'judgeall']);
+  });
+
+  it('C: a ✍ tile with no answer step asks about the answers not judged only when it is worth something', () => {
+    const { g, s } = setup();
+    const clue = board(g).categories[0].clues[1];
+    Object.assign(clue, { noAnswer: true, everyone: true, value: 200 });
+    openClue(s, REF, g);
+    const c = ctx(g, s, { everyone: true, answers: { seats: { a: { text: 'Paris' } }, locked: false }, phones: ['a'] });
+    expect(lines(leftNow(c, mainStep(c)!))).toEqual([['loss: Nobody’s answer is judged yet (1 is in).', '✍ Judge them ⏎ · close']]);
+    clue.value = 0;
+    expect(leftNow(c, mainStep(c)!)).toEqual([]);
+    // Worth nothing, an amount typed (what ✔ and ✘ would give): asked.
+    const typed = { ...c, amount: 300 };
+    expect(leftNow(typed, mainStep(typed)!).map((i) => i.text)).toEqual(['Nobody’s answer is judged yet (1 is in).']);
   });
 
   it('C: a ✍ question pop-up’s and the ✍ tiebreaker’s answers still coming in at the reveal, their asked players only', () => {
@@ -896,6 +1034,25 @@ describe('a 🤝 partner clue (3.4 H)', () => {
     expect(doneStep(ctx(g, s, { partner: pnow() }))).toBeNull();
   });
 
+  it('judged on a question slide before the last, Next slide ▶ is next, with an answer step or without: the words (questionNext) go by the button', () => {
+    const { g, s } = partnerUp();
+    const clue = board(g).categories[0].clues[1];
+    clue.extraSlides = [{ ...clue.questionSlide, id: 'q2' }];
+    s.partner!.stage = 'live';
+    const now = () => [mainStep(ctx(g, s, { partner: pnow({ judged: true }) }))!.id, questionNext(s, g, clue)];
+    expect(now()).toEqual(['slide', 'slide']);
+    clue.noAnswer = true;
+    expect(now()).toEqual(['slide', 'slide']);
+    stepSlide(s, g, 1);
+    expect(now()).toEqual(['done', 'board']);
+    delete clue.noAnswer;
+    expect(now()).toEqual(['reveal', 'answer']);
+    // (The answer up from the first slide: nothing left but the board.)
+    stepSlide(s, g, -1);
+    s.revealed = true;
+    expect(now()).toEqual(['done', 'board']);
+  });
+
   it('PARTNER UP!: who picked it, then the partner, are must items (no anyway); 1–9 pick, W spins, the spin ringed', () => {
     const { g, s } = partnerUp();
     const c = ctx(g, s, { partner: pnow() });
@@ -1104,6 +1261,12 @@ describe('a 🤝 partner clue (3.4 H)', () => {
     expect(inside({ key: '3' }, open(st, steal), after)).toMatchObject({ do: 'quick', quick: { label: 'Cat steals it' } });
     const on = leftNow(ctx(g, s, { partner: pnow({ judged: true, stealers: ['c'] }), selected: ['c'], amount: 400 }), st);
     expect(lines(on)).toEqual([['first: Cat is stealing it: right or wrong?', '✔ Right Cat $400 ▶ reveal ⏎ · go', '✘ Wrong Cat −$400 [⇧⏎] · keep']]);
+    // (One window, the tile's value hidden in play: never said.)
+    const hid = leftNow(ctx(g, s, { partner: pnow({ judged: true, stealers: ['c'] }), selected: ['c'], amount: 400, worthHidden: true }), st);
+    expect(hid[0].quick.map((q) => [q.label, q.aria])).toEqual([
+      ['✔ Right Cat +? ▶ reveal', 'Cat is right, the tile’s value, then the answer'],
+      ['✘ Wrong Cat −?', 'Cat is wrong, minus the tile’s value'],
+    ]);
     expect(leftNow(ctx(g, s, { partner: pnow({ judged: true }) }), st)).toEqual([]);
   });
 
@@ -1612,6 +1775,60 @@ describe('the Final, the tiebreaker and the end screen (3.4 I, J, K)', () => {
       s.finalStep = st;
       expect(flow.has(mainStep(c())!.verb.label), st).toBe(true);
     }
+  });
+
+  it('a 💰 Everyone wagers tile: the Final’s steps, ▦ Done ▶ board last, and never the word Final nor the next round’s name', () => {
+    const { game: g, session: s } = wagerShow();
+    s.intro = null;
+    openWagerTile(s, g, WAGER_REF);
+    const c = (over: Partial<GoCtx> = {}) => ctx(g, s, { final: FIN, ...over });
+    const f = s.final!;
+    f.wagers = { a: 100, b: 50, c: 0 };
+    const seen: (string | null)[] = [];
+    const words: string[] = [];
+    const look = () => {
+      const st = mainStep(c())!;
+      seen.push(`${said(st)} · ${st.id}`);
+      words.push(st.verb.label, st.verb.title ?? '', ...lines(leftNow(c(), st)).flat());
+    };
+    // Its card not sent yet: the check calls it the tile's.
+    const cards = [{ id: 'k', name: 'Card “Hint”', to: ['a'] }];
+    expect(lines(leftNow(c({ cards }), mainStep(c({ cards }))!))[0][0]).toBe('first: The tile’s card “Hint” hasn’t gone to Ann yet.');
+    // Nobody plays it: back to the board.
+    f.players = [];
+    look();
+    expect(mainStep(c())!.verb.title).toBe('Nobody plays this tile: back to the board');
+    f.players = ['a', 'b', 'c'];
+    look();
+    s.finalStep = 'question';
+    look();
+    s.slide = 1;
+    look();
+    s.finalStep = 'answer';
+    look();
+    s.finalStep = 'reveal';
+    f.current = f.order.at(-1)!;
+    f.shown = { a: true, b: true, c: true };
+    f.results = Object.fromEntries(f.order.slice(0, -1).map((id) => [id, 'right' as const]));
+    look();
+    f.results[f.current] = 'wrong';
+    look();
+    expect(seen).toEqual([
+      '▦ Done ▶ board · N · finalshow',
+      'Show question ▶ · N · enterIsNext · finalshow',
+      'Next slide ▶ · N · slide',
+      '👁 Reveal answer · N · reveals · finalreveal',
+      'Start player reveals ▶ · N · reveals',
+      '▦ Done ▶ board · N · finish',
+      '▦ Done ▶ board · N · finish',
+    ]);
+    expect(mainStep(c())!.verb).toEqual({ ...FLOW.done, title: 'Back to the board, the tile used' });
+    for (const w of words) expect(w).not.toMatch(/Final|Results|Esc/);
+    // (The Final round itself keeps its own words.)
+    const real = final('reveal');
+    real.f.current = real.f.order.at(-1)!;
+    real.f.shown = real.f.results = Object.fromEntries(real.f.order.map((id) => [id, 'right'])) as never;
+    expect(said(mainStep(ctx(real.g, real.s, { final: FIN })))).toBe('🏆 Results ▶ · N');
   });
 
   it('the wagers are typed: the keys go to the first box to fill, never a check; with them in, a 🤫 card not sent asks first', () => {

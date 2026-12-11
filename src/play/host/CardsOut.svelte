@@ -29,7 +29,7 @@
   import { cardLinks, cardWords, phoneCard } from '../../lib/phonecard';
   import { buzzerOn, remote, roomHasCards, roomHasFiles } from '../../lib/remote.svelte';
   import { outRows, sendCardAgain, sentSlide, sentToText, tileCard, wireId, type CardHolder, type OutRow } from '../../lib/sentcards';
-  import { askedUp, clueName, findClueRef } from '../../lib/session';
+  import { askedUp, clueNameHere, findClueRef } from '../../lib/session';
   import { copyText } from '../standings';
   import { canCopyPicture, copyCardPicture, hasPicture } from './cardcopy';
   import { leftLine, outRowLine, slowKinds, slowLine } from './cardrow';
@@ -66,7 +66,7 @@
       let g = out.find((b): b is Group => b.kind === 'group' && b.clue === clue);
       if (!g) {
         const ref = findClueRef(game, clue);
-        g = { kind: 'group', clue, where: ref ? clueName(game, ref) : '', rows: [], shown: [] };
+        g = { kind: 'group', clue, where: ref ? clueNameHere(game, session, ref, dual) : '', rows: [], shown: [] };
         out.push(g);
       }
       return g;
@@ -115,7 +115,7 @@
   const holderWhere = (h: CardHolder): string => {
     if ('mode' in h) return finalName(h);
     const ref = findClueRef(game, h.id);
-    return ref ? clueName(game, ref) : '';
+    return ref ? clueNameHere(game, session, ref, dual) : '';
   };
 
   function again(c: SentCard): void {

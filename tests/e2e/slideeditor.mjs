@@ -1215,8 +1215,10 @@ try {
 
   // ---------- The Final's answer: the same note and band as a clue's ----------
   {
-    // (Its tab, from the keyboard: the page is scrolled to the drawing's slide, its toolbar over the tabs.)
-    await roundTabsIn(page, { hasText: 'Final' }).press('Enter');
+    // (The $200 clue's editor is still open from the GIF checks: its backdrop covers the round tabs and the sidebar.)
+    await clue.getByRole('button', { name: 'Close' }).click();
+    await clue.waitFor({ state: 'detached' });
+    await roundTabsIn(page, { hasText: 'Final' }).click();
     const fq = page.locator('main [data-field="q"]');
     await fq.fill('Which meme is a cat?');
     await page
@@ -1252,6 +1254,32 @@ try {
       `“Everything in the whole game”: its toast says the style is the game's clue text now (${said})`,
     );
     await notice.getByRole('button', { name: 'Undo' }).click();
+  }
+
+  // ---------- The tiebreaker's answer: the same note and band (a question button's window: rpg.mjs) ----------
+  {
+    await page.getByRole('button', { name: 'Add tiebreaker (optional)' }).click();
+    await page.locator('main [data-field="q"]').fill('How many toilets?');
+    // Alt+← on its only question slide's tab has nothing to move: swallowed, or the browser would go a page back.
+    const swallowed = (tab) =>
+      tab.evaluate((el) => {
+        let kept = false;
+        window.addEventListener('keydown', (e) => (kept = e.defaultPrevented), { once: true });
+        el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true, cancelable: true }));
+        return kept;
+      });
+    const slideTab = (name) => page.locator('main').getByRole('tab', { name });
+    assert(await swallowed(slideTab('Question slide')), 'Alt+← on the first tab, with nothing to move, never reaches the browser (Back)');
+    await slideTab(/^Answer/).click();
+    assert(await swallowed(slideTab(/^Answer/)), 'nor does it on the Answer’s tab');
+    const note = page.locator('main [data-recap-note]');
+    await note.waitFor();
+    await page.getByRole('button', { name: '▶ Preview' }).click();
+    const band = canvas.locator('[data-question-recap]');
+    await band.waitFor();
+    assert((await band.innerText()).includes('How many toilets?'), 'the tiebreaker’s answer: the note, and ▶ Preview draws its question’s band');
+    await page.keyboard.press('Escape');
+    await band.waitFor({ state: 'detached' });
   }
 
   // ---------- A slide item whose card button hands out a 🤫 Card, pasted into a game with the same card (MERGES-3-SPEC §X) ----------
@@ -1349,9 +1377,6 @@ try {
       await page.getByRole('button', { name: '✎ Edit screen' }).click();
       await canvas.locator('.slide .el').first().waitFor();
     };
-    // (The $200 clue's editor is still open from the GIF checks: its backdrop would cover Open… and the round tabs.)
-    await clue.getByRole('button', { name: 'Close' }).click();
-    await clue.waitFor({ state: 'detached' });
     await openGameFileAnyway(page, resultsPath('slideeditor-card-from.json'), 'Card from');
     await editStart();
     await click(380, 380);
