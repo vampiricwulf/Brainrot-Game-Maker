@@ -109,6 +109,12 @@ describe("a slide tab's menu", () => {
     const m = slideTabMenu({ tab: 'card', name: 'Card 1', at: 0, count: 1, copied: false, card }, acts());
     expect(item(m, '📱 On their phone').disabled).toBe(true);
   });
+  it('a card of a tile with no answer has no ⧉ Same as the answer', () => {
+    const card = { empty: true, answer: false, phone: false, full: false };
+    const m = (plain: boolean) => shown(slideTabMenu({ tab: 'card', name: 'Card 1', at: 0, count: 1, plain, copied: false, card }, acts()));
+    expect(m(false)).toContain('⧉ Same as the answer (off)');
+    expect(m(true)).toEqual(m(false).filter((l) => !l.includes('Same as the answer')));
+  });
   it('a slides round says slide, never question slide', () => {
     const m = slideTabMenu({ tab: 'q', name: 'Slide 1', at: 0, count: 1, plain: true, copied: false }, acts());
     expect(item(m, '🗑 Delete slide').hint).toBe('The only slide stays (empty it instead)');
@@ -127,6 +133,14 @@ describe('the tabs the keys open', () => {
   });
   it('plain slides have no answer to go to', () => {
     expect(walk({ questions: 3, cards: 0, plain: true }, 2)).toEqual([1, 2, 0, 2]);
+  });
+  it('a Just slides tile’s go on to its 🤫 cards, and stop at the last one', () => {
+    const plain = { ...row, plain: true };
+    expect(walk(plain, 0)).toEqual([0, 1, 0, 3]);
+    expect(walk(plain, 2)).toEqual([1, 3, 0, 3]);
+    expect(walk(plain, 3)).toEqual([2, 3, 0, 3]);
+    expect([0, 1, 2, 3, 4].map((i) => tabOpens(plain, i))).toEqual([true, true, true, true, false]);
+    expect([1, 2].map((i) => tabOpens({ ...plain, shut: true }, i))).toEqual([true, false]);
   });
   it('never a shut one: the cards and the answer, in a window viewers see', () => {
     const shut = { ...row, shut: true };

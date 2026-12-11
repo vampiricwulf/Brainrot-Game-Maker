@@ -36,8 +36,8 @@
      * are in the host panel before its question is shown).
      */
     question: Slide[];
-    /** Its tile's or Final's answer slide (whether the card shows it, and what the name mustn't repeat). */
-    answer: Slide;
+    /** Its tile's or Final's answer slide (whether the card shows it, and what the name mustn't repeat). None on a tile with no answer step. */
+    answer?: Slide;
     phoneView: boolean;
     /** 📱 On their phone is off: viewers see this window (it would name the card's files on stream). */
     phoneOff?: boolean;
@@ -54,7 +54,7 @@
     nameBox?.select();
   }
   /** Its name repeats what's on it, the question or the answer: in one window viewers read a card's name in the host panel. */
-  const repeats = $derived(nameGivesAway(editedGame(), card, [...question, answer]));
+  const repeats = $derived(nameGivesAway(editedGame(), card, answer ? [...question, answer] : question));
   const note = $derived(
     `For you to tell the cards apart: its tab, the host panel, 🤫 Cards and the checklist show it instead of “Card ${index + 1}”. Phones never get it, nor 📋 Copy words. In one window viewers can read it in the host panel: call it what it’s for (“Clue tip”, “Leader’s hint”), never what’s on it. F2 on its tab comes here.`,
   );
@@ -87,13 +87,14 @@
       {#each goesList as to (to)}<option value={to}>{goesTo(to)}</option>{/each}
     </select>
   </label>
-  {#if slideHasContent(card) && sameAsAnswer({ answerSlide: answer }, card)}
+  {#if answer && slideHasContent(card) && sameAsAnswer({ answerSlide: answer }, card)}
     <span class="hint">This card shows the answer: whoever you send it to sees it</span>
   {/if}
   <!-- (Always there, so a screen reader hears the line when it shows; on a line of its own under the rest.) -->
   <span role="status" class="said"
     >{#if repeats}<span class="small info" data-name-repeats
-        >ℹ Its name repeats what’s on the card, the question or the answer: in one window viewers can read a card’s name in the host panel</span
+        >ℹ Its name repeats what’s on the card{answer ? ', the question or the answer' : ' or the tile’s slides'}: in one window viewers can read a card’s name
+        in the host panel</span
       >{/if}</span
   >
   <!-- (At the end of the bar: when it wraps, it goes to the next line, still at its end.) -->

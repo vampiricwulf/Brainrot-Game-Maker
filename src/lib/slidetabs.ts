@@ -28,7 +28,10 @@ export interface SlideTabMenu {
   /** Its place among the question slides (a card's among the cards), and how many there are. */
   at: number;
   count: number;
-  /** Slides with nothing to answer (a slides round): "slide", never "question slide". */
+  /**
+   * Slides with nothing to answer (a slides round, a 📽️ Just slides tile): "slide", never "question slide", and no
+   * ⧉ Same as the answer on a card.
+   */
   plain?: boolean;
   /** A slide is copied to paste. */
   copied: boolean;
@@ -48,7 +51,7 @@ export interface SlideTabMenu {
 export interface SlideTabRow {
   questions: number;
   cards: number;
-  /** Slides with nothing to answer (a slides round): no Answer tab. */
+  /** Slides with nothing to answer (a slides round, a 📽️ Just slides tile with its cards): no Answer tab. */
   plain?: boolean;
   /** The cards' and the answer's tabs are shut (a question button's window that viewers see, until 🫣 Peek). */
   shut?: boolean;
@@ -57,8 +60,8 @@ export interface SlideTabRow {
 /** Whether tab `i` is one that's there and not shut. */
 export const tabOpens = (row: SlideTabRow, i: number): boolean => i >= 0 && i <= lastTab(row);
 
-/** The last tab that opens: the answer, or the last question slide while the cards and the answer are shut. */
-export const lastTab = (row: SlideTabRow): number => (row.plain || row.shut ? row.questions - 1 : row.questions + row.cards);
+/** The last tab that opens: the answer; with none, the last card; the last question slide while the cards and the answer are shut. */
+export const lastTab = (row: SlideTabRow): number => (row.shut ? row.questions - 1 : row.questions + row.cards - (row.plain ? 1 : 0));
 
 /** The tab that ←, →, Home or End opens from tab `now` (never a shut one), or null for another key. */
 export function tabFor(key: string, now: number, row: SlideTabRow): number | null {
@@ -72,7 +75,8 @@ export function tabFor(key: string, now: number, row: SlideTabRow): number | nul
  * A slide tab's menu. A question slide's: ⧉ Duplicate slide, 📋 Copy slide, 📋 Paste as a new slide after it (Ctrl+V,
  * the safe one, while the slide is what was copied last), 📋 Paste over it, ◀ ▶, 🗑 Delete slide. The Answer's: 📋 Copy slide, its pastes, ＋ Add a question slide
  * before it. A 🤫 card's: ⧉ Same as the answer and 📱 On their phone, ✎ Rename (F2), ⧉ Duplicate card, 📋 Copy slide,
- * ◀ ▶ and 🗑 Delete card (no paste: Ctrl+V there pastes items on the card, as on its slide).
+ * ◀ ▶ and 🗑 Delete card (no paste: Ctrl+V there pastes items on the card, as on its slide; nothing of an answer where
+ * there's none).
  */
 export function slideTabMenu(m: SlideTabMenu, act: SlideTabActs): MenuEntry[] {
   const copy = menuItem.copy(act.copy, {
@@ -91,12 +95,16 @@ export function slideTabMenu(m: SlideTabMenu, act: SlideTabActs): MenuEntry[] {
     return menuOf({
       heading: m.name,
       verbs: [
-        {
-          label: '⧉ Same as the answer',
-          onclick: () => act.sameAsAnswer?.(),
-          disabled: !c.empty || !c.answer,
-          hint: !c.empty ? 'Only on an empty card' : !c.answer ? 'The answer slide is empty' : 'A copy of the answer slide on this card, once',
-        },
+        ...(m.plain
+          ? []
+          : [
+              {
+                label: '⧉ Same as the answer',
+                onclick: () => act.sameAsAnswer?.(),
+                disabled: !c.empty || !c.answer,
+                hint: !c.empty ? 'Only on an empty card' : !c.answer ? 'The answer slide is empty' : 'A copy of the answer slide on this card, once',
+              },
+            ]),
         {
           label: `${c.phone && !c.phoneOff ? '✓ ' : ''}📱 On their phone`,
           onclick: () => act.phone?.(),

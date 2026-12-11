@@ -36,7 +36,7 @@
     /** The open slide's place among the question slides (a card's among the cards), and how many there are. */
     at: number;
     count: number;
-    /** Slides with nothing to answer (a slides round). */
+    /** Slides with nothing to answer (a slides round, a 📽️ Just slides tile). */
     plain?: boolean;
     /** A slide is copied (📋 Paste slide works). */
     copied: boolean;
@@ -90,7 +90,7 @@
       title={!copied
         ? noCopy
         : card
-          ? 'On a card’s tab, ▾ pastes over the card; a new slide is pasted from a question slide’s tab'
+          ? `On a card’s tab, ▾ pastes over the card; a new slide is pasted from a ${plain ? '' : 'question '}slide’s tab`
           : tab === 'a'
             ? 'The copied slide as a new question slide, before the answer (Ctrl+V on its tab)'
             : 'The copied slide as a new slide, right after this one (Ctrl+V on its tab)'}>📋 Paste slide</button

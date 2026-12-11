@@ -60,6 +60,7 @@
     clue,
     stylecategory = false,
     recaps = true,
+    plain = false,
     side = $bindable('q'),
     qi = $bindable(0),
     onCard = $bindable(false),
@@ -120,6 +121,11 @@
     clue?: Clue;
     /** "Use this style elsewhere" offers its category too (a tile's). */
     stylecategory?: boolean;
+    /**
+     * A tile with no answer step (📽️ Just slides): its slides are "Slide 1, 2…", as a slides round's, with no Answer tab or
+     * box, and its cards have nothing of the answer it keeps.
+     */
+    plain?: boolean;
     /** Its answer can have the question above it on stream (not a No answer tile's). */
     recaps?: boolean;
     /**
@@ -150,7 +156,7 @@
   /** The card open, else the last one opened (Card 1 at first). None while the cards are shut. */
   const card = $derived<ClueCard | undefined>(hide ? undefined : cards[cardAt]);
   /** The tab shown: a card's when there's one to show (deleted, undone, shut: the question or the answer). */
-  const shown = $derived<ClueSide>(onCard && card ? 'card' : under === 'a' && !hide ? 'a' : 'q');
+  const shown = $derived<ClueSide>(onCard && card ? 'card' : under === 'a' && !plain && !hide ? 'a' : 'q');
   const slideKey = $derived(slideKeyOf(shown === 'card' ? card : shown === 'q' ? qslide : undefined));
   /** 📺 On stream › Show the question above the answer: its ▶ Preview draws the question's band, as the stage does. */
   const recap = $derived(recaps && shown === 'a' && editedGame().settings.stream?.questionOnAnswer ? questionText(qslides.at(-1)) : '');
@@ -242,14 +248,15 @@
   {qslide}
   {at}
   count={qslides.length}
-  qplaceholder={at && quick.more ? quick.more : quick.qplaceholder}
+  {plain}
+  qplaceholder={plain ? 'Type what the slide says…' : at && quick.more ? quick.more : quick.qplaceholder}
   answer={holder.answerSlide}
   notes={quick.notes}
   notesField={quick.notesField}
   {hide}
   card={win && shown !== 'card' ? undefined : card}
   {cardAt}
-  oncopy={steps.sameAsAnswer}
+  oncopy={plain ? undefined : steps.sameAsAnswer}
   dir={quick.dir}
   bind:qField
   bind:aField
@@ -258,6 +265,7 @@
 <SlideTabs
   bind:this={tabs}
   {holder}
+  {plain}
   {tile}
   bind:side={() => under, (v) => (side = v)}
   bind:qi
@@ -297,7 +305,7 @@
     goesTo={goes.label}
     goesTitle={goes.title}
     question={qslides}
-    answer={holder.answerSlide}
+    answer={plain ? undefined : holder.answerSlide}
     bind:phoneView
     phoneOff={masked}
     ongoes={steps.goesTo}
@@ -316,7 +324,9 @@
       {stylescope}
       {stylecategory}
       quickfield={shown}
-      placeholder={shown === 'card' ? 'Click to type what they’ll see' : `Click to type ${(shown === 'q' && at && click.more) || click[shown]}`}
+      placeholder={shown === 'card'
+        ? 'Click to type what they’ll see'
+        : `Click to type ${plain ? 'on the slide' : (shown === 'q' && at && click.more) || click[shown]}`}
       badge={shown === 'card'
         ? `🤫 ${win ? '' : `${clip(clueCardName(card!, cardAt), 16).toUpperCase()} · `}ONLY WHO YOU SEND IT TO SEES IT`
         : shown === 'a'

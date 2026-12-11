@@ -58,7 +58,7 @@
   }: {
     /** Its slides: the question slides, and the answer (none in a slides round). */
     holder: SlideHolder & { answerSlide?: Slide };
-    /** Slides with nothing to answer (a slides round): no Answer tab, and they're "Slide 1, 2…". */
+    /** Slides with nothing to answer (a slides round, a 📽️ Just slides tile): no Answer tab, and they're "Slide 1, 2…". */
     plain?: boolean;
     /**
      * A tile's window. Alt+←/→ on a tab with nothing to move are left for the window, which goes to the tile beside
@@ -229,7 +229,7 @@
     if (tab === 'q' && qslides.length > 1) deleteSlide();
   }
 
-  /** Open tab `i` (0…n-1 the question slides, n…n+k-1 the cards, n+k the answer), never a shut one. */
+  /** Open tab `i` (0…n-1 the question slides, n…n+k-1 the cards, n+k the answer, if there's one), never a shut one. */
   function openTab(i: number): void {
     const n = qslides.length;
     if (!tabOpens(row, i)) return;
@@ -253,7 +253,7 @@
         newest: clipboard.slideNewest,
         card: c && {
           empty: !slideHasContent(c),
-          answer: !!holder.answerSlide && slideHasContent(holder.answerSlide),
+          answer: !plain && !!holder.answerSlide && slideHasContent(holder.answerSlide),
           phone: !!cards?.phone,
           full: list.length >= MAX_CARDS,
           phoneOff: masked,
@@ -295,7 +295,7 @@
   }
   function tabKey(e: KeyboardEvent): void {
     const n = qslides.length;
-    // The tabs in order: 0…n-1 the question slides, n…n+k-1 the cards, n+k the answer (none with plain slides).
+    // The tabs in order: 0…n-1 the question slides, n…n+k-1 the cards, n+k the answer (none with `plain`).
     const now = cardOpen ? n + cardAt : tab === 'a' ? n + list.length : at;
     const mod = e.ctrlKey || e.metaKey;
     const key = e.key.toLowerCase();
@@ -423,7 +423,9 @@
     copied={!!clipboard.slide}
     full={list.length >= MAX_CARDS}
     addTitle={plain
-      ? 'Add a slide after this one'
+      ? tab === 'card'
+        ? 'Add a slide after the last one'
+        : 'Add a slide after this one'
       : tab !== 'q'
         ? 'Add a question slide before the answer'
         : 'Add a question slide after this one: lead in, then show more before the answer'}
