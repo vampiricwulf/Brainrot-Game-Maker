@@ -977,7 +977,8 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    for 6 s that the lock has to come off, and the chip's label keeps saying it ("📱 3/4 · Ann waiting, seats 🔒", phones.svelte.ts
    lockedWait) until the seats open, a phone takes the seat or the room closes. Nobody left to
    wait for otherwise (that room gone too, phones off, their players removed): the code comes off, the cover stays. With phone
-   buzzers off it says what the game uses phones for (🤝 partner cards, 🤫 cards, 🎭 deals, ✍ multiple choice) and what
+   buzzers off it says what the game uses phones for (🤝 partner cards, 🤫 cards, 🎭 deals, ✍ multiple choice: a tile's, a
+   Final's, the tiebreaker's and a button's question all count, and so does a 🤫 Send a card button) and what
    the host does without them. **✅ Before you start** (at the foot of the right column on a wide window, after the
    players' cards on a narrow one) is one card in two groups: *Going live* (not "On stream", the name of the 📺 On
    stream card above it; one window: "Viewers see this page now", with what they see in the game, first; the audience

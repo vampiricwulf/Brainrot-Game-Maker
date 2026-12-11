@@ -47,7 +47,7 @@ import { rightChoice, usableChoices } from './choices';
 import { neverShown, rpgProblems, worldById } from './rpg';
 import { boardGameProblems } from './boardgame';
 import { placeButtons } from './boardlists';
-import { mediaPath, mediaUsage, onlineCount, slideHasContent, slideMediaIds, type QuestionAction } from './usage';
+import { buttonLists, mediaPath, mediaUsage, onlineCount, slideHasContent, slideMediaIds, type QuestionAction } from './usage';
 import { toolChosen } from './tools';
 import { placeAt, type Place } from './historylabel';
 import { categoryTooLong } from './boardfit';
@@ -122,18 +122,28 @@ export function hushed(list: Problem[], said: string, as: string): Problem[] {
 
 /**
  * What a game uses phones for (▶ Play's 📱 Phone buzzers card says it while they're off): 🤝 partner clues with cards
- * (how many), tiles' and Finals' 🤫 cards and the ones made before the show, 🎭 deals, and ✍ multiple choice.
+ * (how many), the 🤫 cards of every other question (tiles', Finals', the tiebreaker's, ❓ Ask a question buttons'), the
+ * ones made before the show and the ones 🤫 Send a card buttons send, 🎭 deals, and ✍ multiple choice wherever a question
+ * is asked.
  */
 export function phoneUses(game: Game): { partner: number; cards: boolean; deals: boolean; choices: boolean } {
   const clues = boardRounds(game).flatMap((r) => playableClues(r));
+  const buttons = buttonLists(game).map((l) => l.actions);
+  // (The tiebreaker's question and the buttons': one shape, as they use the same parts the same way.)
+  const asked = [...(game.tiebreaker ? [game.tiebreaker] : []), ...asksIn(...buttons)];
   return {
     partner: clues.filter((c) => c.type === 'partner' && cardSlides(c).length).length,
     cards:
-      clues.some((c) => c.type !== 'partner' && cardSlides(c).length) || game.rounds.some((r) => isFinal(r) && cardSlides(r).length) || !!game.cards?.length,
+      clues.some((c) => c.type !== 'partner' && cardSlides(c).length) ||
+      game.rounds.some((r) => isFinal(r) && cardSlides(r).length) ||
+      asked.some((q) => cardSlides(q).length) ||
+      !!game.cards?.length ||
+      buttons.some((list) => list?.some((a) => a.do === 'card')),
     deals: !!game.deals?.length,
     choices:
       clues.some((c) => c.type === 'standard' && c.everyone && usableChoices(c.choices).length) ||
-      game.rounds.some((r) => isFinal(r) && !r.phoneAnswersOff && usableChoices(r.choices).length),
+      game.rounds.some((r) => isFinal(r) && !r.phoneAnswersOff && usableChoices(r.choices).length) ||
+      asked.some((q) => q.everyone && usableChoices(q.choices).length),
   };
 }
 

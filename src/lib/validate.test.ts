@@ -1471,6 +1471,75 @@ describe('what a game uses phones for (▶ Play’s 📱 card, with phone buzzer
   });
 });
 
+describe('what a game uses phones for: the tiebreaker and buttons', () => {
+  const slide = textSlide('Hint');
+  const choices = [
+    { id: '1', text: 'Paris' },
+    { id: '2', text: 'Oslo' },
+  ];
+  const ask = (more: Partial<Extract<Action, { do: 'question' }>>): Action => ({
+    id: 'q',
+    do: 'question',
+    question: textSlide('Capital?'),
+    answer: textSlide('Paris'),
+    ...more,
+  });
+  const uses = (game: Game) => {
+    const { cards, choices } = phoneUses(game);
+    return { cards, choices };
+  };
+
+  it('the tiebreaker’s 🤫 cards, and its choices while ✍ is ticked', () => {
+    const game = jeopardyGame();
+    const tb: Tiebreaker = { questionSlide: textSlide('Q?'), answerSlide: textSlide('A'), choices };
+    game.tiebreaker = tb;
+    expect(uses(game)).toEqual({ cards: false, choices: false });
+    tb.everyone = true;
+    expect(uses(game)).toEqual({ cards: false, choices: true });
+    tb.choices = [choices[0]];
+    addCard(tb, 'playing');
+    expect(uses(game)).toEqual({ cards: true, choices: false });
+  });
+
+  /** Each place a button can be: puts `a` there. */
+  const PLACES: Record<string, (game: Game, a: Action) => void> = {
+    'a board space': (game, a) => {
+      const board = newBoardGameRound('Race');
+      board.spaces[1].onLand = [a];
+      game.rounds.push(board);
+    },
+    'a zone': (game, a) => {
+      const board = newBoardGameRound('Race');
+      board.zones.push({ id: 'z', name: 'Jail', slide: textSlide(''), actions: [a] });
+      game.rounds.push(board);
+    },
+    'an RPG object': (game, a) => {
+      game.rounds.push(newRpgRound(game, 'Quest'));
+      game.worlds![0].maps[0].screens[0].slide.elements.push({ ...newImageEl('m0'), role: { class: 'interactable', actions: [a] } });
+    },
+    'a wheel slice': (game, a) => {
+      const wheel = newWheel('Chaos');
+      wheel.segments[0].actions = [a];
+      game.wheels = [wheel];
+    },
+    'a token’s Spend': (game, a) => {
+      game.statFields = [{ id: 't', name: 'Map', type: 'number', audience: 'sheet', onUse: [a] }];
+    },
+  };
+  it.each(Object.keys(PLACES))('a button’s on %s: a question’s cards and ✍ choices, and a card it sends', (where) => {
+    const on = (a: Action) => {
+      const game = jeopardyGame();
+      PLACES[where](game, a);
+      return uses(game);
+    };
+    expect(on(ask({ choices }))).toEqual({ cards: false, choices: false });
+    expect(on(ask({ choices, everyone: true }))).toEqual({ cards: false, choices: true });
+    expect(on(ask({ everyone: true, cards: [{ id: 'c', to: 'picker', ...slide }] }))).toEqual({ cards: true, choices: false });
+    expect(on({ id: 'c', do: 'card', slide })).toEqual({ cards: true, choices: false });
+    expect(on({ id: 'p', do: 'popup', slide })).toEqual({ cards: false, choices: false });
+  });
+});
+
 describe('cards and deals copied by hand (▶ Play’s ✅ Before you start says so)', () => {
   it('partner clues and deals, without phone buzzers: a note each, marked as copied by hand', () => {
     const game = jeopardyGame();
