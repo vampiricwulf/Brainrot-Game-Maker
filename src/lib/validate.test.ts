@@ -12,6 +12,7 @@ import {
   textSlide,
   type Action,
   type BoardRound,
+  type ClueCard,
   type FinalRound,
   type Game,
   type SavedCard,
@@ -21,7 +22,7 @@ import {
   type Tiebreaker,
 } from './model';
 import { newDice, newWheel } from './tools';
-import { newBoardGameRound } from './boardgame';
+import { newBoardGameRound, SPACE_KINDS } from './boardgame';
 import { newRpgRound, newVariant } from './rpg';
 import { addClueSlide, setClueType } from './ops';
 import { addCard } from './partner';
@@ -798,6 +799,165 @@ describe('a board game zone’s 🤫 card buttons (MERGES-3-SPEC §Z.5)', () => 
     });
     expect(line?.quiet).toBeUndefined();
     vi.unstubAllGlobals();
+  });
+});
+
+describe('the questions that ❓ Ask a question buttons ask', () => {
+  type Ask = Extract<Action, { do: 'question' }>;
+  /** A button asking "Capital?" (its answer "Paris"), everyone typing their answer (✍) and `choices` to pick from. */
+  const ask = (id: string, choices: string[] = [], more: Partial<Ask> = {}): Ask => ({
+    id,
+    do: 'question',
+    question: textSlide('Capital?'),
+    answer: textSlide('Paris'),
+    everyone: true,
+    choices: choices.map((text, i) => ({ id: `${id}${i}`, text: text.replace('✔', ''), ...(text.startsWith('✔') ? { right: true } : {}) })),
+    ...more,
+  });
+  const card = (id: string, text: string, name?: string): ClueCard => ({ id, ...textSlide(text), to: 'picker', ...(name ? { name } : {}) });
+  /** The lines about questions, at `room`'s buzzer server. */
+  const mine = (game: Game, room = {}) => validate(game, room).filter((p) => p.text.includes('question') && p.tab !== 0 && p.tab !== 1);
+  const EMPTY = 'has an empty choice';
+  const ONE = 'has only one choice (add another, or take it off)';
+  const SAME = 'has two choices the same';
+  const NO_RIGHT = 'has choices but none marked ✔ Right (you judge each answer)';
+  const blank = (n = 1) => `: card ${n} is empty: there's nothing on it to send`;
+
+  it('a board space’s and a zone’s choices, each fault once a round, going to the first place with it; a secret space never named', () => {
+    const game = jeopardyGame();
+    const board = newBoardGameRound('Race');
+    board.spaces[1] = { ...board.spaces[1], name: 'Dragon Lair', secret: true, onLand: [ask('a', ['✔Paris', ''])] };
+    board.spaces[2] = { ...board.spaces[2], name: 'Quiz', onPass: [ask('b', ['Paris'])], onLand: [ask('c', ['✔Oslo', '', 'oslo'])] };
+    board.zones.push({ id: 'z', name: 'Jail', slide: textSlide(''), actions: [ask('d', ['Paris', 'Oslo'])] });
+    game.rounds.push(board);
+    const space = (i: number) => ({ tab: 'round', round: board.id, part: { kind: 'space', space: board.spaces[i].id } });
+    expect(mine(game)).toEqual([
+      {
+        text: `Race: a question on “Dragon Lair” ${EMPTY}`,
+        tab: 2,
+        level: 'warn',
+        place: space(1),
+        quiet: { text: `Race: a question on a secret space ${EMPTY}` },
+      },
+      { text: `Race: a question on “Quiz” ${ONE}`, tab: 2, level: 'warn', place: space(2) },
+      { text: `Race: a question on “Quiz” ${SAME}`, tab: 2, level: 'warn', place: space(2) },
+      { text: `Race: a question on “Jail” ${NO_RIGHT}`, tab: 2, level: 'info', place: { tab: 'round', round: board.id, part: { kind: 'zone', zone: 'z' } } },
+    ]);
+    // ✍ unticked: kept, unused.
+    for (const a of [board.spaces[1].onLand![0], board.spaces[2].onPass![0], board.spaces[2].onLand![0], board.zones[0].actions![0]])
+      delete (a as Ask).everyone;
+    expect(mine(game)).toEqual([]);
+  });
+
+  it('four choice lines at most for a board of thirty faulty question spaces', () => {
+    const game = jeopardyGame();
+    const board = newBoardGameRound('Trivia');
+    const first = board.spaces[0];
+    board.spaces = Array.from({ length: 30 }, (_, i) => ({
+      ...first,
+      id: `s${i}`,
+      name: `Question ${i + 1}`,
+      next: [`s${(i + 1) % 30}`],
+      onPass: [],
+      onLand: [ask(`a${i}`, ['Paris', '', 'paris']), ask(`b${i}`, ['Oslo'])],
+    }));
+    game.rounds.push(board);
+    expect(mine(game).map((p) => p.text)).toEqual([EMPTY, SAME, NO_RIGHT, ONE].map((f) => `Trivia: a question on “Question 1” ${f}`));
+  });
+
+  it('its 🤫 cards: an empty one, more than six, what won’t reach a phone, and their names', () => {
+    const game = jeopardyGame();
+    game.media.push({ id: 'pic', name: 'ogre.png', mime: 'image/png', size: 1000, kind: 'image' });
+    const board = newBoardGameRound('Race');
+    const a = ask('a', [], { cards: [card('c1', ''), card('c2', 'Say it'), card('c3', 'Act it')] });
+    board.spaces[1] = { ...board.spaces[1], name: 'Dragon Lair', secret: true, onLand: [a] };
+    game.rounds.push(board);
+    const says = (after: string) => [`Race: a question on “Dragon Lair”${after}`, `Race: a question on a secret space${after}`];
+    const lines = (room = {}) => mine(game, room).map((p) => [p.text, p.quiet?.text]);
+    expect(lines()).toEqual([says(blank())]);
+    // (It goes to the space, as its card has no place of its own: no ⧉.)
+    expect(mine(game)[0]).toMatchObject({ level: 'warn', place: { tab: 'round', round: board.id, part: { kind: 'space', space: board.spaces[1].id } } });
+    expect(mine(game)[0].sameAsAnswer).toBeUndefined();
+    const [c1, c2] = a.cards!;
+    setSlideText(c1, 'Sing it');
+    c1.elements.push({ ...newImageEl('pic'), y: 30 });
+    expect(lines()).toEqual([]);
+    expect(lines({ filesOff: true })).toEqual([
+      says(
+        ": card 1 has a picture that's a file on this computer, and this buzzer server isn't taking files: phones get the words and links only (📋 Copy picture)",
+      ),
+    ]);
+    c1.name = 'Paris tip';
+    c2.name = 'Card 3';
+    expect(mine(game).map((p) => [p.text, p.level])).toEqual([
+      [
+        says(
+          ': the name of card “Paris tip” repeats what’s on it, the question or the answer, and in one window viewers can read a card’s name in the host panel',
+        )[0],
+        'info',
+      ],
+      [says(' has two cards called “Card 3”: in the host panel you can’t tell them apart')[0], 'info'],
+    ]);
+    a.cards = Array.from({ length: 7 }, (_, i) => card(`n${i}`, `Hint ${i}`));
+    expect(lines()).toEqual([says(' has 7 cards: a question holds 6 (＋ 🤫 Card adds no more)')]);
+  });
+
+  it('an RPG object’s, once across its screen’s looks; a hidden one never named', () => {
+    const game = jeopardyGame();
+    const rpg = newRpgRound(game, 'Quest');
+    const map = game.worlds![0].maps[0];
+    const start = map.screens[0];
+    const object = (id: string, name: string, secret = false): Slide['elements'][number] => ({
+      ...newImageEl('m0'),
+      id,
+      name,
+      secret,
+      role: { class: 'interactable', actions: [ask(`${id}a`, ['✔Paris', ''], { cards: [card(`${id}c`, '')] })] },
+    });
+    start.slide.elements.push(object('cat', 'Cat'), object('idol', 'Golden Idol', true));
+    start.variants = [newVariant(undefined, start, 'Night')];
+    expect(start.variants[0].slide.elements.filter((e) => e.role?.actions?.length)).toHaveLength(2);
+    game.rounds.push(rpg);
+    const at = (element: string) => ({ tab: 'world', world: game.worlds![0].id, map: map.id, screen: start.id, look: undefined, inSlide: true, element });
+    const hidden = 'Quest: a question on a hidden object on “Start”';
+    expect(mine(game)).toEqual([
+      { text: `Quest: a question on “Cat” on “Start” ${EMPTY}`, tab: 2, level: 'warn', place: at('cat') },
+      { text: `Quest: a question on “Cat” on “Start”${blank()}`, tab: 2, level: 'warn', place: at('cat') },
+      { text: `Quest: a question on “Golden Idol” on “Start” ${EMPTY}`, tab: 2, level: 'warn', place: at('idol'), quiet: { text: `${hidden} ${EMPTY}` } },
+      { text: `Quest: a question on “Golden Idol” on “Start”${blank()}`, tab: 2, level: 'warn', place: at('idol'), quiet: { text: hidden + blank() } },
+    ]);
+  });
+
+  it('a wheel slice’s, a die face’s and a token’s Spend, said once for each; a 🔒 token only “check its settings”', () => {
+    const game = jeopardyGame();
+    const wheel = { ...newWheel('Chaos'), id: 'w1' };
+    for (const s of wheel.segments.slice(0, 2)) s.actions = [ask(s.id, ['Paris'], { cards: [card(`${s.id}c`, '')] })];
+    game.wheels = [wheel];
+    const dice = { ...newDice('Fate'), id: 'd1' };
+    dice.totalOutcomes = [{ id: 'o1', min: 1, max: 1, outcome: { label: 'One', actions: [ask('o', ['✔Paris', '✔paris'])] } }];
+    game.dice = [dice];
+    const ring: StatField = { id: 'ring', name: 'Cursed ring', type: 'number', audience: 'sheet', onUse: [ask('t', ['✔Paris', 'paris'])] };
+    game.statFields = [ring];
+    expect(mine(game)).toEqual([
+      { text: `Token “Cursed ring”: a Spend button’s question ${SAME}`, tab: 'stats', level: 'warn', place: { tab: 'stats', stat: 'ring' } },
+      { text: `Wheel “Chaos”: a slice’s question ${ONE}`, tab: 'tools', level: 'warn', place: { tab: 'tools', wheel: 'w1' } },
+      { text: `Wheel “Chaos”: a slice’s question${blank()}`, tab: 'tools', level: 'warn', place: { tab: 'tools', wheel: 'w1' } },
+      { text: `Dice “Fate”: a question ${SAME}`, tab: 'tools', level: 'warn', place: { tab: 'tools', dice: 'd1' } },
+    ]);
+    ring.audience = 'hidden';
+    expect(mine(game)[0].quiet).toEqual({ text: '🔒 Token 1: check its settings' });
+  });
+
+  it('says nothing of a new ❓ Question space, an empty question or answer, or a Show a slide button', () => {
+    const game = jeopardyGame();
+    const board = newBoardGameRound('Race');
+    board.spaces[0].onLand = SPACE_KINDS.find((k) => k.kind === 'question')!
+      .onLand({})
+      .map((a) => ({ ...a, id: 'p' }) as Action);
+    board.spaces[1].onLand = [ask('a', [], { question: textSlide(''), answer: textSlide('') })];
+    board.spaces[2].onLand = [{ id: 's', do: 'popup', slide: textSlide('') }];
+    game.rounds.push(board);
+    expect(mine(game)).toEqual([]);
   });
 });
 

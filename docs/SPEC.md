@@ -392,7 +392,16 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   choice is kept (`prefs.checklistFolded`). When more of the sidebar is below, a fade over the checklist's top edge says
   it scrolls. A round's problems make one line, and so do the tiebreaker's ("Tiebreaker: no question, no answer", going
   to the first side left empty, else to its 🤫 card, checked as a Final's are): two or three are named in it, the round's name once, more are counted ("3 things to
-  fix"), as is a line that wouldn't fit (checklist.ts `inline`). Until the game has a round it leaves out a new game's own lines (no title, players or rounds yet: `Problem.starter`), as the first screen says what to do. No
+  fix"), as is a line that wouldn't fit (checklist.ts `inline`). Until the game has a round it leaves out a new game's own lines (no title, players or rounds yet: `Problem.starter`), as the first screen says what to do.
+  A question is checked wherever it's asked (validate.ts): its ✍ multiple choice, with ✍ ticked (an empty choice, only
+  one, two the same; a note when none is marked ✔ Right), and its 🤫 cards (an empty one, more than six, what of one won't
+  reach a phone; notes on a name that repeats the question, the answer or what's on it, and on two named alike): a
+  tile's, a Final's, the tiebreaker's, and an ❓ Ask a question button's on a board game's space or zone, an RPG object, a
+  wheel slice, a die face or a token's Spend ("Race: a question on “Jail” has an empty choice"). A button's goes to where
+  the button is, is said once for an object on several looks of a screen, and its choices' faults once for a board game
+  round, at the first place with each; an empty question or answer there gets no line (a dare or a prompt has none). In
+  one window ✅ Before you start says "a secret space", "a hidden object on “Cave”" or "🔒 Token 1: check its settings" in
+  place of a name viewers mustn't read. No
   label is cut to "…": a long one goes on two lines, and "(optional)" sits on a small line under its name.
 - **A slides round's page** says how it plays in its header's line, and its slide is no taller than the window has
   room for below the round name, notes, slide tabs and Text box, so the whole slide shows on a laptop screen. The Text

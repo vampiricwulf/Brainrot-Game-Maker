@@ -1316,7 +1316,8 @@ async function reloadMidGame() {
         dailyDoubleCount: 0,
         categories: [{ id: 'c0', title: 'Facts', clues: [clue('qa', 'Secret question one'), clue('qb', 'Secret question two')] }],
       },
-      // (A question a button asks, on a secret space: for the 🖨 Answer key only, as the show stays on the first board.)
+      // (Questions that buttons ask, on a secret space: for the 🖨 Answer key and ✅ Before you start only, as the show
+      // stays on the first board. The second has a choice left empty.)
       {
         id: 'r_race',
         name: 'Race',
@@ -1332,7 +1333,20 @@ async function reloadMidGame() {
             color: '#e6194b',
             next: ['s1'],
             secret: true,
-            onLand: [{ id: 'k1', do: 'question', question: slide('Trap riddle'), answer: slide('Trap riddle: the answer'), value: 100, answers: 'trigger' }],
+            onLand: [
+              { id: 'k1', do: 'question', question: slide('Trap riddle'), answer: slide('Trap riddle: the answer'), value: 100, answers: 'trigger' },
+              {
+                id: 'k2',
+                do: 'question',
+                question: slide('Trap pick'),
+                answer: slide('Trap pick: the answer'),
+                everyone: true,
+                choices: [
+                  { id: 'k2a', text: 'Rope ladder', right: true },
+                  { id: 'k2b', text: '' },
+                ],
+              },
+            ],
           },
         ],
         mover: { kind: 'dice', dice: 'd6' },
@@ -1390,8 +1404,17 @@ async function reloadMidGame() {
   const keyPage = await page.locator('body').innerText();
   assert(
     /Race\s+Where\s+Question\s+Answer\s+Notes\s+Trap Door\s+worth 100 · whoever set it off answers\s+Trap riddle\s+Trap riddle: the answer/.test(keyBefore) &&
-      !/Trap Door|Trap riddle/.test(keyPage),
+      !/Trap Door|Trap riddle|Trap pick|Rope ladder/.test(keyPage),
     `and a board game's question, by its space, what it's worth and who answers; none of it on this page (${keyBefore.slice(-300)})`,
+  );
+  // ✅ Before you start is on stream here: what's off with that space's question is said of "a secret space", never by
+  // its name, in its line and its tooltip, and nothing of the question.
+  const raceLine = page.locator('[data-checks] li', { hasText: 'Race:' });
+  await raceLine.waitFor();
+  const raceSays = `${await raceLine.innerText()} / ${(await raceLine.locator('span').first().getAttribute('title')) ?? ''}`;
+  assert(
+    raceSays.includes('Race: a question on a secret space has an empty choice') && !/Trap|Rope/.test(raceSays),
+    `one window: the check about a secret space's question doesn't name the space (${raceSays})`,
   );
   await page.locator('.mode', { hasText: 'Single window' }).click();
   await page.getByRole('button', { name: 'Start game ▶' }).click();
