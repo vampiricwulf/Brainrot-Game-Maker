@@ -28,6 +28,7 @@ import { scattered, type BoardName } from './placement.fixtures';
 const board = (g: Game, i: number = 0) => g.rounds[i] as BoardRound;
 import {
   addCategory,
+  addClueSlide,
   cardFromAnswer,
   categoryHasContent,
   clearClue,
@@ -268,6 +269,20 @@ describe('moving clues around the board', () => {
     expect(c.questionSlide.elements).toHaveLength(1);
     expect((c.questionSlide.elements[0] as TextEl).color).toBe('#ff0000');
     expect([c.type, c.value, c.hostNotes, c.tileFace]).toEqual(['dailyDouble', 999, undefined, undefined]);
+  });
+
+  it('a text box’s 💠 prize stays its own: ＋ Add slide’s empty box and a cleared one give nothing, in the same style', () => {
+    const c = newRound('R', 1, [100]).categories[0].clues[0];
+    setSlideText(c.questionSlide, 'You found 3 Tickets!');
+    const main = c.questionSlide.elements[0] as TextEl;
+    Object.assign(main, { color: '#ff0000', gives: { token: 'tix', qty: 3 } });
+    addClueSlide(c, 0);
+    const added = c.extraSlides![0].elements[0] as TextEl;
+    expect([added.text, added.color, 'gives' in added]).toEqual(['', '#ff0000', false]);
+    expect(main.gives).toEqual({ token: 'tix', qty: 3 });
+    clearClue(c);
+    const left = c.questionSlide.elements[0] as TextEl;
+    expect([left.text, left.color, 'gives' in left]).toEqual(['', '#ff0000', false]);
   });
 });
 

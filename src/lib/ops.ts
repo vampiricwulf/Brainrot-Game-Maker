@@ -180,7 +180,12 @@ export function addClueSlide(clue: SlideHolder, at: number): number {
   const slide = textSlide();
   slide.background = clone(from.background);
   const main = from.elements.find((e): e is TextEl => e.kind === 'text');
-  if (main) slide.elements = [{ ...clone(main), id: newId(), text: '' }];
+  if (main) {
+    // (Its look only: what it gives as a 💠 prize stays on its own slide.)
+    const box: TextEl = { ...clone(main), id: newId(), text: '' };
+    delete box.gives;
+    slide.elements = [box];
+  }
   const i = list.indexOf(from) + 1;
   list.splice(i, 0, slide);
   setQuestionSlides(clue, list);
@@ -231,10 +236,13 @@ export function moveClueSlide(clue: SlideHolder, at: number, d: -1 | 1): number 
   return to;
 }
 
-/** A slide with nothing on it, keeping the look of its main text (so a restyled board stays restyled). */
+/** A slide with nothing on it and no 💠 prize, keeping the look of its main text (so a restyled board stays restyled). */
 function clearSlide(slide: Slide): void {
   const main = slide.elements.find((e): e is TextEl => e.kind === 'text');
-  if (main) main.text = '';
+  if (main) {
+    main.text = '';
+    delete main.gives;
+  }
   slide.elements = [main ?? newTextEl()];
   slide.background = {};
 }

@@ -722,7 +722,8 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   slides round's): Not a prize · each token players hold · **＋ New token from this picture…** (a picture's; its box for the
   token's name is always empty to start with, as the name reaches the plates on stream and a file's name must not; the
   token is one of a kind, on the plates, in the next color, with the picture, as 💠 Tokens ▾ above the slide makes one; a name the game has already links that token,
-  with a toast). A token players can have several of has **How many**. What it gives is handed out by hand in play (§6.2, the
+  with a toast). A token players can have several of has **How many**. ⧉ Duplicate slide copies it; ＋ Add slide's empty
+  box and one emptied by ⌫ Clear clue or 📥 Import clues have none. What it gives is handed out by hand in play (§6.2, the
   Give group), any of them or none: not the tile's 🎁, which a ✔ Right gives whole and the board tile names (each points at
   the other). In the editor the item wears a badge of it beside its 🙈 one ("💠 Mario", "💠 3 🎟 Tickets", "💠 ⚠" when the token is
   gone, a stat, or not each player's own: the select says which); in play it wears none, in either window. Deleting the
