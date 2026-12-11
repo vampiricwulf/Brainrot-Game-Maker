@@ -1,11 +1,17 @@
 name: Desktop (Windows .exe)
 
-# Checks the Tauri desktop wrapper on pull requests that touch it (and by hand from the Actions tab).
-# Pushes to main build the .exe as part of the Build workflow, which also publishes the release.
+# Checks the Tauri desktop wrappers, the app's and Shared Lists' (tools/shared-lists/), on pull requests that touch
+# either (and by hand from the Actions tab). The paths below are the whole workflow's, so both are built then.
+# Pushes to main build the .exe files as part of the Build workflow, which also publishes the release.
 on:
   workflow_dispatch:
   pull_request:
-    paths: ['src-tauri/**', '.github/workflows/desktop.yml', 'package-lock.json']
+    paths:
+      - 'src-tauri/**'
+      - '.github/workflows/desktop.yml'
+      - 'package-lock.json'
+      - 'tools/shared-lists/src-tauri/**'
+      - 'tools/shared-lists/package-lock.json'
 
 permissions:
   contents: read
@@ -34,3 +40,28 @@ jobs:
         with:
           name: brainrot-game-maker-windows
           path: src-tauri/target/release/brainrot-game-maker.exe
+
+  shared-lists-windows:
+    # The same id as the Build workflow's job for it, so they share a Rust cache, and the app's job has another.
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: tools/shared-lists/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tools/shared-lists/src-tauri
+      - run: npm ci
+        working-directory: tools/shared-lists
+      - run: npx tauri build
+        working-directory: tools/shared-lists
+      - uses: actions/upload-artifact@v6
+        with:
+          name: shared-lists-windows
+          path: tools/shared-lists/src-tauri/target/release/Shared Lists.exe
+          if-no-files-found: error

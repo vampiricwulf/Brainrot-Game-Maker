@@ -57,6 +57,14 @@ Get the latest version from the [Releases page](../../releases/latest):
 Or use it online, with nothing to download: [vampiricwulf.github.io/Brainrot-Game-Maker](https://vampiricwulf.github.io/Brainrot-Game-Maker/)
 is the same file, updated with every release. Your games stay in that browser, kept apart from the downloaded file's (move one across with Save and Open).
 
+Each release also has **Shared Lists**, a separate tool that compares accounts' anime and manga lists from MyAnimeList,
+Kitsu and AniList ([what it does](tools/shared-lists/README.md)):
+
+| File | What it is |
+|---|---|
+| `shared-lists-portable.exe` | Windows app, no install, reads all three sites |
+| `shared-lists.html` | Opens in Chrome, Edge or Firefox, reads Kitsu and AniList only |
+
 ## Quick start
 
 1. Click **Add round** and pick a kind of round, or open the sample game.

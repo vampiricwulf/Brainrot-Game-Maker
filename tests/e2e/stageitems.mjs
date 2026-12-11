@@ -262,6 +262,19 @@ try {
   assertEq(await stage.locator('.item-handles .guide').count(), 0, 'the guide goes once it’s let go');
   const snapped = /** @type {{ x: number, y: number, width: number, height: number }} */ (await items.nth(1).boundingBox());
   assert(Math.abs(snapped.x + snapped.width / 2 - midX) < 1, `a drag near the middle snapped it there (${snapped.x + snapped.width / 2} vs ${midX})`);
+  // The text box's words being typed, the picture's move taken back and done again under them: they stay.
+  await items.first().click({ button: 'right' });
+  await openMenu(page)
+    .getByRole('menuitem', { name: /Edit its words/ })
+    .click();
+  await strip.locator('input').fill('Half typed');
+  const pictureX = async () => ((await items.nth(1).boundingBox()) ?? { x: NaN }).x;
+  await hostPanelIn(page).locator('button[title^="Undo"]').first().click();
+  await until(async () => Math.abs((await pictureX()) - pb.x) < 1, 'the picture back where it was');
+  assertEq(await strip.locator('input').inputValue(), 'Half typed', '↶ Undo of something else on the stage keeps the words being typed for the text box');
+  await strip.getByRole('button', { name: 'Cancel' }).click();
+  await hostPanelIn(page).locator('button[title^="Redo"]').first().click();
+  await until(async () => Math.abs((await pictureX()) - snapped.x) < 1, 'the picture in the middle again');
   await items.first().click({ button: 'right' });
   const itemLines = await menuLines(page);
   for (const l of [
@@ -754,6 +767,94 @@ try {
   await page.mouse.up();
   await page.keyboard.press('Control+y');
   await until(async () => near(await boxOf(), b1), 'Ctrl+Y brings the drag back: it was a step of its own');
+
+  section('The audience window closes: what’s open on covered things, or on the game’s files, goes, as it wouldn’t open in one window');
+  {
+    const lost = panel.locator('[data-audience-lost]');
+    /** @type {import('playwright-core').Page} */
+    let win;
+    const open = async (/** @type {string} */ name) => {
+      [win] = await Promise.all([page.waitForEvent('popup'), panel.getByRole('button', { name, exact: true }).click()]);
+      win.on('pageerror', (e) => errors.push(`[audience] ${e.message}`));
+      await lost.waitFor({ state: 'detached' });
+      await win.locator('[data-stage-items]').first().waitFor({ state: 'attached' });
+    };
+    const close = async () => {
+      await win.close();
+      await lost.waitFor();
+    };
+    const photo = stage.locator('[data-stage-item][aria-label^="Picture"]').first();
+    // (The items lie over one another: each one's menu is asked for on the item itself.)
+    const menuOn = async (/** @type {import('playwright-core').Locator} */ item, /** @type {RegExp} */ what) => {
+      await item.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: r.x + 3, clientY: r.y + 3 }));
+      });
+      await openMenu(page).getByRole('menuitem', { name: what }).click();
+    };
+    const filesNamed = () => page.evaluate(() => /zqxw/.test(document.body.innerText));
+    const toldToShow = async () => (await toastsIn(page).allInnerTexts()).some((t) => /^Show (it|them) to viewers first/.test(t));
+    const full = ed;
+    const picEditor = page.getByRole('dialog', { name: 'Edit image' });
+    await page.keyboard.press('Escape');
+    await open('📺 Audience');
+
+    await menuOn(textBox, /Edit its words/);
+    assertEq(await strip.locator('input').inputValue(), 'Hello stage', 'with the audience window, a covered text box’s words are asked in the strip');
+    await strip.locator('input').fill('Hello secret');
+    await close();
+    await strip.waitFor({ state: 'detached' });
+    assert(true, 'that window closed: the question goes, with its words and what was typed');
+    await until(() => textBox.evaluate((el) => el === document.activeElement), 'the keys are back on the text box that asked, as its Cancel puts them');
+    assert(await toldToShow(), 'and it says why, as asking for it in one window does');
+    await open('Reopen (A)');
+
+    await menuOn(photo, /numbered card/);
+    await menuOn(photo, /Edit the picture/);
+    await picEditor.waitFor();
+    await close();
+    await picEditor.waitFor({ state: 'detached' });
+    assert(true, 'the picture editor on a covered picture goes');
+    await open('Reopen (A)');
+
+    await menuOn(textBox, /Advanced edit/);
+    await full.waitFor();
+    await close();
+    await full.waitFor({ state: 'detached' });
+    assert(true, '⚙ Advanced edit goes, with covered items in it');
+    await open('Reopen (A)');
+
+    // (The $400 tile: no item lies over it.)
+    await stage.locator('[data-clue="q4"]').click({ button: 'right' });
+    await openMenu(page)
+      .getByRole('menuitem', { name: /Picture here/ })
+      .click();
+    await until(filesNamed, '🖼️ Picture here… lists the game’s files');
+    await close();
+    await until(async () => !(await filesNamed()), 'the list of 🖼️ Picture here… goes');
+    await open('Reopen (A)');
+
+    await menuOn(photo, /Show to viewers/);
+    await menuOn(textBox, /Show to viewers/);
+    await menuOn(textBox, /Edit its words/);
+    await strip.locator('input').fill('Hello again');
+    await close();
+    assertEq(await strip.locator('input').inputValue(), 'Hello again', 'the words of one viewers see are still asked, what was typed kept');
+    await strip.getByRole('button', { name: 'Cancel' }).click();
+    await open('Reopen (A)');
+    await menuOn(textBox, /Advanced edit/);
+    await full.waitFor();
+    await full.locator('.toolbar button', { hasText: /Picture$/ }).click();
+    await page.locator('.picker[role="dialog"]').waitFor();
+    await close();
+    await page.locator('.picker[role="dialog"]').waitFor({ state: 'detached' });
+    assertEq(
+      [await full.count(), await page.locator('.picker[role="dialog"]').count()],
+      [1, 0],
+      'nothing covered: ⚙ Advanced edit stays, its list of the game’s files goes',
+    );
+    await full.getByRole('button', { name: 'Done' }).click();
+  }
   assertEq(errors, [], 'no errors');
   console.log('Stage items passed.');
 } catch (e) {

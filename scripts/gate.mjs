@@ -1,5 +1,6 @@
 // CI's checks in one command (npm run gate): what the build job checks before a release, then the end-to-end files the
-// e2e job runs. Not run here: the desktop app's builds and its Rust tests (cargo test in src-tauri, needs Rust).
+// e2e job runs. Not run here: the desktop apps' builds (this one's and Shared Lists') and their Rust tests (cargo test in
+// src-tauri and tools/shared-lists/src-tauri, needs Rust).
 //
 //   node scripts/gate.mjs                 every step below, then every end-to-end file, three at a time
 //   node scripts/gate.mjs --jobs 4        the end-to-end files four at a time
@@ -41,6 +42,13 @@ const steps = [
   ['Unit tests (npm test: Vitest, src/, buzzer/ and scripts/)', npm, ['test']],
   ['Buzzer room type check (buzzer/)', npm, ['--prefix', 'buzzer', 'run', 'check']],
   ['Every e2e file is in one shard', 'node', ['scripts/e2e-shard.mjs', '--check']],
+  // Shared Lists. Nothing at the top folder looks at its code but Prettier. Its own packages are checked first: the top
+  // folder has every one it needs, so without its own the three steps after would pass on those. (npm ls, not "is the
+  // folder there": Vite and Vitest make a node_modules for their caches.)
+  ['Shared Lists: its own packages are installed (npm ci in its folder)', npm, ['--prefix', 'tools/shared-lists', 'ls']],
+  ['Shared Lists: type check (tools/shared-lists/)', npm, ['--prefix', 'tools/shared-lists', 'run', 'check']],
+  ['Shared Lists: unit tests', npm, ['--prefix', 'tools/shared-lists', 'test']],
+  ['Shared Lists: page build (its dist/index.html)', npm, ['--prefix', 'tools/shared-lists', 'run', 'build']],
   ['Build (dist/index.html)', npm, ['run', 'build']],
 ];
 if (e2e !== 'none') steps.push([`End-to-end tests (${e2e}, ${jobs} at a time)`, 'node', ['scripts/e2e-shard.mjs', e2e, '--jobs', jobs, '--quiet']]);

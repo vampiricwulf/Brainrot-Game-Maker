@@ -1049,6 +1049,12 @@
   const coverWords = $derived(game.settings.stream?.coverText?.trim() || 'Be right back');
   /** Exit was pressed: it asks in the strip (a browser dialog would show on stream). */
   let askExit = $state(false);
+  /**
+   * In one window as Exit was pressed: the question's words go by this, not by `dual` as it changes. The audience window
+   * closing while it asks would otherwise ask it afresh, its answers moved and taking no clicks for a moment (InlineAsk's
+   * `ready`): a press on Keep & leave just then did nothing.
+   */
+  let exitOneWindow = $state(false);
   /** 📺 Audience was pressed with the window open: it asks too (it's usually the stream capture). */
   let askCloseAudience = $state(false);
   $effect(() => {
@@ -1078,7 +1084,7 @@
     // In one window, kept, viewers see the game's cover card (not the editor, with every clue still to play): it says so.
     if (askExit)
       return {
-        text: `Leave this game: keep it to resume later?${dual ? '' : ` Kept, viewers see your “${coverWords}” card until you resume or go to the editor.`}`,
+        text: `Leave this game: keep it to resume later?${exitOneWindow ? ` Kept, viewers see your “${coverWords}” card until you resume or go to the editor.` : ''}`,
         ok: 'Keep & leave',
         alt: 'Discard & leave',
         altDanger: true,
@@ -2650,7 +2656,7 @@
          and the stage viewers see keeps its size for a question only the host sees. -->
     <div class="askslot">
       <div class="confirm" data-confirm-strip role="alert">
-        {#key ask}
+        {#key ask.key ?? ask}
           <InlineAsk
             text={ask.text}
             ok={ask.ok}
@@ -2757,7 +2763,7 @@
           title={`Every key for this round (?), 📖 How to host and 💡 the tips${movedNew('game') ? ' · 🆕 What moved lately' : ''}`}
           >❔ <span class="txt">Help</span>{#if movedNew('game')}<span class="newdot" data-moved-dot aria-hidden="true"></span>{/if}</button
         >{/if}
-      <button class="ghost exit" onclick={() => (askExit = true)}>🚪 Exit</button>
+      <button class="ghost exit" onclick={() => ((exitOneWindow = !dual), (askExit = true))}>🚪 Exit</button>
     </span>
   </div>
   {#if goon?.check && !goon.check.held}

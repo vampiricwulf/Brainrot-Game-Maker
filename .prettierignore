@@ -9,6 +9,8 @@ buzzer/.wrangler/
 buzzer/.phone-page-*.part
 src-tauri/target/
 src-tauri/gen/
+tools/shared-lists/src-tauri/target/
+tools/shared-lists/src-tauri/gen/
 .claude/
 
 # Prose: the changelog, docs and READMEs are written by hand (two spaces at a line's end are a line break).
@@ -17,11 +19,15 @@ src-tauri/gen/
 # Written by npm and cargo.
 package-lock.json
 src-tauri/Cargo.lock
+tools/shared-lists/src-tauri/Cargo.lock
 
 # Pages whose markup is used as written: the app's page (its "Loading…" sits in #app until the app replaces it) and the
 # phone page, a template buzzer/build.mjs fills in at /*STYLE*/ and /*SCRIPT*/.
 /index.html
 buzzer/phone/index.html
+
+# What Shared Lists' npm run test:live saves (only its own .gitignore lists it).
+tools/shared-lists/live-save.json
 
 # Test fixtures kept as the app wrote them (one saved session per line, with what the buzzer room was told).
 src/lib/fixtures/

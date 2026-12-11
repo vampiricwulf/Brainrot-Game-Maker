@@ -107,6 +107,17 @@
     asking = { what: 'stock', item, start: left === null ? '' : String(left) };
   }
 
+  // The audience window closed with one open (one window now): a box whose number is masked there starts again as it
+  // starts in one window, what was typed gone too. (Any other keeps what's typed.)
+  $effect(() => {
+    if (dual) return;
+    untrack(() => {
+      const a = asking;
+      if (a?.what === 'price' && buyer && has(buyer) === MASK) otherPrice(a.item);
+      else if (a?.what === 'stock' && hush(a.item)) restock(a.item);
+    });
+  });
+
   // A ware's 📦 Change the stock… from its menu on the stage: asked here, as by its 📦.
   $effect(() => {
     const item = stockAsk.item;

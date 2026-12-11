@@ -183,7 +183,7 @@
   function bump(f: StatField, delta: number): void {
     // One of a kind someone else holds: the host's ＋ offers to move it (one step), never a second one.
     const offer = delta > 0 ? uniqueOffer(game, session, f, p.id, viewer) : null;
-    if (offer) return void (ask = { what: 'token', req: { what: 'move', field: f.id, player: p.id, from: offer.from, text: offer.text } });
+    if (offer) return void (ask = { what: 'token', req: { what: 'move', field: f.id, player: p.id } });
     say(bumpStat(game, session, p.id, f, delta, viewer));
   }
 

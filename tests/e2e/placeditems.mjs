@@ -269,6 +269,32 @@ try {
   for (let i = 0; i < 6; i++) await page.keyboard.press('Control+z');
   await until(async () => (await audX()) === 300, 'Ctrl+Z, again and again, puts it all back');
 
+  section('The audience window closes: ⚙ Edit the slide… goes (its layers name the slide’s files), and so does an open menu');
+  {
+    const lost = page.locator('[data-audience-lost]');
+    const slideEditor = page.locator('[data-items-editor]');
+    const editSlide = openMenu(page).getByRole('menuitem', { name: /Edit the slide…/ });
+    const photo = stage.locator('.slide-area [data-el="e1"]');
+    await photo.click({ button: 'right' });
+    await editSlide.click();
+    await slideEditor.waitFor();
+    await aud.close();
+    await lost.waitFor();
+    await slideEditor.waitFor({ state: 'detached' });
+    assert(true, 'the slide’s editor went with the audience window, as one window never opens it');
+    const [again] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: 'Reopen (A)' }).click()]);
+    again.on('pageerror', (e) => errors.push(`[audience] ${e.message}`));
+    await lost.waitFor({ state: 'detached' });
+    await photo.click({ button: 'right' });
+    await editSlide.waitFor();
+    await again.close();
+    await lost.waitFor();
+    await openMenu(page).waitFor({ state: 'detached' });
+    assert(true, 'a menu open then closes: its lines were for two windows');
+    await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: 'Reopen (A)' }).click()]);
+    await lost.waitFor({ state: 'detached' });
+  }
+
   section('Points given and a picture picked: ▦ Done shows no Esc, as Esc puts the picture down first');
   // (Ann right before the answer is up: Esc would close the clue, ▦ Done ▶ board a way out with Esc on it.)
   await page.keyboard.press('1');
