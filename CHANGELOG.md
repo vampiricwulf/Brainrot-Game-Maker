@@ -12,19 +12,6 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
-## Unreleased
-
-### Changed
-
-- ✍ Everyone answers is greyed on a Just slides tile, in its editor and in its right-click menu, as there’s no answer to judge the typed ones against (its tooltip says so). A tile that had both plays without typed answers now: with phone buzzers, its players buzz once you press U. Its tick and its multiple choices are kept, and are back when you make it a Standard tile. (90d4a5e1, 86ce42b8)
-
-### Fixed
-
-- A wheel, dice or partner tile that was a ✍ Everyone answers tile before: where its players buzz, their phones offer Pass and say ✔ Right or ✘ Wrong, as on any such tile, and the 🖨 Answer key no longer tags it ✍ Everyone answers. (90d4a5e1)
-- 🖨 Answer key: a tile’s multiple choices are listed only while its players type their answers. Choices kept from before on a Daily Double, a wheel, dice or partner tile, or one with ✍ unticked, which the show never plays, are left out. (a5468520)
-- Hosting: on a narrow window or a phone, 👁 Show value and 🙈 Hide value no longer make the line above the players wrap onto a second row, which moved the buttons under it. (082a8c47)
-- Editor: double-clicking a very small picture on a slide opens it (or goes to 🔁 Use another picture… when its file was deleted) when the click lands on one of its resize handles too. (fc37dba6)
-
 ## 2026-12-11
 
 ### Added
@@ -40,6 +27,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Changed
 
+- ✍ Everyone answers is greyed on a Just slides tile, in its editor and in its right-click menu, as there’s no answer to judge the typed ones against (its tooltip says so). A tile that had both plays without typed answers now: with phone buzzers, its players buzz once you press U. Its tick and its multiple choices are kept, and are back when you make it a Standard tile. (90d4a5e1, 86ce42b8)
 - Theme: a new ❓ Ask a question button's question and answer start in the game's clue text, as a new tile does. Buttons already made keep their look (c50ae2ce).
 - Ask a question: its window has the slide and card tools a tile's editor has (duplicate, copy and paste, reorder, the keys and the right-click menu on the tabs; a card can be duplicated and moved), and an undo shows the tab it changed (791123ba).
 - On a tile ticked No answer the phone buzzers stay off until you press U, whatever Buzzers open says. Until then 1–9 only picks a player, and 0 lets go of the pick without opening them. Once you press it, viewers see “🔔 Buzz now!”. (0f8a743a, d14dcbe2)
@@ -48,6 +36,10 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
+- A wheel, dice or partner tile that was a ✍ Everyone answers tile before: where its players buzz, their phones offer Pass and say ✔ Right or ✘ Wrong, as on any such tile, and the 🖨 Answer key no longer tags it ✍ Everyone answers. (90d4a5e1)
+- 🖨 Answer key: a tile’s multiple choices are listed only while its players type their answers. Choices kept from before on a Daily Double, a wheel, dice or partner tile, or one with ✍ unticked, which the show never plays, are left out. (a5468520)
+- Hosting: on a narrow window or a phone, 👁 Show value and 🙈 Hide value no longer make the line above the players wrap onto a second row, which moved the buttons under it. (082a8c47)
+- Editor: double-clicking a very small picture on a slide opens it (or goes to 🔁 Use another picture… when its file was deleted) when the click lands on one of its resize handles too. (fc37dba6)
 - Editor: a long message over an open window takes two lines, instead of being cut off at the end of one (aa56ecb9).
 - Edit board in a show: a question button's window checks a card's name, shows the countdown's default and styles new text by the game being played, not the editor's copy (a4cee647).
 - The tiebreaker's and an Ask a question button's answer preview show the question above the answer when 📺 On stream has it on, as the stream does (7ef47d6c).
