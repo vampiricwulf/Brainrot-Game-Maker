@@ -323,15 +323,25 @@ export function setNoPass(clue: Clue, on: boolean): void {
  *
  * `wager`: 💰 Everyone wagers, a standard tile with Clue.wager (so `type` is 'standard'); any other choice takes it off.
  * Its cards go to everyone playing or nobody, as a Final's: one that goes to someone the tile doesn't have now goes to
- * nobody, either way. Its ✍, No answer, No Pass and 🎁 are left alone.
+ * nobody, either way. Its ✍, No Pass and 🎁 are left alone.
+ *
+ * `slides`: 📽️ Just slides, a standard tile with Clue.noAnswer; any other choice takes it off. Its answer slide is never
+ * touched: it's kept for when the Type changes again.
  */
-export function setClueType(round: BoardRound, clue: Clue, type: ClueType, { wager = false }: { wager?: boolean } = {}): boolean {
-  if (wager) type = 'standard';
+export function setClueType(
+  round: BoardRound,
+  clue: Clue,
+  type: ClueType,
+  { wager = false, slides = false }: { wager?: boolean; slides?: boolean } = {},
+): boolean {
+  if (wager || slides) type = 'standard';
   const was = clue.type;
   const playing = (c: ClueCard) => c.to === 'playing';
   for (const c of cardSlides(clue)) if (wager ? !playing(c) : playing(c)) c.to = 'nobody';
   if (wager) clue.wager = true;
   else delete clue.wager;
+  if (slides) clue.noAnswer = true;
+  else delete clue.noAnswer;
   const copy = type === 'partner' && was !== 'partner' && answerCardDue(round, clue);
   clue.type = type;
   if (type === 'partner') {

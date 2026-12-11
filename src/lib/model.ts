@@ -746,9 +746,10 @@ export interface Clue extends QuestionParts {
   /** A partner clue's rules (kept when the type changes away, like wheelId). */
   partner?: PartnerRules;
   /**
-   * No answer: the tile is its question slides alone (a board of covered pictures the host uncovers as players choose
-   * them, say): there's no Reveal step, and ▦ Done ▶ board follows the last slide. Its answer slide is kept, unused.
-   * Read it with playsNoAnswer (a 💰 wager tile keeps the tick, unused).
+   * 📽️ Just slides: on a Standard tile, the tile is its slides alone (no Reveal step; ▦ Done ▶ board follows the last
+   * slide). Its answer slide is kept, unused, for when the Type changes. Beside another type: a tile ticked No answer
+   * before Just slides was a Type; it plays with no answer step too. Read the Type with isJustSlides, and whether the
+   * tile plays with no answer step with playsNoAnswer.
    */
   noAnswer?: true;
 }
@@ -2342,8 +2343,14 @@ export function getClue(game: Game, ref: ClueRef): { round: BoardRound; category
  */
 export const isWagerTile = (clue: Partial<Pick<Clue, 'type' | 'wager'>>): boolean => clue.type === 'standard' && clue.wager === true;
 
-/** A tile that plays with No answer (Clue.noAnswer). A 💰 wager tile keeps the tick unused: a wager needs an answer. */
+/**
+ * A tile with no answer step (Clue.noAnswer): a 📽️ Just slides tile, or one of another type ticked No answer before.
+ * (Never a 💰 wager tile: a wager needs an answer.)
+ */
 export const playsNoAnswer = (clue: Partial<Pick<Clue, 'type' | 'wager' | 'noAnswer'>>): boolean => !!clue.noAnswer && !isWagerTile(clue);
+
+/** A 📽️ Just slides tile: a Standard tile with no answer step. (Whatever Empty says, as isWagerTile.) */
+export const isJustSlides = (clue: Partial<Pick<Clue, 'type' | 'wager' | 'noAnswer'>>): boolean => clue.type === 'standard' && playsNoAnswer(clue);
 
 /** Playable clues in a round (not marked empty). Only board rounds have clues. */
 export function playableClues(round: Round): Clue[] {
@@ -3317,7 +3324,9 @@ function repairGame(g: Game): void {
           repairExtraSlides(cl, ids);
           repairPartner(cl, ids);
           repairChoices(cl);
-          if (cl.noAnswer !== undefined && cl.noAnswer !== true) delete cl.noAnswer;
+          // (A 💰 wager tile never plays by it. Beside any other type it stays: a tile ticked No answer before 📽️ Just
+          // slides was a Type.)
+          if (cl.noAnswer !== undefined && (cl.noAnswer !== true || cl.wager)) delete cl.noAnswer;
           // 🎁 (null: none, the row's ignored; anything else not a list goes.)
           if (cl.onRight !== undefined && cl.onRight !== null) {
             const list = rewardList(cl.onRight);

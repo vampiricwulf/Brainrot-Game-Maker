@@ -347,7 +347,7 @@ describe('a reload and an edited game', () => {
     expect(session.revealed).toBe(true);
   });
 
-  it('no part of play reads the No answer tick itself (a wager tile keeps it unused): all of them ask answerless', () => {
+  it('no part of play reads Clue.noAnswer itself (a wager tile never plays by it): all ask answerless, playsNoAnswer or isJustSlides', () => {
     const root = new URL('../play/', import.meta.url);
     const readers = readdirSync(root, { recursive: true, encoding: 'utf8' })
       .filter((f) => /\.(ts|svelte)$/.test(f) && !f.endsWith('.test.ts'))

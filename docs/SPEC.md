@@ -167,11 +167,13 @@ Clue {
   timerSeconds?: number | null,     // override
   tileFace?: { text?: RichText, image?: MediaRef },  // optional custom tile face instead of the value ("???", emoji, meme)
   empty?: boolean,                  // blank tile (not playable)
-  noAnswer?: true                   // No answer (just its slides): no Reveal step, ▦ Done ▶ board after the last slide;
-                                    //   its answer slide is kept, unused (a board of covered pictures, say)
+  noAnswer?: true                   // 📽️ Just slides, on a 'standard' tile (isJustSlides): no Reveal step, ▦ Done ▶ board
+                                    //   after the last slide; its answer slide is kept, unused, for when the Type changes.
+                                    //   Beside another type (ticked there before it was a Type) it stays, and the tile
+                                    //   plays with no answer step too. Gone from a 💰 wager tile as the game loads
   wager?: true                      // 💰 Everyone wagers, on a 'standard' tile only: it plays as a Final does and closes back
                                     //   to its board (§6.4, "An Everyone wagers tile"). Beside another type it makes the tile
-                                    //   'standard' again as the game loads. noAnswer and mustPlay are kept on it, unused
+                                    //   'standard' again as the game loads. mustPlay is kept on it, unused
 }
 // An app from before 💰 Everyone wagers keeps the field as it saves, but doesn't know it:
 // - It shows and plays the tile as a plain one for its value (✍ Everyone answers, if that's ticked).
