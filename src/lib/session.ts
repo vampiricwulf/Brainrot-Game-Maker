@@ -59,6 +59,7 @@ import {
   questionSlides,
   repairElement,
   repairStatField,
+  takesTyped,
   tokenActions,
   tokenNote,
   tokenObject,
@@ -1442,7 +1443,7 @@ const DAILY_DOUBLE: PlacedKind<Spot & { w: number; written: boolean }> = {
   is: (cl) => cl.type === 'dailyDouble',
   // (Nor on a ✍ clue or a 💰 wager tile: everyone plays those, a Daily Double has one player. Nor on a 📽️ Just slides
   // tile, which has no question to wager on.)
-  mayLand: (cl) => !cl.empty && cl.type === 'standard' && !cl.everyone && !isWagerTile(cl) && !playsNoAnswer(cl),
+  mayLand: (cl) => !cl.empty && cl.type === 'standard' && !takesTyped(cl) && !isWagerTile(cl) && !playsNoAnswer(cl),
   takeOff: (_, cl) => void (cl.type = 'standard'),
   spot: (cat, row, cl, round) => {
     const rows = round.values.length;
@@ -1579,7 +1580,7 @@ export function wagerView(game: Game, cat: Category, clue: Clue): FinalRound {
       return clue.hostNotes;
     },
     get phoneAnswersOff() {
-      return !clue.everyone;
+      return !takesTyped(clue);
     },
     get timerSeconds() {
       return wagerClock(game, clue) ?? 0;

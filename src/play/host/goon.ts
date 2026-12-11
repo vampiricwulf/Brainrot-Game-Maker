@@ -884,13 +884,10 @@ function scoreItems(c: GoCtx): LeftItem[] {
   return out;
 }
 
-/**
- * A ✍ clue's answers in and not judged, at ▦ Done ▶ board (3.4 C): names and counts, never the words. Not on a tile with
- * no answer step with no points to give (amountNow): nobody loses points there.
- */
+/** A ✍ clue's answers in and not judged, at ▦ Done ▶ board (3.4 C): names and counts, never the words. */
 function judgeItems(c: GoCtx): LeftItem[] {
   const info = currentClueInfo(c.session, c.game);
-  if (!c.everyone || !c.answers || !info || (playsNoAnswer(info.clue) && amountNow(c, info.value) === 0)) return [];
+  if (!c.everyone || !c.answers || !info) return [];
   const judged = judgedOn(c.session, info.clue.id);
   const inIds = c.session.players.filter((p) => c.answers?.seats[p.id]).map((p) => p.id);
   const left = inIds.filter((id) => !judged[id]);

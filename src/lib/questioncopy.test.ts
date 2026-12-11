@@ -260,6 +260,13 @@ describe('📋 Paste question', () => {
     expect(onto(tiebreaker('old', { everyone: false }), 'tiebreaker', tile('new'))).toEqual([true, 'tick']);
     expect(onto(tile('old', { everyone: false }), 'tile', tile('new'))).toEqual([true, 'tick']);
     expect(onto(tile('old', { type: 'dailyDouble' }), 'tile', tile('new'))).toEqual([true, 'standard']);
+    // A 📽️ Just slides tile uses none, its ✍ ticked or not: it keeps its own, and those that come (with no answer) wait.
+    expect(onto(final(), 'final', tile('new', { noAnswer: true }))).toEqual([false, undefined]);
+    const unanswered = { ...tile('new'), answerSlide: newClue().answerSlide };
+    for (const everyone of [true, false]) expect(onto(tile('old', { noAnswer: true, everyone }), 'tile', unanswered)).toEqual([true, 'standard']);
+    // (With an answer it's a Standard tile at once: only the tick can be missing.)
+    expect(onto(tile('old', { noAnswer: true }), 'tile', tile('new'))).toEqual([true, undefined]);
+    expect(onto(tile('old', { noAnswer: true, everyone: false }), 'tile', tile('new'))).toEqual([true, 'tick']);
   });
 
   it('only what the five parts use is asked to come along', () => {

@@ -36,6 +36,7 @@ import {
   PARTNER_GAMES,
   roundName,
   playsNoAnswer,
+  takesTyped,
   type Clue,
   type SentCard,
   type CardTo,
@@ -912,7 +913,7 @@ export function answerRoundId(session: Pick<Session, 'answerKey'>, base: string)
  */
 export function everyoneAnswerAsk(game: Game, session: Session, opts: { choices?: boolean } = {}): AnswerAsk | null {
   const clue = session.phase === 'clue' && !session.dd ? currentClueInfo(session, game)?.clue : undefined;
-  if (!clue?.everyone || clue.type !== 'standard') return null;
+  if (!clue || !takesTyped(clue)) return null;
   const id = answerRoundId(session, clue.id);
   const mine = session.remote?.answers?.id === id ? session.remote.answers : undefined;
   const got = mine?.seats ?? {};
@@ -1199,7 +1200,7 @@ export function wagerAsk(game: Game, session: Session, limitsOff: boolean, got: 
 export function passAsk(game: Game, session: Session, b: BuzzState): PassAsk | null {
   if (session.phase !== 'clue' || session.dd || session.partner || b.phase === 'lobby') return null;
   const clue = currentClueInfo(session, game)?.clue;
-  if (!clue || clue.everyone || clue.mustPlay || buzzWaitsForU(clue, b)) return null;
+  if (!clue || takesTyped(clue) || clue.mustPlay || buzzWaitsForU(clue, b)) return null;
   if (!['standard', 'wheel', 'dice'].includes(clue.type) && !(clue.type === 'partner' && !partnerTonight(session, clue))) return null;
   return { id: clip(`${clue.id}@${b.passAt ?? 0}`, 100) };
 }
@@ -1225,7 +1226,7 @@ function lastVerdicts(session: Session, clueId: string, since = 0): Record<Id, A
 export function buzzVerdicts(game: Game, session: Session, since = 0): Record<Id, AnswerVerdict> | null {
   if (session.phase !== 'clue' || session.dd) return null;
   const clue = currentClueInfo(session, game)?.clue;
-  if (!clue || clue.everyone) return null;
+  if (!clue || takesTyped(clue)) return null;
   const s = session.partner;
   if (s && (!rivalsOn(s) || s.clue !== clue.id || s.stage === 'pick')) return null;
   const marks = lastVerdicts(session, clue.id, markFrom(session, since));
@@ -1334,7 +1335,7 @@ export function seatResults(game: Game, session: Session, since = 0, extra?: (id
     if (e) offer(id, { kind: 'buzz', ...v, key: ruling(e) }, e.ts);
   }
   // ✍ everyone types theirs: each seat as it's judged (its answer closes then).
-  if (clue && !session.dd && clue.everyone && clue.type === 'standard')
+  if (clue && !session.dd && takesTyped(clue))
     for (const [id, v] of Object.entries(lastVerdicts(session, clue.id))) {
       const e = lastMark(session, clue.id, id);
       if (e) offer(id, { kind: 'typed', ...v, key: ruling(e) }, e.ts);

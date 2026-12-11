@@ -1,6 +1,18 @@
 <!-- The game board in stage coordinates (fills its parent). -->
 <script lang="ts">
-  import { categoryLabel, clueValue, formatPoints, isBoard, isJustSlides, isWagerTile, type Clue, type ClueRef, type Game, type Session } from '../lib/model';
+  import {
+    categoryLabel,
+    clueValue,
+    formatPoints,
+    isBoard,
+    isJustSlides,
+    isWagerTile,
+    takesTyped,
+    type Clue,
+    type ClueRef,
+    type Game,
+    type Session,
+  } from '../lib/model';
   import { scoredTiles, startsHidden, valueHidden } from '../lib/hidden';
   import { rewardBadge } from '../lib/rewards';
   import { tilePrize, tileReward } from '../lib/session';
@@ -40,7 +52,7 @@
         : // (Before ✍: everyone always answers a wager tile, its tick says only whether phones type.)
           isWagerTile(clue)
           ? ['💰', 'everyone wagers']
-          : clue.everyone && clue.type === 'standard'
+          : takesTyped(clue)
             ? ['✍', 'everyone answers']
             : isJustSlides(clue)
               ? ['📽️', 'just slides']

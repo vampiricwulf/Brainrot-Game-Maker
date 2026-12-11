@@ -68,6 +68,9 @@ describe('Find', () => {
       place: { part: { kind: 'clue', clue: r.categories[0].clues[0].id } },
     });
     expect(hit.where).toMatch(/ › Choices$/);
+    // (Nor on a 📽️ Just slides tile, whose ✍ and choices are kept, unused.)
+    clue.noAnswer = true;
+    expect(findAll(g, 'stockholmsyndrome')).toEqual([]);
     // A Final's, while its players type their answers on their phones.
     const fin = g.rounds.find((x) => x.mode === 'final')!;
     if (fin.mode !== 'final') throw new Error('no final');

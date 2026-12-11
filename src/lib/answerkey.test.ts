@@ -78,8 +78,19 @@ describe('answer key', () => {
     expect(tags()).toBe('💰 Everyone wagers · typed answers');
     expect(answerKeyHtml(game)).toContain('<td class="ans">Doge</td>');
     delete clue.wager;
-    expect(tags()).toBe('✍ Everyone answers · 📽️ Just slides');
+    // (As a 📽️ Just slides tile: its ✍ tick and its choices are kept as its answer is, and play none.)
+    clue.choices = [
+      { id: '1', text: 'Shiba', right: true },
+      { id: '2', text: 'Corgi' },
+    ];
+    expect(tags()).toBe('📽️ Just slides');
     expect(answerKeyHtml(game)).not.toContain('<td class="ans">Doge</td>');
+    expect(answerKeyHtml(game)).not.toContain('Shiba');
+    delete clue.noAnswer;
+    expect(tags()).toBe('✍ Everyone answers');
+    expect(answerKeyHtml(game)).toContain('A. Shiba ✔');
+    clue.type = 'dailyDouble';
+    expect(tags()).toBe('Daily Double');
   });
 
   it('a 📽️ Just slides tile by its Type, one of another type by that and “No answer step”: neither with its kept answer', () => {

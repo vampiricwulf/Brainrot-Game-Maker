@@ -10,6 +10,7 @@ import {
   questionSlides,
   roundName,
   savedCardName,
+  takesTyped,
   type Action,
   type Game,
   type Slide,
@@ -130,8 +131,9 @@ export function findAll(game: Game, query: string, limit = 200): Hit[] {
           );
           // (Its kept answer slide has no tab to go to.)
           if (!slidesOnly) look('💬', slideWords(clue.answerSlide), `${where} › Answer`, at('a'), '[data-field="a"]');
-          // Its multiple choices, the box of the one that matches (while ✍ is on: they're kept, unused, without it).
-          const choices = clue.everyone && clue.type === 'standard' ? (clue.choices ?? []) : [];
+          // Its multiple choices, the box of the one that matches (while players type their answers: they're kept, unused,
+          // without it).
+          const choices = takesTyped(clue) ? (clue.choices ?? []) : [];
           look(
             '✍',
             choices.map((c) => c.text),

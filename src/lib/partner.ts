@@ -15,6 +15,7 @@ import {
   PARTNER_GAMES,
   playsNoAnswer,
   questionSlides,
+  takesTyped,
   wholePoints,
   type CardGoesTo,
   type CardSend,
@@ -372,7 +373,7 @@ export function partnerSpot(clue: Clue): boolean {
   return (
     !clue.empty &&
     clue.type === 'standard' &&
-    !clue.everyone &&
+    !takesTyped(clue) &&
     !isWagerTile(clue) &&
     !playsNoAnswer(clue) &&
     questionSlides(clue).some(slideHasContent) &&

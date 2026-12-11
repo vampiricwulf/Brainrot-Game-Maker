@@ -331,6 +331,15 @@ describe('✍ multiple choice', () => {
     delete c.everyone;
     d.type = 'dailyDouble';
     expect(mine().map((p) => p.text)).toEqual(['Jeopardy!: 2 ✍ clues with an empty choice']);
+    // (Nor on a 📽️ Just slides tile, which keeps both, unused.)
+    a.noAnswer = true;
+    expect(mine().map((p) => p.text)).toEqual(['Jeopardy!: 1 ✍ clue with an empty choice']);
+    // Without phone buzzers: the note on multiple choice is for a tile that plays it.
+    game.settings.buzzer = false;
+    const spoken = () => validate(game).some((p) => p.text.startsWith('Multiple choice: without phone buzzers'));
+    expect(spoken()).toBe(false);
+    delete a.noAnswer;
+    expect(spoken()).toBe(true);
   });
 
   it('a 💰 Everyone wagers tile’s: as a Final’s, by its name, and for viewers only “A tile in” its round', () => {
@@ -1619,6 +1628,9 @@ describe('what a game uses phones for (▶ Play’s 📱 card, with phone buzzer
     expect(phoneUsesLine(phoneUses(game))).toBe(
       'This game uses phones for 🤝 partner cards (2 clues) and ✍ multiple choice. Without phone buzzers you copy the cards to the players yourself, and they say the letter.',
     );
+    // (A 📽️ Just slides tile plays no choices.)
+    mc.noAnswer = true;
+    expect(phoneUses(game).choices).toBe(false);
   });
 
   it('a tile’s or a Final’s 🤫 cards and 🎭 deals; multiple choice on its own', () => {

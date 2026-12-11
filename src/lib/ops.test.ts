@@ -608,6 +608,8 @@ describe('🚫 No Pass on a tile', () => {
     expect(noPassFixed({ ...clue, type: 'dailyDouble' })).toMatch(/Daily Double/);
     expect(noPassFixed({ ...clue, type: 'partner' })).toMatch(/partner clue/);
     expect(noPassFixed({ ...clue, everyone: true })).toMatch(/✍/);
+    // (A ✍ tick a 📽️ Just slides tile keeps has no effect: its players buzz, once U opens the buzzers.)
+    expect(noPassFixed({ ...clue, everyone: true, noAnswer: true })).toBe('');
   });
   it('sets and clears it (the field taken away, as in older games)', () => {
     const clue = newClue();

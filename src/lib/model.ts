@@ -704,7 +704,8 @@ export interface QuestionParts {
   timerSeconds?: number | null;
   /**
    * ✍ Everyone answers (with phone buzzers): no buzzing; each player (on the tiebreaker, each tied player) types an
-   * answer on their phone, only the host sees them, and judges each.
+   * answer on their phone, only the host sees them, and judges each. (A tile's: read it with takesTyped, as it's kept
+   * where it has no effect.)
    */
   everyone?: boolean;
   /**
@@ -2392,6 +2393,14 @@ export const playsNoAnswer = (clue: Partial<Pick<Clue, 'type' | 'wager' | 'noAns
 
 /** A 📽️ Just slides tile: a Standard tile with no answer step. (Whatever Empty says, as isWagerTile.) */
 export const isJustSlides = (clue: Partial<Pick<Clue, 'type' | 'wager' | 'noAnswer'>>): boolean => clue.type === 'standard' && playsNoAnswer(clue);
+
+/**
+ * Players type their answers on this tile (✍ Everyone answers, or a 💰 wager tile's own tick): a Standard tile's, and
+ * never a 📽️ Just slides one's, which has no answer to judge them against. The tick is kept where it has no effect
+ * (there, on a Daily Double…), for when the Type is Standard again: play and the checks ask this, never the tick itself.
+ */
+export const takesTyped = (clue: Partial<Pick<Clue, 'type' | 'wager' | 'noAnswer' | 'everyone'>>): boolean =>
+  clue.type === 'standard' && !!clue.everyone && !playsNoAnswer(clue);
 
 /** Playable clues in a round (not marked empty). Only board rounds have clues. */
 export function playableClues(round: Round): Clue[] {

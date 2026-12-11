@@ -8,7 +8,7 @@
 // Pure: onair.test.ts.
 import { askedTyped } from './buzz';
 import { letter, usableChoices, type UsableChoice } from './choices';
-import type { Game, Id, Session, Slide } from './model';
+import { takesTyped, type Game, type Id, type Session, type Slide } from './model';
 import {
   askedSlide,
   askedSlides,
@@ -88,7 +88,7 @@ function roundQuestion(game: Game, session: Session): Base | null {
       question,
       at: clueSlideIndex(session, clue),
       answerUp: !!session.revealed,
-      typed: clue.type === 'standard' && !!clue.everyone && !own,
+      typed: takesTyped(clue) && !own,
       choices: usableChoices(clue.choices),
     };
   }

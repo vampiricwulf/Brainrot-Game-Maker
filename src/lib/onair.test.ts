@@ -98,6 +98,10 @@ describe('the Question on air', () => {
     openClue(session, REF, game);
     expect(questionsOnAir(game, session, null).top).toMatchObject({ typed: true, choices: CHOICES });
     expect(questionsOnAir(game, session, null).top!.round).toBeUndefined();
+    // (A 📽️ Just slides tile's tick has no effect.)
+    clue.noAnswer = true;
+    expect(questionsOnAir(game, session, null).top!.typed).toBe(false);
+    delete clue.noAnswer;
     // (A Daily Double's is its player's alone: not typed.)
     session.dd = { stage: 'question', playerId: 'a', wager: 200 };
     expect(questionsOnAir(game, session, null).top!.typed).toBe(false);

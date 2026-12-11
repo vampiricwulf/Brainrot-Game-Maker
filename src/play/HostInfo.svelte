@@ -9,6 +9,7 @@
     playsNoAnswer,
     questionSlides,
     slideText,
+    takesTyped,
     type ClueCard,
     type Game,
     type Id,
@@ -313,7 +314,7 @@
       <div class="label">Answer {session.revealed ? '(on screen)' : '(hidden from viewers)'}</div>
       <div class="a">{slideText(info.clue.answerSlide) || '—'}</div>
     {/if}
-    {#if info.clue.everyone && info.clue.type === 'standard' && usableChoices(info.clue.choices).length}
+    {#if takesTyped(info.clue) && usableChoices(info.clue.choices).length}
       <!-- (Lettered as the phones letter them: those with words only.) -->
       <div class="notes" data-choices-info>
         {choicesWords(usableChoices(info.clue.choices))}

@@ -471,6 +471,19 @@ describe('hostState (what the buzzer room is told)', () => {
     const armed = buzzArm(shut, P);
     expect([buzzWaitsForU(clue, armed), buzzWaitsForU(clue, back(armed)), buzzWaitsForU(clue, null)]).toEqual([false, false, false]);
     expect(passAsk(game, session, armed)).toEqual({ id: `${clue.id}@7` });
+    // One ticked ✍ Everyone answers before: no box to type in, the same buzzers, and ✔ / ✘ as a buzz-in tile's.
+    clue.everyone = true;
+    expect(everyoneAnswerAsk(game, session)).toBeNull();
+    expect([buzzWaitsForU(clue, shut), passAsk(game, session, shut), passAsk(game, session, armed)]).toEqual([true, null, { id: `${clue.id}@7` }]);
+    session.scoreLog.push({ id: 'e1', ts: 1, playerId: 'a', delta: -200, reason: 'x', clueId: clue.id, right: false });
+    expect(buzzVerdicts(game, session)).toEqual({ a: { right: false, delta: -200 } });
+    expect(seatResults(game, session)?.a).toMatchObject({ kind: 'buzz', right: false, delta: -200 });
+    // Standard again, the tick is back.
+    delete clue.noAnswer;
+    expect(everyoneAnswerAsk(game, session)?.open).toBe(true);
+    expect([passAsk(game, session, armed), buzzVerdicts(game, session), seatResults(game, session)?.a.kind]).toEqual([null, null, 'typed']);
+    clue.noAnswer = true;
+    delete clue.everyone;
     // An older wheel tile with a question, ticked No answer: the same. One with nothing to ask has nobody to wait for, and
     // Everyone wagers has its answer step.
     clue.type = 'wheel';
@@ -506,6 +519,10 @@ describe('hostState (what the buzzer room is told)', () => {
     expect(passAsk(game, session, b)).toBeNull();
     clue.type = 'wheel';
     expect(passAsk(game, session, b)).toEqual({ id: `${clue.id}@7` });
+    // (A ✍ tick kept from when it was a standard tile has no effect on it.)
+    clue.everyone = true;
+    expect(passAsk(game, session, b)).toEqual({ id: `${clue.id}@7` });
+    delete clue.everyone;
     // A partner clue: no Pass, unless tonight it plays as a normal clue (🤝 Make them normal clues).
     clue.type = 'partner';
     expect(passAsk(game, session, b)).toBeNull();

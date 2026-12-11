@@ -19,6 +19,7 @@ import {
   playsNoAnswer,
   questionSlides,
   roundName,
+  takesTyped,
   type Choice,
   type Clue,
   type Game,
@@ -109,8 +110,8 @@ function clueTags(c: Clue): string[] {
   if (c.type === 'wheel') tags.push('🎡 Wheel');
   if (c.type === 'dice') tags.push('🎲 Dice');
   // (A 💰 wager tile's ✍ tick says only whether phones type: everyone always answers.)
-  if (isWagerTile(c)) tags.push(`💰 Everyone wagers${c.everyone ? ' · typed answers' : ''}`);
-  else if (c.everyone) tags.push('✍ Everyone answers');
+  if (isWagerTile(c)) tags.push(`💰 Everyone wagers${takesTyped(c) ? ' · typed answers' : ''}`);
+  else if (takesTyped(c)) tags.push('✍ Everyone answers');
   if (isJustSlides(c)) tags.push('📽️ Just slides');
   // (A tile of another type ticked No answer before that was a Type.)
   else if (playsNoAnswer(c)) tags.push('No answer step');
@@ -175,7 +176,7 @@ export function answerKeyHtml(game: Game, { used = {}, beforeStart = false }: { 
             return (
               `<tr${used[c.id] ? ' class="used"' : ''}><td class="val">${esc(formatPoints(clueValue(r, row, c), sym))}` +
               `${tags.length ? `<div class="tags">${esc(tags.join(' · '))}</div>` : ''}</td>` +
-              `<td>${cell(question(c, game, !isWagerTile(c)))}</td><td class="ans">${cell(playsNoAnswer(c) ? '' : slideWords(c.answerSlide))}</td><td>${cell(notesText(c))}</td></tr>`
+              `<td>${cell(question(playsNoAnswer(c) ? { ...c, choices: undefined } : c, game, !isWagerTile(c)))}</td><td class="ans">${cell(playsNoAnswer(c) ? '' : slideWords(c.answerSlide))}</td><td>${cell(notesText(c))}</td></tr>`
             );
           })
           .join('');

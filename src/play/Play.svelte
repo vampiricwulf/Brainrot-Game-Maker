@@ -29,6 +29,7 @@
     PLAYER_WHEEL,
     questionSlides,
     roundName,
+    takesTyped,
     wholePoints,
     type ClueRef,
     type GameSettings,
@@ -2166,8 +2167,8 @@
     buzzerOn(game.settings) &&
       session.phase === 'clue' &&
       !session.dd &&
-      !!info?.clue.everyone &&
-      info.clue.type === 'standard' &&
+      !!info &&
+      takesTyped(info.clue) &&
       ((!!remote.code && roomHasAnswers()) || session.remote?.answers?.id === answerRoundId(session, info.clue.id)),
   );
   /**

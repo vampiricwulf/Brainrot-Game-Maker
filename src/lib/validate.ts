@@ -26,6 +26,7 @@ import {
   questionSlides,
   roundName,
   savedCardName,
+  takesTyped,
   type Action,
   type BoardRound,
   type Choice,
@@ -151,7 +152,7 @@ export function phoneUses(game: Game): { partner: number; cards: boolean; deals:
       buttons.some((list) => list?.some((a) => a.do === 'card')),
     deals: !!game.deals?.length,
     choices:
-      clues.some((c) => c.type === 'standard' && c.everyone && usableChoices(c.choices).length) ||
+      clues.some((c) => takesTyped(c) && usableChoices(c.choices).length) ||
       game.rounds.some((r) => isFinal(r) && !r.phoneAnswersOff && usableChoices(r.choices).length) ||
       asked.some((q) => q.everyone && usableChoices(q.choices).length),
   };
@@ -562,7 +563,7 @@ export function validate(game: Game, room: Checking = {}): Problem[] {
     out.push({ text: 'Deals: without phone buzzers you copy each player’s part to them yourself', tab: 'play', level: 'info', byHand: 'deals' });
   // Multiple choice with nobody on phones: the choices still show on stream, under the question.
   const choices =
-    boardRounds(game).some((r) => playableClues(r).some((c) => c.type === 'standard' && c.everyone && usableChoices(c.choices).length)) ||
+    boardRounds(game).some((r) => playableClues(r).some((c) => takesTyped(c) && usableChoices(c.choices).length)) ||
     game.rounds.some((r) => isFinal(r) && !r.phoneAnswersOff && usableChoices(r.choices).length);
   if (choices && !game.settings.buzzer)
     out.push({ text: 'Multiple choice: without phone buzzers, the choices show on stream and players say the letter', tab: 'play', level: 'info' });
@@ -836,7 +837,7 @@ export function choiceFaults(list: readonly Choice[]): { empty: boolean; one: bo
 }
 
 /**
- * A board's ✍ clues with multiple choices (standard tiles with ✍ ticked: other tiles don't use them) that have an
+ * A board's ✍ clues with multiple choices (standard tiles with ✍ ticked, takesTyped: other tiles don't use them) that have an
  * empty choice, only one, two the same (warnings), or none marked ✔ Right (only a note: the host judges each answer).
  * Each goes to the first such tile. (Not a 💰 Everyone wagers tile's: wagerChoiceProblems.)
  */
@@ -844,7 +845,7 @@ function boardChoiceProblems(round: BoardRound, name: string, tab: number): Prob
   const found = { empty: [] as Place[], one: [] as Place[], same: [] as Place[], noRight: [] as Place[] };
   for (const c of round.categories)
     for (const cl of c.clues) {
-      if (cl.empty || cl.type !== 'standard' || isWagerTile(cl) || !cl.everyone || !cl.choices?.length) continue;
+      if (cl.empty || isWagerTile(cl) || !takesTyped(cl) || !cl.choices?.length) continue;
       const f = choiceFaults(cl.choices);
       const place: Place = { tab: 'round', round: round.id, part: { kind: 'clue', category: c.id, clue: cl.id } };
       for (const k of ['empty', 'one', 'same', 'noRight'] as const) if (f[k]) found[k].push(place);
@@ -977,7 +978,7 @@ function finalChoiceProblems(round: FinalRound, name: string, tab: number): Prob
 function wagerChoiceProblems(game: Game, round: BoardRound, tab: number): Problem[] {
   return round.categories.flatMap((c) =>
     c.clues.flatMap((cl, row) => {
-      if (cl.empty || !isWagerTile(cl) || !cl.everyone) return [];
+      if (cl.empty || !isWagerTile(cl) || !takesTyped(cl)) return [];
       const tile = `${categoryLabel(c)} ${formatPoints(clueValue(round, row, cl), game.settings.currencySymbol)}`;
       const place: Place = { tab: 'round', round: round.id, part: { kind: 'clue', category: c.id, clue: cl.id } };
       return hushed(choiceLines(cl.choices, tile, tab, place, AT_REVEALS), tile, `A tile in ${roundName(round, tab)}`);

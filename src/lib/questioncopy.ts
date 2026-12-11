@@ -13,6 +13,7 @@ import {
   newId,
   playsNoAnswer,
   questionSlides,
+  takesTyped,
   type CardGoesTo,
   type Clue,
   type ClueCard,
@@ -51,7 +52,7 @@ export interface PastedQuestion {
   step?: 'standard' | 'again';
   /** The copied tile has no answer step, so it came with none: a 📽️ Just slides tile ('slides'), or an older one of another type. */
   noAnswer?: 'slides' | 'older';
-  /** Its choices wait: for this home's ✍ tick, or (a Daily Double, a wheel…) for a Standard tile with it. */
+  /** Its choices wait: for this home's ✍ tick, or (a Daily Double, a wheel, 📽️ Just slides…) for a Standard tile with it. */
   waiting?: 'tick' | 'standard';
 }
 
@@ -59,10 +60,10 @@ export const PARTNER_REFUSES = 'A partner clue’s cards are its game: make the 
 /** Why a question can't be pasted there ('': it can). */
 export const pasteRefused = (target: Partial<QuestionTarget>): string => (target.type === 'partner' ? PARTNER_REFUSES : '');
 
-/** Players type their answers there (a tile's ✍ works on a Standard tile only; a Final's is on unless unticked). */
+/** Players type their answers there (a tile's ✍ works on a Standard tile only: takesTyped; a Final's is on unless unticked). */
 function typed(h: QuestionTarget, home: QuestionHome): boolean {
   if (home === 'final') return !h.phoneAnswersOff;
-  return !!h.everyone && (home !== 'tile' || h.type === 'standard');
+  return home === 'tile' ? takesTyped(h) : !!h.everyone;
 }
 
 /** Who a card can start with there. (A 💰 Everyone wagers tile's go to everyone playing, as a Final's.) */
@@ -184,7 +185,7 @@ export function pasteQuestion(
     out.step = isJustSlides(target) ? 'standard' : 'again';
     delete target.noAnswer;
   }
-  if (q.choices && !typed(target, home)) out.waiting = home === 'tile' && target.type !== 'standard' ? 'standard' : 'tick';
+  if (q.choices && !typed(target, home)) out.waiting = home === 'tile' && (target.type !== 'standard' || playsNoAnswer(target)) ? 'standard' : 'tick';
   return out;
 }
 

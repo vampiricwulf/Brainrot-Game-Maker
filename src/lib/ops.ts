@@ -17,6 +17,7 @@ import {
   newTextEl,
   playsNoAnswer,
   questionSlides,
+  takesTyped,
   textSlide,
   type Action,
   type Category,
@@ -308,7 +309,7 @@ export function noPassFixed(clue: Clue): string {
   if (clue.type === 'dailyDouble') return 'a Daily Double is played by the player who picked it';
   if (clue.type === 'partner') return 'a partner clue is played by its two partners';
   if (isWagerTile(clue)) return 'everyone plays an Everyone wagers tile';
-  if (clue.type === 'standard' && clue.everyone) return 'everyone answers a ✍ clue';
+  if (takesTyped(clue)) return 'everyone answers a ✍ clue';
   return '';
 }
 
