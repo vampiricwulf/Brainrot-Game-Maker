@@ -710,7 +710,7 @@ describe('objects and token piles on the RPG stage', () => {
     // (With the audience window, the host's own words name it, the step still keeping its quiet words for one window.)
     expect(dropHere(game, session, 'p1', 'potion', 1, { x: 200, y: 200 })).toBe('Bob drops 1 Potion');
     expect(session.actionLog?.at(-1)).toMatchObject({ text: 'Bob drops 1 Potion', quiet: 'Bob drops a token' });
-    expect(giveTo(game, session, 'p1', 'p0', 'potion', 3, true)).toBe('Bob doesn’t have that many');
+    expect(giveTo(game, session, 'p1', 'p0', 'potion', 3, true)).toBe('That token can’t move');
     void st;
     void potion;
   });

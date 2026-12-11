@@ -18,6 +18,10 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 - 💠 Give: Shift+click a one-of-a-kind prize someone else has to move it at once, without the “Bob has Mario: move to Ann?” question. A plain click still asks, and its ✓ or Ctrl+Z gives it back. (087641f4)
 
+### Fixed
+
+- Tokens: in one window, a 🔒 token that can’t be moved (a drag, Give to…, or a prize’s Give) says “That token can’t move” instead of naming who holds it.
+
 ## 2026-12-11
 
 ### Added

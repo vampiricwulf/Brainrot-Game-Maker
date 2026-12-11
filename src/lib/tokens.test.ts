@@ -480,7 +480,7 @@ describe('the host’s verbs', () => {
     expect(moveToken(game, session, 'a', 'b', hp, 1, HOST_VIEWER)).toBeNull();
     setToken(game, session, 'b', hp, 10);
     expect(moveToken(game, session, 'a', 'b', hp, 1)).toBe('Bob can’t carry any more HP (at most 10)');
-    expect(moveToken(game, session, 'a', 'b', ring)).toBe('Ann doesn’t have that many');
+    expect(moveToken(game, session, 'a', 'b', ring)).toBe('That token can’t move');
     addStat(game, session, 'a', ring, 2, 'host');
     expect(moveToken(game, session, 'a', 'b', ring, 2)).toBeNull();
     expect(session.actionLog!.at(-1)).toMatchObject({ text: 'Ann gives 2 Ring to Bob', quiet: 'Bob’s tokens changed' });

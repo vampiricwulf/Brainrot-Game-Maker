@@ -231,7 +231,9 @@ export function moveToken(game: Game, session: Session, from: string, to: string
   const taker = nameOf(session, to);
   const have = statNumber(g, session, from, f);
   const lo = f.min ?? 0;
-  if (have - k < lo) return shortWords(f, giver, k, have, lo, viewer, from, 'give');
+  // (A 🔒 one: never who would give it, as its move question and its step don't say: "Bob doesn’t have that many" would
+  // tell viewers Bob holds it.)
+  if (have - k < lo) return statSeenBy(f, viewer, from) ? shortWords(f, giver, k, have, lo, viewer, from, 'give') : 'That token can’t move';
   // (A one-of-a-kind token: the giver holds it, so it's free to go.)
   if (statRoom(g, session, to, f) < k) return fullWords(f, taker, viewer, to);
   const say = (what: string) => `${giver} gives ${what} to ${taker}`;

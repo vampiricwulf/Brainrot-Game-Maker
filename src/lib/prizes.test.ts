@@ -607,6 +607,19 @@ describe('one of a kind moved to whoever won it, and a give taken back', () => {
     expect(stepText(last(s)!, true)).toBe('A token to Cy');
   });
 
+  it('move in one window: refused at the holder’s min, a 🔒 one’s toast never says who holds it', () => {
+    const s = prizeShow();
+    s.f.mario.audience = 'hidden';
+    s.f.mario.min = 1;
+    setStat(s.session, 'b', s.f.mario, 1);
+    const steps = s.session.actionLog?.length ?? 0;
+    const got = givePrize(s.game, s.session, s.mario, 'c', { viewer: PANEL_VIEWER, move: true });
+    expect(got).toEqual({ did: 'none', why: 'That token can’t move' });
+    expect(got.did === 'none' && got.why).not.toContain('Bob');
+    expect(held(s)).toEqual(['b']);
+    expect(s.session.actionLog?.length ?? 0).toBe(steps);
+  });
+
   it('a plain give goes to nobody, as many as they still hold', () => {
     const s = prizeShow();
     givePrize(s.game, s.session, s.tix, 'a', host);
