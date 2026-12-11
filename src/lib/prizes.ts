@@ -1,0 +1,311 @@
+// 💠 Prizes (docs/JUST-SLIDES-SPEC.md, area G): a picture or a text box on a tile's question slide that gives a player a
+// token (SlideElement.gives). It's the RPG screen's token pile on a tile: the same two facts (which token, how many), the
+// same give (as many as fit, one undo step, quiet words for a 🔒 token: tokens.ts pileFits, pileStep). The host panel's
+// Give group lists a prize only once viewers can see it (prizesHere): the panel is on stream in one window, so one named a
+// moment early is a secret told. What was handed out is the show's (Session.prizes), by the item's id; a prize taken stays
+// taken however its tile comes back.
+import { seenAtOnce } from './buzz';
+import { hiddenNow } from './hidden';
+import { blip, tileToolUp, type Live } from './live';
+import { getClue, questionSlides, type Clue, type Game, type Gives, type Id, type PrizeGiven, type Session, type SlideElement, type StatField } from './model';
+import { whoPickedTile } from './picker';
+import { askedUp, clueMarks } from './session';
+import { coverLabel, roundSlideOnStage } from './stageitems';
+import { moveToken, pileFits, pileStep, tokenCount, tokenOf, uniqueOffer } from './tokens';
+import { addStat, holderName, logged, newStatField, nextTokenColor, playerTokens, statRoom } from './toolset';
+import { allSlides } from './usage';
+import { authored, HOST_VIEWER, liveGame, PANEL_VIEWER, statSeenBy, tokenWords, type Viewer } from './visibility';
+
+// ---------- The editor: what an item gives ----------
+
+/** Make an item a prize that gives one of token `token` (another token: how many is kept), or no prize (null). */
+export function setGives(el: SlideElement, token: Id | null): void {
+  if (token) el.gives = { ...el.gives, token };
+  else delete el.gives;
+}
+
+/** How many a prize gives (1 is left out, as repairGives keeps it). */
+export function setGivesQty(el: SlideElement, n: number): void {
+  if (!el.gives) return;
+  const qty = Math.max(1, Math.round(n) || 1);
+  const gives: Gives = { token: el.gives.token };
+  if (qty > 1) gives.qty = qty;
+  el.gives = gives;
+}
+
+/**
+ * The token a prize made on a tile's slide gives: the player token of that name this game has (any case), else a new one
+ * added to it, on the plates, one of a kind, in the next color, with the picture `media` (none: no picture). `had`: it
+ * was there already. (No step of its own: inside the editor's.)
+ */
+export function newPrizeToken(game: Game, name: string, media?: Id): { f: StatField; had: boolean } {
+  const named = name.trim();
+  const key = named.toLowerCase();
+  const was = playerTokens(game).find((f) => f.name.trim().toLowerCase() === key);
+  if (was) return { f: was, had: true };
+  const f: StatField = {
+    ...newStatField(named),
+    min: 0,
+    audience: 'sheet',
+    onPlates: true,
+    unique: true,
+    ...(media ? { icon: media } : {}),
+    color: nextTokenColor(game),
+  };
+  game.statFields = [...(game.statFields ?? []), f];
+  return { f: game.statFields.at(-1)!, had: false };
+}
+
+/** Token `token` is deleted: nothing on any slide of the game gives it any more. How many items did. */
+export function dropGivesOf(game: Game, token: Id): number {
+  const seen = new Set<SlideElement>();
+  for (const { slide } of allSlides(game, { empty: true })) for (const el of slide.elements) if (el.gives?.token === token) seen.add(el);
+  for (const el of seen) delete el.gives;
+  return seen.size;
+}
+
+// ---------- The show: what the Give group offers ----------
+
+/** How many a prize gives in all: one of a one-of-a-kind token, whatever it says. */
+const prizeQty = (el: SlideElement, f: StatField): number => (f.unique ? 1 : Math.max(1, Math.round(el.gives?.qty ?? 1) || 1));
+
+/** What prize `item` gave so far this show, oldest first. */
+export const prizeGiven = (session: Pick<Session, 'prizes'>, item: Id): PrizeGiven[] => session.prizes?.[item] ?? [];
+
+/** How many of a prize (of token `f`) are still to give. */
+export function prizeLeft(session: Pick<Session, 'prizes'>, el: SlideElement, f: StatField): number {
+  const gone = prizeGiven(session, el.id).reduce((n, g) => n + (g.token === f.id ? g.n : 0), 0);
+  return Math.max(0, prizeQty(el, f) - gone);
+}
+
+/** A prize on the slide on stage: the item, the token it gives as the show has it, and how many are left. */
+export interface Prize {
+  el: SlideElement;
+  f: StatField;
+  left: number;
+}
+
+/** The open tile, at its question with nothing on top and its own wheel or dice away: its question slide is what viewers see. */
+function tileUp(game: Game, session: Session, live: Live): Clue | null {
+  if (session.phase !== 'clue' || session.revealed || askedUp(session) || !session.currentClue) return null;
+  const clue = getClue(game, session.currentClue)?.clue;
+  return clue && !tileToolUp(live, clue) ? clue : null;
+}
+
+/**
+ * The prizes on the question slide on stage that viewers see, or will once their entrance is over (`prizeArrived`), in
+ * the slide's order: none off a tile, at its answer, under a question pop-up, at a Daily Double's splash or a partner
+ * clue's pick, or while the tile's own wheel or dice is up (viewers see none of that slide until it closes). Never one
+ * still under its cover, a secret item or a see-through one, nor one whose token is gone or isn't each player's own.
+ */
+export function prizesDue(game: Game, session: Session, live: Live): Prize[] {
+  const clue = tileUp(game, session, live);
+  const slide = clue && roundSlideOnStage(session, game);
+  if (!slide) return [];
+  return slide.elements.flatMap((el) => {
+    const f = el.gives ? tokenOf(game, session, el.gives.token) : undefined;
+    if (!f || f.owner || el.secret || !(el.opacity > 0) || hiddenNow(session, { kind: 'item', el })) return [];
+    return [{ el, f, left: prizeLeft(session, el, f) }];
+  });
+}
+
+/**
+ * Viewers see the item: at once, as the phones' rule has it (seenAtOnce: a short delay is on its way in), or after a late
+ * entrance once it's over (`shownFor`: seconds since it was first on stage and uncovered on this visit).
+ */
+export const prizeArrived = (el: SlideElement, shownFor: number): boolean =>
+  seenAtOnce(el) || (!!el.entrance && shownFor >= el.entrance.delay + el.entrance.duration);
+
+/** The prizes the host can hand out now: those on stage that viewers can see (prizesDue, prizeArrived). */
+export const prizesHere = (game: Game, session: Session, { live, shownFor }: { live: Live; shownFor: (el: SlideElement) => number }): Prize[] =>
+  prizesDue(game, session, live).filter((p) => prizeArrived(p.el, shownFor(p.el)));
+
+/**
+ * Who a prize goes to: the first player selected; else the one player marked right on this visit to the tile (every ✔
+ * lets go of the selection, so the group goes on naming them); else whoever picked the tile (a Daily Double's player, a
+ * partner clue's picker); else nobody. Only a player still in the game.
+ */
+export function prizeReceiver(game: Game, session: Session, selected: readonly Id[]): Id | undefined {
+  const here = (id: Id | null | undefined): id is Id => !!id && session.players.some((p) => p.id === id);
+  const first = selected.find(here);
+  if (first) return first;
+  const clue = session.currentClue && getClue(game, session.currentClue)?.clue;
+  const right = clue ? Object.entries(clueMarks(session, clue.id, session.clueAt ?? 0)).flatMap(([id, m]) => (m.right && here(id) ? [id] : [])) : [];
+  if (right.length === 1) return right[0];
+  const picker = whoPickedTile(session);
+  return here(picker) ? picker : undefined;
+}
+
+// ---------- The words ----------
+
+/**
+ * `n` of a prize's token as `viewer` may read it: "Mario", "2 🎟 Tickets", or for a 🔒 one "a token", with its card's words
+ * when it has a cover ("a token (3)": what viewers saw, so two can be told apart). `on`: the items of its slide.
+ */
+export function prizeWords(
+  f: StatField | undefined,
+  n: number,
+  viewer: Viewer,
+  to: Id | undefined,
+  el?: SlideElement,
+  on: readonly SlideElement[] = [],
+): string {
+  const words = tokenWords(f, n, viewer, to);
+  return el?.cover && !(f && statSeenBy(f, viewer, to)) ? `${words} (${coverLabel(el, [...on])})` : words;
+}
+
+/**
+ * A step's quiet words for one window, when it's of a 🔒 token (by the token as the game has it: the words are kept, and
+ * the token may be hidden again by the time a redo row says them).
+ */
+const quietly = (f: StatField, n: number, to: Id, say: (what: string) => string): string | undefined =>
+  statSeenBy(authored(f), PANEL_VIEWER, to) ? undefined : say(n === 1 ? 'A token' : 'Some tokens');
+
+// ---------- One press ----------
+
+/** Write down that `n` of `token` went from prize `item` of tile `clue` to player `to` (inside the give's step). */
+function note(session: Session, item: Id, g: Omit<PrizeGiven, 'at'>): void {
+  // (Each its own moment: what tells one give of a prize from the next.)
+  const at = Math.max(Date.now(), (prizeGiven(session, item).at(-1)?.at ?? 0) + 1);
+  // (Read back after the ??=: a write onto the value it assigned would be lost in play.)
+  session.prizes ??= {};
+  session.prizes[item] = [...(session.prizes[item] ?? []), { ...g, at }];
+}
+
+/** What came of a press on a prize: it's given; someone else holds the one of a kind (ask to move it); or it isn't (why). */
+export type PrizePress = { did: 'given' } | { did: 'ask'; from: Id; text: string } | { did: 'none'; why?: string };
+
+/**
+ * A prize on the open tile handed to player `to`, as one step: as many of it as they can carry, as an RPG pile is. A
+ * one-of-a-kind token another player holds isn't moved here: it says who to ask about (tokens.ts uniqueOffer), and a yes
+ * is movePrize.
+ */
+export function givePrize(game: Game, session: Session, el: SlideElement, to: Id, { viewer, live }: { viewer: Viewer; live?: Live }): PrizePress {
+  const clue = session.currentClue && getClue(game, session.currentClue)?.clue;
+  const f = el.gives ? tokenOf(game, session, el.gives.token) : undefined;
+  if (!clue || !f || f.owner || !session.players.some((p) => p.id === to)) return { did: 'none' };
+  const left = prizeLeft(session, el, f);
+  if (!left) return { did: 'none' };
+  const offer = uniqueOffer(game, session, f, to, viewer);
+  if (offer) return { did: 'ask', ...offer };
+  const room = pileFits(game, session, f, left, to, viewer);
+  if (room.why !== undefined) return { did: 'none', why: room.why };
+  const { fits } = room;
+  const who = holderName(session, to);
+  const text = `${tokenWords(f, fits, HOST_VIEWER)} to ${who}${fits < left ? ` (the most they can carry): ${left - fits} left` : ''}`;
+  const quiet = quietly(f, fits, to, (what) => `${what} to ${who}`);
+  pileStep(game, session, to, f, fits, [text, quiet], () => note(session, el.id, { clue: clue.id, to, token: f.id, n: fits }), live);
+  return { did: 'given' };
+}
+
+/** A prize still to give, by its item and its tile: what the strip's move question hands over on a yes. */
+export type PrizeAsk = { item: Id; clue: Id };
+
+/**
+ * Prize `p` is still there to give: its tile is open, and it has some left (a question left up in the strip while the tile
+ * closed, or the prize went another way, asks nothing any more).
+ */
+export function prizeStands(game: Game, session: Session, p: PrizeAsk): boolean {
+  const clue = session.phase === 'clue' && session.currentClue ? getClue(game, session.currentClue)?.clue : undefined;
+  if (clue?.id !== p.clue) return false;
+  const el = questionSlides(clue)
+    .flatMap((s) => s.elements)
+    .find((e) => e.id === p.item);
+  const f = el?.gives && tokenOf(game, session, el.gives.token);
+  return !!el && !!f && prizeLeft(session, el, f) > 0;
+}
+
+/**
+ * A prize of one-of-a-kind token `f` that player `from` holds, moved to `to` as one step, noting who it came from (its ✓
+ * gives it back to them). Returns why not (in `viewer`'s words), or null when it's done.
+ */
+export function movePrize(game: Game, session: Session, p: PrizeAsk, from: Id, to: Id, f: StatField, viewer: Viewer, live?: Live): string | null {
+  const who = holderName(session, to);
+  let why: string | null = null;
+  logged(
+    session,
+    `${tokenWords(f, 1, HOST_VIEWER)} to ${who}, from ${holderName(session, from)}`,
+    () => {
+      why = moveToken(game, session, from, to, f, 1, viewer);
+      if (!why) note(session, p.item, { clue: p.clue, to, token: f.id, n: 1, from });
+    },
+    undefined,
+    quietly(f, 1, to, (what) => `${what} to ${who}`),
+  );
+  if (!why && live) blip(live, 'pickUp');
+  return why;
+}
+
+/** A given one-of-a-kind prize's ✓ gives it back to this player, who it was moved from (they're still in the game and can hold it). */
+export function prizeGoesBackTo(game: Game, session: Session, g: PrizeGiven): Id | undefined {
+  const f = tokenOf(game, session, g.token);
+  if (!g.from || !f || g.from === g.to || !session.players.some((p) => p.id === g.from)) return undefined;
+  return tokenCount(game, session, g.to, f) >= 1 && statRoom(liveGame(game, session), session, g.from, f) >= 1 ? g.from : undefined;
+}
+
+/**
+ * A ✓ pressed: one give of prize `item` (the one made at `at`) taken back, as one step: as many as that player still
+ * holds, up to what they were given, to nobody, or for one moved from another player, back to them. The prize is on offer
+ * again. Returns what to tell the host (they hold none of it any more), or null.
+ */
+export function takePrizeBack(game: Game, session: Session, item: Id, at: number): string | null {
+  const g = prizeGiven(session, item).find((x) => x.at === at);
+  // (A player who left keeps what they hold.)
+  if (!g || !session.players.some((p) => p.id === g.to)) return null;
+  const forget = () => {
+    const rest = prizeGiven(session, item).filter((x) => x.at !== at);
+    if (rest.length) session.prizes![item] = rest;
+    else delete session.prizes![item];
+  };
+  const f = tokenOf(game, session, g.token);
+  const who = holderName(session, g.to);
+  const n = f ? Math.min(g.n, Math.max(0, tokenCount(game, session, g.to, f) - Math.max(0, f.min ?? 0))) : 0;
+  if (!f || !n) {
+    logged(
+      session,
+      `${tokenWords(f, g.n, HOST_VIEWER)} on offer again: ${who} no longer has it`,
+      forget,
+      undefined,
+      f ? quietly(f, 1, g.to, () => 'A token on offer again') : undefined,
+    );
+    return `${who} no longer has it: nothing taken back`;
+  }
+  const back = prizeGoesBackTo(game, session, g);
+  const what = tokenWords(f, n, HOST_VIEWER);
+  logged(
+    session,
+    back ? `${what} back to ${holderName(session, back)}, from ${who}` : `${what} back from ${who}`,
+    () => {
+      if (back) moveToken(game, session, g.to, back, f, 1);
+      else addStat(liveGame(game, session), session, g.to, f, -n, 'transfer');
+      forget();
+    },
+    undefined,
+    quietly(f, n, g.to, (w) => `${w} back from ${who}`),
+  );
+  return null;
+}
+
+// ---------- What the rest of the show asks ----------
+
+/** The gives from tile `clue`, oldest first. */
+const givenFrom = (session: Pick<Session, 'prizes'>, clue: Id): PrizeGiven[] =>
+  Object.values(session.prizes ?? {})
+    .flat()
+    .filter((g) => g.clue === clue)
+    .sort((a, b) => a.at - b.at);
+
+/** A prize was handed out from the open tile on this visit to it (and not taken back): Esc closes it as played. */
+export const prizeGivenHere = (session: Pick<Session, 'prizes' | 'clueAt'>, clue: Id): boolean =>
+  givenFrom(session, clue).some((g) => g.at >= (session.clueAt ?? 0));
+
+/** This player was handed a prize on this visit to the open tile (and it wasn't taken back): Done doesn't ask about them. */
+export const prizeGivenTo = (session: Pick<Session, 'prizes' | 'clueAt'>, clue: Id, player: Id): boolean =>
+  givenFrom(session, clue).some((g) => g.to === player && g.at >= (session.clueAt ?? 0));
+
+/** What was handed out from a tile, as a played tile's menu says it to `viewer`: "Mario to Ann, Peach to Bob and 2 more" ('' for nothing). */
+export function prizesSaid(game: Game, session: Session, clue: Id, viewer: Viewer): string {
+  const all = givenFrom(session, clue);
+  const said = all.slice(0, 3).map((g) => `${tokenWords(tokenOf(game, session, g.token), g.n, viewer, g.to)} to ${holderName(session, g.to)}`);
+  return said.join(', ') + (all.length > said.length ? ` and ${all.length - said.length} more` : '');
+}

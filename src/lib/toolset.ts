@@ -101,6 +101,14 @@ export function playerTokens(game: Game): StatField[] {
   return playerFields(game).filter((f) => f.type === 'number');
 }
 
+/** A new token's colors, in turn (white blends into the plates). */
+const TOKEN_COLORS = ['#f58231', '#3cb44b', '#4363d8', '#911eb4', '#f032e6', '#46f0f0', '#e6194b', '#ffe119'];
+/** The color a token added now gets: the first one no token or stat has yet. */
+export function nextTokenColor(game: Pick<Game, 'statFields'>): string {
+  const used = new Set((game.statFields ?? []).map((x) => x.color?.toLowerCase()));
+  return TOKEN_COLORS.find((c) => !used.has(c)) ?? TOKEN_COLORS[(game.statFields?.length ?? 0) % TOKEN_COLORS.length];
+}
+
 export function newStatField(name: string, type: StatField['type'] = 'number'): StatField {
   return {
     id: newId(),
@@ -1050,7 +1058,21 @@ export function sell(game: Game, session: Session, shop: Shop, playerId: string,
 // ---------- Action log (undo for everything that isn't score) ----------
 
 /** The parts of a session the action log can put back (madeUp, a list: none is []). */
-const PARTS = ['stats', 'keptGains', 'droppedGains', 'cutGains', 'worn', 'madeUp', 'shown', 'worlds', 'boardgames', 'stock', 'stageItems', 'looseEls'] as const;
+const PARTS = [
+  'stats',
+  'keptGains',
+  'droppedGains',
+  'cutGains',
+  'worn',
+  'madeUp',
+  'shown',
+  'prizes',
+  'worlds',
+  'boardgames',
+  'stock',
+  'stageItems',
+  'looseEls',
+] as const;
 
 /**
  * The game was edited and play goes on with the edits ("Resume with my edits"): the steps forget the boards, screens and

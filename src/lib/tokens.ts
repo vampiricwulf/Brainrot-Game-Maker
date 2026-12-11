@@ -26,6 +26,7 @@ import {
   stepping,
   tokenMax,
   uniqueHolder,
+  uniqueSkip,
   wornCount,
 } from './toolset';
 import {
@@ -249,6 +250,54 @@ export function moveToken(game: Game, session: Session, from: string, to: string
     quiet === text ? undefined : quiet,
   );
   return null;
+}
+
+/**
+ * How many of a pile of `amount` of token `f` player `playerId` can take now (an RPG screen's pile, a 💠 Prize on a
+ * tile's slide): as many as they have room for. Or why none, in `viewer`'s words: "Bob has Mario: not given", "Ann can’t
+ * carry any more Gold (at most 50)".
+ */
+export function pileFits(
+  game: Game,
+  session: Session,
+  f: StatField,
+  amount: number,
+  playerId: string,
+  viewer: Viewer,
+): { fits: number; why?: undefined } | { why: string } {
+  const skip = uniqueSkip(liveGame(game, session), session, f, playerId, viewer);
+  if (skip) return { why: skip };
+  const fits = Math.min(amount, tokenRoom(game, session, playerId, f));
+  return amount > 0 && fits <= 0 ? { why: fullWords(f, nameOf(session, playerId), viewer, playerId) } : { fits };
+}
+
+/**
+ * Hand over `fits` of token `f` (or of one made up inside the step) from a pile, as one step: the tokens, then `left()`
+ * for the pile's own record. `words`: what the step says, and its quiet words for one window when those differ. It plays
+ * the pick-up sound (`live`).
+ */
+export function pileStep(
+  game: Game,
+  session: Session,
+  playerId: string,
+  f: StatField | (() => StatField),
+  fits: number,
+  [text, quiet]: [text: string, quiet?: string],
+  left: () => void,
+  live?: Live,
+): void {
+  logged(
+    session,
+    text,
+    () => {
+      const t = typeof f === 'function' ? f() : f;
+      addStat(liveGame(game, session), session, playerId, t, fits, 'transfer');
+      left();
+    },
+    undefined,
+    quiet,
+  );
+  if (live) blip(live, 'pickUp');
 }
 
 /**

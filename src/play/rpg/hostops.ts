@@ -68,11 +68,12 @@ import {
 import {
   chipFacts,
   dropToken,
-  fullWords,
   giveToken,
   liveGame,
   makeUpToken,
   moveToken,
+  pileFits,
+  pileStep,
   setShown,
   setToken,
   shownLabel,
@@ -85,7 +86,6 @@ import {
   tokenRoom,
   tokenWords,
   uniqueOffer,
-  uniqueSkip,
   unwearToken,
   wearToken,
   wornCount,
@@ -1029,12 +1029,9 @@ export function pickUp(game: Game, session: Session, st: WorldState, el: SlideEl
   if (role?.class !== 'item' || role.nothing) return `${oneWindow && secret ? 'A hidden object' : title} gives nothing: pick its token with ✎ Edit`;
   const f = pileToken(game, session, el);
   const amount = pileAmount(st, el);
-  if (f) {
-    const skip = uniqueSkip(liveGame(game, session), session, f, playerId, viewer);
-    if (skip) return skip;
-  }
-  const fits = f ? Math.min(amount, tokenRoom(game, session, playerId, f)) : amount;
-  if (f && amount > 0 && fits <= 0) return fullWords(f, who, viewer, playerId);
+  const room = f ? pileFits(game, session, f, amount, playerId, viewer) : { fits: amount };
+  if (room.why !== undefined) return room.why;
+  const { fits } = room;
   // What they got ("3 🧪 Potion"), and the object's name when it says something else ("(Treasure)"); only part of it:
   // what's left. (`name`: the object's, or for one window "a hidden object", which a pile of no token is all of.)
   const words = (name: string): string => {
@@ -1049,19 +1046,19 @@ export function pickUp(game: Game, session: Session, st: WorldState, el: SlideEl
   // time a redo row or a toast says them. A hidden pile's never name it.)
   const hidden = !!f && !statSeenBy(authored(f), PANEL_VIEWER, playerId);
   const quiet = hidden ? `${who} picks up ${tokenWords(authored(f), fits, PANEL_VIEWER, playerId)}` : secret ? words(hiddenCount(1)) : undefined;
-  logged(
+  pileStep(
+    game,
     session,
-    text,
+    playerId,
+    f ?? (() => makeUpToken(session, title)),
+    fits,
+    [text, quiet],
     () => {
-      const t = f ?? makeUpToken(session, title);
-      addStat(liveGame(game, session), session, playerId, t, fits, 'transfer');
       if (fits < amount) override(st, el.id).amount = amount - fits;
       else override(st, el.id).taken = true;
     },
-    undefined,
-    quiet,
+    app.live,
   );
-  blip(app.live, 'pickUp');
   if (oneWindow && !!f && !statSeenBy(f, PANEL_VIEWER, playerId) && quiet) return quiet;
   return oneWindow && secret ? words(hiddenCount(1)) : text;
 }
