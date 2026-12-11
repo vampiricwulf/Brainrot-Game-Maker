@@ -34,6 +34,16 @@ const WORDS: Record<TileType, string> = {
 export const ANSWER_KEPT = 'The answer slide is kept, not shown: pick another Type to get it back';
 
 /**
+ * Why ✍ Everyone answers is greyed on a 📽️ Just slides tile (its tick, if it has one, is kept with no effect: takesTyped):
+ * its box's tooltip in the tile's window, and its line's in the tile's menu.
+ */
+export const NO_TYPED = {
+  title:
+    '✍ Everyone answers: not on a Just slides tile, as there’s no answer to judge the typed ones against. A Standard tile has it (a tick set before is kept for then).',
+  hint: 'Not on a Just slides tile: there’s no answer to judge the typed ones against. A Standard tile has it',
+};
+
+/**
  * Make the tile (`name`: "Memes $400") one of these, in one step (with the ⭐ Daily Doubles count it raises). A partner
  * clue made from a tile with an answer gets a copy of it on Card 1, as 🔀 Randomize gives one (the round's 🤫 Card
  * choice). A toast says that, and what became of the answer slide: kept unused, or an older tile's step back.

@@ -12,6 +12,12 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
+## Unreleased
+
+### Changed
+
+- ✍ Everyone answers is greyed on a Just slides tile, in its editor and in its right-click menu, as there’s no answer to judge the typed ones against (its tooltip says so). A tile that had both plays without typed answers now: with phone buzzers, its players buzz once you press U. Its tick and its multiple choices are kept, and are back when you make it a Standard tile.
+
 ## 2026-12-11
 
 ### Added

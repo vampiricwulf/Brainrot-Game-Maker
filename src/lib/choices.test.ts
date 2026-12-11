@@ -22,17 +22,15 @@ const four = (): Choice[] => [
 ];
 
 describe('multiple choice', () => {
-  it('starts as A to D, A the one-line answer marked right, never the answer a tile with no answer step keeps', () => {
+  it('starts as A to D, A the one-line answer marked right', () => {
     const clue = newClue();
     setSlideText(clue.answerSlide, 'Stockholm');
     const starts = (c: Parameters<typeof startingChoices>[0]) => startingChoices(c).map((x) => [x.text, !!x.right]);
     const empty = ['', false];
     expect(starts(clue)).toEqual([['Stockholm', true], empty, empty, empty]);
-    expect(starts({ ...clue, noAnswer: true })).toEqual([empty, empty, empty, empty]);
-    expect(starts({ ...clue, type: 'dailyDouble', noAnswer: true })).toEqual([empty, empty, empty, empty]);
-    // (A 💰 wager tile always has its answer. A Final has no type at all.)
-    expect(starts({ ...clue, wager: true, noAnswer: true })[0]).toEqual(['Stockholm', true]);
-    expect(starts({ answerSlide: clue.answerSlide })[0]).toEqual(['Stockholm', true]);
+    setSlideText(clue.answerSlide, 'Stockholm\nSweden');
+    expect(starts(clue)).toEqual([empty, empty, empty, empty]);
+    expect(starts({})).toEqual([empty, empty, empty, empty]);
   });
 
   it('letters by place among the usable choices: one with no words (or only invisible ones) or a long id is left out', () => {

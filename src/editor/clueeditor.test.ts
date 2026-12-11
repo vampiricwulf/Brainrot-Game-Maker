@@ -6,6 +6,7 @@ import ClueEditor from './ClueEditor.svelte';
 import { app } from '../lib/app.svelte';
 import { MAX_CARDS, newGame, newRound, setSlideText, textSlide, type BoardRound, type Clue, type ClueCard } from '../lib/model';
 import RoundEditor from './RoundEditor.svelte';
+import { NO_TYPED } from './tiletype';
 
 describe('a tile’s editor', () => {
   const was = app.game;
@@ -77,18 +78,44 @@ describe('a tile’s editor', () => {
     expect(window()).toContain('Type what the slide says…');
     expect(window()).toContain('Add a slide after this one');
     expect(window()).toContain('Points a ✔ Right gives here. At 0, ▦ Done never asks about a picked player’s points.');
-    // What its phones do: nothing without phone buzzers, then U, or ✍'s box. Its kept answer is said last.
-    expect(words()).not.toMatch(/Phone buzzers stay off|Phones get a box|is kept/);
+    // What its phones do: nothing without phone buzzers, then U. Its kept answer is said last.
+    expect(words()).not.toMatch(/Phone buzzers stay off|is kept/);
     app.game.settings.buzzer = true;
     expect(words()).toContain(`${line} Phone buzzers stay off until you press U.`);
-    clue.everyone = true;
     setSlideText(clue.answerSlide, 'Doge');
-    expect(words()).toContain(
-      `${line} ✍ Phones get a box to type in as soon as the tile opens. It never locks: there is no answer to reveal. Its answer slide is kept: pick another Type to get it back.`,
-    );
-    expect(words()).not.toContain('Phone buzzers stay off');
+    expect(words()).toContain(`${line} Phone buzzers stay off until you press U. Its answer slide is kept: pick another Type to get it back.`);
     clue.empty = true;
     expect(words()).not.toContain(line);
+  });
+
+  it('✍ Everyone answers is greyed and unticked on a 📽️ Just slides tile, with why; its tick and choices are kept for another Type', () => {
+    const { clue, window, words, tile } = first({ everyone: true });
+    clue.choices = [
+      { id: '1', text: 'Shiba', right: true },
+      { id: '2', text: 'Corgi' },
+    ];
+    /** ✍'s box and 🚫 No Pass's, as drawn, and ✍'s tooltip. */
+    const drawn = () => {
+      const html = window();
+      const box = (name: string) => new RegExp(`<input[^>]*aria-label="${name}[^>]*>`).exec(html)?.[0] ?? '';
+      const [typed, pass] = [box('✍ Everyone answers'), box('🚫 No Pass')];
+      const title = /title="(✍ Everyone answers[^"]*)"/.exec(html)?.[1] ?? '';
+      return { ticked: / checked/.test(typed), greyed: / disabled/.test(typed), passFixed: / disabled/.test(pass), choices: html.includes('Shiba'), title };
+    };
+    expect(drawn()).toMatchObject({ ticked: true, greyed: false, passFixed: true, choices: true });
+    expect(tile().label).toContain(', everyone answers, multiple choice');
+    clue.noAnswer = true;
+    expect(drawn()).toEqual({ ticked: false, greyed: true, passFixed: false, choices: false, title: NO_TYPED.title });
+    expect(NO_TYPED.title).toMatch(/no answer to judge .*A Standard tile has it/);
+    expect(tile().label).not.toMatch(/everyone answers|multiple choice/);
+    expect(tile().html).not.toContain('✍');
+    // Unticked there before: greyed all the same.
+    delete clue.everyone;
+    expect(drawn()).toMatchObject({ ticked: false, greyed: true });
+    clue.everyone = true;
+    delete clue.noAnswer;
+    expect(drawn()).toMatchObject({ ticked: true, greyed: false, choices: true });
+    expect(words()).not.toContain('📽️ Just slides: no answer slide');
   });
 
   it('a card’s bar says when it shows the answer, and compares with none on a tile that has no answer step', () => {

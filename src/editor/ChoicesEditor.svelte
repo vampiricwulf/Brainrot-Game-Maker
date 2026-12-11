@@ -1,6 +1,6 @@
 <!--
   A ✍ clue's (or a Final's) multiple choices in its editor: ＋ Multiple choice starts A to D (A is the answer, marked
-  ✔ Right, when the answer is one short line; on a tile with no answer step all four are empty), then each choice's words,
+  ✔ Right, when the answer is one short line), then each choice's words,
   Mark right (✔ Right once pressed: at most one, and it can be taken off), ⋯ (its menu: ▲ / ▼, drag ⋮⋮ or Alt+↑/↓) and 🗑, ＋ Choice up to
   CHOICES_MAX, and Take the choices off.
   Each change is a step named by the letters as they were ("Deleted choice C of Memes $400"); typing goes to the history
@@ -25,11 +25,8 @@
     place,
     final = false,
   }: {
-    /**
-     * The clue (or the Final) whose choices they are (its answer slide: what ＋ Multiple choice puts in A, never the one a
-     * tile with no answer step keeps unused: `noAnswer`).
-     */
-    owner: Partial<Pick<Clue, 'type' | 'wager' | 'noAnswer' | 'answerSlide' | 'choices'>>;
+    /** The clue (or the Final) whose choices they are (its answer slide: what ＋ Multiple choice puts in A). */
+    owner: Partial<Pick<Clue, 'answerSlide' | 'choices'>>;
     /** It as the history names it: "Memes $400", "Final Jeopardy!". */
     where: () => string;
     /** Where its steps show (left out: where the change is). */

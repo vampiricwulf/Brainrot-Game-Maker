@@ -29,6 +29,7 @@
     playsNoAnswer,
     roundName,
     slideText,
+    takesTyped,
     type Action,
     type BoardRound,
     type Category,
@@ -78,7 +79,7 @@
   import { addMediaFile, imgFallback, mediaUrls, slideImageSize } from '../lib/media.svelte';
   import { isGameDrop, wrongFile } from '../lib/mediadrop';
   import ClueEditor from './ClueEditor.svelte';
-  import { makeTile, tileType, type TileType } from './tiletype';
+  import { makeTile, NO_TYPED, tileType, type TileType } from './tiletype';
   import { hideAll, hideHint, setHideValue } from './hidevalue';
   import { hidWords } from '../lib/historylabel';
   import BoardDecorEditor from './BoardDecorEditor.svelte';
@@ -659,13 +660,15 @@
             ...KINDS.map((k) => ({ label: on(tileType(clue) === k.type, k.label), disabled: clue.empty, onclick: () => makeKind(p, k.type) })),
             {
               // (Everyone always answers a 💰 wager tile: the tick says whether they type it, as a Final's does.)
-              label: on(!!clue.everyone && clue.type === 'standard', wager ? '✍ Players type their answers' : '✍ Everyone answers'),
-              disabled: clue.empty || clue.type !== 'standard',
+              label: on(takesTyped(clue), wager ? '✍ Players type their answers' : '✍ Everyone answers'),
+              disabled: clue.empty || clue.type !== 'standard' || isJustSlides(clue),
               hint: wager
                 ? 'On their phones, while the question is up'
-                : clue.type === 'standard'
-                  ? 'Every player types an answer on their phone, in secret'
-                  : 'For a standard tile',
+                : isJustSlides(clue)
+                  ? NO_TYPED.hint
+                  : clue.type === 'standard'
+                    ? 'Every player types an answer on their phone, in secret'
+                    : 'For a standard tile',
               onclick: () =>
                 step(
                   wager
@@ -1381,7 +1384,7 @@
         {@const noStep = playsNoAnswer(clue) && !clue.empty && !toolOnlyClue(clue)}
         {@const noWords = noStep ? 'Nothing on its slide yet' : 'No question yet'}
         <!-- (Its players type their answers: a ✍ tile's, or a 💰 wager tile's, whose one badge is 💰.) -->
-        {@const typed = !!clue.everyone && clue.type === 'standard' && !clue.empty}
+        {@const typed = takesTyped(clue) && !clue.empty}
         {@const everyone = typed && !wager}
         {@const choices = typed && !!clue.choices?.length}
         <!-- Its choices' first fault, as the checklist warns of it (not "none marked ✔ Right": the host judges then). -->

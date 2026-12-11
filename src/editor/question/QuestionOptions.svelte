@@ -19,6 +19,7 @@
     disabled = false,
     what = 'clue',
     everyoneWords = '(in secret, on their phones)',
+    everyoneOff,
     everyoneTitle = '✍ Everyone answers (in secret, on their phones). With phone buzzers: nobody buzzes; every player types an answer on their phone, only you see them, and you mark each right or wrong. Without phones it plays as usual.',
   }: {
     /** What holds the parts (a tile, the tiebreaker, a question button). */
@@ -30,17 +31,19 @@
     /** ✍'s small words after "✍ Everyone answers", and its tooltip. */
     everyoneWords?: string;
     everyoneTitle?: string;
+    /** ✍ can't be used here, and why (its tooltip): greyed and unticked, the tick it has kept as it is. */
+    everyoneOff?: string;
   } = $props();
 </script>
 
 {#each only as part (part)}
   {#if part === 'everyone'}
-    <label class="check" title={everyoneTitle}
+    <label class="check" title={everyoneOff ?? everyoneTitle}
       ><input
         type="checkbox"
-        {disabled}
+        disabled={disabled || !!everyoneOff}
         aria-label="✍ Everyone answers {everyoneWords}"
-        bind:checked={() => !!q.everyone, (v) => (v ? (q.everyone = true) : delete q.everyone)}
+        bind:checked={() => !everyoneOff && !!q.everyone, (v) => (v ? (q.everyone = true) : delete q.everyone)}
       />
       ✍ Everyone answers<span class="more-words typed-words">{' '}{everyoneWords}</span></label
     >

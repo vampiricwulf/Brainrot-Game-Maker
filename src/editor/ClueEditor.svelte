@@ -22,6 +22,7 @@
     playsNoAnswer,
     questionSlides,
     roundName,
+    takesTyped,
     type BoardRound,
     type CardGoesTo,
     type ClueCard,
@@ -46,7 +47,7 @@
   import { HOST_VIEWER } from '../lib/visibility';
   import { toolOnlyClue } from '../lib/session';
   import { slideHasContent } from '../lib/usage';
-  import { makeTile, olderStepless, tileType, type TileType } from './tiletype';
+  import { makeTile, NO_TYPED, olderStepless, tileType, type TileType } from './tiletype';
   import { facePlaceholder, faceTitle, hideTitle, setHideValue } from './hidevalue';
 
   let {
@@ -422,13 +423,13 @@
               disabled={clue.empty}
               aria-label="✍ Players type their answers on their phones"
               data-wager-typed
-              checked={!!clue.everyone}
+              checked={takesTyped(clue)}
               onchange={(e) => setTyped(e.currentTarget.checked)}
             />
             ✍ Players type their answers<span class="more-words typed-words">{' '}on their phones</span></label
           >
         {:else if clue.type === 'standard'}
-          <QuestionOptions q={clue} only={['everyone']} disabled={clue.empty} />
+          <QuestionOptions q={clue} only={['everyone']} disabled={clue.empty} everyoneOff={justSlides ? NO_TYPED.title : undefined} />
         {/if}
         <!-- No Pass (everyone must play): the author's choice on an ordinary buzz-in tile; a ✍ clue (and its multiple
              choice), a Daily Double, a partner clue and a 💰 wager tile are always played by everyone in them, so it shows
@@ -558,7 +559,7 @@
           Everyone wagers in private, then the question, then each player's answer and wager are shown. The board comes back after it.
         </p>
       {/if}
-      {#if !clue.empty && clue.type === 'standard' && clue.everyone}
+      {#if !clue.empty && takesTyped(clue)}
         <!-- (In a box of its own: with the choices taken off, the keys land on ＋ Multiple choice, not the header's Next ▶.) -->
         <div><ChoicesEditor owner={clue} where={tileName} final={wager} /></div>
       {/if}
@@ -569,11 +570,10 @@
         </p>
       {/if}
       {#if !clue.empty && justSlides}
-        <!-- (Then what its phones do: never the buzzers' rule on a ✍ tile, which nobody buzzes on, nor in a game without them.) -->
+        <!-- (Then what its phones do, in a game with them.) -->
         <p class="hint" data-slides-hint>
           📽️ Just slides: no answer slide. After the last slide, Next (N) goes back to the board.
-          {#if clue.everyone}✍ Phones get a box to type in as soon as the tile opens. It never locks: there is no answer to reveal.
-          {:else if app.game.settings.buzzer}Phone buzzers stay off until you press U.{/if}
+          {#if app.game.settings.buzzer}Phone buzzers stay off until you press U.{/if}
           {#if slideHasContent(clue.answerSlide)}Its answer slide is kept: pick another Type to get it back.{/if}
         </p>
       {:else if !clue.empty && olderStepless(clue)}

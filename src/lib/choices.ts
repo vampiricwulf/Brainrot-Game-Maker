@@ -4,7 +4,7 @@
 // Every letter counts places in usableChoices(), never in the clue's own list: phones, the host's rows and counts,
 // "✔ Judge all: B is right" and a typed "b" all agree, and a choice the buzzer room would drop (no words) is never shown.
 import { CHOICE_ID_MAX, CHOICE_MAX, CHOICES_MAX, cleanName } from './buzzproto';
-import { newId, playsNoAnswer, slideText, type Choice, type Clue, type Id } from './model';
+import { newId, slideText, type Choice, type Clue, type Id } from './model';
 
 /** A choice as phones get it: its words as the room keeps them (cleanName). */
 export interface UsableChoice {
@@ -42,11 +42,11 @@ export function answerChoice(answer: string): string | undefined {
 }
 
 /**
- * A to D as ＋ Multiple choice starts them: with a one-line answer, A is it, marked ✔ Right, else all empty. (All empty on a
- * tile with no answer step: the answer slide it keeps is unused, and shown nowhere.)
+ * A to D as ＋ Multiple choice starts them: with a one-line answer, A is it, marked ✔ Right, else all empty. (A tile with no
+ * answer step has no ＋ Multiple choice: takesTyped.)
  */
-export function startingChoices(owner: Partial<Pick<Clue, 'type' | 'wager' | 'noAnswer' | 'answerSlide'>>): Choice[] {
-  const a = owner.answerSlide && !playsNoAnswer(owner) && answerChoice(slideText(owner.answerSlide));
+export function startingChoices(owner: Partial<Pick<Clue, 'answerSlide'>>): Choice[] {
+  const a = owner.answerSlide && answerChoice(slideText(owner.answerSlide));
   return Array.from({ length: 4 }, (_, i) => (i === 0 && a ? { id: newId(), text: a, right: true } : { id: newId(), text: '' }));
 }
 
