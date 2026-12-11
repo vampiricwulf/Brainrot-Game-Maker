@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { copyQuestion, pasteCopiedQuestion, putQuestion, questionCopied } from './questionclip';
+import { copyQuestion, keeps, pasteCopiedQuestion, putQuestion, questionCopied } from './questionclip';
 import { app } from '../../lib/app.svelte';
 import { clipboard } from '../../lib/clipboard.svelte';
 import { history, onNotify, redo, startHistory, undo } from '../../lib/history.svelte';
@@ -48,6 +48,7 @@ describe('📋 Copy question and 📋 Paste question', () => {
   beforeEach(() => {
     off = onNotify((e, said) => notes.push(e.label + said));
     open();
+    keeps.told = false; // (As the page just opened, whatever ran before.)
     Object.assign(clipboard, { clue: null, clueFrom: null, clueName: '', media: [], wheels: [], dice: [], shops: [], statFields: [], cards: [] });
   });
   afterEach(() => {
@@ -62,8 +63,7 @@ describe('📋 Copy question and 📋 Paste question', () => {
     copyQuestion(onto.tile());
     expect(clipboard).toMatchObject({ clueFrom: null, clueName: 'Memes $200', clue: { id: tile().id } });
     expect(pasteCopiedQuestion(onto.final())).toBe(true);
-    // (The first paste says, last, what stays the Final's own: this has to be the file's first paste, as that's said once
-    // for as long as the page is open. The History's line is the name alone.)
+    // (The first paste since the page opened says, last, what stays the Final's own. The History's line is the name alone.)
     expect(notes).toEqual([
       'Pasted the question of Memes $200 onto Final Jeopardy! · 1 card now goes to nobody: Leader hint · its Think time and typed tick are the Final’s own',
     ]);

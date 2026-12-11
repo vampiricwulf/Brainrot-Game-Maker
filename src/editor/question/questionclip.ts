@@ -38,7 +38,8 @@ const KEEPS: Record<QuestionHome, string> = {
   final: 'its Think time and typed tick are the Final’s own',
   tiebreaker: 'its countdown and ✍ tick are the tiebreaker’s own',
 };
-let told = false;
+/** Whether a paste has said it (an object, so a test can put it back). */
+export const keeps = { told: false };
 
 /**
  * Put a question (`clue`: a tile, or a Final's or the tiebreaker's made into one, `from`) on a home as one named step:
@@ -66,14 +67,14 @@ export function putQuestion(
       });
       onto.after?.();
       // (Filled in once it's made: the history reads it after. What changed comes first, what stays as it was last.)
-      opts.said = [...(done ? pastedWords(done) : []), came, told ? '' : KEEPS[onto.home]]
+      opts.said = [...(done ? pastedWords(done) : []), came, keeps.told ? '' : KEEPS[onto.home]]
         .filter(Boolean)
         .map((w) => ` · ${w}`)
         .join('');
     },
     opts,
   );
-  told = true;
+  keeps.told = true;
   if (!opts.notify) toast(label + opts.said);
   return true;
 }
