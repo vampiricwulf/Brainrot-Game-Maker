@@ -17,6 +17,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 ### Added
 
 - Editor: 📋 Question ▾ by the slide tabs of a tile’s, a Final’s and the tiebreaker’s editor has 📋 Copy question and 📋 Paste question, which move a whole question (its slides, answer, notes, choices and 🤫 cards) between them, in this game or another. Each keeps its own clock and its own typed-answers tick, and a tile its Type and Value. A Final’s or the tiebreaker’s question copied this way pastes on the board as a clue too.
+- Board: a tile’s menu has “Use as the Final’s question”, which puts the tile’s question on the game’s Final in one step (with several Finals, a line for each).
 
 ### Changed
 

@@ -539,6 +539,10 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   - **One note** says it ("Pasted the question of Memes $400 onto Final Jeopardy! · 1 card now goes to nobody: Leader
     hint"), with Undo when something was replaced; the first paste since the page opened also says what stays the home's own.
     What the question uses comes along into another game, as a pasted clue's does.
+  - **Use as the Final's question**, in a tile's menu after 📋 Paste clue here: copy and paste in one step onto the game's
+    Final, what's copied left as it is; the board stays up, and undoing it goes to the Final's tab. Several Finals: a line
+    each, "Use as the question of Final round 2" (two of one name add "(round 5)"); none: greyed, "Add a Final Jeopardy
+    round first". Not on an Empty tile or a partner clue, and there is none for the tiebreaker.
 - **Tile face**: by default a tile shows its value. Optionally, show custom text or an image instead ("???", an emoji,
   a meme face). The value still drives the prefilled score.
 - Validation panel: empty clues, missing answers, broken media, and duplicate player colors.

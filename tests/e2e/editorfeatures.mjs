@@ -2,7 +2,8 @@
 // (Ctrl+F), Copy / Paste round, Most players, my theme (and its contrast warning), the Wheels, dice & deals tab's whole
 // name, its ready-made menus' whole names (described in their tooltips) and what its number boxes keep, the Media and
 // shortcuts filters, the board-game spaces that move players back, skip a turn or roll again (played, with undo), and a
-// whole question copied between a tile, the Final and the tiebreaker, and into another game (📋 Question ▾).
+// whole question copied between a tile, the Final and the tiebreaker, and into another game (📋 Question ▾, and
+// “Use as the Final’s question” in a tile’s menu).
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -1132,6 +1133,45 @@ try {
           .evaluate((i) => i.complete && i.naturalWidth > 0)),
       'and brings its picture along',
     );
+
+    // "Use as the Final's question" in a tile's menu: greyed with no Final, one line for one, a line each for several.
+    const useLines = async (n) => {
+      await tiles.nth(n).click({ button: 'right' });
+      return (await p.getByRole('menuitem', { name: /^Use as the/ }).allInnerTexts()).map((t) => t.split('\n')[0]);
+    };
+    const menuNames = async () => (await p.getByRole('menuitem').allInnerTexts()).map((t) => t.split('\n')[0]);
+    await tab('Cats').click();
+    assert(JSON.stringify(await useLines(0)) === '["Use as the Final’s question"]', 'a tile’s menu has “Use as the Final’s question”');
+    const lines = await menuNames();
+    const pasteAt = lines.findIndex((t) => t.startsWith('📋 Paste clue here'));
+    assert(lines[pasteAt + 1].startsWith('Use as the Final’s question'), `right after 📋 Paste clue here (${lines.join(' | ')})`);
+    await p.getByRole('menuitem', { name: /^⬚ Empty tile/ }).click();
+    assert((await useLines(0)).length === 0, 'not on an Empty tile');
+    await p.getByRole('menuitem', { name: /^✓ ⬚ Empty tile/ }).click();
+    await tiles.nth(1).click({ button: 'right' });
+    await p.getByRole('menuitem', { name: /^🤝 Partner clue/ }).click();
+    assert((await useLines(1)).length === 0, 'nor on a partner clue');
+    await p.keyboard.press('Escape');
+    await p.locator('nav').getByRole('button', { name: '＋ Add round' }).click();
+    await p.getByRole('menuitem', { name: /Final Jeopardy/ }).click();
+    await p.locator('[data-round-name]:focus').waitFor();
+    await tab('Cats').click();
+    const two = await useLines(0);
+    assert(
+      JSON.stringify(two) === '["Use as the question of Final Jeopardy!","Use as the question of Final round 2"]',
+      `with two Finals, a line each (${two.join(' | ')})`,
+    );
+    await p.keyboard.press('Escape');
+    for (const name of ['Final round 2', 'Final Jeopardy!']) {
+      await tab(name).click();
+      await main.getByRole('button', { name: 'Delete round' }).click();
+    }
+    await tab('Cats').click();
+    await useLines(0);
+    const greyed = p.getByRole('menuitem', { name: /^Use as the Final’s question/ });
+    const why = await greyed.getAttribute('title');
+    assert((await greyed.isDisabled()) && why === 'Add a Final Jeopardy round first', `with no Final it is greyed, saying to add one (${why})`);
+    await p.keyboard.press('Escape');
     await ctx.close();
   }
 

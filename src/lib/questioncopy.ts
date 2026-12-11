@@ -5,6 +5,8 @@
 import {
   cardSlides,
   clueCardName,
+  finalName,
+  isFinal,
   MAX_CARDS,
   newClue,
   newId,
@@ -13,6 +15,7 @@ import {
   type Clue,
   type ClueCard,
   type FinalRound,
+  type Round,
   type Slide,
   type Tiebreaker,
 } from './model';
@@ -168,6 +171,12 @@ export function pasteQuestion(
   const out: PastedQuestion = { nobody, left: all.length - cards.length, marks };
   if (q.choices && !typed(target, home)) out.waiting = home === 'tile' && target.type !== 'standard' ? 'standard' : 'tick';
   return out;
+}
+
+/** The game's Finals, to pick one by name: two of one name say which round each is ("Final Jeopardy! (round 5)"). */
+export function finalsNamed(rounds: readonly Round[]): { round: FinalRound; name: string }[] {
+  const finals = rounds.flatMap((round, i) => (isFinal(round) ? [{ round, name: finalName(round), at: i + 1 }] : []));
+  return finals.map(({ round, name, at }) => ({ round, name: finals.filter((f) => f.name === name).length > 1 ? `${name} (round ${at})` : name }));
 }
 
 /** "2 cards now go to nobody: Leader hint, Card 2" ('' for none). */

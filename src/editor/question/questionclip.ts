@@ -42,11 +42,12 @@ let told = false;
 
 /**
  * Put a question (`clue`: a tile, or a Final's or the tiebreaker's made into one, `from`) on a home as one named step:
- * one note says all it did, with Undo when there was something to replace. False when the home refuses it.
+ * one note says all it did, with Undo when there was something to replace. False when the home refuses it. `here`: it's a
+ * question of this game, not the copied one, so everything it uses is here already.
  */
 export function putQuestion(
   onto: Home & { place: Place; undoPlace: Place; after?: () => void },
-  { clue, from, name }: { clue: Clue; from: 'final' | 'tiebreaker' | null; name: string },
+  { clue, from, name, here }: { clue: Clue; from: 'final' | 'tiebreaker' | null; name: string; here?: boolean },
 ): boolean {
   const why = pasteRefused(onto.holder);
   if (why) return (toast(why), false);
@@ -57,6 +58,7 @@ export function putQuestion(
     () => {
       let came = '';
       const done = pasteQuestion(onto.holder, onto.home, clue, from, (q) => {
+        if (here) return q;
         // (What the five parts use comes along: this game's own where it has the same one.)
         const settled = addCopied(editedGame(), q, clipboard, { live: !!app.editGame });
         came = settled.said;

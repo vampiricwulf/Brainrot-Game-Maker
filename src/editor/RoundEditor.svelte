@@ -1,7 +1,7 @@
 <script lang="ts">
   import Tips from './Tips.svelte';
   import { onMount, tick, untrack } from 'svelte';
-  import { dropMenu, isMenuKey, keyMenu, menuItem, menuOf, showMenu, typingIn, type MenuEntry, type MenuLine } from '../lib/menustate.svelte';
+  import { dropMenu, isMenuKey, keyMenu, menuItem, menuOf, showMenu, typingIn, type MenuEntry, type MenuItem, type MenuLine } from '../lib/menustate.svelte';
   import { take, type Place } from '../lib/nav.svelte';
   import { rememberClue, takeClue } from '../lib/editorplace';
   import { kindIcon } from '../lib/layerlabel';
@@ -9,7 +9,8 @@
   import { announce } from '../lib/announce';
   import { clipboard, holdClue, holdUsedBy } from '../lib/clipboard.svelte';
   import { addCopied } from '../lib/roundcopy';
-  import { goesToIn, mapCards, nobodyWords } from '../lib/questioncopy';
+  import { finalsNamed, goesToIn, mapCards, nobodyWords } from '../lib/questioncopy';
+  import { putQuestion } from './question/questionclip';
   import { copyIsTheBrowsers } from '../lib/undokeys';
   import {
     cardSlides,
@@ -626,6 +627,26 @@
     if (type === 'wheel' || type === 'dice') openAt(p.cat, p.row, true);
   }
 
+  /**
+   * "Use as the Final's question" in a tile's menu (a line for each Final when there are several): its question copied onto
+   * the Final in one step, what's copied left as it is. The board stays up; undoing it goes to the Final's tab. Not on an
+   * Empty tile, which has no question, nor a partner clue, whose cards are its game.
+   */
+  function finalItems(p: TilePos): MenuItem[] {
+    const clue = round.categories[p.cat].clues[p.row];
+    if (clue.empty || clue.type === 'partner') return [];
+    const finals = finalsNamed(app.game.rounds);
+    if (!finals.length) return [{ label: 'Use as the Final’s question', disabled: true, hint: 'Add a Final Jeopardy round first', onclick: () => {} }];
+    return finals.map(({ round: final, name }) => ({
+      label: finals.length > 1 ? `Use as the question of ${name}` : 'Use as the Final’s question',
+      hint: 'In place of the one there: its slides, answer, notes, choices and 🤫 cards. The Final keeps its own category, Think time and typed tick',
+      onclick: () => {
+        const place: Place = { tab: 'round', round: final.id, part: { kind: 'final', side: 'q' } };
+        putQuestion({ home: 'final', holder: final, name, place, undoPlace: place }, { clue, from: null, name: tileName(p), here: true });
+      },
+    }));
+  }
+
   function tileMenu(e: MouseEvent, p: TilePos): void {
     const clue = round.categories[p.cat].clues[p.row];
     const on = (yes: boolean, label: string) => `${yes ? '✓ ' : ''}${label}`;
@@ -676,7 +697,7 @@
           ],
         },
         copy: menuItem.copy(() => copyTile(p), { label: '📋 Copy clue' }),
-        paste: menuItem.paste(() => pasteTile(p), { label: '📋 Paste clue here', disabled: !clipboard.clue }),
+        paste: [menuItem.paste(() => pasteTile(p), { label: '📋 Paste clue here', disabled: !clipboard.clue }), ...finalItems(p)],
         lines: [rowLine(p.row, true)],
         clear: menuItem.clear(() => clearTile(p), { label: '⌫ Clear clue', disabled: !clueClearable(clue) }),
       }),

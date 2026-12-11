@@ -4,6 +4,7 @@ import {
   newClue,
   newFinalRound,
   newImageEl,
+  newRound,
   questionSlides,
   setSlideText,
   slideText,
@@ -17,6 +18,7 @@ import {
 import { copyClue } from './ops';
 import { FINAL_GOES_TO, TB_GOES_TO, TILE_GOES_TO } from './partner';
 import {
+  finalsNamed,
   goesToIn,
   mapCards,
   mapCardTo,
@@ -246,6 +248,18 @@ describe('a whole clue pasted on a tile (📋 Paste clue here)', () => {
     const c = copyClue(tile('new', { cards: TILE_GOES_TO.map((to, i) => card(`c${i}`, to)) }));
     expect(mapCards(c.cards!, goesToIn('tile', c))).toEqual([]);
     expect(c.cards!.map((x) => x.to)).toEqual(TILE_GOES_TO);
+  });
+});
+
+describe('the game’s Finals, to pick one by name', () => {
+  it('each by its name, two of one name with the round each is', () => {
+    const named = (name: string): FinalRound => ({ ...newFinalRound(), name });
+    expect(finalsNamed([newRound('Round 1', 1)])).toEqual([]);
+    const [a, b, c] = [named(''), named('Final round 2'), named('Final Jeopardy!')];
+    expect(finalsNamed([newRound('Round 1', 1), a, b]).map((f) => f.name)).toEqual(['Final Jeopardy!', 'Final round 2']);
+    const all = finalsNamed([newRound('Round 1', 1), a, b, newRound('Round 2', 2), c]);
+    expect(all.map((f) => f.name)).toEqual(['Final Jeopardy! (round 2)', 'Final round 2', 'Final Jeopardy! (round 5)']);
+    expect(all[2].round).toBe(c);
   });
 });
 

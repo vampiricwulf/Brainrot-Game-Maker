@@ -119,7 +119,7 @@ describe('📋 Copy question and 📋 Paste question', () => {
 
   it('put straight on the Final, it leaves what was copied as it is', () => {
     copyQuestion(onto.final());
-    putQuestion(onto.final(), { clue: tile(), from: null, name: 'Memes $200' });
+    putQuestion(onto.final(), { clue: tile(), from: null, name: 'Memes $200', here: true });
     expect(clipboard.clueName).toBe('Final Jeopardy!');
   });
 });
