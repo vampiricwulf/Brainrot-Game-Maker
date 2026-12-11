@@ -54,6 +54,7 @@
   import CardBar from './CardBar.svelte';
   import QuestionQuick from './question/QuestionQuick.svelte';
   import QuestionOptions from './question/QuestionOptions.svelte';
+  import { copyQuestion, pasteCopiedQuestion, questionCopied } from './question/questionclip';
   import RecapNote from './RecapNote.svelte';
   import PartnerSettings from './PartnerSettings.svelte';
   import ChoicesEditor from './ChoicesEditor.svelte';
@@ -340,6 +341,22 @@
       { place: here, undoPlace: here, notify: true },
     );
     if (said) toast(said);
+  }
+  /** 📋 Copy question: the whole tile, as 📋 Copy clue in its menu (so it pastes as a clue on a tile too). */
+  const copyWhole = () => copyQuestion({ home: 'tile', holder: clue, name: tileName() });
+  /** 📋 Paste question: its slides, answer, notes, choices and cards; its Type, Value, countdown and the rest stay. */
+  function pasteWhole(): void {
+    const here = (part: RoundPart): Place => ({ tab: 'round', round: round.id, part });
+    const done = pasteCopiedQuestion({
+      home: 'tile',
+      holder: clue,
+      name: tileName(),
+      place: here(slidePart(undefined)),
+      undoPlace: here(openPart()),
+      // (A tile marked Empty plays again: its board's counts follow, as unticking it does.)
+      after: () => followDailyDoubles(round),
+    });
+    if (done) ((side = 'q'), (qi = 0), (ci = 0));
   }
   /** A card's ⧉ Duplicate card, ◀ ▶ and 🗑 Delete card; else the question slide's (none on the Answer). */
   const duplicateOpen = () => (shown === 'card' ? duplicateCardTab() : shown === 'q' ? duplicateSlide() : undefined);
@@ -929,6 +946,9 @@
             onpaste={pasteSlide}
             onmove={moveOpen}
             ondelete={deleteOpen}
+            onquestioncopy={copyWhole}
+            onquestionpaste={pasteWhole}
+            questionCopied={questionCopied()}
           >
             {#snippet cardButton()}
               <button

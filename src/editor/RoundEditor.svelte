@@ -7,10 +7,12 @@
   import { kindIcon } from '../lib/layerlabel';
   import { app } from '../lib/app.svelte';
   import { announce } from '../lib/announce';
-  import { clipboard, holdUsedBy } from '../lib/clipboard.svelte';
+  import { clipboard, holdClue, holdUsedBy } from '../lib/clipboard.svelte';
   import { addCopied } from '../lib/roundcopy';
+  import { goesToIn, mapCards, nobodyWords } from '../lib/questioncopy';
   import { copyIsTheBrowsers } from '../lib/undokeys';
   import {
+    cardSlides,
     categoryLabel,
     clueValue,
     clueValueTyped,
@@ -391,18 +393,19 @@
 
   /** Copy a whole clue (both slides and its settings) with its files, so it pastes into another round or game. */
   function copyTile(p: TilePos): void {
-    clipboard.clue = clone(round.categories[p.cat].clues[p.row]);
-    holdUsedBy(app.game, clipboard.clue);
+    holdClue(app.game, round.categories[p.cat].clues[p.row], null, tileName(p));
     toast(`Copied ${tileName(p)}: paste it on any tile (Ctrl+V)`);
   }
 
   /**
    * Paste the copied clue over a tile, with fresh ids (and the files it shows, when it came from another game). What
-   * was on the tile goes at once: the note at the bottom offers Undo.
+   * was on the tile goes at once: the note at the bottom offers Undo. A Final's or the tiebreaker's question (📋 Copy
+   * question) comes as a Standard clue at the row's value: its cards for everyone playing go to nobody here, as a toast says.
    */
   function pasteTile(p: TilePos): void {
     if (!clipboard.clue) return void toast('Copy a clue first (right-click a tile, or Ctrl+C)');
     const c = copyClue(clipboard.clue);
+    const nobody = clipboard.clueFrom ? nobodyWords(mapCards(cardSlides(c), goesToIn('tile', c))) : '';
     const game = app.game;
     const notify = clueHasContent(round.categories[p.cat].clues[p.row]);
     // (A partner clue with its card empty gets a copy of its answer there, as one made by hand does.)
@@ -420,8 +423,9 @@
       },
       { notify, place: tilePlace(p.cat, c.id) },
     );
-    // (One toast at a time: what came along, then the card's copy.)
-    if (said || card) toast([said, card ? CARD_COPIED : ''].filter(Boolean).join('. '));
+    // (One toast at a time: the cards left with nobody, what came along, then the card's copy.)
+    const words = [nobody, said, card ? CARD_COPIED : ''].filter(Boolean).join('. ');
+    if (words) toast(words);
   }
 
   const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };

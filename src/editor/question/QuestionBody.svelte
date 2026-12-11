@@ -13,7 +13,18 @@
   import { questionText } from '../../lib/buzz';
   import { clip } from '../../lib/buzzproto';
   import { take, type ClueSide, type Place, type Side } from '../../lib/nav.svelte';
-  import { cardSlides, clueCardName, questionSlides, type CardGoesTo, type ClueCard, type ExtraSlide, type Slide, type TextEl } from '../../lib/model';
+  import {
+    cardSlides,
+    clueCardName,
+    questionSlides,
+    type CardGoesTo,
+    type ClueCard,
+    type ExtraSlide,
+    type FinalRound,
+    type Slide,
+    type TextEl,
+    type Tiebreaker,
+  } from '../../lib/model';
   import type { SlideHolder } from '../../lib/ops';
   import CardBar from '../CardBar.svelte';
   import PhoneCardPreview from '../PhoneCardPreview.svelte';
@@ -21,6 +32,7 @@
   import SlideEditor from '../slide/SlideEditor.svelte';
   import SlideTabs, { slideKeyOf } from '../SlideTabs.svelte';
   import { cardSteps, type CardHolder } from './cardsteps.svelte';
+  import { copyQuestion, pasteCopiedQuestion } from './questionclip';
   import QuestionQuick from './QuestionQuick.svelte';
 
   let {
@@ -42,6 +54,7 @@
     masked = false,
     peeked = false,
     recapwhose,
+    home,
   }: {
     /** The Question: the Final's round, the tiebreaker, a question button dressed as a clue (questionHolder). */
     holder: SlideHolder & CardHolder;
@@ -77,6 +90,8 @@
     peeked?: boolean;
     /** Which answers the note's Turn off is for, in its tooltip. */
     recapwhose?: string;
+    /** Its whole question can be copied and pasted (📋 Copy question, 📋 Paste question): which home this is. Left out: not. */
+    home?: 'final' | 'tiebreaker';
   } = $props();
 
   const win = $derived(layout === 'window');
@@ -121,6 +136,19 @@
     qField?.focus();
   }
 
+  /** Where the tab open now is. */
+  const openPlace = (): Place =>
+    shown === 'card' ? place('card', card!.id) : shown === 'a' ? place('a') : place('q', (qslide as Partial<ExtraSlide> | undefined)?.id);
+
+  // ---------- The whole question, copied and pasted ----------
+  const copyWhole = () => home && copyQuestion({ home, holder: holder as FinalRound | Tiebreaker, name });
+  function pasteWhole(): void {
+    if (!home) return;
+    const done = pasteCopiedQuestion({ home, holder: holder as FinalRound | Tiebreaker, name, place: place('q'), undoPlace: openPlace() });
+    // (The question that came in, from its first slide.)
+    if (done) ((onCard = false), (side = 'q'), (qi = 0), (ci = 0));
+  }
+
   // ---------- Its cards' steps ----------
   const steps = cardSteps({
     holder: () => holder,
@@ -129,7 +157,7 @@
     goes: (to) => goes.label(to, false),
     full: () => full,
     place: (id) => (id ? place('card', id) : place('q')),
-    openPlace: () => (shown === 'card' ? place('card', card!.id) : shown === 'a' ? place('a') : place('q', (qslide as Partial<ExtraSlide> | undefined)?.id)),
+    openPlace,
     at: () => cardAt,
     open: (i) => (i < 0 ? ((onCard = false), (side = 'q')) : ((onCard = true), (ci = i))),
   });
@@ -209,6 +237,8 @@
     fulltitle,
   }}
   onadded={() => void tick().then(() => qField?.focus())}
+  onquestioncopy={home && copyWhole}
+  onquestionpaste={home && pasteWhole}
 />
 {#if shown === 'card' && card}
   <CardBar

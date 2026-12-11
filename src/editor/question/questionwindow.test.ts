@@ -45,6 +45,8 @@ describe('a question button’s window', () => {
     ]);
     for (const t of ['＋ Add slide', '＋ 🤫 Card', '⧉ Duplicate slide', '📋 Copy slide', '🗑 Delete slide']) expect(tool(body, t)).not.toMatch(/ disabled/);
     expect(tool(body, '📋 Paste slide')).toMatch(/ disabled/);
+    // (A whole question copies between a tile, a Final and the tiebreaker, never to or from a button.)
+    expect(tool(body, '📋 Question ▾')).toBeNull();
   });
 
   it('while viewers see it: the cards’ and the answer’s tabs are shut, and nothing on them is in it', () => {

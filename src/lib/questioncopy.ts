@@ -43,7 +43,7 @@ export interface PastedQuestion {
 
 export const PARTNER_REFUSES = 'A partner clue’s cards are its game: make the tile Standard first';
 /** Why a question can't be pasted there ('': it can). */
-export const pasteRefused = (target: Pick<QuestionTarget, 'type'>): string => (target.type === 'partner' ? PARTNER_REFUSES : '');
+export const pasteRefused = (target: Partial<QuestionTarget>): string => (target.type === 'partner' ? PARTNER_REFUSES : '');
 
 /** Players type their answers there (a tile's ✍ works on a Standard tile only; a Final's is on unless unticked). */
 function typed(h: QuestionTarget, home: QuestionHome): boolean {

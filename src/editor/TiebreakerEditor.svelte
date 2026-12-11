@@ -129,6 +129,7 @@
       stylescope="round-qa"
       layout="page"
       recapwhose="Every answer"
+      home="tiebreaker"
     />
   {/if}
 </div>

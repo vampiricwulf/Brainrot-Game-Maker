@@ -1,7 +1,7 @@
 <!--
   The slide tabs of a clue that isn't on a board (the tiebreaker, a Final) or a slides round's: its question slides in
   the order they show, then the answer, and right after them the open slide's group (SlideGroup: ＋ Add slide, ⧉
-  Duplicate slide, 📋 Copy slide, 📋 Paste slide ▾, ◀ ▶, 🗑 Delete slide apart). On a tab: ←/→ (Home/End) open the
+  Duplicate slide, 📋 Copy slide, 📋 Paste slide ▾, 📋 Question ▾, ◀ ▶, 🗑 Delete slide apart). On a tab: ←/→ (Home/End) open the
   slide beside it; on a question slide's tab Ctrl+D duplicates it (even the only one), and with several Alt+←/→ move
   it, Delete deletes it; Ctrl+C / Ctrl+V copy the slide and paste the copied one as a new slide. A right-click on a tab
   (or Shift+F10 on it) gives its menu. Each change is one named step. Its 🤫 cards have tabs here too (after the
@@ -32,6 +32,7 @@
   import { addClueSlide, deleteClueSlide, duplicateClueSlide, insertClueSlide, moveClueSlide, type SlideHolder } from '../lib/ops';
   import { isMenuKey, keyMenu, showMenu } from '../lib/menustate.svelte';
   import { slideTabMenu, slideTabTitle, tabFor, tabOpens, type SlideTabRow } from '../lib/slidetabs';
+  import { questionCopied } from './question/questionclip';
   import { slideHasContent } from '../lib/usage';
   import { copyIsTheBrowsers } from '../lib/undokeys';
   import SlideGroup from './SlideGroup.svelte';
@@ -50,6 +51,8 @@
     peeked = false,
     newslide,
     onadded,
+    onquestioncopy,
+    onquestionpaste,
   }: {
     /** Its slides: the question slides, and the answer (none in a slides round). */
     holder: SlideHolder & { answerSlide?: Slide };
@@ -96,6 +99,9 @@
     newslide?: (slide: Slide) => void;
     /** After ＋ Add slide or ⧉ Duplicate: the keys go to the new slide's text box. */
     onadded?: () => void;
+    /** 📋 Question ▾'s 📋 Copy question and 📋 Paste question (a Final's and the tiebreaker's: SlideGroup). */
+    onquestioncopy?: () => void;
+    onquestionpaste?: () => void;
   } = $props();
 
   const qslides = $derived(questionSlides(holder));
@@ -408,6 +414,9 @@
     onpaste={pasteSlide}
     onmove={moveOpen}
     ondelete={deleteOpen}
+    {onquestioncopy}
+    {onquestionpaste}
+    questionCopied={questionCopied()}
   >
     {#snippet cardButton()}
       {#if cards}

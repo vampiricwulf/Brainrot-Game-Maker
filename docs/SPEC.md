@@ -519,6 +519,26 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   The Final, the tiebreaker and the button mount one `QuestionBody` (question/QuestionBody.svelte), with the steps on a
   card written once (cardsteps.svelte.ts); a tile's window has the same parts in its own order. The body reads the game
   being edited (`editedGame()`): in ✎ Edit board during a show, the played one.
+- **Copying a question between homes**: a question is five parts, its question slides, answer slide, 📝 host notes, multiple
+  choices and 🤫 cards; everything else a home has is its own. **📋 Question ▾** in the slide's group (§5.3) of a tile's,
+  a Final's and the tiebreaker's editor has 📋 Copy question and 📋 Paste question (questionclip.ts over
+  lib/questioncopy.ts); a button's window and a slides round have neither, nor has a tiebreaker that's off.
+  - **One slot** (`clipboard.clue`, with `clueFrom` and `clueName`, never saved): 📋 Copy question on a tile is 📋 Copy clue,
+    the whole tile; on a Final or the tiebreaker it makes a Standard clue of the five parts. So each paste takes what its
+    name says: a **question** is the five parts, a **clue** the whole tile. 📋 Paste clue here on a Final's or the
+    tiebreaker's copy makes a Standard tile at the row's value, buzz-in, with the game's default countdown.
+  - **📋 Paste question** is one step, replaces the five parts (with fresh ids) and keeps the rest: a Final's name, category,
+    Think time, typed tick and rules; the tiebreaker's countdown and ✍ tick; a tile's Type, Value, face, 🎁, 🚫 No Pass,
+    countdown and ✍ tick. Only a tile's ⬚ Empty and No answer marks go, as a question with an answer arrives (No answer
+    stays for a copy of a No answer tile). A 🤝 partner clue refuses it: its cards are its game.
+  - **Choices** travel only from a home whose players type their answers (a Standard tile or the tiebreaker with ✍, a Final
+    unless unticked): elsewhere the maker doesn't see them. Where this home's own tick is off they wait, and the note says so.
+  - **Cards** keep their names; six at most. One whose Goes to this home hasn't got goes to nobody: "whoever picked it" and
+    "everyone else" are a tile's, "everyone playing" a Final's, the tiebreaker's and a 💰 tile's, a partner clue's parts no
+    one else's. (📋 Paste clue here maps a Final's or the tiebreaker's the same way.)
+  - **One note** says it ("Pasted the question of Memes $400 onto Final Jeopardy! · 1 card now goes to nobody: Leader
+    hint"), with Undo when something was replaced; the first paste since the page opened also says what stays the home's own.
+    What the question uses comes along into another game, as a pasted clue's does.
 - **Tile face**: by default a tile shows its value. Optionally, show custom text or an image instead ("???", an emoji,
   a meme face). The value still drives the prefilled score.
 - Validation panel: empty clues, missing answers, broken media, and duplicate player colors.
@@ -552,8 +572,8 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
 - **Slide tabs** (a clue's, the tiebreaker's, a Final's, a question button's, a slides round's): right after them, one group for the open
   slide (SlideGroup), always there and greyed where it can't act, all the same small button: ＋ Add slide (＋ 🤫 Card) · ⧉ Duplicate slide · 📋 Copy
   slide · 📋 Paste slide (the safe paste: the copied slide as a new slide after this one, before the answer from the
-  Answer's tab; its ▾: Paste over this slide, one undo step with ↶ Undo in the note) · ◀ ▶ · 🗑 Delete slide apart at the
-  right. On a 🤫 card's tab they're the card's: ⧉ Duplicate card, ◀ ▶ among the cards, 🗑 Delete card (it left the card's
+  Answer's tab; its ▾: Paste over this slide, one undo step with ↶ Undo in the note) · 📋 Question ▾ (a tile's, a Final's and
+  the tiebreaker's: 📋 Copy question, 📋 Paste question, §5.2) · ◀ ▶ · 🗑 Delete slide apart at the right. On a 🤫 card's tab they're the card's: ⧉ Duplicate card, ◀ ▶ among the cards, 🗑 Delete card (it left the card's
   bar). The tab row stays one line from 900 px up (the tabs scroll first). A right-click on a tab, or Shift+F10 on it,
   opens it with its menu (slidetabs.ts, in the one order): a question slide's ⧉ Duplicate slide · 📋 Copy slide · 📋
   Paste as a new slide after it · 📋 Paste over it · ◀ Move earlier · ▶ Move later · 🗑 Delete slide; the Answer's 📋

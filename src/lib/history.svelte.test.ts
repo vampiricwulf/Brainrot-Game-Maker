@@ -461,7 +461,7 @@ describe('undo history: named steps', () => {
     vi.advanceTimersByTime(700);
     off();
     expect(history.entries[0].label).toBe('Theme preset: Neon');
-    expect(told).toHaveBeenCalledWith(history.entries[0]);
+    expect(told).toHaveBeenCalledWith(history.entries[0], '');
     // A quick change to the same setting after it is its own step, not joined to the named one.
     g.theme.preset = 'pastel';
     await seen();

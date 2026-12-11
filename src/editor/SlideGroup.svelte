@@ -2,7 +2,9 @@
   The open slide's buttons, one group right after the slide tabs (the clue editor's and SlideTabs'): ＋ Add slide (and
   ＋ 🤫 Card), ⧉ Duplicate slide, 📋 Copy slide, 📋 Paste slide (as a new slide; its ▾: over this one, one undo step), ◀ ▶,
   then 🗑 Delete slide apart at the right. Always there, greyed where the open tab can't do it (the Answer); on a 🤫
-  card's tab they're the card's (⧉ Duplicate card, ◀ ▶ among the cards, 🗑 Delete card).
+  card's tab they're the card's (⧉ Duplicate card, ◀ ▶ among the cards, 🗑 Delete card). Where the whole question can be
+  copied (a tile's, a Final's and the tiebreaker's editor), 📋 Question ▾ after 📋 Paste slide has 📋 Copy question and
+  📋 Paste question (one button, so the group still fits beside the tabs of a laptop's clue editor).
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
@@ -24,6 +26,9 @@
     onpaste,
     onmove,
     ondelete,
+    onquestioncopy,
+    onquestionpaste,
+    questionCopied = false,
   }: {
     /** The tab open: a question slide, the Answer or a 🤫 card. */
     tab: 'q' | 'a' | 'card';
@@ -46,6 +51,11 @@
     onpaste: (over: boolean) => void;
     onmove: (d: -1 | 1) => void;
     ondelete: () => void;
+    /** 📋 Question ▾'s 📋 Copy question and 📋 Paste question, on whichever tab (left out: not offered: a slides round, a button's window). */
+    onquestioncopy?: () => void;
+    onquestionpaste?: () => void;
+    /** A question (or a whole clue) is copied. */
+    questionCopied?: boolean;
   } = $props();
 
   const card = $derived(tab === 'card');
@@ -100,6 +110,29 @@
       title={copied ? 'Paste over this one instead' : noCopy}>▾</button
     >
   </span>
+  {#if onquestioncopy && onquestionpaste}
+    <button
+      class="ghost small"
+      onclick={(e) =>
+        dropMenu(e, [
+          {
+            label: '📋 Copy question',
+            hint: 'Its slides, answer, notes, choices and 🤫 cards, to paste in a tile’s, a Final’s or the tiebreaker’s editor, here or in another game',
+            onclick: onquestioncopy,
+          },
+          {
+            label: '📋 Paste question',
+            disabled: !questionCopied,
+            hint: questionCopied
+              ? 'In place of this one: its slides, answer, notes, choices and 🤫 cards. The countdown and the ✍ tick here stay (Undo brings this one back)'
+              : 'Copy a question first (📋 Copy question, or 📋 Copy clue in a tile’s menu)',
+            onclick: onquestionpaste,
+          },
+        ])}
+      aria-haspopup="menu"
+      title="Copy the whole question, or paste a copied one in place of this">📋 Question ▾</button
+    >
+  {/if}
   <button
     class="ghost small"
     onclick={() => onmove(-1)}

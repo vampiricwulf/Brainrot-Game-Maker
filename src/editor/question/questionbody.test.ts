@@ -24,14 +24,17 @@ describe('the Question editor’s body', () => {
     expect(body).toContain('data-field="round-notes"');
     expect(body).toContain('🤫 Tip: only the players you send it to see it, never on stream. It starts with everyone playing');
     expect(body).not.toContain('••••');
+    expect(body).toContain('📋 Question ▾');
   });
 
   it('in the tiebreaker’s: for the tied players; off, there is none', () => {
     const page = () => render(TiebreakerEditor).body;
     expect(page()).toContain('Type the tiebreaker question…');
+    expect(page()).toContain('📋 Question ▾');
     expect(page()).toContain('🤫 Tip: only the tied players you send it to see it, never on stream. It starts with the tied players');
     delete app.game.tiebreaker;
     expect(page()).toContain('No tiebreaker in this game.');
     expect(page()).not.toContain('role="tab"');
+    expect(page()).not.toContain('📋 Question ▾');
   });
 });
