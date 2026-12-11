@@ -2073,11 +2073,11 @@ there.
      or the phones, which say "Get ready… / Don't buzz yet" with no Pass; `0` lets go of the pick and opens nothing, there's
      no ↺ Reset, and the buzzers' row says "Buzzers off on this tile until you open them (U) · 1–6 only picks a player, 0
      lets go". `U` (or 🔔 Open the buzzers, there with a player picked too) lets the pick go and opens them: an ordinary
-     buzz-in tile from then on, till it's opened again. Its row then says ▦ Done ▶ board where an ordinary tile's says
+     buzz-in tile from then on, till it's opened again, and viewers see "🔔 Buzz now!" as in a game set to "When I press U". Its row then says ▦ Done ▶ board where an ordinary tile's says
      reveal the answer.
      **▦ Done's check asks about a picked player only with points to give**: "Ann is picked and has no points for this tile
      yet." when the amount its buttons would give (the Amount box, else the tile's value) isn't 0, never at 0; nor, on a ✍
-     one worth 0, about the answers not judged.
+     one, about the answers not judged when that amount is 0.
 3. Optional timer starts automatically or manually: ⚖ Rules › Countdown's **Start the countdown when a question shows**
    starts it as a clue opens, the tiebreaker opens or a question pop-up shows (`autoTimer`; actions.ts for the pop-up,
    leaving a clue's countdown already running alone), at the question's own seconds, else `defaultTimerSeconds` (0:

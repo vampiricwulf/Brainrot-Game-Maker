@@ -81,7 +81,7 @@
   import CuePlayer from './CuePlayer.svelte';
   import { cueRow, ownFile, soundUrl } from './cues';
   import { choiceStrip, JOIN_ROOM, PILL_BAND, QUESTION_BAND, slideFit, TIMER_BAND, TIMER_CORNER, TIMER_ROOM, wallStrip } from './stagefit';
-  import { questionText, teamsOn } from '../lib/buzz';
+  import { buzzOpensShut, questionText, teamsOn } from '../lib/buzz';
   import { answeringWords, questionsOnAir, roundAskingSomeone, roundPlayers, type RoundOnAir } from '../lib/onair';
   import { letter, pickOf, rightChoice, usableChoices, type UsableChoice } from '../lib/choices';
   import { foldLines } from '../lib/buzzproto';
@@ -658,10 +658,13 @@
     if (session.phase === 'slides') return 'corner';
     return null;
   });
-  /** The host just opened the buzzers ("When I press U"): a cue on the clue's slide while they're open. */
+  /**
+   * The host just opened the buzzers ("When I press U", or a tile with no answer step, which always waits for U): a cue on
+   * the clue's slide while they're open.
+   */
   const buzzNow = $derived(
     !!live.room &&
-      game.settings.buzzArm === 'host' &&
+      (game.settings.buzzArm === 'host' || (session.phase === 'clue' && buzzOpensShut(info?.clue))) &&
       ((session.phase === 'clue' && !own && !session.revealed) || (session.phase === 'tiebreaker' && !session.tiebreakerRevealed)) &&
       live.buzz?.phase === 'armed' &&
       !live.overlay,
@@ -1562,8 +1565,8 @@
     </div>
   {/if}
 
-  <!-- Buzzers opened by the host (⚖ Rules › Countdown: "When I press U"): viewers see it, a light around the stage and a
-     moment's "🔔 Buzz now!". -->
+  <!-- Buzzers opened by the host (⚖ Rules › Countdown: "When I press U", or a tile with no answer step, always opened with
+     U): viewers see it, a light around the stage and a moment's "🔔 Buzz now!". -->
   {#if buzzNow}
     <div class="buzz-now" data-buzz-now aria-hidden="true">
       <!-- (Not after a miss: "🔔 Buzzers open" says it there, with who may still buzz.) -->

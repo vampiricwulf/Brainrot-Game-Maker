@@ -8,7 +8,8 @@
 // needs `npm ci` in buzzer/) its buzzers stay off until U, whatever Buzzers open says: the phones say "Get ready…" with
 // no Pass, a number only picks a player (nobody is answering on stage or phones), 0 only lets go, there's no ↺ Reset, and
 // a reload or opening it again has them off again; after U it's an ordinary buzz-in tile. A ✍ one has the phones' box to
-// type in from the open, and worth nothing it's left with the answers not judged. An older Daily Double ticked No answer plays with no answer step too. Start's
+// type in from the open, and worth nothing it's left with the answers not judged. An older Daily Double ticked No answer
+// plays with no answer step too, and so does an older partner clue, whose box never says 👁 Reveal answer. Start's
 // placement at random: on a board whose only free tiles are Just slides no Daily Double and no partner clue is placed,
 // and the boxes' lines on the board page say there's room for none; with one Standard tile among them, the Daily Double
 // goes on that one.
@@ -214,6 +215,8 @@ const buzzRow = (page) => {
 };
 /** Who is picked in the host panel: their rows' count. @param {import('playwright-core').Page} page */
 const pickedCount = (page) => playerRowsIn(page).locator('.sel[aria-pressed="true"]').count();
+/** "🔔 Buzz now!" and the light around the stage, as viewers see them. @param {import('playwright-core').Page} page */
+const buzzCue = (page) => stageBoxIn(page).locator('[data-buzz-now]');
 /** "🎤 Ann" over the stage: somebody is answering. @param {import('playwright-core').Page} page */
 const answeringOn = (page) => stageBoxIn(page).locator('.mic').count();
 const WAITS = 'Buzzers off on this tile until you open them (U) · 1–3 only picks a player, 0 lets go';
@@ -359,12 +362,15 @@ try {
   await buzzed.keyboard.press('0');
   await until(async () => (await pickedCount(buzzed)) === 0);
   await stays(bob, 'Get ready…', '0 lets the pick go and opens nothing');
+  assertEq(await buzzCue(buzzed).count(), 0, 'and the stage has no 🔔 Buzz now! yet');
   await buzzed.keyboard.press('1');
   await until(async () => (await pickedCount(buzzed)) === 1);
   await buzzed.keyboard.press('u');
   await says(ann, 'BUZZ!');
   await says(bob, 'BUZZ!');
   assertEq([await pickedCount(buzzed), await at.waits.count(), await at.reset.count()], [0, 0, 1], 'U opens them, the pick let go first, and ↺ Reset is there');
+  await buzzCue(buzzed).getByText('🔔 Buzz now!').waitFor();
+  assert(true, 'and viewers see it: 🔔 Buzz now! on the stage, though this game’s buzzers open with the clue');
   assertEq((await at.row.boundingBox())?.height, height, 'the row keeps its height');
   await pass(ann).waitFor();
   // Put back with no points, and opened again: off again.
@@ -387,6 +393,7 @@ try {
   await says(ann, "You're answering!");
   await until(async () => (await answeringOn(buzzed)) === 1, { what: 'Ann answering on stage' });
   assertEq(await pickedCount(buzzed), 1, 'after U it is an ordinary buzz-in tile: Ann’s phone buzzes, and she answers');
+  await buzzCue(buzzed).waitFor({ state: 'detached' });
   await buzzed.keyboard.press('Shift+Enter');
   await says(bob, 'BUZZ!');
   await bob.locator('#buzz').dispatchEvent('pointerdown');
@@ -454,6 +461,57 @@ try {
   await old.keyboard.press('n');
   assert(await until(() => played(old, 's0')), 'judged, then N: back to the board, the tile used');
   await old.context().close();
+
+  // =====================================================================================================================
+  section('An older partner clue ticked No answer: judged, it is ▦ Done ▶ board next, never 👁 Reveal answer');
+  const pair = await showWith(
+    'older partner clue',
+    gameOf('Older pair', [
+      [
+        'Memes',
+        [
+          slidesTile('s0', 'Describe a meme', {
+            type: 'partner',
+            partner: {
+              game: 'describe',
+              giver: 'partner',
+              got: { giver: 100, guesser: 50 },
+              missed: { giver: 0, guesser: -50 },
+              partnerSafe: true,
+              points: 'game',
+              steal: true,
+            },
+          }),
+          tile('q2', 'Which dog says wow?', 'Doge'),
+        ],
+      ],
+    ]),
+  );
+  await pair.keyboard.press('p');
+  await pair.keyboard.press('1');
+  await tileIn(pair, 's0').click();
+  await stageBoxIn(pair).locator('[data-partner-up]').waitFor();
+  await pair.keyboard.press('2');
+  await pair.keyboard.press('Enter');
+  await slideOn(pair).waitFor();
+  // (The app holds ✔ / ✘ back a second after the question went up.)
+  await sleep(1100);
+  await pair.keyboard.press('Shift+Enter');
+  const stealRow = hostPanelIn(pair).locator('[data-partner-steal]');
+  await stealRow.getByText('🔔 Steal!').waitFor();
+  await pair.keyboard.press('3');
+  await until(async () => (await pickedCount(pair)) === 1);
+  await pair.keyboard.press('Shift+Enter');
+  await stealRow.getByText('🔔 Nobody stole it: everyone missed (▦ Done ▶ board)').waitFor();
+  const nextSays = (await hostPanelIn(pair).locator('[data-partner-next]').getAttribute('title')) ?? '';
+  assert(nextSays.startsWith('Next: ▦ Done ▶ board'), `nobody is left to steal it: its box says so, and what is next (${nextSays})`);
+  assert(await until(() => flowIs(pair, '▦ Done ▶ board')), 'as the blue button does');
+  await until(async () => (await pickedCount(pair)) === 0);
+  await pair.keyboard.press('Enter');
+  await toastsIn(pair, { hasText: 'Everyone missed the steal: N goes back to the board' }).waitFor();
+  await pair.keyboard.press('n');
+  assert(await until(() => played(pair, 's0')), 'and N does: the board, the tile used');
+  await pair.context().close();
 
   // =====================================================================================================================
   section('Start game places no Daily Double and no partner clue on a Just slides tile');
