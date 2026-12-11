@@ -237,10 +237,18 @@ describe('Undo, the Log and the roster', () => {
   it('a player taken out isn’t judged; one judged before they left has it again when put back', () => {
     const { session, game, judge, has } = setup();
     judge('a', true);
-    const gone = removePlayer(session, 'a')!;
+    removePlayer(session, 'a');
     expect(finalJudge(session, game, 'a', true)).toBe(false);
-    restorePlayer(session, gone);
+    restorePlayer(session, 'a');
+    // Back in the show and at the end of the reveals, with the reward and the points.
+    expect([session.players.map((p) => p.id), session.final!.order]).toEqual([
+      ['b', 'c', 'a'],
+      ['c', 'b', 'a'],
+    ]);
     expect([has('tix')[0], score(session, 'a')]).toEqual([1, 1100]);
+    // Judged again as anyone.
+    judge('a', false);
+    expect([has('tix')[0], score(session, 'a')]).toEqual([0, 900]);
   });
 });
 
