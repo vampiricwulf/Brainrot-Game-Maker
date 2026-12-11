@@ -714,17 +714,17 @@ try {
   // =====================================================================================================================
   section('The editor: 🙈 Hidden in play beside Value, and what Tile shows says with it');
   const [first] = game().rounds;
-  // (No tokens: the options' row has their controls too, and at 1280 in a wide font they leave no room for the tick's.)
+  // (The game has tokens, so 🎁 Gives… is in the options' row too; a wheel tile's, a Daily Double's and a 💰 tile's are measured.)
   const ed = await editorWith('the editor', {
     ...game(),
-    statFields: [],
+    wheels: [{ id: 'w1', name: 'Wheel of doom', segments: ['Yes', 'No'].map((label, i) => ({ id: `s${i}`, label, weight: 1 })) }],
     rounds: [
       {
         ...first,
         categories: [
-          { id: 'c0', title: 'Memes', clues: [tile('a', 200), tile('b', 400), tile('c', 600)] },
+          { id: 'c0', title: 'Memes', clues: [tile('a', 200), tile('b', 400), tile('c', 600, { wager: true })] },
           { id: 'c1', title: 'Cheese', clues: [tile('d', 200), tile('e', 400, { empty: true }), tile('f', 600, { tileFace: { image: 'm_face' } })] },
-          { id: 'c2', title: 'Dogs', clues: [tile('g', 200), tile('h', 400), tile('i', 600)] },
+          { id: 'c2', title: 'Dogs', clues: [tile('g', 200, { type: 'wheel', wheelId: 'w1' }), tile('h', 400), tile('i', 600, { type: 'dailyDouble' })] },
         ],
       },
     ],
@@ -764,21 +764,43 @@ try {
     await openMenu(ed).getByRole('menuitem', { name }).click();
     await openMenu(ed).waitFor({ state: 'detached' });
   };
-  /** The options' row is no taller for the tick (measured against itself without it: where the row breaks goes by the fonts). @param {string} when */
+  /**
+   * The options' row is no taller than it was before it had the tick: measured against itself without it, with the gaps,
+   * boxes and words in brackets it had then (where the row breaks goes by the fonts). @param {string} when
+   */
   const noTaller = async (when) => {
-    for (const width of [1000, 1280, 1400, 1600]) {
+    for (const width of [1000, 1280, 1400, 1600, 1920]) {
       await ed.setViewportSize({ width, height: 900 });
-      const [tall, without] = await hide.evaluate((box) => {
+      const [tall, before] = await hide.evaluate((box) => {
         const label = /** @type {HTMLElement} */ (box.closest('label'));
         const row = /** @type {HTMLElement} */ (label.parentElement);
         const after = label.nextSibling;
         const heights = [row.offsetHeight];
+        /** @type {[string, Partial<CSSStyleDeclaration>][]} */
+        const was = [
+          ['input.worth', { width: '9ch' }],
+          ['input.face', { width: '12ch', paddingInline: '8px' }],
+          ['.tool-pick', { maxWidth: 'none' }],
+          ['.check :is(.mid-words, .typed-words)', { display: innerWidth > 1300 ? 'inline' : 'none' }],
+          ['.check .wide-words', { display: innerWidth > 1599 ? 'inline' : 'none' }],
+          ['.field .mid-words', { display: 'none' }],
+        ];
         label.remove();
+        row.style.columnGap = '12px';
+        const changed = [row];
+        for (const [which, style] of was) {
+          for (const e of /** @type {NodeListOf<HTMLElement>} */ (row.querySelectorAll(which))) {
+            Object.assign(e.style, style);
+            changed.push(e);
+          }
+        }
         heights.push(row.offsetHeight);
+        for (const e of changed) e.removeAttribute('style');
         row.insertBefore(label, after);
         return heights;
       });
-      assert(tall <= without, `at ${width}, ${when}: the options’ row is no taller with the tick (${tall}, ${without} without it)`);
+      // (A line more is 17 px at least; a few are only which boxes share one.)
+      assert(tall <= before + 5, `at ${width}, ${when}: the options’ row is no taller than before it had the tick (${tall}, ${before} then)`);
     }
     await ed.setViewportSize({ width: 1280, height: 720 });
   };
@@ -830,6 +852,17 @@ try {
     'a tile with a picture and no words: the picture stays, no “?” is promised',
   );
   await closeTile();
+  for (const [cat, row, what] of /** @type {const} */ ([
+    [2, 0, 'a wheel tile'],
+    [2, 2, 'a Daily Double'],
+    [0, 2, 'a 💰 wager tile'],
+  ])) {
+    await editTile(cat, row).click();
+    await dlg.waitFor();
+    assertEq(await dlg.locator('[data-clue-reward]').count(), 1, `${what} in a game with tokens: 🎁 is in its options’ row`);
+    await noTaller(what);
+    await closeTile();
+  }
 
   section('The board page: 🙈 in the tile’s menu, the row’s and the category’s');
   await editTile(2, 1).click({ button: 'right' });

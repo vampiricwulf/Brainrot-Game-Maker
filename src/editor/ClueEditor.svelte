@@ -362,7 +362,7 @@
         {#if clue.type === 'wheel'}
           <label class="field">
             Which wheel
-            <select bind:this={toolBox} value={clue.wheelId ?? ''} disabled={clue.empty} onchange={(e) => pickTool('wheel', e.currentTarget)}>
+            <select class="tool-pick" bind:this={toolBox} value={clue.wheelId ?? ''} disabled={clue.empty} onchange={(e) => pickTool('wheel', e.currentTarget)}>
               <option value="">Choose a wheel…</option>
               {#if clue.wheelId && clue.wheelId !== PLAYER_WHEEL && !app.game.wheels.some((w) => w.id === clue.wheelId)}
                 <option value={clue.wheelId}>⚠ Deleted wheel — pick another</option>
@@ -386,7 +386,7 @@
         {:else if clue.type === 'dice'}
           <label class="field">
             Which dice
-            <select bind:this={toolBox} value={clue.diceId ?? ''} disabled={clue.empty} onchange={(e) => pickTool('dice', e.currentTarget)}>
+            <select class="tool-pick" bind:this={toolBox} value={clue.diceId ?? ''} disabled={clue.empty} onchange={(e) => pickTool('dice', e.currentTarget)}>
               <option value="">Choose dice…</option>
               {#if clue.diceId && !tileDice(app.game, clue.diceId)}<option value={clue.diceId}>⚠ Deleted dice — pick another</option>{/if}
               {#if app.game.dice.length}
@@ -404,7 +404,7 @@
             <button disabled={clue.empty} onclick={() => (tool = { kind: 'dice', id: clue.diceId! })} title="Change these dice">✎ Edit dice</button>
           {/if}
         {/if}
-        <!-- (Under 1600px its words in brackets go, so 🖼️ Tile image keeps the row: its name and tooltip keep them.) -->
+        <!-- (Under 1600px, or with more in the row, its words in brackets go, so 🖼️ Tile image keeps the row: its name and tooltip keep them.) -->
         <label class="check" title="⬚ Empty tile (not played): the board shows a blank here"
           ><input
             type="checkbox"
@@ -451,6 +451,7 @@
           Value
           <!-- Whole points, never below 0 (blank: the row's value). -->
           <input
+            class="worth"
             type="number"
             min="0"
             step="1"
@@ -715,18 +716,39 @@
   .face {
     width: 12ch;
   }
-  @media (max-width: 1300px) {
+  /* (Empty's, and Tile shows' on a tile whose value is hidden: their tooltips say the same. With 🎁, a wheel or dice or a
+     💰 wager tile's long words in the row too, there's no room for them at any width.) */
+  .opts:has(.gives, .tool-pick, .type.wager) .mid-words {
+    display: none;
+  }
+  @media (max-width: 1599px) {
     .opts {
       column-gap: 9px;
     }
-    .opts :global(.more-words) {
-      display: none;
-    }
-  }
-  /* (Empty's, and Tile shows' on a tile whose value is hidden: their tooltips say the same.) */
-  @media (max-width: 1599px) {
+    .opts :global(.more-words),
     .mid-words {
       display: none;
+    }
+    .tool-pick {
+      max-width: 130px;
+    }
+  }
+  /* (What makes room for the Value's tick on a 1280 laptop and narrower: the boxes, down to what they hold. Value goes
+     without its up and down buttons, which took as much.) */
+  @media (max-width: 1300px) {
+    .opts {
+      column-gap: 8px;
+    }
+    .opts input.worth {
+      width: 7ch;
+      appearance: textfield;
+    }
+    .worth::-webkit-inner-spin-button {
+      appearance: none;
+    }
+    .face {
+      width: 11ch;
+      padding-inline: 5px;
     }
   }
   /* (✍'s and No Pass's are the row's last to show: with them a laptop's row spills Tile shows onto a row of its own, and
