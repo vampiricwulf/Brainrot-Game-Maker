@@ -11,7 +11,9 @@
 //    picture. A question pop-up over the tile is judged at its own worth, and its Amount goes with it.
 // 4. With the audience window open the host's own window says the value, with 🙈; the audience window says "?".
 // 5. The stage keeps its size through it. 6. What Tile shows says, long, right to left or an emoji, in a hidden value's
-//    place. 8. A reload mid-show keeps what was shown.
+//    place. 7. The editor: the tick beside Value, what Tile shows says with it and without, its 🙈 on the board page, the
+//    tile's, the row's and the category's menus, 📋 Copy clue; the options' row no taller for it. 8. A reload mid-show
+//    keeps what was shown.
 import { pathToFileURL } from 'node:url';
 import {
   anyway,
@@ -171,16 +173,24 @@ const watch = (p, name) => {
   return p;
 };
 /**
- * A game started in a window of its own, Ann picking. @param {string} name @param {object} g
+ * A game open in the editor, in a window of its own. @param {string} name @param {object} g
  * @param {import('playwright-core').BrowserContextOptions} [opts]
  */
-async function show(name, g, opts = { viewport: { width: 1280, height: 720 } }) {
+async function editorWith(name, g, opts = { viewport: { width: 1280, height: 720 } }) {
   const ctx = await browser.newContext(opts);
   const page = watch(await ctx.newPage(), name);
   await page.goto(pathToFileURL(file).href);
   await openGameFile(page, { name: 'Hidden values.brainrot', mimeType: 'application/zip', buffer: await packGame(g, PICTURE) });
   await page.getByText(/^Opened “/).waitFor();
   await editorReady(page);
+  return page;
+}
+/**
+ * A game started in a window of its own, Ann picking. @param {string} name @param {object} g
+ * @param {import('playwright-core').BrowserContextOptions} [opts]
+ */
+async function show(name, g, opts) {
+  const page = await editorWith(name, g, opts);
   await page.getByRole('button', { name: '▶ Play' }).click();
   await page.getByRole('button', { name: 'Start game ▶' }).waitFor();
   await startNewGame(page);
@@ -700,6 +710,166 @@ try {
   await until(async () => (await line(audTile)) === `$${BARE}`, { what: 'the value on the audience’s board' });
   assertEq(await tileIn(host, 'bare').getAttribute('data-worth'), null, 'on the host’s board the mark is gone with it');
   await host.context().close();
+
+  // =====================================================================================================================
+  section('The editor: 🙈 Hidden in play beside Value, and what Tile shows says with it');
+  const [first] = game().rounds;
+  const ed = await editorWith('the editor', {
+    ...game(),
+    rounds: [
+      {
+        ...first,
+        categories: [
+          { id: 'c0', title: 'Memes', clues: [tile('a', 200), tile('b', 400), tile('c', 600)] },
+          { id: 'c1', title: 'Cheese', clues: [tile('d', 200), tile('e', 400, { empty: true }), tile('f', 600, { tileFace: { image: 'm_face' } })] },
+          { id: 'c2', title: 'Dogs', clues: [tile('g', 200), tile('h', 400), tile('i', 600)] },
+        ],
+      },
+    ],
+  });
+  const dlg = ed.getByRole('dialog', { name: 'Edit clue' });
+  const hide = dlg.getByRole('checkbox', { name: '🙈 Hidden in play', exact: true });
+  const shows = dlg.locator('[data-field="tile-face"]');
+  /** A box's label: what it says, and its tooltip. @param {import('playwright-core').Locator} box */
+  const labelOf = (box) =>
+    box.evaluate((e) => {
+      const l = /** @type {HTMLElement} */ (e.closest('label'));
+      return [(l.textContent ?? '').replace(/\s+/g, ' ').trim(), l.title];
+    });
+  /** A tile on the board page. @param {number} cat @param {number} row */
+  const editTile = (cat, row) => ed.locator(`.grid [data-tile="${cat},${row}"]`);
+  /** Which tiles on the board page wear 🙈, by category and row. */
+  const marks = () => ed.locator('.grid [data-tile]:has([data-value-hidden])').evaluateAll((ts) => ts.map((t) => t.getAttribute('data-tile')).sort());
+  /** The tiles with a 🙈 come to be these. @param {string[]} want @param {string} msg */
+  const marksAre = async (want, msg) => {
+    await until(async () => String(await marks()) === String(want), { what: `🙈 on ${want.join(' and ') || 'no tile'}` });
+    assert(true, msg);
+  };
+  /** The last step is this one. @param {string} words */
+  const lastStep = async (words) => {
+    const title = () => ed.getByRole('button', { name: 'Undo (Ctrl+Z)' }).first().getAttribute('title');
+    await until(async () => ((await title()) ?? '').startsWith(`Undo: ${words}`), { what: `the step “${words}”` });
+    assert(true, `one step: “${words}”`);
+  };
+  /** Close the tile's window. */
+  const closeTile = async () => {
+    await dlg.getByRole('button', { name: /^Done/ }).click();
+    await dlg.waitFor({ state: 'detached' });
+  };
+  /** Press a line of a right-click menu. @param {import('playwright-core').Locator} on @param {string} name */
+  const choose = async (on, name) => {
+    await on.click({ button: 'right' });
+    await openMenu(ed).getByRole('menuitem', { name }).click();
+    await openMenu(ed).waitFor({ state: 'detached' });
+  };
+  /** The options' row is no taller for the tick (measured against itself without it: where the row breaks goes by the fonts). @param {string} when */
+  const noTaller = async (when) => {
+    for (const width of [1000, 1280, 1400, 1600]) {
+      await ed.setViewportSize({ width, height: 900 });
+      const [tall, without] = await hide.evaluate((box) => {
+        const label = /** @type {HTMLElement} */ (box.closest('label'));
+        const row = /** @type {HTMLElement} */ (label.parentElement);
+        const after = label.nextSibling;
+        const heights = [row.offsetHeight];
+        label.remove();
+        heights.push(row.offsetHeight);
+        row.insertBefore(label, after);
+        return heights;
+      });
+      assert(tall <= without, `at ${width}, ${when}: the options’ row is no taller with the tick (${tall}, ${without} without it)`);
+    }
+    await ed.setViewportSize({ width: 1280, height: 720 });
+  };
+
+  await editTile(0, 0).click();
+  await dlg.waitFor();
+  assertEq(
+    [await hide.isChecked(), await shows.getAttribute('placeholder'), await labelOf(shows)],
+    [
+      false,
+      'the value',
+      [
+        'Tile shows',
+        'Shown on the board tile instead of the value. Only the tile changes: the value is still said once the tile opens. To hide it everywhere, tick 🙈 Hidden in play beside Value.',
+      ],
+    ],
+    'the tick off: Tile shows says the value is still said, and what hides it',
+  );
+  assertEq(
+    (await labelOf(hide))[1],
+    'Viewers see “?” on the tile (or what Tile shows says) until you press 👁 Show value in play. Giving points shows it too.',
+    'the tick says what it does',
+  );
+  await noTaller('not ticked');
+  await hide.check();
+  await lastStep('Hid the value of Memes $200 in play');
+  assertEq(
+    [await shows.getAttribute('placeholder'), await labelOf(shows)],
+    ['?', ['Tile shows (until you show the value)', 'Viewers see this on the tile until you show its value in play']],
+    'ticked: Tile shows’ words are till the value is shown, “?” with nothing typed',
+  );
+  await noTaller('ticked');
+  await shows.fill('Mystery');
+  assert((await labelOf(hide))[1].startsWith('Viewers see “Mystery” on the tile until'), 'and the tick says the words typed there');
+  await closeTile();
+  await marksAre(['0,0'], 'on the board page the tile wears 🙈');
+  const marked0 = editTile(0, 0);
+  assert(
+    (await line(marked0)).includes('$200') && ((await marked0.getAttribute('aria-label')) ?? '').includes(', value hidden in play'),
+    `and still its value, with what it is said (${await marked0.getAttribute('aria-label')})`,
+  );
+  assertEq(await marked0.locator('[data-value-hidden]').getAttribute('title'), 'Value hidden in play until you show it', 'the 🙈 says what it is');
+
+  await editTile(1, 2).click();
+  await dlg.waitFor();
+  assertEq(
+    [await shows.getAttribute('placeholder'), (await labelOf(hide))[1]],
+    ['the picture', 'The tile keeps its picture. Its value is not said anywhere until you press 👁 Show value in play; giving points shows it too.'],
+    'a tile with a picture and no words: the picture stays, no “?” is promised',
+  );
+  await closeTile();
+
+  section('The board page: 🙈 in the tile’s menu, the row’s and the category’s');
+  await editTile(2, 1).click({ button: 'right' });
+  const inMenu = await menuLines(ed);
+  const from = inMenu.indexOf('⬚ Empty tile');
+  assertEq(inMenu.slice(from + 1, from + 4), ['—', '🙈 Value hidden in play', '—'], 'a tile’s menu: a line of its own after Make it a…');
+  await openMenu(ed).getByRole('menuitem', { name: '🙈 Value hidden in play' }).click();
+  await marksAre(['0,0', '2,1'], 'pressed: that tile’s value is hidden');
+  await lastStep('Hid the value of Dogs $400 in play');
+  await editTile(2, 1).click({ button: 'right' });
+  assert((await menuLines(ed)).includes('✓ 🙈 Value hidden in play'), 'and the line is ticked');
+  await openMenu(ed).getByRole('menuitem', { name: '🙈 Value hidden in play' }).click();
+  await marksAre(['0,0'], 'pressed again: not hidden');
+  await lastStep('Stopped hiding the value of Dogs $400');
+  await editTile(1, 1).click({ button: 'right' });
+  assert((await menuLines(ed)).includes('🙈 Value hidden in play (off)'), 'greyed on an Empty tile');
+  await ed.keyboard.press('Escape');
+  await openMenu(ed).waitFor({ state: 'detached' });
+
+  await choose(editTile(0, 1), '🙈 Hide this row’s values in play');
+  await marksAre(['0,0', '0,1', '2,1'], 'the row’s line ticks every tile played in it, not the Empty one');
+  await lastStep('Hid the values of row 2 in play');
+  await editTile(0, 1).click({ button: 'right' });
+  assert((await menuLines(ed)).includes('👁 Stop hiding this row’s values'), 'then it offers to stop hiding them');
+  await ed.keyboard.press('Escape');
+  await openMenu(ed).waitFor({ state: 'detached' });
+  await ed.keyboard.press('Control+z');
+  await marksAre(['0,0'], 'Ctrl+Z takes the whole row back, as one step');
+  const memes = ed.locator('.cat').first().locator('.grip');
+  await choose(memes, '🙈 Hide its values in play');
+  await marksAre(['0,0', '0,1', '0,2'], 'a category’s menu hides all of its values');
+  await lastStep('Hid the values of “Memes” in play');
+  await choose(memes, '👁 Stop hiding its values');
+  await marksAre([], 'and stops hiding them');
+  await lastStep('Stopped hiding the values of “Memes”');
+  await ed.keyboard.press('Control+z');
+  await marksAre(['0,0', '0,1', '0,2'], 'Ctrl+Z hides them again');
+
+  await choose(editTile(0, 0), '📋 Copy clue');
+  await choose(editTile(1, 0), '📋 Paste clue here');
+  await marksAre(['0,0', '0,1', '0,2', '1,0'], '📋 Copy clue takes the tick along');
+  await ed.context().close();
 
   // =====================================================================================================================
   assert(errors.length === 0, `no page errors (${errors.join(' | ')})`);
