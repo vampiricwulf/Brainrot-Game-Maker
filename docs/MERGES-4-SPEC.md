@@ -1284,7 +1284,8 @@ The sheet lists every "❓ Ask a question" button's question, named by where its
   (an RPG's questions belong to its world, which several rounds can play, `RpgRound.world`).
 - **After the rounds, before the tiebreaker**: a section per world that has questions, "World: <name>", the same table,
   "Where" being "<map> · <screen> · <object>". A question on an object that is on several looks of a screen is listed
-  once, without the look (the same button id on two looks, else the same question and answer words, is one question).
+  once, without the look (the same button id on two looks, else an object of the same name, is one question while it
+  asks and answers alike: the same words, pictures, videos and sounds; a look's own version is listed too, by the look).
 - Then **"Wheels, dice and tokens"**, when any of them asks a question: "Where" is "<wheel or dice>: <slice or face>"
   or "Token: <name>", as `buttonLists` names them.
 - **Under Where**, small, as a tile's tags are: "worth 100", and "whoever set it off answers" or "everyone answers".

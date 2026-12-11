@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from './testgame';
-import { newImageEl, newTextEl, setSlideText, textSlide, type Action, type BoardRound, type FinalRound, type SlideElement, type World } from './model';
+import {
+  newEmbedEl,
+  newImageEl,
+  newTextEl,
+  setSlideText,
+  textSlide,
+  type Action,
+  type BoardRound,
+  type FinalRound,
+  type SlideElement,
+  type World,
+} from './model';
 import { answerKeyHtml, slideWords } from './answerkey';
 import { newBoardGameRound, newBoardSpace } from './boardgame';
 import { newRpgRound } from './rpg';
@@ -160,7 +171,7 @@ describe('answer key: the questions that buttons ask', () => {
     cave.variants = [{ id: 'v1', name: 'Night', slide: JSON.parse(JSON.stringify(cave.slide)) }];
     duplicateLook(cave, cave.variants[0]).name = 'Fire';
     g.rounds.push(rpg, { ...rpg, id: 'again', name: 'Quest 2' });
-    const onLook = (i: number) => (cave.variants![i].slide.elements.find((e) => e.name === 'Riddle cat')!.role!.actions as Ask[])[0];
+    const onLook = (i: number, name = 'Riddle cat') => (cave.variants![i].slide.elements.find((e) => e.name === name)!.role!.actions as Ask[])[0];
     return { g, cave, onLook };
   }
 
@@ -203,6 +214,68 @@ describe('answer key: the questions that buttons ask', () => {
     expect(under(answerKeyHtml(g), 'World: Hyrule').filter((x) => x.includes('answers'))).toEqual([
       'Overworld · Cave · Riddle cat / worth 50 · everyone answers',
       'Overworld · Cave · Twin / worth 50 · everyone answers',
+    ]);
+  });
+
+  /** Where each of the World's questions is listed, and its answer. */
+  const listed = (g: ReturnType<typeof game>) => {
+    const cells = under(answerKeyHtml(g), 'World: Hyrule').slice(HEAD.length);
+    return cells.flatMap((x, i) => (i % 4 ? [] : [[x.split(' / ')[0], cells[i + 2]]]));
+  };
+
+  it('a look’s copy of an object renamed there is still one question; another answer under the new name says its look', () => {
+    const { g, cave, onLook } = quest();
+    const onSlide = (i: number) => cave.variants![i].slide.elements.find((e) => e.role)!;
+    onSlide(0).name = onSlide(1).name = 'Sleeping cat';
+    expect(listed(g)).toEqual([['Overworld · Cave · Riddle cat', 'An echo']]);
+    setSlideText(onLook(1, 'Sleeping cat').answer, 'The fire');
+    expect(listed(g)).toEqual([
+      ['Overworld · Cave · Riddle cat', 'An echo'],
+      ['Overworld · Cave (Fire) · Sleeping cat', 'The fire'],
+    ]);
+    // Named only on its looks.
+    cave.slide.elements.find((e) => e.role)!.name = '';
+    setSlideText(onLook(1, 'Sleeping cat').answer, 'An echo');
+    expect(listed(g)).toEqual([['Overworld · Cave · object', 'An echo']]);
+  });
+
+  it('a look’s copy of a question with another picture, or none, is listed too', () => {
+    const { g, cave, onLook } = quest();
+    const own = (cave.slide.elements.find((e) => e.role)!.role!.actions as Ask[])[0];
+    const [night, fire] = [onLook(0), onLook(1)];
+    for (const a of [own, night, fire]) a.answer = { background: {}, elements: [newImageEl('m1')] };
+    expect(listed(g)).toEqual([['Overworld · Cave · Riddle cat', '(🖼️ picture)']]);
+    night.answer.elements = [newImageEl('m2')];
+    fire.answer.elements = [];
+    expect(listed(g)).toEqual([
+      ['Overworld · Cave · Riddle cat', '(🖼️ picture)'],
+      ['Overworld · Cave (Night) · Riddle cat', '(🖼️ picture)'],
+      ['Overworld · Cave (Fire) · Riddle cat', '—'],
+    ]);
+    // The same link, only heard on one look.
+    const video = newEmbedEl('https://youtu.be/abc', 'youtube');
+    own.answer.elements = [video];
+    night.answer.elements = [{ ...video, id: 'n' }];
+    fire.answer.elements = [{ ...video, id: 'f', soundOnly: true }];
+    expect(listed(g)).toEqual([
+      ['Overworld · Cave · Riddle cat', '(🎞️ video)'],
+      ['Overworld · Cave (Fire) · Riddle cat', '(🔊 sound)'],
+    ]);
+  });
+
+  it('two objects with no name, on different looks, asking the same are two rows', () => {
+    const { g, cave } = quest();
+    cave.slide.elements.find((e) => e.role)!.name = '';
+    cave.variants = [
+      {
+        id: 'v1',
+        name: 'Night',
+        slide: { background: {}, elements: [{ ...newImageEl('m2'), role: { class: 'npc', actions: [ask('t', 'A riddle?', 'An echo', { value: 50 })] } }] },
+      },
+    ];
+    expect(listed(g)).toEqual([
+      ['Overworld · Cave · object', 'An echo'],
+      ['Overworld · Cave (Night) · object', 'An echo'],
     ]);
   });
 
