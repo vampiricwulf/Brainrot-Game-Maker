@@ -4,6 +4,8 @@
   it's the one marked ✔ Right); and its own 🤫 cards (TileCards), from the wagers to the last reveal (below the panel's
   foot, 🤫 N cards ↓ in the step's row goes to them). The blue button is the Final's next step (goon.ts: Show question ▶,
   👁 Reveal answer, Show their answer ▶, Next player ▶, 🏆 Results ▶): this box has the rest, the verdicts in the rows.
+  A 💰 Everyone wagers tile on a board plays here too (`tile`): the same box, in a tile's words (one window has this panel
+  on stream: mid-board it never says "Final", nor names the next round), and its way out is its board.
 -->
 <script lang="ts">
   import { onDestroy, tick, untrack } from 'svelte';
@@ -36,6 +38,10 @@
     typedAnswer,
     wagerFromPhone,
     wagerSentBy,
+    finalTag,
+    rewardText,
+    wagerTile,
+    wagerTitle,
   } from '../../lib/session';
   import { finalNextStep, logged } from '../../lib/toolset';
   import { letter, pickLabel, pickOf, rightChoice, usableChoices } from '../../lib/choices';
@@ -45,6 +51,7 @@
   import { onVerb, wagersLine } from './goon';
   import AnswersHost from './AnswersHost.svelte';
   import TileCards from './TileCards.svelte';
+  import { panelViewer } from '../../lib/visibility';
   import Peek from './Peek.svelte';
 
   let {
@@ -99,7 +106,7 @@
     onreveal: () => void;
     /** Mark a player right or wrong in the reveals (with its sound, as C / X). */
     onjudge: (id: string, right: boolean) => void;
-    /** Back to the round before this Final (who plays and the wagers entered so far are kept). */
+    /** Back to the round before this Final, or a wager tile's board (who plays and the wagers entered so far are kept). */
     onback: () => void;
     /** Its question slides (several): the next one (1) or the one before (-1). */
     onslide?: (d: 1 | -1) => void;
@@ -131,7 +138,24 @@
   };
   /** The Final being played. */
   const round = $derived(currentFinal(session, game));
-  const title = $derived(round ? finalName(round) : 'the Final');
+  /** A 💰 Everyone wagers tile that is up, if it's one. */
+  const tile = $derived(wagerTile(session, game));
+  const title = $derived(tile ? wagerTitle(game, tile.ref) : round ? finalName(round) : 'the Final');
+  /** What the box's lines call it. */
+  const thisOne = $derived(tile ? 'this tile' : 'this Final');
+  /**
+   * 🎁 What a wager tile also gives `id` for a right answer now, in this panel's words (in one window it's on stream: a
+   * 🔒 token is "a token"), as the chips' ✔ say on any tile. '' for a Final, and once their judgment gave them any of it.
+   */
+  const rewardNow = (id: string): string => (tile ? rewardText(session, game, finalTag(tile.clue.id), id, 0, panelViewer(!dual)) : '');
+  /** ✔ Right's tooltip on `id`'s row: its keys while they're spotlit, and the tile's reward. */
+  const rightTitle = (id: string): string => {
+    const keys = session.final?.current === id ? (VERBS.right(byId[id]?.name ?? '?').title ?? '') : '';
+    const gives = rewardNow(id);
+    return !gives ? keys : keys ? `${keys} · also gives ${gives}` : `Also gives ${gives}`;
+  };
+  /** A wager tile's way back, where a Final has ◀ Previous round (…). */
+  const TO_BOARD = '↩ Back to the board';
   /** Its multiple choices (as phones letter them), and the one marked ✔ Right. */
   const choices = $derived(usableChoices(round?.choices));
   const rightOne = $derived(rightChoice(choices));
@@ -490,8 +514,8 @@
   });
 
   const after = $derived(game.rounds[session.currentRound + 1]);
-  /** On past the Final: the next round by its name, or 🏆 Results ▶. */
-  const goOn = $derived(onVerb(game, session.currentRound).label);
+  /** On past the Final: the next round by its name, or 🏆 Results ▶ (a wager tile: its board). */
+  const goOn = $derived(tile ? 'back to the board' : onVerb(game, session.currentRound).label);
   /**
    * Finish now…, finishing early while some are still to judge (it asks first), at the left of the box's foot beside
    * "2 still to judge", away from the verdicts: not while the blue button is 🏆 Results ▶ itself (one way to finish).
@@ -505,12 +529,12 @@
     if (!f || session.finalStep !== 'wagers' || !byId[id]) return [];
     const plays = f.players.includes(id);
     return [
-      { label: plays ? 'Sits out this Final' : 'Plays this Final', onclick: () => toggleIn(id) },
+      { label: plays ? `Sits out ${thisOne}` : `Plays ${thisOne}`, onclick: () => toggleIn(id) },
       {
         label: '✎ Set wager…',
         panel: true,
         disabled: !plays,
-        ...(plays ? {} : { hint: `${byId[id].name} sits out this Final` }),
+        ...(plays ? {} : { hint: `${byId[id].name} sits out ${thisOne}` }),
         onclick: () => {
           const box = wagerBox(id);
           box?.focus();
@@ -524,7 +548,8 @@
   offerMenu('final', () => {
     if (!f) return [];
     const out: StageItem[] = [];
-    if (session.finalStep === 'wagers' && lastRound)
+    if (session.finalStep === 'wagers' && tile) out.push({ label: TO_BOARD, onclick: onback });
+    else if (session.finalStep === 'wagers' && lastRound)
       out.push({ label: `◀ Previous round (${roundName(lastRound, session.currentRound - 1)})`, onclick: onback });
     if (session.finalStep === 'answer') out.push({ id: 'reveal', label: '🙈 Hide answer', keys: 'R', onclick: onreveal });
     if (finishEarly) out.push({ label: FINISH_NOW, hint: `Asks first: ${unjudged} not judged yet, then ${goOn}`, onclick: finishNow });
@@ -539,8 +564,8 @@
            in one window the status line's ⚠ chip says viewers see the boxes). -->
       <div class="row lead" data-wagers-line>
         {#if !f.players.length}
-          <!-- Nobody to wager or reveal: the button goes on to the next round (or the end). -->
-          <span class="nobody" role="status">Nobody is playing this Final: tick a {noun} to play it, or go on.</span>
+          <!-- Nobody to wager or reveal: the button goes on to the next round (or the end; from a wager tile, its board). -->
+          <span class="nobody" role="status">Nobody is playing {thisOne}: tick a {noun} to play it, or {tile ? 'go back to the board' : 'go on'}.</span>
         {:else if waitLine?.ok}
           <span class="muted" data-wagers-in>{waitLine.text}</span>
         {:else if waitLine}
@@ -569,7 +594,7 @@
                do) until it's shown in the reveals. Typing a wager over it makes it the host's. One the host types shows as
                dots, and the box is empty again once it's left (🫣 Peek held shows those). -->
           <div class="wrow chip" class:out={!plays} style:border-color={p.color} role="listitem" data-player={p.id} data-player-id={p.id}>
-            <label class="check" title={plays ? 'Untick: sits out this Final' : 'Tick: plays this Final'}>
+            <label class="check" title={plays ? `Untick: sits out ${thisOne}` : `Tick: plays ${thisOne}`}>
               <input type="checkbox" checked={plays} onchange={() => toggleIn(p.id)} data-plays={p.id} />
               <b>{p.name}</b>
               <span class="muted small">{formatPoints(score(session, p.id), sym)}</span>
@@ -678,7 +703,10 @@
       {:else if phoneNote}
         <span class="muted small">{phoneNote}</span>
       {/if}
-      <label class="check small" title="Ticked, any wager is taken. Unticked (as each Final starts), a wager goes up to the {noun}'s max: {rule}.">
+      <label
+        class="check small"
+        title="Ticked, any wager is taken. Unticked (as {tile ? 'the tile opens' : 'each Final starts'}), a wager goes up to the {noun}'s max: {rule}."
+      >
         <input type="checkbox" bind:checked={override} onkeydown={(e) => e.key === 'Enter' && wagersOk && ongo('enter')} data-limits /> Ignore the limit
         <span class="muted" data-wager-rule>{override ? '(no max now)' : `(max: ${rule})`}</span>
       </label>
@@ -908,8 +936,8 @@
                 aria-pressed={res === 'right'}
                 disabled={!hasWager(f, id)}
                 onclick={() => onjudge(id, true)}
-                title={f.current === id ? VERBS.right(p?.name ?? '?').title : undefined}
-                aria-label="✔ Right: {p?.name ?? '?'}">✔ Right</button
+                title={rightTitle(id) || undefined}
+                aria-label="✔ Right: {p?.name ?? '?'}{rewardNow(id) && `, also gives ${rewardNow(id)}`}">✔ Right</button
               >
               <button
                 class="small bad"
@@ -948,12 +976,14 @@
     <!-- The Final's own 🤫 cards: under the wager or reveal rows (every wager box comes first), above the step's buttons. -->
     {#if round && cardCount}
       {#key round.id}
-        <div class="cards-box" bind:this={cardsBox}><TileCards {game} {session} final={round} ontakeback={oncardtakeback} {ring} /></div>
+        <div class="cards-box" bind:this={cardsBox}><TileCards {game} {session} final={round} tile={tile?.ref} ontakeback={oncardtakeback} {ring} /></div>
       {/key}
     {/if}
     <div class="row">
       {#if session.finalStep === 'wagers'}
-        {#if lastRound}<button class="ghost" onclick={onback} title="Who plays and the wagers entered so far are kept"
+        {#if tile}<button class="ghost" onclick={onback} data-wager-back title="Who plays and the wagers entered so far are kept. The tile stays on the board"
+            >{TO_BOARD}</button
+          >{:else if lastRound}<button class="ghost" onclick={onback} title="Who plays and the wagers entered so far are kept"
             >◀ Previous round ({roundName(lastRound, session.currentRound - 1)})</button
           >{/if}
       {/if}
@@ -970,21 +1000,28 @@
         {#if armed}
           <span class="armed"
             >Everyone is judged: {touchScreen.on ? 'press the button again' : 'press N again (or the button)'}
-            {after ? `to go on to ${roundName(after, session.currentRound + 1)}` : 'for the 🏆 Results'}.</span
+            {tile ? 'to go back to the board' : after ? `to go on to ${roundName(after, session.currentRound + 1)}` : 'for the 🏆 Results'}.</span
           >
         {:else if unjudged}
           {#if finishEarly}
             <!-- Finishing early, at the left away from the verdicts, asks first (not while the blue button is 🏆 Results ▶
                  itself: one way to finish). -->
-            <button class="ghost" data-finish-early onclick={finishNow} title="Ends the Final with {unjudged} still to judge: it asks first, then {goOn}"
-              >{FINISH_NOW}</button
+            <button
+              class="ghost"
+              data-finish-early
+              onclick={finishNow}
+              title="{tile ? 'Closes the tile' : 'Ends the Final'} with {unjudged} still to judge: it asks first, then {goOn}">{FINISH_NOW}</button
             >
           {/if}
           <span class="muted small">{unjudged} still to judge</span>
         {/if}
       {/if}
       {#if cardsBelow}
-        <button class="ghost small" data-cards-down onclick={toCards} title="This Final’s 🤫 cards are further down the panel: go to them"
+        <button
+          class="ghost small"
+          data-cards-down
+          onclick={toCards}
+          title="{tile ? 'This tile’s' : 'This Final’s'} 🤫 cards are further down the panel: go to them"
           >🤫 {cardCount} card{cardCount === 1 ? '' : 's'} ↓</button
         >
       {/if}

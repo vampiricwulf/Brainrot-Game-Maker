@@ -1,20 +1,40 @@
 // The shared toolset every game mode can use (games-maker spec §5.1): player stats and tokens, shops and the action log
 // that makes all of it undoable. Pure functions over Game + Session, like session.ts. (tokens.ts is the UI's one way in
 // to tokens: it builds on what's here.)
-import { answerShowing, applyScore, backToBoard, clueMarks, clueName, finalNext, inSteps, revealsFollowRoster, score, stepOf, toggleReveal } from './session';
+import {
+  answerShowing,
+  applyScore,
+  backToBoard,
+  clueMarks,
+  clueName,
+  finalNext,
+  findClueRef,
+  inSteps,
+  revealsFollowRoster,
+  score,
+  startFinal,
+  stashFinal,
+  stepOf,
+  toggleReveal,
+  wagerTile,
+  wagerView,
+} from './session';
 import {
   formatPoints,
   getClue,
+  isWagerTile,
   newId,
   ownerKey,
   type Action,
   type ActionEvent,
   type BoardSpace,
+  type ClueRef,
   type FinalState,
   type Game,
   type GameSettings,
   type OpenClue,
   type PartnerState,
+  type PlayedWager,
   type RevealKey,
   type Reveals,
   ROUND_RULES,
@@ -32,7 +52,7 @@ import {
 } from './model';
 import { slideHolder } from './stageitems';
 import { revealSlice, slicePrefix } from './hidden';
-import { wireId } from './sentcards';
+import { dropOverCards, wireId } from './sentcards';
 import { gainParts } from './gains';
 import type { UndoStep } from './timeline';
 import type { Problem } from './validate';
@@ -1112,7 +1132,9 @@ function capture(session: Session, game?: Game): Record<string, string> {
       wagerFrom: f.wagerFrom ?? {},
       wagerBy: f.wagerBy ?? {},
     });
-  // The Final being played: its step (each step on from the wagers is an undoable step, so Undo goes back one).
+  // Each Final's step (each step on from the wagers is an undoable step, so Undo goes back one): the ones put away, then
+  // the one being played.
+  for (const [id, x] of Object.entries(session.finals ?? {})) out[`step:${id}`] = JSON.stringify(x.step ?? null);
   if (session.phase === 'final' && session.final?.roundId) out[`step:${session.final.roundId}`] = JSON.stringify(session.finalStep ?? null);
   // 🎭 The deal on the table: whether Who was who is on stream (only that: dealing and sending aren't steps).
   if (session.deal) out[`deal:${session.deal.id}`] = JSON.stringify(!!session.deal.shown);
@@ -1238,8 +1260,9 @@ function putFinal(session: Session, roundId: string, v: Pick<FinalState, 'player
 /** Put a Final's step back: the one being played at once, one put away for when it's played again. */
 function putStep(session: Session, roundId: string, step: Session['finalStep'] | null): void {
   if (!step) return;
-  if (session.phase === 'final' && session.final?.roundId === roundId) session.finalStep = step;
-  else if (session.finals?.[roundId]) session.finals[roundId].step = step;
+  // (The one put away last is still session.final, and startFinal reads its step from finalStep.)
+  if (session.final?.roundId === roundId) session.finalStep = step;
+  if (session.finals?.[roundId]) session.finals[roundId].step = step;
 }
 
 /** Who was who on stream again, or off it: only for the deal it was shown for (a new deal since starts hidden). */
@@ -1639,6 +1662,146 @@ export function reopenClue(session: Session, game: Game, clueId: string): boolea
   return session.phase === 'clue';
 }
 
+// ---------- 💰 An Everyone wagers tile: opened, left, closed and opened again (session.ts wagerTile, wagerView) ----------
+// It's played by the Final's machine on its board round, so closing it is the Final's last step going back to the board
+// instead of on to the next round. Its state stays in Session.finals under its clue's id, so it opens again at the step
+// it was closed at, as a Final does.
+
+/**
+ * Open a 💰 Everyone wagers tile: its category on stage and the wagers taken (or its reveals, for one closed at them).
+ * Not a step, as opening a tile isn't. Who picked it is noted with its state as it first opens, and kept until it's left
+ * unplayed, so closing it again passes the pick on from the same player.
+ */
+export function openWagerTile(session: Session, game: Game, ref: ClueRef): void {
+  const found = getClue(game, ref);
+  if (!found || !isWagerTile(found.clue)) return;
+  const { category, clue } = found;
+  const kept = session.final?.roundId === clue.id ? session.final : session.finals?.[clue.id]?.state;
+  const picker = kept?.picker !== undefined ? kept.picker : (session.currentPickerId ?? null);
+  session.openedAt = Date.now();
+  session.currentClue = null;
+  delete session.slide;
+  session.revealed = false;
+  delete session.answerWall;
+  session.dd = null;
+  session.partner = null;
+  startFinal(session, game, wagerView(game, category, clue));
+  session.final!.picker = picker;
+  if (picker) session.tilePicker = picker;
+  else delete session.tilePicker;
+}
+
+/** The wager tile that is up goes off the stage at any step, its state put away: the board is up, as it was left. */
+export function shutWagerTile(session: Session, game: Game): void {
+  stashFinal(session);
+  session.phase = 'board';
+  delete session.tilePicker;
+  // (A card sent from its panel lasts until it closes.)
+  dropOverCards(game, session);
+}
+
+/**
+ * ↩ Back to the board from a 💰 wager tile's wagers (at its question or after, nothing: Ctrl+Z goes back to the wagers).
+ * It stays on the board unplayed, who plays and the wagers kept; who picked it is forgotten (whoever picks it next did).
+ * Not a step, as leaving a Final isn't. Returns whether it left.
+ */
+export function leaveWagerTile(session: Session, game: Game): boolean {
+  if (!wagerTile(session, game) || session.finalStep !== 'wagers') return false;
+  delete session.final!.picker;
+  shutWagerTile(session, game);
+  return true;
+}
+
+/**
+ * A 💰 wager tile's last step (its reveals done, or nobody playing it), as a step of its own: the tile is used up, the
+ * pick passes on as the round's policy has it, and the board is back. Ctrl+Z opens it again at the step it was closed
+ * at. Returns its clue's id (null: none is up).
+ */
+export function closeWagerTile(session: Session, game: Game): string | null {
+  const tile = wagerTile(session, game);
+  if (!tile) return null;
+  const id = tile.clue.id;
+  const at = session.openedAt;
+  // (A right answer never takes the pick here: several can be right. Nobody was picking as it opened: whoever picks now,
+  // named by the host while it was up. But when that's only who the last close of this same play of it named (opened when
+  // it was: not one put back and picked again), as that close had it: closing it again after ↶ Reopen names the same
+  // seat, not the one after it. Who that close passed it on from goes in as the tile's own note, so with them gone since
+  // the pick stays where it is.)
+  const shut =
+    session.final?.picker === null
+      ? [...(session.actionLog ?? [])].reverse().find((a) => a.closedWager?.clue === id && a.closedWager.at === at)?.closedWager
+      : undefined;
+  const again = !!shut && shut.next === session.currentPickerId;
+  const from = again ? shut.from : session.currentPickerId;
+  const next = pickerAfterClose(game, again ? { ...session, tilePicker: from, currentPickerId: from && session.currentPickerId } : session, false);
+  const last = session.actionLog?.at(-1);
+  logged(
+    session,
+    `${clueName(game, tile.ref)} closed`,
+    () => {
+      session.used[id] = true;
+      session.lastClosed = id;
+      if (next !== undefined) session.currentPickerId = next;
+      shutWagerTile(session, game);
+    },
+    game,
+  );
+  const a = session.actionLog?.at(-1);
+  if (a && a !== last) a.closedWager = { clue: id, at, from, next: session.currentPickerId };
+  return id;
+}
+
+/** Where wager tile `clueId` can open again (canOpen's rule: its board is up, no intro and nothing open), else null. */
+function wagerTileOpens(session: Session, game: Game, clueId: string): ClueRef | null {
+  const ref = findClueRef(game, clueId);
+  const clue = ref && getClue(game, ref)?.clue;
+  return clue && isWagerTile(clue) && session.phase === 'board' && !session.intro && session.currentRound === ref.round ? ref : null;
+}
+
+/** Wager tile `w` open again at the step it was closed at, if it can be: the same play of it, so opened when it was. */
+function openWagerAgain(session: Session, game: Game | undefined, w: PlayedWager): void {
+  const ref = game && wagerTileOpens(session, game, w.clue);
+  if (!ref) return;
+  openWagerTile(session, game, ref);
+  if (w.at !== undefined) session.openedAt = w.at;
+}
+
+/** Wager tile `w` shut again, if it's the one up. */
+function shutWagerAgain(session: Session, game: Game | undefined, w: PlayedWager): void {
+  if (game && wagerTile(session, game)?.clue.id === w.clue) shutWagerTile(session, game);
+}
+
+/**
+ * ↶ Reopen for a 💰 wager tile, by closedClue's rules: closed by a step still in the log, no other tile opened since, not
+ * put back or marked as played since, and its board up. As a step: it opens again at the step it was closed at. Returns
+ * whether it did.
+ */
+export function reopenWagerTile(session: Session, game: Game, clueId: string): boolean {
+  if (!session.used[clueId]) return false;
+  const log = session.actionLog ?? [];
+  let i = log.length - 1;
+  while (i >= 0 && log[i].closedWager?.clue !== clueId && log[i].openedWager?.clue !== clueId) i--;
+  const w = log[i]?.closedWager;
+  const ref = wagerTileOpens(session, game, clueId);
+  if (!w || !ref || w.at === undefined || w.at !== session.openedAt) return false;
+  if (log.slice(i + 1).some((a) => `used:${clueId}` in JSON.parse(a.before))) return false;
+  const was = { ...w };
+  const last = log.at(-1);
+  logged(
+    session,
+    `${clueName(game, ref)} opened again`,
+    () => {
+      delete session.used[clueId];
+      if (session.lastClosed === clueId) session.lastClosed = null;
+      openWagerAgain(session, game, was);
+    },
+    game,
+  );
+  const a = session.actionLog?.at(-1);
+  if (a && a !== last) a.openedWager = was;
+  return !!wagerTile(session, game);
+}
+
 /** Undo the newest step. Pass the game being played, so screens changed while improvising are put back too. */
 export function undoAction(session: Session, game?: Game): ActionEvent | null {
   const e = session.actionLog?.pop();
@@ -1648,6 +1811,10 @@ export function undoAction(session: Session, game?: Game): ActionEvent | null {
   // goes back onto its clue while that's open).
   if (e.opened) e.opened = shutAgain(session, game, e.opened);
   if (e.closed && canOpen(session, e.closed)) openAgain(session, e.closed);
+  // (A 💰 wager tile the same way: before its parts, who picked it coming from its own state, never from the picker the
+  // close named.)
+  if (e.openedWager) shutWagerAgain(session, game, e.openedWager);
+  if (e.closedWager) openWagerAgain(session, game, e.closedWager);
   restore(session, e.before, game);
   // Its points come off the score log (as they are now, for a redo).
   const ids = new Set(e.score?.map((x) => x.id));
@@ -1669,6 +1836,8 @@ export function redoAction(session: Session, game?: Game): ActionEvent | null {
   const before = partsOf(capture(session, game), Object.keys(JSON.parse(e.after)));
   if (e.closed) e.closed = shutAgain(session, game, e.closed);
   if (e.opened && canOpen(session, e.opened)) openAgain(session, e.opened);
+  if (e.closedWager) shutWagerAgain(session, game, e.closedWager);
+  if (e.openedWager) openWagerAgain(session, game, e.openedWager);
   restore(session, e.after, game);
   if (e.score?.length) {
     // (What they replaced stops counting again.)
@@ -1755,20 +1924,28 @@ const FINAL_STEPS: Partial<Record<NonNullable<Session['finalStep']>, string>> = 
 /**
  * The Final's next step. Going on from the wagers to the question, the question to the answer and the answer to the
  * reveals are undoable steps: each Ctrl+Z goes back one (to the wagers as they were, not into them, so a wager is never
- * lost once the question is up).
+ * lost once the question is up). A 💰 wager tile's the same, but for where it ends: the board (closeWagerTile).
  */
 export function finalNextStep(session: Session, game: Game): void {
   // Nobody plays: the wager screen goes straight on to the next round (not a step, like any round change).
   const skip = session.finalStep === 'wagers' && !session.final?.players.length;
-  const text = session.phase === 'final' && session.finalStep && !skip ? FINAL_STEPS[session.finalStep] : undefined;
+  const tile = wagerTile(session, game);
+  if (tile && (skip || session.finalStep === 'reveal')) return void closeWagerTile(session, game);
+  const text =
+    session.phase === 'final' && session.finalStep && !skip
+      ? tile && session.finalStep === 'question'
+        ? 'Answer shown'
+        : FINAL_STEPS[session.finalStep]
+      : undefined;
   if (text) logged(session, text, () => finalNext(session, game));
   else finalNext(session, game);
 }
 
 /** Show or hide the answer (R): in a Final, as a step (Ctrl+Z hides or shows it again). */
-export function revealStep(session: Session): void {
+export function revealStep(session: Session, game: Game): void {
   if (session.phase !== 'final') return toggleReveal(session);
-  logged(session, answerShowing(session) ? 'Final answer hidden' : 'Final answer shown', () => toggleReveal(session));
+  const what = wagerTile(session, game) ? 'Answer' : 'Final answer';
+  logged(session, `${what} ${answerShowing(session) ? 'hidden' : 'shown'}`, () => toggleReveal(session));
 }
 
 /**

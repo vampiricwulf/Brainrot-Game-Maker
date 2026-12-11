@@ -50,6 +50,7 @@
     clueScored,
     currentClueInfo,
     currentFinal,
+    finalClock,
     findClueRef,
     ownPlayers,
     partnerSteal,
@@ -67,6 +68,8 @@
     askedUp,
     askTag,
     tbTag,
+    wagerTile,
+    wagerTitle,
   } from '../lib/session';
   import { awardJob, pressIds } from './flow';
   import MediaControls from './MediaControls.svelte';
@@ -655,7 +658,8 @@
   const clueSecs = $derived(Math.round((askedUp(session)?.q ?? (session.phase === 'tiebreaker' ? game.tiebreaker : info?.clue))?.timerSeconds ?? 0));
   const timerDefault = $derived(
     session.phase === 'final' && !askedUp(session)
-      ? currentFinal(session, game)?.timerSeconds || game.settings.finalTimerSeconds || 30
+      ? // (A 💰 wager tile with no countdown of its own: the host's own ⏱️ Start still starts one, as on any tile.)
+        (finalClock(session, game) ?? (game.settings.defaultTimerSeconds || 30))
       : (clueSecs >= 1 ? clueSecs : 0) || game.settings.defaultTimerSeconds || 30,
   );
   // (Where a countdown fits: host/clock.ts.)
@@ -1755,7 +1759,9 @@
             title="Host notes (viewers can see them in this window): {info.clue.hostNotes}">📝 {info.clue.hostNotes}</span
           >{:else}{@render notesPeek(info.clue.hostNotes)}{/if}{/if}
     {:else if session.phase === 'final'}
-      <b>{finalRound ? finalName(finalRound) : 'Final'}</b>
+      <!-- (A 💰 wager tile by its own name: mid-board it's no Final.) -->
+      {@const wager = wagerTile(session, game)}
+      <b>{wager ? wagerTitle(game, wager.ref) : finalRound ? finalName(finalRound) : 'Final'}</b>
       {#if session.intro?.stage === 'title'}
         <!-- Its title card is up: viewers don't see the category yet. -->
         <span class="muted" title="Title card · {goOnSay}" use:tinyCut={goOnSay}>Title card <span class="hint">· {goOnSay}</span></span>

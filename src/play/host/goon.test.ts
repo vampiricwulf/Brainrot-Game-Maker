@@ -69,6 +69,8 @@ import {
   type Step,
 } from './goon';
 import { FLOW } from './verbs';
+import { openWagerTile } from '../../lib/toolset';
+import { WAGER_REF, wagerShow } from '../../lib/wagertile.fixtures';
 import { confirmScore, pickScore, scoreNow, scoresAt, scoreWaits, skipScore } from './offered.svelte';
 
 const REF = { round: 0, cat: 0, row: 1 };
@@ -1612,6 +1614,60 @@ describe('the Final, the tiebreaker and the end screen (3.4 I, J, K)', () => {
       s.finalStep = st;
       expect(flow.has(mainStep(c())!.verb.label), st).toBe(true);
     }
+  });
+
+  it('a 💰 Everyone wagers tile: the Final’s steps, ▦ Done ▶ board last, and never the word Final nor the next round’s name', () => {
+    const { game: g, session: s } = wagerShow();
+    s.intro = null;
+    openWagerTile(s, g, WAGER_REF);
+    const c = (over: Partial<GoCtx> = {}) => ctx(g, s, { final: FIN, ...over });
+    const f = s.final!;
+    f.wagers = { a: 100, b: 50, c: 0 };
+    const seen: (string | null)[] = [];
+    const words: string[] = [];
+    const look = () => {
+      const st = mainStep(c())!;
+      seen.push(`${said(st)} · ${st.id}`);
+      words.push(st.verb.label, st.verb.title ?? '', ...lines(leftNow(c(), st)).flat());
+    };
+    // Its card not sent yet: the check calls it the tile's.
+    const cards = [{ id: 'k', name: 'Card “Hint”', to: ['a'] }];
+    expect(lines(leftNow(c({ cards }), mainStep(c({ cards }))!))[0][0]).toBe('first: The tile’s card “Hint” hasn’t gone to Ann yet.');
+    // Nobody plays it: back to the board.
+    f.players = [];
+    look();
+    expect(mainStep(c())!.verb.title).toBe('Nobody plays this tile: back to the board');
+    f.players = ['a', 'b', 'c'];
+    look();
+    s.finalStep = 'question';
+    look();
+    s.slide = 1;
+    look();
+    s.finalStep = 'answer';
+    look();
+    s.finalStep = 'reveal';
+    f.current = f.order.at(-1)!;
+    f.shown = { a: true, b: true, c: true };
+    f.results = Object.fromEntries(f.order.slice(0, -1).map((id) => [id, 'right' as const]));
+    look();
+    f.results[f.current] = 'wrong';
+    look();
+    expect(seen).toEqual([
+      '▦ Done ▶ board · N · finalshow',
+      'Show question ▶ · N · enterIsNext · finalshow',
+      'Next slide ▶ · N · slide',
+      '👁 Reveal answer · N · reveals · finalreveal',
+      'Start player reveals ▶ · N · reveals',
+      '▦ Done ▶ board · N · finish',
+      '▦ Done ▶ board · N · finish',
+    ]);
+    expect(mainStep(c())!.verb).toEqual({ ...FLOW.done, title: 'Back to the board, the tile used' });
+    for (const w of words) expect(w).not.toMatch(/Final|Results|Esc/);
+    // (The Final round itself keeps its own words.)
+    const real = final('reveal');
+    real.f.current = real.f.order.at(-1)!;
+    real.f.shown = real.f.results = Object.fromEntries(real.f.order.map((id) => [id, 'right'])) as never;
+    expect(said(mainStep(ctx(real.g, real.s, { final: FIN })))).toBe('🏆 Results ▶ · N');
   });
 
   it('the wagers are typed: the keys go to the first box to fill, never a check; with them in, a 🤫 card not sent asks first', () => {

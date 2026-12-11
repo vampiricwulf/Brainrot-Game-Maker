@@ -58,7 +58,20 @@
   import { buzzerOn, remote, roomHasCards, roomHasFiles, roomMembers } from '../../lib/remote.svelte';
   import { findIn, focusRef, screenElements, screenSlide, worldById } from '../../lib/rpg';
   import { objectSeen } from '../../lib/hidden';
-  import { cleanTo, fileItem, linkItem, listedCards, memberTo, quickSlide, savedCard, sendCard, sentSlide, sentToText, tileCard } from '../../lib/sentcards';
+  import {
+    cleanTo,
+    fileItem,
+    linkItem,
+    listedCards,
+    memberTo,
+    quickSlide,
+    savedCard,
+    sendCard,
+    sentSlide,
+    sentToText,
+    tileCard,
+    tileNow,
+  } from '../../lib/sentcards';
   import { askedOnStream, currentClueInfo, currentFinal, finalReached, shownQuestionSlide, slidesRound } from '../../lib/session';
   import { hideFromViewers } from '../../lib/sync.svelte';
   import { cardWindow, openCardWindow } from '../../lib/cardwindow.svelte';
@@ -191,8 +204,8 @@
       return { key: `saved:${c.id}`, saved: c.id, label: `${savedCardName(c, i)} · ${cardSummary(game, c)}${mark}` };
     });
   });
-  /** The tile open now (its clue id): its cards are listed in one window too. */
-  const openId = $derived(session.phase === 'clue' && session.currentClue ? getClue(game, session.currentClue)?.clue.id : undefined);
+  /** The tile open now (its clue id; a 💰 wager tile while it's up too): its cards are listed in one window too. */
+  const openId = $derived(tileNow(game, session));
   /**
    * Every tile's 🤫 card in the game, by tile and name ("Movies $400 · Clue tip · 1 line of words"; Card 1 unnamed):
    * never what's on it. In one window only those of tiles played or open: the list would tell viewers where an unplayed

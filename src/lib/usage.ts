@@ -15,7 +15,9 @@ import {
   type Action,
   type EmbedEl,
   type Game,
+  type Id,
   type Outcome,
+  type Screen,
   type Slide,
   type SlideElement,
 } from './model';
@@ -191,24 +193,126 @@ export function coveredItems(game: Game): CoveredItem[] {
   return out;
 }
 
+/** What a Buttons list belongs to: a board game round, an RPG world, or none of those (wheels, dice, old items, tokens). */
+export type ButtonGroup = { kind: 'round'; id: Id } | { kind: 'world'; id: Id } | { kind: 'tools' };
+
+/** A Buttons list in the game (maybe missing) and where it is: see buttonLists. */
+export interface ButtonList {
+  actions: Action[] | undefined;
+  /** Where it is, as allSlides names its slides: “Race · Space 3”, “World · Map · Cave (Night) · Cat”. */
+  where: string;
+  group: ButtonGroup;
+  /** The same within its group: “Space 3”, “Jail (zone)”, “Map · Cave · Cat” (no look: an object is often on several). */
+  name: string;
+  /**
+   * An RPG object's only: its screen, the look's slide it's on, `name` with that look's name (“Map · Cave (Night) · Cat”),
+   * and whether the object has a name of its own (not just “object”).
+   */
+  on?: { screen: Screen; look: Slide; name: string; hasName: boolean };
+}
+
 /**
  * Every Buttons list in the game, named as allSlides names where its slides are: an RPG object's (every look), a board
  * space's or zone's, a wheel slice's or die face's (allOutcomes), an old item's and a token's Spend.
  */
-function buttonLists(game: Game): { actions: Action[] | undefined; where: string }[] {
-  const out: { actions: Action[] | undefined; where: string }[] = [];
+export function buttonLists(game: Game): ButtonList[] {
+  const out: ButtonList[] = [];
   for (const w of game.worlds ?? [])
     for (const m of w.maps)
       for (const sc of m.screens)
         for (const look of [{ name: '', slide: sc.slide }, ...(sc.variants ?? [])])
-          for (const el of look.slide.elements)
-            out.push({ actions: el.role?.actions, where: `${w.name} · ${m.name} · ${sc.name}${look.name ? ` (${look.name})` : ''} · ${el.name || 'object'}` });
+          for (const el of look.slide.elements) {
+            const named = (l: string) => `${m.name} · ${sc.name}${l ? ` (${l})` : ''} · ${el.name || 'object'}`;
+            const name = named(look.name);
+            out.push({
+              actions: el.role?.actions,
+              where: `${w.name} · ${name}`,
+              group: { kind: 'world', id: w.id },
+              name: named(''),
+              on: { screen: sc, look: look.slide, name, hasName: !!el.name?.trim() },
+            });
+          }
   game.rounds.forEach((r, ri) => {
-    if (isBoardGame(r)) for (const p of placeButtons(r)) out.push({ actions: p.actions, where: `${roundName(r, ri)} · ${p.name}` });
+    if (!isBoardGame(r)) return;
+    for (const p of placeButtons(r))
+      out.push({
+        actions: p.actions,
+        where: `${roundName(r, ri)} · ${p.name}`,
+        group: { kind: 'round', id: r.id },
+        name: p.zone ? `${p.name} (zone)`.trim() : p.name,
+      });
   });
-  for (const { name, outcome: o } of allOutcomes(game)) out.push({ actions: o.actions, where: `${name}: ${o.label}` });
-  for (const it of game.items ?? []) out.push({ actions: it.onUse, where: `Item: ${it.name}` });
-  for (const f of game.statFields ?? []) out.push({ actions: f.onUse, where: `Token: ${f.name}` });
+  const tool = (actions: Action[] | undefined, where: string) => out.push({ actions, where, group: { kind: 'tools' }, name: where });
+  for (const { name, outcome: o } of allOutcomes(game)) tool(o.actions, `${name}: ${o.label}`);
+  for (const it of game.items ?? []) tool(it.onUse, `Item: ${it.name}`);
+  for (const f of game.statFields ?? []) tool(f.onUse, `Token: ${f.name}`);
+  return out;
+}
+
+export type QuestionAction = Extract<Action, { do: 'question' }>;
+
+/** An "❓ Ask a question" button and where it is, within what it belongs to (ButtonList's `group` and `name`). */
+export interface QuestionButton {
+  ask: QuestionAction;
+  group: ButtonGroup;
+  name: string;
+}
+
+/** All a question button says: its slides' words, pictures, videos and sounds, choices, notes and 🤫 cards, its Worth and Who answers. */
+function questionSays(a: QuestionAction): string {
+  const shows = (s: Slide) =>
+    s.elements.flatMap((e): unknown[] => {
+      if (e.kind === 'text') return e.text.trim() ? [e.text.trim()] : [];
+      if (e.kind === 'image') return [[e.kind, e.editedMedia ?? e.media]];
+      if (e.kind === 'video' || e.kind === 'audio') return [[e.kind, e.media]];
+      return e.kind === 'embed' ? [[e.embedKind, e.url, !!e.soundOnly]] : [];
+    });
+  return JSON.stringify([
+    [a.question, ...(a.extraSlides ?? [])].map(shows),
+    shows(a.answer),
+    (a.choices ?? []).map((c) => [c.text, !!c.right]),
+    a.hostNotes?.trim() ?? '',
+    (a.cards ?? []).map((c) => [c.name ?? '', shows(c)]),
+    a.value ?? null,
+    a.answers ?? null,
+  ]);
+}
+
+/**
+ * Every "❓ Ask a question" button in the game, in buttonLists' order. An RPG screen's looks have copies of its objects
+ * (with the same button ids), so a question is left out when an earlier look of that screen has it alike (questionSays)
+ * on a button of the same id, or on an object of the same name; another object asking the same is listed, as is one with
+ * no name (its button's id alone says whose copy it is). A copy changed on its own look is another question: it stays,
+ * and its name says the look when an earlier look has an object of that name asking too.
+ */
+export function questionButtons(game: Game): QuestionButton[] {
+  const out: QuestionButton[] = [];
+  let screen: Screen | undefined;
+  // (This screen's questions, by their button and by their object's name, and the names asking any, each with the look
+  // it was first on.)
+  let said = new Map<string, Slide>();
+  let names = new Map<string, Slide>();
+  /** Whether a look before `look` has `key`. */
+  const before = (seen: Map<string, Slide>, key: string, look: Slide): boolean => {
+    if (!seen.has(key)) seen.set(key, look);
+    return seen.get(key) !== look;
+  };
+  for (const { actions, group, name, on } of buttonLists(game)) {
+    if (on?.screen !== screen) [screen, said, names] = [on?.screen, new Map(), new Map()];
+    for (const ask of actions ?? []) {
+      if (ask.do !== 'question') continue;
+      if (!on) {
+        out.push({ ask, group, name });
+        continue;
+      }
+      // (Each is noted even when the question is left out, for the looks after this one.)
+      const says = questionSays(ask);
+      const sameButton = before(said, JSON.stringify(['button', ask.id, says]), on.look);
+      const sameName = on.hasName && before(said, JSON.stringify(['name', name, says]), on.look);
+      const nameAgain = before(names, name, on.look);
+      if (!sameButton && !sameName) out.push({ ask, group, name: nameAgain ? on.name : name });
+    }
+  }
   return out;
 }
 

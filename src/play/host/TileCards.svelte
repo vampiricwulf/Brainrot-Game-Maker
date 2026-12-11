@@ -27,6 +27,7 @@
     type CardTo,
     type Clue,
     type ClueCard,
+    type ClueRef,
     type AskedQuestion,
     type FinalRound,
     type Game,
@@ -51,6 +52,7 @@
     session,
     clue,
     final,
+    tile,
     asked,
     tied,
     ontakeback,
@@ -62,6 +64,8 @@
     clue?: Clue;
     /** The Final being played: its cards (FinalControls, from the wagers to the last reveal). */
     final?: FinalRound;
+    /** With `final`: it's a 💰 Everyone wagers tile that is up (session.ts wagerTile), here. Its cards last until it closes. */
+    tile?: ClueRef;
     /** A question pop-up up: its Question's cards (as it was asked). */
     asked?: AskedQuestion;
     /** The tiebreaker: the tied players (its cards go to them only). */
@@ -77,9 +81,9 @@
   const cards = $derived(final ? cardSlides(final) : asked ? (asked.q.cards ?? []) : tied ? (game.tiebreaker?.cards ?? []) : cardSlides(clue!));
   /** A pop-up's or the tiebreaker's: each card goes as a copy (`card`: its id on the Question). */
   const copied = $derived(!!asked || !!tied);
-  const until = $derived<SentCard['until']>(final ? 'round' : asked ? 'ask' : tied ? 'tb' : 'tile');
+  const until = $derived<SentCard['until']>(final ? (tile ? 'tile' : 'round') : asked ? 'ask' : tied ? 'tb' : 'tile');
   const lasts = $derived(
-    final ? 'until the Final ends' : asked ? 'until the question is put away' : tied ? 'until ↩ Back to results' : 'until the tile closes',
+    final && !tile ? 'until the Final ends' : asked ? 'until the question is put away' : tied ? 'until ↩ Back to results' : 'until the tile closes',
   );
   /** Who can get one: on the tiebreaker the tied players only. */
   const chipPlayers = $derived(tied ? session.players.filter((p) => tied.includes(p.id)) : session.players);
@@ -101,7 +105,17 @@
   const older = $derived(room && remote.status === 'online' && !roomHasCards());
   const phones = $derived(new Set(app.live.phones ?? []));
   const where = $derived(
-    final ? finalName(final) : asked ? askedSaid(asked) : tied ? 'the tiebreaker' : session.currentClue ? clueName(game, session.currentClue) : '',
+    tile
+      ? clueName(game, tile)
+      : final
+        ? finalName(final)
+        : asked
+          ? askedSaid(asked)
+          : tied
+            ? 'the tiebreaker'
+            : session.currentClue
+              ? clueName(game, session.currentClue)
+              : '',
   );
   const can = $derived(phoneCan(session));
 
@@ -196,8 +210,8 @@
 >
   <div class="row">
     {#if final}
-      <b>🤫 This Final’s cards</b>
-      <span class="muted small">only who you send one to sees it, until the Final ends</span>
+      <b>🤫 This {tile ? 'tile' : 'Final'}’s cards</b>
+      <span class="muted small">only who you send one to sees it, {lasts}</span>
     {:else if asked}
       <b>🤫 This question’s cards</b>
       <span class="muted small">only who you send one to sees it, until the question is put away</span>

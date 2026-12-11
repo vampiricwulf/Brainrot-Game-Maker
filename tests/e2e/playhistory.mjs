@@ -2,6 +2,8 @@
 // Undo everywhere in play: the 📜 Log (scores, steps and rolls in one list, back to any point and forward again; Only
 // scores, a score's ⋯, a score for several players opened), host choices that are steps too (a tile marked played, the picker, 👥 Players, a Final's players), and the
 // keys that go with it (0, Esc, K, Shift+N, 1–9 in the reveals, Enter on a board game, keys from the audience window).
+// And a 💰 Everyone wagers tile: its steps in the 📜 Log by a tile's words, its close undone, redone and opened again with
+// ↶ Reopen (a step of its own), a verdict changed there switching the points, never stacking them.
 import { pathToFileURL } from 'node:url';
 import {
   addClassicRounds,
@@ -11,23 +13,29 @@ import {
   boardIn,
   boardTilesIn,
   confirmStrip,
+  editorReady,
   failureShots,
   finalControlsIn,
   flowButton,
+  flowIs,
+  gameJson,
   hostPanelIn,
   launchChromium,
   leaveAnswer,
   mainButton,
   menuLines,
+  openGameFile,
   openMenu,
   playerRowsIn,
   playWithPlayers,
   revealAnyway,
   roundNavIn,
   stageBoxIn,
+  startNewGame,
   statusLineIn,
   toastsIn,
   until,
+  wagerTileGame,
   takeButtonIn,
   logIn,
   logRowsIn,
@@ -896,6 +904,75 @@ try {
     `↷ Redo takes them out again, and Show question ▶ is there to press (nothing waits on Player 3: ${await waitLine.innerText()})`,
   );
   await ctx2.close();
+
+  // ---------- A 💰 Everyone wagers tile: its steps, and its close undone, redone and opened again ----------
+  const ctx3 = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+  const p3 = await ctx3.newPage();
+  p3.on('pageerror', (e) => errors.push(e.message));
+  p3.on('dialog', (d) => (dialogs.push(d.message()), d.accept()));
+  await p3.goto(pathToFileURL(file).href);
+  await openGameFile(p3, gameJson(wagerTileGame()));
+  await p3.getByText(/^Opened “/).waitFor();
+  await editorReady(p3);
+  await p3.getByRole('button', { name: '▶ Play' }).click();
+  await startNewGame(p3);
+  const board3 = boardIn(stageBoxIn(p3));
+  const wagerTile = board3.locator('.tile[data-cat="0"][data-row="0"]');
+  const fc3 = finalControlsIn(p3);
+  const rows3 = fc3.locator('.pl');
+  const played3 = () => wagerTile.evaluate((e) => e.classList.contains('used'));
+  const scores3 = async () => (await playerRowsIn(p3).locator('.score').allInnerTexts()).join(' ');
+  const scoresAre = async (/** @type {string} */ want, /** @type {string} */ what) =>
+    assert(await until(async () => (await scores3()) === want, { timeout: 10_000 }), `${what} (${await scores3()})`);
+  const said3 = (/** @type {string} */ words) => toastsIn(p3, { hasText: words }).first().waitFor();
+  const keysBack3 = () => statusLineIn(p3).click({ position: { x: 4, y: 4 } });
+  await wagerTile.click();
+  for (const [id, n] of Object.entries({ p1: 100, p2: 200, p3: 300 })) await fc3.locator(`input[data-wager="${id}"]`).fill(String(n));
+  await fc3.locator('[data-wagers-in]').waitFor();
+  for (const label of ['Show question ▶', '👁 Reveal answer', 'Start player reveals ▶']) await mainButton(p3, label).click();
+  for (const name of ['✔ Right: Ann', '✘ Wrong: Bob', '✔ Right: Cat']) await rows3.getByRole('button', { name }).click();
+  const closeIt = async () => {
+    await until(() => flowIs(p3, '▦ Done ▶ board'), { timeout: 10_000, what: 'everyone judged: ▦ Done ▶ board' });
+    await mainButton(p3).click();
+    await board3.waitFor();
+  };
+  await closeIt();
+  assert(await played3(), 'a wager tile played through to ▦ Done ▶ board is used up');
+  await scoresAre('$100 −$200 $300', 'each player’s wager won or lost');
+  await keysBack3();
+  await p3.keyboard.press('l');
+  await logRowsIn(logIn(p3)).first().waitFor();
+  const steps3 = await logRowsIn(logIn(p3)).locator('.words').allInnerTexts();
+  assert(
+    steps3[0] === 'Memes $200 closed' &&
+      ['Wagers locked, question shown', 'Answer shown', 'Reveals started'].every((t) => steps3.includes(t)) &&
+      steps3.filter((t) => t.includes('Memes $200')).length === 4 &&
+      !steps3.some((t) => /final/i.test(t)),
+    `the 📜 Log has its steps and three verdicts by the tile's name, never “Final” (${steps3.join(' | ')})`,
+  );
+  await p3.keyboard.press('Escape');
+  await logIn(p3).waitFor({ state: 'detached' });
+  await keysBack3();
+  await p3.keyboard.press('Control+z');
+  await rows3.first().waitFor();
+  await said3('Undid Memes $200 closed');
+  await scoresAre('$100 −$200 $300', 'Ctrl+Z on its close: its reveals again, the verdicts standing');
+  await p3.keyboard.press('Control+Shift+z');
+  await board3.waitFor();
+  assert(await played3(), 'Ctrl+Shift+Z closes it again');
+  await statusLineIn(p3).getByRole('button', { name: '↶ Reopen Memes $200' }).click();
+  await rows3.first().waitFor();
+  await said3('Memes $200 is open again, as it was: Ann keeps +$100, Bob keeps −$200, Cat keeps +$300');
+  assert(true, '↶ Reopen opens it at its reveals, saying who keeps points');
+  await rows3.getByRole('button', { name: '✔ Right: Bob' }).click();
+  await scoresAre('$100 $200 $300', 'Bob’s ✘ switched to ✔ there: +$200, not a second verdict on top');
+  await keysBack3();
+  await p3.keyboard.press('Control+z');
+  await scoresAre('$100 −$200 $300', 'Ctrl+Z takes the switch back');
+  await p3.keyboard.press('Control+z');
+  await board3.waitFor();
+  assert(await played3(), 'and once more takes ↶ Reopen back: the board, the tile played');
+  await ctx3.close();
 
   assert(!dialogs.length, 'no browser dialogs' + (dialogs.length ? ': ' + dialogs.join(' | ') : ''));
   assert(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));

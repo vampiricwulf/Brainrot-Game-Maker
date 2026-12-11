@@ -27,6 +27,8 @@
     toolOnlyClue,
     askedSlide,
     askedUp,
+    wagerTile,
+    wagerTitle,
   } from '../lib/session';
   import {
     cardSends,
@@ -61,6 +63,8 @@
 
   let { game, session }: { game: Game; session: Session } = $props();
   const info = $derived(currentClueInfo(session, game));
+  /** A 💰 Everyone wagers tile that is up (named as the tile it is, never as a Final). */
+  const wager = $derived(wagerTile(session, game));
   const finalRound = $derived(currentFinal(session, game));
   const sym = $derived(game.settings.currencySymbol);
   const picker = $derived(session.players.find((p) => p.id === session.currentPickerId));
@@ -319,7 +323,9 @@
       </div>
     {/if}
   {:else if session.phase === 'final' && finalRound}
-    <div class="meta"><span class="cat">{finalName(finalRound)}{finalRound.category ? ` · ${finalRound.category}` : ''}</span></div>
+    <div class="meta"
+      ><span class="cat">{wager ? wagerTitle(game, wager.ref) : `${finalName(finalRound)}${finalRound.category ? ` · ${finalRound.category}` : ''}`}</span></div
+    >
     {@const slides = questionSlides(finalRound)}
     {@const at = clueSlideIndex(session, finalRound)}
     <div class="label">Question{slides.length > 1 && session.finalStep === 'question' ? ` · slide ${at + 1} of ${slides.length}` : ''}</div>
@@ -348,7 +354,9 @@
     {#if cardSlides(finalRound).length}
       {@const fr = finalRound}
       <div class="group" data-final-cards-info>
-        <div class="label">🤫 This Final’s cards {phones ? '(only the phones you send them to get them)' : '(you copy them to their players)'}</div>
+        <div class="label"
+          >🤫 This {wager ? 'tile' : 'Final'}’s cards {phones ? '(only the phones you send them to get them)' : '(you copy them to their players)'}</div
+        >
         {@render cardsInfo(
           cardSlides(fr),
           (c) => heldOut(fr.id, c, finalGoesToLabel(c.to, false)),

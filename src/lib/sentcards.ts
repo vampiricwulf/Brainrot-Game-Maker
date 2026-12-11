@@ -34,7 +34,7 @@ import {
 } from './model';
 import { cardHash, cardId, toKey } from './partner';
 import { whoPickedTile } from './picker';
-import { askedUp, tbTag } from './session';
+import { askedUp, tbTag, wagerTile } from './session';
 
 /** A card's id on the wire: `sc:<id>:<when>`. ↻ Send again gives it a new when: a new card for the room's late rule. */
 export const sentCardId = (c: Pick<SentCard, 'id' | 'at'>): string => `sc:${c.id}:${c.at}`;
@@ -159,15 +159,17 @@ export function roundNow(game: Pick<Game, 'rounds'>, session: Pick<Session, 'cur
   return session.phase === 'end' || session.phase === 'tiebreaker' ? undefined : game.rounds[session.currentRound]?.id;
 }
 
-/** The tile open now (its clue id), if any. */
-function tileNow(game: Pick<Game, 'rounds'>, session: Pick<Session, 'currentClue' | 'phase'>): Id | undefined {
+/** The tile open now (its clue id), if any: a 💰 wager tile while it's up too. */
+export function tileNow(game: Pick<Game, 'rounds'>, session: Pick<Session, 'currentClue' | 'phase' | 'currentRound' | 'final'>): Id | undefined {
+  const wager = wagerTile(session, game);
+  if (wager) return wager.clue.id;
   const ref = session.phase === 'clue' ? session.currentClue : null;
   const r = ref ? game.rounds[ref.round] : undefined;
   return r && r.mode === 'board' ? r.categories[ref!.cat]?.clues[ref!.row]?.id : undefined;
 }
 
 /** What says how long a card lasts, of the session: the round, the open tile, a pop-up question up, the tiebreaker. */
-type LastSession = Pick<Session, 'currentRound' | 'phase' | 'currentClue' | 'partner'> & Partial<Pick<Session, 'asked' | 'tbAt'>>;
+type LastSession = Pick<Session, 'currentRound' | 'phase' | 'currentClue' | 'partner' | 'final'> & Partial<Pick<Session, 'asked' | 'tbAt'>>;
 
 /** The question pop-up up now (its firing's id), if any. */
 export const askNow = (session: LastSession): Id | undefined => askedUp({ asked: session.asked, currentRound: session.currentRound })?.id;

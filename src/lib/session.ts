@@ -34,6 +34,7 @@ import { placementPoints, placementTable, rankText, type Ranked } from './rank';
 import { awardMovesPicker, firstPicker, nextInTurn, pickerPolicy, turnOrderOf } from './picker';
 import { checkedCards, dropOverCards, dropPartnerCards, repairSentCards } from './sentcards';
 import { isRevealKey } from './hidden';
+import { scatter, type PlacedKind, type Spot } from './placement';
 import { dealForViewers, repairDeal } from './deals';
 import {
   categoryLabel,
@@ -48,6 +49,7 @@ import {
   isFinal,
   isRpg,
   isSlides,
+  isWagerTile,
   MAX_POINTS,
   newId,
   objectButtons,
@@ -356,13 +358,13 @@ export function toggleEvent(session: Session, eventId: string): void {
 }
 
 /**
- * Final judgments follow their score changes being undone or restored. Only one judgment per player counts: undoing a
+ * Final judgments (a 💰 wager tile's too) follow their score changes being undone or restored. Only one judgment per player counts: undoing a
  * re-judge brings back the one it replaced, and the RIGHT / WRONG on screen is the judgment still counted (or none).
  */
 function followFinals(session: Session, changed: ScoreEvent[]): void {
   for (const e of changed) {
-    const f = finalOf(session, e.clueId);
-    if (!f) continue;
+    const states = finalsOf(session, e.clueId);
+    if (!states.length) continue;
     const judgments = session.scoreLog.filter((x) => x.playerId === e.playerId && x.clueId === e.clueId);
     // Counted again: the player's other judgments stop counting. Undone: the one it replaced counts again.
     if (!e.undone) for (const x of judgments) x.undone = x !== e;
@@ -371,8 +373,9 @@ function followFinals(session: Session, changed: ScoreEvent[]): void {
       if (was) was.undone = false;
     }
     const counted = judgments.filter((x) => !x.undone).at(-1);
-    if (counted) f.results[e.playerId] = (counted.right ?? counted.delta > 0) ? 'right' : 'wrong';
-    else delete f.results[e.playerId];
+    for (const f of states)
+      if (counted) f.results[e.playerId] = (counted.right ?? counted.delta > 0) ? 'right' : 'wrong';
+      else delete f.results[e.playerId];
   }
 }
 
@@ -1243,9 +1246,10 @@ export function currentRound(session: Session, game: Game): Round | undefined {
 
 /**
  * Put the current Final round's state away (to pick up again when coming back to it), saying so when it's left from its
- * title card: its category never went on stream (finalReached).
+ * title card: its category never went on stream (finalReached). A 💰 wager tile's, under its clue's id, as it's left or
+ * closed (toolset.ts).
  */
-function stashFinal(session: Session): void {
+export function stashFinal(session: Session): void {
   const f = session.final;
   if (!f?.roundId) return;
   const titleOnly = session.intro?.stage === 'title' ? { titleOnly: true } : {};
@@ -1400,47 +1404,38 @@ export function ddShowQuestion(session: Session, game: Game, playerId: string, w
 }
 
 /**
- * Scatter `count` Daily Doubles over a round, weighted toward the lower (higher-value) rows like on TV,
- * at most one per category. Empty tiles and wheel/dice tiles are never picked. Returns how many were placed.
+ * A Daily Double placed at random: on a standard tile that plays, one a category, weighted toward the lower
+ * (higher-value) rows like on TV.
+ */
+const DAILY_DOUBLE: PlacedKind<Spot & { w: number; written: boolean }> = {
+  is: (cl) => cl.type === 'dailyDouble',
+  // (Nor on a ✍ clue or a 💰 wager tile: everyone plays those, a Daily Double has one player.)
+  mayLand: (cl) => !cl.empty && cl.type === 'standard' && !cl.everyone && !isWagerTile(cl),
+  takeOff: (_, cl) => void (cl.type = 'standard'),
+  spot: (cat, row, cl, round) => {
+    const rows = round.values.length;
+    const t = rows > 1 ? row / (rows - 1) : 1;
+    return { cat, row, w: 0.3 + t * t * 3, written: !!cl.questionSlide?.elements.length };
+  },
+  choose: (spots, { perCat }, rand) => {
+    // A clue with something on it first: a half-built game tried out doesn't get its Daily Double on a blank one.
+    const open = spots.filter((c) => !perCat[c.cat]);
+    const pool = open.some((c) => c.written) ? open.filter((c) => c.written) : open;
+    if (!pool.length) return null;
+    const total = pool.reduce((a, c) => a + c.w, 0);
+    let x = rand() * total;
+    return pool.find((c) => (x -= c.w) <= 0) ?? pool[pool.length - 1];
+  },
+  give: (_, cl) => void (cl.type = 'dailyDouble'),
+};
+
+/**
+ * Scatter `count` Daily Doubles over a round (DAILY_DOUBLE says where one may land). Empty tiles, wheel/dice tiles and
+ * 💰 wager tiles are never picked. Returns how many were placed.
  * `keepExisting` leaves the Daily Doubles already on the board alone and only adds the missing ones.
  */
 export function randomizeDailyDoubles(round: BoardRound, count: number, rand = Math.random, { keepExisting = false }: { keepExisting?: boolean } = {}): number {
-  const usedCats = new Set<number>();
-  let have = 0;
-  round.categories.forEach((c, ci) =>
-    c.clues.forEach((cl) => {
-      if (cl.type !== 'dailyDouble') return;
-      if (!keepExisting) cl.type = 'standard';
-      else if (!cl.empty) {
-        usedCats.add(ci);
-        have++;
-      }
-    }),
-  );
-  const rows = round.values.length;
-  const candidates: { cat: number; row: number; w: number; written: boolean }[] = [];
-  round.categories.forEach((c, ci) =>
-    c.clues.forEach((cl, row) => {
-      // (Nor a ✍ clue: everyone answers it, a Daily Double has one player.)
-      if (cl.empty || cl.type !== 'standard' || cl.everyone) return;
-      const t = rows > 1 ? row / (rows - 1) : 1;
-      candidates.push({ cat: ci, row, w: 0.3 + t * t * 3, written: !!cl.questionSlide?.elements.length });
-    }),
-  );
-  let placed = 0;
-  while (have + placed < count) {
-    // A clue with something on it first: a half-built game tried out doesn't get its Daily Double on a blank one.
-    const open = candidates.filter((c) => !usedCats.has(c.cat));
-    const pool = open.some((c) => c.written) ? open.filter((c) => c.written) : open;
-    if (!pool.length) break;
-    const total = pool.reduce((a, c) => a + c.w, 0);
-    let x = rand() * total;
-    const pick = pool.find((c) => (x -= c.w) <= 0) ?? pool[pool.length - 1];
-    round.categories[pick.cat].clues[pick.row].type = 'dailyDouble';
-    usedCats.add(pick.cat);
-    placed++;
-  }
-  return placed;
+  return scatter(round, count, rand, DAILY_DOUBLE, keepExisting);
 }
 
 // ---------- Final round ----------
@@ -1462,18 +1457,126 @@ export function finalCostNothing(session: Pick<Session, 'scoreLog' | 'final'>, p
   return !!e && e.delta === 0 && !!e.stake;
 }
 
-/** The Final round state that score events tagged `tag` belong to (the one being played, or one put away). */
-function finalOf(session: Session, tag: string | undefined): FinalState | undefined {
-  if (!tag?.startsWith('final:')) return undefined;
+/**
+ * The Final state that score events tagged `tag` belong to (a Final round's, or a 💰 wager tile's): the one being played
+ * and the one put away. They are one object until a reload makes two of it, so both follow: the one put away is what
+ * opens again once another Final or wager tile has been played since.
+ */
+function finalsOf(session: Session, tag: string | undefined): FinalState[] {
+  if (!tag?.startsWith('final:')) return [];
   const states = [session.final, ...Object.values(session.finals ?? {}).map((s) => s.state)];
-  return states.find((f) => f?.roundId && finalTag(f.roundId) === tag);
+  return states.filter((f): f is FinalState => !!f?.roundId && finalTag(f.roundId) === tag);
 }
 
-/** The Final round being played. */
+/** The Final round being played, or the 💰 Everyone wagers tile that is up, as a Final (wagerView). */
 export function currentFinal(session: Session, game: Game): FinalRound | undefined {
   const r = game.rounds[session.currentRound];
-  return isFinal(r) ? r : undefined;
+  if (isFinal(r)) return r;
+  const tile = wagerTile(session, game);
+  return tile && wagerView(game, tile.cat, tile.clue);
 }
+
+// ---------- 💰 Everyone wagers: a tile played as a Final (docs/MERGES-4-SPEC.md, area W) ----------
+// While one is up the phase is 'final' on a board round, `final` holds its state under the clue's id, and the open clue
+// (`currentClue`) stays null, so nothing that reads an open clue acts on it. What reads a Final reads the tile through
+// currentFinal; what must tell the two apart (the ways out, the clock, the words) asks wagerTile. toolset.ts opens,
+// leaves, closes and reopens one.
+
+/** A 💰 wager tile up now: where it is, its round, its category and its clue. */
+export interface WagerTile {
+  ref: ClueRef;
+  round: BoardRound;
+  cat: Category;
+  clue: Clue;
+}
+
+/** The 💰 wager tile up now, if one is (undefined in a Final round, and everywhere else). */
+export function wagerTile(session: Pick<Session, 'phase' | 'currentRound' | 'final'>, game: Pick<Game, 'rounds'>): WagerTile | undefined {
+  const id = session.phase === 'final' ? session.final?.roundId : undefined;
+  const round = game.rounds[session.currentRound];
+  if (!id || !isBoard(round)) return undefined;
+  for (const [cat, c] of round.categories.entries()) {
+    const row = c.clues.findIndex((cl) => cl.id === id);
+    if (row >= 0) return isWagerTile(c.clues[row]) ? { ref: { round: session.currentRound, cat, row }, round, cat: c, clue: c.clues[row] } : undefined;
+  }
+  return undefined;
+}
+
+/** A wager tile's own clock: its Countdown as any tile's (blank: the game's default), or null for none. */
+function wagerClock(game: Pick<Game, 'settings'>, clue: Pick<Clue, 'timerSeconds'>): number | null {
+  const t = clue.timerSeconds ?? game.settings.defaultTimerSeconds;
+  return t && t >= 1 ? t : null;
+}
+
+const wagerViews = new WeakMap<Clue, { game: Game; cat: Category; view: FinalRound }>();
+
+/**
+ * A 💰 wager tile as the Final round its play goes by: the clue's own slides, cards and choices (getters, so what reads
+ * the view follows the clue), everyone playing whatever their score, and typed answers by the tile's ✍ tick. One object
+ * a clue, so it stays the same one between reads; never saved, never in `game.rounds`. Its `timerSeconds` is 0 for no
+ * clock: read a Final's clock with finalClock, which tells the two apart.
+ */
+export function wagerView(game: Game, cat: Category, clue: Clue): FinalRound {
+  const had = wagerViews.get(clue);
+  if (had && had.game === game && had.cat === cat) return had.view;
+  const view: FinalRound = {
+    get id() {
+      return clue.id;
+    },
+    mode: 'final',
+    name: 'Everyone wagers',
+    get category() {
+      return categoryLabel(cat);
+    },
+    get questionSlide() {
+      return clue.questionSlide;
+    },
+    get extraSlides() {
+      return clue.extraSlides;
+    },
+    get answerSlide() {
+      return clue.answerSlide;
+    },
+    get cards() {
+      return clue.cards;
+    },
+    get choices() {
+      return clue.choices;
+    },
+    get hostNotes() {
+      return clue.hostNotes;
+    },
+    get phoneAnswersOff() {
+      return !clue.everyone;
+    },
+    get timerSeconds() {
+      return wagerClock(game, clue) ?? 0;
+    },
+    nonPositive: 'play',
+  };
+  wagerViews.set(clue, { game, cat, view });
+  return view;
+}
+
+/** "Everyone wagers · Memes $400": the host panel's name for a wager tile. */
+export const wagerTitle = (game: Game, ref: ClueRef): string => `Everyone wagers · ${clueName(game, ref)}`;
+
+/**
+ * The seconds a Final's question starts its clock with: the round's Think time, else the game's, else 30. A 💰 wager
+ * tile's: its Countdown, as any tile's, or null for no clock.
+ */
+export function finalClock(session: Session, game: Game): number | null {
+  const tile = wagerTile(session, game);
+  if (tile) return wagerClock(game, tile.clue);
+  return currentFinal(session, game)?.timerSeconds || game.settings.finalTimerSeconds || 30;
+}
+
+/**
+ * Whether score event `e` is one of tile `clueId`'s: a mark on it, its own wheel's or dice's points, or a judgment at its
+ * 💰 Everyone wagers reveals.
+ */
+export const tilePoints = (e: Pick<ScoreEvent, 'clueId' | 'toolTile'>, clueId: string): boolean =>
+  e.clueId === clueId || e.toolTile === clueId || e.clueId === finalTag(clueId);
 
 /**
  * A Final at its reveals follows the players in the game: one taken out leaves the reveals (their wager and result stay,
@@ -1868,13 +1971,19 @@ export function hasWager(f: FinalState | null | undefined, playerId: string): bo
 /**
  * Mark a Final response right/wrong and apply ± their wager. Re-judging replaces the earlier result. A player with no
  * wager isn't judged (false): the host enters it first.
+ *
+ * On a 💰 Everyone wagers tile the points go by the tile's name, and a right answer is given its 🎁 reward as any tile's
+ * is (attachGains, with its `notes`): judged again, the earlier judgment's stops counting with its points. A Final round
+ * gives none.
  */
-export function finalJudge(session: Session, game: Game, playerId: string, right: boolean): boolean {
+export function finalJudge(session: Session, game: Game, playerId: string, right: boolean, notes?: string[]): boolean {
   const f = session.final;
   const round = currentFinal(session, game);
   // (Not someone taken out of the game: no points would go to them, only a 0 in the log.)
   if (!f || !round || !hasWager(f, playerId) || !session.players.some((p) => p.id === playerId)) return false;
   const tag = finalTag(round.id);
+  const tile = wagerTile(session, game);
+  const reason = tile ? clueName(game, tile.ref) : finalName(round);
   // Undo the earlier judgment's score change (Undo brings it back).
   const earlier = f.results[playerId] ? [...session.scoreLog].reverse().find((x) => x.playerId === playerId && x.clueId === tag && !x.undone) : undefined;
   if (earlier) earlier.undone = true;
@@ -1883,10 +1992,10 @@ export function finalJudge(session: Session, game: Game, playerId: string, right
   f.shown[playerId] = true;
   // Misses cost nothing (the Final's own rule, else the game's): wrong takes nothing, the wager kept as what was at stake.
   const free = !right && missesFree(game, session.currentRound);
-  let [e] = free ? [] : applyScore(session, game, [playerId], right ? wager : -wager, finalName(round), tag);
+  let [e] = free ? [] : applyScore(session, game, [playerId], right ? wager : -wager, reason, tag);
   // Nothing to add or take (a 0 wager, or no points left to lose): logged all the same, so Undo takes it back too.
   if (!e) {
-    e = { id: newId(), ts: Date.now(), playerId, delta: 0, reason: finalName(round), clueId: tag, round: session.currentRound };
+    e = { id: newId(), ts: Date.now(), playerId, delta: 0, reason, clueId: tag, round: session.currentRound };
     const stake = free ? stakeOf(wager) : 0;
     if (stake) e.stake = stake;
     session.scoreLog.push(e);
@@ -1894,6 +2003,7 @@ export function finalJudge(session: Session, game: Game, playerId: string, right
   }
   e.right = right;
   if (earlier) e.replaces = earlier.id;
+  if (right && tile) attachGains(session, game, [e], 0, notes);
   return true;
 }
 
@@ -2001,7 +2111,7 @@ export function clueName(game: Game, ref: ClueRef): string {
 }
 
 /** Where a clue sits on the board, by id. */
-export function findClueRef(game: Game, clueId: string): ClueRef | null {
+export function findClueRef(game: Pick<Game, 'rounds'>, clueId: string): ClueRef | null {
   for (let round = 0; round < game.rounds.length; round++) {
     const r = game.rounds[round];
     if (!isBoard(r)) continue;
@@ -2056,9 +2166,11 @@ function rewardDue(session: Session, game: Game, clueId: string, playerId: strin
   }
   // (A question pop-up's: its button's list as it was asked, kept for the show.)
   if (clueId.startsWith('ask:')) return session.askRewards?.[clueId.slice(4)];
-  const ref = findClueRef(game, clueId);
+  // (A judgment tagged `final:`: a 💰 wager tile's, by its id. A Final round's gives none.)
+  const wagered = clueId.startsWith('final:');
+  const ref = findClueRef(game, wagered ? clueId.slice(6) : clueId);
   const at = ref && getClue(game, ref);
-  if (!ref || !at) return undefined;
+  if (!ref || !at || (wagered && !isWagerTile(at.clue))) return undefined;
   return tileReward(at.round, at.category, ref.row, at.clue);
 }
 
@@ -2153,16 +2265,26 @@ export function rebaseSession(session: Session, from: Game, to: Game): void {
   dropOverCards(to, session);
 }
 
-/** The holder of question slides a stage key names (`q:<clue>:`, `fq:<round>:`, `s:<round>:`, `tb:`), in a game. */
+/** The holder of question slides a stage key names (`q:<clue>:`, `fq:<round>:` (a wager tile's: `fq:<clue>:`), `s:<round>:`, `tb:`), in a game. */
 function slidesHolder(game: Game, kind: string, id: string): Pick<Clue, 'questionSlide' | 'extraSlides'> | undefined {
   if (kind === 'tb') return game.tiebreaker ?? undefined;
   if (kind === 'q') {
     const ref = findClueRef(game, id);
     return ref ? getClue(game, ref)?.clue : undefined;
   }
+  if (kind === 'fq') return finalById(game, id);
   const r = game.rounds.find((x) => x.id === id);
-  if (kind === 'fq') return r && isFinal(r) ? r : undefined;
   return r?.mode === 'slides' ? r : undefined;
+}
+
+/** What a Final's state or stage key names by its id: a Final round, or a 💰 wager tile's clue. */
+export function finalById(game: Pick<Game, 'rounds'>, id: string): FinalRound | Clue | undefined {
+  const r = game.rounds.find((x) => x.id === id);
+  if (isFinal(r)) return r;
+  const ref = findClueRef(game, id);
+  const round = ref && game.rounds[ref.round];
+  const clue = isBoard(round) ? round.categories[ref!.cat].clues[ref!.row] : undefined;
+  return clue && isWagerTile(clue) ? clue : undefined;
 }
 
 /**
@@ -2378,7 +2500,8 @@ function rebase(session: Session, from: Game, to: Game): void {
   const r = to.rounds[session.currentRound];
   const fits =
     session.phase === 'final'
-      ? isFinal(r)
+      ? // (Or the board a 💰 wager tile is up on, while it's still one.)
+        isFinal(r) || !!wagerTile(session, to)
       : session.phase === 'rpg'
         ? isRpg(r)
         : session.phase === 'boardgame'
@@ -2390,6 +2513,9 @@ function rebase(session: Session, from: Game, to: Game): void {
   const seen = session.introducedRounds ?? [];
   if (!seen.includes(session.currentRound)) session.introducedRounds = [...seen, session.currentRound];
   session.intro = null;
+  // (A 💰 wager tile the edits took away, or made another kind: it's on the board unplayed, if it's there, so who picked
+  // it is forgotten. A Final's state has nobody there.)
+  if (session.phase === 'final' && session.final) delete session.final.picker;
   goToRound(session, to, session.currentRound);
 }
 
@@ -2471,7 +2597,8 @@ export function migrateSession(session: Session, game: Game): Session {
   if (finalIndex < 0) return seedIntroduced(session, game);
   for (const e of session.scoreLog ?? []) if (e.clueId === 'final') e.clueId = finalTag(FINAL_V1_ROUND_ID);
   if (session.final && !session.final.roundId) session.final.roundId = FINAL_V1_ROUND_ID;
-  if (session.phase === 'final') session.currentRound = finalIndex;
+  // (Not while a 💰 wager tile is up: the show is on its board.)
+  if (session.phase === 'final' && !wagerTile(session, game)) session.currentRound = finalIndex;
   seedIntroduced(session, game);
   return session;
 }

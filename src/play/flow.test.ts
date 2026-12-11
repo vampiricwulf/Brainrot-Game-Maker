@@ -373,9 +373,9 @@ describe('Final wagers', () => {
     const { game, session, ids } = inFinal();
     for (const id of ids) session.final!.wagers[id] = 0;
     finalNextStep(session, game);
-    revealStep(session);
+    revealStep(session, game);
     expect(session.finalStep).toBe('answer');
-    revealStep(session);
+    revealStep(session, game);
     expect(session.finalStep).toBe('question');
     expect(undoAction(session, game)?.text).toBe('Final answer hidden');
     expect(session.finalStep).toBe('answer');

@@ -26,6 +26,7 @@ import {
   goesToLabel,
   moveCard,
   partnerRules,
+  partnerSpot,
   partWho,
   partWords,
   pointsChoice,
@@ -54,6 +55,17 @@ function partnerClue(game: PartnerGame = 'describe'): Clue {
   setPartnerGame(clue, game);
   return clue;
 }
+
+describe('where a partner clue can be placed at random (partnerSpot)', () => {
+  it('a written standard tile, never a ✍ one or a 💰 Everyone wagers one', () => {
+    const clue = newClue();
+    setSlideText(clue.questionSlide, 'Q');
+    setSlideText(clue.answerSlide, 'A');
+    expect(partnerSpot(clue)).toBe(true);
+    expect(partnerSpot({ ...clue, everyone: true })).toBe(false);
+    expect(partnerSpot({ ...clue, wager: true })).toBe(false);
+  });
+});
 
 describe('partner clue rules', () => {
   it('has the ready-made games of the spec: the partner gives, and a miss costs the guesser half', () => {

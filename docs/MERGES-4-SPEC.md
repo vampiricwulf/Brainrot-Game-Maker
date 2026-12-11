@@ -432,6 +432,7 @@ mid-board tile must never say "Final" or name the next round.
 | `src/lib/toolset.ts:1750`, `:1771` (History) | "Final answer shown", "Final answer hidden" | "Answer shown", "Answer hidden" (`revealStep` gains the game as an argument to tell) |
 | `Play.svelte:1625-1628` (a Give or Take by hand) | reason `finalName(f)` | reason `clueName(game, ref)`, as `finalJudge`'s |
 | `FinalControls.svelte:904-913` (a reveal row's ✔ Right) | `title` "Enter or C: Ann is right" on the spotlit row only (`VERBS.right`, `src/play/host/verbs.ts:166`); `aria-label` "✔ Right: Ann" | while the tile's reward is due to that player, the title ends " · also gives 🎟 1" (on a row not spotlit it is "Also gives 🎟 1") and the `aria-label` ends ", also gives 🎟 1". The button's own words and its width do not change. The words are `rewardText`'s, in the panel's eyes ("The 🎁 reward", below) |
+| `src/play/host/ToolLauncher.svelte:187` (🤫 Cards' tooltip, on the tools row all show long) | "(one of your 🤫 Cards, one made on a question, or a quick one)": reworded for every moment, as the board under a wager tile shows it too | the same |
 
 Checked and left alone, because a tile never reaches them: `FinalControls.svelte:654` and `:666` (Classic Final and
 "this Final's rules": the view says everyone plays); `Play.svelte:638` (it needs a Final round whose id is the
@@ -663,9 +664,11 @@ other way: `stashFinal`, `session.ts:1248`, is exported for them.)
   nothing). Not a step, as leaving a Final is not. `delete session.final.picker`, `stashFinal`, `phase = 'board'`,
   `tilePicker` cleared, `dropOverCards(game, session)`. The tile stays unused.
 - `closeWagerTile(session, game)`: one logged step named "Memes $400 closed", for both closes (the reveals' end, and
-  nobody playing). Before the step, `next = pickerAfterClose(game, session, false)` (it reads `tilePicker`). In it:
-  `used[id] = true`, `lastClosed = id`, `currentPickerId = next` when there is one, `stashFinal` (the state keeps its
-  `picker`), `phase = 'board'`, `tilePicker` cleared, `dropOverCards(game, session)` (as `backToBoard` does,
+  nobody playing). Before the step, `next = pickerAfterClose(game, session, false)` (it reads `tilePicker`; with nobody
+  picking as the tile opened, the picker now: one the host named while it was up, but not the one the last close of the
+  same play named, kept with `closedWager`: that close's `from` again, or, with them taken out since, the picker now).
+  In it: `used[id] = true`, `lastClosed = id`, `currentPickerId = next` when there is one, `stashFinal` (the state keeps
+  its `picker`), `phase = 'board'`, `tilePicker` cleared, `dropOverCards(game, session)` (as `backToBoard` does,
   `session.ts:1177`: a card sent from the tile's panel lasts until it closes). Its action event carries
   `closedWager: { clue: <id>, at: <session.openedAt> }`.
 - **Undo and redo of the close** (`undoAction`, `redoAction`, `toolset.ts:1643`, `:1666`; today's lines for an
@@ -1281,7 +1284,8 @@ The sheet lists every "❓ Ask a question" button's question, named by where its
   (an RPG's questions belong to its world, which several rounds can play, `RpgRound.world`).
 - **After the rounds, before the tiebreaker**: a section per world that has questions, "World: <name>", the same table,
   "Where" being "<map> · <screen> · <object>". A question on an object that is on several looks of a screen is listed
-  once, without the look (the same button id on two looks, else the same question and answer words, is one question).
+  once, without the look (the same button id on two looks, else an object of the same name, is one question while it
+  asks and answers alike: the same words, pictures, videos and sounds; a look's own version is listed too, by the look).
 - Then **"Wheels, dice and tokens"**, when any of them asks a question: "Where" is "<wheel or dice>: <slice or face>"
   or "Token: <name>", as `buttonLists` names them.
 - **Under Where**, small, as a tile's tags are: "worth 100", and "whoever set it off answers" or "everyone answers".

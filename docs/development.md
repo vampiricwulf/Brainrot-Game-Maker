@@ -164,7 +164,7 @@ which every file imports, points Chromium at `tests/e2e/fonts.conf` (this machin
 |---|---|
 | `src/App.svelte`, `src/main.ts` | The app's start: the first screen, then the editor or play |
 | `src/PlayerHome.svelte` | The start screen of an exported, play-only game file |
-| `src/lib/` | Model (`model.ts`), game flow and scoring (`session.ts`), tools, media, saving, partner clues and cards (`partner.ts`), RPG (`rpg.ts`) and board game (`boardgame.ts`) logic, and the phone protocol (`buzzproto.ts`) |
+| `src/lib/` | Model (`model.ts`), game flow and scoring (`session.ts`), tools, media, saving, partner clues and cards (`partner.ts`), tiles placed at random (`placement.ts`: one rule under Daily Doubles and partner clues), RPG (`rpg.ts`) and board game (`boardgame.ts`) logic, and the phone protocol (`buzzproto.ts`) |
 | `src/lib/shrink/` | 🗜 Smaller copies of files for phones, and 🔄 Convert |
 | `src/lib/slide/`, `src/lib/rpg/`, `src/lib/boardgame/` | Components the editor and play share (media players, avatars, board spaces) |
 | `src/editor/` | The editor: `slide/` the slide editor, `tools/` the wheel, dice and deal editors, `rpg/` and `boardgame/` those rounds' editors |

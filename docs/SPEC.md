@@ -391,7 +391,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   (▾); it starts folded on a window under 800 px high, where the lines would cover the sidebar's own tabs, and the
   choice is kept (`prefs.checklistFolded`). When more of the sidebar is below, a fade over the checklist's top edge says
   it scrolls. A round's problems make one line, and so do the tiebreaker's ("Tiebreaker: no question, no answer", going
-  to the first side left empty): two or three are named in it, the round's name once, more are counted ("3 things to
+  to the first side left empty, else to its 🤫 card, checked as a Final's are): two or three are named in it, the round's name once, more are counted ("3 things to
   fix"), as is a line that wouldn't fit (checklist.ts `inline`). Until the game has a round it leaves out a new game's own lines (no title, players or rounds yet: `Problem.starter`), as the first screen says what to do. No
   label is cut to "…": a long one goes on two lines, and "(optional)" sits on a small line under its name.
 - **A slides round's page** says how it plays in its header's line, and its slide is no taller than the window has
@@ -492,7 +492,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   (`partnerCardFrom` 'empty' keeps it empty): one step, "Made Movies $400 a partner clue (card: a copy of the answer)",
   and a toast. A pasted or copy-dropped one keeps the cards it was set up with (who each goes to, their phone lines):
   the copy goes on its Card 1 when that one goes to the giver, and none at all when it goes to anyone else. **⧉ Same as the answer** is in the corner of an empty card's words box (the clue and Final editors), and
-  a checklist line about an empty card on a tile or Final with an answer has a ⧉ beside it (and in its menu) for the
+  a checklist line about an empty card on a tile, a Final or the tiebreaker with an answer has a ⧉ beside it (and in its menu) for the
   first such card. In the clue editor a partner clue's rules are one line, always in view: 🤝 Game [▾] · Who describes:
   (•) the partner ( ) the picker · Who plays [▾] (the picker and one partner, partners the wheel picks with how many,
   2–12, the picker against everyone else, or two teams you make when it opens; against everyone else, **Everyone else
@@ -1092,10 +1092,17 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     either (no answer preview in one window): the Single window card, the Going live note and the status line ("Answer
     hidden (one window: check your 🖨 answer key)") say so. The host's sheet is the 🖨 Answer key (the pre-game
     screen's 🖥 Display card, ❔ Help during the game, and that status line, whose "🖨 answer key" is a link to it,
-    with 📄 Save beside it to save it as a file): every clue, answer and host note, the Final and the
-    tiebreaker, as a page in a window of its own or saved as a file (src/lib/answerkey.ts), never drawn in the host
-    panel or on the stage. A board tile shows its focus ring only once the
-    host moves the keys with Tab or the arrow keys (not when Esc, N or a click puts them back on a tile: a stream crops
+    with 📄 Save beside it to save it as a file): every clue, answer and host note, the Final, the questions that
+    ❓ Ask a question buttons ask and the tiebreaker, as a page in a window of its own or saved as a file
+    (src/lib/answerkey.ts), never drawn in the host panel or on the stage. A button's question is listed by where the
+    button is (Where · Question · Answer · Notes), with what it's worth and who answers under that: a board game's under
+    its round, by space or zone; an RPG's after the rounds under "World: <name>", by map, screen and object (once, when an
+    object's copies on a screen's looks ask it alike, renamed or not; a look's own version, with other words or another
+    picture, video or sound, is listed too, by the look); then wheel slices', die faces' and tokens' under "Wheels, dice and
+    tokens". Secret spaces and hidden objects go by their own names there, as the sheet is off stream. Notes are the host
+    notes, then the 🤫 cards (a tile's, a Final's, the tiebreaker's, a button's). A
+    button's question has no "played" mark, and a 🪧 Show a slide pop-up or a 💬 Talk isn't listed. A board tile
+    shows its focus ring only once the host moves the keys with Tab or the arrow keys (not when Esc, N or a click puts them back on a tile: a stream crops
     the stage), so the status line names the tile the keys are on ("Maya picks · pick a tile Enter opens Memes $200 ·
     arrows move"; not a secret, the stage shows the tile). The ring (white, in a dark band) stays at least 3 screen px
     on a scaled-down stage. `H` (⛶ Stage only: "H: your controls go away; in one window viewers see only the stage") hides the host controls (then

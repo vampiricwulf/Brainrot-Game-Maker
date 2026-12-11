@@ -15,7 +15,9 @@
 // backing out of it, when its card names never were on the host page); a host reload keeps them out under their ids. Two
 // windows: the column beside the stage shows what's on them, the cards out say which Final and card each one is, never
 // on the audience window. They stay out through the question (a phone's answer box under them) and the answer, and go
-// when the Final ends; Ctrl+Z back into its reveals doesn't bring them back.
+// when the Final ends; Ctrl+Z back into its reveals doesn't bring them back. And a 💰 Everyone wagers tile's card: Show
+// question ▶ asks about it while it hasn't gone, 🤫 Cards › Send a card lists it once, by its tile, and it stays out
+// until the tile closes.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
@@ -48,8 +50,13 @@ import {
   section,
   boardIn,
   finalControlsIn,
+  gameJson,
   hostPanelIn,
   inspectorIn,
+  quick,
+  startNewGame,
+  textSlide,
+  wagerTileGame,
   roundNavIn,
   roundTabsIn,
   stageBoxIn,
@@ -884,6 +891,89 @@ try {
     'Ctrl+Z back into its reveals: its cards don’t come back, 📤 Send is offered again',
   );
   assert(!cards().length, 'and the room holds none');
+
+  // =====================================================================================================================
+  // E. A 💰 Everyone wagers tile's card
+  // =====================================================================================================================
+  section('A 💰 Everyone wagers tile’s card lasts until the tile closes');
+  const tctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+  await tctx.addInitScript((server) => {
+    try {
+      const p = JSON.parse(localStorage.getItem('jb.prefs') || '{}');
+      if (!p.buzzerServer) localStorage.setItem('jb.prefs', JSON.stringify({ ...p, v: 2, buzzerServer: server }));
+    } catch {}
+  }, base);
+  await tctx.addInitScript(recordSeen);
+  const th = watch(await tctx.newPage(), 'the tile’s host');
+  const TILE_HINT = 'Meme-qkzvx words';
+  await th.goto(pathToFileURL(file).href);
+  await openGameFile(
+    th,
+    gameJson(wagerTileGame({ settings: { buzzer: true }, tile: { cards: [{ id: 'wc1', name: 'Meme hint', to: 'playing', ...textSlide(TILE_HINT) }] } })),
+  );
+  await th.getByText(/^Opened “/).waitFor();
+  await editorReady(th);
+  await th.getByRole('button', { name: '▶ Play' }).click();
+  await th.locator('.editor').waitFor({ state: 'detached' });
+  const tcode = await startRoomOn(th.getByRole('region', { name: 'Phone buzzers' }));
+  const tphone = watch(await (await browser.newContext({ viewport: { width: 390, height: 760 }, hasTouch: true })).newPage(), 'ann at the tile');
+  await tphone.goto(`${base}/${tcode}`);
+  await tphone.getByRole('heading', { name: 'Tap your name' }).waitFor();
+  await tphone.getByRole('button', { name: 'Ann', exact: true }).click();
+  await tphone.locator('#me').getByText('Ann').waitFor();
+  await startNewGame(th);
+  await forgetSeen(th);
+  /** The cards out, as the game in progress is saved. */
+  const tout = async () => ((await stored(th))?.session?.cards ?? []).length;
+  const tfc = finalControlsIn(th);
+  await boardIn(stageBoxIn(th)).locator('.tile[data-cat="0"][data-row="0"]').click();
+  for (const id of ['p1', 'p2', 'p3']) await tfc.locator(`input[data-wager="${id}"]`).fill('50');
+  await tfc.locator('[data-wagers-in]').waitFor();
+  const trow = tfc.locator('[data-final-cards] [data-tile-card="1"]');
+  assert((await words(trow)).includes('Meme hint · 1 line of words'), `its card is under the wager rows, counted, never said (${await words(trow)})`);
+  // Not sent yet: Show question ▶ asks first, naming the tile's card; its 📤 Send it sends it, and the question waits.
+  await mainButton(th, 'Show question ▶').click();
+  const tleft = checkItem(th, 'card:wc1');
+  await tleft.waitFor();
+  assert(
+    /The tile’s card “Meme hint” hasn’t gone to .*Ann/.test(await words(tleft)) && !/final/i.test(await goOnCheck(th).innerText()),
+    `Show question ▶ asks about it first, as the tile’s (${await words(tleft)})`,
+  );
+  await goOnCheck(th, { ready: true }).waitFor();
+  await quick(th, '📤 Send it').click();
+  await goOnCheck(th).waitFor({ state: 'detached' });
+  await tphone.getByRole('button', { name: 'Tap to see' }).waitFor();
+  assert(await until(async () => (await tout()) === 1), '📤 Send it there: it’s on Ann’s phone');
+  const tsend = await cardsTool(th).openSend();
+  await tsend.getByRole('radio', { name: 'One made in the editor' }).check();
+  const toptions = await tsend.getByRole('combobox', { name: 'The card to send' }).locator('option').allInnerTexts();
+  assert(
+    JSON.stringify(toptions) === JSON.stringify(['Memes $200 · Meme hint · 1 line of words']),
+    `🤫 Cards › Send a card lists it once, by its tile (${toptions.join(' | ')})`,
+  );
+  await th.keyboard.press('Escape');
+  await tsend.waitFor({ state: 'detached' });
+  for (const [label, then] of [
+    ['Show question ▶', 'Question on screen'],
+    ['👁 Reveal answer', 'Answer on screen'],
+    ['Start player reveals ▶', 'Player reveals'],
+  ]) {
+    await mainButton(th, label).click();
+    await statusLineIn(th, { hasText: then }).waitFor();
+    assert((await tout()) === 1 && (await tphone.locator('.card').count()) === 1, `${then}: it’s still out`);
+  }
+  for (const who of ['Ann', 'Bob', 'Cat'])
+    await tfc
+      .locator('.pl')
+      .getByRole('button', { name: `✔ Right: ${who}` })
+      .click();
+  await until(() => flowIs(th, '▦ Done ▶ board'), { what: 'everyone judged: ▦ Done ▶ board' });
+  await mainButton(th).click();
+  await boardIn(stageBoxIn(th)).waitFor();
+  assert(await until(async () => !(await tout()) && !(await tphone.locator('.card').count())), 'the tile closes: its card goes with it, from the phone too');
+  const tfound = await shownOf(th, SECRETS);
+  assert(!tfound.length, `what’s on it was never on the host page${await whereFound(th, tfound)}`);
+  await tctx.close();
 
   assert(!errors.length, `no page errors (${errors.join('; ')})`);
   console.log('Final card tests passed');

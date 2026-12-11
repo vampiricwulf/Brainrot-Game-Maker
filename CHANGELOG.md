@@ -18,6 +18,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 - Editor: 📋 Question ▾ by the slide tabs of a tile’s, a Final’s and the tiebreaker’s editor has 📋 Copy question and 📋 Paste question, which move a whole question (its slides, answer, notes, choices and 🤫 cards) between them, in this game or another. Each keeps its own clock and its own typed-answers tick, and a tile its Type and Value; pasted on an ⬚ Empty tile, the question brings the tile back into play. A Final’s or the tiebreaker’s question copied this way pastes on the board as a clue too. (e275f8e9, d3c67731, e20deca8)
 - Board: a tile’s menu has “Use as the Final’s question”, which puts the tile’s question on the game’s Final in one step (with several Finals, a line for each). (8514ace9)
+- 🖨 Answer key: it lists the questions that ❓ Ask a question buttons ask (a board game's spaces and zones, an RPG world's objects, wheel slices, die faces and tokens), each by where its button is, with what it's worth and who answers, and the tiebreaker's 🤫 cards (932eb1da, 5a5cc120, 32d79a21).
 
 ### Changed
 
@@ -31,6 +32,9 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - The tiebreaker's and an Ask a question button's answer preview show the question above the answer when 📺 On stream has it on, as the stream does (7ef47d6c).
 - History: a change to a button on a die face or a dice total is named by the button ("Changed value of button “Ask the question”"), not the dice, as a wheel slice's is; and an undo in its question's window shows the tab it changed (df3ee475).
 - Media: the “used 3× ▾” list names a file on a die face's or a dice total's button by its place there (“Dares › question”, “Dares › pop-up”), as a wheel slice's is, not only “a face” or “a total” (68f357c5).
+- Dice: a board game round pasted or imported from another copy of the game rolls the same dice from its Move by as from its 🎲 Roll dice buttons, when it says them by name and its own dice came in as a copy (“d6 (copy)”). The Move by rolled this game's “d6” (7eadc625).
+- Import rounds…, Paste round: a round from another copy of the game no longer brings a second token, shop or wheel named “… (copy)” that is the same as this game's, when a button on it rolls saved dice by name and the round brings other dice of its own (a2fd1150).
+- Checklist: the tiebreaker's 🤫 cards are checked as a tile's are (an empty one, with ⧉ Same as the answer beside the line; one a phone can't show whole; a name that gives the answer away).
 
 ## 2026-12-10
 

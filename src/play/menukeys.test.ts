@@ -100,7 +100,7 @@ describe('menu key tags and the keys list', () => {
   }
 
   it('on the board, in a clue, on PARTNER UP!, on a Daily Double’s splash and in the Final’s reveals', () => {
-    const { session, host } = playing();
+    const { game, session, host } = playing();
     for (const id of ['a', 'b', 'c']) checkMenu(playerMenu(host, id), `the board, ${id}`);
     session.currentPickerId = 'a';
     checkMenu(playerMenu({ ...host, nextPicker: () => {} }, 'a'), 'the board, the picker');
@@ -142,7 +142,7 @@ describe('menu key tags and the keys list', () => {
     session.final = { players: ['a', 'b'], order: ['a', 'b'], wagers: {}, shown: {}, current: 'a' } as unknown as NonNullable<Session['final']>;
     expect(numberSelects(session)).toBe(false);
     const fa = { spotlight: () => {}, showAnswer: () => {}, showWager: () => {}, judge: () => {} };
-    const fin = { ...host, verbs: (id: string) => revealVerbs(session, id, fa) };
+    const fin = { ...host, verbs: (id: string) => revealVerbs(game, session, id, fa) };
     for (const id of ['a', 'b', 'c']) checkMenu(playerMenu(fin, id), `the Final, ${id}`);
     expect(tagged(playerMenu(fin, 'a')).map((l) => l.keys)).toEqual(['⏎ / C', '⇧⏎ / X', 'Shift+I', 'I']);
     expect(tagged(playerMenu(fin, 'b')).map((l) => l.keys)).toEqual(['2', 'I']);

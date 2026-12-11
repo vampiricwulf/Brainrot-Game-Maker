@@ -125,6 +125,24 @@ describe('the tiebreaker in the checklist', () => {
     setSlideText(game.tiebreaker!.questionSlide, 'Closest wins');
     expect(line().map((l) => l.text)).toEqual(['The tiebreaker has no answer']);
     expect(line()[0].place).toEqual({ tab: 'tiebreaker', side: 'a' });
+    // Its 🤫 cards are in the same line: an empty one is what it goes to when all before it are notes, with ⧉ for it.
+    const tb = game.tiebreaker!;
+    setSlideText(tb.answerSlide, 'Ninety-seven');
+    tb.everyone = true;
+    tb.choices = [
+      { id: '1', text: '97' },
+      { id: '2', text: '100' },
+    ];
+    const card = addCard(tb, 'playing')!;
+    const at = { tab: 'tiebreaker', card: card.id };
+    expect(line().map((l) => [l.text, l.level, l.details.length])).toEqual([['Tiebreaker: 2 things to fix', 'warn', 2]]);
+    expect(line()[0]).toMatchObject({ place: at, answerCard: at });
+    expect(answerCardAt(game, line()[0].answerCard!)).toMatchObject({ holder: tb, card, name: 'card 1 of the tiebreaker' });
+    // (Something on it now, or the tiebreaker off: nothing to copy onto.)
+    setSlideText(card, 'Go low');
+    expect(answerCardAt(game, { tab: 'tiebreaker', card: card.id })).toBeNull();
+    delete game.tiebreaker;
+    expect(answerCardAt(game, { tab: 'tiebreaker', card: card.id })).toBeNull();
   });
 });
 

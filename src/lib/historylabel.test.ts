@@ -27,6 +27,7 @@ import {
 import { jeopardyGame } from './testgame';
 import { addSampleGame } from './samples';
 import { newRpgRound, newScreen, newVariant } from './rpg';
+import { setClueType } from './ops';
 import { newDice, newWheel } from './tools';
 import { setButtonDice } from './listedit';
 import { DEAL_TEMPLATES, dealFromTemplate } from './deals';
@@ -135,6 +136,10 @@ describe('step labels', () => {
     const everyone = step((g) => (board(g).categories[0].clues[0].everyone = true));
     expect(everyone.label).toBe(`Made ${cat} $200 ✍ Everyone answers`);
     expect(describeStep(diff(everyone.after, everyone.before), everyone.after, everyone.before).label).toBe(`Took ✍ Everyone answers off ${cat} $200`);
+    // 💰 Everyone wagers, and a Standard tile again (it's one all the same, so its Type doesn't change).
+    const wager = step((g) => setClueType(g.rounds[0] as BoardRound, board(g).categories[0].clues[0], 'standard', { wager: true }));
+    expect(wager.label).toBe(`Made ${cat} $200 💰 Everyone wagers`);
+    expect(describeStep(diff(wager.after, wager.before), wager.after, wager.before).label).toBe(`Took 💰 Everyone wagers off ${cat} $200`);
     const must = step((g) => (board(g).categories[0].clues[0].mustPlay = true));
     expect(must.label).toBe(`Set 🚫 No Pass on ${cat} $200`);
     expect(describeStep(diff(must.after, must.before), must.after, must.before).label).toBe(`Took 🚫 No Pass off ${cat} $200`);

@@ -18,13 +18,32 @@ import {
   type ScoreAction,
   type Slide,
   type StatField,
+  type Tiebreaker,
 } from './model';
 import { newDice, newWheel } from './tools';
 import { newBoardGameRound } from './boardgame';
 import { newRpgRound, newVariant } from './rpg';
 import { addClueSlide, setClueType } from './ops';
 import { addCard } from './partner';
-import { byHand, nameGivesAway, phoneUses, phoneUsesLine, savedCardProblems, validate } from './validate';
+import { BOARDS, type BoardName } from './placement.fixtures';
+import { wagerShow } from './wagertile.fixtures';
+import {
+  byHand,
+  dailyDoublesLine,
+  dailyDoublesMost,
+  dailyDoublesOver,
+  dailyDoublesShort,
+  nameGivesAway,
+  partnersLine,
+  partnerTilesMost,
+  partnerTilesOver,
+  partnerTilesShort,
+  phoneUses,
+  phoneUsesLine,
+  rewardProblems,
+  savedCardProblems,
+  validate,
+} from './validate';
 import { DEAL_TEMPLATES, dealFromTemplate } from './deals';
 import { OLD_FILE_LIMITS } from './buzzproto';
 import type { Verdict } from './shrink/playable';
@@ -250,6 +269,37 @@ describe('✍ multiple choice', () => {
     delete c.everyone;
     d.type = 'dailyDouble';
     expect(mine().map((p) => p.text)).toEqual(['Jeopardy!: 2 ✍ clues with an empty choice']);
+  });
+
+  it('a 💰 Everyone wagers tile’s: as a Final’s, by its name, and for viewers only “A tile in” its round', () => {
+    const { game, round, clue } = wagerShow();
+    game.settings.buzzer = true;
+    const mine = () => validate(game).filter((p) => p.text.includes('choice'));
+    const place = { tab: 'round', round: round.id, part: { kind: 'clue', category: round.categories[0].id, clue: clue.id } };
+    clue.choices = [
+      { id: '1', text: 'Paris' },
+      { id: '2', text: 'Oslo' },
+      { id: '3', text: '' },
+    ];
+    // (✍ unticked: kept, unused.)
+    expect(mine()).toEqual([]);
+    clue.everyone = true;
+    const words = ['has an empty choice', 'has choices but none marked ✔ Right (the reveals won’t say whose pick is right)'];
+    expect(mine()).toEqual([
+      { text: `Memes $400 ${words[0]}`, tab: 0, level: 'warn', place, quiet: { text: `A tile in Jeopardy! ${words[0]}` } },
+      { text: `Memes $400 ${words[1]}`, tab: 0, level: 'info', place, quiet: { text: `A tile in Jeopardy! ${words[1]}` } },
+    ]);
+    clue.empty = true;
+    expect(mine()).toEqual([]);
+  });
+
+  it('a 💰 Everyone wagers tile’s 🎁 reward that points nowhere is said as any tile’s, by its round', () => {
+    const { game, round, clue } = wagerShow();
+    clue.onRight = [{ id: 'x', do: 'stat', field: 'gone', op: 'add', amount: 1 }];
+    const place = { tab: 'round', round: round.id, part: { kind: 'clue', category: round.categories[0].id, clue: clue.id } };
+    expect(rewardProblems(game, round, 'Jeopardy!', 0)).toEqual([
+      { text: 'Jeopardy!: 1 🎁 reward points nowhere (that token no longer exists): pick another', tab: 0, level: 'warn', place },
+    ]);
   });
 
   it('a Final’s too, while its players type their answers on their phones', () => {
@@ -858,6 +908,77 @@ describe('a Final’s 🤫 cards', () => {
   });
 });
 
+describe('the tiebreaker’s 🤫 cards', () => {
+  /** A game with a written tiebreaker ("97") and its card "Leader hint" with words on it. */
+  function tiebreakerGame() {
+    const game = jeopardyGame();
+    const tb: Tiebreaker = { questionSlide: textSlide('Closest to 100?'), answerSlide: textSlide('Ninety-seven') };
+    game.tiebreaker = tb;
+    const card = addCard(tb, 'playing')!;
+    setSlideText(card, 'Go low');
+    card.name = 'Leader hint';
+    return { game, tb, card };
+  }
+  const mine = (game: Game, filesOff = false) => validate(game, { ...OLD, filesOff }).filter((p) => p.tab === 'tiebreaker');
+  const at = (card: string) => ({ tab: 'tiebreaker', card });
+
+  it('says nothing of one with something on it', () => {
+    expect(mine(tiebreakerGame().game)).toEqual([]);
+  });
+
+  it('warns of an empty one, going to it, with ⧉ Same as the answer once there’s an answer', () => {
+    const { game, tb } = tiebreakerGame();
+    const empty = addCard(tb, 'playing')!;
+    expect(mine(game)).toEqual([
+      { text: "The tiebreaker: card 2 is empty: there's nothing on it to send", tab: 'tiebreaker', level: 'warn', place: at(empty.id), sameAsAnswer: true },
+    ]);
+    setSlideText(tb.answerSlide, '');
+    expect(mine(game).find((p) => p.text.includes('card 2 is empty'))?.sameAsAnswer).toBeUndefined();
+  });
+
+  it('warns of more than six, going to the seventh, and of what won’t reach a phone', () => {
+    const { game, tb, card } = tiebreakerGame();
+    for (let i = 0; i < 5; i++) setSlideText(addCard(tb, 'playing')!, `More ${i}`);
+    tb.cards!.push({ ...card, id: 'c7', name: undefined });
+    expect(mine(game)).toEqual([
+      { text: 'The tiebreaker has 7 cards: it holds 6 (＋ 🤫 Card adds no more)', tab: 'tiebreaker', level: 'warn', place: at('c7') },
+    ]);
+    tb.cards!.length = 1;
+    card.elements.push({ ...newImageEl('pic'), y: 20 });
+    game.media.push({ id: 'pic', name: 'ogre.png', mime: 'image/png', size: 1000, kind: 'image' });
+    expect(mine(game)).toEqual([]);
+    expect(mine(game, true).map((p) => [p.text, p.place])).toEqual([
+      [
+        "The tiebreaker: card “Leader hint” has a picture that's a file on this computer, and this buzzer server isn't taking files: phones get the words and links only (📋 Copy picture)",
+        at(card.id),
+      ],
+    ]);
+  });
+
+  it('notes a name that repeats what’s on it, any question slide or the answer, and two cards called alike', () => {
+    const { game, tb, card } = tiebreakerGame();
+    const gives = (name: string) =>
+      `The tiebreaker: the name of card “${name}” repeats what’s on it, the question or the answer, and in one window viewers can read a card’s name in the host panel`;
+    addClueSlide(tb, 0);
+    setSlideText(questionSlides(tb)[1], 'Bald eagle');
+    for (const name of ['Ninety-seven, maybe', 'Bald eagle hint', 'Go low tip']) {
+      card.name = name;
+      expect(mine(game)).toEqual([{ text: gives(name), tab: 'tiebreaker', level: 'info', place: at(card.id) }]);
+    }
+    card.name = 'Card 2';
+    const second = addCard(tb, 'nobody')!;
+    setSlideText(second, 'Side bet');
+    expect(mine(game)).toEqual([
+      {
+        text: 'The tiebreaker has two cards called “Card 2”: in the host panel you can’t tell them apart',
+        tab: 'tiebreaker',
+        level: 'info',
+        place: at(second.id),
+      },
+    ]);
+  });
+});
+
 describe('🤫 Cards (the editor’s tab)', () => {
   const card = (id: string, name: string, ...els: Slide['elements']): SavedCard => ({ id, name, background: {}, elements: els });
   const mine = (game: Game, filesOff = false) => validate(game, { ...OLD, filesOff }).filter((p) => p.tab === 'cards');
@@ -1323,5 +1444,58 @@ describe('a round’s own plates list (platesProblems)', () => {
     const [p] = listed(['doom', 'ring', 'gone', 'pts']);
     expect(p.text).toBe('Jeopardy!: its plates name 3 tokens that are gone or 🔒, left out');
     expect(p.text).not.toMatch(/Doom|Ring/);
+  });
+});
+
+describe('how many Daily Doubles and 🤝 partner clues a board has, wants and has room for', () => {
+  const dds = (r: BoardRound) => [dailyDoublesShort(r), dailyDoublesMost(r), dailyDoublesOver(r), dailyDoublesLine(r)];
+  const partners = (r: BoardRound) => [partnerTilesShort(r), partnerTilesMost(r), partnerTilesOver(r), partnersLine(r)];
+
+  it.each<[BoardName, unknown[], unknown[]]>([
+    [
+      'empty tiles',
+      [{ want: 2, placed: 0 }, 4, null, '0 on the board · Start places 2 at random'],
+      [{ want: 3, placed: 0, most: 13 }, 13, null, '0 on the board · Start places 3 at random'],
+    ],
+    [
+      '✍ tiles',
+      // (A category of ✍ tiles only is counted as room for a Daily Double, though none lands on one.)
+      [{ want: 5, placed: 0 }, 5, null, '0 on the board · Start places 5 at random'],
+      [{ want: 2, placed: 0, most: 13 }, 13, null, '0 on the board · Start places 2 at random'],
+    ],
+    [
+      'hand-placed',
+      [{ want: 4, placed: 2 }, 5, null, '2 on the board · Start places 2 at random'],
+      [{ want: 5, placed: 2, most: 11 }, 11, null, '2 on the board · Start places 3 at random'],
+    ],
+    [
+      'wager tiles',
+      // (No room on a 💰 tile for either: three categories have a tile for a Daily Double, and five tiles are left.)
+      [{ want: 3, placed: 0 }, 3, null, '0 on the board · Start places 3 at random (one a category, 3 at most)'],
+      [{ want: 5, placed: 0, most: 5 }, 5, null, '0 on the board · Start places 5 at random (on written tiles, 5 at most)'],
+    ],
+    [
+      'fewer spots than the count',
+      [{ want: 2, placed: 0 }, 2, null, '0 on the board · Start places 2 at random (one a category, 2 at most)'],
+      [{ want: 2, placed: 0, most: 2 }, 2, null, '0 on the board · Start places 2 at random (on written tiles, 2 at most)'],
+    ],
+  ])('%s', (name, dd, pt) => {
+    const r = BOARDS[name]();
+    expect(dds(r)).toEqual(dd);
+    expect(partners(r)).toEqual(pt);
+  });
+
+  it('a box left out asks for 1 Daily Double and no partner clue; a board past its box says so, but for a 🤝 box of 0', () => {
+    const r = BOARDS['hand-placed']();
+    delete r.dailyDoubleCount;
+    delete r.partnerCount;
+    expect(dds(r)).toEqual([null, 5, { want: 1, placed: 2 }, '2 on the board · all placed']);
+    expect(partners(r)).toEqual([null, 11, null, '2 on the board']);
+    Object.assign(r, { dailyDoubleCount: 0, partnerCount: 0 });
+    expect(dds(r)).toEqual([null, 5, { want: 0, placed: 2 }, '2 on the board']);
+    expect(partners(r)).toEqual([null, 11, null, '2 on the board']);
+    Object.assign(r, { dailyDoubleCount: 2, partnerCount: 1 });
+    expect(dds(r)).toEqual([null, 5, null, '2 on the board · all placed']);
+    expect(partners(r)).toEqual([null, 11, { want: 1, placed: 2 }, '2 on the board · all placed']);
   });
 });
