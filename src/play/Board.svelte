@@ -9,6 +9,7 @@
   import { CAT_FLOOR, CAT_MIN, oneWord } from '../lib/boardfit';
   import { imgFallback, mediaUrls } from '../lib/media.svelte';
   import { altHeader, altTile } from '../lib/theme';
+  import { untrack } from 'svelte';
 
   let {
     game,
@@ -64,6 +65,21 @@
   /** The board's values share one size: as big as the widest one allows (10 columns of "$1,000" shrink together). */
   const uid = $props.id();
   const valueGroup = `values-${uid}`;
+
+  /** Tiles whose value viewers don't see, and those whose value just showed with the board up: it pops in (never as the board comes up). */
+  let hiddenWere = new Set<string>();
+  let popped = $state<Record<string, true>>({});
+  $effect.pre(() => {
+    const clues = (round?.categories ?? []).flatMap((c) => c.clues);
+    const now = new Set(clues.filter((c) => round && valueHidden(session, round.id, c, scored)).map((c) => c.id));
+    untrack(() => {
+      for (const { id } of clues) {
+        if (now.has(id)) delete popped[id];
+        else if (hiddenWere.has(id)) popped[id] = true;
+      }
+      hiddenWere = now;
+    });
+  });
 
   /** The tiles with points that count: one given for shows its value (hidden.ts), read once for the whole board. */
   const scored = $derived(scoredTiles(session.scoreLog));
@@ -215,9 +231,17 @@
             {#if words}
               <span class="face" use:autofit={{ size: 84, enabled: true, cache: true, text: words }}><span dir="auto">{words}</span></span>
             {:else if prizeFace}
-              <span class="face" data-tile-reward-face use:autofit={{ size: 84, min: 24, enabled: true, cache: true, text: value }}><span>{value}</span></span>
+              <span
+                class="face"
+                class:popped={popped[clue.id]}
+                data-tile-reward-face
+                use:autofit={{ size: 84, min: 24, enabled: true, cache: true, text: value }}><span>{value}</span></span
+              >
             {:else if !clue.tileFace?.image || (hides && own)}
-              <span class="face" use:autofit={{ size: 84, min: 24, noBreak: true, enabled: true, cache: true, group: valueGroup, text: value }}
+              <span
+                class="face"
+                class:popped={popped[clue.id]}
+                use:autofit={{ size: 84, min: 24, noBreak: true, enabled: true, cache: true, group: valueGroup, text: value }}
                 ><span class="v">{value}</span></span
               >
             {/if}
@@ -259,6 +283,10 @@
       var(--tile-drop, 0 0 0 transparent);
   }
   .fill {
+    animation: fill-in 0.35s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  }
+  /* (A hidden value shown: its face alone, the tile where it was.) */
+  .face.popped {
     animation: fill-in 0.35s cubic-bezier(0.3, 1.5, 0.5, 1) both;
   }
   @keyframes fill-in {

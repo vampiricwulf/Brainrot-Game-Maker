@@ -7,7 +7,19 @@ import { adoptMedia, clipboard, copyElements, elementMediaIds } from '../../lib/
 import { addMediaFile, slideImageSize } from '../../lib/media.svelte';
 import { refusal } from '../../lib/mediadrop';
 import type { MenuEntry } from '../../lib/menustate.svelte';
-import { newId, type CoverLook, type Game, type Session, type Slide, type SlideElement } from '../../lib/model';
+import {
+  categoryLabel,
+  getClue,
+  isWagerTile,
+  newId,
+  type ClueRef,
+  type CoverLook,
+  type Game,
+  type Session,
+  type Slide,
+  type SlideElement,
+} from '../../lib/model';
+import { clueName, clueSaid, valueWords } from '../../lib/session';
 import {
   addItem,
   coverLabel,
@@ -32,7 +44,7 @@ import {
   clampOnStage,
 } from '../../lib/stageitems';
 import { logged } from '../../lib/toolset';
-import { hiddenLeft, hiddenNow, hiddenRow, putShown, type Hideable } from '../../lib/hidden';
+import { hiddenLeft, hiddenNow, hiddenRow, putShown, scoredTiles, setShown, startsHidden, type Hideable } from '../../lib/hidden';
 import { hiddenObjectsHere, objectRowLabel, setObjectShown } from '../rpg/hostops';
 
 type At = { x: number; y: number };
@@ -234,6 +246,44 @@ export function hideAllAgain(game: Game, session: Session, slide: Slide | undefi
   logged(session, `Hide ${hereNoun(open)} again`, () => open.forEach((h) => putShown(session, h, false)));
   announce(open.length === 1 ? 'Hidden 1 again' : `Hidden all ${open.length} again`);
   return open.length;
+}
+
+/** What V and the 👁 Show value buttons do to a tile's value now, or why nothing. */
+export type ValueTurn = { shown: boolean } | { why: string };
+
+/**
+ * Tile `ref`'s value hidden in play: whether viewers see it now (so 👁 Show value or 🙈 Hide value is next), or why
+ * neither is offered: it isn't hidden, points that count show it, or the tile is open and played for a wager (a Daily
+ * Double's, a 💰 Everyone wagers tile's: its value is on neither the stage nor the phones, and judging it shows it).
+ */
+export function valueTurn(game: Game, session: Session, ref: ClueRef): ValueTurn {
+  const at = getClue(game, ref);
+  const h = at && ({ kind: 'value', round: at.round.id, clue: at.clue } as const);
+  if (!at || !h || at.clue.empty || !startsHidden(h)) return { why: 'This tile’s value isn’t hidden' };
+  if (scoredTiles(session.scoreLog).has(at.clue.id)) return { why: 'Its value shows while its points count' };
+  const open = session.currentClue;
+  const here = !!open && open.round === ref.round && open.cat === ref.cat && open.row === ref.row;
+  if (here && (session.dd || isWagerTile(at.clue))) return { why: 'This tile is played for a wager: its value shows once it’s judged' };
+  return { shown: !hiddenNow(session, h) };
+}
+
+/** 👁 Show value (true) or 🙈 Hide value: tile `ref`'s hidden value for everyone, as one step, and said to a screen reader. */
+export function showValue(game: Game, session: Session, ref: ClueRef, shown: boolean): void {
+  const at = getClue(game, ref);
+  if (!at) return;
+  const say = (name: string) => `${shown ? 'Show' : 'Hide'} value: ${name}`;
+  setShown(session, { kind: 'value', round: at.round.id, clue: at.clue }, shown, clueSaid(game, ref, say));
+  announce(shown ? `Value shown: ${clueName(game, ref)}` : `Value hidden again: ${categoryLabel(at.category)}`);
+}
+
+/** The tooltip of the button that shows (`shown` false) or hides again tile `ref`'s value: what viewers see in its place is “?”, or its words. */
+export function valueTitle(game: Game, ref: ClueRef, shown: boolean, dual: boolean): string {
+  const clue = getClue(game, ref)?.clue;
+  const words = `“${clue ? valueWords(clue) : '?'}”`;
+  if (shown) return `Viewers see ${words} in its place again (V)`;
+  return dual
+    ? `Viewers see ${words} in its place until you show it (V). Giving points shows it too.`
+    : 'Shows this tile’s value to everyone, on the board and here (V). Giving points shows it too.';
 }
 
 const LOOK_WORDS: Record<CoverLook, string> = { card: 'under a numbered card', blur: 'blurred', hidden: 'gone' };

@@ -101,7 +101,8 @@ describe('the keys filter', () => {
       '📺 Show answers',
       'Leave shop',
     ];
-    expect(rows.filter((r) => old.some((o) => r.includes(o)))).toEqual([]);
+    // (🙈 Hide alone was the one for the controls: V's 🙈 Hide value is another button.)
+    expect(rows.map((r) => r.replace('🙈 Hide value', '')).filter((r) => old.some((o) => r.includes(o)))).toEqual([]);
   });
 
   it('knows leaving a round’s old names', () => {

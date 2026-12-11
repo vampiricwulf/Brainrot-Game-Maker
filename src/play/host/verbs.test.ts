@@ -35,6 +35,8 @@ describe('the host screen’s words for each step', () => {
       sendAndStart: '📤 Send and start [⏎]',
       sendCards: '📤 Send the cards (countdown running) [⏎]',
       startClock: '⏱️ Start the countdown (45 s) [⏎]',
+      valueShow: '👁 Show value [V]',
+      valueHide: '🙈 Hide value [V]',
       tiebreakerClue: '❓ Tiebreaker clue',
       rollOff: '🏁 Roll-off for the win [O]',
       keepPlaying: 'Keep playing',

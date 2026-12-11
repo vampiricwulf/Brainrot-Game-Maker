@@ -129,6 +129,7 @@
   import { hiddenLeft, hiddenRow, valueHidden } from '../lib/hidden';
   import { clip } from '../lib/buzzproto';
   import { amountHidden, worthHidden } from './host/worth';
+  import { showValue, valueTitle, valueTurn } from './host/stageops';
   import { roundSlideOnStage } from '../lib/stageitems';
   import { onMount, tick, untrack, type Snippet } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
@@ -984,6 +985,12 @@
     amount = back ? (info?.value ?? null) : n;
     amountOwn = !back && n !== null;
   }
+  /** 👁 Show value / 🙈 Hide value by the open tile's value: only while it's hidden in play and no points show it (stageops.ts). */
+  const valueNow = $derived.by(() => {
+    const ref = session.phase === 'clue' ? session.currentClue : null;
+    const turn = ref && valueTurn(game, session, ref);
+    return ref && turn && 'shown' in turn ? { ref, shown: turn.shown } : null;
+  });
   /** 0 is an amount too: a Daily Double wagered at 0 or a clue worth 0 (a 0 result), the tiebreaker's winner (no points). */
   const zeroOk = $derived(
     (amount === 0 && ((session.phase === 'clue' && (own ? !own.setup : info?.value === 0 && !toolOnly)) || session.phase === 'tiebreaker')) ||
@@ -1768,6 +1775,17 @@
         >
       {:else}
         <span class="val" data-value-chip>{formatPoints(info.value, sym)}</span>
+      {/if}
+      {#if valueNow}
+        {@const { ref, shown } = valueNow}
+        {@const [icon, ...words] = (shown ? VERBS.valueHide : VERBS.valueShow).label.split(' ')}
+        <button
+          class="ghost small showvalue"
+          data-show-value
+          onclick={() => showValue(game, session, ref, !shown)}
+          title={valueTitle(game, ref, shown, dual)}
+          aria-label={words.join(' ')}>{icon}<span class="word">{' '}{words.join(' ')}</span></button
+        >
       {/if}
       {#if session.dd?.stage === 'question'}
         {@const dd = session.dd}
@@ -4053,6 +4071,20 @@
   .status > :global([data-tiny]),
   .status > .sep:has(+ :global([data-tiny])) {
     opacity: 0;
+  }
+  /* 👁 Show value: beside the value, never wrapping; just its picture on a phone (its name in its tooltip and for screen
+     readers), so the line stays one line. */
+  .showvalue {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  @media (max-width: 600px) {
+    .showvalue .word {
+      display: none;
+    }
+  }
+  .panel.side:not(.dual) .showvalue .word {
+    display: none;
   }
   /* (A chip, never wrapping: the status line keeps one line.) */
   .viewers {

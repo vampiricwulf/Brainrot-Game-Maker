@@ -6,6 +6,11 @@
 //    the Amount row (a digit typed and deleted leaves it as it was), a player's menu, the Done check, the 📜 Log, after it
 //    is used up and after Ctrl+Z. The same as a 🤝 partner tile, a ✍ tile, a ⭐ Daily Double (where the wager is said)
 //    and a 📽️ Just slides tile.
+// 2. 👁 Show value: its button on the status line, V, the tile's menu and Ctrl+Z; V says why where there's nothing to show.
+// 3. Points show the value, and Ctrl+Z of them hides it again, everywhere. A tile with a picture and no words keeps its
+//    picture. A question pop-up over the tile is judged at its own worth, and its Amount goes with it.
+// 5. The stage keeps its size through it. 6. What Tile shows says, long, right to left or an emoji, in a hidden value's
+//    place. 8. A reload mid-show keeps what was shown.
 import { pathToFileURL } from 'node:url';
 import {
   anyway,
@@ -18,7 +23,6 @@ import {
   editorReady,
   failureShots,
   flowIs,
-  gameJson,
   giveButtonIn,
   goOnCheck,
   hostPanelIn,
@@ -29,6 +33,8 @@ import {
   notYet,
   openGameFile,
   openMenu,
+  packGame,
+  png,
   playerRowsIn,
   quick,
   section,
@@ -36,6 +42,7 @@ import {
   stageBoxIn,
   startNewGame,
   statusLineIn,
+  stored,
   takeButtonIn,
   textSlide,
   toastsIn,
@@ -61,6 +68,11 @@ const tile = (id, value, more = {}) => ({
   answerSlide: textSlide(`Answer ${id}`),
   ...more,
 });
+/** Long words, right to left, with an emoji: what one tile shows. */
+const LONG = 'لغز كبير جدا عن قطة تحب الجبن 🧀';
+/** The question that spending Ann's 🔮 Orb asks, worth $200, and the picture on a tile. */
+const ORB_Q = 'What is in the orb?';
+const PICTURE = { m_face: png(200, 40, 40) };
 /** A board of two categories; `first`: what else the tile worth 777 is. @param {object} [first] */
 const game = (first = {}) => ({
   id: 'g_hidden',
@@ -99,12 +111,31 @@ const game = (first = {}) => ({
             tile('plain', 600),
           ],
         },
-        { id: 'c1', title: 'Cheese', clues: [tile('b1', 200), tile('b2', 400), tile('b3', 600)] },
+        {
+          id: 'c1',
+          title: 'Cheese',
+          clues: [
+            tile('long', 200, { hideValue: true, tileFace: { text: LONG } }),
+            tile('pic', 400, { hideValue: true, tileFace: { image: 'm_face' } }),
+            tile('last', 600),
+          ],
+        },
       ],
     },
   ],
-  media: [],
+  media: [{ id: 'm_face', name: 'face.png', mime: 'image/png', size: PICTURE.m_face.length, kind: 'image' }],
   audio: {},
+  statFields: [
+    {
+      id: 'orb',
+      name: 'Orb',
+      type: 'number',
+      start: 1,
+      symbol: '🔮',
+      audience: 'sheet',
+      onUse: [{ id: 'a_orb', do: 'question', question: textSlide(ORB_Q), answer: textSlide('A map'), value: 200 }],
+    },
+  ],
   wheels: [],
   dice: [],
   theme: {},
@@ -127,7 +158,7 @@ async function show(name, g, opts = { viewport: { width: 1280, height: 720 } }) 
   const ctx = await browser.newContext(opts);
   const page = watch(await ctx.newPage(), name);
   await page.goto(pathToFileURL(file).href);
-  await openGameFile(page, gameJson(g));
+  await openGameFile(page, { name: 'Hidden values.brainrot', mimeType: 'application/zip', buffer: await packGame(g, PICTURE) });
   await page.getByText(/^Opened “/).waitFor();
   await editorReady(page);
   await page.getByRole('button', { name: '▶ Play' }).click();
@@ -144,6 +175,14 @@ const tileIn = (page, id) => boardTilesIn(boardIn(stageBoxIn(page))).and(page.lo
 const line = async (l) => ((await l.textContent()) ?? '').replace(/\s+/g, ' ').trim();
 /** The open tile's value on the status line. @param {Page} page */
 const valueChip = (page) => statusLineIn(page).locator('[data-value-chip]');
+/** 👁 Show value, or 🙈 Hide value, beside it. @param {Page} page */
+const showButton = (page) => statusLineIn(page).locator('[data-show-value]');
+/** The panel's chip and the caption say this of the open tile. @param {Page} page @param {string} value */
+const valueIs = async (page, value) => {
+  await until(async () => (await line(valueChip(page))) === value && (await line(caption(page))) === `Memes · ${value}`, {
+    what: `the panel and the caption saying ${value}`,
+  });
+};
 /** The open tile's caption on the stage. @param {Page} page */
 const caption = (page) => stageBoxIn(page).locator('.caption');
 /** Ann's row in the host panel. @param {Page} page */
@@ -163,6 +202,10 @@ async function open(page, id) {
 async function pickAnn(page) {
   await page.keyboard.press('1');
   await ann(page).locator('.sel[aria-pressed="true"]').waitFor();
+}
+/** Ann picked, whether she was or not. @param {Page} page */
+async function pickAnnOnly(page) {
+  if (!(await ann(page).locator('.sel[aria-pressed="true"]').count())) await pickAnn(page);
 }
 /**
  * Where the page says `words`: in its text, a tooltip, a spoken name, a grey placeholder, a picture's words or a field.
@@ -345,6 +388,194 @@ try {
   assert((await line(statusLineIn(double))).includes('DD $500'), 'and so is the tag beside the value');
   await swept(double, 'a ⭐ Daily Double at its question');
   await double.context().close();
+
+  // =====================================================================================================================
+  section('👁 Show value: the button, V, the tile’s menu and Ctrl+Z; the stage keeps its size');
+  const shown = await show('showing', game());
+  /** The stage's size on screen. */
+  const stageSize = async () => {
+    const b = await stageBoxIn(shown).boundingBox();
+    return b && [b.width, b.height].map(Math.round);
+  };
+  await open(shown, 'bare');
+  await valueIs(shown, '?');
+  assertEq(await line(showButton(shown)), '👁 Show value', 'beside the “?”: 👁 Show value');
+  assertEq(
+    await showButton(shown).getAttribute('title'),
+    'Shows this tile’s value to everyone, on the board and here (V). Giving points shows it too.',
+    'and what it does',
+  );
+  const wide = await stageSize();
+  await showButton(shown).click();
+  await valueIs(shown, '$777');
+  assertEq(
+    [await line(showButton(shown)), await stageSize()],
+    ['🙈 Hide value', wide],
+    'pressed: the value is up, 🙈 Hide value is in its place, the stage as big as it was',
+  );
+  await pickAnn(shown);
+  assertEq(await verdicts(shown), ['✔ Right Ann +$777', '✘ Wrong Ann −$777'], 'and ✔ Right says it');
+  assertEq((await amountNow(shown))[0], BARE, 'as the Amount box does');
+  await shown.keyboard.press('v');
+  await valueIs(shown, '?');
+  await shown.keyboard.press('v');
+  await valueIs(shown, '$777');
+  assert(true, 'V hides it again, and V shows it');
+  await shown.keyboard.press('Control+z');
+  await valueIs(shown, '?');
+  await until(async () => !(await said(shown, BARE)).length, { what: 'nothing left saying the value' });
+  await swept(shown, 'Ctrl+Z of 👁 Show value');
+  // (A narrow window: the button is its picture alone, so the line it's on stays one line.)
+  await shown.setViewportSize({ width: 360, height: 740 });
+  await showButton(shown).waitFor();
+  await sleep(400);
+  const narrow = await stageSize();
+  await showButton(shown).click();
+  await valueIs(shown, '$777');
+  assertEq(await stageSize(), narrow, 'at 360 px wide the stage keeps its size too');
+  await showButton(shown).click();
+  await valueIs(shown, '?');
+  assertEq(await stageSize(), narrow, 'and as it is hidden again');
+  await shown.setViewportSize({ width: 1280, height: 720 });
+  await until(async () => String(await stageSize()) === String(wide), { what: 'the stage at its size again' });
+
+  await shown.keyboard.press('Escape');
+  const face = tileIn(shown, 'bare');
+  await face.waitFor();
+  assertEq(await line(face), '?', 'put back: “?” on the board');
+  await face.click({ button: 'right' });
+  assert((await menuLines(shown)).includes('👁 Show value · V'), 'the tile’s menu has 👁 Show value');
+  await openMenu(shown).getByRole('menuitem', { name: '👁 Show value' }).click();
+  await until(async () => (await line(face)) === '$777', { what: 'the value on the tile' });
+  assertEq(await face.getAttribute('aria-label'), 'Memes for $777', 'which says it to everyone, read out too');
+  await face.focus();
+  await shown.keyboard.press('v');
+  await until(async () => (await line(face)) === '?', { what: 'V on the tile the keys are on hiding it' });
+  await tileIn(shown, 'plain').focus();
+  await shown.keyboard.press('v');
+  await toastsIn(shown, { hasText: 'This tile’s value isn’t hidden' }).waitFor();
+  assert(true, 'V on a tile that hides nothing says so');
+  await tileIn(shown, 'worded').focus();
+  await shown.keyboard.press('v');
+  await until(async () => (await line(tileIn(shown, 'worded'))) === '$888', { what: 'the value in the words’ place' });
+  assert(true, 'on a tile with words of its own the value takes their place');
+  await shown.keyboard.press('v');
+  await until(async () => (await line(tileIn(shown, 'worded'))) === 'Mystery', { what: 'the words again' });
+
+  // =====================================================================================================================
+  section('What Tile shows says in the value’s place: words, long ones right to left, a picture');
+  await open(shown, 'worded');
+  assertEq([await line(valueChip(shown)), await line(caption(shown))], ['Mystery', 'Memes · Mystery'], 'open: its words, in the panel and the caption');
+  await shown.keyboard.press('r');
+  await shown.keyboard.press('Escape');
+  await statusLineIn(shown).getByRole('button', { name: '↶ Reopen Memes Mystery' }).waitFor();
+  assertEq(await said(shown, WORDED), [], 'used up: ↶ Reopen names it by them, and nothing says its value');
+  const long = tileIn(shown, 'long');
+  const fits = await long.evaluate((e) => {
+    const words = /** @type {HTMLElement} */ (e.querySelector('.face > span'));
+    const [box, of] = [e.getBoundingClientRect(), words.getBoundingClientRect()];
+    return [words.textContent, of.left >= box.left - 1 && of.right <= box.right + 1 && of.top >= box.top - 1 && of.bottom <= box.bottom + 1];
+  });
+  assertEq(fits, [LONG, true], 'long words, right to left and with an emoji, stay inside their tile');
+  const pic = tileIn(shown, 'pic');
+  await pic.locator('img').waitFor();
+  assertEq([await line(pic), await pic.getAttribute('aria-label')], ['', 'Cheese, value hidden'], 'a picture with no words: the picture, and nothing over it');
+  await pic.focus();
+  await shown.keyboard.press('v');
+  await until(async () => (await pic.getAttribute('aria-label')) === 'Cheese for $400', { what: 'the picture’s value shown' });
+  assertEq(await line(pic), '', 'its value shown: still nothing over it');
+  await shown.keyboard.press('v');
+  await until(async () => (await pic.getAttribute('aria-label')) === 'Cheese, value hidden');
+  await open(shown, 'pic');
+  assertEq(await line(caption(shown)), 'Cheese · ?', 'open, its caption says “?”');
+  await shown.keyboard.press('v');
+  await until(async () => (await line(caption(shown))) === 'Cheese · $400', { what: 'its caption with the value' });
+  await shown.context().close();
+
+  // =====================================================================================================================
+  section('Points show the value; Ctrl+Z of them hides it again, everywhere');
+  const points = await show('points', game());
+  await open(points, 'bare');
+  await pickAnn(points);
+  await giveButtonIn(points).click();
+  await valueIs(points, '$777');
+  assertEq(await showButton(points).count(), 0, '✔ Right: the value is up, with no button while the points count');
+  await ann(points).locator('.mark', { hasText: '+$777' }).waitFor();
+  await points.keyboard.press('v');
+  await toastsIn(points, { hasText: 'Its value shows while its points count' }).waitFor();
+  await points.keyboard.press('Control+z');
+  await valueIs(points, '?');
+  await toastsIn(points, { hasText: /^Undid \+\? \(Ann\) · .*Memes \? \(row 1\)/ }).waitFor();
+  // (Its pop over the plates goes on a moment.)
+  await until(async () => !(await said(points, BARE)).length, { what: 'nothing left saying the value' });
+  await swept(points, 'Ctrl+Z of the points: the board, the panel, ↶ and ↷');
+  await points.keyboard.press('Control+Shift+Z');
+  await valueIs(points, '$777');
+  assert(true, '↷ Redo shows it again');
+  // Closed with the value up, then the points taken back from the board: the steps logged meanwhile don't say it.
+  await points.keyboard.press('Escape');
+  await statusLineIn(points).getByRole('button', { name: '↶ Reopen Memes $777' }).waitFor();
+  await points.keyboard.press('Control+z');
+  await valueIs(points, '$777');
+  await points.keyboard.press('Control+z');
+  await valueIs(points, '?');
+  await until(async () => !(await said(points, BARE)).length, { what: 'nothing left saying the value' });
+  await swept(points, 'both taken back');
+  await points.keyboard.press('v');
+  await valueIs(points, '$777');
+  await points.keyboard.press('v');
+  await valueIs(points, '?');
+  await until(async () => !(await said(points, BARE)).length, { what: 'nothing left saying the value' });
+  await swept(points, '👁 Show value, then 🙈 Hide value: “Undo: Hide value…” too');
+
+  // =====================================================================================================================
+  section('A question pop-up over the tile is judged at its own worth');
+  await pickAnnOnly(points);
+  await ann(points).locator('.sel').click({ button: 'right' });
+  await openMenu(points).getByRole('menuitem', { name: '🔮 Orb', exact: true }).click();
+  await openMenu(points).getByRole('menuitem', { name: '▶ Spend 1' }).click();
+  await stageBoxIn(points).locator('[data-asked]').getByText(ORB_Q).waitFor();
+  await until(async () => (await verdicts(points))[0] === '✔ Right Ann +$200', { what: '✔ Right at the pop-up’s worth' });
+  assertEq([(await amountNow(points))[0], await line(valueChip(points))], ['200', '?'], 'the Amount box has its $200, the tile’s value is still “?”');
+  await swept(points, 'a pop-up over the tile');
+  await points.keyboard.press('r');
+  await giveButtonIn(points).click();
+  await ann(points).locator('.score', { hasText: '$200' }).waitFor();
+  await sleep(600);
+  await points.keyboard.press('n');
+  await stageBoxIn(points).locator('[data-asked]').waitFor({ state: 'detached' });
+  await until(async () => String(await amountNow(points)) === ',?', { what: 'the Amount box empty again, with “?”' });
+  await pickAnnOnly(points);
+  assertEq(await verdicts(points), ['✔ Right Ann +?', '✘ Wrong Ann −?'], 'judged and put away: the tile’s own “?” again');
+  await swept(points, 'the pop-up put away');
+
+  // =====================================================================================================================
+  section('A Daily Double’s value isn’t shown while it’s open; a reload keeps what was shown');
+  const wager = await show('wager', game({ type: 'dailyDouble' }));
+  await tileIn(wager, 'bare').click();
+  await hostPanelIn(wager).locator('[data-dd]').waitFor();
+  assertEq(await showButton(wager).count(), 0, 'a ⭐ Daily Double open: no 👁 Show value');
+  // (The keys are in the Wager box as it opens: V is for the show once they're out of it.)
+  await wager.evaluate(() => /** @type {HTMLElement} */ (document.activeElement)?.blur());
+  await wager.keyboard.press('v');
+  await toastsIn(wager, { hasText: 'This tile is played for a wager: its value shows once it’s judged' }).waitFor();
+  await wager.keyboard.press('Escape');
+  await tileIn(wager, 'worded').waitFor();
+  await tileIn(wager, 'worded').focus();
+  await wager.keyboard.press('v');
+  await until(async () => (await line(tileIn(wager, 'worded'))) === '$888', { what: 'one value shown' });
+  await until(async () => Object.keys((await stored(wager))?.session?.reveals ?? {}).length === 1, { what: 'the show saved' });
+  await wager.reload();
+  await wager.getByRole('button', { name: 'Resume game' }).click();
+  await wager.locator('.mode-ask .mode', { hasText: 'Single window' }).click();
+  await tileIn(wager, 'worded').waitFor();
+  assertEq(
+    [await line(tileIn(wager, 'worded')), await line(tileIn(wager, 'bare'))],
+    ['$888', '?'],
+    'a reload: the one shown is still shown, the other still hidden',
+  );
+  await wager.context().close();
+  await points.context().close();
 
   // =====================================================================================================================
   assert(errors.length === 0, `no page errors (${errors.join(' | ')})`);

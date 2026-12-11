@@ -489,6 +489,8 @@
     uncover,
     showAll,
     showNext,
+    showValue,
+    valueTurn,
     rankHook,
   } from './host/stageops';
   import { clipboard, copyFromMenu, pastingOurs } from '../lib/clipboard.svelte';
@@ -4188,12 +4190,16 @@
     const pic = momentKey ? placedUnder(e) : undefined;
     const lead: MenuEntry[] = pic ? [...placedEntries(pic), { sep: true }] : [];
     const at = boardPoint(e);
+    const value = valueTurn(game, session, ref);
     if (!session.used[clue.id])
       return momentMenuAt(e, at, [
         ...lead,
         { heading: tileHere(clue.id) },
         { label: VERBS.tileOpen.label, keys: 'Enter', onclick: () => pick(ref) },
         { label: VERBS.tileSkip.label, onclick: () => toggleTile(clue.id) },
+        ...('shown' in value
+          ? [{ label: (value.shown ? VERBS.valueHide : VERBS.valueShow).label, keys: 'V', onclick: () => showValue(game, session, ref, !value.shown) }]
+          : []),
       ]);
     const scored = session.scoreLog.filter((x) => !x.undone && tilePoints(x, clue.id));
     const prizes = prizesSaid(game, session, clue.id, panelViewer(!dual));
@@ -4208,6 +4214,25 @@
       ...(prizes ? [{ heading: prizes }] : []),
       { label: VERBS.tileReopen.label, onclick: () => reopenTile(clue.id) },
     ]);
+  }
+
+  /**
+   * V: 👁 Show value, or 🙈 Hide value again, of the tile that's open, or on the board of the one the keys are on; with
+   * nothing to show there it says why.
+   */
+  function valueKey(): void {
+    const on = document.activeElement;
+    const ref =
+      session.phase === 'board'
+        ? on instanceof HTMLElement && on.matches('.play .stage-box .tile[data-clue]')
+          ? findClueRef(game, on.dataset.clue!)
+          : null
+        : session.currentClue;
+    if (session.phase === 'board' && !session.intro && !ref) return hint('V shows a tile’s hidden value: move to the tile with the arrows first');
+    if (!ref || !(session.phase === 'board' || session.phase === 'clue' || wagerTile(session, game))) return;
+    const turn = valueTurn(game, session, ref);
+    if ('why' in turn) return hint(turn.why);
+    showValue(game, session, ref, !turn.shown);
   }
 
   /** Where a pointer is on the host's stage, in stage pixels (from anywhere on it: a tile, the board). */
@@ -7053,6 +7078,10 @@
             hint('🏅 Rank closed: nothing given');
           } else openRank();
         } else if (showNext(game, session, slideNow, itemsNow) < 0) hint('Nothing hidden on stage');
+        break;
+      // V: 👁 Show value (an RPG round's V is its map, above).
+      case 'v':
+        if (!e.shiftKey) valueKey();
         break;
       case 'p':
         // Who's up (whosup.ts). Shift+P passes it on: ⏭ the next seat picks (as the ★ picker chip's), or a board game's
