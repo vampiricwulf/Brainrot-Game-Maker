@@ -613,7 +613,8 @@ try {
     await page.keyboard.press('Escape');
     // A picture this small is all handles on the screen: a double-click that lands on one is on the picture all the same
     // (picked in Layers, with nothing pressed on the slide yet).
-    await canvas.locator('.handle').first().dblclick();
+    // (Its handles overlap one another there, so the click goes through whichever is on top: each is the picture's.)
+    await canvas.locator('.handle').first().dblclick({ force: true });
     await page.waitForFunction(() => document.activeElement?.matches('.insp [data-replace]'));
     assert((await page.getByRole('dialog', { name: 'Edit image' }).count()) === 0, 'a double-click on a handle of it goes to 🔁 Use another picture…');
     await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
