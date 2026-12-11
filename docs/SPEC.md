@@ -471,7 +471,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   that isn't the default. Before the game, under a rule some rounds set their own way, a muted line names them, by name
   only ("Double Jeopardy! sets its own", "Round 1 & Round 2 set their own": rulesgist.ts roundsOwning). With phone buzzers on, Countdown has **Open the buzzers** (When the clue opens / When I press U
   (after reading it)), before and during the game, after the auto-start tick: set mid-game, it counts from the next
-  clue (a clue already open keeps how it opened); its closed line says "Buzzers open on U" when that's set. With phone
+  clue (a clue already open keeps how it opened; a tile with no answer step always opens on U); its closed line says "Buzzers open on U" when that's set. With phone
   buzzers off it isn't shown (the value is kept). The 📱 chip's pop-up says it in one line ("Buzzers open with the clue ·
   ⚖ Rules ›"), whose ⚖ Rules › opens this window with the select ringed and the keys in it. At the window's foot, after
   Every round, **📺 On stream** (OnStream.svelte, the pre-game fold's body, `during`): the cover card's words, the
@@ -2067,6 +2067,14 @@ there.
      "· what's hidden: 🖨 answer key", the words a link to the sheet. With the audience window open the host's info box has
      "Slide 2 of 5 (on screen)" and no Answer, and the host's own board marks a Just slides tile 📽️. The answer slide it
      keeps, unused, is drawn, offered, copied and compared nowhere. Scoring works as on any clue.
+     **Its phone buzzers stay off until U**, whatever Open the buzzers says (`buzzOpensShut`, `buzzWaitsForU` in buzz.ts:
+     every such tile that buzzes at all, so not a ✍ one, a Daily Double, a partner clue or a wheel or dice tile with nothing
+     to ask). Until then a player picked (1–9, a click) is only picked, for ✔ / ✘ / ＋ / −: nobody is answering on the stage
+     or the phones, which say "Get ready… / Don't buzz yet" with no Pass; `0` lets go of the pick and opens nothing, there's
+     no ↺ Reset, and the buzzers' row says "Buzzers off on this tile until you open them (U) · 1–6 only picks a player, 0
+     lets go". `U` (or 🔔 Open the buzzers, there with a player picked too) lets the pick go and opens them: an ordinary
+     buzz-in tile from then on, till it's opened again. Its row then says ▦ Done ▶ board where an ordinary tile's says
+     reveal the answer.
 3. Optional timer starts automatically or manually: ⚖ Rules › Countdown's **Start the countdown when a question shows**
    starts it as a clue opens, the tiebreaker opens or a question pop-up shows (`autoTimer`; actions.ts for the pop-up,
    leaving a clue's countdown already running alone), at the question's own seconds, else `defaultTimerSeconds` (0:
@@ -2537,7 +2545,7 @@ moves something adds its line there. The main keys:
 | `T` / `Shift+T` | Start/pause the countdown / 10 more seconds |
 | `Shift+M` | 🔇 Stop sounds: everything viewers hear (§6.7, Playing now): the slide's media paused, game sounds ended, the RPG music silenced until its track changes. `M` mutes the slide's media only |
 | `D` dice · `W` wheel · `O` roll-off (a buzzer tie: 🏁 Roll-off: who answers, never asking; a tie for first at the end: 🏁 Roll-off for the win) · `S` 📊 Standings on screen | Tools |
-| `U` | Buzzer mode: open the buzzers (while someone answers, or once everyone has missed, reset them as `0` does) |
+| `U` | Buzzer mode: open the buzzers (while someone answers, or once everyone has missed, reset them as `0` does). On a tile with no answer step they stay off until `U`: `0` only lets go of the pick till then |
 | `P`, then `1`–`9` | Player N is up: the current picker, or in a board game their turn |
 | `Shift+P` | ★ Next seat picks: the seat after the picker (the last wraps round to the first); in a board game Next turn ▶ |
 | `Shift+Q` | 🏅 Rank (§6.6): then `1`–`9` place players best first, `=` ties, `Backspace` takes the last off, `Enter` gives the points as one step, `Esc` closes |

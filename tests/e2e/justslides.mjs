@@ -3,7 +3,10 @@
 // answer step. The show in one window: N steps its slides and the blue button is ▦ Done ▶ board, R and a click on the
 // last slide stay on it, the status line says what it is (with the answer key's link only while a card is covered), and
 // the host panel holds nothing of the answer it keeps. With the audience window open: the host's info box has no Answer,
-// and the host's own board marks it 📽️. An older Daily Double ticked No answer plays with no answer step too. Start's
+// and the host's own board marks it 📽️. With phone buzzers (the real buzzer room, buzzer/ under `wrangler dev`, local;
+// needs `npm ci` in buzzer/) its buzzers stay off until U, whatever Buzzers open says: the phones say "Get ready…" with
+// no Pass, a number only picks a player (nobody is answering on stage or phones), 0 only lets go, there's no ↺ Reset, and
+// a reload or opening it again has them off again; after U it's an ordinary buzz-in tile. An older Daily Double ticked No answer plays with no answer step too. Start's
 // placement at random: on a board whose only free tiles are Just slides no Daily Double and no partner clue is placed,
 // and the boxes' lines on the board page say there's room for none; with one Standard tile among them, the Daily Double
 // goes on that one.
@@ -24,10 +27,13 @@ import {
   hostPanelIn,
   launchChromium,
   openGameFile,
+  playerRowsIn,
   section,
   sleep,
   stageBoxIn,
+  startBuzzer,
   startNewGame,
+  startRoomOn,
   statusLineIn,
   stored,
   textSlide,
@@ -93,6 +99,7 @@ const gameOf = (title, categories, { settings = {}, board = {} } = {}) => ({
   theme: {},
 });
 
+const buzzer = await startBuzzer('buzzer-slides-');
 const browser = await launchChromium();
 /** @type {string[]} */
 const errors = [];
@@ -105,6 +112,13 @@ const watch = (p, name) => {
 /** A page of its own with this game open in the editor. @param {string} name @param {ReturnType<typeof gameOf>} game */
 async function editorWith(name, game) {
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+  // (Phone buzzers, where a game has them on, go to this test's own buzzer room.)
+  await ctx.addInitScript((server) => {
+    try {
+      const p = JSON.parse(localStorage.getItem('jb.prefs') || '{}');
+      if (!p.buzzerServer) localStorage.setItem('jb.prefs', JSON.stringify({ ...p, v: 2, buzzerServer: server }));
+    } catch {}
+  }, buzzer.base);
   const page = watch(await ctx.newPage(), name);
   await page.goto(pathToFileURL(file).href);
   await openGameFile(page, gameJson(game));
@@ -169,6 +183,30 @@ const showGame = () =>
     ],
     ['Cheese', [slidesTile('s3', 'Holey slides'), slidesTile('s4', 'Type a cheese', { everyone: true })]],
   ]);
+
+/** A game with phone buzzers: a Standard tile and a Just slides one. @param {string} title @param {'open' | 'host'} buzzArm */
+const phonesGame = (title, buzzArm) =>
+  gameOf(title, [['Memes', [tile('q1', 'Which dog says wow?', 'Doge'), slidesTile('s0', 'Draw a meme')]]], { settings: { buzzer: true, buzzArm } });
+/** That game started with its room open, the phones that `sit` (by the room's code) in it. @param {string} name @param {ReturnType<typeof gameOf>} game @param {(code: string) => Promise<void>} [sit] */
+async function roomShow(name, game, sit) {
+  const page = await editorWith(name, game);
+  await pregame(page);
+  const code = await startRoomOn(page.getByRole('region', { name: 'Phone buzzers' }));
+  await sit?.(code);
+  await startNewGame(page);
+  await tileIn(page, 's0').waitFor();
+  return page;
+}
+/** The buzzers' row, what it says while a tile waits for U, and its ↺ Reset. @param {import('playwright-core').Page} page */
+const buzzRow = (page) => {
+  const row = hostPanelIn(page).locator('[data-buzzrow]');
+  return { row, waits: row.locator('[data-buzz-waits]'), reset: row.getByRole('button', { name: /Reset/ }), open: row.locator('[data-box="buzzers"]') };
+};
+/** Who is picked in the host panel: their rows' count. @param {import('playwright-core').Page} page */
+const pickedCount = (page) => playerRowsIn(page).locator('.sel[aria-pressed="true"]').count();
+/** "🎤 Ann" over the stage: somebody is answering. @param {import('playwright-core').Page} page */
+const answeringOn = (page) => stageBoxIn(page).locator('.mic').count();
+const WAITS = 'Buzzers off on this tile until you open them (U) · 1–3 only picks a player, 0 lets go';
 
 try {
   // =====================================================================================================================
@@ -251,6 +289,109 @@ try {
   await host.context().close();
 
   // =====================================================================================================================
+  section('Phone buzzers: off on a Just slides tile until U');
+  /** @type {import('playwright-core').Page[]} */
+  const phones = [];
+  const buzzed = await roomShow('phones', phonesGame('Buzz', 'open'), async (code) => {
+    for (const name of ['Ann', 'Bob']) {
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+      const p = watch(await ctx.newPage(), name);
+      await p.goto(`${buzzer.base}/${code}`);
+      await p.locator('#seat-list button.seat', { hasText: name }).first().click();
+      await p.locator('#me').getByText(name).waitFor();
+      phones.push(p);
+    }
+  });
+  const [ann, bob] = phones;
+  /** A phone's button comes to say this. @param {import('playwright-core').Page} p @param {string} words */
+  const says = (p, words) => until(async () => (await p.locator('#buzz-big').innerText()) === words, { what: `a phone saying “${words}”` });
+  /** The phone says it now, and still does a moment later. @param {import('playwright-core').Page} p @param {string} words @param {string} when */
+  const stays = async (p, words, when) => {
+    await says(p, words);
+    await sleep(700);
+    assertEq(await p.locator('#buzz-big').innerText(), words, when);
+  };
+  const pass = (/** @type {import('playwright-core').Page} */ p) => p.locator('#pass');
+  const at = buzzRow(buzzed);
+  // The control: an ordinary tile in this game opens with BUZZ! lit.
+  await tileIn(buzzed, 'q1').click();
+  await says(ann, 'BUZZ!');
+  await pass(ann).waitFor();
+  assertEq(await at.waits.count(), 0, 'a Standard tile: the buzzers open with the clue, with Pass on the phones');
+  await buzzed.keyboard.press('Escape');
+
+  await tileIn(buzzed, 's0').click();
+  await at.waits.waitFor();
+  assertEq((await at.waits.innerText()).replace(/\s+/g, ' ').trim(), WAITS, 'the buzzers’ row says they are off until U');
+  await stays(ann, 'Get ready…', 'the phones wait');
+  assert(await pass(ann).isHidden(), 'and have no Pass: there is nothing to pass on yet');
+  assertEq([await at.reset.count(), await at.open.count()], [0, 1], 'no ↺ Reset (nothing to reset), and 🔔 Open the buzzers');
+  const height = (await at.row.boundingBox())?.height;
+  await buzzed.keyboard.press('1');
+  await until(async () => (await pickedCount(buzzed)) === 1);
+  await stays(ann, 'Get ready…', '1 picks Ann in the panel only: her phone says nothing new');
+  assertEq([await answeringOn(buzzed), await at.waits.count(), await at.open.count()], [0, 1, 1], 'nobody is answering on stage, and the row and its 🔔 stay');
+  await buzzed.keyboard.press('0');
+  await until(async () => (await pickedCount(buzzed)) === 0);
+  await stays(bob, 'Get ready…', '0 lets the pick go and opens nothing');
+  await buzzed.keyboard.press('1');
+  await until(async () => (await pickedCount(buzzed)) === 1);
+  await buzzed.keyboard.press('u');
+  await says(ann, 'BUZZ!');
+  await says(bob, 'BUZZ!');
+  assertEq([await pickedCount(buzzed), await at.waits.count(), await at.reset.count()], [0, 0, 1], 'U opens them, the pick let go first, and ↺ Reset is there');
+  assertEq((await at.row.boundingBox())?.height, height, 'the row keeps its height');
+  await pass(ann).waitFor();
+  // Put back with no points, and opened again: off again.
+  await buzzed.keyboard.press('Escape');
+  await tileIn(buzzed, 's0').click();
+  await at.waits.waitFor();
+  await stays(ann, 'Get ready…', 'opened again, the buzzers are off again');
+  // A reload before U: still off. (The game in progress is saved a moment after a change.)
+  await until(async () => (await stored(buzzed))?.session?.currentClue, { what: 'the open tile saved' });
+  await sleep(800);
+  await buzzed.reload();
+  await buzzed.getByRole('button', { name: 'Resume game' }).click();
+  await buzzed.locator('.mode-ask .mode', { hasText: 'Single window' }).click();
+  await at.waits.waitFor();
+  await ann.locator('#host-note').waitFor({ state: 'hidden' });
+  await stays(ann, 'Get ready…', 'a reload on the tile before U: still off');
+  await buzzed.keyboard.press('u');
+  await says(ann, 'BUZZ!');
+  await ann.locator('#buzz').dispatchEvent('pointerdown');
+  await says(ann, "You're answering!");
+  await until(async () => (await answeringOn(buzzed)) === 1, { what: 'Ann answering on stage' });
+  assertEq(await pickedCount(buzzed), 1, 'after U it is an ordinary buzz-in tile: Ann’s phone buzzes, and she answers');
+  await buzzed.keyboard.press('Shift+Enter');
+  await says(bob, 'BUZZ!');
+  await bob.locator('#buzz').dispatchEvent('pointerdown');
+  await says(bob, "You're answering!");
+  await buzzed.keyboard.press('u');
+  await says(ann, 'BUZZ!');
+  assertEq(await pickedCount(buzzed), 0, 'a ✘ lets the others buzz, and U while one answers resets them for everyone');
+  await buzzed.keyboard.press('n');
+  assert(await until(() => played(buzzed, 's0')), 'N goes back to the board, the tile used');
+  for (const p of phones) await p.context().close();
+  await buzzed.context().close();
+
+  const byHost = await roomShow('host opens', phonesGame('Host opens', 'host'));
+  const hostRow = buzzRow(byHost);
+  await tileIn(byHost, 'q1').click();
+  await hostRow.row.getByText('Buzzers closed (number keys still pick)').waitFor();
+  await byHost.keyboard.press('1');
+  await until(async () => (await answeringOn(byHost)) === 1, { what: 'a pick on a Standard tile answering' });
+  await byHost.keyboard.press('Escape');
+  await tileIn(byHost, 's0').click();
+  await hostRow.waits.waitFor();
+  await byHost.keyboard.press('1');
+  await until(async () => (await pickedCount(byHost)) === 1);
+  assertEq([await answeringOn(byHost), await hostRow.reset.count()], [0, 0], 'a game whose host opens the buzzers: a pick is only a pick there too');
+  await byHost.keyboard.press('0');
+  await until(async () => (await pickedCount(byHost)) === 0);
+  assertEq([await hostRow.waits.count(), await hostRow.reset.count()], [1, 0], 'and 0 only lets it go');
+  await byHost.context().close();
+
+  // =====================================================================================================================
   section('An older Daily Double ticked No answer: its wager, its slide, then ▦ Done ▶ board');
   const old = await showWith(
     'older combination',
@@ -329,4 +470,5 @@ try {
   throw e;
 } finally {
   await browser.close();
+  buzzer.stop();
 }

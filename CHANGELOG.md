@@ -25,6 +25,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 - Theme: a new ❓ Ask a question button's question and answer start in the game's clue text, as a new tile does. Buttons already made keep their look (c50ae2ce).
 - Ask a question: its window has the slide and card tools a tile's editor has (duplicate, copy and paste, reorder, the keys and the right-click menu on the tabs; a card can be duplicated and moved), and an undo shows the tab it changed (791123ba).
+- On a tile ticked No answer the phone buzzers stay off until you press U, whatever Buzzers open says. Until then 1–9 only picks a player, and 0 lets go of the pick without opening them.
 
 ### Fixed
 

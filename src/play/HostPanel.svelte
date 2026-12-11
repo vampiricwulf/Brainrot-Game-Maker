@@ -116,7 +116,7 @@
   import { app, hint, toast } from '../lib/app.svelte';
   import { dropMenu } from '../lib/menustate.svelte';
   import { buzzerOn, remote, roomHasCards, roomMembers } from '../lib/remote.svelte';
-  import { answerRoundId, buzzAnswerUp, buzzedAgain, teamsOn, tiebreakerRoundId, tiebreakOut } from '../lib/buzz';
+  import { answerRoundId, buzzAnswerUp, buzzedAgain, buzzWaitsForU, teamsOn, tiebreakerRoundId, tiebreakOut } from '../lib/buzz';
   import { usableChoices } from '../lib/choices';
   import { choicesLineOnStream, questionsOnAir } from '../lib/onair';
   import { clockFits as fitsClock } from './host/clock';
@@ -1396,6 +1396,11 @@
    */
   const buzzClosed = $derived(buzzing && buzz?.phase === 'closed' && !selected.length);
   /**
+   * A tile with no answer step before the host opens its buzzers (U): a pick, by a number or a click, is only a pick, and
+   * there's nothing to reset. The row says so, whoever is picked.
+   */
+  const waitsForU = $derived(buzzing && session.phase === 'clue' && !session.revealed && buzzWaitsForU(info?.clue, buzz));
+  /**
    * Someone got the open clue right (the buzzers closed on it, or a ✔ / ＋ Award on it, after a reload too): the answer
    * comes next (🔔 Open the buzzers in the buzzers' row opens them again for the rest).
    */
@@ -2371,6 +2376,12 @@
               >
             {/if}
             <span class="muted hint">{touchScreen.on ? 'or tap one' : `or pick one (1–${pickN})`}</span>
+          {:else if waitsForU}
+            <span class="muted hint" data-buzz-waits
+              >Buzzers off on this tile until you open them {touchScreen.on
+                ? '(🔔) · a tap only picks a player'
+                : `(U) · 1–${pickN} only picks a player, 0 lets go`}</span
+            >
           {:else if answerUp && !selected.length}
             <span class="muted hint">Answer on screen: the buzzers stay closed (🙈 Hide answer to open them again)</span>
           {:else if allPassed}
@@ -2403,14 +2414,16 @@
           {/if}
           {@render buzzExtra?.()}
           <span class="spacer"></span>
-          <!-- Closed: they open on U, here (after a right answer, for the rest). -->
-          {#if buzzClosed && !answerUp && !tieNames && !allMissed && !(session.phase === 'tiebreaker' && gotIt)}
+          <!-- Closed: they open on U, here (after a right answer, for the rest; on a tile that waits for U, with someone picked
+               too). -->
+          {#if (buzzClosed || waitsForU) && !answerUp && !tieNames && !allMissed && !(session.phase === 'tiebreaker' && gotIt)}
             <button class:ring={goon?.ring === 'buzzers'} data-box="buzzers" onclick={openBuzzers} title={VERBS.openBuzzers.title}
               >{VERBS.openBuzzers.label} <kbd aria-hidden="true">U</kbd></button
             >
           {/if}
-          <!-- (Not while they're put away for the tile's own tool: nobody can buzz yet. Nor with the answer on screen.) -->
-          {#if buzz?.phase !== 'lobby' && !answerUp}
+          <!-- (Not while they're put away for the tile's own tool: nobody can buzz yet. Nor with the answer on screen, nor on a
+               tile that waits for U: there's nothing to reset.) -->
+          {#if buzz?.phase !== 'lobby' && !answerUp && !waitsForU}
             <button class="ghost small" onclick={() => onopenbuzzers?.(true)} title={VERBS.resetBuzzers.title}>{VERBS.resetBuzzers.label}</button>
           {/if}
         </div>

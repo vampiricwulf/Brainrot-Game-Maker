@@ -59,7 +59,7 @@ See [Hosting a game](hosting.md) for how the show runs.
 
 | Key | Action |
 |---|---|
-| `U` | Open the buzzers (when they open on your key); while someone answers, or once everyone has missed, reset them as `0` does. Not once the answer is up, nor on a partner clue but for its steal |
+| `U` | Open the buzzers (when they open on your key); while someone answers, or once everyone has missed, reset them as `0` does. On a tile ticked No answer the buzzers stay off until `U`: `1`–`9` only picks a player till then, and `0` lets go. Not once the answer is up, nor on a partner clue but for its steal |
 | `0` | During a clue: reset the buzzers |
 
 ## Windows and media
