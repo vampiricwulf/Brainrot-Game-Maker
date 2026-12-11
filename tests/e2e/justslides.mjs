@@ -543,6 +543,7 @@ try {
   await buzzed.keyboard.press('Shift+Enter');
   await scoresAre('−$200,−$200,$0', 'Bob buzzed, and is marked wrong');
   // (Ann was marked right before the buzzers opened, not locked out: she can still buzz.)
+  await says(ann, 'BUZZ!');
   await ann.locator('#buzz').dispatchEvent('pointerdown');
   await says(ann, "You're answering!");
   await buzzed.keyboard.press('3');
