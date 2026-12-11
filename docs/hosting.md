@@ -85,7 +85,8 @@ In two-window mode, **📺 Open it now** (or **Start game**) opens the audience 
 > them only to you.
 
 **🖨 Answer key** (under the mode cards, in **❔ Help** during the game, and in one window the status line's "check
-your 🖨 answer key" while a clue's answer is hidden, with **📄 Save** beside it) opens every round's clues, answers and host
+your 🖨 answer key" while a clue's answer is hidden, or "what's hidden: 🖨 answer key" on a tile ticked No answer with a
+card still covered, with **📄 Save** beside it) opens every round's clues, answers and host
 notes, the Final, the questions that ❓ Ask a question buttons ask (each by where its button is: “Space 12”, “Cave ·
 Riddle cat”, a wheel's slice) and the tiebreaker on a sheet in a window of its own, with a 🖨 Print button: keep that
 window off your stream. **📄 Save it as a file** saves the same page to open on your phone (the desktop app always

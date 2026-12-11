@@ -1,6 +1,6 @@
 <!-- The game board in stage coordinates (fills its parent). -->
 <script lang="ts">
-  import { categoryLabel, clueValue, formatPoints, isBoard, isWagerTile, type Clue, type ClueRef, type Game, type Session } from '../lib/model';
+  import { categoryLabel, clueValue, formatPoints, isBoard, isJustSlides, isWagerTile, type Clue, type ClueRef, type Game, type Session } from '../lib/model';
   import { rewardBadge } from '../lib/rewards';
   import { tilePrize, tileReward } from '../lib/session';
   import { liveGame } from '../lib/tokens';
@@ -24,7 +24,8 @@
     ontilemenu?: (e: MouseEvent, ref: ClueRef) => void;
     /**
      * The host's own board with the audience window open (never on stream): a tile still to play that's a Daily Double,
-     * a 🤝 partner clue, a 💰 Everyone wagers one or a ✍ one has a small badge in its corner, and its name says which.
+     * a 🤝 partner clue, a 💰 Everyone wagers one, a ✍ one or a 📽️ Just slides one has a small badge in its corner, and its
+     * name says which.
      */
     hostMarks?: boolean;
   } = $props();
@@ -39,7 +40,9 @@
           ? ['💰', 'everyone wagers']
           : clue.everyone && clue.type === 'standard'
             ? ['✍', 'everyone answers']
-            : null;
+            : isJustSlides(clue)
+              ? ['📽️', 'just slides']
+              : null;
   const round = $derived.by(() => {
     const r = game.rounds[session.currentRound];
     return isBoard(r) ? r : undefined;

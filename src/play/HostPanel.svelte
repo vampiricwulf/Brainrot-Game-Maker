@@ -36,6 +36,8 @@
     formatPoints,
     isBoard,
     isBoardGame,
+    isJustSlides,
+    playsNoAnswer,
     typedPoints,
     wholePoints,
     type AskedQuestion,
@@ -120,6 +122,8 @@
   import { clockFits as fitsClock } from './host/clock';
   import { scoresWindow } from '../lib/sync.svelte';
   import { tileToolUp, timerRemaining, toolOverlay } from '../lib/live';
+  import { hiddenLeft, hiddenRow } from '../lib/hidden';
+  import { roundSlideOnStage } from '../lib/stageitems';
   import { onMount, tick, untrack, type Snippet } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
 
@@ -604,7 +608,7 @@
       return `${more ? `${VERBS.nextSlide.label} (or a tap on the stage) shows the next slide` : 'The last slide: the blue button goes on (or two taps on the stage)'} · ${VERBS.prevSlide.label} the one before`;
     return `${more ? 'N (or a click on the stage) shows the next slide' : 'The last slide: N goes on (or two clicks on the stage)'} · Shift+N the one before`;
   });
-  /** The status line's link to the 🖨 Answer key (one window, a clue's answer hidden): see keyLink. */
+  /** The status line's link to the 🖨 Answer key (one window, a clue's answer or a tile's cards hidden): see keyLink. */
   const KEY_LINK = '🖨 answer key';
   /** What the status line says of the open clue: where it is. */
   const clueSay = $derived.by((): string => {
@@ -612,27 +616,36 @@
     if (session.revealed) return 'Answer is showing';
     if (ddWager) return 'Daily Double: who picked it, and their wager';
     if (partner?.stage === 'pick') return pickLine;
-    if (steal && !steal.by)
-      return stealersLeft(session.players, steal, marks).length
-        ? 'Answer hidden · 🔔 a steal: the others can answer'
-        : 'Answer hidden · nobody stole it: reveal the answer';
-    if (partnerJudged) return 'Answer hidden · judged';
-    if (allPassed) return 'Answer hidden · everyone passed';
+    const sent = sentNote ? ` · ${sentNote}` : '';
+    // (A tile with no answer step: nothing is called hidden but what its slide covers, which in one window is on the
+    // answer key and never here. Its slide's place is the line's own "Slide 2 of 5", before these words.)
+    const stepless = !!info && playsNoAnswer(info.clue);
+    const slideOnly = (): string => {
+      const covered = !dual && !toolFirst && hiddenLeft(session, hiddenRow(roundSlideOnStage(session, game), [])).length;
+      return `${info && isJustSlides(info.clue) ? '📽️ Just slides' : 'No answer step'}${covered ? ` · what’s hidden: ${KEY_LINK}` : ''}${sent}`;
+    };
+    if (stepless && !partner) return slideOnly();
+    if (steal && !steal.by) {
+      const left = stealersLeft(session.players, steal, marks).length;
+      if (stepless) return left ? '🔔 A steal: the others can answer' : 'Nobody stole it';
+      return left ? 'Answer hidden · 🔔 a steal: the others can answer' : 'Answer hidden · nobody stole it: reveal the answer';
+    }
+    if (partnerJudged) return stepless ? 'Judged' : 'Answer hidden · judged';
+    if (allPassed) return stepless ? 'Everyone passed' : 'Answer hidden · everyone passed';
     // (T started the clock with phone cards still to send: Enter sends them.)
     if (partner?.stage === 'distribute' && partnerUnsent && clockRuns)
       return `Countdown running: Enter sends the ${partnerUnsent === 1 ? 'card' : `${partnerUnsent} cards`}`;
-    const sent = sentNote ? ` · ${sentNote}` : '';
+    if (partner?.stage === 'distribute') return `${stepless ? 'Hand out the cards' : 'Answer hidden · hand out the cards'}${sent}`;
+    if (stepless) return slideOnly();
     // (One window: the host doesn't see it either, unlike with the audience window's preview. Said where nothing else is.)
-    return partner?.stage === 'distribute'
-      ? `Answer hidden · hand out the cards${sent}`
-      : `Answer hidden${dual ? '' : ` (one window: check your ${KEY_LINK})`}${sent}`;
+    return `Answer hidden${dual ? '' : ` (one window: check your ${KEY_LINK})`}${sent}`;
   });
   /**
-   * One window, a clue's answer hidden: the status line's "check your 🖨 answer key" is a link to the sheet (in a window of
-   * its own), with 📄 Save beside it. Its words are in the line's words (`clueSay`, its tooltip and what's read out): the
-   * link is drawn in their place.
+   * One window, a clue's answer hidden (or a card on a tile with no answer step): the status line's "🖨 answer key" is a
+   * link to the sheet (in a window of its own), with 📄 Save beside it. Its words are in the line's words (`clueSay`, its
+   * tooltip and what's read out): the link is drawn in their place.
    */
-  const keyLink = $derived(!!onanswerkey && !dual && clueSay.startsWith(`Answer hidden (one window: check your ${KEY_LINK})`));
+  const keyLink = $derived(!!onanswerkey && !dual && clueSay.includes(KEY_LINK));
   /** PARTNER UP!'s status line: what it waits on, in the main button's order (partnerPickStep), so the two agree. */
   const pickLine = $derived.by(() => {
     if (partner?.stage !== 'pick') return '';
@@ -742,6 +755,8 @@
   const toolOnly = $derived(session.phase === 'clue' && !!info && toolOnlyClue(info.clue));
   /** No answer to reveal (a tool-only tile, or one ticked No answer): no 👁 Reveal answer or 🙈 Hide answer buttons. */
   const noReveal = $derived(session.phase === 'clue' && !!info && answerless(info.clue));
+  /** What comes next once nobody is left to answer, in the buzzers' row: the answer, or the board where there's none. */
+  const afterBuzz = $derived(noReveal ? VERBS.done.label : 'reveal the answer');
   /** A wheel or dice tile's tool, in words. */
   const toolName = $derived(info?.clue.type === 'dice' ? 'dice' : 'wheel');
   /**
@@ -2359,7 +2374,7 @@
           {:else if answerUp && !selected.length}
             <span class="muted hint">Answer on screen: the buzzers stay closed (🙈 Hide answer to open them again)</span>
           {:else if allPassed}
-            <span class="passed-all" role="status">Everyone passed: reveal the answer, or ↺ Reset to let them all buzz again</span>
+            <span class="passed-all" role="status">Everyone passed: {afterBuzz}, or ↺ Reset to let them all buzz again</span>
           {:else if buzz?.phase === 'armed' && !selected.length}
             <!-- (Once anyone has passed, their names get this hint's room.) -->
             {#if !phonesDown && !phonesPaused && !passNames}
@@ -2369,10 +2384,10 @@
             <span class="muted hint"
               >{session.phase === 'tiebreaker'
                 ? '🏆 Won: the buzzers are closed (another 🏆 changes it)'
-                : '✔ Answered: reveal the answer, or 🔔 open the buzzers again'}</span
+                : `✔ Answered: ${afterBuzz}, or 🔔 open the buzzers again`}</span
             >
           {:else if buzzClosed && allMissed}
-            <span class="muted hint">Everyone missed: reveal the answer, or U / ↺ Reset lets them all buzz again</span>
+            <span class="muted hint">Everyone missed: {afterBuzz}, or U / ↺ Reset lets them all buzz again</span>
           {:else if buzz?.phase === 'lobby' && !selected.length}
             <!-- A wheel or dice tile's own tool is up: its question isn't on screen yet (or it has none: the tool is all). -->
             <span class="muted hint"

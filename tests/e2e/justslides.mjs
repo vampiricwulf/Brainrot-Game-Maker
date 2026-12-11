@@ -1,8 +1,12 @@
 // @ts-check
 // 📽️ Just slides tiles in a show, end to end (docs/JUST-SLIDES-SPEC.md, area T): a tile that is its slides alone, with no
-// answer step. Start's placement at random: on a board whose only free tiles are Just slides no Daily Double and no
-// partner clue is placed, and the boxes' lines on the board page say there's room for none; with one Standard tile among
-// them, the Daily Double goes on that one.
+// answer step. The show in one window: N steps its slides and the blue button is ▦ Done ▶ board, R and a click on the
+// last slide stay on it, the status line says what it is (with the answer key's link only while a card is covered), and
+// the host panel holds nothing of the answer it keeps. With the audience window open: the host's info box has no Answer,
+// and the host's own board marks it 📽️. An older Daily Double ticked No answer plays with no answer step too. Start's
+// placement at random: on a board whose only free tiles are Just slides no Daily Double and no partner clue is placed,
+// and the boxes' lines on the board page say there's room for none; with one Standard tile among them, the Daily Double
+// goes on that one.
 import { pathToFileURL } from 'node:url';
 import {
   appFile,
@@ -12,14 +16,22 @@ import {
   boardTilesIn,
   editorReady,
   failureShots,
+  flowButton,
+  flowIs,
   gameJson,
+  giveButtonIn,
+  goOnCheck,
+  hostPanelIn,
   launchChromium,
   openGameFile,
   section,
+  sleep,
   stageBoxIn,
   startNewGame,
+  statusLineIn,
   stored,
   textSlide,
+  toastsIn,
   untilWith,
 } from './helpers.mjs';
 
@@ -105,8 +117,164 @@ async function pregame(page) {
   await page.getByRole('button', { name: '▶ Play' }).click();
   await page.getByRole('button', { name: 'Start game ▶' }).waitFor();
 }
+/** The game open in the editor and started: the board on stage. @param {string} name @param {ReturnType<typeof gameOf>} game */
+async function showWith(name, game) {
+  const page = await editorWith(name, game);
+  await pregame(page);
+  await startNewGame(page);
+  await tileIn(page, 's0').waitFor();
+  return page;
+}
+/** A tile of the board on the host's stage, by its clue's id. @param {import('playwright-core').Page} page @param {string} id */
+const tileIn = (page, id) => boardTilesIn(boardIn(stageBoxIn(page))).and(page.locator(`[data-clue="${id}"]`));
+/** The tile is on the board, played. @param {import('playwright-core').Page} page @param {string} id */
+const played = async (page, id) => (await tileIn(page, id).count()) === 1 && (await tileIn(page, id).evaluate((e) => e.classList.contains('used')));
+/** The tile's slide, on the host's stage. @param {import('playwright-core').Page} page */
+const slideOn = (page) => stageBoxIn(page).locator('[data-slide]');
+/** The status line's own words for the open tile, whole (its tooltip). @param {import('playwright-core').Page} page */
+const saysNow = (page) => statusLineIn(page).locator('.say').getAttribute('title');
+/** The slide's place on the status line: "Slide 2 of 3", said once. @param {import('playwright-core').Page} page */
+const placeNow = async (page) => (await statusLineIn(page).locator('[data-slidepos]').allInnerTexts()).join(' | ');
+/** Nothing in the host panel, its words or its attributes, says any of these. @param {import('playwright-core').Page} page @param {string[]} words @param {string} when */
+const panelKeeps = async (page, words, when) => {
+  const html = await hostPanelIn(page).evaluate((el) => el.outerHTML);
+  const said = words.filter((w) => html.includes(w));
+  assertEq(said, [], `the host panel says nothing of the answer it keeps, nor of what is under a card (${when})`);
+};
+
+/** What's under the card on the tile's first slide: the panel never says it. */
+const UNDER = 'Golden ticket';
+/** A slide of a card to uncover. @param {string} words @param {string} under */
+const coveredSlide = (words, under) => {
+  const s = textSlide(words);
+  const [card] = textSlide(under).elements;
+  return { ...s, elements: [...s.elements, { ...card, y: 500, cover: { look: 'card' } }] };
+};
+/** Memes: a Just slides tile worth $0, three slides and a card on the first, then a Standard one; Cheese: another Just slides tile at the row's $200, and a ✍ one. */
+const showGame = () =>
+  gameOf('Just slides show', [
+    [
+      'Memes',
+      [
+        slidesTile('s0', '', {
+          value: 0,
+          questionSlide: coveredSlide('Pick a box', UNDER),
+          extraSlides: [
+            { id: 'x1', ...textSlide('The rules') },
+            { id: 'x2', ...textSlide('Thank you') },
+          ],
+        }),
+        tile('q2', 'Which dog says wow?', 'Doge'),
+      ],
+    ],
+    ['Cheese', [slidesTile('s3', 'Holey slides'), slidesTile('s4', 'Type a cheese', { everyone: true })]],
+  ]);
 
 try {
+  // =====================================================================================================================
+  section('One window: a Just slides tile is its slides, then ▦ Done ▶ board');
+  const solo = await showWith('one window', showGame());
+  await tileIn(solo, 's0').click();
+  await slideOn(solo).waitFor();
+  assertEq(await saysNow(solo), '📽️ Just slides · what’s hidden: 🖨 answer key', 'a card still covered: the status line says where to read it');
+  assertEq(await statusLineIn(solo).locator('[data-answer-key-link]').count(), 1, 'and links to the answer key');
+  assertEq(await placeNow(solo), 'Slide 1 of 3', 'its place is said once, before those words');
+  assertEq(await flowButton(solo, 'reveal').count(), 0, 'no 👁 Reveal answer');
+  await panelKeeps(solo, [KEPT, UNDER], 'a card covered');
+  await solo.keyboard.press('q');
+  await until(async () => (await saysNow(solo)) === '📽️ Just slides', { what: 'the status line without the answer key once the card is uncovered' });
+  assertEq(await statusLineIn(solo).locator('[data-answer-key-link]').count(), 0, 'nothing is covered any more: no link');
+  await solo.keyboard.press('n');
+  await until(async () => (await placeNow(solo)) === 'Slide 2 of 3');
+  assert(!/slide 2/i.test((await saysNow(solo)) ?? ''), 'the words after it don’t say the slide’s place again');
+  await solo.keyboard.press('n');
+  await until(async () => (await placeNow(solo)) === 'Slide 3 of 3');
+  assert(await until(() => flowIs(solo, '▦ Done ▶ board')), 'on its last slide the blue button is ▦ Done ▶ board');
+
+  const nothing = toastsIn(solo, { hasText: 'Nothing to reveal: this tile is just its slides (▦ Done ▶ board when it’s over)' });
+  await solo.keyboard.press('r');
+  await nothing.waitFor();
+  assertEq(await stageBoxIn(solo).locator('[data-slide="answer"]').count(), 0, 'R shows no answer: it says there is none');
+  // (A click on the stage soon after another is the rest of a double-click: let it pass.)
+  await sleep(600);
+  await slideOn(solo).click({ position: { x: 20, y: 20 } });
+  await sleep(600);
+  assertEq(await placeNow(solo), 'Slide 3 of 3', 'a click on its last slide stays on the tile');
+  await nothing.waitFor();
+  await solo.keyboard.press('Enter');
+  await toastsIn(solo, { hasText: 'Select a player first' }).waitFor();
+  assertEq(await placeNow(solo), 'Slide 3 of 3', 'Enter with nobody picked stays on it too');
+  await panelKeeps(solo, [KEPT], 'its last slide');
+
+  await solo.keyboard.press('Escape');
+  await tileIn(solo, 's0').waitFor();
+  assert(!(await played(solo, 's0')), 'Esc with no points puts the tile back');
+  await tileIn(solo, 's0').click();
+  await until(async () => (await placeNow(solo)) === 'Slide 1 of 3');
+  assertEq(await saysNow(solo), '📽️ Just slides', 'opened again, the card uncovered before still is');
+  await solo.keyboard.press('n');
+  await until(async () => (await placeNow(solo)) === 'Slide 2 of 3');
+  await solo.keyboard.press('n');
+  await until(() => flowIs(solo, '▦ Done ▶ board'));
+  await solo.keyboard.press('n');
+  assert(await until(() => played(solo, 's0')), 'N after its last slide goes back to the board, the tile used');
+  assertEq(await goOnCheck(solo).count(), 0, 'with nobody picked nothing is asked');
+  await solo.context().close();
+
+  // =====================================================================================================================
+  section('Two windows: no Answer in the host’s info box, and 📽️ on the host’s own board');
+  const host = await showWith('two windows', showGame());
+  const [aud] = await Promise.all([host.waitForEvent('popup'), host.getByRole('button', { name: '📺 Audience', exact: true }).click()]);
+  watch(aud, 'audience');
+  await boardTilesIn(boardIn(aud)).first().waitFor();
+  const mark = (/** @type {string} */ id) => tileIn(host, id).getAttribute('data-mark');
+  await until(async () => (await mark('s0')) === '📽️', { what: '📽️ on the Just slides tile' });
+  assertEq([await mark('s3'), await mark('s4'), await mark('q2')], ['📽️', '✍', null], 'a ✍ one keeps its ✍, a Standard tile has no mark');
+  const spoken = (await tileIn(host, 's0').getAttribute('aria-label')) ?? '';
+  assert(spoken.endsWith(', just slides'), `and it is said: “${spoken}”`);
+  assertEq(await boardIn(aud).locator('[data-mark]').count(), 0, 'viewers’ board has none of it');
+  const infoBox = host.locator('.stage-area > .info');
+  /** The info box's labels, as written (the page draws them in capitals). */
+  const labels = async () => (await infoBox.locator('.label').allTextContents()).map((t) => t.replace(/\s+/g, ' ').trim());
+  await tileIn(host, 's0').click();
+  await until(async () => (await labels())[0] === 'Slide 1 of 3 (on screen)', { what: 'the info box’s label for the slide' });
+  assertEq(await labels(), ['Slide 1 of 3 (on screen)', 'Next slide'], 'the slide on screen and the next one, no Answer');
+  assert(!((await infoBox.textContent()) ?? '').includes(KEPT), 'and nothing of the answer it keeps');
+  assertEq(await saysNow(host), '📽️ Just slides', 'the status line says what it is, with no word about an answer key');
+  await host.keyboard.press('Escape');
+  await tileIn(host, 's3').click();
+  await until(async () => (await labels())[0] === 'Slide (on screen)', { what: 'one slide: no number' });
+  await host.keyboard.press('Escape');
+  await tileIn(host, 'q2').click();
+  await until(async () => (await labels()).includes('Answer (hidden from viewers)'), { what: 'a Standard tile’s Answer' });
+  assertEq(await saysNow(host), 'Answer hidden', 'a Standard tile after it has its Answer, and the status line says it is hidden');
+  await host.context().close();
+
+  // =====================================================================================================================
+  section('An older Daily Double ticked No answer: its wager, its slide, then ▦ Done ▶ board');
+  const old = await showWith(
+    'older combination',
+    gameOf('Older', [['Memes', [slidesTile('s0', 'Draw a meme', { type: 'dailyDouble' }), tile('q2', 'Which dog says wow?', 'Doge')]]]),
+  );
+  await tileIn(old, 's0').click();
+  const dd = hostPanelIn(old).locator('[data-dd]');
+  await dd.locator('[data-dd-names] button.chip', { hasText: 'Ann' }).click();
+  await dd.locator('input[type=number]').fill('300');
+  await old.keyboard.press('Enter');
+  await slideOn(old).waitFor();
+  await until(async () => (await saysNow(old)) === 'No answer step', { what: 'the status line’s words for it' });
+  assertEq(await flowButton(old, 'reveal').count(), 0, 'no 👁 Reveal answer');
+  assert(await until(() => flowIs(old, '▦ Done ▶ board')), 'the blue button is ▦ Done ▶ board');
+  await giveButtonIn(old).click();
+  await until(async () => ((await hostPanelIn(old).locator('[data-player-row]').first().innerText()) ?? '').includes('$300'), {
+    what: 'Ann’s $300',
+  });
+  // (The app holds N back a second after a Daily Double's question went up.)
+  await sleep(1100);
+  await old.keyboard.press('n');
+  assert(await until(() => played(old, 's0')), 'judged, then N: back to the board, the tile used');
+  await old.context().close();
+
   // =====================================================================================================================
   section('Start game places no Daily Double and no partner clue on a Just slides tile');
   /** @param {object[]} memes @param {object[]} cheese */

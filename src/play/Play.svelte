@@ -2829,7 +2829,7 @@
     if (session.phase === 'clue' && info && !session.revealed && toolOnlyClue(info.clue))
       return hint(`Nothing to reveal: this tile is just its ${info.clue.type === 'dice' ? 'dice' : 'wheel'}`);
     if (session.phase === 'clue' && info && !session.revealed && answerless(info.clue))
-      return hint('Nothing to reveal: this tile has no answer (▦ Done ▶ board when it’s over)');
+      return hint('Nothing to reveal: this tile is just its slides (▦ Done ▶ board when it’s over)');
     const wasFinalQuestion = session.phase === 'final' && session.finalStep === 'question';
     revealStep(session, game);
     if (answerShowing(session)) {
@@ -6913,9 +6913,10 @@
             hint('Everyone is judged: Esc goes back to the board');
             break;
           }
-          // Every phone passed: nobody is left to award; the answer comes next (👁 Reveal answer wears the ring).
+          // Every phone passed: nobody is left to award; the answer comes next (👁 Reveal answer wears the ring), or the
+          // board on a tile with no answer step.
           if (allPassed) {
-            hint('Everyone passed: N reveals the answer, 0 lets them all buzz again');
+            hint(`Everyone passed: N ${answerless(info.clue) ? 'goes back to the board' : 'reveals the answer'}, 0 lets them all buzz again`);
             break;
           }
         }

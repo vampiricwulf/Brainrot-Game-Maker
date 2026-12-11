@@ -1114,8 +1114,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
 
 - **Dual window** (📺 Separate audience window)
   - *Host window*: board, host-only info (answer preview, host notes, clue value, and type indicator,
-    including Daily Doubles before they are revealed: the host's board marks a Daily Double, 🤝 partner, 💰 wager or ✍ tile still
-    to play with ⭐, 🤝, 💰 or ✍ in its corner, never in one window nor in the editor's previews of the board), scoring
+    including Daily Doubles before they are revealed: the host's board marks a Daily Double, 🤝 partner, 💰 wager, ✍ or 📽️
+    Just slides tile still to play with ⭐, 🤝, 💰, ✍ or 📽️ in its corner, never in one window nor in the editor's previews of the board), scoring
     panel, media controls, timer controls, and tools.
   - *Audience window*: opened with a button. Clean, full-screen friendly, no controls, and never shows answers until the
     host reveals them. Meant to be captured in OBS (window capture). It mirrors state via `postMessage`.
@@ -2061,8 +2061,12 @@ there.
    - *No answer* (`Clue.noAnswer`, `answerless()` in session.ts, as a wheel or dice tile with nothing to ask): its
      question slides are all it shows (a board of covered pictures the host uncovers as the players or teams pick them,
      say). There's no 👁 Reveal answer anywhere (the flow row, the stage's menu, the check): after its last slide the
-     blue button is ▦ Done ▶ board, and `R` only says "Nothing to reveal: this tile has no answer (▦ Done ▶ board when
-     it's over)". Scoring works as on any clue.
+     blue button is ▦ Done ▶ board, and `R` (as a click on its last slide) only says "Nothing to reveal: this tile is just
+     its slides (▦ Done ▶ board when it's over)". The status line says **📽️ Just slides** (a Standard tile; "No answer step"
+     on another type's), never "Answer hidden"; in one window, while its slide still has something covered, it adds
+     "· what's hidden: 🖨 answer key", the words a link to the sheet. With the audience window open the host's info box has
+     "Slide 2 of 5 (on screen)" and no Answer, and the host's own board marks a Just slides tile 📽️. The answer slide it
+     keeps, unused, is drawn, offered, copied and compared nowhere. Scoring works as on any clue.
 3. Optional timer starts automatically or manually: ⚖ Rules › Countdown's **Start the countdown when a question shows**
    starts it as a clue opens, the tiebreaker opens or a question pop-up shows (`autoTimer`; actions.ts for the pop-up,
    leaving a clue's countdown already running alone), at the question's own seconds, else `defaultTimerSeconds` (0:
