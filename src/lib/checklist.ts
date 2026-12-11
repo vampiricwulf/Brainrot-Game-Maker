@@ -11,6 +11,7 @@ import {
   playsNoAnswer,
   roundName,
   type BoardRound,
+  type Clue,
   type ClueCard,
   type Game,
   type Id,
@@ -51,13 +52,13 @@ export interface ChecklistLine {
 /**
  * The 🤫 card a checklist line's ⧉ Same as the answer copies the answer onto (its place: a tile's card, a Final's or the
  * tiebreaker's), with its Question's answer and its name for the history ("Card 1 of Memes $400"). Null: it's gone, or
- * not empty any more.
+ * not empty any more, or its tile has no answer step (the answer it keeps is seen nowhere, so it's copied nowhere).
  */
 export function answerCardAt(game: Game, place: Place): { holder: { answerSlide: Slide }; card: ClueCard; name: string } | null {
-  const found = (holder: { answerSlide: Slide; cards?: ClueCard[] }, id: string | undefined, where: string) => {
+  const found = (holder: { answerSlide: Slide; cards?: ClueCard[] } & Partial<Pick<Clue, 'noAnswer'>>, id: string | undefined, where: string) => {
     const cards = cardSlides(holder);
     const i = cards.findIndex((c) => c.id === id);
-    if (i < 0 || slideHasContent(cards[i]) || !slideHasContent(holder.answerSlide)) return null;
+    if (i < 0 || playsNoAnswer(holder) || slideHasContent(cards[i]) || !slideHasContent(holder.answerSlide)) return null;
     return { holder, card: cards[i], name: `${clueCardWords(cards[i], i)} of ${where}` };
   };
   if (place.tab === 'tiebreaker') return game.tiebreaker ? found(game.tiebreaker, place.card, 'the tiebreaker') : null;
@@ -249,7 +250,7 @@ export function checklistLines(game: Game, problems: Problem[]): ChecklistLine[]
         const others =
           line.details.length -
           line.details.filter((d) =>
-            /clues? with no (question|answer)|wheel\/dice tile|Daily Doubles? not placed yet|partner clues? not placed yet|a written question and answer for one|: card (\d+|“.*”) is empty:|partner clue with no card:|still (?:a made-up category name|have made-up names)/.test(
+            /clues? with no (question|answer)|tiles? with nothing on (?:its|their) slides?|wheel\/dice tile|Daily Doubles? not placed yet|partner clues? not placed yet|a written question and answer for one|: card (\d+|“.*”) is empty:|partner clue with no card:|still (?:a made-up category name|have made-up names)/.test(
               d,
             ),
           ).length;

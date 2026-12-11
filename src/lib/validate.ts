@@ -467,10 +467,15 @@ export function validate(game: Game, room: Checking = {}): Problem[] {
         level: 'info',
       });
     const tools = playable.filter((c) => c.type === 'wheel' || c.type === 'dice');
-    const noQ = playable.filter((c) => !tools.includes(c) && !slideHasContent(c.questionSlide)).length;
+    // (A tile with no answer step asks nothing: one with an empty slide is said in the board page's words.)
+    const bare = playable.filter((c) => !tools.includes(c) && !slideHasContent(c.questionSlide));
+    const noSlide = bare.filter(playsNoAnswer).length;
+    const noQ = bare.length - noSlide;
     const noA = playable.filter((c) => !tools.includes(c) && !playsNoAnswer(c) && !slideHasContent(c.answerSlide)).length;
     if (noQ) out.push({ text: `${r.name}: ${plural(noQ, 'clue')} with no question`, tab: i, level: 'warn' });
     if (noA) out.push({ text: `${r.name}: ${plural(noA, 'clue')} with no answer`, tab: i, level: 'warn' });
+    if (noSlide)
+      out.push({ text: `${r.name}: ${plural(noSlide, 'tile')} with nothing on ${noSlide === 1 ? 'its slide' : 'their slides'}`, tab: i, level: 'warn' });
     // (The board editor says so on the tile, by the same rule.)
     const broken = tools.filter((c) => !toolChosen(game, c)).length;
     if (broken) out.push({ text: `${r.name}: ${plural(broken, 'wheel/dice tile')} with nothing chosen`, tab: i, level: 'warn' });
@@ -954,7 +959,7 @@ function choiceLines(choices: readonly Choice[] | undefined, name: string, tab: 
  * Jeopardy!"): more than MAX_CARDS ("<holder> holds 6"), an empty one (with ⧉ Same as the answer when there's an
  * answer), what of one won't reach a phone (`room`: what the buzzer server in use takes), and their names
  * (cardNameProblems). Each goes to its card (`at`). (Viewers read a named card by its place, "card 1": its name may be
- * the answer.)
+ * the answer.) A tile with no answer step has no answer here: the one it keeps is neither copied nor compared with.
  */
 function questionCardProblems(
   game: Game,
@@ -967,6 +972,7 @@ function questionCardProblems(
 ): Problem[] {
   const out: Problem[] = [];
   const { questionSlide, extraSlides, answerSlide, parts } = questionOf(q);
+  const answers = !('do' in q) && playsNoAnswer(q) ? [] : [answerSlide];
   const cards = cardSlides(parts);
   if (cards.length > MAX_CARDS)
     out.push({
@@ -984,11 +990,11 @@ function questionCardProblems(
         tab,
         level: 'warn',
         place: at(card),
-        ...(slideHasContent(answerSlide) ? { sameAsAnswer: true } : {}),
+        ...(answers.some(slideHasContent) ? { sameAsAnswer: true } : {}),
       });
     out.push(...(card.name?.trim() ? hushed(mine, says, `${name}: ${clueCardWords({}, n)}`) : mine));
   });
-  out.push(...cardNameProblems(game, cards, [questionSlide, ...extraSlides, answerSlide], name, tab, at));
+  out.push(...cardNameProblems(game, cards, [questionSlide, ...extraSlides, ...answers], name, tab, at));
   return out;
 }
 

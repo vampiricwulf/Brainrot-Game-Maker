@@ -365,6 +365,27 @@ describe('✍ multiple choice', () => {
     expect(missing()).toBe(before);
   });
 
+  it('a tile with no answer step: an empty slide in its own words, and a card’s name never compared with the answer it keeps', () => {
+    const game = jeopardyGame();
+    const round = game.rounds[0] as BoardRound;
+    for (const c of round.categories) for (const cl of c.clues) setSlideText(cl.questionSlide, 'Q?');
+    const [one, two, three] = round.categories[0].clues;
+    one.noAnswer = true;
+    one.questionSlide.elements = [];
+    const about = (re: RegExp) =>
+      validate(game)
+        .filter((p) => p.tab === 0 && re.test(p.text))
+        .map((p) => p.text);
+    expect(about(/nothing on|no question/)).toEqual(['Jeopardy!: 1 tile with nothing on its slide']);
+    for (const cl of [two, three]) Object.assign(cl, { noAnswer: true, questionSlide: { background: {}, elements: [] } });
+    expect(about(/nothing on|no question/)).toEqual(['Jeopardy!: 3 tiles with nothing on their slides']);
+    setSlideText(one.answerSlide, 'Shrek');
+    one.cards = [{ id: 'c1', to: 'nobody', name: 'Shrek tip', ...textSlide('He has layers') }];
+    expect(about(/repeats what/)).toEqual([]);
+    delete one.noAnswer;
+    expect(about(/repeats what/)).toHaveLength(1);
+  });
+
   it('a 💰 Everyone wagers tile’s 🎁 reward that points nowhere is said as any tile’s, by its round', () => {
     const { game, round, clue } = wagerShow();
     clue.onRight = [{ id: 'x', do: 'stat', field: 'gone', op: 'add', amount: 1 }];

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { uploadedFamily } from './fonts';
 import { defaultEdits } from './imageedit';
-import { isBoard, isFinal, newImageEl, newVideoEl, textSlide, type Action, type MediaRef, type Slide } from './model';
+import { isBoard, isFinal, newImageEl, newVideoEl, textSlide, type Action, type BoardRound, type MediaRef, type Slide } from './model';
 import { jeopardyGame } from './testgame';
 import { allCardSlides, allSlides, buttonLists, coveredItems, fileDeleted, itemFileDeleted, mediaPath, mediaPaths, mediaUsage } from './usage';
 import { cardUses } from './phonecopies';
@@ -54,6 +54,22 @@ describe('🤫 cards', () => {
     // A named one says its name (🖼️ Media's "where used").
     clue.cards[0].name = 'Clue tip';
     expect(allSlides(game).map((s) => s.where)).toContain('Jeopardy! · Category 1 #2 (card “Clue tip”)');
+  });
+
+  it('the answer slide a 📽️ Just slides tile keeps is still walked, so 🗑 Delete unused keeps its files, said as kept', () => {
+    const game = jeopardyGame();
+    const clue = (game.rounds[0] as BoardRound).categories[0].clues[1];
+    const pic = { ...newImageEl('pic'), cover: { look: 'blur' as const } };
+    clue.answerSlide.elements.push(pic);
+    const where = () => allSlides(game).find((s) => s.slide === clue.answerSlide)?.where;
+    expect(where()).toBe('Jeopardy! · Category 1 #2 (answer)');
+    expect(coveredItems(game)).toEqual([{ el: pic, slide: clue.answerSlide, where: 'Jeopardy! › Category 1 #2 (answer) › Card 1 (blurred)' }]);
+    clue.noAnswer = true;
+    expect(where()).toBe('Jeopardy! · Category 1 #2 (answer slide, kept)');
+    expect(mediaUsage(game).get('pic')).toBe(1);
+    expect(coveredItems(game)).toEqual([
+      { el: pic, slide: clue.answerSlide, where: 'Jeopardy! › Category 1 #2 (answer slide, kept) › Card 1 (blurred)', kept: true },
+    ]);
   });
 
   it('a Final’s are walked too, after its answer, by their place or name', () => {

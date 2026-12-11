@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyPlan, cluesFromTable, isWholeSheet, parseTable, parseValue, pasteColumn, planImport, tableSeparator } from './clueimport';
-import { newRound, setSlideText, slideText } from './model';
+import { isJustSlides, newRound, setSlideText, slideText } from './model';
 import { setClueType } from './ops';
 
 const q = (r: ReturnType<typeof newRound>, c: number, row: number) => slideText(r.categories[c].clues[row].questionSlide);
@@ -104,6 +104,19 @@ describe('clue import: onto a board', () => {
     expect([filled.wager, slideText(filled.questionSlide)]).toEqual([true, 'G1']);
     const replaced = first('replace');
     expect(['wager' in replaced, slideText(replaced.questionSlide)]).toEqual([false, 'G1']);
+  });
+
+  it('makes a 📽️ Just slides tile Standard when the clue has an answer, and leaves it one when it has none', () => {
+    const first = (line: string) => {
+      const round = newRound('R', 2);
+      round.categories[0].title = 'Games';
+      round.categories[0].clues[0].noAnswer = true;
+      return planImport(round, cluesFromTable(parseTable(`category,value,question,answer\n${line}`)), 'fill').round.categories[0].clues[0];
+    };
+    const asked = first('Games,200,G1,A1');
+    expect(['noAnswer' in asked, isJustSlides(asked), slideText(asked.answerSlide)]).toEqual([false, false, 'A1']);
+    const slides = first('Games,200,G1,');
+    expect([isJustSlides(slides), slideText(slides.questionSlide)]).toEqual([true, 'G1']);
   });
 
   it('replaces the board with the imported categories and rows', () => {

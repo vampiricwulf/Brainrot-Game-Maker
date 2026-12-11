@@ -47,7 +47,11 @@ export function actionProblem(game: Game, a: Action, where: { world?: World; boa
       if (a.next) return a.do === 'hide' ? 'Only 👁 Show can aim at the next hidden thing' : null;
       // (How to win: the round's own, on a space's (or zone's) list; anywhere else the round being played's, said when it runs.)
       if (a.win) return where.board && !where.board.winNotes?.trim() ? 'This round has no How to win' : null;
-      if (a.item) return coveredItems(game).some((x) => x.el.id === a.item) ? null : 'That item no longer exists';
+      if (a.item) {
+        const found = coveredItems(game).find((x) => x.el.id === a.item);
+        // (On the answer slide a tile with no answer step keeps: there, but nothing shows it until the tile's Type changes.)
+        return !found ? 'That item no longer exists' : found.kept ? 'That card is on an answer slide its tile doesn’t show now' : null;
+      }
       if (a.space) {
         // (Its board as played, a space added during the show too, or any board game's.)
         const boards = [...(where.board ? [where.board] : []), ...game.rounds.filter((r): r is BoardGameRound => r.mode === 'boardgame')];

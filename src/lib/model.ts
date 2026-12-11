@@ -2212,7 +2212,8 @@ export function setSlideText(slide: Slide, text: string): TextEl | undefined {
 
 /** A clue's question slides in the order they show (the first, then its extra slides). */
 /** Any place a Question is asked: a tile, the tiebreaker, an "❓ Ask a question" button (its `question` and `answer`). */
-export type QuestionPlace = (Pick<Clue, 'questionSlide' | 'answerSlide'> & QuestionParts) | Extract<Action, { do: 'question' }>;
+export type QuestionPlace =
+  (Pick<Clue, 'questionSlide' | 'answerSlide'> & QuestionParts & Partial<Pick<Clue, 'type' | 'wager' | 'noAnswer'>>) | Extract<Action, { do: 'question' }>;
 
 /** A Question's slides and parts, wherever it's asked (a button's `question` is its question slide). */
 export function questionOf(place: QuestionPlace): { questionSlide: Slide; extraSlides: ExtraSlide[]; answerSlide: Slide; parts: QuestionParts } {

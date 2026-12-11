@@ -15,6 +15,7 @@ import {
   newClue,
   newId,
   newTextEl,
+  playsNoAnswer,
   questionSlides,
   textSlide,
   type Action,
@@ -371,10 +372,10 @@ export function setClueType(
 /**
  * Whether a 🤝 partner clue pasted or copied onto a tile of this round gets a copy of its answer on Card 1, as one made
  * by hand does (answerCardDue): one with no cards yet, or whose Card 1 goes to the giver (on a card set up for the
- * guesser or the others, the answer would show to them).
+ * guesser or the others, the answer would show to them). Never one with no answer step: the answer it keeps isn't seen.
  */
 export function pastedCardDue(round: BoardRound, clue: Clue): boolean {
-  if (clue.type !== 'partner' || clue.empty || !answerCardDue(round, clue)) return false;
+  if (clue.type !== 'partner' || clue.empty || playsNoAnswer(clue) || !answerCardDue(round, clue)) return false;
   const first = cardSlides(clue)[0];
   return !first || first.to === 'giver';
 }

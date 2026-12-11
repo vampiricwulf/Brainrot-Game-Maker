@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { newGame, type Action, type SlideElement, type World } from './model';
+import { newGame, newImageEl, type Action, type BoardRound, type SlideElement, type World } from './model';
+import { itemCard } from './actions';
+import { setClueType } from './ops';
+import { jeopardyGame } from './testgame';
 import { actionProblem, allActions, objectPointsNowhere } from './refs';
 import { newBoardGameRound, moverDiceUnknown } from './boardgame';
 
@@ -69,6 +72,22 @@ describe('what points nowhere', () => {
     expect(actionProblem(game, { id: 'a', do: 'reveal', next: true })).toBeNull();
     // A slide item: one with a cover anywhere in the game.
     expect(actionProblem(game, { id: 'a', do: 'reveal', item: 'gone' })).toBe('That item no longer exists');
+  });
+
+  it('Show / Hide a card on a tile’s answer slide: said as not shown now, never as gone, while the tile is 📽️ Just slides', () => {
+    const game = jeopardyGame();
+    const board = game.rounds[0] as BoardRound;
+    const clue = board.categories[0].clues[0];
+    const pic = { ...newImageEl('m1'), cover: { look: 'card' as const } };
+    clue.answerSlide.elements.push(pic);
+    const show: Action = { id: 'a', do: 'reveal', item: pic.id };
+    expect(actionProblem(game, show)).toBeNull();
+    setClueType(board, clue, 'standard', { slides: true });
+    expect(actionProblem(game, show)).toBe('That card is on an answer slide its tile doesn’t show now');
+    expect(actionProblem(game, { ...show, do: 'hide' })).toBe('That card is on an answer slide its tile doesn’t show now');
+    expect(itemCard(game, pic.id)).toBe('card 1');
+    setClueType(board, clue, 'standard');
+    expect(actionProblem(game, show)).toBeNull();
   });
 
   it('Show / Hide How to win: on a round with no How to win it says so; elsewhere the round being played says when it runs (MERGES-3-SPEC §W)', () => {

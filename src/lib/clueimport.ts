@@ -170,6 +170,8 @@ function write(round: BoardRound, row: number, clue: Clue, c: ImportedClue): voi
     delete clue.wheelId;
     delete clue.diceId;
   }
+  // (An answer came: a tile with no answer step gets one, so a 📽️ Just slides tile is Standard again.)
+  if (c.answer.trim()) delete clue.noAnswer;
   setSlideText(clue.questionSlide, c.question);
   setSlideText(clue.answerSlide, c.answer);
   // Its own value only when it differs from the row's.

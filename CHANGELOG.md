@@ -41,6 +41,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - 🖨 Answer key: opened before the game, it no longer says Start game puts more Daily Doubles on the board when no tile is left for one (a box asking for more than one a category, or a board of 💰 Everyone wagers tiles) (b822f91c).
 - ✅ Before you start in one window: a line about a missing file says which slide it was on, not the file's name, which could be the answer (5b0dbaeb).
 - A Daily Double or a partner clue placed at random never lands on a tile ticked No answer.
+- A tile ticked No answer no longer shows its unused answer slide in Find. The checklist no longer offers to copy that unused answer onto a 🤫 card, and calls an empty one “a tile with nothing on its slide”, not “a clue with no question”.
 
 ## 2026-12-10
 

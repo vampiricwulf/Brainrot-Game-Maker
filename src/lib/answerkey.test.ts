@@ -75,8 +75,22 @@ describe('answer key', () => {
     expect(tags()).toBe('💰 Everyone wagers · typed answers');
     expect(answerKeyHtml(game)).toContain('<td class="ans">Doge</td>');
     delete clue.wager;
-    expect(tags()).toBe('✍ Everyone answers · No answer step');
+    expect(tags()).toBe('✍ Everyone answers · 📽️ Just slides');
     expect(answerKeyHtml(game)).not.toContain('<td class="ans">Doge</td>');
+  });
+
+  it('a 📽️ Just slides tile by its Type, one of another type by that and “No answer step”: neither with its kept answer', () => {
+    const { game, clue } = wagerShow();
+    delete clue.wager;
+    clue.noAnswer = true;
+    const tags = () => /Memes[\s\S]*?\$400<div class="tags">(.*?)<\/div>/.exec(answerKeyHtml(game))?.[1];
+    expect(tags()).toBe('📽️ Just slides');
+    clue.type = 'dailyDouble';
+    expect(tags()).toBe('Daily Double · No answer step');
+    expect(answerKeyHtml(game)).not.toContain('Doge');
+    delete clue.noAnswer;
+    expect(tags()).toBe('Daily Double');
+    expect(answerKeyHtml(game)).toContain('<td class="ans">Doge</td>');
   });
 
   it('marks tiles already played', () => {
