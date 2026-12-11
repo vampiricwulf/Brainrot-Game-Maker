@@ -505,6 +505,20 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   keeps of a card is in 📱 On their phone's tooltip. Both hints read alike: "2 on the board · Start places 1 at random", or
   "· all placed", or, short with nothing more to place, why the rest can't go ("· 3 can't go yet: write a question and
   answer on more tiles first"; 🔀 Randomize partner clues is greyed while no tile is written).
+- **The Question editor**: a Question is edited in four places, each a head of its own over the same body: the quick boxes
+  (Question, Answer, the open 🤫 card's words, 📝 Host notes), the slide tabs with the open slide's tools, keys and menus
+  (§5.3), the open card's bar (its name, Goes to, 📱 On their phone), the slide editor, and the note that the question shows
+  above the answer. What each head keeps:
+  - **a tile's window** (ClueEditor): Type, Value, 🎁, 🚫 No Pass, No answer, ⬚ Empty tile, ⏱️ Countdown and the tile's face;
+  - **the Final's page**: its name, category, Think time, ✍ Players type their answers, 🚫 No Pass (fixed) and its rules;
+  - **the tiebreaker's page**: its ☑ Include a tiebreaker clue, ✍ Everyone answers and ⏱️ Countdown;
+  - **an "❓ Ask a question" button's ✎ Question… window** (QuestionDialog): Worth, Who answers, ✍ Everyone answers, ⏱️
+    Countdown and 🎁. An undo or redo while it's open shows the tab it changed, and leaves the page under it as it is (the
+    place's `ask`, which only this window reads).
+
+  The Final, the tiebreaker and the button mount one `QuestionBody` (question/QuestionBody.svelte), with the steps on a
+  card written once (cardsteps.svelte.ts); a tile's window has the same parts in its own order. The body reads the game
+  being edited (`editedGame()`): in ✎ Edit board during a show, the played one.
 - **Tile face**: by default a tile shows its value. Optionally, show custom text or an image instead ("???", an emoji,
   a meme face). The value still drives the prefilled score.
 - Validation panel: empty clues, missing answers, broken media, and duplicate player colors.
@@ -535,7 +549,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   when its file can't be edited there), a link its Link box, a shape its Fill (a line its Color); the item menu's ✎ Edit shows the keys for every
   kind. F2 edits a text box's text, and renames any other item in the Layers list. After an item is added (🖼️ Picture,
   🎞️ Video, 🔊 Sound, 🌐 Link, a drop or a paste) the keys are on the slide.
-- **Slide tabs** (a clue's, the tiebreaker's, a Final's, a slides round's): right after them, one group for the open
+- **Slide tabs** (a clue's, the tiebreaker's, a Final's, a question button's, a slides round's): right after them, one group for the open
   slide (SlideGroup), always there and greyed where it can't act, all the same small button: ＋ Add slide (＋ 🤫 Card) · ⧉ Duplicate slide · 📋 Copy
   slide · 📋 Paste slide (the safe paste: the copied slide as a new slide after this one, before the answer from the
   Answer's tab; its ▾: Paste over this slide, one undo step with ↶ Undo in the note) · ◀ ▶ · 🗑 Delete slide apart at the
@@ -900,8 +914,8 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    question over answers"; **Show the question above the answer**, decision 21: a clue's, the Final's, the tiebreaker's
    and a question pop-up's answer slide (the pop-up's inside its own layer: §7, the Question on air) gets the question's words, as the phones get them, in a band across its top (QUESTION_BAND, under a badge's band when
    one is up, clear of the countdown's corner), the slide drawn smaller under it; none for a question with no words; on
-   in a new game, off in one saved before it (`stream.questionOnAnswer`); the clue editor's and the Final's answer tab say so under
-   the slide ("📺 The question shows above this answer on stream … Turn off", one editor step) and its ▶ Preview
+   in a new game, off in one saved before it (`stream.questionOnAnswer`); the answer tab of a clue, the Final, the tiebreaker and a question button's
+   window say so under the slide ("📺 The question shows above this answer on stream … Turn off", one editor step) and its ▶ Preview
    draws the band the same way (`QuestionBand.svelte`, the stage's own),
    remembered, open by itself while its countdown runs; at 0 the card says "Starting now!" for 30 s, then its own words
    again, and the host's line is ▶ Start countdown again), all saved with the game, and choose **Single window** or **📺 Separate
@@ -1074,7 +1088,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     keeps a quiet text for one window), its Name box behind 🫣 Peek while it stays picked, and its ⚙ Buttons… window's
     buttons and notes behind 🫣 Peek, on till the window closes or it's pressed again). In ⚙ Buttons… (any space, in one window) a ❓ Ask a question button's
     Answer shows as "••••", still typable, its 🫣 Peek showing it while the keys stay in its row, and its ✎ Question… dialog keeps the answer, the notes and the
-    right choice "••••" and its Answer tab shut ("Answer ••••": the answer slide would draw it in full) unless that Peek
+    right choice "••••" and its Answer and 🤫 card tabs shut ("Answer ••••", "🤫 Card 1 ••••", by click, key and menu, with no
+    words in their tooltips: the slides would draw them in full), ＋ 🤫 Card greyed, unless that Peek
     is on when it's pressed, or the dialog's own 🫣 Peek: then the Answer tab opens the answer slide, lighting ⚠ Viewers
     see this while it's open (or edit its pictures in the editor or with an audience window); its 🤫 cards' 📱 On their
     phone is off, Peek or not (it names the card's files); a 🤫 Send

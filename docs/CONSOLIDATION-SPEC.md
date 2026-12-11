@@ -2183,8 +2183,9 @@ the pop-up in the status line.
 `ActionListEditor`'s row (`ActionListEditor.svelte:478-490`) keeps Question, Answer and Worth inline, adds the "Who
 answers" select, and "Edit slides…" becomes "✎ Question…". That opens a `QuestionDialog` (a modal, as `SlideModal` is,
 `:620-640`) with the slide tabs and every pop-up field. It is no new window: the same modal home as today's "Edit
-slides…". Its steps are named "{object/space/slice}: question …" in the history (`historylabel.ts:160-162` grows the
-new paths).
+slides…". (Built first with a short strip of its own: only ＋ Slide, ＋ 🤫 Card and Delete. Since MERGES-4-SPEC §E it has
+the slide tabs specified here, the ones the Final and the tiebreaker have, with their tools, keys and menus.) Its
+steps are named "{object/space/slice}: question …" in the history (`historylabel.ts:160-162` grows the new paths).
 
 #### D.6.4 The tiebreaker's page
 
