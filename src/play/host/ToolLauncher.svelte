@@ -182,9 +182,10 @@
   }
   /** What 🤫 Cards' tooltip says: what it's for, or how many are out and what to do. */
   const cardsTip = $derived(
+    // (Never the Final by name: this is on stream in one window, mid-board and over a 💰 Everyone wagers tile too.)
     out
       ? `🤫 Cards · ${out} out: ${outWarn ? '⚠ one isn’t all on the phones: open Out now to see which, and what to do' : 'Out now sends one again or takes it back; Send a card sends another'}`
-      : '🤫 Cards: send a private card to some players’ phones, any time (one of your 🤫 Cards, a tile’s or a Final’s, or a quick one), or show it in a 🪟 card window for one with no phone: only they see it, never on stream',
+      : '🤫 Cards: send a private card to some players’ phones, any time (one of your 🤫 Cards, one made on a question, or a quick one), or show it in a 🪟 card window for one with no phone: only they see it, never on stream',
   );
   /** A Tab (or Shift+Tab) press is moving the focus now (until the next task), while a menu is open. */
   let tabbing = false;

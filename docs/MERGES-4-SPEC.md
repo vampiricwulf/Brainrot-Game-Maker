@@ -432,6 +432,7 @@ mid-board tile must never say "Final" or name the next round.
 | `src/lib/toolset.ts:1750`, `:1771` (History) | "Final answer shown", "Final answer hidden" | "Answer shown", "Answer hidden" (`revealStep` gains the game as an argument to tell) |
 | `Play.svelte:1625-1628` (a Give or Take by hand) | reason `finalName(f)` | reason `clueName(game, ref)`, as `finalJudge`'s |
 | `FinalControls.svelte:904-913` (a reveal row's ✔ Right) | `title` "Enter or C: Ann is right" on the spotlit row only (`VERBS.right`, `src/play/host/verbs.ts:166`); `aria-label` "✔ Right: Ann" | while the tile's reward is due to that player, the title ends " · also gives 🎟 1" (on a row not spotlit it is "Also gives 🎟 1") and the `aria-label` ends ", also gives 🎟 1". The button's own words and its width do not change. The words are `rewardText`'s, in the panel's eyes ("The 🎁 reward", below) |
+| `src/play/host/ToolLauncher.svelte:187` (🤫 Cards' tooltip, on the tools row all show long) | "(one of your 🤫 Cards, one made on a question, or a quick one)": reworded for every moment, as the board under a wager tile shows it too | the same |
 
 Checked and left alone, because a tile never reaches them: `FinalControls.svelte:654` and `:666` (Classic Final and
 "this Final's rules": the view says everyone plays); `Play.svelte:638` (it needs a Final round whose id is the
