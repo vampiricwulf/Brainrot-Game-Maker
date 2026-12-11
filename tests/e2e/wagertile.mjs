@@ -476,11 +476,36 @@ try {
   section('↩ Put back on the board: who keeps what, and ↶ Take them back');
   await tileAt(0, 0).click({ button: 'right' });
   await openMenu(page).getByRole('menuitem', { name: '↩ Put back on the board' }).click();
-  await confirmStrip(page).getByText('Memes $200 is back on the board: Ann keeps +$100, Bob keeps +$200, Cat keeps −$300.').waitFor();
+  // (In the order of the judgments that count: Bob’s was given again, after Cat’s.)
+  await confirmStrip(page).getByText('Memes $200 is back on the board: Ann keeps +$100, Cat keeps −$300, Bob keeps +$200.').waitFor();
   await have('1 1 0', '110 220 -270', 'put back: everyone keeps theirs so far');
   await sleep(450); // (The strip takes no click in its first moment.)
   await confirmStrip(page).getByRole('button', { name: '↶ Take them back' }).click();
   await have('0 0 0', '10 20 30', '↶ Take them back: the points and the tokens');
+
+  section('Picked again it opens at its reveals; 📜 Log, ↶ Undo to here on the step that put it back: its board, the tile to play');
+  await tileAt(0, 0).click();
+  await fc.locator('.pl').first().waitFor();
+  for (const who of ['Ann', 'Bob', 'Cat']) await right(who).click();
+  await have('1 1 1', '110 220 330', 'judged afresh');
+  await mainIs('▦ Done ▶ board');
+  await mainButton(page).click();
+  await board.waitFor();
+  await keysBack();
+  await page.keyboard.press('l');
+  const putBack = logRowsIn(log, { hasText: 'Memes $200 back on the board' });
+  await putBack.hover();
+  await putBack.getByRole('button', { name: '↶ Undo to here' }).click();
+  await sleep(450); // (The question under the list takes no click in its first moment.)
+  await log.getByRole('button', { name: /^Undo \d+ steps$/ }).click();
+  await have('0 0 0', '10 20 30', 'undone to there');
+  await page.keyboard.press('Escape');
+  await log.waitFor({ state: 'detached' });
+  await board.waitFor();
+  assert(
+    (await fc.locator('.pl').count()) === 0 && !(await tileAt(0, 0).evaluate((e) => e.classList.contains('used'))),
+    'the tile is off the stage, still to play',
+  );
 
   section('The game’s own Final gives no reward');
   await sleep(450); // (The round's buttons ignore a click right after they appear.)

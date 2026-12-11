@@ -1132,7 +1132,9 @@ function capture(session: Session, game?: Game): Record<string, string> {
       wagerFrom: f.wagerFrom ?? {},
       wagerBy: f.wagerBy ?? {},
     });
-  // The Final being played: its step (each step on from the wagers is an undoable step, so Undo goes back one).
+  // Each Final's step (each step on from the wagers is an undoable step, so Undo goes back one): the ones put away, then
+  // the one being played.
+  for (const [id, x] of Object.entries(session.finals ?? {})) out[`step:${id}`] = JSON.stringify(x.step ?? null);
   if (session.phase === 'final' && session.final?.roundId) out[`step:${session.final.roundId}`] = JSON.stringify(session.finalStep ?? null);
   // 🎭 The deal on the table: whether Who was who is on stream (only that: dealing and sending aren't steps).
   if (session.deal) out[`deal:${session.deal.id}`] = JSON.stringify(!!session.deal.shown);
@@ -1258,8 +1260,9 @@ function putFinal(session: Session, roundId: string, v: Pick<FinalState, 'player
 /** Put a Final's step back: the one being played at once, one put away for when it's played again. */
 function putStep(session: Session, roundId: string, step: Session['finalStep'] | null): void {
   if (!step) return;
-  if (session.phase === 'final' && session.final?.roundId === roundId) session.finalStep = step;
-  else if (session.finals?.[roundId]) session.finals[roundId].step = step;
+  // (The one put away last is still session.final, and startFinal reads its step from finalStep.)
+  if (session.final?.roundId === roundId) session.finalStep = step;
+  if (session.finals?.[roundId]) session.finals[roundId].step = step;
 }
 
 /** Who was who on stream again, or off it: only for the deal it was shown for (a new deal since starts hidden). */
@@ -1688,8 +1691,8 @@ export function openWagerTile(session: Session, game: Game, ref: ClueRef): void 
   else delete session.tilePicker;
 }
 
-/** The wager tile that is up goes off the stage, its state put away: the board is up, as it was left. */
-function shutWagerTile(session: Session, game: Game): void {
+/** The wager tile that is up goes off the stage at any step, its state put away: the board is up, as it was left. */
+export function shutWagerTile(session: Session, game: Game): void {
   stashFinal(session);
   session.phase = 'board';
   delete session.tilePicker;
@@ -1719,9 +1722,12 @@ export function closeWagerTile(session: Session, game: Game): string | null {
   if (!tile) return null;
   const id = tile.clue.id;
   const at = session.openedAt;
-  // (A right answer never takes the pick here: several can be right. Nobody was picking as it opened: as if nobody is
-  // now, so closing it again after ↶ Reopen names the seat the first close did, not the one after it.)
-  const next = pickerAfterClose(game, session.final?.picker === null ? { ...session, currentPickerId: undefined } : session, false);
+  // (A right answer never takes the pick here: several can be right. Nobody was picking as it opened: whoever picks now,
+  // named by the host while it was up. But when that's only who its last close named, as that close had it: closing it
+  // again after ↶ Reopen names the same seat, not the one after it.)
+  const shut = session.final?.picker === null ? [...(session.actionLog ?? [])].reverse().find((a) => a.closedWager?.clue === id)?.closedWager : undefined;
+  const from = shut && shut.next === session.currentPickerId ? shut.from : session.currentPickerId;
+  const next = pickerAfterClose(game, { ...session, currentPickerId: from }, false);
   const last = session.actionLog?.at(-1);
   logged(
     session,
@@ -1735,7 +1741,7 @@ export function closeWagerTile(session: Session, game: Game): string | null {
     game,
   );
   const a = session.actionLog?.at(-1);
-  if (a && a !== last) a.closedWager = { clue: id, at };
+  if (a && a !== last) a.closedWager = { clue: id, at, from, next: session.currentPickerId };
   return id;
 }
 

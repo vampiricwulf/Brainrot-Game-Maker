@@ -41,10 +41,13 @@ import {
   finalNextStep,
   lastAction,
   leaveWagerTile,
+  logged,
   openWagerTile,
   redoAction,
   reopenWagerTile,
   revealStep,
+  setPicker,
+  shutWagerTile,
   undoAction,
 } from './toolset';
 import { judgeAll, putUp, toReveals, WAGER_REF, wagersIn, wagerShow } from './wagertile.fixtures';
@@ -569,6 +572,49 @@ describe('opening, leaving and closing it (toolset.ts)', () => {
     expect([session.phase, session.currentClue, session.used, session.final!.picker]).toEqual(['clue', { round: 0, cat: 2, row: 0 }, {}, 'a']);
   });
 
+  it('its steps undone while another tile is open: picked again it is at its wagers, or at its reveals once they are redone', () => {
+    for (const redone of [false, true]) {
+      const { game, session, clue } = wagerShow();
+      openWagerTile(session, game, WAGER_REF);
+      wagersIn(session, { a: 100, b: 100, c: 100 });
+      for (let i = 0; i < 3; i++) finalNextStep(session, game);
+      closeWagerTile(session, game);
+      later();
+      openClue(session, { round: 0, cat: 2, row: 0 }, game);
+      for (let i = 0; i < 4; i++) undoAction(session, game);
+      expect([session.phase, session.actionLog, session.used, session.finals![clue.id].step]).toEqual(['clue', [], {}, 'wagers']);
+      if (redone) {
+        for (let i = 0; i < 4; i++) redoAction(session, game);
+        expect([session.phase, session.used[clue.id]]).toEqual(['clue', true]);
+        toggleUsed(session, clue.id);
+      }
+      closeClue(session, game);
+      openWagerTile(session, game, WAGER_REF);
+      expect([session.phase, session.finalStep, leaveWagerTile(session, game)], `${redone}`).toEqual(
+        redone ? ['final', 'reveal', false] : ['final', 'wagers', true],
+      );
+    }
+  });
+
+  it('put back, picked again and closed: the Undo of that close opens it at its reveals, and it can still go off the stage', () => {
+    const { game, session, clue } = wagerShow();
+    toReveals(session, game);
+    judgeAll(session, game);
+    closeWagerTile(session, game);
+    logged(session, 'Memes $400 back on the board', () => toggleUsed(session, clue.id));
+    later();
+    openWagerTile(session, game, WAGER_REF);
+    closeWagerTile(session, game);
+    undoAction(session, game);
+    expect([session.phase, session.finalStep, leaveWagerTile(session, game)]).toEqual(['final', 'reveal', false]);
+    // (📜 Log › ↶ Undo to here, on the step that put it back.)
+    shutWagerTile(session, game);
+    expect([session.phase, session.used, 'tilePicker' in session]).toEqual(['board', {}, false]);
+    expect(session.finals![clue.id]).toMatchObject({ step: 'reveal', state: { picker: 'a', results: { a: 'right', b: 'right', c: 'right' } } });
+    redoAction(session, game);
+    expect([session.phase, session.used[clue.id]]).toEqual(['board', true]);
+  });
+
   it('↶ Reopen is a step of its own, undone and redone; refused once another tile was opened or it was put back', () => {
     const { game, session, clue } = wagerShow();
     toReveals(session, game);
@@ -642,6 +688,32 @@ describe('opening, leaving and closing it (toolset.ts)', () => {
           closeWagerTile(session, game);
           expect(session.currentPickerId, said).toBe(next);
         }
+  });
+
+  it('nobody picking as it opened, whoever the host names while it is up is who the pick passes on from', () => {
+    for (const picker of ['seat', 'alternate'] as const)
+      for (const again of ['undo', 'reopen'] as const) {
+        const { game, session, round, clue } = wagerShow();
+        const said = `${picker} ${again}`;
+        const back = () => (again === 'undo' ? !!undoAction(session, game) : reopenWagerTile(session, game, clue.id));
+        round.picker = picker;
+        delete session.currentPickerId;
+        toReveals(session, game);
+        setPicker(session, 'b');
+        closeWagerTile(session, game);
+        expect(session.currentPickerId, said).toBe('c');
+        // Closed again, the same seat; as many times as it is.
+        for (let i = 0; i < 2; i++) {
+          expect(back(), said).toBe(true);
+          closeWagerTile(session, game);
+          expect(session.currentPickerId, said).toBe('c');
+        }
+        // Someone else named meanwhile: on from them.
+        expect(back(), said).toBe(true);
+        setPicker(session, 'a');
+        closeWagerTile(session, game);
+        expect(session.currentPickerId, said).toBe('b');
+      }
   });
 
   it('whoever picked it taken out while it is up: their seat’s pick has passed on already, and no seat is skipped', () => {

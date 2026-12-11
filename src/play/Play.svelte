@@ -320,6 +320,7 @@
     reopenClue,
     openWagerTile,
     leaveWagerTile,
+    shutWagerTile,
     reopenWagerTile,
     startStep,
     playStep,
@@ -4255,15 +4256,20 @@
     whoWasWhoOff();
     const tile = wagerTile(session, game);
     if (tile) {
-      if (!leaveWagerTile(session, game)) return;
-      app.live.timer = null;
-      app.live.sound = null;
-      return tileFocus(tile.clue.id);
+      if (leaveWagerTile(session, game)) wagerTileOff(tile.clue.id);
+      return;
     }
     goToRound(session, game, Math.max(0, session.currentRound - 1));
     app.live.timer = null;
     app.live.sound = null;
     boardFocus();
+  }
+
+  /** 💰 Wager tile `id` has gone off the stage: its clock and sound go with it, and the keys go on from it on the board. */
+  function wagerTileOff(id: string): void {
+    app.live.timer = null;
+    app.live.sound = null;
+    tileFocus(id);
   }
 
   /** From the end screen: back to the final reveals to fix a judgment, or to the board if there was no Final. */
@@ -4714,9 +4720,14 @@
     }
     // A clue an Undo of its ▦ Done opened again, though it was opened after the row: back to the board, its tile to play
     // (as it was then).
+    const tile = wagerTile(session, game);
     if (openNow() && openNow() !== wasOpen)
-      if (wagerTile(session, game)) {
-        if ((session.openedAt ?? 0) > row.ts) backFromFinal();
+      if (tile) {
+        if ((session.openedAt ?? 0) > row.ts) {
+          // (At its reveals too, where ↩ Back to the board isn't offered: one put back and picked again opened there.)
+          if (!leaveWagerTile(session, game)) shutWagerTile(session, game);
+          wagerTileOff(tile.clue.id);
+        }
       } else if ((session.clueAt ?? 0) > row.ts) back(true);
     if (n) toast(`Undid ${n} step${n === 1 ? '' : 's'} (back to ${clock(row.ts)})`, 4000);
   }
