@@ -233,15 +233,24 @@
     );
   }
 
-  /** A token from another player's card or plate dragged over this one: it would go to them. */
+  /** A token from another player's card or plate, or from the 🏦 Bank, dragged over this one: it would go to them. */
   const fromElsewhere = () => !!itemDrag.now && itemDrag.now.from !== p.id;
 
-  /** Another player's token dropped on this card: they give it to this player. */
+  /**
+   * Another player's token dropped on this card: they give it to this player. One from the 🏦 Bank (at the top of
+   * 👥 Players): this player gets it, the Bank's way (Shift held at the drop: Shift+click), its question asked here.
+   */
   function dropToken(e: DragEvent): void {
     const d = itemDrag.now;
     dragDone();
     if (!d || d.from === p.id) return;
     e.preventDefault();
+    if (d.from === null) {
+      const res = d.give(p.id, e.shiftKey);
+      if (res.ask) ask = { what: 'token', req: res.ask };
+      else say(res.say ?? null);
+      return;
+    }
     say(giveTo(game, session, d.from, p.id, d.entryId, d.n, hide));
   }
 </script>

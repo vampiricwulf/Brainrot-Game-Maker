@@ -5,17 +5,26 @@
   score to or from any token the players hold, for the players picked here (the ones selected in the host panel to
   begin with). Every change is one undoable step. In one window (the panel's on stream) a 🔒 token is "🔒 Token 2" with
   its value •••, as on a player's card, and its steps say "a token changed". A 🔒 token's 🔒 is a button, as on a card:
-  it asks under the line to reveal it to viewers (masked in one window), 👁 Reveal or Not yet.
+  it asks under the line to reveal it to viewers (masked in one window), 👁 Reveal or Not yet. Between them, folded,
+  "▸ 🏦 Bank: give a token (14)": the 🏦 Bank's list (host/Bank.svelte, home 'players'; docs/TOKEN-BANK-SPEC.md C.10)
+  without 🏦 The game a second time, its own names started from the selection as Convert's are; a token dropped on a
+  player's card goes to them (PlayerCard). Open or closed is remembered on this computer, from show to show, closed to
+  begin with so the players' rows keep their room.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import { toast } from '../../lib/app.svelte';
+  import { bankList } from '../../lib/bank';
+  import { teamsOn } from '../../lib/buzz';
+  import { buzzerOn } from '../../lib/remote.svelte';
+  import { RememberedFold } from '../../lib/fold.svelte';
   import { textOn } from '../../lib/colors';
   import type { Game, Session } from '../../lib/model';
   import { gameFields } from '../../lib/toolset';
   import { heldTokens, liveGame, maskedTokenLabel } from '../../lib/tokens';
   import { panelViewer } from '../../lib/visibility';
   import { convertNow } from './hostops';
+  import Bank from '../host/Bank.svelte';
   import GameTokens from '../host/GameTokens.svelte';
 
   let {
@@ -44,6 +53,15 @@
    */
   const label = (f: (typeof counters)[number], name = f.name) => maskedTokenLabel(live, f, viewer, name);
 
+  /** The 🏦 Bank's list as the panel's eyes have it: how many tokens it lists, for its fold's line. */
+  const banked = $derived(bankList(game, session, viewer));
+  /** It has something to give: a token listed, or prizes held back (🫣 Peek in it shows them). */
+  const bankOn = $derived(banked.count > 0 || banked.prizesHeld);
+  /** The Bank's fold: closed to begin with, then as last left on this computer. */
+  const bankFold = new RememberedFold('jb.playersBankOpen');
+  /** Each player is a team (phone buzzers with teams on): "pick one team". */
+  const teams = $derived(buzzerOn(game.settings) && teamsOn(game.settings));
+
   /** Who Convert converts for: the selected players to begin with, then as clicked here. */
   let picks = $state<string[]>(untrack(() => [...selected]));
   const here = $derived(picks.filter((id) => session.players.some((p) => p.id === id)));
@@ -61,9 +79,24 @@
   }
 </script>
 
-{#if counters.length || currencies.length}
+{#if counters.length || currencies.length || bankOn}
   <div class="pt" data-players-tools>
     <GameTokens {game} {session} {hide} />
+    {#if bankOn}
+      <div class="bankfold" class:open={bankFold.open} data-bank-fold>
+        <button
+          class="tiny ghost fold"
+          aria-expanded={bankFold.open}
+          title={bankFold.open
+            ? 'Fold the Bank away'
+            : 'Every token, to give: pick who gets one, then click it, or drag it onto a card (the same Bank as 🏦 on the tools row)'}
+          onclick={() => bankFold.set(!bankFold.open)}>{bankFold.open ? '▾' : '▸'} 🏦 Bank: give a token ({banked.count})</button
+        >
+        {#if bankFold.open}
+          <Bank {game} {session} dual={!hide} {selected} {teams} home="players" />
+        {/if}
+      </div>
+    {/if}
     {#if currencies.length}
       <div class="row conv" role="group" aria-label="Convert score">
         <span class="lead">Convert</span>
@@ -126,5 +159,18 @@
   }
   .who {
     border-width: 2px;
+  }
+  /* (Folded, one line beside the others when there's room; open, a line of its own, full width.) */
+  .bankfold.open {
+    flex-basis: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  .fold {
+    font-weight: 700;
+    align-self: flex-start;
   }
 </style>

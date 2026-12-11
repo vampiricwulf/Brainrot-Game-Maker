@@ -2786,7 +2786,10 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   window a 🔒 token is "🔒 Token 2" under 🔒 Kept off stream, every one alike (no kind, holder or count; one refusal
   for every cause, never a move question), a prize viewers may not have seen isn't listed ("＋ Prizes not out yet",
   prizes `prizeNotOut`), and 🫣 Peek (a toggle) shows them. Esc, ✕, a click outside, 🏦 again, 👥 Players opening or,
-  in one window, a question in the strip closes it. A player's menu puts
+  in one window, a question in the strip closes it. 👥 Players has the same Bank folded at its top, under 🏦 The game
+  (`PlayersTools`, "▸ 🏦 Bank: give a token (14)", open or closed remembered on this computer, `RememberedFold`): its
+  own names, started from the selection, without The game a second time; a token dropped on a player's card goes to
+  them, a held one of a kind's question asked on that card. A player's menu puts
   each of their tokens on one line instead ("🎟 Tickets − 1 ＋ 1 ✎ Set…"), so it fits a laptop's window. 👥 Players' top
   line, 🏦 The game (`data-game-counters`), has every game token (a 🔒 one's value is ••• in one window; a right-click
   gives 👁 Show on the plates / Hide from the plates), and Convert (hostops `convertNow`, any player-held token, one

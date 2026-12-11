@@ -212,7 +212,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ],
       [
         '🏦 on the tools row',
-        'The 🏦 Bank (Shift+B): the game’s own tokens, plated or not (− 1, ＋ 1, their value, 👁 Show on the plates), and every token the players can hold. 👥 Players’ 🏦 The game has the game’s too',
+        'The 🏦 Bank (Shift+B): the game’s own tokens, plated or not (− 1, ＋ 1, their value, 👁 Show on the plates), and every token the players can hold. 👥 Players has it too, folded at its top (drag a token onto a card there)',
       ],
       ['Space', 'Play / pause the slide’s video or audio'],
       ['← / →', 'Seek the media back / forward 5 s'],

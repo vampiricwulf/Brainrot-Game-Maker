@@ -429,6 +429,53 @@ try {
   assert(await until(async () => (await chipWords('f_mario')) === 'Mario · Bob ▾'), 'Bob has it now');
   assert(!(await dropAsk.count()), 'nothing asked');
 
+  section('👥 Players: the Bank folded at its top, the same list; a token dropped on a card is given; the tools box closes');
+  await play(tokens);
+  // (A taller window: the Bank's list and Bob's card in sight at once, the panel holding 👥 Players.)
+  await page.setViewportSize({ width: 1280, height: 1200 });
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('1');
+  await page.keyboard.press('Shift+B');
+  await box().waitFor();
+  await page.keyboard.press('i');
+  const dlg = page.getByRole('dialog', { name: 'Players' });
+  await dlg.waitFor();
+  await box().waitFor({ state: 'detached' });
+  assert(true, 'opening 👥 Players closed the tools row’s Bank');
+  const fold = dlg.locator('[data-bank-fold] > button');
+  assertEq(await words(fold), '▸ 🏦 Bank: give a token (3)', 'folded, one line: how many tokens it lists');
+  assertEq(await fold.getAttribute('aria-expanded'), 'false', 'closed to begin with');
+  await fold.click();
+  const inPlayers = dlg.locator('[data-bank="players"]');
+  await inPlayers.waitFor();
+  assertEq(
+    await words(inPlayers),
+    'Give to: Ann Bob Cy One of a kind Mario · not held ▾ Counts 🎟 Tickets ▾ Things 🧪 Potion ▾ ＋ Something new…',
+    'opened: the same list, its names started from the selection, without The game, a title or ✕',
+  );
+  await inPlayers.locator('[data-bank-token="f_tix"] button').first().click();
+  assertEq(await toasted(), 'Ann: Tickets +1', 'a click gives as on the tools row');
+  assert(await holds('p1', 'f_tix', 1), 'Ann has 1 Ticket');
+  const card = (/** @type {string} */ who) => dlg.getByRole('group', { name: `${who}'s card` });
+  await dragBy(page, inPlayers.locator('[data-bank-token="f_potion"] button').first(), card('Bob'));
+  assertEq(await toasted(), 'Bob: Potion +1', 'a token dropped on Bob’s card: his');
+  assert(await holds('p2', 'f_potion', 1), 'Bob has a Potion');
+  await inPlayers.locator('[data-bank-token="f_mario"] button').first().click();
+  assertEq(await toasted(), 'Ann: Mario +1', 'Mario to Ann');
+  await dragBy(page, inPlayers.locator('[data-bank-token="f_mario"] button').first(), card('Bob'));
+  const cardAsk = card('Bob').locator('div.ask');
+  await cardAsk.waitFor();
+  assert((await words(cardAsk)).includes('Ann has Mario'), `dropped on Bob’s card: the move asked on the card (${await words(cardAsk)})`);
+  assert(!(await inPlayers.locator('[data-bank-ask]').count()), 'not in the Bank');
+  await cardAsk.getByRole('button', { name: 'Cancel' }).click();
+  await cardAsk.waitFor({ state: 'detached' });
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await dlg.waitFor({ state: 'detached' });
+  await page.keyboard.press('i');
+  await dlg.waitFor();
+  assertEq(await fold.getAttribute('aria-expanded'), 'true', 'opened again: the fold is as it was left (this computer remembers)');
+
   assert(errors.length === 0, `no page errors (${errors.join('; ')})`);
   console.log('bank passed.');
 } catch (e) {
