@@ -1062,6 +1062,43 @@ describe('a question button’s ✎ Question… dialog', () => {
     const place = { ...buttonPlace(g, 'onSpace')!, ask: { action: 'onSpace', side: 'a' as const } };
     expect(placeWhere(place)).toBe(placeWhere(buttonPlace(g, 'onSpace')!));
   });
+
+  it('on a die face or a total of the dice: the dice, with the tab of the window a change is on', () => {
+    const before = sample();
+    const q = (id: string): Extract<Action, { do: 'question' }> => ({
+      id,
+      do: 'question',
+      question: textSlide('?'),
+      answer: textSlide('!'),
+      extraSlides: [{ id: `${id}_x`, ...textSlide('More') }],
+    });
+    const dice = newDice('Dares', 2);
+    dice.dice[0].customFaces = [{ label: 'Sip' }, { label: 'Quiz', actions: [q('onFace')] }];
+    dice.totalOutcomes = [{ id: 't1', min: 2, max: 4, outcome: { label: 'Quiz', actions: [q('onTotal')] } }];
+    before.dice = [dice];
+    const at = { tab: 'tools', dice: dice.id };
+    expect(buttonPlace(before, 'onFace')).toEqual(at);
+    expect(buttonPlace(before, 'onTotal')).toEqual(at);
+    const face = (g: Game) => g.dice[0].dice[0].customFaces![1].actions![0] as ReturnType<typeof q>;
+    const total = (g: Game) => g.dice[0].totalOutcomes![0].outcome.actions![0] as ReturnType<typeof q>;
+    for (const [button, id] of [
+      [face, 'onFace'],
+      [total, 'onTotal'],
+    ] as const) {
+      const place = (f: (b: ReturnType<typeof q>) => void) => {
+        const after = structuredClone(before);
+        f(button(after));
+        return describeStep(diff(before, after), before, after).undoPlace;
+      };
+      expect(place((b) => ((b.answer.elements[0] as TextEl).text = 'An egg'))).toEqual({ ...at, ask: { action: id, side: 'a', slide: undefined } });
+      expect(place((b) => ((b.extraSlides![0].elements[0] as TextEl).text = 'Even more'))).toEqual({ ...at, ask: { action: id, side: 'q', slide: `${id}_x` } });
+    }
+    // (The face's own words, or a path that's gone: the dice alone.)
+    const renamed = structuredClone(before);
+    renamed.dice[0].dice[0].customFaces![1].label = 'Riddle';
+    expect(describeStep(diff(before, renamed), before, renamed).place).toEqual(at);
+    expect(placeAt(before, ['dice', dice.id, 'dice', 'gone', 'customFaces', 9, 'actions', 'onFace']).place).toEqual(at);
+  });
 });
 
 describe('a board game zone’s buttons in the history (MERGES-3-SPEC §Z.5)', () => {

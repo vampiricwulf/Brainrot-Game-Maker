@@ -162,7 +162,7 @@ export function placeAt(game: Game, path: readonly Seg[]): At {
     if (path[i + 3] === 'actions') actions(el.role.actions, i + 4, placeFor);
   }
 
-  /** Into a list of buttons (an object's, a space's, a zone's, an item's, a wheel slice's). */
+  /** Into a list of buttons (an object's, a space's, a zone's, an item's, a wheel slice's, a die face's or total's). */
   function actions(list: Action[] | undefined, i: number, placeFor: (element: string) => Place): void {
     owned = true;
     const a = byId<Action>(list, path[i]);
@@ -448,6 +448,16 @@ export function placeAt(game: Game, path: readonly Seg[]): At {
       if (!tool) break;
       reached(2, path[0] === 'wheels' ? 'wheel' : 'dice', tool.name);
       go({ tab: 'tools', [path[0] === 'wheels' ? 'wheel' : 'dice']: tool.id });
+      if (path[0] === 'dice') {
+        // A die face's buttons (its faces have no ids: by its place among them), or a total's.
+        const d = tool as Game['dice'][number];
+        const here = (): Place => ({ tab: 'tools', dice: d.id });
+        if (path[2] === 'dice' && path[4] === 'customFaces' && path[6] === 'actions')
+          actions(byId<(typeof d.dice)[number]>(d.dice, path[3])?.customFaces?.[Number(path[5])]?.actions, 7, here);
+        else if (path[2] === 'totalOutcomes' && path[4] === 'outcome' && path[5] === 'actions')
+          actions(byId<NonNullable<typeof d.totalOutcomes>[number]>(d.totalOutcomes, path[3])?.outcome.actions, 6, here);
+        break;
+      }
       const slice = path[2] === 'segments' ? byId<NonNullable<typeof tool.segments>[number]>(tool.segments, path[3]) : undefined;
       if (!slice) break;
       reached(4, 'slice', slice.label, undefined, false);
