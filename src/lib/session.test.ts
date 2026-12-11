@@ -387,6 +387,7 @@ describe('flow', () => {
     ['hand-placed', [false], 777777, '..-_. .P._D DDpq. .PD__', 4],
     ['hand-placed', [true], 1, 'DDd_. .P._. ..pqD .PD__', 2],
     ['hand-placed', [true], 777777, 'D.d_. .PD_. .DpqD .P.__', 2],
+    ['wager tiles', [false, true], 1, 'WWw. -W-. WDDD', 3],
     ['fewer spots than the count', [false, true], 1, '__- DD- _.-', 2],
     ['fewer spots than the count', [false, true], 777777, '__- DD- _.-', 2],
   ])('places Daily Doubles on the same tiles for the same random numbers: %s, keepExisting %j, seed %i', (name, keeps, seed, grid, placed) => {

@@ -6,6 +6,7 @@ import {
   cardSlides,
   formatPoints,
   gameRules,
+  isWagerTile,
   MAX_CARDS,
   MAX_SHARE,
   newId,
@@ -363,10 +364,17 @@ export function sameAsAnswer(clue: Pick<Clue, 'answerSlide'>, card: Slide): bool
 
 /**
  * A tile a 🤝 partner clue can be placed on at random (🔀 Randomize, Start game): a standard tile that plays, with a
- * written question and answer. Never a Daily Double, a wheel or dice tile, or a ✍ Everyone answers clue.
+ * written question and answer. Never a Daily Double, a wheel or dice tile, a ✍ Everyone answers clue or a 💰 wager tile.
  */
 export function partnerSpot(clue: Clue): boolean {
-  return !clue.empty && clue.type === 'standard' && !clue.everyone && questionSlides(clue).some(slideHasContent) && slideHasContent(clue.answerSlide);
+  return (
+    !clue.empty &&
+    clue.type === 'standard' &&
+    !clue.everyone &&
+    !isWagerTile(clue) &&
+    questionSlides(clue).some(slideHasContent) &&
+    slideHasContent(clue.answerSlide)
+  );
 }
 
 /**

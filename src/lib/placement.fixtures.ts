@@ -2,7 +2,7 @@
 // ops.test.ts and validate.test.ts), drawn as grids: a row of clues a string, a category a letter across.
 import { newRound, setSlideText, type BoardRound, type Clue } from './model';
 
-/** What a tile of each letter is. (A small d or p: Empty, so it doesn't play.) */
+/** What a tile of each letter is. (A small d, p or w: Empty, so it doesn't play.) */
 const TILES: Record<string, (cl: Clue) => void> = {
   // A standard tile with a written question and answer.
   '.': () => {},
@@ -17,6 +17,9 @@ const TILES: Record<string, (cl: Clue) => void> = {
   d: (cl) => Object.assign(cl, { type: 'dailyDouble', empty: true }),
   P: (cl) => (cl.type = 'partner'),
   p: (cl) => Object.assign(cl, { type: 'partner', empty: true }),
+  // 💰 Everyone wagers.
+  W: (cl) => (cl.wager = true),
+  w: (cl) => Object.assign(cl, { wager: true, empty: true }),
 };
 
 function write(cl: Clue, q: string, a: string): void {
@@ -47,6 +50,7 @@ export function gridOf(r: BoardRound): string[] {
   const letter = (cl: Clue) => {
     if (cl.type === 'dailyDouble') return cl.empty ? 'd' : 'D';
     if (cl.type === 'partner') return cl.empty ? 'p' : 'P';
+    if (cl.wager) return cl.empty ? 'w' : 'W';
     if (cl.empty) return '-';
     if (cl.everyone) return 'e';
     return cl.answerSlide.elements.length ? '.' : cl.questionSlide.elements.length ? 'q' : '_';
@@ -54,13 +58,15 @@ export function gridOf(r: BoardRound): string[] {
   return r.values.map((_, row) => r.categories.map((c) => letter(c.clues[row])).join(''));
 }
 
-/** The four boards, and what each one's ⭐ Daily Doubles and 🤝 Partner clues boxes ask for. */
+/** The boards, and what each one's ⭐ Daily Doubles and 🤝 Partner clues boxes ask for. */
 export const BOARDS = {
   'empty tiles': () => boardOf(['.-.-.', '.-...', '--.-.', '.-...'], { dailyDoubleCount: 2, partnerCount: 3 }),
   // (The first category's only tiles that play are ✍, and the third has one.)
   '✍ tiles': () => boardOf(['e-...', '--...', 'e.e..', '-....'], { dailyDoubleCount: 5, partnerCount: 2 }),
   // (Some by hand, two of them on Empty tiles, beside tiles not written yet.)
   'hand-placed': () => boardOf(['D.d_.', '.P._.', '..pqD', '.P.__'], { dailyDoubleCount: 4, partnerCount: 5 }),
+  // (The first category's only tiles that play are 💰, the second's all are but one, and the third's one is Empty.)
+  'wager tiles': () => boardOf(['WWw.', '-W-.', 'W...'], { dailyDoubleCount: 4, partnerCount: 9 }),
   'fewer spots than the count': () => boardOf(['__-', '.q-', '_.-'], { partnerCount: 6, dailyDoubleCount: 6 }),
 } satisfies Record<string, () => BoardRound>;
 export type BoardName = keyof typeof BOARDS;

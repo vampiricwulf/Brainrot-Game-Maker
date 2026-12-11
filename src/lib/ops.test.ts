@@ -684,6 +684,7 @@ describe('🤝 partner clues placed at random (randomizePartnerTiles)', () => {
     ['hand-placed', [false], 777777, 'DPd_. P.._P P.-qD ..P__', 5],
     ['hand-placed', [true], 1, 'D.d_. PPP_P ..pqD .P.__', 3],
     ['hand-placed', [true], 2024, 'D.d_P PPP_. ..pqD .P.__', 3],
+    ['wager tiles', [false, true], 1, 'WWwP -W-P WPPP', 5],
     ['fewer spots than the count', [false, true], 1, '__- Pq- _P-', 2],
     ['fewer spots than the count', [false, true], 777777, '__- Pq- _P-', 2],
   ])('land on the same tiles for the same random numbers: %s, keepExisting %j, seed %i', (name, keeps, seed, grid, placed) => {

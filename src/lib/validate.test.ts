@@ -1364,6 +1364,12 @@ describe('how many Daily Doubles and 🤝 partner clues a board has, wants and h
       [{ want: 5, placed: 2, most: 11 }, 11, null, '2 on the board · Start places 3 at random'],
     ],
     [
+      'wager tiles',
+      // (No room on a 💰 tile for either: three categories have a tile for a Daily Double, and five tiles are left.)
+      [{ want: 3, placed: 0 }, 3, null, '0 on the board · Start places 3 at random (one a category, 3 at most)'],
+      [{ want: 5, placed: 0, most: 5 }, 5, null, '0 on the board · Start places 5 at random (on written tiles, 5 at most)'],
+    ],
+    [
       'fewer spots than the count',
       [{ want: 2, placed: 0 }, 2, null, '0 on the board · Start places 2 at random (one a category, 2 at most)'],
       [{ want: 2, placed: 0, most: 2 }, 2, null, '0 on the board · Start places 2 at random (on written tiles, 2 at most)'],
