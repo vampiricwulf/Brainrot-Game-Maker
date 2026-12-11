@@ -1771,11 +1771,13 @@
       {:else if dual}
         <span class="val" data-value-chip title={valueAway(info.clue)}>{formatPoints(info.value, sym)} 🙈</span>
       {:else}
-        <!-- (As viewers see it, cut at 16 characters: the line keeps to one.) -->
+        <!-- (As viewers see it, cut at 16 characters, shorter on a phone: the line keeps to one.) -->
         {@const words = valueWords(info.clue)}
-        {@const cut = clip(words, 16)}
-        <span class="val" data-value-chip title="{cut === words ? '' : `“${words}” · `}Hidden value: 👁 Show value shows it to everyone"
-          ><span dir="auto">{cut}</span></span
+        <span
+          class="val"
+          class:worded={words !== '?'}
+          data-value-chip
+          title="{words === '?' ? '' : `“${words}” · `}Hidden value: 👁 Show value shows it to everyone"><span dir="auto">{clip(words, 16)}</span></span
         >
       {/if}
       {#if valueNow}
@@ -4087,6 +4089,17 @@
   }
   .panel.side:not(.dual) .showvalue .word {
     display: none;
+  }
+  /* (On a phone a hidden value's words are cut short before the line wraps: whole in the tooltip.) */
+  @media (max-width: 600px) {
+    .val.worded {
+      flex: 1000000 1 0;
+      min-width: 2em;
+      max-width: max-content;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
   }
   /* (A chip, never wrapping: the status line keeps one line.) */
   .viewers {
