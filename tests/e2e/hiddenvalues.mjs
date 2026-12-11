@@ -714,8 +714,10 @@ try {
   // =====================================================================================================================
   section('The editor: 🙈 Hidden in play beside Value, and what Tile shows says with it');
   const [first] = game().rounds;
+  // (No tokens: the options' row has their controls too, and at 1280 in a wide font they leave no room for the tick's.)
   const ed = await editorWith('the editor', {
     ...game(),
+    statFields: [],
     rounds: [
       {
         ...first,
