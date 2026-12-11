@@ -66,6 +66,12 @@
   const uid = $props.id();
   const valueGroup = `values-${uid}`;
 
+  /**
+   * The tiles with points that count: one given for shows its value (hidden.ts), read once for the whole board. (Keep it
+   * above the $effect.pre that reads it: that runs at once, as the board mounts.)
+   */
+  const scored = $derived(scoredTiles(session.scoreLog));
+
   /** Tiles whose value viewers don't see, and those whose value just showed with the board up: it pops in (never as the board comes up). */
   let hiddenWere = new Set<string>();
   let popped = $state<Record<string, true>>({});
@@ -80,9 +86,6 @@
       hiddenWere = now;
     });
   });
-
-  /** The tiles with points that count: one given for shows its value (hidden.ts), read once for the whole board. */
-  const scored = $derived(scoredTiles(session.scoreLog));
 
   /**
    * The host's board is one Tab stop (a roving tabindex): the tile last focused, else the first playable one. The
