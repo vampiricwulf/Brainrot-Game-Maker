@@ -628,7 +628,7 @@ try {
   assertEq(await slideTab.getAttribute('aria-selected'), 'true', 'its first slide opens instead, its tab called Slide');
   const textBox = dlg.locator('[data-field="q"]');
   assertEq(
-    [(await dlg.locator('label', { has: textBox }).innerText()).trim().split('\n')[0].trim(), await textBox.inputValue()],
+    [(await dlg.locator('label', { has: ed.locator('[data-field="q"]') }).innerText()).trim().split('\n')[0].trim(), await textBox.inputValue()],
     ['Text', 'Pick a box'],
     'and its box Text',
   );
