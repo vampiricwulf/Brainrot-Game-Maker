@@ -776,6 +776,9 @@ const minusWord = (c: GoCtx) => (c.missFree ? '✘ Wrong' : '− Take');
 const minusAria = (c: GoCtx, who: string, pts: string, verdict = false) =>
   c.missFree ? `Mark ${who} wrong (it costs nothing)` : verdict ? `${who} is wrong, minus ${pts}` : `Take ${pts} from ${who}`;
 
+/** The points ✔ / ✘ would give now: the Amount box's, else the tile's value. */
+const amountNow = (c: GoCtx, value: number): number => (c.amount != null && Number.isFinite(c.amount) ? Math.abs(c.amount) : value);
+
 /** Points not given before the tile closes: a Daily Double's player, the players picked (3.4 A). */
 function scoreItems(c: GoCtx): LeftItem[] {
   const s = c.session;
@@ -816,7 +819,7 @@ function scoreItems(c: GoCtx): LeftItem[] {
   }
   const picked = c.selected.filter((id) => id !== ddId && !c.marks[id] && s.players.some((p) => p.id === id));
   if (!picked.length) return out;
-  const a = c.amount != null && Number.isFinite(c.amount) ? Math.abs(c.amount) : info.value;
+  const a = amountNow(c, info.value);
   // (A tile with no answer step: a pick there is often just whose go it is, so it's asked about only with points to give.)
   const stepless = playsNoAnswer(info.clue);
   if (stepless && a === 0) return out;
@@ -870,11 +873,11 @@ function scoreItems(c: GoCtx): LeftItem[] {
 
 /**
  * A ✍ clue's answers in and not judged, at ▦ Done ▶ board (3.4 C): names and counts, never the words. Not on a tile with
- * no answer step worth nothing: nobody loses points there.
+ * no answer step with no points to give (amountNow): nobody loses points there.
  */
 function judgeItems(c: GoCtx): LeftItem[] {
   const info = currentClueInfo(c.session, c.game);
-  if (!c.everyone || !c.answers || !info || (playsNoAnswer(info.clue) && info.value === 0)) return [];
+  if (!c.everyone || !c.answers || !info || (playsNoAnswer(info.clue) && amountNow(c, info.value) === 0)) return [];
   const judged = judgedOn(c.session, info.clue.id);
   const inIds = c.session.players.filter((p) => c.answers?.seats[p.id]).map((p) => p.id);
   const left = inIds.filter((id) => !judged[id]);

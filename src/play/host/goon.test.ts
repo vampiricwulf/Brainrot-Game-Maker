@@ -684,6 +684,9 @@ describe('what’s left (3.4)', () => {
     expect(lines(leftNow(c, mainStep(c)!))).toEqual([['loss: Nobody’s answer is judged yet (1 is in).', '✍ Judge them ⏎ · close']]);
     clue.value = 0;
     expect(leftNow(c, mainStep(c)!)).toEqual([]);
+    // Worth nothing, an amount typed (what ✔ and ✘ would give): asked.
+    const typed = { ...c, amount: 300 };
+    expect(leftNow(typed, mainStep(typed)!).map((i) => i.text)).toEqual(['Nobody’s answer is judged yet (1 is in).']);
   });
 
   it('C: a ✍ question pop-up’s and the ✍ tiebreaker’s answers still coming in at the reveal, their asked players only', () => {
