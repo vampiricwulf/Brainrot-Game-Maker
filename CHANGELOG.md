@@ -21,8 +21,8 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Board: a tile’s menu has “Use as the Final’s question”, which puts the tile’s question on the game’s Final in one step (with several Finals, a line for each). (8514ace9)
 - 🖨 Answer key: it lists the questions that ❓ Ask a question buttons ask (a board game's spaces and zones, an RPG world's objects, wheel slices, die faces and tokens), each by where its button is, with what it's worth and who answers, and the tiebreaker's 🤫 cards (932eb1da, 5a5cc120, 32d79a21).
 - 🖨 Answer key: under each question, what every covered card holds (“Card 3: cat.png”, “Card 4: gives Mario”). (ab6204b8)
-- A picture or words on a tile’s slide can be a prize that gives a token (💠 Prize in its settings, or ＋ New token from this picture… there). In a show, once viewers can see it, the host panel’s Give row hands it to the selected player, to the one just marked right, or to whoever picked the tile. What a covered picture gives is never shown first.
-- 💠 Tokens ▾ on a tile’s slide puts a token’s picture there, already set to give it, or makes a new token and puts it there.
+- A picture or words on a tile’s slide can be a prize that gives a token (💠 Prize in its settings, or ＋ New token from this picture… there). In a show, once viewers can see it, the host panel’s Give row hands it to the selected player, to the one just marked right, or to whoever picked the tile. What a covered picture gives is never shown first. (e23e2873)
+- 💠 Tokens ▾ on a tile’s slide puts a token’s picture there, already set to give it, or makes a new token and puts it there. (f3f6d309)
 
 ### Changed
 
