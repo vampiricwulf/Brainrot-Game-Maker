@@ -16,6 +16,7 @@ import {
   openGameFileAnyway,
   resultsPath,
   roundTabsIn,
+  showChecklist,
   toastsIn,
   until,
 } from './helpers.mjs';
@@ -715,6 +716,22 @@ try {
   await page.getByRole('tab', { name: 'Question 2' }).click();
   await page.getByRole('button', { name: '🗑 Delete slide' }).click();
   assert((await page.getByRole('tab', { name: 'Question slide' }).count()) === 1, '🗑 Delete slide takes it out (back to one question slide)');
+  // An empty 🤫 card of its own is on the checklist, as a Final's is: the line goes to the card's words, and its ⧉ copies
+  // the answer onto it.
+  await page.getByRole('tab', { name: /^Answer slide/ }).click();
+  await page.locator('main [data-field="a"]').fill('All of it');
+  await page.locator('main').getByRole('button', { name: '＋ 🤫 Card' }).click();
+  await page.getByRole('tab', { name: '🤫 Card 1' }).waitFor();
+  await page.getByRole('tab', { name: 'Question slide' }).click();
+  await showChecklist(page);
+  await page.locator('nav .problem', { hasText: 'The tiebreaker: card 1 is empty' }).click();
+  await page.waitForFunction(() => document.activeElement?.matches('main [data-field="card"]'), null, { timeout: 3000 });
+  assert(true, "the checklist's line about the tiebreaker's empty 🤫 card opens it, the keys in its words box");
+  await page.locator('nav [data-checklist-same]').click();
+  assert(
+    await until(async () => (await page.locator('main [data-field="card"]').inputValue()) === 'All of it'),
+    'the line’s ⧉ puts a copy of the tiebreaker’s answer on the card',
+  );
 
   await page.setViewportSize({ width: 1920, height: 1080 });
   await tabs.nth(0).click();

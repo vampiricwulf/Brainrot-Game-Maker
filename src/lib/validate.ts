@@ -48,7 +48,7 @@ import { rightChoice, usableChoices } from './choices';
 import { neverShown, rpgProblems, worldById } from './rpg';
 import { boardGameProblems } from './boardgame';
 import { placeButtons } from './boardlists';
-import { mediaPath, mediaUsage, onlineCount, slideHasContent, slideMediaIds } from './usage';
+import { buttonLists, mediaPath, mediaUsage, onlineCount, slideHasContent, slideMediaIds, type QuestionAction } from './usage';
 import { toolChosen } from './tools';
 import { placeAt, type Place } from './historylabel';
 import { categoryTooLong } from './boardfit';
@@ -85,7 +85,8 @@ export interface Problem {
   sameAsAnswer?: boolean;
   /**
    * Its words where viewers read them (▶ Play in one window), when they name a place the game keeps from them: a tile
-   * (it may be a Daily Double or a partner clue), a secret board-game space, a secret RPG object (`player`: as `player`).
+   * (it may be a Daily Double or a partner clue), a secret board-game space, a secret RPG object; or when they say the
+   * name of a Question's 🤫 card, which may be its answer (`player`: as `player`).
    */
   quiet?: { text: string; player?: string };
   /**
@@ -114,27 +115,39 @@ function namesSecret(game: Game, place: Place | null | undefined): boolean {
 
 /**
  * Lines that start with a secret place's name (`said`), with their words for viewers (Problem.quiet), `as` in its
- * place. (Fix › still goes to it.)
+ * place. Words for viewers that a line has already are kept, with `as` in them too. (Fix › still goes to it.)
  */
 export function hushed(list: Problem[], said: string, as: string): Problem[] {
   const swap = (t: string) => (t.startsWith(said) ? as + t.slice(said.length) : t);
-  return list.map((p) => (p.text.startsWith(said) ? { ...p, quiet: { text: swap(p.text), ...(p.player ? { player: swap(p.player) } : {}) } } : p));
+  return list.map((p) =>
+    p.text.startsWith(said) ? { ...p, quiet: { text: swap(p.quiet?.text ?? p.text), ...(p.player ? { player: swap(p.quiet?.player ?? p.player) } : {}) } } : p,
+  );
 }
 
 /**
  * What a game uses phones for (▶ Play's 📱 Phone buzzers card says it while they're off): 🤝 partner clues with cards
- * (how many), tiles' and Finals' 🤫 cards and the ones made before the show, 🎭 deals, and ✍ multiple choice.
+ * (how many), the 🤫 cards of every other question (tiles', Finals', the tiebreaker's, ❓ Ask a question buttons'), the
+ * ones made before the show and the ones 🤫 Send a card buttons send, 🎭 deals, and ✍ multiple choice wherever a question
+ * is asked.
  */
 export function phoneUses(game: Game): { partner: number; cards: boolean; deals: boolean; choices: boolean } {
   const clues = boardRounds(game).flatMap((r) => playableClues(r));
+  const buttons = buttonLists(game).map((l) => l.actions);
+  // (The tiebreaker's question and the buttons': one shape, as they use the same parts the same way.)
+  const asked = [...(game.tiebreaker ? [game.tiebreaker] : []), ...asksIn(...buttons)];
   return {
     partner: clues.filter((c) => c.type === 'partner' && cardSlides(c).length).length,
     cards:
-      clues.some((c) => c.type !== 'partner' && cardSlides(c).length) || game.rounds.some((r) => isFinal(r) && cardSlides(r).length) || !!game.cards?.length,
+      clues.some((c) => c.type !== 'partner' && cardSlides(c).length) ||
+      game.rounds.some((r) => isFinal(r) && cardSlides(r).length) ||
+      asked.some((q) => cardSlides(q).length) ||
+      !!game.cards?.length ||
+      buttons.some((list) => list?.some((a) => a.do === 'card')),
     deals: !!game.deals?.length,
     choices:
       clues.some((c) => c.type === 'standard' && c.everyone && usableChoices(c.choices).length) ||
-      game.rounds.some((r) => isFinal(r) && !r.phoneAnswersOff && usableChoices(r.choices).length),
+      game.rounds.some((r) => isFinal(r) && !r.phoneAnswersOff && usableChoices(r.choices).length) ||
+      asked.some((q) => q.everyone && usableChoices(q.choices).length),
   };
 }
 
@@ -363,18 +376,24 @@ export function validate(game: Game, room: Checking = {}): Problem[] {
     }
     if (isRpg(round)) {
       out.push(...rpgProblems(game, round, name, i));
-      // (Its objects' 🤫 Send a card buttons. A screen's looks have copies of its objects, with the same names: each line
-      // is said once, going to the first, the screen's own.)
+      // (Its objects' 🤫 Send a card and ❓ Ask a question buttons. A screen's looks have copies of its objects, with the
+      // same names: each line is said once, going to the first, the screen's own.)
       const world = worldById(game, round.world);
       const said = new Set<string>();
       if (world)
         for (const { el, map, screen, look } of objectsWhere(world)) {
           const what = el.name?.trim() ? `“${el.name.trim()}”` : 'an object';
           const place: Place = { tab: 'world', world: world.id, map: map.id, screen: screen.id, look, inSlide: true, element: el.id };
-          const says = `${name}: a 🤫 card on ${what} on “${screen.name}”`;
-          const lines = cardLines(game, cardsIn(el.role?.actions), says, i, place, room);
           // (A secret object's name, in one window: "a hidden object", as the host panel says it.)
-          for (const p of el.secret && !neverShown(el) ? hushed(lines, says, `${name}: a 🤫 card on a hidden object on “${screen.name}”`) : lines) {
+          const secret = !!el.secret && !neverShown(el);
+          const on = (thing: string, lines: (says: string) => Problem[]): Problem[] => {
+            const says = `${name}: ${thing} on ${what} on “${screen.name}”`;
+            return secret ? hushed(lines(says), says, `${name}: ${thing} on a hidden object on “${screen.name}”`) : lines(says);
+          };
+          for (const p of [
+            ...on('a 🤫 card', (says) => cardLines(game, cardsIn(el.role?.actions), says, i, place, room)),
+            ...on('a question', (says) => askedProblems(game, asksIn(el.role?.actions), says, i, place, room)),
+          ]) {
             if (said.has(p.text)) continue;
             said.add(p.text);
             out.push(p);
@@ -384,12 +403,20 @@ export function validate(game: Game, room: Checking = {}): Problem[] {
     }
     if (isBoardGame(round)) {
       out.push(...boardGameProblems(game, round, name, i));
-      // (Each space's buttons, then each zone's: a zone's name is never secret.)
+      // (Each space's buttons, then each zone's: a zone's name is never secret. What's off with their questions' choices is
+      // said once a round, going to the first place that has it, as a board's ✍ clues are: a trivia board has many.)
+      const faults = new Set<string>();
       for (const p of placeButtons(round)) {
-        const says = `${name}: a 🤫 card on “${p.name}”`;
         const part = p.space ? ({ kind: 'space', space: p.space.id } as const) : ({ kind: 'zone', zone: p.zone.id } as const);
-        const lines = cardLines(game, cardsIn(p.actions), says, i, { tab: 'round', round: round.id, part }, room);
-        out.push(...(p.space?.secret ? hushed(lines, says, `${name}: a 🤫 card on a secret space`) : lines));
+        const place: Place = { tab: 'round', round: round.id, part };
+        const on = (thing: string, lines: (says: string) => Problem[]): Problem[] => {
+          const says = `${name}: ${thing} on “${p.name}”`;
+          return p.space?.secret ? hushed(lines(says), says, `${name}: ${thing} on a secret space`) : lines(says);
+        };
+        out.push(
+          ...on('a 🤫 card', (says) => cardLines(game, cardsIn(p.actions), says, i, place, room)),
+          ...on('a question', (says) => askedProblems(game, asksIn(p.actions), says, i, place, room, faults)),
+        );
       }
       return;
     }
@@ -906,9 +933,11 @@ function choiceLines(choices: readonly Choice[] | undefined, name: string, tab: 
 }
 
 /**
- * A Question's 🤫 cards (`q`: a tile, a Final, the tiebreaker), by its `name` ("Final Jeopardy!"): more than MAX_CARDS
- * ("<holder> holds 6"), an empty one (with ⧉ Same as the answer when there's an answer), what of one won't reach a phone
- * (`room`: what the buzzer server in use takes), and their names (cardNameProblems). Each goes to its card (`at`).
+ * A Question's 🤫 cards (`q`: a tile, a Final, the tiebreaker, an ❓ Ask a question button), by its `name` ("Final
+ * Jeopardy!"): more than MAX_CARDS ("<holder> holds 6"), an empty one (with ⧉ Same as the answer when there's an
+ * answer), what of one won't reach a phone (`room`: what the buzzer server in use takes), and their names
+ * (cardNameProblems). Each goes to its card (`at`). (Viewers read a named card by its place, "card 1": its name may be
+ * the answer.)
  */
 function questionCardProblems(
   game: Game,
@@ -922,13 +951,55 @@ function questionCardProblems(
   const out: Problem[] = [];
   const { questionSlide, extraSlides, answerSlide, parts } = questionOf(q);
   const cards = cardSlides(parts);
-  const warn = (text: string, card: ClueCard, same = false) => out.push({ text, tab, level: 'warn', place: at(card), ...(same ? { sameAsAnswer: true } : {}) });
-  if (cards.length > MAX_CARDS) warn(`${name} has ${cards.length} cards: ${holder} holds ${MAX_CARDS} (＋ 🤫 Card adds no more)`, cards[MAX_CARDS]);
+  if (cards.length > MAX_CARDS)
+    out.push({
+      text: `${name} has ${cards.length} cards: ${holder} holds ${MAX_CARDS} (＋ 🤫 Card adds no more)`,
+      tab,
+      level: 'warn',
+      place: at(cards[MAX_CARDS]),
+    });
   cards.forEach((card, n) => {
-    if (!slideHasContent(card)) warn(`${name}: ${clueCardWords(card, n)} is empty: there's nothing on it to send`, card, slideHasContent(answerSlide));
-    out.push(...cardLines(game, [card], `${name}: ${clueCardWords(card, n)}`, tab, at(card), room));
+    const says = `${name}: ${clueCardWords(card, n)}`;
+    const mine = cardLines(game, [card], says, tab, at(card), room);
+    if (!slideHasContent(card))
+      mine.unshift({
+        text: `${says} is empty: there's nothing on it to send`,
+        tab,
+        level: 'warn',
+        place: at(card),
+        ...(slideHasContent(answerSlide) ? { sameAsAnswer: true } : {}),
+      });
+    out.push(...(card.name?.trim() ? hushed(mine, says, `${name}: ${clueCardWords({}, n)}`) : mine));
   });
   out.push(...cardNameProblems(game, cards, [questionSlide, ...extraSlides, answerSlide], name, tab, at));
+  return out;
+}
+
+/**
+ * What's off with the questions that some ❓ Ask a question buttons of one place ask (`says`: "Race: a question on
+ * “Jail”"), as a tile's: the multiple choices of one with ✍ ticked (unticked, play doesn't use them: askedTyped), then
+ * its 🤫 cards. Each said once for the place, going to it (so there's no ⧉, which needs the card's own place). `faults`:
+ * the choices' faults said already, which aren't said again (and those said here). An empty question or answer isn't one:
+ * a dare or a prompt may have none.
+ */
+function askedProblems(
+  game: Game,
+  asks: QuestionAction[],
+  says: string,
+  tab: Problem['tab'],
+  place: Place,
+  room: CardRoom,
+  faults = new Set<string>(),
+): Problem[] {
+  const out = asks
+    .flatMap((a) => (a.everyone ? choiceLines(a.choices, says, tab, place, 'choices but none marked ✔ Right (you judge each answer)') : []))
+    .filter((p) => {
+      const fault = p.text.slice(says.length);
+      return !faults.has(fault) && !!faults.add(fault);
+    });
+  for (const a of asks)
+    for (const { sameAsAnswer: _, ...p } of questionCardProblems(game, a, says, 'a question', tab, () => place, room))
+      if (!out.some((x) => x.text === p.text)) out.push(p);
   return out;
 }
 
@@ -936,7 +1007,7 @@ function questionCardProblems(
  * A Question's card names (`where`: "Movies $200", "Final Jeopardy!", "The tiebreaker"): one that repeats what's on its
  * card or on `secret` (the question and answer slides: a Final's cards, and a Daily Double's, are in the panel before
  * its question is shown), and two cards that read alike (one with no name is "Card 2"; said once, going
- * to the second). Info only.
+ * to the second). Info only. (Viewers read neither with the name, nor that it repeats the answer.)
  */
 function cardNameProblems(game: Game, cards: ClueCard[], secret: Slide[], where: string, tab: Problem['tab'], at: (c: ClueCard) => Place): Problem[] {
   const out: Problem[] = [];
@@ -949,6 +1020,7 @@ function cardNameProblems(game: Game, cards: ClueCard[], secret: Slide[], where:
         tab,
         level: 'info',
         place: at(c),
+        quiet: { text: `${where}: check its cards’ names` },
       });
     const key = clueCardName(c, i).toLowerCase();
     if (seen.has(key) && !told.has(key)) {
@@ -958,6 +1030,7 @@ function cardNameProblems(game: Game, cards: ClueCard[], secret: Slide[], where:
         tab,
         level: 'info',
         place: at(c),
+        quiet: { text: `${where} has two cards with the same name` },
       });
     }
     seen.add(key);
@@ -1040,6 +1113,9 @@ function cardFileProblems(game: Game, card: Slide, room: CardRoom): CardFileProb
 /** The cards of the 🤫 Send a card buttons in some lists of buttons (one pointing at a 🤫 Card: that card's own checks). */
 const cardsIn = (...lists: (Action[] | undefined)[]): Slide[] => lists.flatMap((l) => l ?? []).flatMap((a) => (a.do === 'card' && !a.saved ? [a.slide] : []));
 
+/** The ❓ Ask a question buttons in some lists of buttons. */
+const asksIn = (...lists: (Action[] | undefined)[]): QuestionAction[] => lists.flatMap((l) => l ?? []).filter((a) => a.do === 'question');
+
 /** The cardFileProblems of some cards, each said once: "<says> has <this>", going to `place`, each at its own level. */
 function cardLines(game: Game, cards: Slide[], says: string, tab: Problem['tab'], place: Place, room: CardRoom): Problem[] {
   const seen = new Set<string>();
@@ -1060,8 +1136,8 @@ function cardLines(game: Game, cards: Slide[], says: string, tab: Problem['tab']
 /**
  * Items' Use buttons, wheel slices' and dice's buttons that point at something deleted (a shop, a stat, an item, a
  * wheel) or at nothing: in play they only say why they can't. Also their 🤫 cards, and 🎭 deals' parts' cards, that
- * won't reach a phone as they are (cardFileProblems; `room`: what the buzzer server in use takes). (RPG objects' and
- * board spaces' are their rounds'.)
+ * won't reach a phone as they are (cardFileProblems; `room`: what the buzzer server in use takes), and what's off with
+ * the questions they ask (askedProblems). (RPG objects' and board spaces' are their rounds'.)
  */
 export function toolButtonProblems(game: Game, room: CardRoom = {}): Problem[] {
   const out: Problem[] = [];
@@ -1079,19 +1155,19 @@ export function toolButtonProblems(game: Game, room: CardRoom = {}): Problem[] {
     const lines: Problem[] = [];
     if (p) lines.push({ text: `Token “${f.name}”: a Spend button points nowhere (${p})`, tab: 'stats', level: 'warn', place });
     lines.push(...cardLines(game, cardsIn(f.onUse), `Token “${f.name}”: a Spend button’s 🤫 card`, 'stats', place, room));
+    lines.push(...askedProblems(game, asksIn(f.onUse), `Token “${f.name}”: a Spend button’s question`, 'stats', place, room));
     // (The checklist shows on stream in one window: a 🔒 token's lines say "🔒 Token 2: check its settings" there, never
     // its name, nor that spending it does something.)
     const quiet = tokenCheckWords(game, f);
     out.push(...(statSeenBy(f, STAGE_VIEWER) ? lines : lines.map((p) => ({ ...p, quiet: { text: quiet, ...(p.player ? { player: quiet } : {}) } }))));
   }
   for (const w of game.wheels) {
-    const p = why(
-      w.segments.map((s) => s.actions),
-      true,
-    );
+    const lists = w.segments.map((s) => s.actions);
+    const p = why(lists, true);
     const place: Place = { tab: 'tools', wheel: w.id };
     if (p) out.push({ text: `Wheel “${w.name}”: a slice's button points nowhere (${p})`, tab: 'tools', level: 'warn', place });
-    out.push(...cardLines(game, cardsIn(...w.segments.map((s) => s.actions)), `Wheel “${w.name}”: a slice’s 🤫 card`, 'tools', place, room));
+    out.push(...cardLines(game, cardsIn(...lists), `Wheel “${w.name}”: a slice’s 🤫 card`, 'tools', place, room));
+    out.push(...askedProblems(game, asksIn(...lists), `Wheel “${w.name}”: a slice’s question`, 'tools', place, room));
   }
   for (const d of game.dice) {
     const lists = [...d.dice.flatMap((x) => (x.customFaces ?? []).map((f) => f.actions)), ...(d.totalOutcomes ?? []).map((t) => t.outcome.actions)];
@@ -1099,6 +1175,7 @@ export function toolButtonProblems(game: Game, room: CardRoom = {}): Problem[] {
     const place: Place = { tab: 'tools', dice: d.id };
     if (p) out.push({ text: `Dice “${d.name}”: a button points nowhere (${p})`, tab: 'tools', level: 'warn', place });
     out.push(...cardLines(game, cardsIn(...lists), `Dice “${d.name}”: a 🤫 card`, 'tools', place, room));
+    out.push(...askedProblems(game, asksIn(...lists), `Dice “${d.name}”: a question`, 'tools', place, room));
   }
   // 🎭 Deals that can't be dealt as they are, and parts' cards that won't reach a phone as they are.
   for (const dl of game.deals ?? []) {

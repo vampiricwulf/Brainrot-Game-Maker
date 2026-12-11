@@ -20,6 +20,7 @@ import type { Place } from './historylabel';
 import { toolChosen } from './tools';
 import { cardSlides, cardsToFinish } from './partner';
 import { slideHasContent } from './usage';
+import { STAGE_VIEWER, statSeenBy } from './visibility';
 import { defaultNamed, type Problem } from './validate';
 
 export interface ChecklistLine {
@@ -43,6 +44,8 @@ export interface ChecklistLine {
    * as the answer for the first.
    */
   answerCard?: Place;
+  /** A 🔒 token's line (one viewers don't see): all that's wrong with it. */
+  secretToken?: true;
 }
 
 /**
@@ -147,12 +150,11 @@ export function quietTooltip(line: Pick<ChecklistLine, 'details'>, quiet: Pick<C
 
 /**
  * A line's 🗜 Make smaller in ▶ Play's ✅ Before you start, from its file and whether that page is on stream (one
- * window): none on a 🔒 token's line there (`fix` its tab, `quiet` its words for viewers), whatever level the file's
- * own note had, as it would say the token's Spend button sends a card with a file (tokens spec §2). The editor's
- * checklist still has it.
+ * window): none on a 🔒 token's line there (`secretToken`), whatever level the file's own note had, as it would say the
+ * token's Spend button sends a card with a file (tokens spec §2). The editor's checklist still has it.
  */
-export function shownShrink(c: { shrink?: string; quiet?: string; fix?: string }, onStream: boolean): string | undefined {
-  return onStream && c.quiet && c.fix === 'stats' ? undefined : c.shrink;
+export function shownShrink(c: { shrink?: string; secretToken?: boolean }, onStream: boolean): string | undefined {
+  return onStream && c.secretToken ? undefined : c.shrink;
 }
 
 /**
@@ -165,7 +167,8 @@ export function checklistLines(game: Game, problems: Problem[]): ChecklistLine[]
   const byRound = new Map<number, ChecklistLine>();
   // (A 🔒 token's problems, each with the same quiet words ("🔒 Token 2: check its settings"): one line, as the spec has
   // it, so how many there are never says what kind it is. By the token, alike whichever words the lines are in, so the
-  // host's and the stream's lists stay line for line.)
+  // host's and the stream's lists stay line for line. One viewers see has a line for each, words for viewers or not.)
+  const hidden = new Set((game.statFields ?? []).filter((f) => !statSeenBy(f, STAGE_VIEWER)).map((f) => f.id));
   const byToken = new Map<string, ChecklistLine>();
   let tiebreaker: ChecklistLine | undefined;
   for (const p of problems) {
@@ -184,7 +187,7 @@ export function checklistLines(game: Game, problems: Problem[]): ChecklistLine[]
       if (p.level === 'warn') tiebreaker.level = 'warn';
       continue;
     }
-    const token = p.quiet && p.tab === 'stats' && p.place?.tab === 'stats' && p.place.stat ? p.place.stat : undefined;
+    const token = p.tab === 'stats' && p.place?.tab === 'stats' && p.place.stat && hidden.has(p.place.stat) ? p.place.stat : undefined;
     const had = token ? byToken.get(token) : undefined;
     if (had) {
       // (Words said already aren't listed again: in the stream's list they're all the same.)
@@ -199,7 +202,16 @@ export function checklistLines(game: Game, problems: Problem[]): ChecklistLine[]
       continue;
     }
     if (!round) {
-      lines.push({ text: p.text, level: p.level, tab: p.tab, details: [p.text], place: p.place, ...(p.starter ? { starter: true } : {}), ...shrink });
+      lines.push({
+        text: p.text,
+        level: p.level,
+        tab: p.tab,
+        details: [p.text],
+        place: p.place,
+        ...(p.starter ? { starter: true } : {}),
+        ...(token ? { secretToken: true as const } : {}),
+        ...shrink,
+      });
       if (p.tab === 'tiebreaker') tiebreaker = lines[lines.length - 1];
       if (token) byToken.set(token, lines[lines.length - 1]);
       continue;
