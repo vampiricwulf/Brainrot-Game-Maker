@@ -21,6 +21,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 ### Fixed
 
 - A wheel, dice or partner tile that was a ✍ Everyone answers tile before: where its players buzz, their phones offer Pass and say ✔ Right or ✘ Wrong, as on any such tile, and the 🖨 Answer key no longer tags it ✍ Everyone answers. (90d4a5e1)
+- 🖨 Answer key: a tile’s multiple choices are listed only while its players type their answers. Choices kept from before on a Daily Double, a wheel, dice or partner tile, or one with ✍ unticked, which the show never plays, are left out. (a5468520)
 
 ## 2026-12-11
 
