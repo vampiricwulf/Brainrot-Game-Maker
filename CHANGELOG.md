@@ -17,7 +17,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 ### Added
 
 - 💠 Give: Shift+click a one-of-a-kind prize someone else has to move it at once, without the “Bob has Mario: move to Ann?” question. A plain click still asks, and its ✓ or Ctrl+Z gives it back. (087641f4)
-- Score plates: click a plate’s “+N” for the rest of that player’s tokens. Drag one onto another plate, or click it for Give to…. “+N” also says what it stands for when you point at it.
+- Score plates: click a plate’s “+N” for the rest of that player’s tokens. Drag one onto another plate, or click it for Give to…. “+N” also says what it stands for when you point at it. (257610d6)
 
 ### Fixed
 
