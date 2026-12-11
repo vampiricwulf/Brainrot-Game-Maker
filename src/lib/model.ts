@@ -1929,6 +1929,18 @@ export interface ActionEvent {
   closed?: OpenClue;
   /** The step opened this closed clue again as it was (↶ Reopen): its Undo closes it again, its Redo opens it again. */
   opened?: OpenClue;
+  /** `closed` and `opened` for a 💰 Everyone wagers tile (toolset.ts closeWagerTile, reopenWagerTile). */
+  closedWager?: PlayedWager;
+  openedWager?: PlayedWager;
+}
+
+/**
+ * A 💰 Everyone wagers tile a step closed, or opened again: its clue, and when it was opened (Session.openedAt, as the
+ * quick ↶ Reopen asks). How far it got, its wagers and who picked it are in its own state (Session.finals).
+ */
+export interface PlayedWager {
+  clue: Id;
+  at?: number;
 }
 
 /**

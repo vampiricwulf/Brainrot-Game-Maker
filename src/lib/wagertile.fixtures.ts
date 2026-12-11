@@ -2,7 +2,8 @@
 // Final round after the board. (docs/MERGES-4-SPEC.md, area W.)
 import { jeopardyGame } from './testgame';
 import { newId, newTextEl, setSlideText, type BoardRound, type Clue, type ClueRef, type FinalRound, type Game, type Session } from './model';
-import { newSession, startFinal, wagerTile, wagerView } from './session';
+import { finalJudge, finalNext, newSession, startFinal, wagerTile, wagerView } from './session';
+import { openWagerTile } from './toolset';
 
 /** Where the tile is. */
 export const WAGER_REF: ClueRef = { round: 0, cat: 0, row: 1 };
@@ -39,4 +40,16 @@ export function putUp(session: Session, game: Game, ref: ClueRef = WAGER_REF): v
 /** These players' wagers, in. */
 export function wagersIn(session: Session, wagers: Record<string, number>): void {
   session.final!.wagers = { ...session.final!.wagers, ...wagers };
+}
+
+/** The tile opened as play does, these wagers in ($100 each, else), and on to its reveals. */
+export function toReveals(session: Session, game: Game, wagers: Record<string, number> = { a: 100, b: 100, c: 100 }): void {
+  openWagerTile(session, game, WAGER_REF);
+  wagersIn(session, wagers);
+  for (let i = 0; i < 3; i++) finalNext(session, game);
+}
+
+/** Everyone in the reveals judged, right unless said. */
+export function judgeAll(session: Session, game: Game, wrong: string[] = []): void {
+  for (const id of session.final!.order) finalJudge(session, game, id, !wrong.includes(id));
 }

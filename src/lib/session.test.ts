@@ -1572,7 +1572,7 @@ describe('final typed answers', () => {
     finalNextStep(session, game);
     const f = session.final!;
     f.answers = { [a]: { text: 'Fleming', n: 1 } };
-    revealStep(session);
+    revealStep(session, game);
     finalNextStep(session, game);
     expect([session.finalStep, f.answersLocked]).toEqual(['reveal', true]);
     finalAdvance(session);

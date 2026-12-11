@@ -1246,9 +1246,10 @@ export function currentRound(session: Session, game: Game): Round | undefined {
 
 /**
  * Put the current Final round's state away (to pick up again when coming back to it), saying so when it's left from its
- * title card: its category never went on stream (finalReached).
+ * title card: its category never went on stream (finalReached). A 💰 wager tile's, under its clue's id, as it's left or
+ * closed (toolset.ts).
  */
-function stashFinal(session: Session): void {
+export function stashFinal(session: Session): void {
   const f = session.final;
   if (!f?.roundId) return;
   const titleOnly = session.intro?.stage === 'title' ? { titleOnly: true } : {};

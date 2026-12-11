@@ -2815,7 +2815,7 @@
     if (session.phase === 'clue' && info && !session.revealed && info.clue.noAnswer)
       return hint('Nothing to reveal: this tile has no answer (▦ Done ▶ board when it’s over)');
     const wasFinalQuestion = session.phase === 'final' && session.finalStep === 'question';
-    revealStep(session);
+    revealStep(session, game);
     if (answerShowing(session)) {
       // The countdown has done its job once the answer is up (no "Time's up" over it).
       stopTimer('reveal');
