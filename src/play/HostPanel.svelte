@@ -1767,15 +1767,17 @@
     {:else if session.phase === 'clue' && info}
       <b>{categoryLabel(info.category)}</b>
       {#if !valueHidden(session, info.round.id, info.clue)}
-        <span class="val" data-value-chip>{formatPoints(info.value, sym)}</span>
+        {@const worth = formatPoints(info.value, sym)}
+        <span class="val" class:turns={valueNow} data-value-chip title={valueNow ? worth : undefined}>{worth}</span>
       {:else if dual}
-        <span class="val" data-value-chip title={valueAway(info.clue)}>{formatPoints(info.value, sym)} 🙈</span>
+        <span class="val" class:turns={valueNow} data-value-chip title={valueAway(info.clue)}>{formatPoints(info.value, sym)} 🙈</span>
       {:else}
         <!-- (As viewers see it, cut at 16 characters, shorter on a phone: the line keeps to one.) -->
         {@const words = valueWords(info.clue)}
         <span
           class="val"
-          class:worded={words !== '?'}
+          class:turns={words !== '?'}
+          class:unsaid={valueNow && words === '?'}
           data-value-chip
           title="{words === '?' ? '' : `“${words}” · `}Hidden value: 👁 Show value shows it to everyone"><span dir="auto">{clip(words, 16)}</span></span
         >
@@ -1783,12 +1785,14 @@
       {#if valueNow}
         {@const { ref, shown } = valueNow}
         {@const [icon, ...words] = (shown ? VERBS.valueHide : VERBS.valueShow).label.split(' ')}
+        {@const [orIcon, ...orWords] = (shown ? VERBS.valueShow : VERBS.valueHide).label.split(' ')}
         <button
           class="ghost small showvalue"
           data-show-value
           onclick={() => showValue(game, session, ref, !shown)}
           title={valueTitle(game, ref, shown, dual)}
-          aria-label={words.join(' ')}>{icon}<span class="word">{' '}{words.join(' ')}</span></button
+          aria-label={words.join(' ')}
+          ><span class="either" data-or={orIcon}>{icon}</span><span class="word either" data-or={orWords.join(' ')}>{' '}{words.join(' ')}</span></button
         >
       {/if}
       {#if session.dd?.stage === 'question'}
@@ -4082,6 +4086,21 @@
     white-space: nowrap;
     flex-shrink: 0;
   }
+  /* (Its picture and its words are each as wide as the wider of what they say now and once pressed, which is kept under
+     them as a row of no height: the button is one width in both.) */
+  .either {
+    display: inline-grid;
+    justify-items: center;
+  }
+  .either::after {
+    content: attr(data-or);
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
+  .showvalue .word {
+    margin-left: 0.3em;
+  }
   @media (max-width: 600px) {
     .showvalue .word {
       display: none;
@@ -4090,15 +4109,24 @@
   .panel.side:not(.dual) .showvalue .word {
     display: none;
   }
-  /* (A hidden value's words are cut short before the line wraps, at any width: whole in the tooltip, and whole here where
-     there's room.) */
-  .val.worded {
+  /* The value 👁 / 🙈 turns, and a hidden one's words: pressing neither wraps the line nor unwraps it, so what's under it
+     stays put. The line breaks by its items' least widths, so the value's is the same whichever is up (3em holds $600; $1,000 and up is cut on a full line as narrow as a phone),
+     and it's cut short before the line wraps: whole in the tooltip, and whole here where there's room. */
+  .val.turns {
     flex: 1000000 1 0;
-    min-width: 2em;
+    min-width: 3em;
     max-width: max-content;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+  }
+  /* ("?" keeps its own width, with no gap after it: the line's words have the rest of the 3em as their least.) */
+  .val.unsaid {
+    flex: none;
+    width: 0.75em;
+  }
+  .val.unsaid ~ .say {
+    min-width: 2.25em;
   }
   /* (A chip, never wrapping: the status line keeps one line.) */
   .viewers {

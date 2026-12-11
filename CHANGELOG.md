@@ -22,6 +22,8 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 - A wheel, dice or partner tile that was a ✍ Everyone answers tile before: where its players buzz, their phones offer Pass and say ✔ Right or ✘ Wrong, as on any such tile, and the 🖨 Answer key no longer tags it ✍ Everyone answers. (90d4a5e1)
 - 🖨 Answer key: a tile’s multiple choices are listed only while its players type their answers. Choices kept from before on a Daily Double, a wheel, dice or partner tile, or one with ✍ unticked, which the show never plays, are left out. (a5468520)
+- Hosting: on a narrow window or a phone, 👁 Show value and 🙈 Hide value no longer make the line above the players wrap onto a second row, which moved the buttons under it. (082a8c47)
+- Editor: double-clicking a very small picture on a slide opens it (or goes to 🔁 Use another picture… when its file was deleted) when the click lands on one of its resize handles too. (fc37dba6)
 
 ## 2026-12-11
 

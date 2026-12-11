@@ -72,7 +72,8 @@
   }
 
   let layerEl: HTMLDivElement;
-  // Pointer capture sends click/dblclick to the layer itself, so remember what the press was on.
+  // Pointer capture sends click/dblclick to the layer itself, so remember what the press was on. (A handle's is on the
+  // selected item: round a tiny picture there's little else to press, so a double-click on it often lands on one.)
   let lastDown: SlideElement | null = null;
 
   /**
@@ -177,6 +178,7 @@
     if (!single || single.locked) return;
     e.stopPropagation();
     claim(e);
+    lastDown = single;
     const p = toStage(e, layerEl);
     const keepByDefault = single.kind === 'image' || single.kind === 'video' || (single.kind === 'embed' && single.embedKind !== 'remoteAudio');
     begin({ kind: 'resize', sx: p.x, sy: p.y, hx, hy, o: { x: single.x, y: single.y, w: single.w, h: single.h }, keep: keepByDefault }, e);
@@ -188,6 +190,7 @@
     if (!single || single.locked) return;
     e.stopPropagation();
     claim(e);
+    lastDown = single;
     const cx = single.x + single.w / 2;
     const cy = single.y + single.h / 2;
     // Relative to where the handle was grabbed, so it works wherever the handle is drawn.
