@@ -38,6 +38,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Editor: Alt+← on the Answer tab of a Final's, the tiebreaker's or an Ask a question button's slides no longer goes back a page in the browser (aee14183).
 - Checklist: a ❓ Ask a question button's multiple choice and 🤫 cards, and the tiebreaker's 🤫 cards, are checked as a tile's are (an empty choice or card, two choices the same, a card a phone can't show whole). An empty card of the tiebreaker's gets ⧉ Same as the answer beside its line. Before the game, the note on what a game uses phones for counts them, and the cards that 🤫 Send a card buttons send (d2f34d58, 7a8b0f66, 593e6a05).
 - ▶ Play in one window: a line under The game, and its tooltip, no longer give away an answer by saying the name of a question's 🤫 card: one whose name repeats the answer is “check its cards’ names”, and an empty one or one with a file phones can't take is “card 1”. A deleted or missing file on such a card, or on a 🔒 token, is said without where it is. The editor's checklist still says which card and why (e345a275, 64f31b43).
+- 🖨 Answer key: opened before the game, it no longer says Start game puts more Daily Doubles on the board when no tile is left for one (a box asking for more than one a category, or a board of 💰 Everyone wagers tiles).
 
 ## 2026-12-10
 

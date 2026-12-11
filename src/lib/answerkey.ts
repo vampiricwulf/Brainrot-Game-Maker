@@ -27,6 +27,7 @@ import {
 } from './model';
 import { letter, usableChoices } from './choices';
 import { questionButtons, type QuestionButton } from './usage';
+import { dailyDoublesShort } from './validate';
 
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -111,9 +112,8 @@ function askedTable(list: QuestionButton[]): string {
 export function answerKeyHtml(game: Game, { used = {}, beforeStart = false }: { used?: Record<Id, true>; beforeStart?: boolean } = {}): string {
   const sym = game.settings.currencySymbol ?? '$';
   const parts: string[] = [];
-  const ddShort = game.rounds.some(
-    (r) => isBoard(r) && r.categories.flatMap((c) => c.clues).filter((c) => c.type === 'dailyDouble').length < (r.dailyDoubleCount ?? 1),
-  );
+  // (By the rule ✅ Before you start goes by: none for a board with no tile left for one.)
+  const ddShort = game.rounds.some((r) => isBoard(r) && !!dailyDoublesShort(r));
   if (beforeStart && ddShort)
     parts.push('<p class="muted">Start game puts the Daily Doubles not placed yet on tiles at random: open the key again during the game to see them.</p>');
   const asked = questionButtons(game);

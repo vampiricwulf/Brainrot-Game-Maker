@@ -94,6 +94,22 @@ describe('answer key', () => {
     expect(answerKeyHtml(g, { beforeStart: true })).not.toContain('Daily Doubles not placed yet');
   });
 
+  it('before Start, promises no Daily Doubles on a board with no tile left for one', () => {
+    const g = jeopardyGame();
+    const r = g.rounds[0] as BoardRound;
+    const says = () => answerKeyHtml(g, { beforeStart: true }).includes('Daily Doubles not placed yet');
+    expect(says()).toBe(true);
+    // (Start puts none on a 💰 Everyone wagers tile.)
+    for (const c of r.categories) for (const cl of c.clues) cl.wager = true;
+    expect(says()).toBe(false);
+    delete r.categories[0].clues[0].wager;
+    expect(says()).toBe(true);
+    // More asked for than one a category, and every category has its own.
+    for (const c of r.categories) c.clues[0] = { ...c.clues[0], type: 'dailyDouble', wager: undefined };
+    r.dailyDoubleCount = r.categories.length + 1;
+    expect(says()).toBe(false);
+  });
+
   it('a slide’s words include hidden and covered text, and say when there is a picture', () => {
     const s = textSlide('Seen');
     const hidden = newTextEl('Secret line');
