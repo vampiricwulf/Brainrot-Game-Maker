@@ -168,6 +168,10 @@ describe('step labels', () => {
     const wager = step((g) => setClueType(g.rounds[0] as BoardRound, board(g).categories[0].clues[0], 'standard', { wager: true }));
     expect(wager.label).toBe(`Made ${cat} $200 💰 Everyone wagers`);
     expect(describeStep(diff(wager.after, wager.before), wager.after, wager.before).label).toBe(`Took 💰 Everyone wagers off ${cat} $200`);
+    // 🙈 Hidden in play on its value, by the value it has.
+    const hid = step((g) => (board(g).categories[0].clues[0].hideValue = true));
+    expect(hid.label).toBe(`Hid the value of ${cat} $200 in play`);
+    expect(describeStep(diff(hid.after, hid.before), hid.after, hid.before).label).toBe(`Stopped hiding the value of ${cat} $200`);
     const must = step((g) => (board(g).categories[0].clues[0].mustPlay = true));
     expect(must.label).toBe(`Set 🚫 No Pass on ${cat} $200`);
     expect(describeStep(diff(must.after, must.before), must.after, must.before).label).toBe(`Took 🚫 No Pass off ${cat} $200`);

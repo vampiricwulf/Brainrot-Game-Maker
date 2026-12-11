@@ -1366,7 +1366,7 @@
         <!-- (What its badges say, for a screen reader.) -->
         {@const kind = clue.empty
           ? ''
-          : `${clue.value !== null ? ' (custom)' : ''}${gives ? `, also gives ${gives}` : ''}${TILE_KIND[clue.type] ?? ''}${wager ? ', everyone wagers' : ''}${slides ? ', just slides' : ''}${everyone ? ', everyone answers' : ''}${choices ? ', multiple choice' : ''}${noPassBadge(clue) ? ', no Pass' : ''}${clue.extraSlides?.length ? `, ${clue.extraSlides.length + 1} ${noStep ? 'slides' : 'question slides'}` : ''}${faceText ? `, tile shows “${faceText}”` : ''}`}
+          : `${clue.value !== null ? ' (custom)' : ''}${clue.hideValue ? ', value hidden in play' : ''}${gives ? `, also gives ${gives}` : ''}${TILE_KIND[clue.type] ?? ''}${wager ? ', everyone wagers' : ''}${slides ? ', just slides' : ''}${everyone ? ', everyone answers' : ''}${choices ? ', multiple choice' : ''}${noPassBadge(clue) ? ', no Pass' : ''}${clue.extraSlides?.length ? `, ${clue.extraSlides.length + 1} ${noStep ? 'slides' : 'question slides'}` : ''}${faceText ? `, tile shows “${faceText}”` : ''}`}
         {@const what = clue.empty
           ? 'empty tile, not played'
           : tool
@@ -1403,6 +1403,7 @@
             {#if face}<img class="face" src={face} alt="" title="Tile image (shown instead of the value)" onerror={imgFallback} draggable="false" />{/if}
             {clue.empty ? 'EMPTY' : prizeFace ? `🎁 ${gives}` : formatPoints(clueValue(round, row, clue), sym)}
             {#if clue.value !== null && !clue.empty && !prizeFace}<span class="badge" title="Custom value">✎</span>{/if}
+            {#if clue.hideValue && !clue.empty}<span class="badge" data-value-hidden title="Value hidden in play until you show it">🙈</span>{/if}
             {#if gives && !prizeFace}<span class="dd" title="A right answer also gives {gives}" data-tile-gives>🎁</span>{/if}
             {#if clue.type === 'dailyDouble' && !clue.empty}<span class="dd" title="Daily Double">⭐ DD</span>{/if}
             {#if clue.type === 'wheel' && !clue.empty}<span class="dd" title="Wheel tile">🎡</span>{/if}
@@ -1417,7 +1418,12 @@
               <span class="dd" title={noStep ? `${n} slides, shown in order` : `${n} question slides, shown in order before the answer`}>▤ {n}</span>
             {/if}
           </span>
-          {#if faceText}<span class="badge face-text" title="The board shows this on the tile instead of the value">“{faceText}”</span>{/if}
+          {#if faceText}<span
+              class="badge face-text"
+              title={clue.hideValue
+                ? 'The board shows this on the tile until you show its value in play'
+                : 'The board shows this on the tile instead of the value'}>“{faceText}”</span
+            >{/if}
           {#if !clue.empty}
             <span class="q" class:missing={!tool && !q && !kinds.length}>{q || (kinds.length || tool ? '' : noWords)}</span>
             {#if kinds.length}

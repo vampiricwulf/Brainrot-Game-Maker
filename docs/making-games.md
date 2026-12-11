@@ -91,6 +91,12 @@ video, audio or YouTube, arranged freely.
   when it isn't worth points, and **▦ Done ▶ board** never asks about a picked player. With phone buzzers on, they stay off
   on it until you press `U`. (Tiles ticked **No answer** in an earlier version are Just slides tiles now. A Daily Double, a
   partner clue, a wheel or a dice tile ticked so stays what it is; its editor says so, and can give it an answer step.)
+- **A hidden value**: tick **🙈 Hidden in play** beside a tile's **Value**. Viewers then see **?** in its place on the board,
+  in the caption and on their phones, or the words you type in **Tile shows** ("Mystery"), until you press **👁 Show value**
+  (`V`) in play or give points for the tile. With one window the host panel doesn't say it either. Words in Tile shows
+  alone, without the tick, change only the tile: the value is still said once it opens. A tile with a tile image and no words
+  keeps its image. The tile shows a 🙈 here. An older version of the app doesn't hide the value: update before you host a
+  game that uses it.
 - **Wagers** (Daily Doubles, Everyone wagers tiles and the Final) go up to the player's score, or up to $2,000 if they have less. Change the
   $2,000 to suit your point values in **⚖ Rules** on the play screen: “Wagers go up to their score, or at least”.
 

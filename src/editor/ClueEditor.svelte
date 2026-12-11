@@ -47,6 +47,7 @@
   import { toolOnlyClue } from '../lib/session';
   import { slideHasContent } from '../lib/usage';
   import { makeTile, olderStepless, tileType, type TileType } from './tiletype';
+  import { facePlaceholder, faceTitle, hideTitle, setHideValue } from './hidevalue';
 
   let {
     round,
@@ -403,7 +404,7 @@
             <button disabled={clue.empty} onclick={() => (tool = { kind: 'dice', id: clue.diceId! })} title="Change these dice">✎ Edit dice</button>
           {/if}
         {/if}
-        <!-- (Under 1300px its words in brackets go, so 🖼️ Tile image keeps the row: its name and tooltip keep them.) -->
+        <!-- (Under 1600px its words in brackets go, so 🖼️ Tile image keeps the row: its name and tooltip keep them.) -->
         <label class="check" title="⬚ Empty tile (not played): the board shows a blank here"
           ><input
             type="checkbox"
@@ -411,7 +412,7 @@
             aria-label="⬚ Empty tile (not played)"
             bind:checked={() => !!clue.empty, (v) => ((clue.empty = v), !v && followDailyDoubles(round))}
           />
-          ⬚ Empty tile<span class="more-words">{' '}(not played)</span></label
+          ⬚ Empty tile<span class="mid-words">{' '}(not played)</span></label
         >
         {#if wager}
           <!-- (Its ✍ tick is a Final's, in its words.) -->
@@ -424,7 +425,7 @@
               checked={!!clue.everyone}
               onchange={(e) => setTyped(e.currentTarget.checked)}
             />
-            ✍ Players type their answers<span class="more-words">{' '}on their phones</span></label
+            ✍ Players type their answers<span class="more-words typed-words">{' '}on their phones</span></label
           >
         {:else if clue.type === 'standard'}
           <QuestionOptions q={clue} only={['everyone']} disabled={clue.empty} />
@@ -460,6 +461,18 @@
             onchange={(e) => (e.currentTarget.value = clue.value === null ? '' : String(clue.value))}
           />
         </label>
+        <!-- (On the Value box's line: under it, it would take a line of the slide's height.) -->
+        <label class="check hide-value" title={hideTitle(clue)}
+          ><input
+            type="checkbox"
+            disabled={clue.empty}
+            aria-label="🙈 Hidden in play"
+            data-hide-value
+            checked={!!clue.hideValue}
+            onchange={(e) => setHideValue(clue, e.currentTarget.checked, tileName())}
+          />
+          🙈 Hidden<span class="more-words">{' '}in play</span></label
+        >
         <!-- (Not on a wheel or dice tile with nothing to ask: it's never judged, so it gives none.) -->
         {#if rewardsOn && !clue.empty && !toolOnlyClue(clue)}
           <!-- 🎁 What a right answer also gives: blank goes by the category's, else the row's (shown greyed, as Value's
@@ -488,13 +501,15 @@
         {/if}
         <!-- (A 💰 wager tile's starts with its question, after the wagers, not as it opens.) -->
         <QuestionOptions q={clue} only={['countdown']} disabled={clue.empty} what={wager ? 'question' : 'clue'} />
-        <label class="field" title="Show this on the board tile instead of the value">
-          Tile shows
+        <label class="field" title={faceTitle(clue)}>
+          <span
+            >Tile shows{#if clue.hideValue}<span class="mid-words">{' '}(until you show the value)</span>{/if}</span
+          >
           <input
             class="face"
             data-field="tile-face"
             disabled={clue.empty}
-            placeholder="the value"
+            placeholder={facePlaceholder(clue)}
             value={clue.tileFace?.text ?? ''}
             oninput={(e) => (clue.tileFace = { ...clue.tileFace, text: e.currentTarget.value || undefined })}
           />
@@ -701,15 +716,31 @@
     width: 12ch;
   }
   @media (max-width: 1300px) {
+    .opts {
+      column-gap: 9px;
+    }
     .opts :global(.more-words) {
       display: none;
     }
   }
-  /* (No Pass's are the row's last to show: with them a 1400-wide screen's row spills Tile shows onto a row of its own,
-     and the slide shrinks under it.) */
+  /* (Empty's, and Tile shows' on a tile whose value is hidden: their tooltips say the same.) */
   @media (max-width: 1599px) {
-    .wide-words {
+    .mid-words {
       display: none;
+    }
+  }
+  /* (✍'s and No Pass's are the row's last to show: with them a laptop's row spills Tile shows onto a row of its own, and
+     the slide shrinks under it.) */
+  @media (max-width: 1899px) {
+    .opts :global(:is(.wide-words, .typed-words)) {
+      display: none;
+    }
+  }
+  /* (A narrow window's second line is the ticks', which are shorter than the boxes: the boxes keep to the first, with the
+     Value's own tick beside it.) */
+  @media (max-width: 1100px) {
+    .opts :global(.check:not(.hide-value)) {
+      order: 1;
     }
   }
   .pop {

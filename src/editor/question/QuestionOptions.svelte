@@ -42,7 +42,7 @@
         aria-label="✍ Everyone answers {everyoneWords}"
         bind:checked={() => !!q.everyone, (v) => (v ? (q.everyone = true) : delete q.everyone)}
       />
-      ✍ Everyone answers<span class="more-words">{' '}{everyoneWords}</span></label
+      ✍ Everyone answers<span class="more-words typed-words">{' '}{everyoneWords}</span></label
     >
   {:else}
     <label class="field" title="Countdown when this {what} opens. Blank = game default, 0 = no countdown.">

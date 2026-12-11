@@ -772,6 +772,8 @@ const TOGGLES: Record<string, (on: boolean, who: string) => string> = {
   showName: (on, who) => (on ? `Showed the name of ${who}` : `Hid the name of ${who}`),
   statsShown: (on, who) => (on ? `Showed the stats of ${who} to viewers` : `Hid the stats of ${who} from viewers`),
 };
+/** 🙈 Hidden in play on a tile's value, or on every value of a row or a category (`what`: "the value of Memes $400"). */
+export const hidWords = (what: string, on: boolean): string => (on ? `Hid ${what} in play` : `Stopped hiding ${what}`);
 /** Fields that are words people type: a change says what they say now. */
 const TEXTS = new Set(['text', 'category', 'hostNotes', 'details', 'description', 'label', 'winNotes', 'notes']);
 const TILE_TYPES: Record<string, (tile: string) => string> = {
@@ -1240,6 +1242,7 @@ function labelOf(ops: readonly Op[], op: Op, at: At, moved: string[], alike: num
   if (own && at.noun === 'clue' && k === 'everyone') return v ? `Made ${tile} ✍ Everyone answers` : `Took ✍ Everyone answers off ${tile}`;
   if (own && at.noun === 'clue' && k === 'wager') return v ? `Made ${tile} 💰 Everyone wagers` : `Took 💰 Everyone wagers off ${tile}`;
   if (own && at.noun === 'clue' && k === 'mustPlay') return v ? `Set 🚫 No Pass on ${tile}` : `Took 🚫 No Pass off ${tile}`;
+  if (own && at.noun === 'clue' && k === 'hideValue') return hidWords(`the value of ${tile}`, !!v);
   if (own && at.noun === 'clue' && k === 'value') {
     const sym = after.settings.currencySymbol;
     const r = byId<Round>(after.rounds, op.p[1]);

@@ -503,7 +503,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   uses it, one undo step) and ＋ Add wheel…. In play, a wheel or dice tile with nothing to ask says so in the host
   panel's status line as what to do: "🎡 Wheel tile · spin it (W)" / "🎲 Dice tile · roll it (D)", then "· spun" /
   "· rolled".
-- Every clue editor has **🚫 No Pass (everyone must play)** beside ✍ Everyone answers (under 1600 px wide, just "🚫 No
+- Every clue editor has **🚫 No Pass (everyone must play)** beside ✍ Everyone answers (under 1900 px wide, just "🚫 No
   Pass"). On a standard (not ✍), wheel or dice tile it's the author's (`Clue.mustPlay`, off by default and in older
   games): with phone buzzers its phones offer no Pass (§6.3), and the tile wears a 🚫 badge on the board (", no Pass"
   in its spoken label). On a ✍ clue, a Daily Double, a partner clue or a 💰 wager tile, and in the Final's editor, it shows ticked and
@@ -616,6 +616,16 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
     round first". Not on an Empty tile or a partner clue, and there is none for the tiebreaker.
 - **Tile face**: by default a tile shows its value. Optionally, show custom text or an image instead ("???", an emoji,
   a meme face). The value still drives the prefilled score.
+- **🙈 Hidden in play, beside a tile's Value** (`Clue.hideValue`; how it plays: §6.2, "A tile's hidden value"; its words:
+  hidevalue.ts): the Tile shows box's words are what viewers see in the value's place, with nothing typed "?" (its grey
+  placeholder then), and its label ends "(until you show the value)". Without the tick that box's tooltip says the value
+  is still said once the tile opens. On a tile with a picture and no words the placeholder is "the picture" and the tick
+  promises no "?". Steps: "Hid the value of Memes $400 in play" / "Stopped hiding the value of Memes $400". On the board
+  page the tile keeps its real value, with a 🙈 badge (", value hidden in play" in its spoken label). It's the tile's, as
+  Value is: 📋 Copy clue and a swap take it along, 📋 Paste question, another Type and ⌫ Clear clue leave it; greyed on an
+  Empty tile. The options' row stays as tall as it was without the tick: the words in brackets go as the window narrows
+  (✍'s and No Pass's under 1900 px, Tile shows' and Empty's under 1600, the tick's "in play" under 1300), and from 1100
+  px down the other ticks go after the boxes.
 - Validation panel: empty clues, missing answers, broken media, and duplicate player colors.
 
 ### 5.3 Slide editor (question / answer / category header / Final)
