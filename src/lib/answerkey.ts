@@ -13,6 +13,7 @@ import {
   isBoardGame,
   isFinal,
   isRpg,
+  isJustSlides,
   isWagerTile,
   PARTNER_GAMES,
   playsNoAnswer,
@@ -74,7 +75,9 @@ function clueTags(c: Clue): string[] {
   // (A 💰 wager tile's ✍ tick says only whether phones type: everyone always answers.)
   if (isWagerTile(c)) tags.push(`💰 Everyone wagers${c.everyone ? ' · typed answers' : ''}`);
   else if (c.everyone) tags.push('✍ Everyone answers');
-  if (playsNoAnswer(c)) tags.push('No answer step');
+  if (isJustSlides(c)) tags.push('📽️ Just slides');
+  // (A tile of another type ticked No answer before that was a Type.)
+  else if (playsNoAnswer(c)) tags.push('No answer step');
   return tags;
 }
 

@@ -97,6 +97,7 @@
     ownPlayers,
     clueMarks,
     partnerSteal,
+    questionNext,
     stealersLeft,
     slidePosition,
     switchVerdict,
@@ -203,7 +204,9 @@
     buzzDone,
     buzzFromRoom,
     buzzIdle,
+    buzzOpensShut,
     buzzReset,
+    buzzWaitsForU,
     uResets,
     buzzTake,
     cardsFullText,
@@ -2221,6 +2224,8 @@
   const toolFirst = $derived(!!info && tileToolUp(app.live, info.clue) && !session.revealed);
   /** The buzzers' state (see buzz.ts). */
   const buzz = $derived(app.live.buzz ?? newBuzz(session.remote?.armId ?? 0));
+  /** A tile with no answer step whose buzzers the host hasn't opened yet: only U (or its 🔔 button) opens them. */
+  const waitsForU = $derived(buzzing && session.phase === 'clue' && buzzWaitsForU(info?.clue, buzz));
   /**
    * When the open clue opened (the session's clueAt, kept over a reload): how each player was marked on it (✔ / ✘, or
    * Award / Deduct) counts only since then, on their chip and in the check before going on (a reopened tile starts
@@ -2411,12 +2416,10 @@
       const steal = key ? partnerSteal(session) : null;
       // (From the room's latest opening: a 🔔 Test the buzzers on the board took one the buzzers here never had.)
       const from = buzzFromRoom(buzz, session.remote?.armId ?? 0);
-      // (The tiebreaker: by the game's Buzzers open setting, as a clue; everyone not tied locked out from the start.)
-      const next = steal
-        ? stealArm(from, steal.out)
-        : key
-          ? buzzClueOpened(from, game.settings.buzzArm !== 'host', undefined, tiebreakOut(session))
-          : buzzIdle(from);
+      // (The tiebreaker: by the game's Buzzers open setting, as a clue; everyone not tied locked out from the start. A tile
+      // with no answer step: always on U.)
+      const atOnce = game.settings.buzzArm !== 'host' && !(session.phase === 'clue' && buzzOpensShut(info?.clue));
+      const next = steal ? stealArm(from, steal.out) : key ? buzzClueOpened(from, atOnce, undefined, tiebreakOut(session)) : buzzIdle(from);
       phones.clueArmFloor = next.phase === 'armed' ? next.armId - 1 : next.armId;
       setBuzz(next);
     });
@@ -2453,7 +2456,8 @@
         return;
       }
       if (!b) return;
-      if (one && one !== b.answering) setBuzz(buzzTake(b, one, true)!);
+      // (A tile with no answer step before U: a pick is only a pick, for the panel's buttons. Nobody is answering.)
+      if (one && one !== b.answering && !waitsForU) setBuzz(buzzTake(b, one, true)!);
       // Let go (nobody picked): the buzzers open again. A second player picked (to give both points) isn't letting go.
       else if (none && b.answering) setBuzz(buzzArm({ ...b, answering: null }, playerIds()));
     });
@@ -2513,6 +2517,8 @@
       return;
     }
     if (buzz.phase === 'armed') return;
+    // (Someone picked before a tile with no answer step had its buzzers opened: let go first, or no phone could buzz in.)
+    if (waitsForU) selected = [];
     setBuzz(buzzArm(buzz, playerIds()));
   }
 
@@ -2829,7 +2835,7 @@
     if (session.phase === 'clue' && info && !session.revealed && toolOnlyClue(info.clue))
       return hint(`Nothing to reveal: this tile is just its ${info.clue.type === 'dice' ? 'dice' : 'wheel'}`);
     if (session.phase === 'clue' && info && !session.revealed && answerless(info.clue))
-      return hint('Nothing to reveal: this tile has no answer (▦ Done ▶ board when it’s over)');
+      return hint('Nothing to reveal: this tile is just its slides (▦ Done ▶ board when it’s over)');
     const wasFinalQuestion = session.phase === 'final' && session.finalStep === 'question';
     revealStep(session, game);
     if (answerShowing(session)) {
@@ -6841,7 +6847,11 @@
         if (n) partnerNumber(n);
       } else if (buzzing && !n) {
         // 0: reset the buzzers (nobody locked out, open for everyone). 1–9 pick a player by hand, over any phone's buzz.
-        openBuzzers(true);
+        // (A tile with no answer step before U: it only lets go of who's picked, and opens nothing.)
+        if (waitsForU) {
+          selected = [];
+          saySelected();
+        } else openBuzzers(true);
       } else if (!n) {
         // 0: everyone, or no one (a group award is 0, then Enter).
         selected = selected.length === session.players.length ? [] : session.players.map((p) => p.id);
@@ -6913,9 +6923,11 @@
             hint('Everyone is judged: Esc goes back to the board');
             break;
           }
-          // Every phone passed: nobody is left to award; the answer comes next (👁 Reveal answer wears the ring).
+          // Every phone passed: nobody is left to award; the answer comes next (👁 Reveal answer wears the ring), or the
+          // board on a tile with no answer step; with question slides left, the next of them.
           if (allPassed) {
-            hint('Everyone passed: N reveals the answer, 0 lets them all buzz again');
+            const then = { slide: 'shows the next slide', answer: 'reveals the answer', board: 'goes back to the board' };
+            hint(`Everyone passed: N ${then[questionNext(session, game, info.clue)]}, 0 lets them all buzz again`);
             break;
           }
         }

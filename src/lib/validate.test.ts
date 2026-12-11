@@ -26,7 +26,7 @@ import { newBoardGameRound, SPACE_KINDS } from './boardgame';
 import { newRpgRound, newVariant } from './rpg';
 import { addClueSlide, setClueType } from './ops';
 import { addCard } from './partner';
-import { BOARDS, type BoardName } from './placement.fixtures';
+import { boardOf, BOARDS, type BoardName } from './placement.fixtures';
 import { wagerShow } from './wagertile.fixtures';
 import {
   byHand,
@@ -363,6 +363,27 @@ describe('✍ multiple choice', () => {
     expect(missing()).toBe(before + 1);
     delete clue.wager;
     expect(missing()).toBe(before);
+  });
+
+  it('a tile with no answer step: an empty slide in its own words, and a card’s name never compared with the answer it keeps', () => {
+    const game = jeopardyGame();
+    const round = game.rounds[0] as BoardRound;
+    for (const c of round.categories) for (const cl of c.clues) setSlideText(cl.questionSlide, 'Q?');
+    const [one, two, three] = round.categories[0].clues;
+    one.noAnswer = true;
+    one.questionSlide.elements = [];
+    const about = (re: RegExp) =>
+      validate(game)
+        .filter((p) => p.tab === 0 && re.test(p.text))
+        .map((p) => p.text);
+    expect(about(/nothing on|no question/)).toEqual(['Jeopardy!: 1 tile with nothing on its slide']);
+    for (const cl of [two, three]) Object.assign(cl, { noAnswer: true, questionSlide: { background: {}, elements: [] } });
+    expect(about(/nothing on|no question/)).toEqual(['Jeopardy!: 3 tiles with nothing on their slides']);
+    setSlideText(one.answerSlide, 'Shrek');
+    one.cards = [{ id: 'c1', to: 'nobody', name: 'Shrek tip', ...textSlide('He has layers') }];
+    expect(about(/repeats what/)).toEqual([]);
+    delete one.noAnswer;
+    expect(about(/repeats what/)).toHaveLength(1);
   });
 
   it('a 💰 Everyone wagers tile’s 🎁 reward that points nowhere is said as any tile’s, by its round', () => {
@@ -1784,6 +1805,12 @@ describe('how many Daily Doubles and 🤝 partner clues a board has, wants and h
       [{ want: 5, placed: 0, most: 5 }, 5, null, '0 on the board · Start places 5 at random (on written tiles, 5 at most)'],
     ],
     [
+      'Just slides tiles',
+      // (No room on a 📽️ tile for either, though its kept answer is written.)
+      [{ want: 3, placed: 0 }, 3, null, '0 on the board · Start places 3 at random (one a category, 3 at most)'],
+      [{ want: 5, placed: 0, most: 5 }, 5, null, '0 on the board · Start places 5 at random (on written tiles, 5 at most)'],
+    ],
+    [
       'fewer spots than the count',
       [{ want: 2, placed: 0 }, 2, null, '0 on the board · Start places 2 at random (one a category, 2 at most)'],
       [{ want: 2, placed: 0, most: 2 }, 2, null, '0 on the board · Start places 2 at random (on written tiles, 2 at most)'],
@@ -1792,6 +1819,12 @@ describe('how many Daily Doubles and 🤝 partner clues a board has, wants and h
     const r = BOARDS[name]();
     expect(dds(r)).toEqual(dd);
     expect(partners(r)).toEqual(pt);
+  });
+
+  it('a board of 📽️ Just slides tiles alone has room for neither', () => {
+    const r = boardOf(['SS', 'Ss'], { dailyDoubleCount: 1, partnerCount: 2 });
+    expect([dailyDoublesMost(r), partnerTilesMost(r), dailyDoublesShort(r)]).toEqual([0, 0, null]);
+    expect(partnerTilesShort(r)).toEqual({ want: 0, placed: 0, most: 0 });
   });
 
   it('a box left out asks for 1 Daily Double and no partner clue; a board past its box says so, but for a 🤝 box of 0', () => {

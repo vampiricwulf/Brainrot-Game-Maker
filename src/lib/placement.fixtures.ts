@@ -2,7 +2,7 @@
 // ops.test.ts and validate.test.ts), drawn as grids: a row of clues a string, a category a letter across.
 import { newRound, setSlideText, type BoardRound, type Clue } from './model';
 
-/** What a tile of each letter is. (A small d, p or w: Empty, so it doesn't play.) */
+/** What a tile of each letter is. (A small d, p, w or s: Empty, so it doesn't play.) */
 const TILES: Record<string, (cl: Clue) => void> = {
   // A standard tile with a written question and answer.
   '.': () => {},
@@ -20,6 +20,9 @@ const TILES: Record<string, (cl: Clue) => void> = {
   // 💰 Everyone wagers.
   W: (cl) => (cl.wager = true),
   w: (cl) => Object.assign(cl, { wager: true, empty: true }),
+  // 📽️ Just slides (its answer slide kept, unused).
+  S: (cl) => (cl.noAnswer = true),
+  s: (cl) => Object.assign(cl, { noAnswer: true, empty: true }),
 };
 
 function write(cl: Clue, q: string, a: string): void {
@@ -51,6 +54,7 @@ export function gridOf(r: BoardRound): string[] {
     if (cl.type === 'dailyDouble') return cl.empty ? 'd' : 'D';
     if (cl.type === 'partner') return cl.empty ? 'p' : 'P';
     if (cl.wager) return cl.empty ? 'w' : 'W';
+    if (cl.noAnswer) return cl.empty ? 's' : 'S';
     if (cl.empty) return '-';
     if (cl.everyone) return 'e';
     return cl.answerSlide.elements.length ? '.' : cl.questionSlide.elements.length ? 'q' : '_';
@@ -67,6 +71,8 @@ export const BOARDS = {
   'hand-placed': () => boardOf(['D.d_.', '.P._.', '..pqD', '.P.__'], { dailyDoubleCount: 4, partnerCount: 5 }),
   // (The first category's only tiles that play are 💰, the second's all are but one, and the third's one is Empty.)
   'wager tiles': () => boardOf(['WWw.', '-W-.', 'W...'], { dailyDoubleCount: 4, partnerCount: 9 }),
+  // (The first category's only tiles that play are 📽️, and the third's one is Empty.)
+  'Just slides tiles': () => boardOf(['S.s.', 'SS.-', 'S..S'], { dailyDoubleCount: 4, partnerCount: 9 }),
   'fewer spots than the count': () => boardOf(['__-', '.q-', '_.-'], { partnerCount: 6, dailyDoubleCount: 6 }),
 } satisfies Record<string, () => BoardRound>;
 export type BoardName = keyof typeof BOARDS;

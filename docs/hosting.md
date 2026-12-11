@@ -85,7 +85,8 @@ In two-window mode, **📺 Open it now** (or **Start game**) opens the audience 
 > them only to you.
 
 **🖨 Answer key** (under the mode cards, in **❔ Help** during the game, and in one window the status line's "check
-your 🖨 answer key" while a clue's answer is hidden, with **📄 Save** beside it) opens every round's clues, answers and host
+your 🖨 answer key" while a clue's answer is hidden, or "what's hidden: 🖨 answer key" on a tile ticked No answer with a
+card still covered, with **📄 Save** beside it) opens every round's clues, answers and host
 notes, the Final, the questions that ❓ Ask a question buttons ask (each by where its button is: “Space 12”, “Cave ·
 Riddle cat”, a wheel's slice) and the tiebreaker on a sheet in a window of its own, with a 🖨 Print button: keep that
 window off your stream. **📄 Save it as a file** saves the same page to open on your phone (the desktop app always
@@ -296,7 +297,8 @@ words and color), or on the stage from a picture's menu (**🙈 Hide it under a 
 
 **A reveal board**: make a tile whose slide holds covered pictures (cards 1, 2, 3…), and tick **No answer (just its
 slides)** in its clue editor. In play, uncover them one by one as the players (or teams) pick them. There's no
-**👁 Reveal answer** on that tile: after its last slide the blue button is **▦ Done ▶ board**.
+**👁 Reveal answer** on that tile: after its last slide the blue button is **▦ Done ▶ board**. With phone buzzers on, they
+stay off on that tile until you press `U`: a number key only picks a player, and `0` lets go of them.
 
 ### Questions that give tokens
 
@@ -546,7 +548,8 @@ latecomer's phone can be checked mid-show. Opening a tile ends a test that's run
 ### Buzzing
 
 - The buzzers open when the clue does, or when you press `U` (**🔔 Open the buzzers**), as **⚖ Rules › Countdown** says.
-  Changed during the game, it counts from the next clue.
+  Changed during the game, it counts from the next clue. On a tile ticked **No answer** they always wait for `U`: until
+  then `1`–`9` only picks a player (the phones still say "Get ready…", with no Pass) and `0` lets go of them.
 - The fastest reaction wins, timed on each phone, so the usual delay of a phone's connection doesn't cost the buzz. A very
   slow one (more than about 0.4 s there and back) can still lose a close race.
 - Every buzz is listed in the panel, fastest first. A wrong answer locks that player out and the next one answers.

@@ -398,7 +398,7 @@ After U, on a tile with no answer step, three lines of the row and one key hint 
 | `Everyone passed: reveal the answer, or ↺ Reset to let them all buzz again` (`:2356`) | `Everyone passed: ▦ Done ▶ board, or ↺ Reset to let them all buzz again` |
 | `✔ Answered: reveal the answer, or 🔔 open the buzzers again` (`:2366`) | `✔ Answered: ▦ Done ▶ board, or 🔔 open the buzzers again` |
 | `Everyone missed: reveal the answer, or U / ↺ Reset lets them all buzz again` (`:2369`) | `Everyone missed: ▦ Done ▶ board, or U / ↺ Reset lets them all buzz again` |
-| `Everyone passed: N reveals the answer, 0 lets them all buzz again` (`Play.svelte:6858`) | `Everyone passed: N goes back to the board, 0 lets them all buzz again` |
+| `Everyone passed: N reveals the answer, 0 lets them all buzz again` (`Play.svelte:6858`) | `Everyone passed: N goes back to the board, 0 lets them all buzz again` (on any tile with question slides still to come: `N shows the next slide`) |
 
 **Without phone buzzers nothing changes:** the one player picked is shown as answering on the stage, as on any tile
 (`Play.svelte:2439`). See the questions at the end.

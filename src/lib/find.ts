@@ -2,7 +2,18 @@
 // rounds (and a tile's or a Final's 🤫 cards, by their words or names), RPG screens and what's on them, board-game
 // spaces and zones, items, stats, shops, wheels, dice, deals, 🤫 cards, media files — with the place to go to
 // (nav.svelte.ts's goTo, as the History tab's Go there).
-import { categoryLabel, clueCardName, formatPoints, questionSlides, roundName, savedCardName, type Action, type Game, type Slide } from './model';
+import {
+  categoryLabel,
+  clueCardName,
+  formatPoints,
+  playsNoAnswer,
+  questionSlides,
+  roundName,
+  savedCardName,
+  type Action,
+  type Game,
+  type Slide,
+} from './model';
 import type { ClueSide, Place } from './historylabel';
 import { spaceActions } from './boardlists';
 import { libraryMedia } from './phonecopies';
@@ -101,8 +112,11 @@ export function findAll(game: Game, query: string, limit = 200): Hit[] {
             round: r.id,
             part: { kind: 'clue', category: cat.id, clue: clue.id, side, ...(slide ? { slide } : {}) },
           });
-          look('❓', slideWords(clue.questionSlide), `${where} › Question${clue.extraSlides?.length ? ' 1' : ''}`, at('q'), '[data-field="q"]');
-          clue.extraSlides?.forEach((sl, j) => look('❓', slideWords(sl), `${where} › Question ${j + 2}`, at('q', sl.id), '[data-field="q"]'));
+          // (A tile with no answer step asks nothing: its slides are "Slide", as its editor's tabs name them.)
+          const slidesOnly = playsNoAnswer(clue);
+          const slide = slidesOnly ? 'Slide' : 'Question';
+          look('❓', slideWords(clue.questionSlide), `${where} › ${slide}${clue.extraSlides?.length ? ' 1' : ''}`, at('q'), '[data-field="q"]');
+          clue.extraSlides?.forEach((sl, j) => look('❓', slideWords(sl), `${where} › ${slide} ${j + 2}`, at('q', sl.id), '[data-field="q"]'));
           // The tile's 🤫 cards (in the order the clue editor's tabs have them, before the answer), by their words or
           // names.
           clue.cards?.forEach((card, j) =>
@@ -114,7 +128,8 @@ export function findAll(game: Game, query: string, limit = 200): Hit[] {
               field([[card.name, '[data-field="card-name"]']]) ?? '[data-field="card"]',
             ),
           );
-          look('💬', slideWords(clue.answerSlide), `${where} › Answer`, at('a'), '[data-field="a"]');
+          // (Its kept answer slide has no tab to go to.)
+          if (!slidesOnly) look('💬', slideWords(clue.answerSlide), `${where} › Answer`, at('a'), '[data-field="a"]');
           // Its multiple choices, the box of the one that matches (while ✍ is on: they're kept, unused, without it).
           const choices = clue.everyone && clue.type === 'standard' ? (clue.choices ?? []) : [];
           look(

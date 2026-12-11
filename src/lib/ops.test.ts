@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from './testgame';
 import {
   gameRules,
+  dailyDoublesPlaced,
+  isJustSlides,
   isWagerTile,
   newClue,
   newFinalRound,
@@ -618,8 +620,9 @@ describe('💰 an Everyone wagers tile', () => {
     setClueType(round, clue, 'standard', { wager: true });
     expect([clue.type, clue.wager, isWagerTile(clue)]).toEqual(['standard', true, true]);
     expect([one.to, two.to]).toEqual(['nobody', 'nobody']);
-    // The rest of the tile is left as it is.
-    expect(clue).toMatchObject({ everyone: true, noAnswer: true, mustPlay: true, onRight: [] });
+    // The rest of the tile is left as it is. (Not its "no answer step": a wager needs an answer.)
+    expect(clue).toMatchObject({ everyone: true, mustPlay: true, onRight: [] });
+    expect('noAnswer' in clue).toBe(false);
     one.to = 'playing';
     setClueType(round, clue, 'standard', { wager: true });
     expect(one.to).toBe('playing');
@@ -643,6 +646,79 @@ describe('💰 an Everyone wagers tile', () => {
     expect(noPassFixed(clue)).toBe('everyone plays an Everyone wagers tile');
     expect(noPassFixed({ ...clue, everyone: true })).toBe('everyone plays an Everyone wagers tile');
     expect([noPassBadge(clue), noPassBadge({ ...clue, everyone: true })]).toEqual([false, false]);
+  });
+});
+
+describe('📽️ a Just slides tile', () => {
+  it('is a Standard tile with no answer step, whatever Empty says, and never a wager tile', () => {
+    for (const empty of [undefined, true] as const) {
+      const is = (over: Partial<Clue>) => isJustSlides({ ...newClue(), ...(empty ? { empty } : {}), ...over });
+      expect([is({}), is({ noAnswer: true }), is({ wager: true }), is({ wager: true, noAnswer: true })]).toEqual([false, true, false, false]);
+      for (const type of ['dailyDouble', 'partner', 'wheel', 'dice'] as const)
+        expect([is({ type }), is({ type, noAnswer: true })], type).toEqual([false, false]);
+    }
+  });
+
+  /** A tile of a board with everything on it that a change of Type leaves alone (fields of later versions too). */
+  const full = (over: Partial<Clue> = {}) => {
+    const round = newRound('R');
+    const clue = round.categories[0].clues[0];
+    Object.assign(clue, { everyone: true, mustPlay: true, onRight: [], timerSeconds: 20, value: 0, tileFace: { text: 'Mystery' }, hideValue: true, ...over });
+    setSlideText(clue.questionSlide, 'Q');
+    setSlideText(clue.answerSlide, 'A');
+    Object.assign(clue.questionSlide.elements[0], { gives: { token: 'mario' } });
+    return { round, clue };
+  };
+  const KINDS = [
+    ['standard', {}],
+    ['dailyDouble', {}],
+    ['wheel', {}],
+    ['dice', {}],
+    ['partner', {}],
+    ['standard', { wager: true }],
+  ] as const;
+
+  it('is set by setClueType from each Type, which comes back whole; its answer slide is never touched', () => {
+    for (const [type, opts] of KINDS) {
+      const { round, clue } = full();
+      if (type === 'partner') Object.assign(addCard(clue, 'giver')!, { name: 'Tip' });
+      setClueType(round, clue, type, opts);
+      const before = clone(clue);
+      const answer = clone(clue.answerSlide);
+      setClueType(round, clue, 'standard', { slides: true });
+      expect([clue.type, clue.noAnswer, 'wager' in clue, isJustSlides(clue)], type).toEqual(['standard', true, false, true]);
+      expect(clue.answerSlide, type).toEqual(answer);
+      setClueType(round, clue, type, opts);
+      expect('noAnswer' in clue, type).toBe(false);
+      expect(clue, type).toEqual(before);
+    }
+  });
+
+  it('takes its name over any type asked for with it, and a wager tile’s cards for everyone playing go to nobody', () => {
+    const { round, clue } = full();
+    setClueType(round, clue, 'standard', { wager: true });
+    const card = addCard(clue, 'playing')!;
+    setClueType(round, clue, 'dailyDouble', { slides: true });
+    expect([clue.type, clue.noAnswer, 'wager' in clue, card.to]).toEqual(['standard', true, false, 'nobody']);
+  });
+
+  it('a Daily Double made one stays counted by its board’s ⭐ box as any change of Type leaves it', () => {
+    const { round, clue } = full();
+    round.dailyDoubleCount = 0;
+    setClueType(round, clue, 'dailyDouble');
+    expect(round.dailyDoubleCount).toBe(1);
+    setClueType(round, clue, 'standard', { slides: true });
+    expect(dailyDoublesPlaced(round)).toBe(0);
+    // (The box keeps its number, as when one is made Standard.)
+    expect(round.dailyDoubleCount).toBe(1);
+  });
+
+  it('a tile of another type ticked No answer before has an answer step again once its Type changes', () => {
+    for (const type of ['dailyDouble', 'partner', 'wheel', 'dice'] as const) {
+      const { round, clue } = full({ type, noAnswer: true });
+      setClueType(round, clue, type === 'dice' ? 'wheel' : 'dice');
+      expect('noAnswer' in clue, type).toBe(false);
+    }
   });
 });
 
@@ -685,6 +761,7 @@ describe('🤝 partner clues placed at random (randomizePartnerTiles)', () => {
     ['hand-placed', [true], 1, 'D.d_. PPP_P ..pqD .P.__', 3],
     ['hand-placed', [true], 2024, 'D.d_P PPP_. ..pqD .P.__', 3],
     ['wager tiles', [false, true], 1, 'WWwP -W-P WPPP', 5],
+    ['Just slides tiles', [false, true], 1, 'SPsP SSP- SPPS', 5],
     ['fewer spots than the count', [false, true], 1, '__- Pq- _P-', 2],
     ['fewer spots than the count', [false, true], 777777, '__- Pq- _P-', 2],
   ])('land on the same tiles for the same random numbers: %s, keepExisting %j, seed %i', (name, keeps, seed, grid, placed) => {

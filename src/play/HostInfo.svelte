@@ -6,6 +6,7 @@
     clueCardName,
     finalName,
     formatPoints,
+    playsNoAnswer,
     questionSlides,
     slideText,
     type ClueCard,
@@ -281,9 +282,14 @@
     <!-- A clue with several question slides: the one on screen, and the next one coming. -->
     {@const slides = questionSlides(info.clue)}
     {@const at = clueSlideIndex(session, info.clue)}
+    <!-- (A tile with no answer step is its slides: no Answer here, and nothing of the one it keeps. One already up, the tile
+         made Just slides in the editor since, is on screen, so it's said.) -->
+    {@const stepless = playsNoAnswer(info.clue)}
     <!-- (A wheel or dice tile's question comes up once its tool closes. One with nothing to ask is just its tool: no word.) -->
     <div class="label">
-      Question{slides.length > 1 ? ` · slide ${at + 1} of ${slides.length}` : ''}
+      {stepless
+        ? `Slide${slides.length > 1 ? ` ${at + 1} of ${slides.length}` : ''}`
+        : `Question${slides.length > 1 ? ` · slide ${at + 1} of ${slides.length}` : ''}`}
       {session.revealed || toolOnlyClue(info.clue)
         ? ''
         : ownPlayers(session)?.setup
@@ -297,8 +303,10 @@
       <div class="label">Next slide</div>
       <div class="notes">{slideText(slides[at + 1]) || '—'}</div>
     {/if}
-    <div class="label">Answer {session.revealed ? '(on screen)' : '(hidden from viewers)'}</div>
-    <div class="a">{slideText(info.clue.answerSlide) || '—'}</div>
+    {#if !stepless || session.revealed}
+      <div class="label">Answer {session.revealed ? '(on screen)' : '(hidden from viewers)'}</div>
+      <div class="a">{slideText(info.clue.answerSlide) || '—'}</div>
+    {/if}
     {#if info.clue.everyone && info.clue.type === 'standard' && usableChoices(info.clue.choices).length}
       <!-- (Lettered as the phones letter them: those with words only.) -->
       <div class="notes" data-choices-info>
@@ -318,7 +326,7 @@
         {@render cardsInfo(
           cardSlides(clue),
           (c) => (pt ? `${recipientsText(session, pt, rules, c)}${cardOut(c)}` : heldOut(clue.id, c, tileGoesToLabel(clue.type, c.to, false))),
-          (c) => sameAsAnswer(clue, c),
+          (c) => !stepless && sameAsAnswer(clue, c),
         )}
       </div>
     {/if}

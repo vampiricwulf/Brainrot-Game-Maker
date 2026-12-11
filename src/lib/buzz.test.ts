@@ -51,6 +51,8 @@ import {
   buzzIdle,
   buzzMissed,
   buzzNeverOpened,
+  buzzOpensShut,
+  buzzWaitsForU,
   buzzOrder,
   buzzReset,
   buzzTake,
@@ -433,6 +435,30 @@ describe('hostState (what the buzzer room is told)', () => {
       'shownAnswer',
       'title',
     ]);
+  });
+
+  it('a tile with no answer step waits for U: a pick is only a pick, and no Pass, until the host opens the buzzers', () => {
+    const { game, session } = setup();
+    const clue = (game.rounds[0] as BoardRound).categories[0].clues[0];
+    openClue(session, { round: 0, cat: 0, row: 0 }, game);
+    const shut = buzzClueOpened(newBuzz(4), false, 7);
+    // A tile with an answer never waits, its buzzers opened by the host or not.
+    expect([buzzOpensShut(clue), buzzWaitsForU(clue, shut), buzzWaitsForU(undefined, shut)]).toEqual([false, false, false]);
+    clue.noAnswer = true;
+    expect([buzzOpensShut(clue), buzzWaitsForU(clue, shut)]).toEqual([true, true]);
+    expect(passAsk(game, session, shut)).toBeNull();
+    // A reload before U: still waiting. After U, a reload too: an ordinary buzz-in tile.
+    const back = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
+    expect(buzzWaitsForU(clue, back(shut))).toBe(true);
+    const armed = buzzArm(shut, P);
+    expect([buzzWaitsForU(clue, armed), buzzWaitsForU(clue, back(armed)), buzzWaitsForU(clue, null)]).toEqual([false, false, false]);
+    expect(passAsk(game, session, armed)).toEqual({ id: `${clue.id}@7` });
+    // An older wheel tile with a question, ticked No answer: the same. One with nothing to ask has nobody to wait for, and
+    // Everyone wagers has its answer step.
+    clue.type = 'wheel';
+    expect(buzzOpensShut(clue)).toBe(true);
+    expect(buzzOpensShut({ ...clue, questionSlide: { background: {}, elements: [] }, answerSlide: { background: {}, elements: [] } })).toBe(false);
+    expect(buzzOpensShut({ ...clue, type: 'standard', wager: true })).toBe(false);
   });
 
   it('Pass: an ordinary buzz-in clue takes passes, in a round named by the clue and when its passes began', () => {

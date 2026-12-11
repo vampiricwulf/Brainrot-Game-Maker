@@ -15,6 +15,7 @@ import {
   newClue,
   newId,
   newTextEl,
+  playsNoAnswer,
   questionSlides,
   textSlide,
   type Action,
@@ -323,15 +324,25 @@ export function setNoPass(clue: Clue, on: boolean): void {
  *
  * `wager`: 💰 Everyone wagers, a standard tile with Clue.wager (so `type` is 'standard'); any other choice takes it off.
  * Its cards go to everyone playing or nobody, as a Final's: one that goes to someone the tile doesn't have now goes to
- * nobody, either way. Its ✍, No answer, No Pass and 🎁 are left alone.
+ * nobody, either way. Its ✍, No Pass and 🎁 are left alone.
+ *
+ * `slides`: 📽️ Just slides, a standard tile with Clue.noAnswer; any other choice takes it off. Its answer slide is never
+ * touched: it's kept for when the Type changes again.
  */
-export function setClueType(round: BoardRound, clue: Clue, type: ClueType, { wager = false }: { wager?: boolean } = {}): boolean {
-  if (wager) type = 'standard';
+export function setClueType(
+  round: BoardRound,
+  clue: Clue,
+  type: ClueType,
+  { wager = false, slides = false }: { wager?: boolean; slides?: boolean } = {},
+): boolean {
+  if (wager || slides) type = 'standard';
   const was = clue.type;
   const playing = (c: ClueCard) => c.to === 'playing';
   for (const c of cardSlides(clue)) if (wager ? !playing(c) : playing(c)) c.to = 'nobody';
   if (wager) clue.wager = true;
   else delete clue.wager;
+  if (slides) clue.noAnswer = true;
+  else delete clue.noAnswer;
   const copy = type === 'partner' && was !== 'partner' && answerCardDue(round, clue);
   clue.type = type;
   if (type === 'partner') {
@@ -361,10 +372,10 @@ export function setClueType(round: BoardRound, clue: Clue, type: ClueType, { wag
 /**
  * Whether a 🤝 partner clue pasted or copied onto a tile of this round gets a copy of its answer on Card 1, as one made
  * by hand does (answerCardDue): one with no cards yet, or whose Card 1 goes to the giver (on a card set up for the
- * guesser or the others, the answer would show to them).
+ * guesser or the others, the answer would show to them). Never one with no answer step: the answer it keeps isn't seen.
  */
 export function pastedCardDue(round: BoardRound, clue: Clue): boolean {
-  if (clue.type !== 'partner' || clue.empty || !answerCardDue(round, clue)) return false;
+  if (clue.type !== 'partner' || clue.empty || playsNoAnswer(clue) || !answerCardDue(round, clue)) return false;
   const first = cardSlides(clue)[0];
   return !first || first.to === 'giver';
 }

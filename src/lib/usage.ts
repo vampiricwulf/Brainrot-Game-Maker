@@ -9,10 +9,12 @@ import {
   isBoard,
   isBoardGame,
   isFinal,
+  playsNoAnswer,
   questionSlides,
   roundName,
   savedCardName,
   type Action,
+  type Clue,
   type EmbedEl,
   type Game,
   type Id,
@@ -83,6 +85,9 @@ export function mediaPaths(game: Game, id: string): Path[] {
   return pathsWhere(game, font ? (_k, v) => typeof v === 'string' && v.includes(font) : (_k, v) => v === id, { sounds: true });
 }
 
+/** A tile's answer slide in a place's words: one with no answer step keeps it, shown nowhere, for when its Type changes. */
+const answerWords = (clue: Clue): string => (playsNoAnswer(clue) ? '(answer slide, kept)' : '(answer)');
+
 /** `empty`: empty tiles' slides too (kept for when the tile is used again: their files are still in use). */
 export function allSlides(game: Game, { empty = false } = {}): SlideRef[] {
   const out: SlideRef[] = [];
@@ -94,7 +99,7 @@ export function allSlides(game: Game, { empty = false } = {}): SlideRef[] {
           const where = `${roundName(r, ri)} · ${categoryLabel(c)} #${i + 1}${cl.empty ? ' (empty tile)' : ''}`;
           out.push({ slide: cl.questionSlide, where: `${where} (question)` });
           cl.extraSlides?.forEach((slide, j) => out.push({ slide, where: `${where} (question slide ${j + 2})` }));
-          out.push({ slide: cl.answerSlide, where: `${where} (answer)` });
+          out.push({ slide: cl.answerSlide, where: `${where} ${answerWords(cl)}` });
           // A tile's 🤫 cards. (Without them, 🖼️ Media's Remove unused would delete the cards' pictures.)
           cardSlides(cl).forEach((slide, j) => out.push({ slide, where: `${where} (${clueCardWords(slide, j)})` }));
         });
@@ -146,8 +151,12 @@ export function allSlides(game: Game, { empty = false } = {}): SlideRef[] {
   return out;
 }
 
-/** A slide item with a cover (🙈 Hidden in play), and where it is: “Round 2 › Debate #3 (question) › Card 2 (blurred)”. */
-export type CoveredItem = { el: SlideElement; slide: Slide; where: string };
+/**
+ * A slide item with a cover (🙈 Hidden in play), and where it is: “Round 2 › Debate #3 (question) › Card 2 (blurred)”.
+ * `kept`: on the answer slide a tile with no answer step keeps, shown nowhere (the tile's Type may bring it back, so a
+ * button aimed at it is kept too: refs.ts actionProblem).
+ */
+export type CoveredItem = { el: SlideElement; slide: Slide; where: string; kept?: true };
 
 /** What a cover's look adds to its card's name in coveredItems (a numbered card says nothing more). */
 const COVER_WORDS: Record<string, string> = { card: '', blur: ' (blurred)', hidden: ' (gone)' };
@@ -159,9 +168,16 @@ const COVER_WORDS: Record<string, string> = { card: '', blur: ' (blurred)', hidd
  */
 export function coveredItems(game: Game): CoveredItem[] {
   const out: CoveredItem[] = [];
-  const add = (slide: Slide, where: string) => {
+  const add = (slide: Slide, where: string, kept = false) => {
     const covered = slide.elements.filter((e) => e.cover);
-    covered.forEach((el, i) => out.push({ el, slide, where: `${where} › Card ${el.cover?.label || i + 1}${COVER_WORDS[el.cover?.look ?? 'card'] ?? ''}` }));
+    covered.forEach((el, i) =>
+      out.push({
+        el,
+        slide,
+        where: `${where} › Card ${el.cover?.label || i + 1}${COVER_WORDS[el.cover?.look ?? 'card'] ?? ''}`,
+        ...(kept ? { kept } : {}),
+      }),
+    );
   };
   game.rounds.forEach((r, ri) => {
     const name = roundName(r, ri);
@@ -171,7 +187,7 @@ export function coveredItems(game: Game): CoveredItem[] {
           if (cl.empty) return;
           const where = `${name} › ${categoryLabel(c)} #${i + 1}`;
           questionSlides(cl).forEach((slide, j) => add(slide, `${where} (question${j ? ` slide ${j + 1}` : ''})`));
-          add(cl.answerSlide, `${where} (answer)`);
+          add(cl.answerSlide, `${where} ${answerWords(cl)}`, playsNoAnswer(cl));
         });
     else if (isFinal(r)) {
       questionSlides(r).forEach((slide, j) => add(slide, `${name} › question${j ? ` slide ${j + 1}` : ''}`));

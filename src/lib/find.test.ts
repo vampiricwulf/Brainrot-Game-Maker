@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { findAll, snippet } from './find';
-import { newGame, textSlide } from './model';
+import { isBoard, newGame, setSlideText, textSlide } from './model';
 import { addSampleGame } from './samples';
 import { newWheel } from './tools';
 
@@ -15,6 +15,25 @@ describe('Find', () => {
     expect(hits[0].place).toMatchObject({ tab: 'round', part: { kind: 'clue', side: 'a' } });
     // Go there puts the focus in the Answer field.
     expect(hits[0].focus).toBe('[data-field="a"]');
+  });
+
+  it('a tile with no answer step: its slides are “Slide”, and its kept answer is in no hit', () => {
+    const g = newGame();
+    addSampleGame(g);
+    const hit = findAll(g, 'minecraft')[0];
+    const part = hit.place.tab === 'round' && hit.place.part?.kind === 'clue' ? hit.place.part : null;
+    const clue = g.rounds
+      .flatMap((r) => (isBoard(r) ? r.categories : []))
+      .flatMap((c) => c.clues)
+      .find((c) => c.id === part!.clue)!;
+    clue.noAnswer = true;
+    expect(findAll(g, 'minecraft')).toEqual([]);
+    setSlideText(clue.questionSlide, 'Pick a zebrafinch');
+    expect(findAll(g, 'zebrafinch').map((h) => [h.where, h.focus])).toEqual([['Jeopardy! › Gaming › $400 › Slide', '[data-field="q"]']]);
+    clue.extraSlides = [{ id: 's2', ...textSlide('Another zebrafinch') }];
+    expect(findAll(g, 'zebrafinch').map((h) => h.where)).toEqual(['Jeopardy! › Gaming › $400 › Slide 1', 'Jeopardy! › Gaming › $400 › Slide 2']);
+    delete clue.noAnswer;
+    expect(findAll(g, 'minecraft')).toHaveLength(1);
   });
 
   it('says Category alike for boards and Finals, gives spaces their own icon, and the field to focus', () => {

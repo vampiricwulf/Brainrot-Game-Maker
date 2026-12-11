@@ -467,6 +467,8 @@ describe('made by hand, Card 1 is a copy of the answer (as one placed at random)
     ];
     let pasted = copyClue(c);
     expect(pastedCardDue(r, pasted)).toBe(true);
+    // (One ticked No answer before that was a Type keeps an answer nobody sees: it goes on no card.)
+    expect(pastedCardDue(r, { ...pasted, noAnswer: true })).toBe(false);
     expect(pastedPartnerCard(r, pasted)).toBe(true);
     expect(cards()).toEqual([
       ['A 0.0', 'giver', 'Read it to {guesser}'],

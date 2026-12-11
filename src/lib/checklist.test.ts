@@ -384,6 +384,52 @@ it('goes to a 💰 Everyone wagers tile with no answer, its kept No answer tick 
   expect([line()?.text, line()?.place]).toMatchObject(['Jeopardy!: 1 clue with no answer', { part: { clue: clue.id } }]);
 });
 
+describe('📽️ Just slides tiles in the checklist', () => {
+  /** A finished board but for one Just slides tile, its answer kept from before. */
+  const withSlides = () => {
+    const game = jeopardyGame();
+    game.settings.buzzer = true;
+    const board = game.rounds[0] as BoardRound;
+    board.dailyDoubleCount = 0;
+    fill(board);
+    const clue = board.categories[1].clues[2];
+    setSlideText(clue.answerSlide, 'Shrek');
+    setClueType(board, clue, 'standard', { slides: true });
+    return { game, board, clue, line: () => checklistLines(game, validate(game)).find((l) => l.tab === 0) };
+  };
+
+  it('an empty slide is “nothing on its slide”, a clue to finish among others, never “no question”', () => {
+    const { board, clue, line } = withSlides();
+    expect(line()).toBeUndefined();
+    clue.questionSlide.elements = [];
+    expect(line()!.text).toBe('Jeopardy!: 1 tile with nothing on its slide');
+    expect(line()!.place).toMatchObject({ part: { kind: 'clue', clue: clue.id } });
+    board.categories[2].clues[0].answerSlide.elements = [];
+    expect(line()!.text).toBe('Jeopardy!: 2 clues to finish');
+    const other = board.categories[3].clues[0];
+    other.noAnswer = true;
+    other.questionSlide.elements = [];
+    expect(line()!.details).toEqual(['Jeopardy!: 1 clue with no answer', 'Jeopardy!: 2 tiles with nothing on their slides']);
+    expect(line()!.text).toBe('Jeopardy!: 3 clues to finish');
+  });
+
+  it('its empty 🤫 card gets no ⧉ Same as the answer: the answer it keeps goes on no card', () => {
+    const { game, board, clue, line } = withSlides();
+    const card = addCard(clue)!;
+    expect(line()!.text).toMatch(/card 1 is empty/);
+    expect(line()!.answerCard).toBeUndefined();
+    const place = {
+      tab: 'round',
+      round: board.id,
+      part: { kind: 'clue', category: board.categories[1].id, clue: clue.id, side: 'card', slide: card.id },
+    } as const;
+    expect(answerCardAt(game, place)).toBeNull();
+    setClueType(board, clue, 'standard');
+    expect(line()!.answerCard).toEqual(place);
+    expect(answerCardAt(game, place)?.card).toBe(card);
+  });
+});
+
 describe('🤝 partner clues in the checklist', () => {
   it('counts a partner clue whose card is empty as a clue to finish, and goes to it', () => {
     const game = jeopardyGame();

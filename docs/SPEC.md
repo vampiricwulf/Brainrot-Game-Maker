@@ -167,11 +167,13 @@ Clue {
   timerSeconds?: number | null,     // override
   tileFace?: { text?: RichText, image?: MediaRef },  // optional custom tile face instead of the value ("???", emoji, meme)
   empty?: boolean,                  // blank tile (not playable)
-  noAnswer?: true                   // No answer (just its slides): no Reveal step, ▦ Done ▶ board after the last slide;
-                                    //   its answer slide is kept, unused (a board of covered pictures, say)
+  noAnswer?: true                   // 📽️ Just slides, on a 'standard' tile (isJustSlides): no Reveal step, ▦ Done ▶ board
+                                    //   after the last slide; its answer slide is kept, unused, for when the Type changes.
+                                    //   Beside another type (ticked there before it was a Type) it stays, and the tile
+                                    //   plays with no answer step too. Gone from a 💰 wager tile as the game loads
   wager?: true                      // 💰 Everyone wagers, on a 'standard' tile only: it plays as a Final does and closes back
                                     //   to its board (§6.4, "An Everyone wagers tile"). Beside another type it makes the tile
-                                    //   'standard' again as the game loads. noAnswer and mustPlay are kept on it, unused
+                                    //   'standard' again as the game loads. mustPlay is kept on it, unused
 }
 // An app from before 💰 Everyone wagers keeps the field as it saves, but doesn't know it:
 // - It shows and plays the tile as a plain one for its value (✍ Everyone answers, if that's ticked).
@@ -469,7 +471,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   that isn't the default. Before the game, under a rule some rounds set their own way, a muted line names them, by name
   only ("Double Jeopardy! sets its own", "Round 1 & Round 2 set their own": rulesgist.ts roundsOwning). With phone buzzers on, Countdown has **Open the buzzers** (When the clue opens / When I press U
   (after reading it)), before and during the game, after the auto-start tick: set mid-game, it counts from the next
-  clue (a clue already open keeps how it opened); its closed line says "Buzzers open on U" when that's set. With phone
+  clue (a clue already open keeps how it opened; a tile with no answer step always opens on U); its closed line says "Buzzers open on U" when that's set. With phone
   buzzers off it isn't shown (the value is kept). The 📱 chip's pop-up says it in one line ("Buzzers open with the clue ·
   ⚖ Rules ›"), whose ⚖ Rules › opens this window with the select ringed and the keys in it. At the window's foot, after
   Every round, **📺 On stream** (OnStream.svelte, the pre-game fold's body, `during`): the cover card's words, the
@@ -509,13 +511,14 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
 - **Daily Doubles**: toggle any tile as a DD by hand, or press **Randomize Daily Doubles** to place `dailyDoubleCount`
   of them at random, one a category (asked for more, it places what fits, says “Placed 6 of 8 Daily Doubles: one a
   category”, and the box then says 6; at 0 it's greyed). Placement is weighted toward the lower (higher-value) rows like
-  on TV, and it never picks empty, wheel/dice or 💰 Everyone wagers tiles. The hint under it says how many are on the board and how many
+  on TV, and it never picks empty, wheel/dice or 💰 Everyone wagers tiles, nor one with no answer step (`Clue.noAnswer`). The hint under it says how many are on the board and how many
   Start game places, by the checklist's rule. ⭐ Daily Doubles and 🤝 Partner clues sit on a line of their own under the
   row values, as two fixed columns (one on a phone), each hint under its box, so a box never moves while you type; the
   two hints are level, even where Partner clues' Plays and 🤫 Card take a second line (a laptop). Pressing it again re-rolls the placement. The DD positions are visible only in the editor and the host view.
 - **🤝 Partner clues** (PARTNER-CLUES-SPEC.md §21, P4): make any tile one by hand, or set how many next to ⭐ Daily
   Doubles and press **🔀 Randomize** to place `partnerCount` of them at random, spread over the categories, only on
-  tiles with a written question and answer and never on a Daily Double or a 💰 Everyone wagers tile. A tile that was a partner clue keeps its own
+  tiles with a written question and answer and never on a Daily Double, a 💰 Everyone wagers tile or a tile with no answer
+  step (the answer it keeps is unused). A tile that was a partner clue keeps its own
   rules and cards; any other plays the round's game (`partnerGame`, Describe it by default) with a first 🤫 card that
   copies the tile's answer (or an empty one, `partnerCardFrom`). Start game places the ones still missing. One made or
   pasted by hand raises the box to the number on the board, as a Daily Double does, and the Plays and 🤫 Card choices
@@ -1111,8 +1114,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
 
 - **Dual window** (📺 Separate audience window)
   - *Host window*: board, host-only info (answer preview, host notes, clue value, and type indicator,
-    including Daily Doubles before they are revealed: the host's board marks a Daily Double, 🤝 partner, 💰 wager or ✍ tile still
-    to play with ⭐, 🤝, 💰 or ✍ in its corner, never in one window nor in the editor's previews of the board), scoring
+    including Daily Doubles before they are revealed: the host's board marks a Daily Double, 🤝 partner, 💰 wager, ✍ or 📽️
+    Just slides tile still to play with ⭐, 🤝, 💰, ✍ or 📽️ in its corner, never in one window nor in the editor's previews of the board), scoring
     panel, media controls, timer controls, and tools.
   - *Audience window*: opened with a button. Clean, full-screen friendly, no controls, and never shows answers until the
     host reveals them. Meant to be captured in OBS (window capture). It mirrors state via `postMessage`.
@@ -1910,7 +1913,7 @@ there.
      open hint, which goes once anyone has passed), and the chips of who passed fade (opacity 0.55) with "passed" in
      their mark's place, so no chip changes width. Once every player not out of the clue has passed, "Everyone passed:
      reveal the answer, or ↺ Reset to let them all buzz again" (the status line just "everyone passed"; Enter with
-     nobody selected says N reveals it and 0 lets them all buzz again) and 👁 Reveal answer wears the ring, the
+     nobody selected says N reveals it, or shows the next question slide while there is one, and 0 lets them all buzz again) and 👁 Reveal answer wears the ring, the
      buzzers-never-opened item no longer asked; a countdown up then stops, as its own step (“Countdown stopped:
      everyone passed”: Ctrl+Z puts it back with the time it had left). ↺ Reset buzzers (0, or U while someone answers)
      is a step too: Ctrl+Z puts the buzzers back as they were, with the buzz order, who missed it and the round of
@@ -2058,8 +2061,23 @@ there.
    - *No answer* (`Clue.noAnswer`, `answerless()` in session.ts, as a wheel or dice tile with nothing to ask): its
      question slides are all it shows (a board of covered pictures the host uncovers as the players or teams pick them,
      say). There's no 👁 Reveal answer anywhere (the flow row, the stage's menu, the check): after its last slide the
-     blue button is ▦ Done ▶ board, and `R` only says "Nothing to reveal: this tile has no answer (▦ Done ▶ board when
-     it's over)". Scoring works as on any clue.
+     blue button is ▦ Done ▶ board, and `R` (as a click on its last slide) only says "Nothing to reveal: this tile is just
+     its slides (▦ Done ▶ board when it's over)". The status line says **📽️ Just slides** (a Standard tile; "No answer step"
+     on another type's), never "Answer hidden"; in one window, while its slide still has something covered, it adds
+     "· what's hidden: 🖨 answer key", the words a link to the sheet. With the audience window open the host's info box has
+     "Slide 2 of 5 (on screen)" and no Answer, and the host's own board marks a Just slides tile 📽️. The answer slide it
+     keeps, unused, is drawn, offered, copied and compared nowhere. Scoring works as on any clue.
+     **Its phone buzzers stay off until U**, whatever Open the buzzers says (`buzzOpensShut`, `buzzWaitsForU` in buzz.ts:
+     every such tile that buzzes at all, so not a ✍ one, a Daily Double, a partner clue or a wheel or dice tile with nothing
+     to ask). Until then a player picked (1–9, a click) is only picked, for ✔ / ✘ / ＋ / −: nobody is answering on the stage
+     or the phones, which say "Get ready… / Don't buzz yet" with no Pass; `0` lets go of the pick and opens nothing, there's
+     no ↺ Reset, and the buzzers' row says "Buzzers off on this tile until you open them (U) · 1–6 only picks a player, 0
+     lets go". `U` (or 🔔 Open the buzzers, there with a player picked too) lets the pick go and opens them: an ordinary
+     buzz-in tile from then on, till it's opened again, and viewers see "🔔 Buzz now!" as in a game set to "When I press U". Its row then says ▦ Done ▶ board where an ordinary tile's says
+     reveal the answer.
+     **▦ Done's check asks about a picked player only with points to give**: "Ann is picked and has no points for this tile
+     yet." when the amount its buttons would give (the Amount box, else the tile's value) isn't 0, never at 0; nor, on a ✍
+     one, about the answers not judged when that amount is 0.
 3. Optional timer starts automatically or manually: ⚖ Rules › Countdown's **Start the countdown when a question shows**
    starts it as a clue opens, the tiebreaker opens or a question pop-up shows (`autoTimer`; actions.ts for the pop-up,
    leaving a clue's countdown already running alone), at the question's own seconds, else `defaultTimerSeconds` (0:
@@ -2530,7 +2548,7 @@ moves something adds its line there. The main keys:
 | `T` / `Shift+T` | Start/pause the countdown / 10 more seconds |
 | `Shift+M` | 🔇 Stop sounds: everything viewers hear (§6.7, Playing now): the slide's media paused, game sounds ended, the RPG music silenced until its track changes. `M` mutes the slide's media only |
 | `D` dice · `W` wheel · `O` roll-off (a buzzer tie: 🏁 Roll-off: who answers, never asking; a tie for first at the end: 🏁 Roll-off for the win) · `S` 📊 Standings on screen | Tools |
-| `U` | Buzzer mode: open the buzzers (while someone answers, or once everyone has missed, reset them as `0` does) |
+| `U` | Buzzer mode: open the buzzers (while someone answers, or once everyone has missed, reset them as `0` does). On a tile with no answer step they stay off until `U`: `0` only lets go of the pick till then |
 | `P`, then `1`–`9` | Player N is up: the current picker, or in a board game their turn |
 | `Shift+P` | ★ Next seat picks: the seat after the picker (the last wraps round to the first); in a board game Next turn ▶ |
 | `Shift+Q` | 🏅 Rank (§6.6): then `1`–`9` place players best first, `=` ties, `Backspace` takes the last off, `Enter` gives the points as one step, `Esc` closes |

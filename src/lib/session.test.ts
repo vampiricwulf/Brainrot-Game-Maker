@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from './testgame';
 import {
+  isJustSlides,
   MAX_POINTS,
   migrateGame,
   WAGER_FLOOR,
@@ -388,11 +389,24 @@ describe('flow', () => {
     ['hand-placed', [true], 1, 'DDd_. .P._. ..pqD .PD__', 2],
     ['hand-placed', [true], 777777, 'D.d_. .PD_. .DpqD .P.__', 2],
     ['wager tiles', [false, true], 1, 'WWw. -W-. WDDD', 3],
+    ['Just slides tiles', [false, true], 1, 'SDsD SSD- S..S', 3],
+    ['Just slides tiles', [false, true], 2024, 'SDsD SS.- S.DS', 3],
+    ['Just slides tiles', [false, true], 777777, 'S.sD SSD- SD.S', 3],
     ['fewer spots than the count', [false, true], 1, '__- DD- _.-', 2],
     ['fewer spots than the count', [false, true], 777777, '__- DD- _.-', 2],
   ])('places Daily Doubles on the same tiles for the same random numbers: %s, keepExisting %j, seed %i', (name, keeps, seed, grid, placed) => {
     // (The last: one random number asked for each one placed, none for a place not found.)
     for (const keep of keeps) expect(scattered(randomizeDailyDoubles, 'dailyDoubleCount')(name, keep, seed)).toEqual([grid, placed, placed]);
+  });
+
+  it('a Daily Double ticked No answer, taken off by 🔀 Randomize, leaves a 📽️ Just slides tile no other lands on', () => {
+    const { game } = setup();
+    const round = board(game, 0);
+    round.categories.forEach((c, i) => c.clues.forEach((cl) => (i ? (cl.empty = true) : (cl.noAnswer = true))));
+    const older = round.categories[0].clues[0];
+    older.type = 'dailyDouble';
+    expect(randomizeDailyDoubles(round, 3, () => 0.5)).toBe(0);
+    expect(isJustSlides(older)).toBe(true);
   });
 
   it('runs the round intro steps and detects tied leaders', () => {

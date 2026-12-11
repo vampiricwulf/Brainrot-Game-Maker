@@ -22,6 +22,7 @@ import {
   gameRules,
   isBoard,
   isFinal,
+  isJustSlides,
   MAX_PLAYERS,
   MAX_ROUND_PLATES,
   MAX_POINTS,
@@ -816,6 +817,25 @@ describe('💰 Everyone wagers tiles in saved games', () => {
     const once = JSON.stringify(migrateGame(JSON.parse(text)));
     expect(JSON.stringify(migrateGame(JSON.parse(once)))).toBe(once);
     expect(migrationKeeps(migrateGame(JSON.parse(text)), text)).toBe(true);
+  });
+});
+
+describe('📽️ Just slides tiles in saved games', () => {
+  const plain = (g: unknown) => JSON.parse(JSON.stringify(g));
+  const cluesOf = (g: Game) => (g.rounds[0] as BoardRound).categories[0].clues;
+
+  it('keeps a tile’s “no answer step” and its type, but for a 💰 wager tile’s, which never played by it', () => {
+    for (const type of ['standard', 'dailyDouble', 'partner', 'wheel', 'dice'] as const) {
+      const g = plain(jeopardyGame());
+      const clues = g.rounds[0].categories[0].clues;
+      Object.assign(clues[0], { type, noAnswer: true });
+      Object.assign(clues[1], { type, noAnswer: 'yes' });
+      Object.assign(clues[2], { type, noAnswer: true, wager: true });
+      const [kept, junk, wager] = cluesOf(migrateGame(g));
+      expect([kept.type, kept.noAnswer, isJustSlides(kept)], type).toEqual([type, true, type === 'standard']);
+      expect(['noAnswer' in junk, junk.type], type).toEqual([false, type]);
+      expect(['noAnswer' in wager, wager.wager, wager.type], type).toEqual([false, true, 'standard']);
+    }
   });
 });
 
