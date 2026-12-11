@@ -12,6 +12,7 @@ import {
   clueScored,
   currentClueInfo,
   nameList,
+  answerless,
   playerName,
   score,
   ownPlayers,
@@ -660,7 +661,7 @@ export function createPartner(host: PartnerHost) {
       const steal = partnerSteal(session);
       if (steal && !steal.by && !session.revealed) {
         // (Everyone who could steal it missed: nothing more to judge.)
-        hint(stealOpen() ? stealHint() : 'Everyone missed the steal: R reveals the answer');
+        hint(stealOpen() ? stealHint() : `Everyone missed the steal: ${info && answerless(info.clue) ? 'N goes back to the board' : 'R reveals the answer'}`);
       } else hint(`${judgedText()} (Ctrl+Z takes it back)`);
       return true;
     }

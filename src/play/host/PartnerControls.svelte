@@ -94,7 +94,7 @@
     rivalsOn,
   } from '../../lib/partner';
   import { cardItems, cardLinks, cardWords, phoneCard } from '../../lib/phonecard';
-  import { clueName, nameList, partnerSteal, stealersLeft } from '../../lib/session';
+  import { answerless, clueName, nameList, partnerSteal, stealersLeft } from '../../lib/session';
   import { buzzerOn, remote, roomHasAnswers, roomHasCards, roomHasFiles, roomMembers } from '../../lib/remote.svelte';
   import { cardFileCounts, filesCounted, phoneCan, retryFiles, unputGone } from '../../lib/cardfiles.svelte';
   import { cardsFullText, partnerAnswerId, roomCardsFull, sendOf, teamsOn } from '../../lib/buzz';
@@ -369,7 +369,7 @@
    */
   const steal = $derived(partnerSteal(session));
   const stealers = $derived(steal ? session.players.filter((p) => !steal.out.includes(p.id)) : []);
-  /** Who can still steal it: the others, but not one who missed the steal (none left: only 👁 Reveal answer goes on). */
+  /** Who can still steal it: the others, but not one who missed the steal (none left: only 👁 Reveal answer goes on, or ▦ Done on a tile with no answer step). */
   const stealLeft = $derived(steal ? stealersLeft(session.players, steal, marks) : []);
   /** " · Bob already scored": one of the two scored by hand first (the buttons leave them as they are). */
   const already = $derived(
@@ -855,7 +855,7 @@
       // (A sheet or the scores put up over it: the blue button puts that away first, so this says so too.)
       const o = app.live.overlay?.kind;
       const away = o === 'sheet' ? 'the sheet' : o === 'scoreboard' ? 'the standings' : '';
-      const then = session.revealed ? VERBS.done.label : VERBS.reveal.label;
+      const then = session.revealed || answerless(clue) ? VERBS.done.label : VERBS.reveal.label;
       return {
         text: away
           ? `Next: Next ▶ puts ${away} away (the blue button${keyNote('N', ', or ')}), then ${then}`
@@ -1533,7 +1533,7 @@
         {:else if session.revealed}
           <span class="muted">🔔 Nobody stole it</span>
         {:else if !stealLeft.length}
-          <span class="muted">🔔 Nobody stole it: everyone missed (👁 Reveal answer)</span>
+          <span class="muted">🔔 Nobody stole it: everyone missed ({answerless(clue) ? VERBS.done.label : VERBS.reveal.label})</span>
         {:else}
           <b>🔔 Steal!</b>
           <span>{buzzerOn(game.settings) ? 'The others can buzz in, or choose who:' : 'Who steals it?'}</span>
