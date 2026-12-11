@@ -8,7 +8,8 @@
 // merges, Area Q): its strip of choices on stream and no ✍ pill; in one window the host's Choices line waits for its
 // answer and says “? (secret)”, the space's name nowhere on the page.
 // A button copied in another game and pasted in ⚙ Buttons… during the show says a count, no names; a slide copied there
-// and pasted in a button's ✎ Question… window brings its picture into the game being played.
+// and pasted in a button's ✎ Question… window brings its picture into the game being played, and words typed there on a
+// slide with none take that game's clue font, not the one the editor's copy has since.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
@@ -1361,7 +1362,13 @@ try {
   writeFileSync(resultsPath('boardedit-gold-from.brainrot'), await packGame(goldFrom, { m_coin: gold }));
   writeFileSync(
     resultsPath('boardedit-gold.json'),
-    JSON.stringify({ ...game, id: 'g_boardedit_gold', title: 'Gold here', statFields: [goldField('gold_here')] }),
+    JSON.stringify({
+      ...game,
+      id: 'g_boardedit_gold',
+      title: 'Gold here',
+      statFields: [goldField('gold_here')],
+      theme: { clueFont: "'Anton', Impact, sans-serif" },
+    }),
   );
   await gp.goto(pathToFileURL(file).href);
   await openGameFile(gp, resultsPath('boardedit-gold-from.brainrot'));
@@ -1387,6 +1394,16 @@ try {
     .waitFor();
   if (await goldFresh.isVisible()) await goldFresh.click();
   await gp.getByRole('button', { name: 'Start game ▶' }).click();
+  await gp.locator('.bh').waitFor();
+  // The editor's copy loses its clue font while the game is kept, so the two differ: the game played on with has Anton.
+  await gp.getByRole('button', { name: 'Exit' }).click();
+  await keepAndLeave(gp);
+  await gp.getByRole('button', { name: '🎨 Theme' }).click();
+  const clueFont = gp.getByRole('combobox', { name: 'Clue text font' });
+  assert((await clueFont.inputValue()).includes('Anton'), 'the game was opened with a clue font');
+  await clueFont.selectOption('');
+  await gp.getByRole('button', { name: '▶ Play' }).click();
+  await gp.locator('.resume-card').getByRole('button', { name: '▶ Resume it' }).click();
   await gp.locator('.bh').waitFor();
   await gp
     .locator('.bh')
@@ -1427,6 +1444,32 @@ try {
   assert(
     (await coinRow.count()) === 1 && (await coinRow.locator('.gone').count()) === 0 && coinNotes.length === 0,
     `✎ Question… in a show: a slide pasted from another game has its picture in the game being played (${coinNotes.join(' | ') || 'no note'})`,
+  );
+  // Words typed in the quick boxes of a slide with none (the coin alone): the new text takes the played game's clue font.
+  const typedFont = async (field, text) => {
+    await gq.locator(`textarea[data-field="${field}"]`).fill(text);
+    return gq
+      .locator('.canvas')
+      .getByText(text)
+      .evaluate((e) => getComputedStyle(e).fontFamily);
+  };
+  /** The coin over the open tab's slide, so it has no words. */
+  const coinOver = async (item) => {
+    await gq.getByRole('button', { name: 'More ways to paste' }).click();
+    await gp.getByRole('menuitem', { name: item }).click();
+  };
+  const typedFonts = [await typedFont('q', 'Which coin is it?')];
+  await gq.getByRole('button', { name: /Peek/ }).click();
+  await gq.getByRole('tab', { name: /^Answer/ }).click();
+  await coinOver('📋 Paste over the answer slide');
+  typedFonts.push(await typedFont('a', 'A doubloon'));
+  await gq.getByRole('button', { name: '＋ 🤫 Card' }).click();
+  await gq.getByRole('tab', { name: '🤫 Card 1', selected: true }).waitFor();
+  await coinOver('📋 Paste over this card');
+  typedFonts.push(await typedFont('card', 'Psst, pirates'));
+  assert(
+    typedFonts.every((f) => f.includes('Anton')),
+    `✎ Question… in a show: words typed in an empty question, answer or card take the played game's clue font, not the editor's copy's (${typedFonts.join(' | ')})`,
   );
   await ctxG.close();
 

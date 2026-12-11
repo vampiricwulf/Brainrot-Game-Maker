@@ -1,6 +1,7 @@
 // A question button's window opened in a show (✎ Edit board) works on the game being played: its parts read that game,
 // never the editor's copy. Here: the countdown's default and a card's name check (drawn on the server: these run with no
-// page). The slide tabs' 📋 Paste slide, whose files go into that game, is checked in tests/e2e/boardedit.mjs.
+// page). The slide tabs' 📋 Paste slide, whose files go into that game, and the quick boxes' words, which take its clue
+// text, are checked in tests/e2e/boardedit.mjs.
 import { render } from 'svelte/server';
 import { afterEach, describe, expect, it } from 'vitest';
 import CardBar from '../CardBar.svelte';
