@@ -4090,16 +4090,15 @@
   .panel.side:not(.dual) .showvalue .word {
     display: none;
   }
-  /* (On a phone a hidden value's words are cut short before the line wraps: whole in the tooltip.) */
-  @media (max-width: 600px) {
-    .val.worded {
-      flex: 1000000 1 0;
-      min-width: 2em;
-      max-width: max-content;
-      overflow: hidden;
-      white-space: nowrap;
-      text-overflow: ellipsis;
-    }
+  /* (A hidden value's words are cut short before the line wraps, at any width: whole in the tooltip, and whole here where
+     there's room.) */
+  .val.worded {
+    flex: 1000000 1 0;
+    min-width: 2em;
+    max-width: max-content;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
   /* (A chip, never wrapping: the status line keeps one line.) */
   .viewers {

@@ -72,13 +72,14 @@ const tile = (id, value, more = {}) => ({
 });
 /** Long words, right to left, with an emoji: what one tile shows. */
 const LONG = 'لغز كبير جدا عن قطة تحب الجبن 🧀';
-/** Words that don't fit a phone's status line whole. */
+/** Words that don't fit a phone's status line whole, and a category's name that leaves them no room on one on its side. */
 const WIDE = 'Mystery words here long';
+const WIDE_CATEGORY = 'Famous Movie Quotes 2000s';
 /** The question that spending Ann's 🔮 Orb asks, worth $200, her 💎 Gem's, worth nothing, and the picture on a tile. */
 const ORB_Q = 'What is in the orb?';
 const GEM_Q = 'What is the gem?';
 const PICTURE = { m_face: png(200, 40, 40) };
-/** A board of two categories; `first`: what else the tile worth 777 is. @param {object} [first] */
+/** A board of three categories; `first`: what else the tile worth 777 is. @param {object} [first] */
 const game = (first = {}) => ({
   id: 'g_hidden',
   version: 2,
@@ -124,6 +125,11 @@ const game = (first = {}) => ({
             tile('pic', 400, { hideValue: true, tileFace: { image: 'm_face' } }),
             tile('wide', 600, { hideValue: true, tileFace: { text: WIDE } }),
           ],
+        },
+        {
+          id: 'c2',
+          title: WIDE_CATEGORY,
+          clues: [tile('wider', 600, { hideValue: true, tileFace: { text: WIDE } })],
         },
       ],
     },
@@ -515,21 +521,33 @@ try {
   assertEq(await line(caption(shown)), 'Cheese · ?', 'open, its caption says “?”');
   await shown.keyboard.press('v');
   await until(async () => (await line(caption(shown))) === 'Cheese · $400', { what: 'its caption with the value' });
-  // On a phone the words are cut short before the status line wraps: what's under it stays where it is.
+  // The words are cut short before the status line wraps, on a phone upright or on its side and in a window just wider
+  // than one: what's under the line stays where it is.
   await shown.keyboard.press('Escape');
   await open(shown, 'wide');
-  await shown.setViewportSize({ width: 360, height: 740 });
-  await sleep(400);
-  const lineHeight = async () => Math.round((await statusLineIn(shown).boundingBox())?.height ?? 0);
-  const heights = [await lineHeight()];
   assertEq(await valueChip(shown).getAttribute('title'), `“${WIDE}” · Hidden value: 👁 Show value shows it to everyone`, 'long words: whole in the tooltip');
-  await showButton(shown).click();
-  await until(async () => (await line(valueChip(shown))) === '$600', { what: 'the value in the long words’ place' });
-  heights.push(await lineHeight());
-  await showButton(shown).click();
-  await until(async () => (await line(valueChip(shown))) !== '$600', { what: 'the long words again' });
-  heights.push(await lineHeight());
-  assertEq(heights, [heights[1], heights[1], heights[1]], 'at 360 px wide the status line is as tall with the long words as with the value');
+  const lineHeight = async () => Math.round((await statusLineIn(shown).boundingBox())?.height ?? 0);
+  /** The status line is as tall with the open tile's long words as with its value. @param {number} width @param {number} height */
+  const lineHolds = async (width, height) => {
+    await shown.setViewportSize({ width, height });
+    await sleep(400);
+    const heights = [await lineHeight()];
+    await showButton(shown).click();
+    await until(async () => (await line(valueChip(shown))) === '$600', { what: 'the value in the long words’ place' });
+    heights.push(await lineHeight());
+    await showButton(shown).click();
+    await until(async () => (await line(valueChip(shown))) !== '$600', { what: 'the long words again' });
+    heights.push(await lineHeight());
+    assertEq(heights, [heights[1], heights[1], heights[1]], `at ${width}×${height} the status line is as tall with the long words as with the value`);
+  };
+  await lineHolds(360, 740);
+  await shown.setViewportSize({ width: 1280, height: 720 });
+  await shown.keyboard.press('Escape');
+  await open(shown, 'wider');
+  await lineHolds(640, 360);
+  await lineHolds(640, 900);
+  await lineHolds(1280, 720);
+  assert(await valueChip(shown).evaluate((e) => e.scrollWidth <= e.clientWidth), 'and where there’s room nothing more is cut off them');
   await shown.context().close();
 
   // =====================================================================================================================
