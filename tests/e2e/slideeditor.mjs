@@ -1254,6 +1254,24 @@ try {
     await notice.getByRole('button', { name: 'Undo' }).click();
   }
 
+  // ---------- The tiebreaker's answer: the same note and band (a question button's window: rpg.mjs) ----------
+  {
+    await page.getByRole('button', { name: 'Add tiebreaker (optional)' }).click();
+    await page.locator('main [data-field="q"]').fill('How many toilets?');
+    await page
+      .locator('main')
+      .getByRole('tab', { name: /^Answer/ })
+      .click();
+    const note = page.locator('main [data-recap-note]');
+    await note.waitFor();
+    await page.getByRole('button', { name: '▶ Preview' }).click();
+    const band = canvas.locator('[data-question-recap]');
+    await band.waitFor();
+    assert((await band.innerText()).includes('How many toilets?'), 'the tiebreaker’s answer: the note, and ▶ Preview draws its question’s band');
+    await page.keyboard.press('Escape');
+    await band.waitFor({ state: 'detached' });
+  }
+
   // ---------- A slide item whose card button hands out a 🤫 Card, pasted into a game with the same card (MERGES-3-SPEC §X) ----------
   // Two games, each an RPG screen with an Old chest and a 🤫 Card “Treasure map”, the same but for its ids; the first
   // game's chest has a 🤫 Send a card button handing it out. Pasted in the second, the chest's button uses that game's

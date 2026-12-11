@@ -53,6 +53,8 @@
   import QuestionQuick from './question/QuestionQuick.svelte';
   import QuestionOptions from './question/QuestionOptions.svelte';
   import ChoicesEditor from './ChoicesEditor.svelte';
+  import RecapNote from './RecapNote.svelte';
+  import { questionText } from '../lib/buzz';
 
   let tbSide = $state<'q' | 'a'>('q');
   // Like a board clue, it can have several question slides, shown in order before the answer.
@@ -61,6 +63,8 @@
   const qslides = $derived(app.game.tiebreaker ? questionSlides(app.game.tiebreaker) : []);
   const at = $derived(Math.min(qi, Math.max(0, qslides.length - 1)));
   const qslide = $derived(qslides[at]);
+  /** 📺 On stream › Show the question above the answer: its ▶ Preview draws the question's band, as the stage does. */
+  const recap = $derived(app.game.settings.stream?.questionOnAnswer ? questionText(qslides.at(-1)) : '');
   let qField = $state<HTMLTextAreaElement>();
   // ---------- 🤫 Cards ----------
   // Its cards: slides only the tied players the host sends them to see, offered in the tiebreaker's box in play. Their
@@ -291,10 +295,12 @@
               : undefined}
           tabbed
           fitheight
+          previewabove={shown === 'a' ? recap : ''}
         />
       {/key}
       {#if shown === 'card' && card && phoneView}<PhoneCardPreview game={app.game} {card} />{/if}
     </div>
+    {#if shown === 'a' && recap}<RecapNote whose="Every answer" />{/if}
   {/if}
 </div>
 

@@ -21,6 +21,8 @@
   import { questionHolder } from '../../lib/ops';
   import { ASK_GOES_TO, askGoesToLabel } from '../../lib/partner';
   import CardBar from '../CardBar.svelte';
+  import RecapNote from '../RecapNote.svelte';
+  import { questionText } from '../../lib/buzz';
   import PhoneCardPreview from '../PhoneCardPreview.svelte';
   import Peek from '../../play/host/Peek.svelte';
   import ChoicesEditor from '../ChoicesEditor.svelte';
@@ -75,6 +77,10 @@
   /** The card 📱 On their phone shows: the open one, never in one window, as viewers see it (it names files), 🫣 Peek or not. */
   const phoneCard = $derived(cardOpen && phoneView && !masked ? card : undefined);
   const open = $derived(cardOpen ? card! : side === 'a' && !hide ? a.answer : qslides[at]);
+  /** The answer's tab is open, and really shows it. */
+  const onAnswer = $derived(!cardOpen && side === 'a' && !hide);
+  /** 📺 On stream › Show the question above the answer: its ▶ Preview draws the question's band, as the stage does. */
+  const recap = $derived(editedGame().settings.stream?.questionOnAnswer ? questionText(qslides.at(-1)) : '');
   const slideKey = $derived(cardOpen ? slideKeyOf(card) : side === 'a' && !hide ? 'a' : slideKeyOf(qslides[at]));
   let qField = $state<HTMLTextAreaElement>();
   let box = $state<HTMLDivElement>();
@@ -275,6 +281,7 @@
           sidetop={phoneCard && !beside ? preview : undefined}
           quickfield={cardOpen ? 'card' : side === 'a' && !hide ? 'a' : 'q'}
           badge={cardOpen ? '🤫 ONLY WHO YOU SEND IT TO SEES IT' : side === 'a' && !hide ? 'ANSWER' : undefined}
+          previewabove={onAnswer ? recap : ''}
           placeholder={cardOpen ? 'Click to type what they’ll see' : side === 'a' && !hide ? 'Click to type the answer' : 'Click to type the question'}
         />
       {/key}
@@ -282,6 +289,7 @@
     </div>
     <!-- (No clue: a question's card has no role or hint line, as the Final's and the tiebreaker's.) -->
     {#snippet preview()}{#if phoneCard}<PhoneCardPreview game={editedGame()} card={phoneCard} />{/if}{/snippet}
+    {#if onAnswer && recap}<RecapNote whose="Every answer" />{/if}
   </div>
 </div>
 

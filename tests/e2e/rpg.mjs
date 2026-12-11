@@ -2432,6 +2432,21 @@ try {
       'Ctrl+Z from the Answer tab shows the card it put back',
     );
     assert((await tabNames()) === 'Question 1|Question 2|🤫 Card 1|🤫 Card 2|Answer', `✎ Question…: the tabs after it all (${await tabNames()})`);
+    // The answer's ▶ Preview has the question above it, as on stream (📺 On stream's setting, on in a new game): the last
+    // question slide's words. Esc stops the preview, not the window.
+    const note = qDialog.locator('[data-recap-note]');
+    assert((await note.count()) === 0, '✎ Question…: no note about the question above the answer on a card’s tab');
+    await qTab('Question 2').click();
+    await field('q').fill('Which door?');
+    await qTab('Answer').click();
+    await note.waitFor();
+    await qDialog.getByRole('button', { name: '▶ Preview' }).click();
+    const band = qDialog.locator('.canvas [data-question-recap]');
+    await band.waitFor();
+    assert((await band.innerText()).includes('Which door?'), '✎ Question…: the answer’s ▶ Preview draws the question in a band above it');
+    await page.keyboard.press('Escape');
+    await band.waitFor({ state: 'detached' });
+    assert(await qDialog.isVisible(), 'Esc stops the preview, the window still open');
   }
   await qDialog.getByRole('button', { name: 'Done' }).click();
   await qDialog.waitFor({ state: 'detached' });
