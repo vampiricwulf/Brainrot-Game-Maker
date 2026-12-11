@@ -7,6 +7,7 @@ import {
   clueCardName,
   finalName,
   isFinal,
+  isJustSlides,
   MAX_CARDS,
   newClue,
   newId,
@@ -30,7 +31,7 @@ export type Question = Pick<Clue, 'questionSlide' | 'extraSlides' | 'answerSlide
 /** Where a question is. */
 export type QuestionHome = 'tile' | 'final' | 'tiebreaker';
 
-/** A home a question is pasted onto: its five parts, and what of its own the paste reads (a tile's two marks, its ticks). */
+/** A home a question is pasted onto: its five parts, and what of its own the paste reads (a tile's Type and ⬚ Empty, its ticks). */
 export type QuestionTarget = Question &
   Partial<Pick<Clue, 'type' | 'wager' | 'everyone' | 'empty' | 'noAnswer'>> &
   Pick<Partial<FinalRound>, 'phoneAnswersOff'>;
@@ -41,8 +42,15 @@ export interface PastedQuestion {
   nobody: string[];
   /** Cards left out: a question holds MAX_CARDS. */
   left: number;
-  /** A tile's marks taken off: a question with an answer arrived. */
-  marks: ('Empty' | 'No answer')[];
+  /** A tile's ⬚ Empty mark was taken off. */
+  empty?: true;
+  /**
+   * An answer came to a tile with no answer step, so it has one now: a 📽️ Just slides tile is 'standard', an older one of
+   * another type has its step 'again'.
+   */
+  step?: 'standard' | 'again';
+  /** The copied tile has no answer step, so it came with none: a 📽️ Just slides tile ('slides'), or an older one of another type. */
+  noAnswer?: 'slides' | 'older';
   /** Its choices wait: for this home's ✍ tick, or (a Daily Double, a wheel…) for a Standard tile with it. */
   waiting?: 'tick' | 'standard';
 }
@@ -130,9 +138,11 @@ export function questionHasContent(q: Question): boolean {
 
 /**
  * 📋 Paste question: `target`'s five parts become copies of the copied `clue`'s, with fresh ids. The rest of `target` stays
- * as it is, but for a tile's ⬚ Empty and No answer, taken off as a question with an answer arrives. Its first MAX_CARDS
- * cards come, each going where it went when this home has it, else to nobody. `from`: the copy is a Final's or the
- * tiebreaker's (null: a tile's). `settle`: the parts on their way in, for what they use to come along (addCopied).
+ * as it is, but for a tile's ⬚ Empty, taken off, and having no answer step: an answer that comes is there to reveal, so a
+ * 📽️ Just slides tile is Standard then (with none it stays as it is). From a tile with no answer step the answer is empty:
+ * the one it keeps unused stays behind, as its maker never sees it. The copy's first MAX_CARDS cards come, each going
+ * where it went when this home has it, else to nobody. `from`: the copy is a Final's or the tiebreaker's (null: a
+ * tile's). `settle`: the parts on their way in, for what they use to come along (addCopied).
  * Returns what else it changed, or null for a tile that refuses it (a 🤝 partner clue).
  */
 export function pasteQuestion(
@@ -145,6 +155,9 @@ export function pasteQuestion(
   if (pasteRefused(target)) return null;
   // (A Final's or the tiebreaker's choices are in the copy only when its tick was on: questionAsClue.)
   let q = partsOf(clue, !!from || typed(clue, 'tile'));
+  const none = playsNoAnswer(clue);
+  // (Before `settle`: nothing that answer uses comes along.)
+  if (none) q.answerSlide = newClue().answerSlide;
   const all = cardSlides(q);
   const cards = all.slice(0, MAX_CARDS);
   if (cards.length) q.cards = cards;
@@ -163,15 +176,14 @@ export function pasteQuestion(
     if (q[k] === undefined) delete target[k];
     else (target as Record<typeof k, unknown>)[k] = q[k];
   }
-  const marks: PastedQuestion['marks'] = [];
-  if (target.empty) marks.push('Empty');
+  const out: PastedQuestion = { nobody, left: all.length - cards.length };
+  if (none) out.noAnswer = isJustSlides(clue) ? 'slides' : 'older';
+  if (target.empty) out.empty = true;
   delete target.empty;
-  // (A No answer tile's question brings no answer: the mark stays right. A 💰 wager tile's kept one was unused: not said.)
-  if (target.noAnswer && !playsNoAnswer(clue)) {
-    if (playsNoAnswer(target)) marks.push('No answer');
+  if (playsNoAnswer(target) && slideHasContent(q.answerSlide)) {
+    out.step = isJustSlides(target) ? 'standard' : 'again';
     delete target.noAnswer;
   }
-  const out: PastedQuestion = { nobody, left: all.length - cards.length, marks };
   if (q.choices && !typed(target, home)) out.waiting = home === 'tile' && target.type !== 'standard' ? 'standard' : 'tick';
   return out;
 }
@@ -191,7 +203,9 @@ export function pastedWords(p: PastedQuestion): string[] {
   return [
     nobodyWords(p.nobody),
     p.left ? `${p.left} card${p.left === 1 ? '' : 's'} left out (a question holds ${MAX_CARDS})` : '',
-    p.marks.length ? `the tile is no longer ${p.marks.join(' or ')}` : '',
+    p.noAnswer ? `no answer came with it (${p.noAnswer === 'slides' ? 'a Just slides tile' : 'its tile has no answer step'})` : '',
+    p.empty ? 'the tile is no longer Empty' : '',
+    p.step === 'standard' ? 'the tile is Standard now: the question has an answer' : p.step ? 'the tile has an answer step again' : '',
     p.waiting === 'tick' ? 'its choices show once ✍ is ticked' : p.waiting ? 'its choices show once the tile is Standard with ✍ ticked' : '',
   ].filter(Boolean);
 }

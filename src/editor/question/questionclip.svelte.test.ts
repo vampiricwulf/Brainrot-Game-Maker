@@ -111,6 +111,30 @@ describe('📋 Copy question and 📋 Paste question', () => {
     expect(JSON.stringify(app.game)).toBe(before);
   });
 
+  it('a 📽️ Just slides tile’s question leaves its kept answer behind, the empty one in the game’s clue text', () => {
+    app.game.theme.clueFont = 'Bangers';
+    setSlideText(tile().questionSlide, 'Pick a box');
+    setSlideText(tile().answerSlide, 'Kept');
+    tile().noAnswer = true;
+    copyQuestion(onto.tile());
+    pasteCopiedQuestion(onto.final());
+    expect(app.toast).toContain(' · no answer came with it (a Just slides tile)');
+    expect([slideText(final().questionSlide), slideText(final().answerSlide)]).toEqual(['Pick a box', '']);
+    expect(final().answerSlide.elements[0]).toMatchObject({ kind: 'text', font: 'Bangers' });
+  });
+
+  it('a question with an answer onto a 📽️ Just slides tile makes it Standard, in the one step', () => {
+    setSlideText(final().answerSlide, 'Maxwell');
+    copyQuestion(onto.final());
+    setSlideText(tile(1).questionSlide, 'Old words');
+    tile(1).noAnswer = true;
+    pasteCopiedQuestion(onto.tile(1));
+    expect(notes.at(-1)).toContain(' · the tile is Standard now: the question has an answer');
+    expect([tile(1).noAnswer, slideText(tile(1).answerSlide)]).toEqual([undefined, 'Maxwell']);
+    undo();
+    expect([tile(1).noAnswer, slideText(tile(1).questionSlide)]).toEqual([true, 'Old words']);
+  });
+
   it('between two games its picture comes along, and one undo takes it out again', () => {
     app.game.media.push({ id: 'pic', name: 'cat.png', kind: 'image', mime: 'image/png', size: 1 } as MediaRef);
     tile().questionSlide.elements.push(newImageEl('pic'));

@@ -3,6 +3,7 @@
 import { app, editedGame, toast } from '../../lib/app.svelte';
 import { clipboard, holdClue } from '../../lib/clipboard.svelte';
 import { step, type StepOptions } from '../../lib/history.svelte';
+import { followClueText } from '../../lib/cluetext';
 import type { Clue, FinalRound, Tiebreaker } from '../../lib/model';
 import type { Place } from '../../lib/nav.svelte';
 import { pastedWords, pasteQuestion, pasteRefused, questionAsClue, questionHasContent, type QuestionHome } from '../../lib/questioncopy';
@@ -65,6 +66,8 @@ export function putQuestion(
         came = settled.said;
         return settled.pasted;
       });
+      // (The empty answer a tile with no answer step brings is a new one: it takes the game's clue text.)
+      if (done?.noAnswer) followClueText(editedGame(), [onto.holder.answerSlide]);
       onto.after?.();
       // (Filled in once it's made: the history reads it after. What changed comes first, what stays as it was last.)
       opts.said = [...(done ? pastedWords(done) : []), came, keeps.told ? '' : KEEPS[onto.home]]

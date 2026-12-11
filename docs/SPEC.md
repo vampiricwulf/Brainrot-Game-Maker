@@ -582,8 +582,12 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
     tiebreaker's copy makes a Standard tile at the row's value, buzz-in, with the game's default countdown.
   - **📋 Paste question** is one step, replaces the five parts (with fresh ids) and keeps the rest: a Final's name, category,
     Think time, typed tick and rules; the tiebreaker's countdown and ✍ tick; a tile's Type, Value, face, 🎁, 🚫 No Pass,
-    countdown and ✍ tick. Only a tile's ⬚ Empty and No answer marks go, as a question with an answer arrives (No answer
-    stays for a copy of a No answer tile). A 🤝 partner clue refuses it: its cards are its game.
+    countdown and ✍ tick. Only a tile's ⬚ Empty goes. A 🤝 partner clue refuses it: its cards are its game.
+  - **An answer and a tile with no answer step**: onto a 📽️ Just slides tile, a question with something on its answer slide
+    makes it Standard ("the tile is Standard now: the question has an answer"), one with none leaves it as it is; onto an
+    older tile of another type ticked No answer its answer step comes back ("the tile has an answer step again"). A
+    question copied from either comes with an empty answer, as its maker never sees the one it keeps: "no answer came with
+    it (a Just slides tile)", or "(its tile has no answer step)". 📋 Paste clue still brings the whole tile, that slide too.
   - **Choices** travel only from a home whose players type their answers (a Standard tile or the tiebreaker with ✍, a Final
     unless unticked): elsewhere the maker doesn't see them. Where this home's own tick is off they wait, and the note says so.
   - **Cards** keep their names; six at most. One whose Goes to this home hasn't got goes to nobody: "whoever picked it" and

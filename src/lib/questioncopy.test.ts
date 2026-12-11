@@ -5,6 +5,7 @@ import {
   newFinalRound,
   newImageEl,
   newRound,
+  playsNoAnswer,
   questionSlides,
   setSlideText,
   slideText,
@@ -17,6 +18,7 @@ import {
 } from './model';
 import { copyClue } from './ops';
 import { FINAL_GOES_TO, TB_GOES_TO, TILE_GOES_TO } from './partner';
+import { slideHasContent } from './usage';
 import {
   finalsNamed,
   goesToIn,
@@ -138,7 +140,7 @@ describe('📋 Paste question', () => {
     expect(JSON.stringify(clue)).toBe(copied);
     // (Both ways between a tile and the other two, the card has no one to go to; between those two it keeps everyone.)
     const lost = (from === 'tile') !== (to === 'tile');
-    expect(done).toEqual({ nobody: lost ? ['new tip'] : [], left: 0, marks: [] });
+    expect(done).toEqual({ nobody: lost ? ['new tip'] : [], left: 0 });
     expect(target.cards![0].to).toBe(lost ? 'nobody' : to === 'tile' ? 'picker' : 'playing');
   });
 
@@ -189,20 +191,58 @@ describe('📋 Paste question', () => {
     for (const type of ['standard', 'dailyDouble', 'wheel', 'dice'] as const) expect(pasteRefused({ type })).toBe('');
   });
 
-  it('takes Empty and No answer off a tile, and says so', () => {
+  it('takes Empty off a tile, and says so', () => {
     const empty = tile('old', { empty: true });
-    expect(pasteQuestion(empty, 'tile', tile('new'), null)!.marks).toEqual(['Empty']);
+    expect(pasteQuestion(empty, 'tile', tile('new'), null)).toMatchObject({ empty: true });
     expect(empty).not.toHaveProperty('empty');
-    const both = tile('old', { empty: true, noAnswer: true });
-    expect(pasteQuestion(both, 'tile', tile('new'), null)!.marks).toEqual(['Empty', 'No answer']);
-    expect(both).not.toHaveProperty('noAnswer');
-    // A No answer tile's question brings no answer to show.
-    const slides = tile('old', { noAnswer: true });
-    expect(pasteQuestion(slides, 'tile', tile('new', { noAnswer: true }), null)!.marks).toEqual([]);
-    expect(slides.noAnswer).toBe(true);
-    // A 💰 wager tile keeps the mark unused: its question brings an answer, and one pasted on it changes nothing to say.
-    expect(pasteQuestion(slides, 'tile', tile('new', { wager: true, noAnswer: true }), null)!.marks).toEqual(['No answer']);
-    expect(pasteQuestion(tile('old', { wager: true, noAnswer: true }), 'tile', tile('new'), null)!.marks).toEqual([]);
+  });
+
+  it('an answer onto a 📽️ Just slides tile makes it Standard; with none it stays as it is', () => {
+    const slides = tile('old', { empty: true, noAnswer: true });
+    expect(pasteQuestion(slides, 'tile', tile('new'), null)).toMatchObject({ empty: true, step: 'standard' });
+    expect([slides.type, 'noAnswer' in slides, words(slides)[1]]).toEqual(['standard', false, words(tile('new'))[1]]);
+    const stays = tile('old', { noAnswer: true });
+    const done = pasteQuestion(stays, 'tile', { ...tile('new'), answerSlide: newClue().answerSlide }, null)!;
+    expect([done.step, stays.noAnswer]).toEqual([undefined, true]);
+    // (An answer that's only a picture is an answer.)
+    const pic = { ...newClue(), answerSlide: { background: {}, elements: [newImageEl('pic')] } };
+    expect(pasteQuestion(stays, 'tile', pic, null)!.step).toBe('standard');
+  });
+
+  it('an answer onto an older tile of another type brings its answer step back, its type kept', () => {
+    const old = tile('old', { type: 'dailyDouble', noAnswer: true });
+    expect(pasteQuestion(old, 'tile', tile('new'), null)!.step).toBe('again');
+    expect([old.type, 'noAnswer' in old]).toEqual(['dailyDouble', false]);
+    // (A 💰 wager tile has its answer whatever mark is left on it: nothing changed, nothing said.)
+    expect(pasteQuestion(tile('old', { wager: true, noAnswer: true }), 'tile', tile('new'), null)!.step).toBeUndefined();
+  });
+
+  it('from a tile with no answer step no answer comes, nor what it used, anywhere', () => {
+    for (const [more, says] of [
+      [{}, 'slides'],
+      [{ type: 'dailyDouble' }, 'older'],
+    ] as const) {
+      const from = tile('new', { noAnswer: true, ...more });
+      from.answerSlide.elements.push(newImageEl('kept'));
+      for (const [to, home] of [
+        [tile('old'), 'tile'],
+        [final(), 'final'],
+        [tiebreaker(), 'tiebreaker'],
+        [tile('old', { noAnswer: true }), 'tile'],
+      ] as const) {
+        const was = playsNoAnswer(to as Clue);
+        let seen = '';
+        const done = pasteQuestion(to, home, from, null, (q) => ((seen = JSON.stringify(q)), q))!;
+        expect([done.noAnswer, done.step]).toEqual([says, undefined]);
+        expect(slideHasContent(to.answerSlide)).toBe(false);
+        expect(slideText(to.questionSlide)).toBe(slideText(from.questionSlide));
+        expect(seen).not.toContain('kept');
+        expect(playsNoAnswer(to as Clue)).toBe(was);
+      }
+    }
+    // (A 💰 wager tile's mark is unused: its answer comes.)
+    const done = pasteQuestion(final(), 'final', tile('new', { wager: true, noAnswer: true }), null)!;
+    expect(done.noAnswer).toBeUndefined();
   });
 
   it('brings choices only from a home that uses them, and says when they wait', () => {
@@ -270,18 +310,22 @@ describe('what a paste’s note says', () => {
   it('names the cards, the marks, and choices that wait', () => {
     expect(nobodyWords([])).toBe('');
     expect(nobodyWords(['Card 2'])).toBe('1 card now goes to nobody: Card 2');
-    expect(pastedWords({ nobody: [], left: 0, marks: [] })).toEqual([]);
-    expect(pastedWords({ nobody: ['Leader hint', 'Clue 2'], left: 2, marks: ['Empty'], waiting: 'tick' })).toEqual([
+    expect(pastedWords({ nobody: [], left: 0 })).toEqual([]);
+    expect(pastedWords({ nobody: ['Leader hint', 'Clue 2'], left: 2, empty: true, waiting: 'tick' })).toEqual([
       '2 cards now go to nobody: Leader hint, Clue 2',
       '2 cards left out (a question holds 6)',
       'the tile is no longer Empty',
       'its choices show once ✍ is ticked',
     ]);
-    expect(pastedWords({ nobody: [], left: 1, marks: ['Empty', 'No answer'], waiting: 'standard' })).toEqual([
+    expect(pastedWords({ nobody: [], left: 1, empty: true, step: 'standard', waiting: 'standard' })).toEqual([
       '1 card left out (a question holds 6)',
-      'the tile is no longer Empty or No answer',
+      'the tile is no longer Empty',
+      'the tile is Standard now: the question has an answer',
       'its choices show once the tile is Standard with ✍ ticked',
     ]);
+    expect(pastedWords({ nobody: [], left: 0, step: 'again' })).toEqual(['the tile has an answer step again']);
+    expect(pastedWords({ nobody: [], left: 0, noAnswer: 'slides' })).toEqual(['no answer came with it (a Just slides tile)']);
+    expect(pastedWords({ nobody: [], left: 0, noAnswer: 'older' })).toEqual(['no answer came with it (its tile has no answer step)']);
   });
 
   it('knows when there was something to replace', () => {

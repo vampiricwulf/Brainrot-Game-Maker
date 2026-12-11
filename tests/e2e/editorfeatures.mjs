@@ -1111,10 +1111,14 @@ try {
     await question(dialog, 'Copy');
     await toastsIn(p, { hasText: 'Nothing on this tile to copy' }).waitFor();
     await question(dialog, 'Paste');
-    await toastsIn(p, { hasText: 'the tile is no longer Empty or No answer' }).waitFor();
+    await toastsIn(p, { hasText: 'the tile is no longer Empty · the tile is Standard now: the question has an answer' }).waitFor();
     assert(
       !(await emptyBox.isChecked()) && (await words(dialog)) === 'Who is the cat? | Maxwell',
       'a question pasted on an Empty tile takes the mark off, and is there',
+    );
+    assert(
+      (await dialog.getByRole('combobox', { name: /^Type/ }).inputValue()) === 'standard',
+      'and a Just slides tile is Standard then: the question has an answer',
     );
     const onEmpty = await overWindow();
     assert(
