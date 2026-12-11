@@ -84,7 +84,8 @@ export interface Problem {
   sameAsAnswer?: boolean;
   /**
    * Its words where viewers read them (▶ Play in one window), when they name a place the game keeps from them: a tile
-   * (it may be a Daily Double or a partner clue), a secret board-game space, a secret RPG object (`player`: as `player`).
+   * (it may be a Daily Double or a partner clue), a secret board-game space, a secret RPG object; or when they say a 🤫
+   * card's name repeats the answer (`player`: as `player`).
    */
   quiet?: { text: string; player?: string };
   /**
@@ -113,11 +114,13 @@ function namesSecret(game: Game, place: Place | null | undefined): boolean {
 
 /**
  * Lines that start with a secret place's name (`said`), with their words for viewers (Problem.quiet), `as` in its
- * place. (Fix › still goes to it.)
+ * place. Words for viewers that a line has already are kept, with `as` in them too. (Fix › still goes to it.)
  */
 export function hushed(list: Problem[], said: string, as: string): Problem[] {
   const swap = (t: string) => (t.startsWith(said) ? as + t.slice(said.length) : t);
-  return list.map((p) => (p.text.startsWith(said) ? { ...p, quiet: { text: swap(p.text), ...(p.player ? { player: swap(p.player) } : {}) } } : p));
+  return list.map((p) =>
+    p.text.startsWith(said) ? { ...p, quiet: { text: swap(p.quiet?.text ?? p.text), ...(p.player ? { player: swap(p.quiet?.player ?? p.player) } : {}) } } : p,
+  );
 }
 
 /**
@@ -988,7 +991,7 @@ function askedProblems(
  * A Question's card names (`where`: "Movies $200", "Final Jeopardy!", "The tiebreaker"): one that repeats what's on its
  * card or on `secret` (the question and answer slides: a Final's cards, and a Daily Double's, are in the panel before
  * its question is shown), and two cards that read alike (one with no name is "Card 2"; said once, going
- * to the second). Info only.
+ * to the second). Info only. (Viewers read the first without the name, nor that it repeats the answer.)
  */
 function cardNameProblems(game: Game, cards: ClueCard[], secret: Slide[], where: string, tab: Problem['tab'], at: (c: ClueCard) => Place): Problem[] {
   const out: Problem[] = [];
@@ -1001,6 +1004,7 @@ function cardNameProblems(game: Game, cards: ClueCard[], secret: Slide[], where:
         tab,
         level: 'info',
         place: at(c),
+        quiet: { text: `${where}: check its cards’ names` },
       });
     const key = clueCardName(c, i).toLowerCase();
     if (seen.has(key) && !told.has(key)) {

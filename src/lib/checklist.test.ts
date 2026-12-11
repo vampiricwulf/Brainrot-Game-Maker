@@ -1,9 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from './testgame';
-import { newFinalRound, newGame, newRound, PLAYER_WHEEL, setSlideText, textSlide, type BoardRound, type FinalRound, type StatField } from './model';
+import {
+  newFinalRound,
+  newGame,
+  newRound,
+  PLAYER_WHEEL,
+  setSlideText,
+  textSlide,
+  type Action,
+  type BoardRound,
+  type FinalRound,
+  type StatField,
+} from './model';
 import { validate } from './validate';
 import { answerCardAt, checklistLines, quietTooltip, shownShrink } from './checklist';
 import { newRpgRound, newScreen } from './rpg';
+import { newBoardGameRound } from './boardgame';
 import { raceRound } from './samples';
 import { STD_DICE, tileDice, toolChosen } from './tools';
 import { FACTORY_FONT, followClueText, setClueText, setTheme } from './cluetext';
@@ -444,6 +456,45 @@ describe('a 🔒 token in the checklist', () => {
     expect(quietTooltip({ details: ['a', 'b'] }, { details: ['A', 'B'] })).toEqual(['A', 'B']);
     // One viewers see: a line for each thing wrong, as before.
     expect(plain.filter((l) => l.place?.tab === 'stats' && l.place.stat === 'tix').length).toBeGreaterThan(1);
+  });
+});
+
+describe('a 🤫 card’s name that repeats the answer, beside an empty card', () => {
+  it('viewers read neither the name nor that it’s the answer: the tiebreaker’s, a Final’s, a tile’s, a secret space’s question', () => {
+    const game = jeopardyGame();
+    game.tiebreaker = { questionSlide: textSlide('Closest to 100?'), answerSlide: textSlide('Paris') };
+    const final = newFinalRound();
+    const tile = (game.rounds[0] as BoardRound).categories[0].clues[0];
+    tile.type = 'dailyDouble';
+    const ask: Extract<Action, { do: 'question' }> = { id: 'a', do: 'question', question: textSlide('Capital?'), answer: textSlide('Paris') };
+    for (const q of [tile, final]) (setSlideText(q.questionSlide, 'Capital?'), setSlideText(q.answerSlide, 'Paris'));
+    for (const q of [game.tiebreaker, final, tile, ask]) {
+      const card = addCard(q, 'playing')!;
+      setSlideText(card, 'Go low');
+      card.name = 'Paris, maybe';
+      addCard(q, 'playing');
+    }
+    const board = newBoardGameRound('Race');
+    board.spaces[1] = { ...board.spaces[1], name: 'Dragon Lair', secret: true, onLand: [ask] };
+    game.rounds = [game.rounds[0], final, board];
+    const problems = validate(game);
+    const plain = checklistLines(game, problems);
+    const hushed = checklistLines(
+      game,
+      problems.map((p) => ({ ...p, text: p.quiet?.text ?? p.text })),
+    );
+    for (const [tab, says] of [
+      ['tiebreaker', 'The tiebreaker'],
+      [0, 'A tile in Jeopardy!'],
+      [1, 'Final Jeopardy!'],
+      [2, 'Race: a question on a secret space'],
+    ] as const) {
+      const i = plain.findIndex((l) => l.tab === tab);
+      expect([plain[i].level, plain[i].details.join()]).toEqual(['warn', expect.stringContaining('“Paris, maybe” repeats')]);
+      const tip = quietTooltip(plain[i], hushed[i])!;
+      expect(tip).toEqual(expect.arrayContaining([`${says}: check its cards’ names`, `${says}: card 2 is empty: there's nothing on it to send`]));
+      expect([hushed[i].text, ...tip].join()).not.toMatch(/Paris|the answer|Dragon/);
+    }
   });
 });
 

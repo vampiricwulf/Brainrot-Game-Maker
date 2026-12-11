@@ -549,9 +549,8 @@ describe('🤝 partner clues', () => {
         tab: 0,
         level: 'info',
         place: at(card.id),
-        quiet: {
-          text: 'A tile in Jeopardy!: the name of card “Shrek tip” repeats what’s on it, the question or the answer, and in one window viewers can read a card’s name in the host panel',
-        },
+        // (Viewers read neither the name nor that it's the answer.)
+        quiet: { text: 'A tile in Jeopardy!: check its cards’ names' },
       },
     ]);
     // (Its own words too.)
@@ -1046,6 +1045,7 @@ describe('a Final’s 🤫 cards', () => {
         tab: 1,
         level: 'info',
         place: at(final, card.id),
+        quiet: { text: 'Final Jeopardy!: check its cards’ names' },
       },
     ]);
     // Its question: in the panel from the wagers on, while the question is still hidden.
@@ -1123,7 +1123,9 @@ describe('the tiebreaker’s 🤫 cards', () => {
     setSlideText(questionSlides(tb)[1], 'Bald eagle');
     for (const name of ['Ninety-seven, maybe', 'Bald eagle hint', 'Go low tip']) {
       card.name = name;
-      expect(mine(game)).toEqual([{ text: gives(name), tab: 'tiebreaker', level: 'info', place: at(card.id) }]);
+      expect(mine(game)).toEqual([
+        { text: gives(name), tab: 'tiebreaker', level: 'info', place: at(card.id), quiet: { text: 'The tiebreaker: check its cards’ names' } },
+      ]);
     }
     card.name = 'Card 2';
     const second = addCard(tb, 'nobody')!;
