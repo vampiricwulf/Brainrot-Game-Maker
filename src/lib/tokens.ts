@@ -167,8 +167,8 @@ export const andList = (names: readonly string[]): string =>
 /**
  * The host's ＋ for several players at once (the 🏦 Bank, docs/TOKEN-BANK-SPEC.md C.5): `n` of player token `f` for each
  * of `to` (players in the game), as one step: "🎟 Tickets +2: Ann, Bob and Cy" (a 🔒 one's quiet words: "Tokens
- * changed: Ann and Bob"). Each gets what fits under its max; one with no room at all (at the max, or one of a kind
- * someone else holds) is left out. Nobody with room: no step. Returns who got some and who had no room, by id.
+ * changed: Ann and Bob"). Each gets what fits under its max (one with room for fewer is named: "(Ann up to the max)");
+ * one with no room at all (at the max, or one of a kind someone else holds) is left out. Nobody with room: no step. Returns who got some and who had no room, by id.
  */
 export function giveMany(game: Game, session: Session, to: readonly string[], f: StatField, n = 1): { got: string[]; full: string[] } {
   const g = liveGame(game, session);
@@ -179,7 +179,10 @@ export function giveMany(game: Game, session: Session, to: readonly string[], f:
   const going = here.filter((id) => !full.includes(id));
   if (!going.length) return { got: [], full };
   const names = andList(going.map((id) => nameOf(session, id)));
-  const text = `${tokenHeading(f)} +${k}: ${names}`;
+  // (One with room for fewer than k gets what fits, and the step names them: "(Ann up to the max)".)
+  const short = going.filter((id) => tokenRoom(game, session, id, f) < k);
+  const capped = short.length ? ` (${andList(short.map((id) => nameOf(session, id)))} up to the max)` : '';
+  const text = `${tokenHeading(f)} +${k}: ${names}${capped}`;
   // (By the token as the game has it: see bump.)
   const quiet = going.some((id) => !statSeenBy(authored(f), PANEL_VIEWER, id)) ? `Tokens changed: ${names}` : undefined;
   const got: string[] = [];

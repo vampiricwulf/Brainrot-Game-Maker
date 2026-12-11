@@ -411,7 +411,7 @@ click never gives 5 by accident. A one of a kind takes no notice of it.
 | The token | Picked | What happens |
 | --- | --- | --- |
 | A count or a thing | one | They get that many: `giveToken`, the step ＋ makes today ("Ann: Tickets +2"). At their max: the toast `fullWords` gives ("Ann can’t carry any more Tickets (at most 5)"). |
-| A count or a thing | several | Each gets that many, **as one step**: "🎟 Tickets +2: Ann, Bob and Cy". Anyone with no room is left out and the toast names them; with nobody left, no step. |
+| A count or a thing | several | Each gets that many, or up to their max, **as one step**: "🎟 Tickets +2: Ann, Bob and Cy", and one who got fewer is named ("🎟 Tickets +2: Ann and Bob (Ann up to the max)"). Anyone with no room is left out and the toast names them; with nobody left, no step. |
 | One of a kind, not held | one | They get it ("Ann: Mario +1", as ＋ today). |
 | One of a kind, another player has it | one | **Plain click:** the question, under the Bank's top row: "Bob has Mario: move to Ann?", Move or Cancel (`tokenQuestion`'s `'move'`, through `TokenAsk`). **Shift+click:** it moves at once, no question, one step ("Bob gives Mario to Ann", `moveToken`). The rule of part A. |
 | One of a kind, they have it already | one | Toast: `Ann already has Mario`. |

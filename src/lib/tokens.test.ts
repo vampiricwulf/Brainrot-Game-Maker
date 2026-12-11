@@ -759,6 +759,15 @@ describe('the 🏦 Bank’s give to several players at once (giveMany)', () => {
     expect(session.actionLog!.length).toBe(steps);
   });
 
+  it('one with room for fewer gets what fits, and the step names them', () => {
+    const { game, session, hp } = setup();
+    setStat(session, 'a', hp, 9);
+    setStat(session, 'b', hp, 0);
+    expect(giveMany(game, session, ['a', 'b'], hp, 2)).toEqual({ got: ['a', 'b'], full: [] });
+    expect(session.actionLog!.at(-1)!.text).toBe('HP +2: Ann and Bob (Ann up to the max)');
+    expect([n(game, session, 'a', hp), n(game, session, 'b', hp)]).toEqual([10, 2]);
+  });
+
   it('a 🔒 one’s step says “Tokens changed” in one window; the game’s own token is never given', () => {
     const { game, session, ring } = setup();
     giveMany(game, session, ['a', 'b'], ring, 1);
