@@ -636,7 +636,8 @@ try {
   await lineSays('Cat picks');
 
   section('↩ Put back on the board: who keeps what, and ↶ Take them back');
-  await tileAt(0, 0).click({ button: 'right' });
+  // (A played tile isn’t one to press: only its menu is there.)
+  await tileAt(0, 0).click({ button: 'right', force: true });
   await openMenu(page).getByRole('menuitem', { name: '↩ Put back on the board' }).click();
   // (In the order of the judgments that count: Bob’s was given again, after Cat’s.)
   await confirmStrip(page).getByText('Memes $200 is back on the board: Ann keeps +$100, Cat keeps −$300, Bob keeps +$200.').waitFor();
@@ -709,12 +710,12 @@ try {
   await aud.locator('.tile').first().waitFor();
   const hostName = (await hostTile.getAttribute('aria-label')) ?? '';
   assert(
-    (await hostTile.innerText()).includes('💰') && hostName.includes('everyone wagers'),
+    (await hostTile.getAttribute('data-mark')) === '💰' && hostName.includes('everyone wagers'),
     `the host’s board marks it 💰, its name saying “everyone wagers” (${hostName})`,
   );
   const audWords = () => aud.locator('body').innerText();
   assert(
-    !(await audWords()).includes('💰') && (await aud.locator('[aria-label*="everyone wagers"], [title*="everyone wagers"]').count()) === 0,
+    !(await audWords()).includes('💰') && (await aud.locator('[data-mark], [aria-label*="everyone wagers"], [title*="everyone wagers"]').count()) === 0,
     'the audience window’s board says nothing of it',
   );
   await hostTile.click();
