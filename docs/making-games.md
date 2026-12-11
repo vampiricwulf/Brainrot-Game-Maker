@@ -68,18 +68,24 @@ video, audio or YouTube, arranged freely.
 - A category's menu (right-click it, or its ⋯) has **📋 Copy category**, **📋 Paste category here** (over this column)
   and **📋 Paste as new category right** (in a new column beside it), to reuse a whole category (name, picture and
   clues) in another round or game; `Ctrl+C` / `Ctrl+V` on its ⋯ copy it and paste it over the column.
-- A tile's right-click menu has **Make it a…**: Standard, Daily Double, Partner clue, Wheel tile, Dice tile, Everyone
-  answers, 🚫 No Pass, or Empty tile. A wheel tile's **Which wheel** offers the game's wheels and the ready-made ones
+- A tile's right-click menu has **Make it a…**: Standard, Daily Double, Partner clue, Wheel tile, Dice tile,
+  Everyone wagers, Everyone answers, 🚫 No Pass, or Empty tile. A wheel tile's **Which wheel** offers the game's wheels and the ready-made ones
   (Point wheel, Double or nothing…): picking a ready-made one adds it to the game.
 - With phone buzzers, players can **Pass** on an ordinary buzz-in clue. Tick **🚫 No Pass (everyone must play)** in the
   clue editor (or 🚫 No Pass in the tile's right-click menu) for a clue everyone has to try; the tile shows a 🚫 on the
-  board. On clues everyone answers, Daily Doubles, partner clues and the Final the tick is shown already on, and can't
+  board. On clues everyone answers, Daily Doubles, partner clues, Everyone wagers tiles and the Final the tick is shown already on, and can't
   be changed: they never offer Pass.
 - **Partner clues** are for two players without buzzers, with an optional steal on a miss. **Who plays** makes it
   sides of several instead: the picker and partners the wheel picks (how many: 2–12), the picker against everyone
   else, or two teams you make when it opens. Place them by hand or at random. Their less common settings are under
   **▸ More rules**.
-- **Wagers** (Daily Doubles and the Final) go up to the player's score, or up to $2,000 if they have less. Change the
+- **💰 Everyone wagers** makes a tile a small Final in the middle of the board: everyone wagers in private, the question
+  shows, each player's answer and wager are shown, then the board comes back. Pick it as the tile's **Type**, or with Make
+  it a…. Its value is only what the tile shows. Its ⏱️ Countdown, if it has one, starts with the question; tick **✍ Players
+  type their answers** to have them typed on phones. Its 🎁 reward goes to every player judged right. An older version of
+  the app plays it as a plain tile, and its Start game can make it a Daily Double: open the game here again and it's an
+  Everyone wagers tile once more.
+- **Wagers** (Daily Doubles, Everyone wagers tiles and the Final) go up to the player's score, or up to $2,000 if they have less. Change the
   $2,000 to suit your point values in **⚖ Rules** on the play screen: “Wagers go up to their score, or at least”.
 
 ## The slide editor

@@ -401,6 +401,15 @@ shows it at once.
 In the reveals, **½ Halve** and **0 Nullify** beside a player's wager halve it (rounded down) or make it 0. If
 they're already judged, their points change with it. `Ctrl+Z` undoes it.
 
+### Everyone wagers tiles
+
+Picking a 💰 Everyone wagers tile on a board plays it as a Final, with the same steps and keys: the wagers (from phones, or
+typed by you), **Show question ▶**, **👁 Reveal answer**, then each player's answer and wager, judged with **✔ Right** or
+**✘ Wrong**. Everyone can play it, also at 0 or less; untick whoever sits out. After the last player **▦ Done ▶ board** goes
+back to the board, and the pick goes on as after a clue nobody got right. The tile's 🎁 reward, if it has one, goes to every
+player you judge right. Picked by mistake? At the wagers, **↩ Back to the board** leaves it to play later, its wagers kept.
+Your board marks the tile 💰 only while the audience window is open, since viewers aren't told which tile it is.
+
 ### Ties
 
 A tie for first isn't called a win on stream until you settle it in the tie box on the results screen:
@@ -572,7 +581,7 @@ can’t join it again for 2 minutes.", **Keep them** or **⛔ Kick all**); under
 
 ### Wagers and answers on phones
 
-On a Daily Double or Final, players type their wager on their phone; it fills your wager box (marked 📱), and viewers
+On a Daily Double, an Everyone wagers tile or the Final, players type their wager on their phone; it fills your wager box (marked 📱), and viewers
 see it only when you show it (a Daily Double's as its question opens, with ⚖ Show the Daily Double wager; the Final's at
 the reveals). The phone's box says which ("Your wager (shown on stream with the question)", "… if the host shows it").
 The phone shows their max and won't send more (unless you ticked Ignore the limit), and over the box where

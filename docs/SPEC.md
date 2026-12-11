@@ -169,7 +169,21 @@ Clue {
   empty?: boolean,                  // blank tile (not playable)
   noAnswer?: true                   // No answer (just its slides): no Reveal step, ▦ Done ▶ board after the last slide;
                                     //   its answer slide is kept, unused (a board of covered pictures, say)
+  wager?: true                      // 💰 Everyone wagers, on a 'standard' tile only: it plays as a Final does and closes back
+                                    //   to its board (§6.4, "An Everyone wagers tile"). Beside another type it makes the tile
+                                    //   'standard' again as the game loads. noAnswer and mustPlay are kept on it, unused
 }
+// An app from before 💰 Everyone wagers keeps the field as it saves, but doesn't know it:
+// - It shows and plays the tile as a plain one for its value (✍ Everyone answers, if that's ticked).
+// - Its Start game and its 🔀 Randomize may make the tile a Daily Double or a partner clue, for good there (never one with
+//   ✍ ticked). This app makes it a wager tile again as it loads the game; the board is then one short, and Start game
+//   here places the missing one elsewhere. A partner clue placed so leaves its rules, card and 45 s countdown on the tile.
+// - A Type changed by hand there goes back to 💰 Everyone wagers here. To change it for good, change it in this app.
+// - Its cards for "everyone playing" go to "nobody" there and are saved so: set Goes to again here.
+// - A show kept with a wager tile up doesn't resume cleanly there (▶ Resume it, or a reload): its panel shows a Final with
+//   no question, whose ways out go to another round; in a game first made in version 1, its Final takes the tile's players and
+//   wagers. Finish the tile, or ↩ Back to the board, before opening the show in an older app. Resume with my edits is
+//   fine: the board comes back with the tile unplayed. Points and tokens already given stay, in the 📜 Log.
 
 // A partner clue's rules and its play in progress: the whole of them in PARTNER-CLUES-SPEC.md §18. Sides (§25 there),
 // several players to a part; left out, one each (the picker and one partner), as before:
@@ -457,7 +471,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   category and `Alt`+`↑`/`↓` on a tile for its row, the keys going with it). Duplicate a category. Make a tile a
   **⬚ Empty tile** (its one name: the clue editor's "⬚ Empty tile (not played)", the tile menu's ⬚ Empty tile).
 - A tile's right-click menu has a **Make it a…** group, the kind it is ticked: Standard · ⭐ Daily Double · 🤝 Partner
-  clue · 🎡 Wheel tile… · 🎲 Dice tile…, then ✍ Everyone answers (standard tiles; on or off), 🚫 No Pass (on or off, one
+  clue · 🎡 Wheel tile… · 🎲 Dice tile… · 💰 Everyone wagers, then ✍ Everyone answers (standard tiles; on or off), 🚫 No Pass (on or off, one
   step; ticked and greyed where it's always on, its tooltip saying why) and ⬚ Empty tile. A wheel or dice tile opens
   the clue editor with the keys in its Which wheel / Which dice box. Which wheel lists 🎯 Pick a player, the game's own
   wheels, a **Ready-made (adds a copy to the game)** group (the wheels of 🎡 › 📋 Ready-made wheel ▾: picked, one is added to the game and the tile
@@ -467,23 +481,30 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
 - Every clue editor has **🚫 No Pass (everyone must play)** beside ✍ Everyone answers (under 1600 px wide, just "🚫 No
   Pass"). On a standard (not ✍), wheel or dice tile it's the author's (`Clue.mustPlay`, off by default and in older
   games): with phone buzzers its phones offer no Pass (§6.3), and the tile wears a 🚫 badge on the board (", no Pass"
-  in its spoken label). On a ✍ clue, a Daily Double or a partner clue, and in the Final's editor, it shows ticked and
+  in its spoken label). On a ✍ clue, a Daily Double, a partner clue or a 💰 wager tile, and in the Final's editor, it shows ticked and
   greyed, its tooltip saying why: those never offer Pass, and their tiles wear no 🚫.
-- Every clue editor has **No answer (just its slides)** after ⬚ Empty tile (greyed on an empty tile; `Clue.noAnswer`):
+- **💰 Everyone wagers** (the Type box, or Make it a…; `Clue.wager`, §6.4 "An Everyone wagers tile"): a line under the
+  options says how it plays. Its ✍ tick reads as a Final's, "✍ Players type their answers on their phones" ("✍ Players type
+  their answers" in the tile's menu; `Clue.everyone`, steps "Typed answers on / off for Memes $400"), its choices as a
+  Final's (no ✔ Judge all), and its 🤫 cards go to everyone playing it (a new one's start) or nobody. No answer isn't
+  offered. The 🎁 chip is as on any tile, its tooltip saying every player judged right gets it. Taking another Type takes
+  the field off; a reward stays, and cards for everyone playing go to nobody. On the board page it wears one 💰 (", everyone
+  wagers" in its spoken label), never ✍ nor 🚫.
+- Every clue editor but a 💰 wager tile's has **No answer (just its slides)** after ⬚ Empty tile (greyed on an empty tile; `Clue.noAnswer`):
   the tile is its question slides alone, with no Reveal step (§6.3), say a board of covered pictures the host uncovers
   as the players (or teams) pick them. Its answer slide is kept, unused, and the checklist and the validation panel
   don't count it as a missing answer.
-- Tile badges show the clue type (DD, wheel, dice), whether media is attached, and whether the answer is missing.
+- Tile badges show the clue type (DD, wheel, dice, 🤝, 💰), whether media is attached, and whether the answer is missing.
 - **Daily Doubles**: toggle any tile as a DD by hand, or press **Randomize Daily Doubles** to place `dailyDoubleCount`
   of them at random, one a category (asked for more, it places what fits, says “Placed 6 of 8 Daily Doubles: one a
   category”, and the box then says 6; at 0 it's greyed). Placement is weighted toward the lower (higher-value) rows like
-  on TV, and it never picks empty or wheel/dice tiles. The hint under it says how many are on the board and how many
+  on TV, and it never picks empty, wheel/dice or 💰 Everyone wagers tiles. The hint under it says how many are on the board and how many
   Start game places, by the checklist's rule. ⭐ Daily Doubles and 🤝 Partner clues sit on a line of their own under the
   row values, as two fixed columns (one on a phone), each hint under its box, so a box never moves while you type; the
   two hints are level, even where Partner clues' Plays and 🤫 Card take a second line (a laptop). Pressing it again re-rolls the placement. The DD positions are visible only in the editor and the host view.
 - **🤝 Partner clues** (PARTNER-CLUES-SPEC.md §21, P4): make any tile one by hand, or set how many next to ⭐ Daily
   Doubles and press **🔀 Randomize** to place `partnerCount` of them at random, spread over the categories, only on
-  tiles with a written question and answer and never on a Daily Double. A tile that was a partner clue keeps its own
+  tiles with a written question and answer and never on a Daily Double or a 💰 Everyone wagers tile. A tile that was a partner clue keeps its own
   rules and cards; any other plays the round's game (`partnerGame`, Describe it by default) with a first 🤫 card that
   copies the tile's answer (or an empty one, `partnerCardFrom`). Start game places the ones still missing. One made or
   pasted by hand raises the box to the number on the board, as a Daily Double does, and the Plays and 🤫 Card choices
@@ -1049,7 +1070,8 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    nobody named gives the card nobody): a Daily Double's player or a
    🤝 partner clue's picker as the host named them ("Who picked it?", "Ann picked it · Change"), also when nobody was
    picking as it opened; else whoever was picking as it opened (`Session.tilePicker`; nobody: the seat after the picker
-   now). Naming another player there never moves the ★ itself. ↩ Put back and ✓ Mark as played never move
+   now); a 💰 wager tile's is whoever was picking as it first opened, kept with its wagers (`FinalState.picker`), and its
+   close counts as one nobody got right, so a right answer there never takes the pick. Naming another player there never moves the ★ itself. ↩ Put back and ✓ Mark as played never move
    it, and Ctrl+Z on the close gives it back. The status line says the rule: "Maya picks (in seat order: Sam next)",
    "Maya picks (a right answer takes the pick, else Sam)", "Maya picks (keeps the pick)", on the ★ chip (its menu's ★
    Next seat picks passes the pick on); a seat-order round never asks "Who picks first?" (with nobody picking, its chip
@@ -1074,8 +1096,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
 
 - **Dual window** (📺 Separate audience window)
   - *Host window*: board, host-only info (answer preview, host notes, clue value, and type indicator,
-    including Daily Doubles before they are revealed: the host's board marks a Daily Double, 🤝 partner or ✍ tile still
-    to play with ⭐, 🤝 or ✍ in its corner, never in one window nor in the editor's previews of the board), scoring
+    including Daily Doubles before they are revealed: the host's board marks a Daily Double, 🤝 partner, 💰 wager or ✍ tile still
+    to play with ⭐, 🤝, 💰 or ✍ in its corner, never in one window nor in the editor's previews of the board), scoring
     panel, media controls, timer controls, and tools.
   - *Audience window*: opened with a button. Clean, full-screen friendly, no controls, and never shows answers until the
     host reveals them. Meant to be captured in OBS (window capture). It mirrors state via `postMessage`.
@@ -1823,10 +1845,11 @@ The mode isn't saved with the game: it's dual while the audience window is open.
 (✔ / ✔ Right while it's up, a Daily Double's right answer whatever the wager, ✍ Everyone answers' rows and ✔ Judge all,
 a partner clue's guesser on ✔ Got it — with sides everyone guessing, each for themselves whoever got it first (the
 others describing: the picker, who guessed), never whoever described it, by ✔ Got it or a ✔ on their chip, nor by a
-switch of their mark once the clue closed (`ScoreEvent.noReward`, stamped as they're judged) — and the stealer on a
-steal) gets what the clue also gives (`rewardFor`, by `clueOnRight`), once per player per opening of the clue: a second
+switch of their mark once the clue closed (`ScoreEvent.noReward`, stamped as they're judged) — the stealer on a
+steal, and each player judged right at an Everyone wagers tile's reveals (`finalJudge`, for a tile only; judged again, the
+earlier judgment's reward is taken back with it)) gets what the clue also gives (`rewardFor`, by `clueOnRight`), once per player per opening of the clue: a second
 ＋ Give gives points, not a second reward, and a Change to ✔ from 📜 Log or Give to… gives none to a player who still
-has the clue's (the reward moves without it). The host panel's ✔ Right and ✔ name what `rewardFor` would give. Never the Final, 🏅 Rank, the tiebreaker, a
+has the clue's (the reward moves without it). The host panel's ✔ Right and ✔ name what `rewardFor` would give. Never a Final round, 🏅 Rank, the tiebreaker, a
 wheel or dice tile with nothing to ask, or the host's own ± with no question up. A miss never gives or takes any (no
 cost for a wrong answer). The reward rides on the right answer's score event (`ScoreEvent.gain`, frozen at judging: a
 token by what it could still take under its max; a one-of-a-kind token someone holds is skipped, "Bob has Mario: not
@@ -2170,6 +2193,52 @@ there.
    line's Discard throws them away. A player-only file has no editor: it asks "Leave the results? They stay here (View
    results) until you press New game", and its start screen offers View results / New game.
 
+#### An Everyone wagers tile
+
+A board tile of the Type 💰 Everyone wagers (`Clue.wager`) is played by the Final's own steps and goes back to its board.
+While it's up `session.phase` is `'final'`, `session.final.roundId` is the tile's id, `currentRound` stays the board and
+`currentClue` stays null; `currentFinal` gives a view of the tile shaped as a Final round (`wagerView`, never saved), and
+`wagerTile` tells a tile from a Final.
+
+1. **Making one.** The Type box or Make it a… (§5.2). Start game and 🔀 Randomize never land on one.
+2. **Who plays.** Everyone, whatever their score; the host can untick anyone at the wagers. Classic Final and a Final's
+   own Players at 0 or less don't reach it: at 0 or less a player wagers up to the game's wager floor, as on a Daily
+   Double (with the floor at 0, an automatic 0). A removed player leaves its reveals and comes back to them if put back, a
+   late one is ticked in while the wagers are open, and with teams it's one wager and one answer a team.
+3. **The limits** are the Final's: 0 up to the score or the wager floor, or any with Ignore the limit.
+4. **The clock** is the tile's own ⏱️ Countdown, else the game's default (none in a new game). It starts as the question
+   shows. With none, no clock starts, and the host's ⏱️ Start (T) works as on any tile.
+5. **Answers.** With its ✍ tick (`Clue.everyone`, off at first) players type them, or pick one of its choices, on their
+   phones while the question is up; else they answer out loud or on paper.
+6. **The check** before the question is the Final's: it names who has no wager yet, and a wager over the limit blocks it.
+7. **The reveals** are the Final's: the lowest score first, the answer, right or wrong, then the wager. A judgment can be
+   changed. There is no answers wall and no ✔ Judge all.
+8. **Its value** is only what its face shows, as a Daily Double's; the wager is what's won or lost.
+9. **A miss** costs the wager unless the board's Misses rule makes misses free.
+10. **Its 🎁 reward** (its own, else its category's, else its row's) goes to every player judged right, on a wager of 0
+    too, in the judgment's own step: judged wrong after, they lose it. A one-of-a-kind token goes to the first judged
+    right who can take it ("Ann has Mario: not given" for the rest; after Ann is judged wrong, ✔ Right again on another
+    gives it to them). A wrong answer gives and takes none. A Final round never gives one.
+11. **The pick after it** goes as after a tile nobody got right: in seat order and alternating, the seat after whoever
+    picked it; else the picker stays (§6.2). Closed a second time (after an Undo, or ↶ Reopen), it goes to the same seat.
+12. **Undo** is the Final's: each step on from the wagers, who plays, the order, the wagers and each judgment. The close
+    is one step, and undoing it opens the tile again where it was closed.
+13. **Leaving it.** At the wagers **↩ Back to the board** (the box's foot and the stage's menu) leaves it unplayed, its
+    wagers and who plays kept for the next time it's picked; whoever picks it then picked it. At the question and the
+    answer Ctrl+Z goes back to the wagers. With nobody ticked the blue button is ▦ Done ▶ board, which closes it as
+    played, as the last reveal and Finish now… do. ↶ Reopen, or picking it after ↩ Put back on the board, opens it at the
+    step it was closed at. Resume with my edits, when they took the tile away, goes to the round now in that place.
+14. **The board after it**: the tile is used, and the round is complete with its last one. 🏅 Rank and the board's big
+    number are off while it's up, as in a Final.
+15. **Never both**: a tile has one Type, so it's never also a Daily Double, a partner clue, a wheel or a dice. No answer
+    isn't offered, and 🚫 No Pass is always on.
+16. **Its 🤫 cards** go to everyone playing or nobody, until it closes.
+17. **Sounds.** Picking it plays the tile's open sound. A clock that starts with the question has the think music with it, to
+    the answer; with no clock, or one started by hand, there is none.
+
+The panel, the phones, the 📜 Log and the toasts call it "Everyone wagers · Memes $400" or "Memes $400", never a Final,
+and its last steps say back to the board, never the round after it.
+
 ### 6.5 Scores & players
 - Edit any player's score directly at any time (click the score, then type).
 - Add, remove, rename, and recolor players mid-game. Each is an undo step: undoing a removal mid-clue gives the player
@@ -2478,7 +2547,7 @@ clue's PARTNER UP! `Enter` is the blue button wherever the keys are, then the �
 countdown), then ✔ Got it; in the Final's
 steps it says which key (or click) goes on (with the spotlit player's verdict due, “C: right · X: wrong”; in its wager
 boxes `Enter` is the next box to fill, then Show question ▶), and on a wheel or dice tile not spun or rolled yet
-the key that does it (“Spin the wheel first: W”). `Enter` in a Daily Double's Wager box is its Show question ▶; on its question, with nobody selected (its player's number
+the key that does it (“Spin the wheel first: W”). A 💰 Everyone wagers tile has the Final's keys, none of its own. `Enter` in a Daily Double's Wager box is its Show question ▶; on its question, with nobody selected (its player's number
 pressed again lets them go), `Enter` / `Shift+Enter` judge its player, the only one who can answer it. With players
 selected on the board, `Enter` on a tile takes the keys to the Amount box (type the points, then `Enter`, and they're
 back on the tile) instead of opening it; while the keys are there, number keys type and the chips hide theirs.
@@ -2487,7 +2556,9 @@ back on the tile) instead of opening it; while the keys are there, number keys t
 
 ## 7. Audience View Requirements
 - Always renders at 16:9, letterboxed to fit any window size. Designed for a 1920×1080 capture.
-- Never renders answer slides, host notes, DD locations, or wagers until they are explicitly revealed.
+- Never renders answer slides, host notes, DD locations, or wagers until they are explicitly revealed. The board never marks a
+  💰 Everyone wagers tile to viewers either; picked, the stage says **EVERYONE WAGERS** over its category while the wagers
+  are taken, where a Final has its name.
 - A covered item (§6.2) is never drawn until the host uncovers it: a card is drawn in its place, or nothing (hidden);
   blurred, the item itself is drawn under a heavy blur (a video, a sound or an online player can't be blurred: it gets
   the card, so nothing plays). Phones never get a covered text box's words in the question's text, nor 🤫 Send a card's
