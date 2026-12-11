@@ -198,7 +198,6 @@ try {
   await cheese.click();
   await clueDlg.waitFor();
   const type = clueDlg.getByRole('combobox', { name: /^Type/ });
-  assert((await clueDlg.locator('[data-no-answer]').count()) === 1, 'a Standard tile: No answer is offered');
   await type.selectOption({ label: '💰 Everyone wagers' });
   await clueDlg
     .locator('[data-wager-hint]', {
@@ -206,7 +205,6 @@ try {
     })
     .waitFor();
   assert((await type.locator('option:checked').innerText()) === '💰 Everyone wagers', 'its Type box says so, with a line on how it plays');
-  assert((await clueDlg.locator('[data-no-answer]').count()) === 0, 'No answer isn’t offered on it');
   const noPass = clueDlg.getByLabel('🚫 No Pass (everyone must play)');
   const whyNoPass = (await noPass.locator('xpath=ancestor::label').getAttribute('title')) ?? '';
   assert(
@@ -300,9 +298,9 @@ try {
   assert((await badges()) === '🎁 💰', `Make it a… 💰 Everyone wagers makes it one again, its 🎁 kept (${await badges()})`);
 
   section('A tile made in the editor plays as one');
-  // (Cheese $400 gets No answer first, for the section after this one.)
+  // (Cheese $400 is made Just slides first, for the section after this one.)
   await ed.locator('.grid [data-tile="1,1"]').click();
-  await clueDlg.locator('[data-no-answer]').check();
+  await type.selectOption({ label: '📽️ Just slides' });
   await closeClue();
   await ed.getByRole('button', { name: '▶ Play' }).click();
   await startNewGame(ed);
@@ -312,11 +310,11 @@ try {
   await stageBoxIn(ed).locator('.final-label', { hasText: 'EVERYONE WAGERS' }).waitFor();
   assert(true, 'picked in a show, everyone wagers on it');
 
-  section('A No answer tile open in a show, made one in the editor: it plays on as a plain clue, its answer there to reveal');
+  section('A Just slides tile open in a show, made one in the editor: it plays on as a plain clue, its answer there to reveal');
   await finalControlsIn(ed).locator('[data-wager-back]').click();
   await boardIn(stageBoxIn(ed)).locator('.tile[data-cat="1"][data-row="1"]').click();
   await stageBoxIn(ed).getByText('Another plain one').waitFor();
-  assert(await until(() => flowIs(ed, '▦ Done ▶ board')), `No answer: the blue button is ▦ Done ▶ board (${await mainLabel(ed)})`);
+  assert(await until(() => flowIs(ed, '▦ Done ▶ board')), `Just slides: the blue button is ▦ Done ▶ board (${await mainLabel(ed)})`);
   await ed.getByRole('button', { name: 'Exit' }).click();
   await keepAndLeave(ed);
   await editorReady(ed);

@@ -27,6 +27,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Ask a question: its window has the slide and card tools a tile's editor has (duplicate, copy and paste, reorder, the keys and the right-click menu on the tabs; a card can be duplicated and moved), and an undo shows the tab it changed (791123ba).
 - On a tile ticked No answer the phone buzzers stay off until you press U, whatever Buzzers open says. Until then 1–9 only picks a player, and 0 lets go of the pick without opening them. Once you press it, viewers see “🔔 Buzz now!”. (0f8a743a, d14dcbe2)
 - ▦ Done ▶ board on a tile ticked No answer asks about a picked player with no points, or ✍ answers not judged, only when there are points to give (the Amount box, or the tile’s value). (26f99af9, c46953b6)
+- Just slides is a Type now (the Type box and Make it a…), in place of the No answer tick: its editor has no Answer tab or box, and a line says Next goes back to the board. Tiles ticked No answer are Just slides tiles; one that is also a Daily Double, a partner clue or a wheel or dice tile stays as it is, and its editor says so. The board page no longer shows a red No answer on one.
 
 ### Fixed
 

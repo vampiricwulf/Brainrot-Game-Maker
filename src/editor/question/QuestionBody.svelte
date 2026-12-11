@@ -59,7 +59,6 @@
     whole,
     clue,
     stylecategory = false,
-    recaps = true,
     plain = false,
     side = $bindable('q'),
     qi = $bindable(0),
@@ -126,8 +125,6 @@
      * box, and its cards have nothing of the answer it keeps.
      */
     plain?: boolean;
-    /** Its answer can have the question above it on stream (not a No answer tile's). */
-    recaps?: boolean;
     /**
      * The tab open (`side`, or with `onCard` a card's), the question slide and the card open (0: the first), kept while
      * another tab is, and 📱 On their phone (kept on while moving between cards). A tile's window holds them: they go on
@@ -159,7 +156,7 @@
   const shown = $derived<ClueSide>(onCard && card ? 'card' : under === 'a' && !plain && !hide ? 'a' : 'q');
   const slideKey = $derived(slideKeyOf(shown === 'card' ? card : shown === 'q' ? qslide : undefined));
   /** 📺 On stream › Show the question above the answer: its ▶ Preview draws the question's band, as the stage does. */
-  const recap = $derived(recaps && shown === 'a' && editedGame().settings.stream?.questionOnAnswer ? questionText(qslides.at(-1)) : '');
+  const recap = $derived(shown === 'a' && editedGame().settings.stream?.questionOnAnswer ? questionText(qslides.at(-1)) : '');
 
   /** The card it shows: never one viewers would see, 🫣 Peek or not (it names its files). */
   const phoneCard = $derived(shown === 'card' && phoneView && !masked ? card : undefined);

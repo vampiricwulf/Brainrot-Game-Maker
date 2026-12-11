@@ -1104,8 +1104,8 @@ try {
     // Final → an Empty tile: its window has 📋 Question ▾ too, and the question brings the tile back.
     const emptyBox = dialog.getByRole('checkbox', { name: '⬚ Empty tile (not played)' });
     await openTile(2);
-    // (Marked No answer too: that mark goes as well, and the note is over one line long in any font.)
-    await dialog.getByRole('checkbox', { name: /^No answer/ }).check();
+    // (Just slides too: that goes as well, and the note is over one line long in any font.)
+    await dialog.getByRole('combobox', { name: /^Type/ }).selectOption({ label: '📽️ Just slides' });
     await emptyBox.check();
     await dialog.getByText("An empty tile isn't played").waitFor();
     await question(dialog, 'Copy');

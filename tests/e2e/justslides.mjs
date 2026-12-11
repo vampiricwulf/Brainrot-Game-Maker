@@ -1,5 +1,5 @@
 // @ts-check
-// 📽️ Just slides tiles in a show, end to end (docs/JUST-SLIDES-SPEC.md, area T): a tile that is its slides alone, with no
+// 📽️ Just slides tiles in a show and in the editor, end to end (docs/JUST-SLIDES-SPEC.md, area T): a tile that is its slides alone, with no
 // answer step. The show in one window: N steps its slides and the blue button is ▦ Done ▶ board, R and a click on the
 // last slide stay on it, the status line says what it is (with the answer key's link only while a card is covered), and
 // the host panel holds nothing of the answer it keeps; ▦ Done asks about a picked player only when the tile is worth
@@ -12,7 +12,11 @@
 // plays with no answer step too, and so does an older partner clue, whose box never says 👁 Reveal answer. Start's
 // placement at random: on a board whose only free tiles are Just slides no Daily Double and no partner clue is placed,
 // and the boxes' lines on the board page say there's room for none; with one Standard tile among them, the Daily Double
-// goes on that one.
+// goes on that one. In the editor: the Type box's last kind, in place of the No answer tick: picked on a tile with an
+// answer there's no Answer tab or box, the tabs are Slide and the cards (reached by → and End), the boxes leave no empty
+// column, a line says how it plays (by ✍, and by phone buzzers), a toast that the answer is kept, and the checklist
+// offers no ⧉ on its empty card; Standard, Undo and Redo go between them. On the board page: 📽️ and no red No answer, and
+// Make it a… each way. An older Daily Double says what it is, and gets its answer step back by its button or another Type.
 import { pathToFileURL } from 'node:url';
 import {
   appFile,
@@ -30,9 +34,12 @@ import {
   goOnCheck,
   hostPanelIn,
   launchChromium,
+  menuLines,
   openGameFile,
+  openMenu,
   playerRowsIn,
   section,
+  showChecklist,
   sleep,
   stageBoxIn,
   startBuzzer,
@@ -568,6 +575,235 @@ try {
   const got = (await until(async () => (await placedNow(one)).length === 1)) ? await placedNow(one) : [];
   assert(got.length === 1 && got[0].endsWith(' on q3'), `with one Standard tile among them, that is the one Start uses (${got.join(', ')})`);
   await one.context().close();
+
+  // =====================================================================================================================
+  section('The editor: Just slides is a Type, with no Answer tab or box, and a line that says how it plays');
+  const toCard = { cards: [{ id: 'k1', to: 'picker', ...textSlide('') }] };
+  const ed = await editorWith(
+    'the editor',
+    gameOf('Editing', [
+      ['Memes', [tile('q1', 'Pick a box', KEPT, toCard), tile('q2', 'Which dog says wow?', 'Doge', { wager: true })]],
+      ['Cheese', [tile('q3', 'Three', 'Brie'), slidesTile('s4', 'Draw a meme', { type: 'dailyDouble' })]],
+    ]),
+  );
+  await showChecklist(ed);
+  const dlgIn = (/** @type {import('playwright-core').Page} */ page) => page.getByRole('dialog', { name: 'Edit clue' });
+  /** A tile on the board page. @param {import('playwright-core').Page} page @param {number} cat @param {number} row */
+  const editTile = (page, cat, row) => page.locator(`.grid [data-tile="${cat},${row}"]`);
+  /** The last step is this one. @param {import('playwright-core').Page} page @param {string} words */
+  const lastStep = async (page, words) => {
+    const title = () => page.getByRole('button', { name: 'Undo (Ctrl+Z)' }).first().getAttribute('title');
+    await until(async () => ((await title()) ?? '').startsWith(`Undo: ${words}`), { what: `the step “${words}”` });
+    assert(true, `one step: “${words}”`);
+  };
+  const dlg = dlgIn(ed);
+  const typeBox = dlg.getByRole('combobox', { name: /^Type/ });
+  const answerTab = dlg.getByRole('tab', { name: /^Answer/ });
+  const answerBox = dlg.locator('[data-field="a"]');
+  const hint = dlg.locator('[data-slides-hint]');
+  const says7 = async () => (await hint.innerText()).replace(/\s+/g, ' ').trim();
+  const LINE = '📽️ Just slides: no answer slide. After the last slide, Next (N) goes back to the board.';
+  const KEPT_LINE = 'Its answer slide is kept: pick another Type to get it back.';
+  /** The checklist's words, those of its lines' tooltips too, and how many of its lines offer ⧉ Same as the answer. */
+  const checklist = async () => {
+    const lines = await ed.locator('#checklist-lines .problem').evaluateAll((ls) => ls.map((l) => `${l.textContent} ${l.getAttribute('title') ?? ''}`));
+    return { words: lines.join(' | ').replace(/\s+/g, ' '), same: await ed.locator('#checklist-lines [data-checklist-same]').count() };
+  };
+
+  await editTile(ed, 0, 0).click();
+  await dlg.waitFor();
+  assertEq(
+    (await typeBox.locator('option').allInnerTexts()).map((t) => t.trim()),
+    ['Standard', '⭐ Daily Double', '🎡 Wheel', '🎲 Dice', '🤝 Partner clue', '💰 Everyone wagers', '📽️ Just slides'],
+    'the Type box’s kinds, 📽️ Just slides last',
+  );
+  assertEq(await dlg.getByText('No answer').count(), 0, 'and there’s no No answer tick');
+  await until(async () => (await checklist()).same === 1, { what: 'the checklist’s ⧉ beside the Standard tile’s empty card' });
+  await answerTab.click();
+  await typeBox.selectOption({ label: '📽️ Just slides' });
+  await toastsIn(ed, { hasText: 'The answer slide is kept, not shown: pick another Type to get it back' }).waitFor();
+  await lastStep(ed, 'Made Memes $200 a Just slides tile');
+  assertEq([await answerTab.count(), await answerBox.count()], [0, 0], 'picked on a tile with an answer, from its Answer tab: no Answer tab nor box is left');
+  const slideTab = dlg.getByRole('tab', { name: 'Slide', exact: true });
+  assertEq(await slideTab.getAttribute('aria-selected'), 'true', 'its first slide opens instead, its tab called Slide');
+  const textBox = dlg.locator('[data-field="q"]');
+  assertEq(
+    [(await dlg.locator('label', { has: textBox }).innerText()).trim().split('\n')[0].trim(), await textBox.inputValue()],
+    ['Text', 'Pick a box'],
+    'and its box Text',
+  );
+  assertEq(await says7(), `${LINE} ${KEPT_LINE}`, 'the line says how it plays, and that its answer is kept (this game has no phone buzzers: no word about U)');
+
+  // The boxes fill their row: no empty column where the Answer was.
+  const boxes = () =>
+    dlg.locator('.quick').evaluate((q) => {
+      const right = q.getBoundingClientRect().right;
+      const fields = [...q.children].map((f) => f.getBoundingClientRect());
+      const rows = [...new Set(fields.map((f) => Math.round(f.bottom)))];
+      return {
+        fields: fields.length,
+        rows: rows.length,
+        gaps: rows.map((b) => Math.round(right - Math.max(...fields.filter((f) => Math.round(f.bottom) === b).map((f) => f.right)))),
+      };
+    });
+  const cardTab = dlg.getByRole('tab', { name: /^🤫/ });
+  /** At a narrow window and a wide one, the `n` boxes leave no gap at the end of a row. @param {number} n @param {string} which */
+  const boxesFill = async (n, which) => {
+    for (const width of [860, 1400]) {
+      await ed.setViewportSize({ width, height: 900 });
+      const got = await boxes();
+      assertEq(
+        [got.fields, got.rows, Math.max(...got.gaps)],
+        [n, width > 900 ? 1 : n, 0],
+        `${width} wide, ${which}: its boxes fill their row, no empty column`,
+      );
+    }
+  };
+  await boxesFill(3, 'with a card (Text, the card’s words, Host notes)');
+
+  // Its card's tab is reached by the keys, and is the last one.
+  await slideTab.click();
+  const onCard = async () => (await cardTab.getAttribute('aria-selected')) === 'true';
+  await ed.keyboard.press('ArrowRight');
+  await until(onCard, { what: '→ on the card' });
+  await ed.keyboard.press('ArrowRight');
+  await ed.keyboard.press('End');
+  assert(await onCard(), '→ goes on to its 🤫 card and stops there, as End does');
+  await ed.keyboard.press('Home');
+  await until(async () => (await slideTab.getAttribute('aria-selected')) === 'true');
+  await ed.keyboard.press('End');
+  await until(onCard, { what: 'End on the card' });
+  assertEq(await dlg.getByRole('button', { name: '⧉ Same as the answer' }).count(), 0, 'its empty card has no ⧉ Same as the answer');
+  await slideTab.click();
+
+  // The checklist: no ⧉ on its empty card, and its empty slide isn't a question.
+  await textBox.fill('');
+  await until(async () => (await checklist()).words.includes('Round one: 1 tile with nothing on its slide'), {
+    what: 'the checklist’s words for its empty slide',
+  });
+  const listed = await checklist();
+  assert(!listed.words.includes('no question') && listed.same === 0, `never “no question”, and no ⧉ for its empty card (${listed.words})`);
+  await textBox.fill('Pick a box');
+  await textBox.press('Tab');
+  await until(async () => !(await checklist()).words.includes('nothing on its slide'));
+
+  // ✍: the phones' box. Then another Type, and back by Undo and Redo.
+  const everyone = dlg.getByRole('checkbox', { name: /^✍ Everyone answers/ });
+  await everyone.check();
+  const TYPED = '✍ Phones get a box to type in as soon as the tile opens. It never locks: there is no answer to reveal.';
+  await until(async () => (await says7()) === `${LINE} ${TYPED} ${KEPT_LINE}`, { what: 'the ✍ sentence' });
+  await everyone.uncheck();
+  await until(async () => (await says7()) === `${LINE} ${KEPT_LINE}`);
+  await typeBox.selectOption({ label: 'Standard' });
+  await answerTab.waitFor();
+  assertEq([await answerBox.inputValue(), await hint.count()], [KEPT, 0], 'Standard brings the Answer tab and box back, with their words');
+  await dlg.getByRole('tab').first().click();
+  await ed.keyboard.press('Control+z');
+  await hint.waitFor();
+  assertEq([await answerTab.count(), await typeBox.inputValue()], [0, 'slides'], 'Ctrl+Z makes it Just slides again');
+  await slideTab.click();
+  await ed.keyboard.press('Control+y');
+  await answerTab.waitFor();
+  assertEq(await typeBox.inputValue(), 'standard', 'and Ctrl+Y Standard');
+  /** @param {import('playwright-core').Page} page */
+  const closeTile = async (page) => {
+    await dlgIn(page).getByRole('button', { name: /^Done/ }).click();
+    await dlgIn(page).waitFor({ state: 'detached' });
+  };
+  await closeTile(ed);
+
+  const withRoom = await editorWith('phone buzzers on', gameOf('Phones on', [['Memes', [slidesTile('s0', 'Draw a meme')]]], { settings: { buzzer: true } }));
+  await editTile(withRoom, 0, 0).click();
+  const roomHint = dlgIn(withRoom).locator('[data-slides-hint]');
+  await roomHint.waitFor();
+  assertEq(
+    (await roomHint.innerText()).replace(/\s+/g, ' ').trim(),
+    `${LINE} Phone buzzers stay off until you press U. ${KEPT_LINE}`,
+    'a game with phone buzzers: the line says they stay off until U',
+  );
+  await withRoom.context().close();
+
+  // =====================================================================================================================
+  section('The board page: 📽️, no red No answer, and Make it a… 📽️ Just slides');
+  /** What a tile says on the board page: its spoken label, its badges and words. @param {number} cat @param {number} row */
+  const onBoard = async (cat, row) => ({
+    label: (await editTile(ed, cat, row).getAttribute('aria-label')) ?? '',
+    words: (await editTile(ed, cat, row).innerText()).replace(/\s+/g, ' '),
+    badge: await editTile(ed, cat, row).locator('[title="Just slides: its slides alone, no answer to reveal"]').count(),
+  });
+  /** The ticked kinds in a tile's menu (it's left open). @param {number} cat @param {number} row */
+  const ticked = async (cat, row) => {
+    await editTile(ed, cat, row).click({ button: 'right' });
+    const lines = await menuLines(ed);
+    const from = lines.indexOf('# Make it a…') + 1;
+    return lines.slice(from, from + 7).filter((l) => l.startsWith('✓'));
+  };
+  /** Press a line of the open menu. @param {string} name */
+  const pick = async (name) => {
+    await openMenu(ed).getByRole('menuitem', { name, exact: true }).click();
+    await openMenu(ed).waitFor({ state: 'detached' });
+  };
+  assertEq(await ticked(0, 0), ['✓ Standard'], 'the Standard tile’s menu: one kind ticked');
+  await pick('📽️ Just slides');
+  await lastStep(ed, 'Made Memes $200 a Just slides tile');
+  assertEq(await dlg.count(), 0, 'Make it a… 📽️ Just slides doesn’t open the tile');
+  const now = await onBoard(0, 0);
+  assert(
+    now.badge === 1 && now.label.includes(', just slides') && !/no answer/i.test(now.words + now.label),
+    `it wears 📽️, said too, with no No answer (${now.label})`,
+  );
+  assertEq(await ticked(0, 0), ['✓ 📽️ Just slides'], 'its menu ticks Just slides alone');
+  await pick('Standard');
+  await lastStep(ed, 'Made Memes $200 a standard tile');
+  assertEq((await onBoard(0, 0)).badge, 0, 'Standard takes it off');
+  assertEq(await ticked(0, 1), ['✓ 💰 Everyone wagers'], 'a 💰 tile’s menu');
+  await pick('📽️ Just slides');
+  await lastStep(ed, 'Made Memes $400 a Just slides tile');
+  assertEq(await ticked(0, 1), ['✓ 📽️ Just slides'], 'made Just slides it’s no longer 💰');
+  await ed.keyboard.press('Escape');
+  await openMenu(ed).waitFor({ state: 'detached' });
+
+  // =====================================================================================================================
+  section('An older Daily Double ticked No answer in the editor: it says so, and can have its answer step back');
+  const was = await onBoard(1, 1);
+  assert(
+    was.words.includes('No answer step') && was.label.endsWith(', no answer step') && was.badge === 0,
+    `on the board page: No answer step, no 📽️ (${was.label})`,
+  );
+  await editTile(ed, 1, 1).click();
+  await dlg.waitFor();
+  assertEq(await typeBox.inputValue(), 'dailyDouble', 'its Type box says ⭐ Daily Double');
+  const older = dlg.locator('[data-older-hint]');
+  assert(
+    (await older.innerText())
+      .replace(/\s+/g, ' ')
+      .startsWith(
+        'This ⭐ Daily Double was ticked No answer in an earlier version: it has no answer step, and Next after its last slide goes back to the board.',
+      ),
+    'a line says what it is',
+  );
+  assertEq([await answerTab.count(), await answerBox.count()], [0, 0], 'it has no Answer tab nor box');
+  await boxesFill(2, 'with no card (Text, Host notes)');
+  await older.locator('[data-answer-step]').click();
+  await answerTab.waitFor();
+  await lastStep(ed, 'Gave Cheese $400 an answer step');
+  assertEq(
+    [await answerBox.inputValue(), await older.count(), await typeBox.inputValue()],
+    [KEPT, 0, 'dailyDouble'],
+    '＋ Give it an answer step brings the Answer back, with its words, still a Daily Double',
+  );
+  await closeTile(ed);
+  await ed.context().close();
+
+  const turned = await editorWith('an older one’s Type', gameOf('Older type', [['Memes', [slidesTile('s0', 'Draw a meme', { type: 'dailyDouble' })]]]));
+  await editTile(turned, 0, 0).click();
+  await dlgIn(turned).getByRole('combobox', { name: /^Type/ }).selectOption({ label: '🎡 Wheel' });
+  await toastsIn(turned, { hasText: 'Memes $200 has an answer step again' }).waitFor();
+  await dlgIn(turned)
+    .getByRole('tab', { name: /^Answer/ })
+    .waitFor();
+  assert(true, 'given another Type it has an answer step again, and a toast says so');
+  await turned.context().close();
 
   // =====================================================================================================================
   assert(errors.length === 0, `no page errors (${errors.join(' | ')})`);

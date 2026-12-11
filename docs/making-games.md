@@ -69,7 +69,7 @@ video, audio or YouTube, arranged freely.
   and **📋 Paste as new category right** (in a new column beside it), to reuse a whole category (name, picture and
   clues) in another round or game; `Ctrl+C` / `Ctrl+V` on its ⋯ copy it and paste it over the column.
 - A tile's right-click menu has **Make it a…**: Standard, Daily Double, Partner clue, Wheel tile, Dice tile,
-  Everyone wagers, Everyone answers, 🚫 No Pass, or Empty tile. A wheel tile's **Which wheel** offers the game's wheels and the ready-made ones
+  Everyone wagers, Just slides, Everyone answers, 🚫 No Pass, or Empty tile. A wheel tile's **Which wheel** offers the game's wheels and the ready-made ones
   (Point wheel, Double or nothing…): picking a ready-made one adds it to the game.
 - With phone buzzers, players can **Pass** on an ordinary buzz-in clue. Tick **🚫 No Pass (everyone must play)** in the
   clue editor (or 🚫 No Pass in the tile's right-click menu) for a clue everyone has to try; the tile shows a 🚫 on the
@@ -85,6 +85,12 @@ video, audio or YouTube, arranged freely.
   type their answers** to have them typed on phones. Its 🎁 reward goes to every player judged right. An older version of
   the app plays it as a plain tile, and its Start game can make it a Daily Double: open the game here again and it's an
   Everyone wagers tile once more.
+- **📽️ Just slides** makes a tile its slides alone, with no answer to reveal: house rules, a break, a set of covered
+  pictures to pick from. Pick it as the tile's **Type**, or with Make it a…. Its editor has no Answer, and after its last
+  slide `N` goes back to the board. An answer you had written is kept: another Type brings it back. Give it a Value of 0
+  when it isn't worth points, and **▦ Done ▶ board** never asks about a picked player. With phone buzzers on, they stay off
+  on it until you press `U`. (Tiles ticked **No answer** in an earlier version are Just slides tiles now. A Daily Double, a
+  partner clue, a wheel or a dice tile ticked so stays what it is; its editor says so, and can give it an answer step.)
 - **Wagers** (Daily Doubles, Everyone wagers tiles and the Final) go up to the player's score, or up to $2,000 if they have less. Change the
   $2,000 to suit your point values in **⚖ Rules** on the play screen: “Wagers go up to their score, or at least”.
 

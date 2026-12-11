@@ -156,6 +156,7 @@ export const WHAT_MOVED: Record<MovedPart, readonly string[]> = {
     'A 🤫 Send a card button can hand out one of the 🤫 Cards: pick it in the row’s first select, Which card (Its own card is the old way).',
     'A 🚪 Doorway’s Leads to and Arrive at are a 🚪 Go to a screen button in its Buttons list: ＋ Add where it leads (beside Locked) makes the first, and every Go to a screen on a Doorway is a way through. Any Go to a screen button has Arrive at in its row.',
     'A board game’s 🌀 Off-board zones are in the ⬤ Spaces view (the third view’s button is gone): listed beside the board while nothing is selected, above the tips. A click on a zone’s name sets it up in the panel a space uses: its Name, ✎ Edit its screen…, Host notes and a Buttons list of its own. Alt+↑/↓, Ctrl+D and Shift+F10 work from its row; Esc in its panel goes back to the list.',
+    'A tile’s No answer (just its slides) tick is a Type: 📽️ Just slides, last in its Type box and in its right-click menu’s Make it a…. A Daily Double, partner clue, wheel or dice tile ticked No answer before stays what it is, with no answer step: ＋ Give it an answer step, in its window, brings the Answer tab back.',
   ],
 };
 

@@ -96,6 +96,8 @@ export const RENAMED: [string, string][] = [
   ['❔ Help', '⌨ Keyboard shortcuts'],
   ['🔊 Sound', '🔊 Test the sound'],
   ['⚖ Rules', '⚖ Game rules'],
+  // (A tile's tick that became one of its Types.)
+  ['📽️ Just slides', 'No answer (just its slides)'],
   // (⇄ means only Swap.)
   ['Convert', '⇄ Convert'],
   ['Everyone else', '⇄ Everyone else'],

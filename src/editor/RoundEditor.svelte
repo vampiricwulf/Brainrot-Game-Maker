@@ -19,12 +19,14 @@
     clueValueTyped,
     fitRowOnRight,
     formatPoints,
+    isJustSlides,
     isWagerTile,
     newImageEl,
     PARTNER_COUNT_MAX,
     PARTNER_GAMES,
     partnerTilesPlaced,
     playableClues,
+    playsNoAnswer,
     roundName,
     slideText,
     type Action,
@@ -47,7 +49,6 @@
     clone,
     clueClearable,
     clueHasContent,
-    answerCardDue,
     CARD_COPIED,
     copyClue,
     deleteRow,
@@ -64,19 +65,19 @@
     randomizePartnerTiles,
     removeCategory,
     scaleValues,
-    setClueType,
     setNoPass,
     setRowCount,
     followDailyDoubles,
     swapClues,
     type TilePos,
   } from '../lib/ops';
-  import { randomizeDailyDoubles, tileReward } from '../lib/session';
+  import { randomizeDailyDoubles, tileReward, toolOnlyClue } from '../lib/session';
   import { followNewClueText, textSlidesOf } from '../lib/cluetext';
   import { toast } from '../lib/app.svelte';
   import { addMediaFile, imgFallback, mediaUrls, slideImageSize } from '../lib/media.svelte';
   import { isGameDrop, wrongFile } from '../lib/mediadrop';
   import ClueEditor from './ClueEditor.svelte';
+  import { makeTile, tileType, type TileType } from './tiletype';
   import BoardDecorEditor from './BoardDecorEditor.svelte';
   import MediaPicker from './slide/MediaPicker.svelte';
   import ClueImport from './ClueImport.svelte';
@@ -598,36 +599,24 @@
   }
 
   /** The tile menu's "Make it a…" kinds, in the clue editor's Type order (a wheel or dice opens the clue at its picker). */
-  const KINDS: { type: ClueType; wager?: true; label: string; words: string }[] = [
-    { type: 'standard', label: 'Standard', words: 'a standard tile' },
-    { type: 'dailyDouble', label: '⭐ Daily Double', words: 'a Daily Double' },
-    { type: 'partner', label: '🤝 Partner clue', words: 'a partner clue' },
-    { type: 'wheel', label: '🎡 Wheel tile…', words: 'a wheel tile' },
-    { type: 'dice', label: '🎲 Dice tile…', words: 'a dice tile' },
-    { type: 'standard', wager: true, label: '💰 Everyone wagers', words: 'an Everyone wagers tile' },
+  const KINDS: { type: TileType; label: string }[] = [
+    { type: 'standard', label: 'Standard' },
+    { type: 'dailyDouble', label: '⭐ Daily Double' },
+    { type: 'partner', label: '🤝 Partner clue' },
+    { type: 'wheel', label: '🎡 Wheel tile…' },
+    { type: 'dice', label: '🎲 Dice tile…' },
+    { type: 'wager', label: '💰 Everyone wagers' },
+    { type: 'slides', label: '📽️ Just slides' },
   ];
-  /** The clue is of this kind (a 💰 wager tile is a Standard one with its mark: never both). */
-  const isKind = (clue: Clue, k: (typeof KINDS)[number]) => clue.type === k.type && isWagerTile(clue) === !!k.wager;
 
   /**
    * Make it a… from the tile's menu: one step (its rules and cards stay on a partner clue made a standard tile again, for
    * when it's made one again). A wheel or dice tile opens the clue at its Which wheel / Which dice box.
    */
-  function makeKind(p: TilePos, kind: (typeof KINDS)[number]): void {
+  function makeKind(p: TilePos, type: TileType): void {
     const clue = round.categories[p.cat].clues[p.row];
-    const { type, words, wager } = kind;
-    // (Undone, it shows on the board, where it was made: the clue doesn't open. A partner clue made from a tile with an
-    // answer gets a copy of it on Card 1, as 🔀 Randomize gives one.)
-    const card = type === 'partner' && clue.type !== 'partner' && answerCardDue(round, clue);
-    if (!isKind(clue, kind))
-      step(
-        `Made ${tileName(p)} ${words}${card ? ' (card: a copy of the answer)' : ''}`,
-        () => (type === 'partner' ? followTheme(() => setClueType(round, clue, type)) : setClueType(round, clue, type, { wager })),
-        {
-          place: tilePlace(p.cat, clue.id),
-        },
-      );
-    if (card) toast(CARD_COPIED);
+    // (Undone, it shows on the board, where it was made: the clue doesn't open.)
+    if (tileType(clue) !== type) makeTile(round, clue, type, tileName(p), { place: tilePlace(p.cat, clue.id) });
     if (type === 'wheel' || type === 'dice') openAt(p.cat, p.row, true);
   }
 
@@ -664,7 +653,7 @@
         kinds: {
           heading: 'Make it a…',
           items: [
-            ...KINDS.map((k) => ({ label: on(isKind(clue, k), k.label), disabled: clue.empty, onclick: () => makeKind(p, k) })),
+            ...KINDS.map((k) => ({ label: on(tileType(clue) === k.type, k.label), disabled: clue.empty, onclick: () => makeKind(p, k.type) })),
             {
               // (Everyone always answers a 💰 wager tile: the tick says whether they type it, as a Final's does.)
               label: on(!!clue.everyone && clue.type === 'standard', wager ? '✍ Players type their answers' : '✍ Everyone answers'),
@@ -1356,6 +1345,10 @@
         {@const tool = clue.type === 'wheel' || clue.type === 'dice'}
         {@const noTool = tool && !clue.empty && !toolChosen(app.game, clue)}
         {@const wager = isWagerTile(clue) && !clue.empty}
+        {@const slides = isJustSlides(clue) && !clue.empty}
+        <!-- (No answer step: a 📽️ Just slides tile, or an older one of another type, which says so. Never "No answer".) -->
+        {@const noStep = playsNoAnswer(clue) && !clue.empty && !toolOnlyClue(clue)}
+        {@const noWords = noStep ? 'Nothing on its slide yet' : 'No question yet'}
         <!-- (Its players type their answers: a ✍ tile's, or a 💰 wager tile's, whose one badge is 💰.) -->
         {@const typed = !!clue.everyone && clue.type === 'standard' && !clue.empty}
         {@const everyone = typed && !wager}
@@ -1373,12 +1366,12 @@
         <!-- (What its badges say, for a screen reader.) -->
         {@const kind = clue.empty
           ? ''
-          : `${clue.value !== null ? ' (custom)' : ''}${gives ? `, also gives ${gives}` : ''}${TILE_KIND[clue.type] ?? ''}${wager ? ', everyone wagers' : ''}${everyone ? ', everyone answers' : ''}${choices ? ', multiple choice' : ''}${noPassBadge(clue) ? ', no Pass' : ''}${clue.extraSlides?.length ? `, ${clue.extraSlides.length + 1} question slides` : ''}${faceText ? `, tile shows “${faceText}”` : ''}`}
+          : `${clue.value !== null ? ' (custom)' : ''}${gives ? `, also gives ${gives}` : ''}${TILE_KIND[clue.type] ?? ''}${wager ? ', everyone wagers' : ''}${slides ? ', just slides' : ''}${everyone ? ', everyone answers' : ''}${choices ? ', multiple choice' : ''}${noPassBadge(clue) ? ', no Pass' : ''}${clue.extraSlides?.length ? `, ${clue.extraSlides.length + 1} ${noStep ? 'slides' : 'question slides'}` : ''}${faceText ? `, tile shows “${faceText}”` : ''}`}
         {@const what = clue.empty
           ? 'empty tile, not played'
           : tool
-            ? `${q || kinds.join(', ') || 'no question'}${noTool ? `, no ${clue.type} chosen` : ''}`
-            : `${q || kinds.join(', ') || 'no question yet'}${a ? '' : ', no answer'}${cardTodo === 'none' ? ', no card' : cardTodo ? `, card ${cardTodo} empty` : ''}${choiceFault ? `, ${choiceFault.toLowerCase()}` : ''}`}
+            ? `${q || kinds.join(', ') || 'no question'}${noStep ? ', no answer step' : ''}${noTool ? `, no ${clue.type} chosen` : ''}`
+            : `${q || kinds.join(', ') || noWords.toLowerCase()}${noStep ? (slides ? '' : ', no answer step') : a ? '' : ', no answer'}${cardTodo === 'none' ? ', no card' : cardTodo ? `, card ${cardTodo} empty` : ''}${choiceFault ? `, ${choiceFault.toLowerCase()}` : ''}`}
         <button
           class="tile"
           aria-label="{categoryLabel(cat) || `Category ${ci + 1}`}, {value}{kind}: {what}"
@@ -1416,20 +1409,22 @@
             {#if clue.type === 'dice' && !clue.empty}<span class="dd" title="Dice tile">🎲</span>{/if}
             {#if clue.type === 'partner' && !clue.empty}<span class="dd" title="Partner clue: played by the picker and a partner, nobody buzzes">🤝</span>{/if}
             {#if wager}<span class="dd" title="Everyone wagers">💰</span>{/if}
+            {#if slides}<span class="dd" title="Just slides: its slides alone, no answer to reveal">📽️</span>{/if}
             {#if everyone}<span class="dd" title={choices ? 'Everyone answers · multiple choice' : 'Everyone answers, in secret on their phones'}>✍</span>{/if}
             {#if noPassBadge(clue)}<span class="dd" title="🚫 No Pass: everyone must play (players' phones offer no Pass on this clue)">🚫</span>{/if}
             {#if clue.extraSlides?.length && !clue.empty}
               {@const n = clue.extraSlides.length + 1}
-              <span class="dd" title="{n} question slides, shown in order before the answer">▤ {n}</span>
+              <span class="dd" title={noStep ? `${n} slides, shown in order` : `${n} question slides, shown in order before the answer`}>▤ {n}</span>
             {/if}
           </span>
           {#if faceText}<span class="badge face-text" title="The board shows this on the tile instead of the value">“{faceText}”</span>{/if}
           {#if !clue.empty}
-            <span class="q" class:missing={!tool && !q && !kinds.length}>{q || (kinds.length || tool ? '' : 'No question yet')}</span>
+            <span class="q" class:missing={!tool && !q && !kinds.length}>{q || (kinds.length || tool ? '' : noWords)}</span>
             {#if kinds.length}
               <span class="kinds">{[...new Set(clue.questionSlide.elements.filter((e) => e.kind !== 'text').map(kindIcon))].join(' ')}</span>
             {/if}
-            {#if !a && !tool}<span class="missing small">No answer</span>{/if}
+            {#if noStep && !slides}<span class="badge">No answer step</span>{/if}
+            {#if !a && !tool && !noStep}<span class="missing small">No answer</span>{/if}
             {#if cardTodo}<span class="missing small">{cardTodo === 'none' ? 'No card' : `Card ${cardTodo} empty`}</span>{/if}
             {#if choiceFault}<span class="missing small">{choiceFault}</span>{/if}
             {#if noTool}<span class="missing small">No {clue.type} chosen</span>{/if}

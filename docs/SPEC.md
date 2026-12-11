@@ -484,7 +484,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   category and `Alt`+`↑`/`↓` on a tile for its row, the keys going with it). Duplicate a category. Make a tile a
   **⬚ Empty tile** (its one name: the clue editor's "⬚ Empty tile (not played)", the tile menu's ⬚ Empty tile).
 - A tile's right-click menu has a **Make it a…** group, the kind it is ticked: Standard · ⭐ Daily Double · 🤝 Partner
-  clue · 🎡 Wheel tile… · 🎲 Dice tile… · 💰 Everyone wagers, then ✍ Everyone answers (standard tiles; on or off), 🚫 No Pass (on or off, one
+  clue · 🎡 Wheel tile… · 🎲 Dice tile… · 💰 Everyone wagers · 📽️ Just slides, then ✍ Everyone answers (standard tiles; on or off), 🚫 No Pass (on or off, one
   step; ticked and greyed where it's always on, its tooltip saying why) and ⬚ Empty tile. A wheel or dice tile opens
   the clue editor with the keys in its Which wheel / Which dice box. Which wheel lists 🎯 Pick a player, the game's own
   wheels, a **Ready-made (adds a copy to the game)** group (the wheels of 🎡 › 📋 Ready-made wheel ▾: picked, one is added to the game and the tile
@@ -499,15 +499,26 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
 - **💰 Everyone wagers** (the Type box, or Make it a…; `Clue.wager`, §6.4 "An Everyone wagers tile"): a line under the
   options says how it plays. Its ✍ tick reads as a Final's, "✍ Players type their answers on their phones" ("✍ Players type
   their answers" in the tile's menu; `Clue.everyone`, steps "Typed answers on / off for Memes $400"), its choices as a
-  Final's (no ✔ Judge all), and its 🤫 cards go to everyone playing it (a new one's start) or nobody. No answer isn't
-  offered. The 🎁 chip is as on any tile, its tooltip saying every player judged right gets it. Taking another Type takes
+  Final's (no ✔ Judge all), and its 🤫 cards go to everyone playing it (a new one's start) or nobody.
+  The 🎁 chip is as on any tile, its tooltip saying every player judged right gets it. Taking another Type takes
   the field off; a reward stays, and cards for everyone playing go to nobody. On the board page it wears one 💰 (", everyone
   wagers" in its spoken label), never ✍ nor 🚫.
-- Every clue editor but a 💰 wager tile's has **No answer (just its slides)** after ⬚ Empty tile (greyed on an empty tile; `Clue.noAnswer`):
-  the tile is its question slides alone, with no Reveal step (§6.3), say a board of covered pictures the host uncovers
-  as the players (or teams) pick them. Its answer slide is kept, unused, and the checklist and the validation panel
-  don't count it as a missing answer.
-- Tile badges show the clue type (DD, wheel, dice, 🤝, 💰), whether media is attached, and whether the answer is missing.
+- **📽️ Just slides** (the Type box, or Make it a…; a Standard tile with `Clue.noAnswer`): the tile is its slides alone,
+  with no Reveal step (§6.3), say a board of covered pictures the host uncovers as the players (or teams) pick them. Its
+  editor is a slides round's: tabs Slide 1, Slide 2… and its 🤫 cards, no Answer tab or box, the first quick box **Text**,
+  no ⧉ Same as the answer. A line under the options says Next (N) goes back to the board after the last slide, then what
+  its phones do (a ✍ tile's box opens with the tile and never locks; else, in a game with phone buzzers, they stay off
+  until `U`), then that its answer slide is kept, if anything is on it. The Value box's tooltip says that at 0 ▦ Done
+  never asks about a picked player's points. Its answer slide is kept, unused, until it's given another Type, and the
+  checklist and the validation panel don't count it as a missing answer. Picking the Type says so in a toast.
+  - On the board page it wears 📽️ (", just slides" in its spoken label) and no red "No answer"; with its first slide
+    empty it says "Nothing on its slide yet".
+  - A Daily Double, partner clue, wheel or dice tile ticked No answer before this was a Type keeps both (no new one can be
+    made). Its window has the same tabs and boxes, says "This ⭐ Daily Double was ticked No answer in an earlier version…"
+    and has **＋ Give it an answer step**, which brings the Answer tab back with what was on it; its tile on the board
+    page says "No answer step" in grey. Any other Type gives it its answer step back too, with a toast.
+  - The Type box and Make it a… make a tile's Type by the same `makeTile` (tiletype.ts).
+- Tile badges show the clue type (DD, wheel, dice, 🤝, 💰, 📽️), whether media is attached, and whether the answer is missing.
 - **Daily Doubles**: toggle any tile as a DD by hand, or press **Randomize Daily Doubles** to place `dailyDoubleCount`
   of them at random, one a category (asked for more, it places what fits, says “Placed 6 of 8 Daily Doubles: one a
   category”, and the box then says 6; at 0 it's greyed). Placement is weighted toward the lower (higher-value) rows like
@@ -544,7 +555,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   (Question, Answer, the open 🤫 card's words, 📝 Host notes), the slide tabs with the open slide's tools, keys and menus
   (§5.3), the open card's bar (its name, Goes to, 📱 On their phone), the slide editor, and the note that the question shows
   above the answer. What each head keeps:
-  - **a tile's window** (ClueEditor): Type, Value, 🎁, 🚫 No Pass, No answer, ⬚ Empty tile, ⏱️ Countdown and the tile's face;
+  - **a tile's window** (ClueEditor): Type, Value, 🎁, 🚫 No Pass, ⬚ Empty tile, ⏱️ Countdown and the tile's face;
   - **the Final's page**: its name, category, Think time, ✍ Players type their answers, 🚫 No Pass (fixed) and its rules;
   - **the tiebreaker's page**: its ☑ Include a tiebreaker clue, ✍ Everyone answers and ⏱️ Countdown;
   - **an "❓ Ask a question" button's ✎ Question… window** (QuestionDialog): Worth, Who answers, ✍ Everyone answers, ⏱️
@@ -554,7 +565,8 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   All four mount one `QuestionBody` (question/QuestionBody.svelte), with the slide tabs (SlideTabs) and the steps on a card
   (cardsteps.svelte.ts) written once. The body reads the game being edited (`editedGame()`): in ✎ Edit board during a show,
   the played one. A tile's window holds which tab is open itself (the body's `side`, `qi`, `onCard`, `ci`, `phoneView`), as
-  it walks from tile to tile and an ⬚ Empty one has no body. Alt+←/→ on a slide's tab with nothing to move go to the tile
+  it walks from tile to tile and an ⬚ Empty one has no body. A tile with no answer step gives it `plain`: no Answer tab,
+  box or card tools, and its slides are called slides. Alt+←/→ on a slide's tab with nothing to move go to the tile
   beside there (SlideTabs' `tile`); in every other place they do nothing, and never reach the browser's Back.
 - **Copying a question between homes**: a question is five parts, its question slides, answer slide, 📝 host notes, multiple
   choices and 🤫 cards; everything else a home has is its own. **📋 Question ▾** in the slide's group (§5.3) of a tile's,
@@ -2058,7 +2070,7 @@ there.
      so a tile can be purely "spin the punishment wheel" with no question at all.
    - *Dice clue*: the dice roll animation, then the outcome. The question slide is optional too.
    - For wheel/dice tiles with no question, the scoring panel stays available but is collapsed by default.
-   - *No answer* (`Clue.noAnswer`, `answerless()` in session.ts, as a wheel or dice tile with nothing to ask): its
+   - *📽️ Just slides* (`Clue.noAnswer`, `answerless()` in session.ts, as a wheel or dice tile with nothing to ask): its
      question slides are all it shows (a board of covered pictures the host uncovers as the players or teams pick them,
      say). There's no 👁 Reveal answer anywhere (the flow row, the stage's menu, the check): after its last slide the
      blue button is ▦ Done ▶ board, and `R` (as a click on its last slide) only says "Nothing to reveal: this tile is just
@@ -2269,8 +2281,8 @@ While it's up `session.phase` is `'final'`, `session.final.roundId` is the tile'
     step it was closed at. Resume with my edits, when they took the tile away, goes to the round now in that place.
 14. **The board after it**: the tile is used, and the round is complete with its last one. 🏅 Rank and the board's big
     number are off while it's up, as in a Final.
-15. **Never both**: a tile has one Type, so it's never also a Daily Double, a partner clue, a wheel or a dice. No answer
-    isn't offered, and 🚫 No Pass is always on.
+15. **Never both**: a tile has one Type, so it's never also a Daily Double, a partner clue, a wheel, a dice or a
+    📽️ Just slides tile. 🚫 No Pass is always on.
 16. **Its 🤫 cards** go to everyone playing or nobody, until it closes.
 17. **Sounds.** Picking it plays the tile's open sound. A clock that starts with the question has the think music with it, to
     the answer; with no clock, or one started by hand, there is none.
@@ -2898,7 +2910,7 @@ checked by Vitest; **manual** = not automated yet.
 | Pictures and text put on the stage in play | The session's, kept by the moment they're on (or on every screen), never written into the game's slides: the game stays as it was written, and they go with Undo, a reload and the audience window like any other step. |
 | Covered items | A cover is the item's (`ElementBase.cover`); what's uncovered is the session's. Both are resolved when the item is drawn, so a slide never changes in play and a rematch starts covered. |
 | Partner clues by sides | Sides extend the existing pair: the picker and the partner lead each side and keep `pickerId` / `partnerId`, with the others in `pickerSide` / `partnerSide`, so old saves and every path that knows one player per part (who picks next, Solo, a team's describer, the steal) stay as they were. 'everyone' (the picker against everyone else) is stored, and `syncSides` keeps it in step with who's in the game. A side of several: each gets the side's share by default (`sideScore` 'each'), 'split' shares it. |
-| No answer | A clue flag (`Clue.noAnswer`), not a clue type: any tile can be its slides alone, and it keeps its type, value, cards and answer slide. |
+| Just slides | A Type in the editor, stored as a Standard tile with `Clue.noAnswer`, so an older app still plays it. A tile ticked No answer on another type before keeps both. |
 | Tokens | Counters and items are one thing, a token (a number `StatField`): each can be spent for something, worn, one of a kind, priced, on the plates or not. There is no currency tick: a shop charges whichever token (or points) its author picks. Tokens made up mid-show stay with that show. An older app version opening a newer file keeps the counts and loses icons, spend results and worn looks. `docs/TOKENS-SPEC.md`. |
 
 ## 15. Open Questions

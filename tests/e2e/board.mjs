@@ -459,6 +459,7 @@ try {
       '🎡 Wheel tile…',
       '🎲 Dice tile…',
       '💰 Everyone wagers',
+      '📽️ Just slides',
       '✍ Everyone answers',
       '🚫 No Pass',
       '⬚ Empty tile',
