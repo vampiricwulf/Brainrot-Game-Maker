@@ -748,6 +748,7 @@ export interface Clue extends QuestionParts {
   /**
    * No answer: the tile is its question slides alone (a board of covered pictures the host uncovers as players choose
    * them, say): there's no Reveal step, and ▦ Done ▶ board follows the last slide. Its answer slide is kept, unused.
+   * Read it with playsNoAnswer (a 💰 wager tile keeps the tick, unused).
    */
   noAnswer?: true;
 }
@@ -2339,7 +2340,10 @@ export function getClue(game: Game, ref: ClueRef): { round: BoardRound; category
  * A 💰 Everyone wagers tile (Clue.wager): everyone wagers in private, then the question, then each player's reveal, as in
  * a Final, and the board comes back. (Whatever Empty says: an Empty tile keeps what it is, its cards too.)
  */
-export const isWagerTile = (clue: Pick<Clue, 'type' | 'wager'>): boolean => clue.type === 'standard' && clue.wager === true;
+export const isWagerTile = (clue: Partial<Pick<Clue, 'type' | 'wager'>>): boolean => clue.type === 'standard' && clue.wager === true;
+
+/** A tile that plays with No answer (Clue.noAnswer). A 💰 wager tile keeps the tick unused: a wager needs an answer. */
+export const playsNoAnswer = (clue: Partial<Pick<Clue, 'type' | 'wager' | 'noAnswer'>>): boolean => !!clue.noAnswer && !isWagerTile(clue);
 
 /** Playable clues in a round (not marked empty). Only board rounds have clues. */
 export function playableClues(round: Round): Clue[] {

@@ -10,6 +10,7 @@ import {
   MAX_CARDS,
   newClue,
   newId,
+  playsNoAnswer,
   questionSlides,
   type CardGoesTo,
   type Clue,
@@ -30,7 +31,9 @@ export type Question = Pick<Clue, 'questionSlide' | 'extraSlides' | 'answerSlide
 export type QuestionHome = 'tile' | 'final' | 'tiebreaker';
 
 /** A home a question is pasted onto: its five parts, and what of its own the paste reads (a tile's two marks, its ticks). */
-export type QuestionTarget = Question & Partial<Pick<Clue, 'type' | 'everyone' | 'empty' | 'noAnswer'>> & Pick<Partial<FinalRound>, 'phoneAnswersOff'>;
+export type QuestionTarget = Question &
+  Partial<Pick<Clue, 'type' | 'wager' | 'everyone' | 'empty' | 'noAnswer'>> &
+  Pick<Partial<FinalRound>, 'phoneAnswersOff'>;
 
 /** What a paste changed besides the five parts, for its note. */
 export interface PastedQuestion {
@@ -163,9 +166,9 @@ export function pasteQuestion(
   const marks: PastedQuestion['marks'] = [];
   if (target.empty) marks.push('Empty');
   delete target.empty;
-  // (A No answer tile's question brings no answer: the mark stays right.)
-  if (target.noAnswer && !clue.noAnswer) {
-    marks.push('No answer');
+  // (A No answer tile's question brings no answer: the mark stays right. A 💰 wager tile's kept one was unused: not said.)
+  if (target.noAnswer && !playsNoAnswer(clue)) {
+    if (playsNoAnswer(target)) marks.push('No answer');
     delete target.noAnswer;
   }
   const out: PastedQuestion = { nobody, left: all.length - cards.length, marks };

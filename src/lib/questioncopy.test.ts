@@ -200,6 +200,9 @@ describe('📋 Paste question', () => {
     const slides = tile('old', { noAnswer: true });
     expect(pasteQuestion(slides, 'tile', tile('new', { noAnswer: true }), null)!.marks).toEqual([]);
     expect(slides.noAnswer).toBe(true);
+    // A 💰 wager tile keeps the mark unused: its question brings an answer, and one pasted on it changes nothing to say.
+    expect(pasteQuestion(slides, 'tile', tile('new', { wager: true, noAnswer: true }), null)!.marks).toEqual(['No answer']);
+    expect(pasteQuestion(tile('old', { wager: true, noAnswer: true }), 'tile', tile('new'), null)!.marks).toEqual([]);
   });
 
   it('brings choices only from a home that uses them, and says when they wait', () => {

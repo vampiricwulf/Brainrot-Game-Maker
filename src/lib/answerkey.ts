@@ -15,6 +15,7 @@ import {
   isRpg,
   isWagerTile,
   PARTNER_GAMES,
+  playsNoAnswer,
   questionSlides,
   roundName,
   type Choice,
@@ -72,7 +73,7 @@ function clueTags(c: Clue): string[] {
   // (A 💰 wager tile's ✍ tick says only whether phones type: everyone always answers.)
   if (isWagerTile(c)) tags.push(`💰 Everyone wagers${c.everyone ? ' · typed answers' : ''}`);
   else if (c.everyone) tags.push('✍ Everyone answers');
-  if (c.noAnswer) tags.push('No answer step');
+  if (playsNoAnswer(c)) tags.push('No answer step');
   return tags;
 }
 
@@ -130,7 +131,7 @@ export function answerKeyHtml(game: Game, { used = {}, beforeStart = false }: { 
             return (
               `<tr${used[c.id] ? ' class="used"' : ''}><td class="val">${esc(formatPoints(clueValue(r, row, c), sym))}` +
               `${tags.length ? `<div class="tags">${esc(tags.join(' · '))}</div>` : ''}</td>` +
-              `<td>${cell(question(c))}</td><td class="ans">${cell(c.noAnswer ? '' : slideWords(c.answerSlide))}</td><td>${cell(notesText(c))}</td></tr>`
+              `<td>${cell(question(c))}</td><td class="ans">${cell(playsNoAnswer(c) ? '' : slideWords(c.answerSlide))}</td><td>${cell(notesText(c))}</td></tr>`
             );
           })
           .join('');

@@ -54,6 +54,7 @@ import {
   newId,
   objectButtons,
   playableClues,
+  playsNoAnswer,
   questionSlides,
   repairElement,
   repairStatField,
@@ -891,7 +892,7 @@ export function toolOnlyClue(clue: Clue): boolean {
  * alone: covered pictures the host uncovers, say). No 👁 Reveal answer: ▦ Done ▶ board follows its last slide.
  */
 export function answerless(clue: Clue): boolean {
-  return toolOnlyClue(clue) || !!clue.noAnswer;
+  return toolOnlyClue(clue) || playsNoAnswer(clue);
 }
 
 /** Points were given (and not undone) for this clue: an award, or what its tile's own wheel or dice gave. */

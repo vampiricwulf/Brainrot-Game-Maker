@@ -293,6 +293,18 @@ describe('✍ multiple choice', () => {
     expect(mine()).toEqual([]);
   });
 
+  it('a 💰 Everyone wagers tile with no answer, also one that was a No answer tile (a wager needs one)', () => {
+    const { game, clue } = wagerShow();
+    const missing = () => Number(/: (\d+) clues? with no answer/.exec(validate(game).find((p) => / with no answer/.test(p.text))?.text ?? '')?.[1] ?? 0);
+    const before = missing();
+    clue.noAnswer = true;
+    expect(missing()).toBe(before);
+    setSlideText(clue.answerSlide, '');
+    expect(missing()).toBe(before + 1);
+    delete clue.wager;
+    expect(missing()).toBe(before);
+  });
+
   it('a 💰 Everyone wagers tile’s 🎁 reward that points nowhere is said as any tile’s, by its round', () => {
     const { game, round, clue } = wagerShow();
     clue.onRight = [{ id: 'x', do: 'stat', field: 'gone', op: 'add', amount: 1 }];

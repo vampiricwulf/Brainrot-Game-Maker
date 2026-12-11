@@ -70,8 +70,13 @@ describe('answer key', () => {
     expect(tags()).toBe('💰 Everyone wagers');
     clue.everyone = true;
     expect(tags()).toBe('💰 Everyone wagers · typed answers');
+    // (No answer, ticked before it was made one: kept, and it counts for nothing.)
+    clue.noAnswer = true;
+    expect(tags()).toBe('💰 Everyone wagers · typed answers');
+    expect(answerKeyHtml(game)).toContain('<td class="ans">Doge</td>');
     delete clue.wager;
-    expect(tags()).toBe('✍ Everyone answers');
+    expect(tags()).toBe('✍ Everyone answers · No answer step');
+    expect(answerKeyHtml(game)).not.toContain('<td class="ans">Doge</td>');
   });
 
   it('marks tiles already played', () => {

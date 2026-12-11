@@ -356,6 +356,20 @@ describe('the clue text default', () => {
   });
 });
 
+it('goes to a 💰 Everyone wagers tile with no answer, its kept No answer tick counting for nothing', () => {
+  const game = jeopardyGame();
+  const board = game.rounds[0] as BoardRound;
+  board.dailyDoubleCount = 0;
+  fill(board);
+  const clue = board.categories[1].clues[2];
+  clue.noAnswer = true;
+  setSlideText(clue.answerSlide, '');
+  const line = () => checklistLines(game, validate(game)).find((l) => l.tab === 0);
+  expect(line()).toBeUndefined();
+  clue.wager = true;
+  expect([line()?.text, line()?.place]).toMatchObject(['Jeopardy!: 1 clue with no answer', { part: { clue: clue.id } }]);
+});
+
 describe('🤝 partner clues in the checklist', () => {
   it('counts a partner clue whose card is empty as a clue to finish, and goes to it', () => {
     const game = jeopardyGame();
