@@ -60,6 +60,7 @@
     clue,
     stylecategory = false,
     plain = false,
+    gives = false,
     side = $bindable('q'),
     qi = $bindable(0),
     onCard = $bindable(false),
@@ -125,6 +126,8 @@
      * box, and its cards have nothing of the answer it keeps.
      */
     plain?: boolean;
+    /** The pictures and words on its question slides can be 💠 Prizes, handed out in play (a tile's, not a 💰 wager one's). */
+    gives?: boolean;
     /**
      * The tab open (`side`, or with `onCard` a card's), the question slide and the card open (0: the first), kept while
      * another tab is, and 📱 On their phone (kept on while moving between cards). A tile's window holds them: they go on
@@ -316,6 +319,7 @@
     <!-- (Its pictures can be 🙈 Hidden in play, as a clue's: never on its 🤫 cards.) -->
     <SlideEditor
       coverable
+      gives={gives && shown === 'q'}
       slide={shown === 'card' ? card! : shown === 'a' ? holder.answerSlide : qslide}
       {styletargets}
       {stylescope}

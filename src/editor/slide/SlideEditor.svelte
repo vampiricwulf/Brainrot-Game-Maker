@@ -96,6 +96,7 @@
   import { itemsFor, placeElement, take } from '../../lib/nav.svelte';
   import { gameUndo, slideHistory } from '../../lib/slideundo.svelte';
   import { itemPlace } from '../../lib/historylabel';
+  import { prizeBadge } from '../prizetoken';
   import { aThing, countOf, Page, setSlideNouns, SLIDE_NOUNS, type SlideNouns } from './nouns';
 
   let {
@@ -119,6 +120,7 @@
     nouns = SLIDE_NOUNS,
     overlay,
     coverable = false,
+    gives = false,
     quiet = false,
     previewabove = '',
   }: {
@@ -181,6 +183,11 @@
      * (ObjectPanel's 🙈 Hidden in play, never the Inspector's, and never 🏅 ranked).
      */
     coverable?: boolean | 'screen';
+    /**
+     * Its pictures and text boxes can be 💠 Prizes (Inspector's 💠 Prize), each with a badge that says what it gives: a
+     * tile's question slides, but for a 💰 Everyone wagers tile's.
+     */
+    gives?: boolean;
     /**
      * On stream (the stage's items edited in play, in one window): nothing here names a file. A picture, video, sound
      * or font is taken from this computer, in the computer's own window, not from the game's files (the picker lists
@@ -1583,7 +1590,15 @@
               {/if}
             {/key}
           {:else}
-            <SlideView slide={editView} mode="edit" {placeholder} {fallbackBg} card={onCard} onfit={(id, r) => (fits[id] = r)} />
+            <SlideView
+              slide={editView}
+              mode="edit"
+              {placeholder}
+              {fallbackBg}
+              card={onCard}
+              onfit={(id, r) => (fits[id] = r)}
+              givesLabel={gives ? (el) => prizeBadge(game, el) : undefined}
+            />
             <!-- (Under the edit layer: the selection's frames and handles go over the badge.) -->
             <!-- (Files deleted in 🖼️ Media that this slide still uses: marked ⚠ here, in the editor only.) -->
             <GoneLayer slide={editView} {game} />
@@ -1691,6 +1706,7 @@
         el={single}
         {game}
         coverable={coverable === true && !onCard}
+        {gives}
         card={onCard}
         onTile={themedBg && !slide.background.color && !slide.background.gradient && !slide.background.image}
         fit={fits[single.id]}

@@ -23,6 +23,7 @@
   import { roundPlatesWords } from '../lib/rulesgist';
   import { allWorldsAsOne } from '../lib/rpg';
   import { worldObjects } from '../lib/refs';
+  import { dropGivesOf, givesOf } from '../lib/prizes';
   import {
     counterName,
     defaultCharge,
@@ -127,11 +128,13 @@
     // Shops that charged it say so (and charge points until one is picked); the ones selling it stop.
     const charged = (game.shops ?? []).filter((s) => s.currency === f.id).map((s) => `“${s.name}”`);
     const sold = (game.shops ?? []).filter((s) => s.stock.some((x) => x.item === f.id)).length;
+    const prizes = givesOf(game, f.id).length;
     const also = [
       charged.length
         ? `shop${charged.length === 1 ? '' : 's'} ${charged.join(', ')} charged it: pick what ${charged.length === 1 ? 'it charges' : 'they charge'}`
         : '',
       sold ? `also from ${sold} shop${sold === 1 ? '' : 's'}` : '',
+      prizes ? `${prizes} ${prizes === 1 ? 'picture no longer gives' : 'pictures no longer give'} it` : '',
     ]
       .filter(Boolean)
       .map((x) => ` · ${x}`)
@@ -143,6 +146,8 @@
         for (const s of game.shops ?? []) if (s.stock.some((x) => x.item === f.id)) s.stock = s.stock.filter((x) => x.item !== f.id);
         // Piles of it are picked up by their own name now (a token made up then).
         for (const w of game.worlds ?? []) for (const el of worldObjects(w)) if (el.role?.class === 'item' && el.role.item === f.id) el.role.item = undefined;
+        // Pictures on tiles' slides that gave it are no prizes any more.
+        dropGivesOf(game, f.id);
         // A round's own plates list leaves it out (one left empty stays: none picked, a token shown with 👁 still comes).
         for (const r of game.rounds) {
           const own = r as RoundRules;

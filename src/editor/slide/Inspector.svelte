@@ -1,6 +1,6 @@
 <!-- Property panel for the selected slide element. -->
 <script lang="ts">
-  import { onDestroy, type Snippet } from 'svelte';
+  import { onDestroy, tick, type Snippet } from 'svelte';
   import type { FitResult } from '../../lib/autofit';
   import { fontChoices } from '../../lib/fonts';
   import { playRange, playsAt, playsStep, playsText } from '../../lib/editing';
@@ -22,6 +22,13 @@
   import { shortWhy } from '../../lib/shrink/words';
   import { slideNouns } from './nouns';
   import { itemFileDeleted } from '../../lib/usage';
+  import { step } from '../../lib/history.svelte';
+  import { setGives, setGivesQty } from '../../lib/prizes';
+  import { rewardsOffered } from '../../lib/rewards';
+  import { playerTokens } from '../../lib/toolset';
+  import { tokenHeading } from '../../lib/visibility';
+  import { canGive, lostPrize, usePrizeToken } from '../prizetoken';
+  import TokenNameBox from '../TokenNameBox.svelte';
 
   let {
     el,
@@ -38,6 +45,7 @@
     onuploadfont,
     objectsection,
     coverable = false,
+    gives = false,
     aligns,
     card = false,
   }: {
@@ -65,6 +73,8 @@
     objectsection?: Snippet<[SlideElement]>;
     /** 🙈 Hidden in play is offered: a clue's, a Final's, a slides round's or the tiebreaker's slide, or the stage's items. */
     coverable?: boolean;
+    /** 💠 Prize is offered for a picture or a text box: a tile's question slides (not on a 💰 Everyone wagers tile). */
+    gives?: boolean;
     /** Move it to the slide's edges or middle: shown with X and Y. */
     aligns?: Snippet;
     /** A 🤫 card's item: Sound only isn't offered (a phone plays a card's YouTube video in YouTube's own player). */
@@ -196,6 +206,36 @@
     const t = text.slice(0, COVER_LABEL_MAX);
     if (t.trim()) el.cover.label = t;
     else delete el.cover.label;
+  }
+
+  // ---------- 💠 Prize: the token it gives in play ----------
+  const NEW_TOKEN = 'new';
+  const tokens = $derived(playerTokens(game));
+  const prize = $derived(tokens.find((f) => f.id === el.gives?.token));
+  const lost = $derived(el.gives ? lostPrize(game, el.gives.token) : null);
+  let prizeBox = $state<HTMLSelectElement>();
+  /** The picture a new token is being named for (＋ New token from this picture…). */
+  let naming = $state<string | null>(null);
+  // Another item selected: it's put away.
+  $effect(() => {
+    if (naming && naming !== el.id) naming = null;
+  });
+  function pickPrize(token: string): void {
+    naming = token === NEW_TOKEN ? el.id : null;
+    if (token !== NEW_TOKEN) step(null, () => setGives(el, token || null));
+  }
+  /** The name box is done with: the keys go back to the select. */
+  function named(): void {
+    naming = null;
+    void tick().then(() => prizeBox?.focus());
+  }
+  function makeToken(name: string): void {
+    if (el.kind !== 'image') return;
+    // (A picture whose file is gone gives a token with no picture.)
+    const file = el.editedMedia ?? el.media;
+    const pic = game.media.some((m) => m.id === file) ? file : undefined;
+    usePrizeToken(name, `Added token “${name}” from a picture`, (f) => (el.gives = { token: f.id }), pic);
+    named();
   }
 
   function setEntrance(type: string): void {
@@ -692,6 +732,36 @@
           ><input type="checkbox" checked={!!el.cover.ranked} onchange={(e) => setCoverRanked(e.currentTarget.checked)} data-cover-ranked /> 🏅 Ranked when uncovered</label
         >
         <p class="muted small">Viewers see it like this until you click it in play (or 👁 Show to viewers from its menu), one at a time or all at once.</p>
+      {/if}
+    </section>{/if}
+
+  <!-- (A section of its own: a prize can sit in plain sight too.) -->
+  {#if gives && canGive(el)}<section data-prize-settings>
+      <h4>💠 Prize</h4>
+      <select
+        bind:this={prizeBox}
+        value={naming === el.id ? NEW_TOKEN : (el.gives?.token ?? '')}
+        onchange={(e) => pickPrize(e.currentTarget.value)}
+        aria-label="Prize"
+      >
+        <option value="">Not a prize</option>
+        {#if el.gives && lost}<option value={el.gives.token}>{lost}</option>{/if}
+        {#each tokens as f (f.id)}<option value={f.id}>{tokenHeading(f)}</option>{/each}
+        {#if el.kind === 'image'}<option value={NEW_TOKEN}>＋ New token from this picture…</option>{/if}
+      </select>
+      {#if naming === el.id}
+        <TokenNameBox hint="One of a kind, on the plates, with this picture. Change that in 💠 Tokens & stats." onmake={makeToken} oncancel={named} />
+      {:else if el.gives}
+        {#if prize && !prize.unique}
+          <label class="field">How many<NumField min={1} bind:value={() => el.gives?.qty ?? 1, (n) => setGivesQty(el, n)} fallback={1} /></label>
+        {/if}
+        <p class="hint">
+          In play you hand it out yourself: the host panel gets a Give button for it once viewers can see it. Nothing says what it is before that.
+        </p>
+        {#if el.kind === 'text'}<p class="hint">These words are yours: they don’t change if the token is renamed.</p>{/if}
+        {#if rewardsOffered(game)}<p class="hint">For tokens that come with a ✔ Right, use 🎁 in the tile’s head.</p>{/if}
+      {:else if !tokens.length && el.kind === 'text'}
+        <p class="hint">Add a token in 💠 Tokens & stats first.</p>
       {/if}
     </section>{/if}
 

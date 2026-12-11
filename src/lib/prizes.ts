@@ -33,18 +33,22 @@ export function setGivesQty(el: SlideElement, n: number): void {
   el.gives = gives;
 }
 
+/** The player token called `name` in this game (any case). */
+export function tokenNamed(game: Game, name: string): StatField | undefined {
+  const key = name.trim().toLowerCase();
+  return playerTokens(game).find((f) => f.name.trim().toLowerCase() === key);
+}
+
 /**
  * The token a prize made on a tile's slide gives: the player token of that name this game has (any case), else a new one
  * added to it, on the plates, one of a kind, in the next color, with the picture `media` (none: no picture). `had`: it
  * was there already. (No step of its own: inside the editor's.)
  */
 export function newPrizeToken(game: Game, name: string, media?: Id): { f: StatField; had: boolean } {
-  const named = name.trim();
-  const key = named.toLowerCase();
-  const was = playerTokens(game).find((f) => f.name.trim().toLowerCase() === key);
+  const was = tokenNamed(game, name);
   if (was) return { f: was, had: true };
   const f: StatField = {
-    ...newStatField(named),
+    ...newStatField(name.trim()),
     min: 0,
     audience: 'sheet',
     onPlates: true,
@@ -64,12 +68,16 @@ export function prizeProblem(game: Game, gives: Gives): string | null {
   return f.owner ? 'that token isn’t each player’s own' : null;
 }
 
+/** Every item that gives token `token`, on any slide of the game (an Empty tile's too). */
+export function givesOf(game: Game, token: Id): SlideElement[] {
+  return [...new Set(allSlides(game, { empty: true }).flatMap(({ slide }) => slide.elements.filter((el) => el.gives?.token === token)))];
+}
+
 /** Token `token` is deleted: nothing on any slide of the game gives it any more. How many items did. */
 export function dropGivesOf(game: Game, token: Id): number {
-  const seen = new Set<SlideElement>();
-  for (const { slide } of allSlides(game, { empty: true })) for (const el of slide.elements) if (el.gives?.token === token) seen.add(el);
-  for (const el of seen) delete el.gives;
-  return seen.size;
+  const all = givesOf(game, token);
+  for (const el of all) delete el.gives;
+  return all.length;
 }
 
 // ---------- The show: what the Give group offers ----------

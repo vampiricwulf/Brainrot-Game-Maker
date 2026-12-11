@@ -478,7 +478,7 @@
               ? 'What every player judged right also gets (tokens), with the wager they win'
               : 'What a right answer also gives (tokens), with its points or instead of them (Value 0)'}. Blank: its category’s, else its row’s{fromCat
               ? ` (now the category’s: ${inheritedReward.words || 'nothing'})`
-              : ''}"
+              : ''}{wager ? '' : '. A picture you hand out yourself in play is a 💠 Prize, in that picture’s settings.'}"
             >🎁 {fromCat
               ? `As the category’s: ${inheritedReward.words || 'nothing'}`
               : ownReward === null
@@ -597,6 +597,7 @@
           styletargets={(el, scope) => textStyleTargets(app.game, round, el, scope, cat)}
           stylecategory
           plain={slidesOnly}
+          gives={!wager}
           layout="tile"
           whole={{ copy: copyWhole, paste: pasteWhole }}
           bind:side

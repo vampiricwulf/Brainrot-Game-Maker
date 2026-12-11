@@ -1061,6 +1061,9 @@ function itemChange(op: Op & { t: 'set' }, at: At, game: Game): string | null {
   return `Changed ${name} of ${what(at)}`;
 }
 
+/** A change to a slide item's 💠 Prize: which token it gives, or how many ("Changed what image “mario.png” gives"). */
+const prizeChange = (op: Op, at: At): string | null => (opPath(op)[at.depth] === 'gives' ? `Changed what ${what(at)} gives` : null);
+
 /**
  * A change to a partner clue's rules only: its points (the four boxes typed in, which make its Points Custom too) or its
  * part words. The editor names its other choices itself.
@@ -1256,7 +1259,7 @@ function labelOf(ops: readonly Op[], op: Op, at: At, moved: string[], alike: num
     const field = k === 'text' ? (at.main ?? 'text') : fieldName(k);
     return typeof v === 'string' && v.trim() ? `Edited ${field}${quoted(v)}` : `Cleared the ${field}`;
   }
-  const textChange = op.t === 'set' ? (textBoxChange(op, at) ?? itemChange(op, at, after)) : null;
+  const textChange = op.t === 'set' ? (prizeChange(op, at) ?? textBoxChange(op, at) ?? itemChange(op, at, after)) : null;
   if (textChange) return textChange;
   return `Changed ${fieldName(typeof k === 'number' ? (op.p[op.p.length - 1] ?? k) : k)} of ${what(at)}`;
 }

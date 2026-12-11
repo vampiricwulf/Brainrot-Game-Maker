@@ -209,7 +209,7 @@ Slide {
 }
 
 SlideElement = TextEl | ImageEl | VideoEl | AudioEl | ShapeEl | EmbedEl
-  common: { id, x, y, w, h, rotation, opacity, zIndex, entrance?: Animation, locked?, cover?: Cover }
+  common: { id, x, y, w, h, rotation, opacity, zIndex, entrance?: Animation, locked?, cover?: Cover, gives?: Gives }
   // coordinates are in a fixed 1920x1080 logical space, scaled to fit
 
 // 🙈 Hidden in play: viewers see a card, a blur or nothing ("Gone") in the item's place until the host shows it
@@ -218,6 +218,11 @@ Cover { look: CoverLook, label?: string /* the card's words, ≤ 40; left out: i
         color?: string /* the card's color; left out: the theme's tile color */,
         ranked?: true /* 🏅 Ranked when uncovered: uncovering it opens 🏅 Rank */ }
 CoverLook = 'card' | 'blur' | 'hidden'     // a hand-written unknown look is read as 'card'
+
+// 💠 Prize: the token a picture or a text box on a tile's question slide hands a player in play (prizes.ts), by the host's
+// press in the panel's Give group. Anywhere else (an answer, a card, a Final, a 💰 Everyone wagers tile) it's kept and does nothing.
+// An older app keeps it through a save and shows a plain picture: the host gives the token by hand there.
+Gives { token: Id, qty?: number /* left out: 1; a one-of-a-kind token: always 1 */ }
 
 TextEl  { text: RichText, font, size, weight, italic, underline, color, align, vAlign,
           lineHeight, letterSpacing, stroke?:{color,width}, shadow?:{color,x,y,blur},
@@ -301,6 +306,11 @@ Session {
                                     //   world's `knowledge` is read only in rpg.ts). A show saved before it (`uncovered`, an
                                     //   object override's `shown`, a board's `revealed`, a world's 'discovered' screens) is
                                     //   moved into it when resumed, its Undo and Redo steps too.
+  prizes?: Record<elementId, { clue, to, token, n, at, from? }[]>,  // 💠 what each prize gave this show, oldest first:
+                                    //   the tile, the player, the token, how many, when (Date.now(), against clueAt: was it
+                                    //   this visit), and who a one of a kind was moved from. A part of the undo list. An older
+                                    //   app ignores it, and an Undo of a give pressed there takes the token back and leaves
+                                    //   the entry: here its ✓ then says "Ann no longer has it: nothing taken back"
   looseEls?: Record<elementId, true>,   // pictures placed in the editor (a slide's, the board's 🖼️ Board images) the
                                     //   host unlocked in play: they drag and resize as the stage's own items do
   liveSlides?: string[]             // the slides (and boards' pictures) changed in play, by their moment's key: the
@@ -683,6 +693,17 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   color until set). In the editor a covered item shows as it is, with a 🙈 badge of its card's words. In play
   viewers see the card, the item blurred, or nothing, until the host clicks it or uncovers it from its menu or the host
   panel's 🙈 Hidden here row (§6.2), one at a time or all at once.
+- **💠 Prize** (the Inspector's section after it, `ElementBase.gives`, for a picture or a text box on a tile's question
+  slides, whatever its Type but 💰 Everyone wagers; never its answer slide or a 🤫 card, nor a Final's, the tiebreaker's or a
+  slides round's): Not a prize · each token players hold · **＋ New token from this picture…** (a picture's; its box for the
+  token's name is always empty to start with, as the name reaches the plates on stream and a file's name must not; the
+  token is one of a kind, on the plates, in the next color, with the picture; a name the game has already links that token,
+  with a toast). A token players can have several of has **How many**. What it gives is handed out by hand in play (§6.2, the
+  Give group), any of them or none: not the tile's 🎁, which a ✔ Right gives whole and the board tile names (each points at
+  the other). In the editor the item wears a badge of it beside its 🙈 one ("💠 Mario", "💠 3 🎟 Tickets", "💠 ⚠" when the token is
+  gone, a stat, or not each player's own: the select says which); in play it wears none, in either window. Deleting the
+  token takes it off every slide, and the note counts them ("2 pictures no longer give it"). The checklist warns of prizes
+  that give nothing, by round only.
 - "Apply style to all clues in round/game" and "Save as slide template."
 - Default template: centered, auto-fit clue text in the classic style: the game's **clue text** (🎨 Theme › Clue text,
   §5.7), which **Use this style elsewhere › Everything in the whole game** sets from any question's text. The other
@@ -1762,6 +1783,19 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   in the row (nor `Q`). With a question pop-up up, the slide on stage is its (stageitems.ts `slideOnStage`, the pop-up on
   top; `roundSlideOnStage` the round's under it): the row, `Q` and a click on the stage reach its covered pictures (the
   click never reveals its answer); placed stage pictures stay the moment's under it.
+- **Prizes** (💠, `ElementBase.gives`, §5.3; `host/GiveRow.svelte`, `data-give-row`; prizes.ts): beside the 🙈 Hidden here
+  group, in the same wrapping line, **Give Ann: [Mario] [2 🎟 Tickets]**, one press each, any of them or none. A prize is
+  listed only while viewers see it, as the panel is on stream in one window: the open tile's question slide is on stage
+  with nothing over it (its wheel or dice, a pop-up, the scores, Be right back), it isn't covered, secret or see-through,
+  and one that comes in late is in (its clock starts again each time the slide comes up). Until then no button, tooltip or
+  attribute names its token. It goes to the first player selected, else the one player marked right on this visit (a ✔
+  lets go of the selection), else whoever picked the tile; with nobody the buttons are greyed. A press gives as many as
+  they can carry, as an RPG pile does (tokens.ts `pileFits`, `pileStep`), as one undo step ("Mario to Ann"); the button
+  turns into **✓ Mario to Ann**, which takes it back when pressed (from a double-click's second press it's guarded). A
+  one-of-a-kind token another player has asks the strip's move question, and its ✓ gives it back to them. The picture
+  stays as it is. A 🔒 token is "a token (3)", by its card, in the panel, the steps and the toasts of one window. A prize
+  given stays given however its tile comes back. After one given on this visit Esc is ▦ Done; ↩ Put back stays; ▦ Done's
+  check doesn't ask about a player given one; the played tile's menu says who got what. A give is no score event.
 - **The board-game and RPG stage by keyboard**: the host's board-game board is one Tab stop (a roving tabindex: the space
   the keys were last on, else the turn player's, else Start), the arrows go to the nearest space that way (spaceToward,
   as in the editor), `Enter` or `Space` opens its card (the controls come back for it) and `Shift+F10` its menu. A space

@@ -110,6 +110,19 @@ video, audio or YouTube, arranged freely.
   a numbered card** (its own words and color if you like), **Blurred** or **Gone** until you show it in play. On an RPG
   screen each object has the same select in its panel (and **🙈 Hidden in play ▸** in its right-click menu), and a
   hidden object under a card or a blur shows as that to viewers, with no name.
+- **💠 Prize** (a picture or a text box on a tile's question slides): a token you hand out yourself in play. Pick the token,
+  or **＋ New token from this picture…** and type its name (one of a kind, on the plates, with that picture). It wears
+  a 💠 badge here, and none in play.
+
+### Prizes: pictures that give tokens
+
+For a wall of cards to choose from: put the pictures on a tile's slide (📽️ **Just slides** suits it), cover each under
+**🙈 Hidden in play › Under a numbered card**, and pick what it gives under **💠 Prize**. One with nothing picked is a dud.
+In play you turn a card, and the host panel gets a button that gives its token to the player you picked, or to whoever
+picked the tile. You give any of them, or none. Nothing names a prize before viewers see it; the 🖨 Answer key says what
+every card holds. (For tokens that come with a ✔ Right, all of them at once, use the tile's 🎁 Gives… instead.)
+
+An older version of the app shows the pictures and gives nothing: hand the tokens out by hand there.
 
 ### Pictures, video and sound
 

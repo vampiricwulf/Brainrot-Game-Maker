@@ -87,7 +87,7 @@ In two-window mode, **📺 Open it now** (or **Start game**) opens the audience 
 **🖨 Answer key** (under the mode cards, in **❔ Help** during the game, and in one window the status line's "check
 your 🖨 answer key" while a clue's answer is hidden, or "what's hidden: 🖨 answer key" on a 📽️ Just slides tile with a
 card still covered, with **📄 Save** beside it) opens every round's clues, answers and host
-notes, what every covered card on a question holds (“Card 3: cat.png”), the Final, the questions that ❓ Ask a question
+notes, what every covered card on a question holds (“Card 3: cat.png”, “Card 4: gives Mario”), the Final, the questions that ❓ Ask a question
 buttons ask (each by where its button is: “Space 12”, “Cave · Riddle cat”, a wheel's slice) and the tiebreaker on a
 sheet in a window of its own, with a 🖨 Print button: keep that window off your stream. **📄 Save it as a file** saves the same page to open on your phone (the desktop app always
 saves it). Opened during the game, it marks the tiles already played and the Daily Doubles Start placed.
@@ -299,6 +299,18 @@ words and color), or on the stage from a picture's menu (**🙈 Hide it under a 
 slides** in its clue editor. In play, uncover them one by one as the players (or teams) pick them. There's no
 **👁 Reveal answer** on that tile: after its last slide the blue button is **▦ Done ▶ board**. With phone buzzers on, they
 stay off on that tile until you press `U`: a number key only picks a player, and `0` lets go of them.
+
+**Prizes**: a picture set to give a token (its 💠 Prize in the editor) gets a button in the host panel once viewers can
+see it, beside 🙈 Hidden here: **Give Ann: [Mario] [Peach]**.
+
+- It goes to the player you picked; with nobody picked, to the one you marked right on this visit, else to whoever
+  picked the tile. The name shows before you press.
+- One press gives one prize, and the button becomes **✓ Mario to Ann**. Press that, or `Ctrl+Z`, to take it back. Give any
+  of them, or none. The picture stays as it is.
+- A one-of-a-kind token someone already has asks first: "Bob has Mario: move to Ann?".
+- A 🔒 token says only "a token" in a single window, with its card's number.
+- After a prize, `Esc` uses the tile up. **↩ Put back** (`Shift+Esc`) keeps the tile on the board with that prize
+  taken, for a wall of prizes you come back to.
 
 ### Questions that give tokens
 

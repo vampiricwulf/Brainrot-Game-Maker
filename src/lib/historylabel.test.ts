@@ -518,6 +518,25 @@ describe('step labels', () => {
     expect(label).not.toContain('Start”');
   });
 
+  it('names a 💠 Prize change by the item that gives, never by its saved field', () => {
+    const on = (g: Game) => board(g).categories[0].clues[1].questionSlide.elements;
+    const base = sample();
+    base.media.push({ id: 'i1', name: 'mario.png', mime: 'image/png', size: 10, kind: 'image' });
+    on(base).push({ ...newImageEl('i1'), gives: { token: 'mario' } }, newTextEl('Tickets!'));
+    const n = on(base).length;
+    const label = (edit: (els: SlideElement[]) => void) => {
+      const after = structuredClone(base);
+      edit(on(after));
+      return describeStep(diff(base, after), base, after).label;
+    };
+    expect(label((e) => (e[n - 1].gives = { token: 'tix' }))).toBe('Changed what text box “Tickets!” gives');
+    const pic = 'Changed what image “mario.png” gives';
+    expect(label((e) => (e[n - 2].gives!.token = 'peach'))).toBe(pic);
+    expect(label((e) => (e[n - 2].gives!.qty = 3))).toBe(pic);
+    expect(label((e) => (e[n - 2].gives = { token: 'tix', qty: 2 }))).toBe(pic);
+    expect(label((e) => delete e[n - 2].gives)).toBe(pic);
+  });
+
   it("names an object's class", () => {
     const el = (g: Game) => screens(g)[1].slide.elements;
     expect(step((g) => (el(g)[0].role = { class: 'doorway' })).label).toBe('Made “Welcome” a doorway');

@@ -25,6 +25,7 @@
     placeholder,
     onfit,
     card = false,
+    givesLabel,
     reveals,
     onuncover,
   }: {
@@ -38,6 +39,8 @@
     onfit?: (id: string, r: FitResult) => void;
     /** A 🤫 card's (the card editors'): a YouTube video's Sound only isn't used there, as phones show the video. */
     card?: boolean;
+    /** Edit mode: what an item gives in play, worn as a badge ("💠 Mario"). Never in play, in either window. */
+    givesLabel?: (el: SlideElement) => string | undefined;
     /** Play: what the host showed (Session.reveals, hidden.ts): covered items not shown show as their cover to viewers. */
     reveals?: Reveals;
     /** Play, the host's window: a click on a covered item uncovers it (and does nothing else). */
@@ -141,6 +144,7 @@
     {@const typed = entrance?.type === 'typewriter' && el.kind === 'text'}
     {@const anim = typed ? undefined : entrance}
     {@const covered = mode === 'play' && isCovered(el, reveals)}
+    {@const prize = mode === 'edit' ? givesLabel?.(el) : undefined}
     <div
       class="el {anim ? `anim anim-${anim.type}` : ''}"
       class:secret={el.secret}
@@ -158,6 +162,7 @@
     >
       {#if !el.cover}
         {@render item(el, typed, entrance)}
+        {#if prize}<div class="badges"><span class="gives-badge">{prize}</span></div>{/if}
       {:else if covered && !hostView}
         <!-- Viewers (one window: the host too) see its cover, never what's under it (a card isn't the item at all). -->
         <!-- (Only what's still can be blurred: a video, a sound or an online player would play under it, so it's a card.) -->
@@ -178,7 +183,10 @@
       {:else}
         <div class="under" class:covered in:uncoverIn>{@render item(el, typed, entrance)}</div>
         {#if covered || mode === 'edit'}
-          <span class="cover-badge">🙈 {coverLabel(el, slide.elements)}</span>
+          <div class="badges">
+            <span class="cover-badge">🙈 {coverLabel(el, slide.elements)}</span>
+            {#if prize}<span class="gives-badge">{prize}</span>{/if}
+          </div>
         {/if}
         {#if covered}
           {#if onuncover}<button
@@ -250,10 +258,17 @@
     overflow-wrap: anywhere;
     text-shadow: 0.06em 0.06em 0 #000;
   }
-  .cover-badge {
+  .badges {
     position: absolute;
     left: 8px;
     top: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    pointer-events: none;
+  }
+  .cover-badge,
+  .gives-badge {
     padding: 4px 12px;
     border-radius: 999px;
     background: rgba(0, 0, 0, 0.75);
@@ -261,7 +276,6 @@
     font:
       600 28px/1.2 system-ui,
       sans-serif;
-    pointer-events: none;
   }
   /* (Over the item, seen through in every state: the app's buttons light up under the pointer, this one never does.) */
   .el > .uncover-hit,
