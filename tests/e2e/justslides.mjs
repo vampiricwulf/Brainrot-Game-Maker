@@ -3,19 +3,20 @@
 // answer step. The show in one window: N steps its slides and the blue button is ▦ Done ▶ board, R and a click on the
 // last slide stay on it, the status line says what it is (with the answer key's link only while a card is covered), and
 // the host panel holds nothing of the answer it keeps; ▦ Done asks about a picked player only when the tile is worth
-// points. With the audience window open: the host's info box has no Answer,
+// points. Without phone buzzers the player picked shows as answering, and others can be picked too, by number or click, or
+// everyone with 0, for points and for prizes. With the audience window open: the host's info box has no Answer,
 // and the host's own board marks it 📽️. With phone buzzers (the real buzzer room, buzzer/ under `wrangler dev`, local;
 // needs `npm ci` in buzzer/) its buzzers stay off until U, whatever Buzzers open says: the phones say "Get ready…" with
 // no Pass, a number only picks a player (nobody is answering on stage or phones), 0 only lets go, there's no ↺ Reset, and
-// a reload or opening it again has them off again; after U it's an ordinary buzz-in tile. A ✍ one has the phones' box to
-// type in from the open, and worth nothing it's left with the answers not judged. An older Daily Double ticked No answer
+// a reload or opening it again has them off again; after U it's an ordinary buzz-in tile, also once the player picked was
+// judged. An older one with ✍ Everyone answers ticked too plays the same: no box to type in on the phones. An older Daily Double ticked No answer
 // plays with no answer step too, and so does an older partner clue, whose box never says 👁 Reveal answer. Start's
 // placement at random: on a board whose only free tiles are Just slides no Daily Double and no partner clue is placed,
 // and the boxes' lines on the board page say there's room for none; with one Standard tile among them, the Daily Double
 // goes on that one. In the editor: the Type box's last kind, in place of the No answer tick: picked on a tile with an
 // answer there's no Answer tab or box, the tabs are Slide and the cards (reached by → and End), the boxes leave no empty
-// column, a line says how it plays (by ✍, and by phone buzzers), a toast that the answer is kept, and the checklist
-// offers no ⧉ on its empty card; Standard, Undo and Redo go between them. On the board page: 📽️ and no red No answer, and
+// column, a line says how it plays (with phone buzzers too), a toast that the answer is kept, and the checklist offers no
+// ⧉ on its empty card; ✍ Everyone answers is greyed and unticked there, its tick kept for another Type; Standard, Undo and Redo go between them. On the board page: 📽️ and no red No answer, and
 // Make it a… each way. An older Daily Double says what it is, and gets its answer step back by its button or another Type.
 // Last, one tile from its maker's first click to the show's end (the spec's 4.1), with a hidden value and prizes: made in
 // the editor, played in one window with two phones, and at every step nothing on the page says its value, a token under a
@@ -191,7 +192,7 @@ const coveredSlide = (words, under) => {
   const [card] = textSlide(under).elements;
   return { ...s, elements: [...s.elements, { ...card, y: 500, cover: { look: 'card' } }] };
 };
-/** Memes: a Just slides tile worth $0, three slides and a card on the first, then a Standard one; Cheese: another Just slides tile at the row's $200, and a ✍ one. */
+/** Memes: a Just slides tile worth $0, three slides and a card on the first, then a Standard one; Cheese: another Just slides tile at the row's $200, and an older one with ✍ Everyone answers ticked too. */
 const showGame = () =>
   gameOf('Just slides show', [
     [
@@ -211,13 +212,25 @@ const showGame = () =>
     ['Cheese', [slidesTile('s3', 'Holey slides'), slidesTile('s4', 'Type a cheese', { everyone: true })]],
   ]);
 
-/** A game with phone buzzers: a Standard tile, a Just slides one and a ✍ Just slides one worth nothing. @param {string} title @param {'open' | 'host'} buzzArm */
+/**
+ * An older Just slides tile's ✍ Everyone answers, with multiple choices: both kept, with no effect. (A choice's words are
+ * found nowhere in a show.)
+ */
+const CHOICE = 'Goudazq';
+const typedBefore = {
+  everyone: true,
+  choices: [
+    { id: 'k1', text: CHOICE, right: true },
+    { id: 'k2', text: 'Briezq' },
+  ],
+};
+/** A game with phone buzzers: a Standard tile, a Just slides one, an older one with ✍ ticked too and a ✍ Standard one. @param {string} title @param {'open' | 'host'} buzzArm */
 const phonesGame = (title, buzzArm) =>
   gameOf(
     title,
     [
       ['Memes', [tile('q1', 'Which dog says wow?', 'Doge'), slidesTile('s0', 'Draw a meme')]],
-      ['Cheese', [slidesTile('s3', 'Name a cheese', { everyone: true, value: 0 }), tile('q4', 'Which cheese has holes?', 'Emmental', { hideValue: true })]],
+      ['Cheese', [slidesTile('s3', 'Name a cheese', typedBefore), tile('q4', 'Which cheese has holes?', 'Emmental', { hideValue: true })]],
     ],
     { settings: { buzzer: true, buzzArm } },
   );
@@ -320,6 +333,66 @@ try {
   await solo.context().close();
 
   // =====================================================================================================================
+  section('One window, no phone buzzers: the player picked shows as answering, and the others can be picked too');
+  const prize = (/** @type {string} */ id, /** @type {string} */ words, /** @type {number} */ y) => ({
+    ...textSlide(words).elements[0],
+    id,
+    y,
+    h: 150,
+    gives: { token: 'tix' },
+  });
+  const picks = await showWith('picks', {
+    ...gameOf('Picks', [['Memes', [slidesTile('s0', '', { questionSlide: { background: {}, elements: [prize('e1', 'One', 60), prize('e2', 'Two', 300)] } })]]]),
+    statFields: [{ id: 'tix', name: 'Tickets', type: 'number', min: 0, start: 0, symbol: '🎟', color: '#e6194b', audience: 'sheet', onPlates: true }],
+  });
+  await tileIn(picks, 's0').click();
+  await slideOn(picks).waitFor();
+  /** Who is picked, who the stage says is answering and who the Give group names. */
+  const atPicks = async () => ({
+    picked: (await playerRowsIn(picks).locator('.sel[aria-pressed="true"] .who').allInnerTexts()).join(),
+    answering: (await stageBoxIn(picks).locator('.plate:has(.mic) .name').allInnerTexts()).join(),
+    give: ((await hostPanelIn(picks).locator('[data-give-row] .nm').textContent()) ?? '').trim(),
+  });
+  /** They come to be these. @param {string} picked @param {string} answering @param {string} give @param {string} msg */
+  const picksAre = async (picked, answering, give, msg) => {
+    const want = JSON.stringify({ picked, answering, give });
+    await until(async () => JSON.stringify(await atPicks()) === want, { what: `the picks ${want}` });
+    assert(true, msg);
+  };
+  const ticketFor = async (/** @type {string} */ name, /** @type {string} */ item) => {
+    await hostPanelIn(picks).locator(`[data-give="${item}"]`).click();
+    await hostPanelIn(picks)
+      .locator(`[data-given="${item}"]`, { hasText: `to ${name}` })
+      .waitFor();
+  };
+  await picks.keyboard.press('1');
+  await picksAre('Ann', 'Ann', 'Give Ann:', '1 picks Ann: the stage says she is answering, as on any tile, and the prizes are for her');
+  await ticketFor('Ann', 'e1');
+  await picks.keyboard.press('2');
+  await picksAre('Ann,Bob', '', 'Give Ann:', '2 picks Bob too: two are picked, so the stage names nobody');
+  await picks.keyboard.press('1');
+  await picksAre('Bob', 'Bob', 'Give Bob:', '1 again lets Ann go: Bob is answering, and the prize left is for him');
+  await playerRowsIn(picks).nth(2).locator('.sel').click();
+  await picksAre('Bob,Cat', '', 'Give Bob:', 'a click picks Cat as well');
+  await playerRowsIn(picks).nth(1).locator('.sel').click();
+  await picksAre('Cat', 'Cat', 'Give Cat:', 'and a click lets Bob go: the prize is for Cat');
+  await ticketFor('Cat', 'e2');
+  await picks.keyboard.press('0');
+  await picksAre('Ann,Bob,Cat', '', 'Give Ann:', '0 picks everyone');
+  await picks.keyboard.press('0');
+  await until(async () => (await pickedCount(picks)) === 0, { what: '0 again: nobody picked' });
+  await picks.keyboard.press('2');
+  await picks.keyboard.press('3');
+  await picksAre('Bob,Cat', '', 'Give Bob:', 'Bob and Cat picked, without Ann');
+  await picks.keyboard.press('Enter');
+  const scores = async () => (await playerRowsIn(picks).locator('.score').allInnerTexts()).map((s) => s.trim()).join();
+  await until(async () => (await scores()) === '$0,$200,$200', { what: 'Bob’s and Cat’s points' });
+  assert(true, 'Enter gives them both the points');
+  await picks.keyboard.press('n');
+  assert(await until(() => played(picks, 's0')), 'and N goes back to the board');
+  await picks.context().close();
+
+  // =====================================================================================================================
   section('Two windows: no Answer in the host’s info box, and 📽️ on the host’s own board');
   const host = await showWith('two windows', showGame());
   const [aud] = await Promise.all([host.waitForEvent('popup'), host.getByRole('button', { name: '📺 Audience', exact: true }).click()]);
@@ -327,7 +400,7 @@ try {
   await boardTilesIn(boardIn(aud)).first().waitFor();
   const mark = (/** @type {string} */ id) => tileIn(host, id).getAttribute('data-mark');
   await until(async () => (await mark('s0')) === '📽️', { what: '📽️ on the Just slides tile' });
-  assertEq([await mark('s3'), await mark('s4'), await mark('q2')], ['📽️', '✍', null], 'a ✍ one keeps its ✍, a Standard tile has no mark');
+  assertEq([await mark('s3'), await mark('s4'), await mark('q2')], ['📽️', '📽️', null], 'one with ✍ ticked too is 📽️ as well, a Standard tile has no mark');
   const spoken = (await tileIn(host, 's0').getAttribute('aria-label')) ?? '';
   assert(spoken.endsWith(', just slides'), `and it is said: “${spoken}”`);
   assertEq(await boardIn(aud).locator('[data-mark]').count(), 0, 'viewers’ board has none of it');
@@ -429,20 +502,58 @@ try {
   await buzzed.keyboard.press('n');
   assert(await until(() => played(buzzed, 's0')), 'N goes back to the board, the tile used');
 
-  section('A ✍ Just slides tile: the phones type from the open, and worth nothing ▦ Done asks nothing');
+  section('An older Just slides tile with ✍ Everyone answers ticked: no typing, its buzzers wait for U, also after a pick is judged');
   await tileIn(buzzed, 's3').click();
-  const box = ann.getByLabel(/Your answer/);
-  await box.waitFor();
-  assertEq(await at.waits.count(), 0, 'nobody buzzes on it: no word about U');
-  await box.fill('Gouda');
-  await ann.getByRole('button', { name: 'Send answer' }).click();
-  await ann.locator('#answer-state').getByText('📨 Sent').waitFor();
-  // One window, its answers never closing: the panel says whose answer is in, never the words.
-  await hostPanelIn(buzzed).locator('[data-answer-in="p1"]', { hasText: '📨' }).waitFor();
-  await until(async () => ((await stored(buzzed))?.session?.remote?.answers?.seats?.p1?.text ?? '') === 'Gouda', { what: 'Ann’s answer with the host' });
-  assert(!(await hostPanelIn(buzzed).innerText()).includes('Gouda'), 'one window: the panel says her answer is in (📨), not what she typed');
+  await at.waits.waitFor();
+  await stays(ann, 'Get ready…', 'the phones wait, as on any Just slides tile');
+  assert(await ann.getByLabel(/Your answer/).isHidden(), 'and have no box to type in');
+  assert(
+    !(await ann.locator('body').innerText()).includes(CHOICE) && !(await buzzed.locator('body').innerText()).includes(CHOICE),
+    'nor choices, on a phone or here',
+  );
+  assertEq(
+    [await hostPanelIn(buzzed).locator('[data-answer-in]').count(), await at.open.count()],
+    [0, 1],
+    'the panel has 🔔 Open the buzzers, and no answers box',
+  );
+  /** The panel's scores come to these. @param {string} want @param {string} msg */
+  const scoresAre = async (want, msg) => {
+    await until(async () => (await playerRowsIn(buzzed).locator('.score').allInnerTexts()).map((s) => s.trim()).join() === want, {
+      what: `the scores ${want}`,
+    });
+    assert(true, msg);
+  };
+  await scoresAre('−$400,$0,$0', 'the scores so far: Ann’s miss on the tile before');
+  // Like a Daily Double: Ann alone has a go, and is judged, before the buzzers open.
+  await buzzed.keyboard.press('1');
+  await until(async () => (await pickedCount(buzzed)) === 1);
+  assertEq([await answeringOn(buzzed), await at.waits.count()], [0, 1], '1 picks Ann in the panel only: nobody is answering on the stage');
+  await buzzed.keyboard.press('Enter');
+  await scoresAre('−$200,$0,$0', 'Enter marks her right');
+  assertEq([await pickedCount(buzzed), await at.waits.count(), await at.open.count()], [0, 1, 1], 'the buzzers still wait for U');
+  await stays(bob, 'Get ready…', 'and Bob’s phone with them');
+  await buzzed.keyboard.press('2');
+  await until(async () => (await pickedCount(buzzed)) === 1);
+  await at.open.click();
+  await says(bob, 'BUZZ!');
+  assertEq([await pickedCount(buzzed), await at.waits.count()], [0, 0], 'then 🔔 Open the buzzers, with Bob picked: he is let go, and they open for everyone');
+  await bob.locator('#buzz').dispatchEvent('pointerdown');
+  await says(bob, "You're answering!");
+  await until(async () => (await answeringOn(buzzed)) === 1, { what: 'Bob answering on stage' });
+  await buzzed.keyboard.press('Shift+Enter');
+  await scoresAre('−$200,−$200,$0', 'Bob buzzed, and is marked wrong');
+  // (Ann was marked right before the buzzers opened, not locked out: she can still buzz.)
+  await ann.locator('#buzz').dispatchEvent('pointerdown');
+  await says(ann, "You're answering!");
+  await buzzed.keyboard.press('3');
+  await until(async () => (await pickedCount(buzzed)) === 2, { what: 'Cat picked by hand beside Ann' });
+  await buzzed.keyboard.press('Enter');
+  await scoresAre('$0,−$200,$200', 'Ann buzzed in too, Cat was picked by hand beside her, and Enter gives both');
+  await buzzed.keyboard.press('u');
+  await says(ann, 'BUZZ!');
+  assertEq(await at.waits.count(), 0, 'after a right answer U opens them again');
   await buzzed.keyboard.press('n');
-  assert(await until(() => played(buzzed, 's3')), 'N goes back to the board with her answer not judged: it is worth nothing');
+  assert(await until(() => played(buzzed, 's3')), 'N goes back to the board, the tile used');
   assertEq(await goOnCheck(buzzed).count(), 0, 'and nothing is asked');
 
   section('A tile whose value is hidden: “?” on the phones too, until it’s shown');
@@ -471,6 +582,14 @@ try {
   await byHost.keyboard.press('0');
   await until(async () => (await pickedCount(byHost)) === 0);
   assertEq([await hostRow.waits.count(), await hostRow.reset.count()], [1, 0], 'and 0 only lets it go');
+  await byHost.keyboard.press('1');
+  await until(async () => (await pickedCount(byHost)) === 1);
+  await byHost.keyboard.press('Shift+Enter');
+  await playerRowsIn(byHost).first().getByText('−$400').first().waitFor();
+  assertEq(await hostRow.waits.count(), 1, 'Ann marked wrong before U: the buzzers still wait');
+  await byHost.keyboard.press('u');
+  await hostRow.row.getByText('🔔 Buzzers open').waitFor();
+  assertEq(await hostRow.row.getByText('Missed:').count(), 0, 'and U opens them for everyone, Ann too');
   await byHost.context().close();
 
   // =====================================================================================================================
@@ -716,13 +835,29 @@ try {
   await textBox.press('Tab');
   await until(async () => !(await checklist()).words.includes('nothing on its slide'));
 
-  // ✍: the phones' box. Then another Type, and back by Undo and Redo.
+  // ✍: greyed and unticked here, its tick and choices kept for another Type. Then back by Undo and Redo.
   const everyone = dlg.getByRole('checkbox', { name: /^✍ Everyone answers/ });
+  const everyoneNow = async () => [await everyone.isChecked(), await everyone.isEnabled(), await choicesBox.count()];
+  const choicesBox = dlg.getByRole('button', { name: 'Take the choices off' });
+  assertEq(await everyoneNow(), [false, false, 0], '✍ Everyone answers is greyed on a Just slides tile');
+  const why = (await dlg.locator('label', { hasText: '✍ Everyone answers' }).getAttribute('title')) ?? '';
+  assert(why.includes('there’s no answer to judge the typed ones against') && why.includes('A Standard tile has it'), `and its tooltip says why (${why})`);
+  await typeBox.selectOption({ label: 'Standard' });
+  await answerTab.waitFor();
   await everyone.check();
-  const TYPED = '✍ Phones get a box to type in as soon as the tile opens. It never locks: there is no answer to reveal.';
-  await until(async () => (await says7()) === `${LINE} ${TYPED} ${KEPT_LINE}`, { what: 'the ✍ sentence' });
+  await dlg.getByRole('button', { name: '＋ Multiple choice' }).click();
+  await choicesBox.waitFor();
+  await typeBox.selectOption({ label: '📽️ Just slides' });
+  await hint.waitFor();
+  assertEq(await everyoneNow(), [false, false, 0], 'ticked on a Standard tile made Just slides: greyed and unticked, and no choices');
+  assertEq(await says7(), `${LINE} ${KEPT_LINE}`, 'and the line says nothing of typing');
+  await typeBox.selectOption({ label: 'Standard' });
+  await answerTab.waitFor();
+  assertEq(await everyoneNow(), [true, true, 1], 'Standard again: its tick is back, and its choices');
+  await choicesBox.click();
   await everyone.uncheck();
-  await until(async () => (await says7()) === `${LINE} ${KEPT_LINE}`);
+  await typeBox.selectOption({ label: '📽️ Just slides' });
+  await hint.waitFor();
   await typeBox.selectOption({ label: 'Standard' });
   await answerTab.waitFor();
   assertEq([await answerBox.inputValue(), await hint.count()], [KEPT, 0], 'Standard brings the Answer tab and box back, with their words');
@@ -760,6 +895,11 @@ try {
     words: (await editTile(ed, cat, row).innerText()).replace(/\s+/g, ' '),
     badge: await editTile(ed, cat, row).locator('[title="Just slides: its slides alone, no answer to reveal"]').count(),
   });
+  /** ✍ Everyone answers in the open menu, as it reads, and its tooltip. */
+  const typedLine = async () => {
+    const line = openMenu(ed).getByRole('menuitem', { name: /✍ Everyone answers/ });
+    return { says: (await menuLines(ed)).find((l) => l.includes('✍ Everyone answers')), why: (await line.getAttribute('title')) ?? '' };
+  };
   /** The ticked kinds in a tile's menu (it's left open). @param {number} cat @param {number} row */
   const ticked = async (cat, row) => {
     await editTile(ed, cat, row).click({ button: 'right' });
@@ -773,17 +913,29 @@ try {
     await openMenu(ed).waitFor({ state: 'detached' });
   };
   assertEq(await ticked(0, 0), ['✓ Standard'], 'the Standard tile’s menu: one kind ticked');
+  await pick('✍ Everyone answers');
+  await lastStep(ed, 'Made Memes $200 ✍ Everyone answers');
+  await ticked(0, 0);
+  assertEq((await typedLine()).says, '✓ ✍ Everyone answers', 'and ✍ Everyone answers, once it is');
   await pick('📽️ Just slides');
   await lastStep(ed, 'Made Memes $200 a Just slides tile');
   assertEq(await dlg.count(), 0, 'Make it a… 📽️ Just slides doesn’t open the tile');
   const now = await onBoard(0, 0);
   assert(
-    now.badge === 1 && now.label.includes(', just slides') && !/no answer/i.test(now.words + now.label),
-    `it wears 📽️, said too, with no No answer (${now.label})`,
+    now.badge === 1 && now.label.includes(', just slides') && !/no answer|✍|everyone answers/i.test(now.words + now.label),
+    `it wears 📽️, said too, with no No answer and no ✍ (${now.label})`,
   );
   assertEq(await ticked(0, 0), ['✓ 📽️ Just slides'], 'its menu ticks Just slides alone');
+  const off = await typedLine();
+  assert(
+    off.says === '✍ Everyone answers (off)' && off.why.includes('no answer to judge the typed ones against'),
+    `and ✍ Everyone answers is greyed, not ticked, with why (${off.why})`,
+  );
   await pick('Standard');
   await lastStep(ed, 'Made Memes $200 a standard tile');
+  await ticked(0, 0);
+  assertEq((await typedLine()).says, '✓ ✍ Everyone answers', 'Standard again, its ✍ tick is back');
+  await pick('✓ ✍ Everyone answers');
   assertEq((await onBoard(0, 0)).badge, 0, 'Standard takes it off');
   assertEq(await ticked(0, 1), ['✓ 💰 Everyone wagers'], 'a 💰 tile’s menu');
   await pick('📽️ Just slides');
