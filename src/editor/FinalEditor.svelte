@@ -106,7 +106,7 @@
       title:
         'Who this card starts with in the Final’s panel: everyone ticked to play it on the wager screen (it follows the ticks), or nobody until you choose. You can give it to anyone then',
       start: 'playing',
-      who: 'the players',
+      who: 'the players you send it to',
     }}
     full={`A Final holds ${MAX_CARDS} cards`}
     styletargets={styleTargets}

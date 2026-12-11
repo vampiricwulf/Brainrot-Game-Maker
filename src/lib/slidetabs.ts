@@ -1,5 +1,5 @@
 // A slide tab's right-click menu (a clue's, the tiebreaker's, a Final's, a slides round's), in the editors' one order
-// (menuOf), and its tooltip. One builder for the clue editor's tabs and SlideTabs, so both say the same.
+// (menuOf), and its tooltip. SlideTabs draws the tabs.
 import { menuItem, menuOf, type MenuEntry } from './menustate.svelte';
 import { short } from './layerlabel';
 import { MAX_CARDS } from './model';

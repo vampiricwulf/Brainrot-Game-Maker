@@ -18,7 +18,7 @@ export interface CardHome {
   /** What the steps call it: "Final Jeopardy!", "the tiebreaker", "the question". */
   name: () => string;
   /** Who a new card starts with (left out: the tile's own start, addCard's). */
-  start?: () => CardGoesTo;
+  start?: () => CardGoesTo | undefined;
   /** Who a card goes to, in a step's few words ("everyone playing"). */
   goes: (to: CardGoesTo) => string;
   /** Said when it can't hold another: "A Final holds 6 cards". */

@@ -1,12 +1,13 @@
 <!--
-  The slide tabs of a clue that isn't on a board (the tiebreaker, a Final) or a slides round's: its question slides in
+  The slide tabs of a Question (a tile's, a Final's, the tiebreaker's) or a slides round's: its question slides in
   the order they show, then the answer, and right after them the open slide's group (SlideGroup: ＋ Add slide, ⧉
   Duplicate slide, 📋 Copy slide, 📋 Paste slide ▾, 📋 Question ▾, ◀ ▶, 🗑 Delete slide apart). On a tab: ←/→ (Home/End) open the
   slide beside it; on a question slide's tab Ctrl+D duplicates it (even the only one), and with several Alt+←/→ move
   it, Delete deletes it; Ctrl+C / Ctrl+V copy the slide and paste the copied one as a new slide. A right-click on a tab
   (or Shift+F10 on it) gives its menu. Each change is one named step. Its 🤫 cards have tabs here too (after the
   question slides, F2 to rename, Ctrl+D and Alt+←/→ for the card), with ＋ 🤫 Card. A question button's window has it too:
-  while viewers see that window (`masked`), the cards' and the answer's tabs are shut, "••••", until its 🫣 Peek.
+  while viewers see that window (`masked`), the cards' and the answer's tabs are shut, "••••", until its 🫣 Peek. A
+  tile's window has it (`tile`), where Alt+←/→ with nothing to move go to the tile beside.
 -->
 <script module lang="ts">
   /** What tells a slide apart, so the slide editor starts afresh on another one (the first one has no id). */
@@ -17,8 +18,8 @@
     if (!slideNo.has(slide)) slideNo.set(slide, ++slideCount);
     return `q${slideNo.get(slide)}`;
   }
-  /** From this many 🤫 cards, a named card's tab is cut shorter (the clue editor's too), so the row of tabs still fits. */
-  export const NARROW_CARDS = 4;
+  /** From this many 🤫 cards, a named card's tab is cut shorter, so the row of tabs still fits. */
+  const NARROW_CARDS = 4;
 </script>
 
 <script lang="ts">
@@ -28,7 +29,7 @@
   import { takeCopiedSlide } from '../lib/roundcopy';
   import { step } from '../lib/history.svelte';
   import type { Place, Side } from '../lib/nav.svelte';
-  import { clueCardName, MAX_CARDS, questionSlides, slideText, type ClueCard, type ExtraSlide, type Id, type Slide } from '../lib/model';
+  import { clueCardName, clueCardWords, MAX_CARDS, questionSlides, slideText, type ClueCard, type ExtraSlide, type Id, type Slide } from '../lib/model';
   import { addClueSlide, deleteClueSlide, duplicateClueSlide, insertClueSlide, moveClueSlide, type SlideHolder } from '../lib/ops';
   import { isMenuKey, keyMenu, showMenu } from '../lib/menustate.svelte';
   import { slideTabMenu, slideTabTitle, tabFor, tabOpens, type SlideTabRow } from '../lib/slidetabs';
@@ -44,6 +45,7 @@
     what,
     place,
     plain = false,
+    tile = false,
     cards,
     ci = $bindable(0),
     onCard = $bindable(false),
@@ -58,6 +60,12 @@
     holder: SlideHolder & { answerSlide?: Slide };
     /** Slides with nothing to answer (a slides round): no Answer tab, and they're "Slide 1, 2…". */
     plain?: boolean;
+    /**
+     * A tile's window. Alt+←/→ on a tab with nothing to move are left for the window, which goes to the tile beside
+     * (anywhere else they're kept from the browser, whose Back Alt+← is); a new slide from a tab's menu or a paste has the
+     * keys too (`onadded`); and it has its own words for a card in a step and for a slide copied.
+     */
+    tile?: boolean;
     side: Side;
     /** The question slide open (0: the first), kept while the Answer tab is open. */
     qi: number;
@@ -97,7 +105,7 @@
     peeked?: boolean;
     /** Each slide ＋ Add slide makes, inside its step (a question button's takes the clue text). */
     newslide?: (slide: Slide) => void;
-    /** After ＋ Add slide or ⧉ Duplicate: the keys go to the new slide's text box. */
+    /** After ＋ Add slide or ⧉ Duplicate slide: the keys go to the new slide's text box. */
     onadded?: () => void;
     /** 📋 Question ▾'s 📋 Copy question and 📋 Paste question (a Final's and the tiebreaker's: SlideGroup). */
     onquestioncopy?: () => void;
@@ -125,7 +133,7 @@
   const openPlace = (): Place => (cardOpen && cards ? cards.place(list[cardAt].id) : tab === 'a' ? placeOf(undefined, 'a') : placeOf(qslides[at]));
   /**
    * A change to the question slides as one named step; the slide it returns opens. Undone, the slide open before shows
-   * again (an undo brings the slides back with their ids); redone, the one it opened (as the clue editor's do).
+   * again (an undo brings the slides back with their ids); redone, the one it opened.
    */
   function slides(label: string, fn: () => number, notify = false): void {
     const undoPlace = openPlace();
@@ -161,12 +169,16 @@
   const openSlide = (): Slide | undefined => (cardOpen ? list[cardAt] : tab === 'a' ? holder.answerSlide : qslides[at]);
   /** The open tab's name, as its tab and the History say it. */
   const openName = (): string =>
-    cardOpen ? clueCardName(list[cardAt], cardAt) : tab === 'a' ? 'the answer slide' : `${plain ? 'slide' : 'question slide'} ${at + 1}`;
+    cardOpen
+      ? (tile ? clueCardWords : clueCardName)(list[cardAt], cardAt)
+      : tab === 'a'
+        ? 'the answer slide'
+        : `${plain ? 'slide' : 'question slide'} ${at + 1}`;
   function copyOpen(): void {
     const s = openSlide();
     if (!s) return;
     copySlide(editedGame(), s);
-    toast('Slide copied: 📋 Paste slide by the tabs adds it as a new slide, here or in another game');
+    toast('Slide copied: 📋 Paste slide by the tabs adds it as a new slide, here or in another ' + (tile ? 'clue or game' : 'game'));
   }
   /** 📋 Paste slide: as a new slide after the question slide open (from the Answer or a card's tab: before the answer), or over the open one. */
   function pasteSlide(over: boolean): void {
@@ -180,6 +192,7 @@
         return insertClueSlide(holder, after, t.pasted);
       });
       if (said) toast(said);
+      if (tile) onadded?.();
       return;
     }
     const target = openSlide();
@@ -247,12 +260,12 @@
         },
       },
       {
-        duplicate: duplicateOpen,
+        duplicate: () => (duplicateOpen(), tile && !cardOpen && onadded?.()),
         copy: copyOpen,
         paste: pasteSlide,
         move: moveOpen,
         remove: deleteOpen,
-        add: addSlide,
+        add: () => (addSlide(), tile && onadded?.()),
         rename: () => cards?.onname(),
         sameAsAnswer: () => cards?.onsame(),
         phone: () => !masked && cards?.onphone(),
@@ -322,6 +335,7 @@
     }
     if (tab === 'a') return;
     if (e.altKey && !mod && !e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      if (tile && (cardOpen ? list.length : n) < 2) return;
       e.preventDefault();
       moveOpen(e.key === 'ArrowLeft' ? -1 : 1);
       focusTab();
@@ -336,7 +350,7 @@
 
 <div class="tabs">
   <!-- (One Tab stop, the open slide's: ←/→ go along.) -->
-  <div class="tablist" class:whole={longAnswer} role="tablist" aria-label="Slides" tabindex="-1" bind:this={tablist} onkeydown={tabKey}>
+  <div class="tablist" class:whole={longAnswer && !tile} role="tablist" aria-label="Slides" tabindex="-1" bind:this={tablist} onkeydown={tabKey}>
     {#each qslides as s, i (i)}
       {@const on = !cardOpen && tab === 'q' && at === i}
       <button

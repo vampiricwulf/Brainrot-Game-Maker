@@ -142,7 +142,7 @@
         title:
           'Who this card starts with in the question’s box in play: whoever set it off (the lander, the clicker, the spin’s player), everyone, or nobody until you choose',
         start: 'picker',
-        who: 'the players',
+        who: 'the players you send it to',
       }}
       full={`A question holds ${MAX_CARDS} cards`}
       addtitle="A 🤫 card: a slide only the players you send it to see (in play, from the question’s box), until it’s put away"

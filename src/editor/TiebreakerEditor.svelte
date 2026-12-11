@@ -122,7 +122,7 @@
         label: tbGoesToLabel,
         title: 'Who this card starts with in the tiebreaker’s box: the tied players, or nobody until you choose one of them. Only the tied players can get it',
         start: 'playing',
-        who: 'the tied players',
+        who: 'the tied players you send it to',
       }}
       full={`The tiebreaker holds ${MAX_CARDS} cards`}
       styletargets={styleTargets}

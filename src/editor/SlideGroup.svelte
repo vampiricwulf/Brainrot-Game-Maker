@@ -1,5 +1,5 @@
 <!--
-  The open slide's buttons, one group right after the slide tabs (the clue editor's and SlideTabs'): ＋ Add slide (and
+  The open slide's buttons, one group right after the slide tabs (SlideTabs): ＋ Add slide (and
   ＋ 🤫 Card), ⧉ Duplicate slide, 📋 Copy slide, 📋 Paste slide (as a new slide; its ▾: over this one, one undo step), ◀ ▶,
   then 🗑 Delete slide apart at the right. Always there, greyed where the open tab can't do it (the Answer); on a 🤫
   card's tab they're the card's (⧉ Duplicate card, ◀ ▶ among the cards, 🗑 Delete card). Where the whole question can be

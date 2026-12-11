@@ -537,9 +537,11 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
     Countdown and 🎁. An undo or redo while it's open shows the tab it changed, and leaves the page under it as it is (the
     place's `ask`, which only this window reads).
 
-  The Final, the tiebreaker and the button mount one `QuestionBody` (question/QuestionBody.svelte), with the steps on a
-  card written once (cardsteps.svelte.ts); a tile's window has the same parts in its own order. The body reads the game
-  being edited (`editedGame()`): in ✎ Edit board during a show, the played one.
+  All four mount one `QuestionBody` (question/QuestionBody.svelte), with the slide tabs (SlideTabs) and the steps on a card
+  (cardsteps.svelte.ts) written once. The body reads the game being edited (`editedGame()`): in ✎ Edit board during a show,
+  the played one. A tile's window holds which tab is open itself (the body's `side`, `qi`, `onCard`, `ci`, `phoneView`), as
+  it walks from tile to tile and an ⬚ Empty one has no body. Alt+←/→ on a slide's tab with nothing to move go to the tile
+  beside there (SlideTabs' `tile`); in every other place they do nothing, and never reach the browser's Back.
 - **Copying a question between homes**: a question is five parts, its question slides, answer slide, 📝 host notes, multiple
   choices and 🤫 cards; everything else a home has is its own. **📋 Question ▾** in the slide's group (§5.3) of a tile's,
   a Final's and the tiebreaker's editor has 📋 Copy question and 📋 Paste question (questionclip.ts over
