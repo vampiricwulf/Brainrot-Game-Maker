@@ -1134,7 +1134,12 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     screen's 🖥 Display card, ❔ Help during the game, and that status line, whose "🖨 answer key" is a link to it,
     with 📄 Save beside it to save it as a file): every clue, answer and host note, the Final, the questions that
     ❓ Ask a question buttons ask and the tiebreaker, as a page in a window of its own or saved as a file
-    (src/lib/answerkey.ts), never drawn in the host panel or on the stage. A button's question is listed by where the
+    (src/lib/answerkey.ts), never drawn in the host panel or on the stage. Under each question slide's words comes a
+    line for every covered item on it (`cardLines`), by what viewers see of it (its card's words or number) and what's
+    under it: "Card 3: cat.png" (the item's layer name, else its words or its file's name), "Card 5 (blurred): …",
+    "Card 6 (gone): …"; on a tile's question, where an item can give a token (`SlideElement.gives`), what it gives instead
+    ("Card 3: gives Mario"), and the same of one in plain sight ("In plain sight: luigi.png gives Luigi"), 🔒 tokens by
+    name. A button's question is listed by where the
     button is (Where · Question · Answer · Notes), with what it's worth and who answers under that: a board game's under
     its round, by space or zone; an RPG's after the rounds under "World: <name>", by map, screen and object (once, when an
     object's copies on a screen's looks ask it alike, renamed or not; a look's own version, with other words or another

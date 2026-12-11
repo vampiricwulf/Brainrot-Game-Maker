@@ -56,6 +56,14 @@ export function newPrizeToken(game: Game, name: string, media?: Id): { f: StatFi
   return { f: game.statFields.at(-1)!, had: false };
 }
 
+/** Why what an item gives gives nothing (its token deleted, a stat, or not each player's own), or null: it's a prize. */
+export function prizeProblem(game: Game, gives: Gives): string | null {
+  const f = game.statFields?.find((x) => x.id === gives.token);
+  if (!f) return 'that token no longer exists';
+  if (f.type !== 'number') return 'that’s a stat, not a token';
+  return f.owner ? 'that token isn’t each player’s own' : null;
+}
+
 /** Token `token` is deleted: nothing on any slide of the game gives it any more. How many items did. */
 export function dropGivesOf(game: Game, token: Id): number {
   const seen = new Set<SlideElement>();
@@ -67,7 +75,7 @@ export function dropGivesOf(game: Game, token: Id): number {
 // ---------- The show: what the Give group offers ----------
 
 /** How many a prize gives in all: one of a one-of-a-kind token, whatever it says. */
-const prizeQty = (el: SlideElement, f: StatField): number => (f.unique ? 1 : Math.max(1, Math.round(el.gives?.qty ?? 1) || 1));
+export const prizeQty = (el: Pick<SlideElement, 'gives'>, f: StatField): number => (f.unique ? 1 : Math.max(1, Math.round(el.gives?.qty ?? 1) || 1));
 
 /** What prize `item` gave so far this show, oldest first. */
 export const prizeGiven = (session: Pick<Session, 'prizes'>, item: Id): PrizeGiven[] => session.prizes?.[item] ?? [];

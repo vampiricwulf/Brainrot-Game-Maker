@@ -27,6 +27,7 @@ import { newRpgRound, newVariant } from './rpg';
 import { addClueSlide, setClueType } from './ops';
 import { addCard } from './partner';
 import { boardOf, BOARDS, type BoardName } from './placement.fixtures';
+import { prizeShow } from './prizes.fixtures';
 import { wagerShow } from './wagertile.fixtures';
 import {
   byHand,
@@ -41,6 +42,7 @@ import {
   partnerTilesShort,
   phoneUses,
   phoneUsesLine,
+  prizeProblems,
   rewardProblems,
   savedCardProblems,
   validate,
@@ -393,6 +395,70 @@ describe('✍ multiple choice', () => {
     expect(rewardProblems(game, round, 'Jeopardy!', 0)).toEqual([
       { text: 'Jeopardy!: 1 🎁 reward points nowhere (that token no longer exists): pick another', tab: 0, level: 'warn', place },
     ]);
+  });
+
+  it('💠 a board’s prizes that give nothing, or a 🔒 token: a line each, by the round, at the first one', () => {
+    const { game, round, clue, f } = prizeShow(false);
+    const prizes = () => prizeProblems(game, round, 'Round 1', 0);
+    const at = (element: string, more = {}) => ({
+      tab: 'round',
+      round: round.id,
+      part: { kind: 'clue', category: round.categories[0].id, clue: clue.id, side: 'q', ...more, element },
+    });
+    expect(prizes()).toEqual([]);
+    game.statFields = [f.mario, { ...f.tix, type: 'text' }];
+    expect(prizes()).toEqual([
+      {
+        text: 'Round 1: 2 pictures give nothing (that token no longer exists): pick another under 💠 Prize',
+        tab: 0,
+        level: 'warn',
+        place: at('p-peach'),
+      },
+    ]);
+    game.statFields = [f.mario, { ...f.peach, owner: 'game' }, f.tix];
+    expect(prizes()[0].text).toBe('Round 1: 1 picture gives nothing (that token isn’t each player’s own): pick another under 💠 Prize');
+    game.statFields = [f.mario, f.peach, { ...f.tix, type: 'text' }];
+    expect(prizes()[0].text).toContain('(that’s a stat, not a token)');
+    // 🔒 tokens: only a note, on a later slide by that slide.
+    game.statFields = [{ ...f.mario, audience: 'hidden' }, f.peach, f.tix];
+    expect(prizes().map((p) => [p.level, p.text])).toEqual([
+      ['info', 'Round 1: 1 picture gives a 🔒 token viewers don’t see: handed over quietly (the host panel says "a token")'],
+    ]);
+    clue.extraSlides = [{ id: 'x', background: {}, elements: clue.questionSlide.elements }];
+    clue.questionSlide = textSlide('Nothing');
+    game.statFields = [{ ...f.mario, audience: 'holder' }, f.peach, { ...f.tix, audience: 'hidden' }];
+    expect(prizes()).toEqual([
+      {
+        text: 'Round 1: 2 pictures give a 🔒 token viewers don’t see: handed over quietly (the host panel says "a token")',
+        tab: 0,
+        level: 'info',
+        place: at('p-mario', { slide: 'x' }),
+      },
+    ]);
+    // (In the checklist itself, the round by its name, and nothing else of the tile.)
+    const said = validate(game).filter((p) => /💠 Prize|🔒 token viewers/.test(p.text));
+    expect(said.map((p) => p.text.split(':')[0])).toEqual(['Jeopardy!']);
+    expect(said[0].text).not.toContain('Memes');
+  });
+
+  it('nothing about a prize where none is handed out: an ⬚ Empty or 💰 wager tile, an answer, a card, a Final', () => {
+    const { game, round, clue } = prizeShow(false);
+    const lost = () => ({ ...newImageEl('m'), gives: { token: 'gone' } });
+    const about = () => validate(game).filter((p) => p.text.includes('💠 Prize'));
+    clue.questionSlide.elements.push(lost());
+    expect(about()).toHaveLength(1);
+    clue.empty = true;
+    expect(about()).toEqual([]);
+    delete clue.empty;
+    clue.wager = true;
+    expect(about()).toEqual([]);
+    delete clue.wager;
+    clue.questionSlide.elements.pop();
+    clue.answerSlide.elements.push(lost());
+    clue.cards = [{ id: 'c1', to: 'nobody', background: {}, elements: [lost()] }];
+    (game.rounds.find((r) => r.mode === 'final') as FinalRound).questionSlide.elements.push(lost());
+    expect(about()).toEqual([]);
+    expect(prizeProblems(game, round, 'Round 1', 0)).toEqual([]);
   });
 
   it('a Final’s too, while its players type their answers on their phones', () => {

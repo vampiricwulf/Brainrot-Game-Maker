@@ -9,6 +9,7 @@ import {
   type Action,
   type BoardRound,
   type FinalRound,
+  type Game,
   type SlideElement,
   type World,
 } from './model';
@@ -18,6 +19,8 @@ import { newRpgRound } from './rpg';
 import { newDice, newWheel } from './tools';
 import { duplicateLook } from './worldedit';
 import { wagerShow } from './wagertile.fixtures';
+import { prizeShow } from './prizes.fixtures';
+import { newStatField } from './toolset';
 
 function game() {
   const g = jeopardyGame();
@@ -371,5 +374,87 @@ describe('answer key: the questions that buttons ask', () => {
     g.tiebreaker!.hostNotes = 'Closest wins';
     g.tiebreaker!.cards = [{ id: 'c', name: 'Tip', ...textSlide('Under five'), to: 'playing' }];
     expect(under(answerKeyHtml(g), 'Tiebreaker').at(-1)).toBe('Closest wins / 🤫 Card “Tip”: Under five');
+  });
+});
+
+describe('what the cards hold (🙈 covered items), and 💠 Prizes', () => {
+  /** Memes $400's Question cell, a line each. */
+  const cellOf = (g: Game) => /<h3>Memes<\/h3>[\s\S]*?\$400[\s\S]*?<\/td><td>(.*?)<\/td>/.exec(answerKeyHtml(g))![1].split('<br>');
+
+  it('a line a card by what viewers see of it, and the prizes in plain sight', () => {
+    const { game: g, clue, f } = prizeShow(false);
+    g.media.push(
+      { id: 'cat', name: 'cat.png', mime: 'image/png', size: 1, kind: 'image' },
+      { id: 'dog', name: 'dog <3.png', mime: 'image/png', size: 1, kind: 'image' },
+      { id: 'lui', name: 'luigi.png', mime: 'image/png', size: 1, kind: 'image' },
+    );
+    f.mario.audience = 'hidden';
+    const pic = (media: string, more: object) => ({ ...newImageEl(media), ...more }) as SlideElement;
+    clue.questionSlide.elements = [
+      pic('cat', { cover: { look: 'card' }, gives: { token: 'mario' } }),
+      pic('cat', { cover: { look: 'card' }, gives: { token: 'tix', qty: 2 } }),
+      pic('cat', { cover: { look: 'card' } }),
+      pic('cat', { cover: { look: 'blur' }, gives: { token: 'peach', qty: 4 } }),
+      pic('dog', { cover: { look: 'hidden' } }),
+      pic('lui', { gives: { token: 'peach' } }),
+      pic('cat', { cover: { look: 'card', label: 'Mystery' }, gives: { token: 'nope' } }),
+      pic('cat', {}),
+    ];
+    const lines = [
+      '(🖼️ picture)',
+      'Card 1: gives Mario',
+      'Card 2: gives 2 🎟 Tickets',
+      'Card 3: cat.png',
+      'Card 4 (blurred): gives Peach',
+      'Card 5 (gone): dog &lt;3.png',
+      'In plain sight: luigi.png gives Peach',
+      'Card “Mystery”: gives a token that no longer exists',
+    ];
+    expect(cellOf(g)).toEqual(lines);
+    g.statFields![1] = { ...f.peach, type: 'text' };
+    expect(cellOf(g)[4]).toBe('Card 4 (blurred): gives nothing (that’s a stat, not a token)');
+    // A 💰 Everyone wagers tile hands nothing out: the cards by what is on them.
+    clue.wager = true;
+    expect(cellOf(g)).toEqual([
+      '(🖼️ picture)',
+      'Card 1: cat.png',
+      'Card 2: cat.png',
+      'Card 3: cat.png',
+      'Card 4 (blurred): cat.png',
+      lines[5],
+      'Card “Mystery”: cat.png',
+    ]);
+    // An ⬚ Empty tile isn't on the sheet at all.
+    clue.empty = true;
+    expect(answerKeyHtml(g)).not.toContain('cat.png');
+  });
+
+  it('each slide’s lines come after its own words', () => {
+    const { game: g, clue } = prizeShow(false);
+    clue.extraSlides = [{ id: 'x', background: {}, elements: [{ ...newTextEl('A dare'), cover: { look: 'card' } }] }];
+    expect(cellOf(g)).toEqual([
+      'Tickets!',
+      '(🖼️ picture)',
+      'Card 1: gives Mario',
+      'In plain sight: Image gives Peach',
+      'Card “Tix”: gives 3 🎟 Tickets',
+      'Card 3: Image',
+      '— next slide —',
+      'A dare',
+      'Card 1: A dare',
+    ]);
+  });
+
+  it('a Final’s, the tiebreaker’s and a button’s question list their cards too, never what one gives', () => {
+    const g = game();
+    const hidden = () => ({ ...newTextEl('Under it'), cover: { look: 'card' as const }, gives: { token: 't' } });
+    g.statFields = [{ ...newStatField('Ticket'), id: 't', min: 0, onUse: [{ id: 'q', do: 'question', question: textSlide('Asked'), answer: textSlide('!') }] }];
+    (g.rounds[1] as FinalRound).questionSlide.elements.push(hidden());
+    g.tiebreaker!.questionSlide.elements.push(hidden());
+    const ask = g.statFields[0].onUse![0];
+    if (ask.do === 'question') ask.question.elements.push(hidden());
+    const html = answerKeyHtml(g);
+    expect(html.match(/Card 1: Under it/g)).toHaveLength(3);
+    expect(html).not.toContain('gives');
   });
 });

@@ -7,7 +7,7 @@
 // one that comes in late. After a ✔ the group goes on naming who was right; Done doesn't ask about a player handed a
 // prize; Esc after a give uses the tile up, ↩ Put back leaves it on the board with the prize still taken, and the played
 // tile's menu says who got what. The stage keeps its size with the group there. With the audience window, viewers see
-// nothing new on a given picture.
+// nothing new on a given picture. The 🖨 answer key says what every card gives, in a window of its own.
 import { pathToFileURL } from 'node:url';
 import {
   answerAsk,
@@ -33,6 +33,7 @@ import {
   sleep,
   stageBoxIn,
   startNewGame,
+  statusLineIn,
   stored,
   textSlide,
   toastsIn,
@@ -279,6 +280,18 @@ try {
   await open(solo, 'walls');
   assertEq(await held(solo, [MARIO, PEACH, SECRET]), [], 'every card covered: the page names none of the tokens, in its words or its attributes');
   assertEq(await group(solo).count(), 0, 'and there is no Give group');
+  // 🖨 Answer key, from the status line: a sheet in a window of its own says what each card gives.
+  const [sheet] = await Promise.all([solo.context().waitForEvent('page'), statusLineIn(solo).locator('[data-answer-key-link]').click()]);
+  await sheet.waitForLoadState();
+  const key = await sheet.locator('body').innerText();
+  await sheet.close();
+  const cards = [`Card 1: gives ${MARIO}`, `Card 2: gives ${PEACH}`, `Card 3: gives ${SECRET}`, 'In plain sight: Egg gives Yoshi'];
+  assertEq(
+    cards.filter((c) => !key.includes(c)),
+    [],
+    'the 🖨 answer key has them all, the 🔒 one by its name',
+  );
+  assertEq(await held(solo, [MARIO, PEACH, SECRET]), [], 'and the page itself still names none');
   await turn(solo, 'e_mario');
   await give(solo, 'e_mario').waitFor();
   assertEq([await names(solo), await line(give(solo, 'e_mario'))], ['Give Ann:', MARIO], 'its card turned, with nobody picked: Ann, who picked the tile');
