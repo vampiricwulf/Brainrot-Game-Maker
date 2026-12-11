@@ -243,6 +243,14 @@ try {
   assert(await holds('p1', 'f_tix', 2), '＋ 1 on Ann’s line gives her one');
   await box().getByRole('button', { name: '＋ Something new…' }).click();
   const naming = box().getByRole('textbox', { name: 'Name of the token' });
+  await naming.fill('Stic');
+  await page.keyboard.press('Escape');
+  await naming.waitFor({ state: 'detached' });
+  assert(
+    (await box().isVisible()) && JSON.stringify(await picked()) === '["Ann","Bob"]',
+    'Esc in its name box cancels the name only: the Bank stays open, its picks kept',
+  );
+  await box().getByRole('button', { name: '＋ Something new…' }).click();
   await naming.fill('Sticker');
   await naming.press('Enter');
   assertEq(await toasted(), 'Ann and Bob get Sticker', 'made up and given to the two picked');
@@ -289,6 +297,15 @@ try {
   assert((await words(box().locator('[data-bank-group="locked"]'))) === '🔒 Kept off stream', 'their group: 🔒 Kept off stream');
   const mood = await words(box().locator('[data-game-counter]').nth(1));
   assert(mood.startsWith('🔒 Token 3') && mood.includes('•••'), `the 🔒 Mood is “🔒 Token 3 •••” in The game (${mood})`);
+  await box()
+    .locator('[data-game-counter="f_mood"]')
+    .getByRole('button', { name: /reveal to viewers/ })
+    .click();
+  const reveal = box().getByRole('group', { name: /^Reveal 🔒 Token 3 to viewers\?/ });
+  await reveal.waitFor();
+  await page.keyboard.press('Escape');
+  await reveal.waitFor({ state: 'detached' });
+  assert(await box().isVisible(), 'Esc in its 🔒’s reveal question is Not yet: the Bank stays open');
   assertEq(await words(box().locator('[data-bank-prizes]')), '＋ Prizes not out yet', 'the Star: “＋ Prizes not out yet”');
   const ring = box().locator('[data-bank-token]').filter({ hasText: '🔒 Token 2' }).locator('button');
   await ring.click();

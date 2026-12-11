@@ -290,8 +290,13 @@
     // (A menu opened from the Bank, a token's ▾: Esc closes that first.)
     if (menu && e.key === 'Escape' && !modalOpen() && !(menu === 'bank' && contextMenu.open)) {
       e.stopImmediatePropagation();
-      // (The Bank asking in its own line: Esc is the question's Cancel first.)
-      if (menu === 'bank' && bank.ask) return void (bank.ask = null);
+      // (The Bank asking in its own line: Esc is the question's Cancel first. Its own asks too, ＋ Something new…'s name
+      // or a 🔒 game token's reveal: their Cancel / Not yet, an InlineAsk's first button.)
+      if (menu === 'bank') {
+        if (bank.ask) return void (bank.ask = null);
+        const cancel = document.querySelector<HTMLButtonElement>('[data-bank] [data-ask] button');
+        if (cancel) return void cancel.click();
+      }
       menu = null;
       opener?.focus();
     }
