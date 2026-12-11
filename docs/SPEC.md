@@ -390,7 +390,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   there); a file the clipboard's other things show keeps the copy it was held with. Board images and stage items during
   a show bring only their files.
 - **Every editor menu, one order** (menustate.svelte.ts `menuOf`, with `menuItem`'s standard items, unit-tested): a heading
-  naming the thing, then ✎ Edit / ▶ Open (what a click does), what it can do or be set to and its kinds (Make it a…),
+  naming the thing, then ✎ Edit / ▶ Open (what a click does), what it can do or be set to, its kinds (Make it a…) and its other ticks,
   ✎ Rename F2 · ⧉ Duplicate Ctrl+D · ✂ Cut · 📋 Copy Ctrl+C · 📋 Paste Ctrl+V, ▲ ▼ (Alt+↑/↓) or ◀ ▶ (Alt+←/→) and
   ＋ Insert…, its own extras, each row's or column's own headed group with its red delete at its end ("Row 2 · $400",
   "Column B"), then ⌫ Clear · 🗑 Delete, red, last ("…" when it asks first). A line between the parts; a part with
@@ -626,6 +626,11 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   Empty tile. The options' row stays as tall as it was without the tick: the words in brackets go as the window narrows
   (✍'s and No Pass's under 1900 px, Tile shows' and Empty's under 1600, the tick's "in play" under 1300), and from 1100
   px down the other ticks go after the boxes.
+  - In the tile's menu: **🙈 Value hidden in play**, ticked, in a group of its own after Make it a…. In the row's part of
+    it and a row value's menu: **🙈 Hide this row's values in play**, or **👁 Stop hiding this row's values** once every tile
+    played in it is ticked; in a category's: **🙈 Hide its values in play** / **👁 Stop hiding its values**. One step each
+    ("Hid the values of row 2 in play", "Stopped hiding the values of “Memes”") that ticks each tile (`setValuesHidden`):
+    Empty ones are left as they are, and a row added later isn't hidden.
 - Validation panel: empty clues, missing answers, broken media, and duplicate player colors.
 
 ### 5.3 Slide editor (question / answer / category header / Final)

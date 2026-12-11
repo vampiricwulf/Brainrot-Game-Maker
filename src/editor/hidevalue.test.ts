@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newClue } from '../lib/model';
-import { facePlaceholder, faceTitle, hideHint, hideTitle } from './hidevalue';
+import { facePlaceholder, faceTitle, hideAll, hideHint, hideTitle } from './hidevalue';
 
 const tile = (over: Partial<ReturnType<typeof newClue>> = {}) => ({ ...newClue(), ...over });
 
@@ -28,6 +28,13 @@ describe('🙈 Hidden in play on a tile’s value: what the editor says', () => 
       expect(facePlaceholder(picture)).toBe('the picture');
     }
     expect(hideHint(tile({ tileFace: { image: 'm', text: ' ' } }))).not.toContain('?');
+  });
+
+  it('a row or a category is ticked whole unless every tile played already is; with no tile played there is nothing to do', () => {
+    const [off, on, empty] = [tile(), tile({ hideValue: true }), tile({ empty: true })];
+    expect(hideAll([off, on, empty])).toMatchObject({ on: true, none: false, hint: 'Viewers see “?” in their place until you show them in play' });
+    expect(hideAll([on, empty, on])).toMatchObject({ on: false, none: false, hint: 'Viewers see them again' });
+    expect(hideAll([empty, tile({ empty: true, hideValue: true })])).toMatchObject({ on: true, none: true });
   });
 
   it('ticked, its menu line says what unticking does; Tile shows says what its words do either way', () => {

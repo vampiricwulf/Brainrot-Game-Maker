@@ -67,6 +67,7 @@
     scaleValues,
     setNoPass,
     setRowCount,
+    setValuesHidden,
     followDailyDoubles,
     swapClues,
     type TilePos,
@@ -78,6 +79,8 @@
   import { isGameDrop, wrongFile } from '../lib/mediadrop';
   import ClueEditor from './ClueEditor.svelte';
   import { makeTile, tileType, type TileType } from './tiletype';
+  import { hideAll, hideHint, setHideValue } from './hidevalue';
+  import { hidWords } from '../lib/historylabel';
   import BoardDecorEditor from './BoardDecorEditor.svelte';
   import MediaPicker from './slide/MediaPicker.svelte';
   import ClueImport from './ClueImport.svelte';
@@ -699,12 +702,34 @@
             },
           ],
         },
+        ticks: [
+          {
+            label: on(!!clue.hideValue, '🙈 Value hidden in play'),
+            disabled: clue.empty,
+            hint: hideHint(clue),
+            onclick: () => setHideValue(clue, !clue.hideValue, tileName(p), { place: tilePlace(p.cat, clue.id) }),
+          },
+        ],
         copy: menuItem.copy(() => copyTile(p), { label: '📋 Copy clue' }),
         paste: [menuItem.paste(() => pasteTile(p), { label: '📋 Paste clue here', disabled: !clipboard.clue }), ...finalItems(p)],
         lines: [rowLine(p.row, true)],
         clear: menuItem.clear(() => clearTile(p), { label: '⌫ Clear clue', disabled: !clueClearable(clue) }),
       }),
     );
+  }
+
+  /**
+   * 🙈 Hide the values of a whole row or category in play, from its menu: one step that ticks each of its tiles (`of`: what
+   * the step calls it; `names`: the line, and the one that stops it).
+   */
+  function hideValuesItem(where: { row: number } | { cat: number }, of: string, names: [hide: string, stop: string], place: Place): MenuItem {
+    const { on, none, hint } = hideAll('row' in where ? round.categories.map((c) => c.clues[where.row]) : round.categories[where.cat].clues);
+    return {
+      label: on ? names[0] : names[1],
+      disabled: none,
+      hint,
+      onclick: () => step(hidWords(`the values of ${of}`, on), () => setValuesHidden(round, where, on), { place }),
+    };
   }
 
   // ---------- Categories ----------
@@ -859,6 +884,11 @@
         { label: '🖼️ Image…', onclick: () => (catPicker = ci) },
         // (Once the game has a token a question could give, as its header's chip.)
         ...(rewardsOn ? [{ label: '🎁 Also gives…', onclick: () => (rewardCat = cat.id) }] : []),
+        hideValuesItem({ cat: ci }, `“${categoryLabel(cat)}”`, ['🙈 Hide its values in play', '👁 Stop hiding its values'], {
+          tab: 'round',
+          round: round.id,
+          part: { kind: 'category', category: cat.id },
+        }),
       ],
       duplicate: menuItem.duplicate(
         () => step(`Duplicated category “${categoryLabel(cat)}”`, () => (duplicateCategory(round, ci), followDailyDoubles(round))),
@@ -976,6 +1006,7 @@
         { label: '＋ Insert above', onclick: () => addRow(row), disabled: n >= 10 },
         { label: '＋ Insert below', onclick: () => addRow(row + 1), disabled: n >= 10 },
       ],
+      verbs: [hideValuesItem({ row }, `row ${row + 1}`, ['🙈 Hide this row’s values in play', '👁 Stop hiding this row’s values'], rowsPlace())],
       delete: menuItem.delete(`row ${row + 1}`, () => removeRow(row), { disabled: n <= 1, keys: false }),
     };
   }

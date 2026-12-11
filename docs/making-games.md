@@ -95,8 +95,9 @@ video, audio or YouTube, arranged freely.
   in the caption and on their phones, or the words you type in **Tile shows** ("Mystery"), until you press **👁 Show value**
   (`V`) in play or give points for the tile. With one window the host panel doesn't say it either. Words in Tile shows
   alone, without the tick, change only the tile: the value is still said once it opens. A tile with a tile image and no words
-  keeps its image. The tile shows a 🙈 here. An older version of the app doesn't hide the value: update before you host a
-  game that uses it.
+  keeps its image. The tile shows a 🙈 here. **🙈 Value hidden in play** in the tile's right-click menu is the same tick; a
+  row value's menu hides the whole row's, and a category's the whole category's. An older version of the app doesn't
+  hide the value: update before you host a game that uses it.
 - **Wagers** (Daily Doubles, Everyone wagers tiles and the Final) go up to the player's score, or up to $2,000 if they have less. Change the
   $2,000 to suit your point values in **⚖ Rules** on the play screen: “Wagers go up to their score, or at least”.
 
