@@ -23,7 +23,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - 🖨 Answer key: under each question, what every covered card holds (“Card 3: cat.png”, “Card 4: gives Mario”). (ab6204b8)
 - A picture or words on a tile’s slide can be a prize that gives a token (💠 Prize in its settings, or ＋ New token from this picture… there). In a show, once viewers can see it, the host panel’s Give row hands it to the selected player, to the one just marked right, or to whoever picked the tile. What a covered picture gives is never shown first. (e23e2873)
 - 💠 Tokens ▾ on a tile’s slide puts a token’s picture there, already set to give it, or makes a new token and puts it there. (f3f6d309)
-- A tile’s value can be hidden: tick 🙈 Hidden in play beside its Value. The board shows what Tile shows says, or “?”, until you press 👁 Show value (V) in play, or give points for it. A whole row or category can be hidden from its menu. An older version of the app doesn’t hide it: update before hosting. (d73293ca, 108b7421, e87cf9ba, 770cd12e, da46ae00, c5aa93c1, edbdbb16, 321bfeea)
+- A tile’s value can be hidden: tick 🙈 Hidden in play beside its Value. The board shows what Tile shows says, or “?”, until you press 👁 Show value (V) in play, or give points for it. A whole row or category can be hidden from its menu. An older version of the app doesn’t hide it: update before hosting. (d73293ca, 108b7421, e87cf9ba, 770cd12e, da46ae00, c5aa93c1, edbdbb16, 321bfeea, fc7bde86, b0fb1ef6)
 
 ### Changed
 
