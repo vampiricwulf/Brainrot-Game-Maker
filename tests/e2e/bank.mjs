@@ -362,14 +362,22 @@ try {
   await page.keyboard.type('zzz');
   assert((await words(box())).includes('No token called “extra 7zzz”'), 'nothing left: it says so');
 
-  section('One group of tokens only: no heading');
+  section('One group of tokens only: no heading; H hides the controls, Shift+B shows them with the Bank open');
   await play((game) => {
     tokens(game);
     game.statFields = game.statFields.filter((/** @type {any} */ f) => f.id === 'f_tix');
   });
-  await chip().click();
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('h');
+  await until(async () => !(await toolsRowIn(page).count()), { what: 'the controls hidden' });
+  await page.keyboard.press('Shift+B');
   await box().waitFor();
+  assert(await chip().isVisible(), 'the controls are back, the Bank open from the one press');
   assertEq(await box().locator('.head').count(), 0, 'only Counts: no heading');
+  assertEq(await page.evaluate(() => document.activeElement?.hasAttribute('data-bank-chip')), true, 'the 🏦 chip has the keys');
+  await page.keyboard.press('Escape');
+  await box().waitFor({ state: 'detached' });
+  assertEq(await page.evaluate(() => document.activeElement?.hasAttribute('data-bank-chip')), true, 'Esc closes it, the keys back on the chip');
 
   assert(errors.length === 0, `no page errors (${errors.join('; ')})`);
   console.log('bank passed.');

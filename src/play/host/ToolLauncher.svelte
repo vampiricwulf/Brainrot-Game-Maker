@@ -97,16 +97,8 @@
   /** The 🏦 chip: Shift+B gives it the keys, so Tab goes on into the Bank's box. */
   let bankChip = $state<HTMLElement | null>(null);
   // The Bank's box is open while `bank.open` (Shift+B and 👥 Players change it from Play): kept in step with `menu` both
-  // ways, so another tool's box closes it and it closes the others.
-  $effect(() => {
-    const m = menu;
-    untrack(() => {
-      if ((m === 'bank') !== bank.open) {
-        bank.open = m === 'bank';
-        if (!bank.open) bank.ask = null;
-      }
-    });
-  });
+  // ways, so another tool's box closes it and it closes the others. Bank to menu first: mounted with the Bank open
+  // (Shift+B with the controls hidden shows them, then opens it), the box opens rather than being shut by `menu`'s null.
   $effect(() => {
     const open = bank.open;
     untrack(() => {
@@ -116,6 +108,15 @@
         opener = bankChip;
         bankChip?.focus({ preventScroll: true });
       } else if (!open && menu === 'bank') menu = null;
+    });
+  });
+  $effect(() => {
+    const m = menu;
+    untrack(() => {
+      if ((m === 'bank') !== bank.open) {
+        bank.open = m === 'bank';
+        if (!bank.open) bank.ask = null;
+      }
     });
   });
   // In one window a question in the panel's strip makes this row inert: the Bank closes rather than stay there dead.
