@@ -435,6 +435,8 @@ export function createPregame(host: PregameHost) {
     ptRound?: number;
     /** 🗜 Make smaller: the file. */
     shrink?: string;
+    /** A 🔒 token's line (no 🗜 in one window: shownShrink). */
+    secretToken?: boolean;
     /** Where its own Fix › goes. */
     place?: Place;
     /** The note for what's copied by hand: 📱 Use phone buzzers, and with partner clues 🤝 Make them normal clues. */
@@ -454,7 +456,8 @@ export function createPregame(host: PregameHost) {
     const said = (t: { text: string; player?: string }) => (app.playerOnly && t.player ? t.player : t.text);
     // The warnings as the editor's checklist puts them, one line a round (and one for the tiebreaker), so the bar's
     // ⚠ 2 to check is the editor's ⚠ 2. Also in the words for one window, where this page is on stream: a line about a
-    // tile, a secret space or object doesn't say which (the same lines, as they're grouped by where they are).
+    // tile, a secret space or object doesn't say which, nor a 🤫 card's name (the same lines, as
+    // they're grouped by where they are).
     const lines = checklistLines(
       g,
       problems.map((p) => ({ ...p, text: said(p) })),
@@ -487,6 +490,7 @@ export function createPregame(host: PregameHost) {
                 ddRound: undefined,
                 ptRound: undefined,
                 shrink: line.shrink?.[0],
+                secretToken: line.secretToken,
                 // (Its own Fix › goes there.)
                 place: line.place,
               },

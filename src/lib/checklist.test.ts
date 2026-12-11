@@ -457,6 +457,33 @@ describe('a 🔒 token in the checklist', () => {
     // One viewers see: a line for each thing wrong, as before.
     expect(plain.filter((l) => l.place?.tab === 'stats' && l.place.stat === 'tix').length).toBeGreaterThan(1);
   });
+
+  it('one viewers see has a line for each 🤫 card’s name, though viewers read other words; its 🗜 stays in one window', () => {
+    const game = jeopardyGame();
+    const ask: Extract<Action, { do: 'question' }> = { id: 'a', do: 'question', question: textSlide('How many?'), answer: textSlide('Ninety-seven') };
+    for (const name of ['Ninety-seven tip', 'Ninety-seven hint']) {
+      const card = addCard(ask, 'playing')!;
+      setSlideText(card, 'Go low');
+      card.name = name;
+    }
+    const ticket: StatField = { id: 'ticket', name: 'Ticket', type: 'number', audience: 'sheet', onUse: [ask] };
+    game.statFields = [ticket];
+    const problems = validate(game);
+    const mine = (quiet = false) =>
+      checklistLines(
+        game,
+        problems.map((p) => ({ ...p, text: (quiet && p.quiet?.text) || p.text })),
+      ).filter((l) => l.place?.tab === 'stats' && l.place.stat === 'ticket');
+    expect(mine().map((l) => [/“(Ninety-seven \w+)”/.exec(l.text)?.[1], l.details.length])).toEqual([
+      ['Ninety-seven tip', 1],
+      ['Ninety-seven hint', 1],
+    ]);
+    expect(mine(true).map((l) => l.text)).toEqual(Array(2).fill('Token “Ticket”: a Spend button’s question: check its cards’ names'));
+    expect(shownShrink({ ...mine()[0], shrink: 'm1' }, true)).toBe('m1');
+    ticket.audience = 'hidden';
+    expect(mine().map((l) => l.details.length)).toEqual([2]);
+    expect(shownShrink({ ...mine()[0], shrink: 'm1' }, true)).toBeUndefined();
+  });
 });
 
 describe('a 🤫 card’s name that repeats the answer, beside an empty card', () => {
@@ -521,7 +548,7 @@ describe('🗜 on a 🔒 token’s line in ▶ Play’s ✅ Before you start', (
     const checks = plain.map((l, i) => ({
       shrink: l.shrink?.[0],
       quiet: hushed[i].text !== l.text ? hushed[i].text : undefined,
-      fix: l.round ?? String(l.tab),
+      secretToken: l.secretToken,
       level: l.level,
     }));
     const mine = checks[plain.findIndex((l) => l.place?.tab === 'stats' && l.place.stat === 'ring')];
