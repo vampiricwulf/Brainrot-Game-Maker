@@ -4,9 +4,10 @@ import { clipboard } from '../../lib/clipboard.svelte';
 import { applyScore, newSession, openClue, undo } from '../../lib/session';
 import { livePictureItem, liveTextItem, setCover } from '../../lib/stageitems';
 import { jeopardyGame } from '../../lib/testgame';
+import { judgeAll, toReveals, wagerShow, WAGER_REF } from '../../lib/wagertile.fixtures';
 import { valueHidden } from '../../lib/hidden';
 import type { BoardRound } from '../../lib/model';
-import { redoAction, stepText, undoAction } from '../../lib/toolset';
+import { leaveWagerTile, openWagerTile, redoAction, stepText, undoAction } from '../../lib/toolset';
 import {
   addText,
   deleteItem,
@@ -177,6 +178,19 @@ describe('👁 Show value', () => {
     // (Another tile of the board isn't.)
     Object.assign((game.rounds[0] as BoardRound).categories[1].clues[0], { hideValue: true });
     expect(valueTurn(game, session, { round: 0, cat: 1, row: 0 })).toEqual({ shown: false });
+  });
+
+  it('is not offered on a 💰 Everyone wagers tile while it’s up, until a judgment shows it', () => {
+    const { game, session, clue } = wagerShow();
+    clue.hideValue = true;
+    expect(valueTurn(game, session, WAGER_REF)).toEqual({ shown: false });
+    openWagerTile(session, game, WAGER_REF);
+    expect(valueTurn(game, session, WAGER_REF)).toEqual({ why: 'This tile is played for a wager: its value shows once it’s judged' });
+    leaveWagerTile(session, game);
+    expect(valueTurn(game, session, WAGER_REF)).toEqual({ shown: false });
+    toReveals(session, game);
+    judgeAll(session, game);
+    expect(valueTurn(game, session, WAGER_REF)).toEqual({ why: 'Its value shows while its points count' });
   });
 
   it('says in its tooltip what viewers see in the value’s place', () => {

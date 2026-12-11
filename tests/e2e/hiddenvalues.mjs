@@ -23,6 +23,7 @@ import {
   boardTilesIn,
   editorReady,
   failureShots,
+  finalControlsIn,
   flowIs,
   giveButtonIn,
   goOnCheck,
@@ -71,8 +72,11 @@ const tile = (id, value, more = {}) => ({
 });
 /** Long words, right to left, with an emoji: what one tile shows. */
 const LONG = 'لغز كبير جدا عن قطة تحب الجبن 🧀';
-/** The question that spending Ann's 🔮 Orb asks, worth $200, and the picture on a tile. */
+/** Words that don't fit a phone's status line whole. */
+const WIDE = 'Mystery words here long';
+/** The question that spending Ann's 🔮 Orb asks, worth $200, her 💎 Gem's, worth nothing, and the picture on a tile. */
 const ORB_Q = 'What is in the orb?';
+const GEM_Q = 'What is the gem?';
 const PICTURE = { m_face: png(200, 40, 40) };
 /** A board of two categories; `first`: what else the tile worth 777 is. @param {object} [first] */
 const game = (first = {}) => ({
@@ -118,7 +122,7 @@ const game = (first = {}) => ({
           clues: [
             tile('long', 200, { hideValue: true, tileFace: { text: LONG } }),
             tile('pic', 400, { hideValue: true, tileFace: { image: 'm_face' } }),
-            tile('last', 600),
+            tile('wide', 600, { hideValue: true, tileFace: { text: WIDE } }),
           ],
         },
       ],
@@ -135,6 +139,15 @@ const game = (first = {}) => ({
       symbol: '🔮',
       audience: 'sheet',
       onUse: [{ id: 'a_orb', do: 'question', question: textSlide(ORB_Q), answer: textSlide('A map'), value: 200 }],
+    },
+    {
+      id: 'gem',
+      name: 'Gem',
+      type: 'number',
+      start: 1,
+      symbol: '💎',
+      audience: 'sheet',
+      onUse: [{ id: 'a_gem', do: 'question', question: textSlide(GEM_Q), answer: textSlide('A ruby') }],
     },
   ],
   wheels: [],
@@ -418,8 +431,18 @@ try {
   await pickAnn(shown);
   assertEq(await verdicts(shown), ['✔ Right Ann +$777', '✘ Wrong Ann −$777'], 'and ✔ Right says it');
   assertEq((await amountNow(shown))[0], BARE, 'as the Amount box does');
+  // The box emptied while the value shows, then the value hidden again: the tile's value, not nothing.
+  await amountBox(shown).fill('');
+  assert(await giveButtonIn(shown).isDisabled(), 'the box emptied while the value shows: nothing to give');
+  await amountBox(shown).press('Escape');
   await shown.keyboard.press('v');
   await valueIs(shown, '?');
+  await until(async () => (await verdicts(shown))[0] === '✔ Right Ann +?', { what: '✔ Right at the hidden value' });
+  assertEq(
+    [await amountNow(shown), await giveButtonIn(shown).isEnabled()],
+    [['', '?'], true],
+    'hidden again: the Amount box is the tile’s, “?”, and ✔ Right can be pressed',
+  );
   await shown.keyboard.press('v');
   await valueIs(shown, '$777');
   assert(true, 'V hides it again, and V shows it');
@@ -492,6 +515,21 @@ try {
   assertEq(await line(caption(shown)), 'Cheese · ?', 'open, its caption says “?”');
   await shown.keyboard.press('v');
   await until(async () => (await line(caption(shown))) === 'Cheese · $400', { what: 'its caption with the value' });
+  // On a phone the words are cut short before the status line wraps: what's under it stays where it is.
+  await shown.keyboard.press('Escape');
+  await open(shown, 'wide');
+  await shown.setViewportSize({ width: 360, height: 740 });
+  await sleep(400);
+  const lineHeight = async () => Math.round((await statusLineIn(shown).boundingBox())?.height ?? 0);
+  const heights = [await lineHeight()];
+  assertEq(await valueChip(shown).getAttribute('title'), `“${WIDE}” · Hidden value: 👁 Show value shows it to everyone`, 'long words: whole in the tooltip');
+  await showButton(shown).click();
+  await until(async () => (await line(valueChip(shown))) === '$600', { what: 'the value in the long words’ place' });
+  heights.push(await lineHeight());
+  await showButton(shown).click();
+  await until(async () => (await line(valueChip(shown))) !== '$600', { what: 'the long words again' });
+  heights.push(await lineHeight());
+  assertEq(heights, [heights[1], heights[1], heights[1]], 'at 360 px wide the status line is as tall with the long words as with the value');
   await shown.context().close();
 
   // =====================================================================================================================
@@ -550,6 +588,21 @@ try {
   await pickAnnOnly(points);
   assertEq(await verdicts(points), ['✔ Right Ann +?', '✘ Wrong Ann −?'], 'judged and put away: the tile’s own “?” again');
   await swept(points, 'the pop-up put away');
+  // One worth nothing, a digit typed under it and deleted: the Amount is the tile's all the same once it's gone.
+  await ann(points).locator('.sel').click({ button: 'right' });
+  await openMenu(points).getByRole('menuitem', { name: '💎 Gem', exact: true }).click();
+  await openMenu(points).getByRole('menuitem', { name: '▶ Spend 1' }).click();
+  await stageBoxIn(points).locator('[data-asked]').getByText(GEM_Q).waitFor();
+  await amountBox(points).fill('5');
+  await amountBox(points).fill('');
+  await amountBox(points).press('Escape');
+  await points.keyboard.press('Escape');
+  await stageBoxIn(points).locator('[data-asked]').waitFor({ state: 'detached' });
+  await pickAnnOnly(points);
+  await until(async () => (await verdicts(points))[0] === '✔ Right Ann +?', { what: '✔ Right at the tile’s hidden value' });
+  assert(await giveButtonIn(points).isEnabled(), 'a pop-up worth nothing, a digit typed under it and deleted: ✔ Right gives the tile’s value after it');
+  await giveButtonIn(points).click();
+  await ann(points).locator('.mark', { hasText: '+$777' }).waitFor();
 
   // =====================================================================================================================
   section('A Daily Double’s value isn’t shown while it’s open; a reload keeps what was shown');
@@ -578,6 +631,18 @@ try {
   );
   await wager.context().close();
   await points.context().close();
+
+  // =====================================================================================================================
+  section('V on a 💰 Everyone wagers tile that is up says why its value stays hidden');
+  const all = await show('everyone wagers', game({ wager: true }));
+  await tileIn(all, 'bare').click();
+  await finalControlsIn(all).locator('.wagers').waitFor();
+  await swept(all, 'a 💰 Everyone wagers tile, its wagers to come');
+  await all.evaluate(() => /** @type {HTMLElement} */ (document.activeElement)?.blur());
+  await all.keyboard.press('v');
+  await toastsIn(all, { hasText: 'This tile is played for a wager: its value shows once it’s judged' }).waitFor();
+  await swept(all, 'V there: still nothing');
+  await all.context().close();
 
   // =====================================================================================================================
   section('With the audience window open: the value and 🙈 in the host’s window, “?” in the audience’s');

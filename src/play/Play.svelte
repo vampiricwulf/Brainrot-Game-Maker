@@ -3556,6 +3556,11 @@
 
   /** One window, and the Amount is the open tile's value, hidden in play (worth.ts): the checks and the shares don't say it. */
   const worthMasked = $derived(amountHidden(game, session, dual, amount, amountOwn));
+  // The Amount box emptied while the value showed, or under a question pop-up, and the value hidden now: the Amount is the
+  // tile's again, as the box looks (empty, "?"). The host can't type back a value they can't see.
+  $effect(() => {
+    if (worthMasked && amount === null) untrack(() => setAmount(tileAmount()));
+  });
   /**
    * The open 🤝 partner clue as the blue button and the check read it (goon.ts PartnerNow): its wheel, the cards still
    * to hand out (names and who they're for, never their words), the clock, the verdict, a steal. This screen's and
@@ -4227,9 +4232,11 @@
         ? on instanceof HTMLElement && on.matches('.play .stage-box .tile[data-clue]')
           ? findClueRef(game, on.dataset.clue!)
           : null
-        : session.currentClue;
+        : session.phase === 'clue'
+          ? session.currentClue
+          : wagerTile(session, game)?.ref;
     if (session.phase === 'board' && !session.intro && !ref) return hint('V shows a tile’s hidden value: move to the tile with the arrows first');
-    if (!ref || !(session.phase === 'board' || session.phase === 'clue' || wagerTile(session, game))) return;
+    if (!ref) return;
     const turn = valueTurn(game, session, ref);
     if ('why' in turn) return hint(turn.why);
     showValue(game, session, ref, !turn.shown);

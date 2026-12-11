@@ -7,19 +7,8 @@ import { adoptMedia, clipboard, copyElements, elementMediaIds } from '../../lib/
 import { addMediaFile, slideImageSize } from '../../lib/media.svelte';
 import { refusal } from '../../lib/mediadrop';
 import type { MenuEntry } from '../../lib/menustate.svelte';
-import {
-  categoryLabel,
-  getClue,
-  isWagerTile,
-  newId,
-  type ClueRef,
-  type CoverLook,
-  type Game,
-  type Session,
-  type Slide,
-  type SlideElement,
-} from '../../lib/model';
-import { clueName, clueSaid, valueWords } from '../../lib/session';
+import { categoryLabel, getClue, newId, type ClueRef, type CoverLook, type Game, type Session, type Slide, type SlideElement } from '../../lib/model';
+import { clueName, clueSaid, valueWords, wagerTile } from '../../lib/session';
 import {
   addItem,
   coverLabel,
@@ -263,7 +252,9 @@ export function valueTurn(game: Game, session: Session, ref: ClueRef): ValueTurn
   if (scoredTiles(session.scoreLog).has(at.clue.id)) return { why: 'Its value shows while its points count' };
   const open = session.currentClue;
   const here = !!open && open.round === ref.round && open.cat === ref.cat && open.row === ref.row;
-  if (here && (session.dd || isWagerTile(at.clue))) return { why: 'This tile is played for a wager: its value shows once it’s judged' };
+  // (A 💰 tile is up by its Final's state: nothing is the open clue then.)
+  if ((here && session.dd) || wagerTile(session, game)?.clue.id === at.clue.id)
+    return { why: 'This tile is played for a wager: its value shows once it’s judged' };
   return { shown: !hiddenNow(session, h) };
 }
 
