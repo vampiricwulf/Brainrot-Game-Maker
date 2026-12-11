@@ -6,6 +6,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { anchored } from '../lib/anchored';
+  import { topModal } from '../lib/modal';
   import type { Slide, SlideElement } from '../lib/model';
   import { prizeItem, usePrizeToken } from './prizetoken';
   import TokenNameBox from './TokenNameBox.svelte';
@@ -31,7 +32,20 @@
     naming = false;
     void tick().then(() => root?.querySelector('button')?.focus());
   }
+  /**
+   * Esc puts the box away wherever the keys are (it stays open as you click around the slide), and goes no further: it
+   * would close the tile's window. Not with a menu, or a window over the slide, open: Esc is theirs.
+   */
+  function onesc(e: KeyboardEvent): void {
+    if (!naming || e.key !== 'Escape' || document.querySelector('[role="menu"]')) return;
+    const top = topModal();
+    if (top && root && !top.contains(root)) return;
+    e.stopImmediatePropagation();
+    cancel();
+  }
 </script>
+
+<svelte:window onkeydowncapture={onesc} />
 
 <div class="pop" bind:this={root}>
   <TokensAdd
@@ -42,7 +56,7 @@
     hint="Name it, and it goes onto this slide as a prize"
   />
   {#if naming}
-    <div class="box" use:anchored role="dialog" aria-label="New token">
+    <div class="box" use:anchored role="dialog" aria-label="New token" data-takes-esc>
       <TokenNameBox hint="One of a kind, on the plates. Its picture and the rest: 💠 Tokens & stats." onmake={make} oncancel={cancel} />
     </div>
   {/if}

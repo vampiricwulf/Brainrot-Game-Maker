@@ -998,6 +998,8 @@
       replacing = null;
       return;
     }
+    // (A box one of its tools has open, 💠 Tokens ▾'s New token, closes itself before anything is deselected.)
+    if (e.key === 'Escape' && root?.querySelector('[data-takes-esc]')) return;
     // Esc in the slide's own fields (a text box's text…) leaves the field, the item still selected: the next Esc
     // deselects, and the one after that closes the clue. (After the field's own Esc, which may cancel a rename.)
     if (e.key === 'Escape' && typing(e) && !picker && root?.contains(e.target as Node)) {

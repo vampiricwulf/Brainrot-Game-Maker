@@ -34,6 +34,7 @@ import {
   openGameFile,
   playerRowsIn,
   png,
+  roundTabsIn,
   section,
   sleep,
   stageBoxIn,
@@ -673,6 +674,23 @@ try {
   await nameBox.waitFor({ state: 'detached' });
   assertEq([await dlg.count(), await badges.count()], [1, 3], 'Esc puts the box away: nothing made, the tile’s window still open');
   await until(() => tokensBtn.evaluate((e) => e === document.activeElement), { what: 'the keys back on 💠 Tokens ▾' });
+  // The box stays open as you click around the slide: Esc is its own there too, before the selection's or the window's.
+  const canvas = dlg.locator('.canvas');
+  const height = (await canvas.boundingBox())?.height ?? 0;
+  for (const [where, press] of /** @type {[string, () => Promise<void>][]} */ ([
+    ['on an empty part of the slide', () => canvas.click({ position: { x: 5, y: height - 5 } })],
+    ['on an item picked in Layers', () => dlg.locator('[data-layer]', { hasText: 'Nothing to give here' }).click()],
+  ])) {
+    await tokensBtn.click();
+    await openMenu(ed).getByRole('menuitem', { name: '＋ Add new token…' }).click();
+    await nameField.fill('Peach');
+    await press();
+    await until(() => nameField.evaluate((e) => e !== document.activeElement), { what: `the keys ${where}, not in the name box` });
+    await ed.keyboard.press('Escape');
+    await nameBox.waitFor({ state: 'detached' });
+    assertEq([await dlg.count(), await badges.count()], [1, 3], `with the keys ${where}, Esc puts only the box away`);
+  }
+  assertEq(await prize.count(), 1, 'the item picked is still picked');
   await tokensBtn.click();
   await openMenu(ed).getByRole('menuitem', { name: '＋ Add new token…' }).click();
   await nameField.fill(DAISY);
@@ -691,8 +709,22 @@ try {
   const note = ed.locator('.history-notice', { hasText: `Deleted token “${WARIO}”` });
   await note.waitFor();
   assert((await line(note)).includes('2 pictures no longer give it'), `the note (${await line(note)})`);
-  await note.getByRole('button', { name: /Undo/ }).click();
+  /** The tile opened from its board's page, its badges read, and closed again. @param {string[]} want @param {string} msg */
+  const tileBadges = async (want, msg) => {
+    await roundTabsIn(ed).first().click();
+    await openPlain();
+    await badgesSay(want, msg);
+    await dlg.getByRole('button', { name: /^Done/ }).click();
+    await dlg.waitFor({ state: 'detached' });
+    await ed.getByRole('button', { name: /^💠 Tokens & stats/ }).click();
+    await ed.getByRole('button', { name: `Delete ${DAISY}`, exact: true }).waitFor();
+  };
+  await tileBadges(['💠 2 🎟 Tickets', `💠 ${DAISY}`], 'its two pictures are no prizes any more; the others still are');
+  // (The header's Undo: the note has gone by now.)
+  await lastStep(`Deleted token “${WARIO}”`);
+  await ed.getByRole('button', { name: 'Undo (Ctrl+Z)' }).first().click();
   await ed.getByRole('button', { name: `Delete ${WARIO}`, exact: true }).waitFor();
+  await tileBadges(['💠 2 🎟 Tickets', `💠 ${WARIO}`, `💠 ${WARIO}`, `💠 ${DAISY}`], 'undone, both pictures give it again');
   const daisyRow = ed.locator('[data-place^="stat:"]').filter({ has: ed.getByRole('button', { name: `Delete ${DAISY}`, exact: true }) });
   const onPlate = daisyRow.getByRole('checkbox', { name: /plate/i });
   assertEq(await onPlate.isChecked(), true, `${DAISY} is a token in 💠 Tokens & stats, on the plates`);
@@ -703,13 +735,15 @@ try {
   await startNewGame(ed);
   await tileIn(ed, 'plain').waitFor();
   await ed.keyboard.press('p');
+  await ed.keyboard.press('1');
   await open(ed, 'plain');
   assertEq(await ed.locator('.gives-badge').count(), 0, 'no badge in play');
   await pickOnly(ed, 2);
-  const daisyBtn = group(ed).locator('[data-give]', { hasText: DAISY });
-  await daisyBtn.click();
-  await until(async () => (await line(daisyBtn)) === `✓ ${DAISY} to Bob`, { what: `${DAISY} given to Bob` });
-  assert(true, `the Give row hands ${DAISY} to Bob`);
+  await group(ed).locator('[data-give]', { hasText: DAISY }).click();
+  // (Given, its ✓ is there in place of its button.)
+  const daisyGiven = group(ed).locator('[data-given]', { hasText: DAISY });
+  await daisyGiven.waitFor();
+  assertEq(await line(daisyGiven), `✓ ${DAISY} to Bob`, `the Give row hands ${DAISY} to Bob`);
   await putBack(ed, 'plain');
   await stageBoxIn(ed).locator('[data-player-id="p2"] [data-plate-chip="token"]', { hasText: DAISY }).waitFor();
   assert(true, `and ${DAISY} is a chip on Bob’s plate`);
