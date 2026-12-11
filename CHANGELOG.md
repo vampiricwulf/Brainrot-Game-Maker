@@ -16,7 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Changed
 
-- ✍ Everyone answers is greyed on a Just slides tile, in its editor and in its right-click menu, as there’s no answer to judge the typed ones against (its tooltip says so). A tile that had both plays without typed answers now: with phone buzzers, its players buzz once you press U. Its tick and its multiple choices are kept, and are back when you make it a Standard tile.
+- ✍ Everyone answers is greyed on a Just slides tile, in its editor and in its right-click menu, as there’s no answer to judge the typed ones against (its tooltip says so). A tile that had both plays without typed answers now: with phone buzzers, its players buzz once you press U. Its tick and its multiple choices are kept, and are back when you make it a Standard tile. (90d4a5e1, 86ce42b8)
 
 ## 2026-12-11
 
