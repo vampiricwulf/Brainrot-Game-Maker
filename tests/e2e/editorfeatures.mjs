@@ -15,6 +15,7 @@ import {
   openRules,
   openThemeShare,
   leaveAnswer,
+  lineOf,
   returningHost,
   failureShots,
   assert,
@@ -1016,6 +1017,16 @@ try {
     const dialog = p.getByRole('dialog', { name: 'Edit clue' });
     const main = p.locator('main');
     const note = p.locator('.history-notice');
+    /** The toast over the tile's window: its words, its lines, and whether it's whole and above the window. */
+    const overWindow = async () => {
+      const t = toastsIn(p);
+      const top = (await dialog.boundingBox()).y;
+      const box = await t.evaluate((e) => ({
+        whole: e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight,
+        bottom: e.getBoundingClientRect().bottom,
+      }));
+      return { text: await t.innerText(), lines: (await t.evaluate(lineOf)).lines, clear: box.whole && box.bottom <= top };
+    };
     /** 📋 Question ▾ in `where`, and a line of its menu. */
     const question = async (where, line) => {
       await where.getByRole('button', { name: '📋 Question ▾' }).click();
@@ -1079,6 +1090,12 @@ try {
     assert(
       (await dialog.getByLabel(/^Type/).inputValue()) === 'dailyDouble' && (await dialog.getByLabel(/^Value/).inputValue()) === '900',
       '📋 Paste question on a tile keeps its Type and Value',
+    );
+    await toastsIn(p, { hasText: 'onto Lore $900' }).waitFor();
+    const onTile = await overWindow();
+    assert(
+      onTile.clear && onTile.text.includes('1 card now goes to nobody: Leader hint'),
+      `over the tile's window its note is read whole, the card's name too (${JSON.stringify(onTile)})`,
     );
     await dialog.getByRole('tab', { name: '🤫 Leader hint' }).click();
     assert((await dialog.getByLabel('Goes to').inputValue()) === 'nobody', 'and its card for everyone playing goes to nobody there');

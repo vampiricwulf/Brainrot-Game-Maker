@@ -19,6 +19,7 @@ import {
   boardIn,
   boardTilesIn,
   hostPanelIn,
+  lineOf,
   playerRowsIn,
   roundTabsIn,
   stageBoxIn,
@@ -388,9 +389,13 @@ try {
     toastBox,
   );
   assert(toastBox && hit.length === 0, `a toast while the clue editor is open covers none of its buttons (${hit.join(', ') || 'none'})`);
-  // (One line there: what it says fits, not cut off before it says where to paste.)
-  const fits = await toastsIn(page).evaluate((t) => [t.scrollWidth, t.clientWidth]);
-  assert(fits[0] <= fits[1], `📋 Copy slide's toast over the clue editor fits on its line (${fits.join(' / ')})`);
+  // (Short enough for one line there, and not cut off before it says where to paste.)
+  const fits = await toastsIn(page).evaluate((t) => [t.scrollWidth, t.clientWidth, t.scrollHeight, t.clientHeight]);
+  const { lines: toastLines } = await toastsIn(page).evaluate(lineOf);
+  assert(
+    toastLines === 1 && fits[0] <= fits[1] && fits[2] <= fits[3],
+    `📋 Copy slide's toast over the clue editor fits on one line (${toastLines}: ${fits.join(' / ')})`,
+  );
   // What's said while a window is open is still read: the live region isn't made inert with the page.
   await page.keyboard.press('Control+Enter');
   await page.waitForFunction(() => document.getElementById('live-region')?.dataset.said?.endsWith('Category 1 $400.'), null, { timeout: 3000 });

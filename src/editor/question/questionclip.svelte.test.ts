@@ -62,9 +62,10 @@ describe('📋 Copy question and 📋 Paste question', () => {
     copyQuestion(onto.tile());
     expect(clipboard).toMatchObject({ clueFrom: null, clueName: 'Memes $200', clue: { id: tile().id } });
     expect(pasteCopiedQuestion(onto.final())).toBe(true);
-    // (The first paste says what stays the Final's own. The History's line is the name alone.)
+    // (The first paste says, last, what stays the Final's own: this has to be the file's first paste, as that's said once
+    // for as long as the page is open. The History's line is the name alone.)
     expect(notes).toEqual([
-      'Pasted the question of Memes $200 onto Final Jeopardy! · its Think time and typed tick are the Final’s own · 1 card now goes to nobody: Leader hint',
+      'Pasted the question of Memes $200 onto Final Jeopardy! · 1 card now goes to nobody: Leader hint · its Think time and typed tick are the Final’s own',
     ]);
     expect(history.entries.at(-1)).toMatchObject({ label: 'Pasted the question of Memes $200 onto Final Jeopardy!', place: at });
     expect([slideText(final().questionSlide), slideText(final().answerSlide), final().cards!.length]).toEqual(['Who?', '', 2]);
@@ -75,6 +76,10 @@ describe('📋 Copy question and 📋 Paste question', () => {
   });
 
   it('onto a home with nothing in it: a toast, no Undo note; what stays its own isn’t said again', () => {
+    // (An earlier paste has said it.)
+    copyQuestion(onto.tile());
+    pasteCopiedQuestion(onto.tiebreaker());
+    open();
     setSlideText(final().questionSlide, 'Last one');
     final().cards = [card('playing')];
     copyQuestion(onto.final());

@@ -65,8 +65,8 @@ export function putQuestion(
         return settled.pasted;
       });
       onto.after?.();
-      // (Filled in once it's made: the history reads it after.)
-      opts.said = [told ? '' : KEEPS[onto.home], ...(done ? pastedWords(done) : []), came]
+      // (Filled in once it's made: the history reads it after. What changed comes first, what stays as it was last.)
+      opts.said = [...(done ? pastedWords(done) : []), came, told ? '' : KEEPS[onto.home]]
         .filter(Boolean)
         .map((w) => ` · ${w}`)
         .join('');

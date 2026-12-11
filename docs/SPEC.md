@@ -537,7 +537,9 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
     "everyone else" are a tile's, "everyone playing" a Final's, the tiebreaker's and a 💰 tile's, a partner clue's parts no
     one else's. (📋 Paste clue here maps a Final's or the tiebreaker's the same way.)
   - **One note** says it ("Pasted the question of Memes $400 onto Final Jeopardy! · 1 card now goes to nobody: Leader
-    hint"), with Undo when something was replaced; the first paste since the page opened also says what stays the home's own.
+    hint"), with Undo when something was replaced; the first paste since the page opened also says, at its end, what stays the
+    home's own. Over the tile's window it's a toast, read there alone: a toast over any window takes up to two lines
+    (three up to 600px wide) in the room at its top.
     What the question uses comes along into another game, as a pasted clue's does.
   - **Use as the Final's question**, in a tile's menu after 📋 Paste clue here: copy and paste in one step onto the game's
     Final, what's copied left as it is; the board stays up, and undoing it goes to the Final's tab. Several Finals: a line
