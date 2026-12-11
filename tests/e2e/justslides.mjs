@@ -437,8 +437,10 @@ try {
   await box.fill('Gouda');
   await ann.getByRole('button', { name: 'Send answer' }).click();
   await ann.locator('#answer-state').getByText('📨 Sent').waitFor();
-  await hostPanelIn(buzzed).locator('[data-answer-row]').first().waitFor();
+  // One window, its answers never closing: the panel says whose answer is in, never the words.
+  await hostPanelIn(buzzed).locator('[data-answer-in="p1"]', { hasText: '📨' }).waitFor();
   await until(async () => ((await stored(buzzed))?.session?.remote?.answers?.seats?.p1?.text ?? '') === 'Gouda', { what: 'Ann’s answer with the host' });
+  assert(!(await hostPanelIn(buzzed).innerText()).includes('Gouda'), 'one window: the panel says her answer is in (📨), not what she typed');
   await buzzed.keyboard.press('n');
   assert(await until(() => played(buzzed, 's3')), 'N goes back to the board with her answer not judged: it is worth nothing');
   assertEq(await goOnCheck(buzzed).count(), 0, 'and nothing is asked');
