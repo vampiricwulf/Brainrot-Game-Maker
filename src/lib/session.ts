@@ -33,7 +33,8 @@ import { gainParts, gaveReward } from './gains';
 import { placementPoints, placementTable, rankText, type Ranked } from './rank';
 import { awardMovesPicker, firstPicker, nextInTurn, pickerPolicy, turnOrderOf } from './picker';
 import { checkedCards, dropOverCards, dropPartnerCards, repairSentCards } from './sentcards';
-import { isRevealKey } from './hidden';
+import { isRevealKey, valueHidden } from './hidden';
+import { clip } from './buzzproto';
 import { scatter, type PlacedKind, type Spot } from './placement';
 import { dealForViewers, repairDeal } from './deals';
 import {
@@ -1570,8 +1571,9 @@ export function wagerView(game: Game, cat: Category, clue: Clue): FinalRound {
   return view;
 }
 
-/** "Everyone wagers · Memes $400": the host panel's name for a wager tile. */
-export const wagerTitle = (game: Game, ref: ClueRef): string => `Everyone wagers · ${clueName(game, ref)}`;
+/** "Everyone wagers · Memes $400": the host panel's name for a wager tile (clueNameHere: `dual`, the audience window is open). */
+export const wagerTitle = (game: Game, session: Pick<Session, 'reveals' | 'scoreLog'>, ref: ClueRef, dual: boolean): string =>
+  `Everyone wagers · ${clueNameHere(game, session, ref, dual)}`;
 
 /**
  * The seconds a Final's question starts its clock with: the round's Think time, else the game's, else 30. A 💰 wager
@@ -2113,13 +2115,51 @@ export function clueReason(game: Game, ref: ClueRef): string {
   return `${f.round.name} · ${clueName(game, ref)}`;
 }
 
-/** "Memes $1,000": a tile's category and value. */
+/**
+ * "Memes $1,000": a tile's category and value, its true name, whatever viewers see of it: the editor's, the answer key's
+ * and a score event's reason (points are what shows a hidden value). In a show the panel says clueNameHere, what leaves
+ * the host's hands clueNameSeen, and a step's words come from clueSaid.
+ */
 export function clueName(game: Game, ref: ClueRef): string {
   const f = getClue(game, ref);
   if (!f) return '';
   // (A tile worth nothing whose face is its 🎁 reward is named by it, as viewers see it: "Category 3 🎁 Mario".)
   const prize = tilePrize(game, f.round, f.category, ref.row, f.clue);
   return `${categoryLabel(f.category)} ${prize ? `🎁 ${prize}` : formatPoints(clueValue(f.round, ref.row, f.clue), game.settings.currencySymbol)}`;
+}
+
+/** What viewers see in place of a tile's value hidden in play: its own words (Tile shows), else "?". */
+export const valueWords = (clue: Pick<Clue, 'tileFace'>): string => clue.tileFace?.text?.replace(/\s+/g, ' ').trim() || '?';
+
+/**
+ * A tile's name with its value hidden: "Memes Mystery" by its own words (cut at 24 characters), or "Memes ? (row 3)", by
+ * its row so two hidden tiles of a category read apart in a list. Never its value, nor the 🎁 it wears as its face.
+ */
+export function clueNameHidden(game: Game, ref: ClueRef): string {
+  const f = getClue(game, ref);
+  if (!f) return '';
+  const words = valueWords(f.clue);
+  return `${categoryLabel(f.category)} ${words === '?' ? `? (row ${ref.row + 1})` : clip(words, 24)}`;
+}
+
+/** A tile's name as viewers may hear it now: for the stage, phones, text the host copies, a 🏅 ranking's heading. */
+export function clueNameSeen(game: Game, session: Pick<Session, 'reveals' | 'scoreLog'>, ref: ClueRef): string {
+  const f = getClue(game, ref);
+  return f && valueHidden(session, f.round.id, f.clue) ? clueNameHidden(game, ref) : clueName(game, ref);
+}
+
+/** A tile's name in the host panel: the true one with the audience window open (`dual`); in one window the panel is on stream. */
+export const clueNameHere = (game: Game, session: Pick<Session, 'reveals' | 'scoreLog'>, ref: ClueRef, dual: boolean): string =>
+  dual ? clueName(game, ref) : clueNameSeen(game, session, ref);
+
+/**
+ * A step's words about a tile (`say` puts its name in), and those for one window, when its value is hidden in play: by
+ * the tick, not by whether the value shows now. A step keeps its words for good, so one logged while the value showed
+ * would still say it once it's hidden again.
+ */
+export function clueSaid(game: Game, ref: ClueRef, say: (name: string) => string): [text: string, quiet?: string] {
+  const text = say(clueName(game, ref));
+  return getClue(game, ref)?.clue.hideValue ? [text, say(clueNameHidden(game, ref))] : [text];
 }
 
 /** Where a clue sits on the board, by id. */

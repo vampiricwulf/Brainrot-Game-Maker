@@ -61,7 +61,10 @@ import {
   closedClue,
   copySettingParts,
   forgetGameParts,
+  closeWagerTile,
+  openWagerTile,
   reopenClue,
+  reopenWagerTile,
   lastAction,
   settingParts,
   startStep,
@@ -86,6 +89,7 @@ import {
   setStat,
   statValue,
   stockLeft,
+  stepText,
   undoAction,
   shopCurrencyGone,
   statColor,
@@ -1174,6 +1178,34 @@ describe('closing a clue (▦ Done ▶ board) is a step', () => {
     expect([session.phase, session.used[id(0)], session.lastClosed]).toEqual(['board', true, id(0)]);
     undoAction(session, game);
     expect([session.phase, session.clueAt]).toEqual(['clue', at]);
+  });
+
+  it('on a tile whose value is hidden in play, “closed” and “opened again” keep quiet words for one window, logged while it shows too', () => {
+    const { game, session, board, id } = show();
+    const clue = board.categories[0].clues[0];
+    board.categories[0].title = 'Memes';
+    Object.assign(clue, { value: 777, hideValue: true });
+    const last = () => [false, true].map((hide) => stepText(session.actionLog!.at(-1)!, hide));
+    openClue(session, { round: 0, cat: 0, row: 0 }, game);
+    // (Its value shows: points count for it.)
+    applyScore(session, game, ['a'], 777, 'x', id(0));
+    closeClue(session, game);
+    expect(last()).toEqual(['Memes $777 closed', 'Memes ? (row 1) closed']);
+    expect(reopenClue(session, game, id(0))).toBe(true);
+    expect(last()).toEqual(['Memes $777 opened again', 'Memes ? (row 1) opened again']);
+    // (A 💰 wager tile's own two, as a tile's; and one not ticked has one text.)
+    const other = board.categories[1].clues[0];
+    board.categories[1].title = 'Pets';
+    Object.assign(other, { value: 888, hideValue: true, wager: true, tileFace: { text: 'Mystery' } });
+    closeClue(session, game);
+    openWagerTile(session, game, { round: 0, cat: 1, row: 0 });
+    closeWagerTile(session, game);
+    expect(last()).toEqual(['Pets $888 closed', 'Pets Mystery closed']);
+    expect(reopenWagerTile(session, game, other.id)).toBe(true);
+    expect(last()).toEqual(['Pets $888 opened again', 'Pets Mystery opened again']);
+    other.hideValue = undefined;
+    closeWagerTile(session, game);
+    expect(last()).toEqual(['Pets $888 closed', 'Pets $888 closed']);
   });
 
   it('puts back a Daily Double’s wager, a partner clue and the phone buzzers', () => {

@@ -41,7 +41,9 @@
     backToLastRound,
     currentFinal,
     clueName,
+    clueNameHere,
     clueReason,
+    clueSaid,
     clueScored,
     currentClueInfo,
     ddShowQuestion,
@@ -4072,15 +4074,18 @@
    */
   function reopenTile(clueId: string, last = false): void {
     if (!session.used[clueId]) return toggleTile(clueId);
-    const ref = findClueRef(game, clueId);
-    const name = ref ? clueName(game, ref) : 'That tile';
     const keeps = keepsText(clueId);
     if (last && (reopenWagerTile(session, game, clueId) || (closedClue(session, clueId) && reopenClue(session, game, clueId)))) {
       clueFollow(session.actionLog!.at(-1)!);
-      return toast(`${name} is open again, as it was${keeps ? `: ${keeps}` : ''}`);
+      return toast(`${tileHere(clueId)} is open again, as it was${keeps ? `: ${keeps}` : ''}`);
     }
     toggleTile(clueId, !!keeps);
     if (keeps) takeBackAsk = clueId;
+  }
+  /** Tile `clueId` as the panel names it now (clueNameHere): read it after the act it says, as points show a hidden value. */
+  function tileHere(clueId: string): string {
+    const ref = findClueRef(game, clueId);
+    return ref ? clueNameHere(game, session, ref, dual) : 'That tile';
   }
   /** A tile put back on the board with points still given for it: the panel's strip offers to take them back. */
   let takeBackAsk = $state<string | null>(null);
@@ -4089,9 +4094,8 @@
     if (!id || session.phase !== 'board' || session.used[id]) return null;
     const keeps = keepsText(id);
     if (!keeps) return null;
-    const ref = findClueRef(game, id);
     return {
-      text: `${ref ? clueName(game, ref) : 'That tile'} is back on the board: ${keeps}.`,
+      text: `${tileHere(id)} is back on the board: ${keeps}.`,
       ok: '↶ Take them back',
       cancel: 'Keep them',
       onok: () => {
@@ -4099,7 +4103,7 @@
         // (One at a time, newest first: a switched verdict taken back brings back the mark it took, taken back next.)
         const counted = () => [...session.scoreLog].reverse().find((e) => !e.undone && tilePoints(e, id) && session.players.some((p) => p.id === e.playerId));
         for (let e = counted(), n = 0; e && n < 1000; e = counted(), n++) toggleEvent(session, e.id);
-        toast(`Took back the points for ${ref ? clueName(game, ref) : 'that tile'} (📜 Log: ↩ Count again gives them back)`);
+        toast(`Took back the points for ${findClueRef(game, id) ? tileHere(id) : 'that tile'} (📜 Log: ↩ Count again gives them back)`);
       },
       oncancel: () => (takeBackAsk = null),
     };
@@ -4120,7 +4124,7 @@
     if (ownPlayers(session)?.setup) return back();
     if (!id || !ref || (!session.revealed && !clueScored(session, id) && !prizeGivenHere(session, id))) return cancelClue();
     back();
-    if (session.phase === 'board' && session.used[id]) toast((usedUpSaid = `${clueName(game, ref)} used up · Ctrl+Z or ↶ Reopen opens it again`));
+    if (session.phase === 'board' && session.used[id]) toast((usedUpSaid = `${tileHere(id)} used up · Ctrl+Z or ↶ Reopen opens it again`));
   }
 
   /** escClue's toast, said last: it goes once the board does (another tile opens, the round moves on). */
@@ -4139,9 +4143,10 @@
    */
   function toggleTile(clueId: string, quiet = false): void {
     const ref = findClueRef(game, clueId);
-    const name = ref ? clueName(game, ref) : 'That tile';
-    const text = session.used[clueId] ? `${name} back on the board` : `${name} marked as played`;
-    logged(session, text, () => toggleUsed(session, clueId));
+    const say = (name: string) => (session.used[clueId] ? `${name} back on the board` : `${name} marked as played`);
+    const [text, hidden] = ref ? clueSaid(game, ref, say) : [say('That tile')];
+    logged(session, text, () => toggleUsed(session, clueId), undefined, hidden);
+    const name = tileHere(clueId);
     if (!quiet) toast(session.used[clueId] ? `${name} marked as played` : `${name} is back on the board`);
   }
 
@@ -4160,7 +4165,7 @@
     if (!session.used[clue.id])
       return momentMenuAt(e, at, [
         ...lead,
-        { heading: clueName(game, ref) },
+        { heading: tileHere(clue.id) },
         { label: VERBS.tileOpen.label, keys: 'Enter', onclick: () => pick(ref) },
         { label: VERBS.tileSkip.label, onclick: () => toggleTile(clue.id) },
       ]);
@@ -4168,7 +4173,7 @@
     const prizes = prizesSaid(game, session, clue.id, panelViewer(!dual));
     momentMenuAt(e, at, [
       ...lead,
-      { heading: clueName(game, ref) },
+      { heading: tileHere(clue.id) },
       {
         heading: scored.length
           ? scored.map((x) => `${playerName(session, x.playerId)} ${x.delta < 0 ? '' : '+'}${formatPoints(x.delta, sym)}`).join(', ')
@@ -5820,7 +5825,7 @@
    * blue button's step.
    */
   function partnerMoment(s: NonNullable<typeof partner>): Moment {
-    const heading = `🤝 Partner clue · ${info ? clueName(game, session.currentClue!) : ''}`;
+    const heading = `🤝 Partner clue · ${info ? tileHere(info.clue.id) : ''}`;
     if (s.stage === 'pick') {
       // (Shift+Esc, as the box's ↩ Put back and the check show it; Esc puts it back too while the wheel's away.)
       const exits = [putBackItem('Shift+Esc')];
@@ -5965,7 +5970,7 @@
     const round = finalRound;
     const f = session.final;
     const tile = wagerTile(session, game);
-    const heading = tile ? wagerTitle(game, tile.ref) : round ? finalName(round) : 'Final';
+    const heading = tile ? wagerTitle(game, session, tile.ref, dual) : round ? finalName(round) : 'Final';
     if (!f) return { heading, steps: [] };
     const noun = pregameTeams ? 'team' : 'player';
     const step = session.finalStep ?? 'wagers';
@@ -6074,10 +6079,10 @@
     // A Daily Double's splash: who picked it and the wager are typed in its box; Show question ▶ is the blue button's (with
     // one missing, the keys go to the Wager box).
     if (session.phase === 'clue' && info && session.dd?.stage === 'splash')
-      return { heading: `⭐ Daily Double · ${clueName(game, session.currentClue!)}`, steps: [], exits: [putBackItem('Esc')] };
+      return { heading: `⭐ Daily Double · ${clueNameHere(game, session, session.currentClue!, dual)}`, steps: [], exits: [putBackItem('Esc')] };
     if (session.phase === 'clue' && info)
       return {
-        heading: `${session.dd ? '⭐ Daily Double · ' : ''}${clueName(game, session.currentClue!)}`,
+        heading: `${session.dd ? '⭐ Daily Double · ' : ''}${clueNameHere(game, session, session.currentClue!, dual)}`,
         steps: clueSteps(),
         exits: [doneItem(), putBackItem('Shift+Esc')],
       };

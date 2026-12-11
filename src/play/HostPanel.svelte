@@ -48,7 +48,7 @@
     answerShowing,
     awardOpen,
     clueMarks,
-    clueName,
+    clueNameHere,
     clueScored,
     currentClueInfo,
     currentFinal,
@@ -753,7 +753,7 @@
     // (Players picked: Enter on a tile goes to the Amount box instead, see Play's onkeydown.)
     if (!keyTile || session.used[keyTile] || session.phase !== 'board' || selected.length) return '';
     const ref = findClueRef(game, keyTile);
-    return ref?.round === session.currentRound ? clueName(game, ref) : '';
+    return ref?.round === session.currentRound ? clueNameHere(game, session, ref, dual) : '';
   });
   /** A wheel/dice tile with nothing to ask: no answer to reveal (closing the tool goes back to the board). */
   const toolOnly = $derived(session.phase === 'clue' && !!info && toolOnlyClue(info.clue));
@@ -1500,7 +1500,7 @@
     if (scoring && !showAward) out.push({ label: amountFold, onclick: openAmount });
     if (session.phase === 'board' && !session.intro && lastClosedRef && session.lastClosed) {
       const id = session.lastClosed;
-      out.push({ label: `↶ Reopen ${clueName(game, lastClosedRef)}`, onclick: () => onreopen(id, true) });
+      out.push({ label: `↶ Reopen ${clueNameHere(game, session, lastClosedRef, dual)}`, onclick: () => onreopen(id, true) });
     }
     return out;
   });
@@ -1710,7 +1710,7 @@
           onclick={() => reopenPicked(id, true)}
           title="The last tile you closed opens again as it was (Ctrl+Z closes it again); one marked as played goes back on the board"
         >
-          ↶ Reopen {clueName(game, lastClosedRef)}
+          ↶ Reopen {clueNameHere(game, session, lastClosedRef, dual)}
         </button>
       {/if}
       {#if !session.intro && used.length}
@@ -1720,7 +1720,10 @@
           aria-haspopup="menu"
           title="Put a used tile back on the board (or right-click it on the board)"
           onclick={(e) =>
-            dropMenu(e, [{ heading: 'Put back on the board' }, ...used.map((t) => ({ label: clueName(game, t.ref), onclick: () => reopenPicked(t.id) }))])}
+            dropMenu(e, [
+              { heading: 'Put back on the board' },
+              ...used.map((t) => ({ label: clueNameHere(game, session, t.ref, dual), onclick: () => reopenPicked(t.id) })),
+            ])}
         >
           ↩ Put back on the board… ▾
         </button>
@@ -1791,7 +1794,7 @@
     {:else if session.phase === 'final'}
       <!-- (A 💰 wager tile by its own name: mid-board it's no Final.) -->
       {@const wager = wagerTile(session, game)}
-      <b>{wager ? wagerTitle(game, wager.ref) : finalRound ? finalName(finalRound) : 'Final'}</b>
+      <b>{wager ? wagerTitle(game, session, wager.ref, dual) : finalRound ? finalName(finalRound) : 'Final'}</b>
       {#if session.intro?.stage === 'title'}
         <!-- Its title card is up: viewers don't see the category yet. -->
         <span class="muted" title="Title card · {goOnSay}" use:tinyCut={goOnSay}>Title card <span class="hint">· {goOnSay}</span></span>

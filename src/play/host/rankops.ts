@@ -3,7 +3,7 @@
 // gives the points.
 import { roundName, type Game, type Id, type Session } from '../../lib/model';
 import { placementPoints, placementTable, rankKey, type Ranked } from '../../lib/rank';
-import { askedSlides, askedUp, clueName, stepOf, wagerTile } from '../../lib/session';
+import { askedSlides, askedUp, clueNameSeen, stepOf, wagerTile } from '../../lib/session';
 import { coverablesNow, coverLabel, findItem, isCovered } from '../../lib/stageitems';
 import type { Slide, SlideElement } from '../../lib/model';
 
@@ -44,7 +44,7 @@ export function rankFor(game: Game, session: Session, cover?: { id: Id; label: s
   const ref = session.phase === 'clue' ? session.currentClue : null;
   const round = session.currentRound;
   const key = rankKeyNow(game, session, cover?.id);
-  const heading = cover ? coverHeading(cover.label) : ref ? clueName(game, ref) || 'This clue' : roundName(game.rounds[round], round);
+  const heading = cover ? coverHeading(cover.label) : ref ? clueNameSeen(game, session, ref) || 'This clue' : roundName(game.rounds[round], round);
   return { key, heading, round, ...(cover && { cover: cover.id }), order: rankedNow(session, key) };
 }
 

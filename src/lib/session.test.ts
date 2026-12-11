@@ -68,6 +68,11 @@ import {
   clueScored,
   places,
   clueName,
+  clueNameHere,
+  clueNameHidden,
+  clueNameSeen,
+  clueSaid,
+  valueWords,
   standings,
   finalWagersOk,
   finalWagerProblems,
@@ -862,6 +867,58 @@ describe('host panel rules', () => {
     const { game } = setup();
     board(game, 0).categories[0].title = 'Memes';
     expect(clueName(game, { round: 0, cat: 0, row: 4 })).toBe(`Memes $${(1000).toLocaleString()}`);
+  });
+});
+
+describe('🙈 a tile whose value is hidden in play: its names', () => {
+  const ref = { round: 0, cat: 0, row: 2 };
+  function hiddenTile(face?: string) {
+    const { game, session, a } = setup();
+    const cat = board(game, 0).categories[0];
+    cat.title = 'Memes';
+    const clue = cat.clues[2];
+    Object.assign(clue, { value: 777, hideValue: true, ...(face !== undefined && { tileFace: { text: face } }) });
+    return { game, session, a, clue };
+  }
+
+  it('its hidden name has its Tile shows words, cut at 24 characters, or “?” and its row', () => {
+    const name = (face?: string) => {
+      const { game, clue } = hiddenTile(face);
+      return [valueWords(clue), clueNameHidden(game, ref)];
+    };
+    expect(name()).toEqual(['?', 'Memes ? (row 3)']);
+    expect(name('  ')).toEqual(['?', 'Memes ? (row 3)']);
+    expect(name(' Mystery\nbox ')).toEqual(['Mystery box', 'Memes Mystery box']);
+    const long = 'A value so secret nobody may ever hear it';
+    expect(name(long)).toEqual([long, 'Memes A value so secret nobod…']);
+    expect([...'A value so secret nobod…']).toHaveLength(24);
+  });
+
+  it('viewers hear the hidden one until it’s shown or points count; the panel the true one with the audience window open', () => {
+    const { game, session, a, clue } = hiddenTile('Mystery');
+    const names = () => [clueNameSeen(game, session, ref), clueNameHere(game, session, ref, false), clueNameHere(game, session, ref, true)];
+    expect(clueName(game, ref)).toBe('Memes $777');
+    expect(names()).toEqual(['Memes Mystery', 'Memes Mystery', 'Memes $777']);
+    session.reveals = { [`value:${game.rounds[0].id}/${clue.id}`]: true };
+    expect(names()).toEqual(['Memes $777', 'Memes $777', 'Memes $777']);
+    session.reveals = undefined;
+    applyScore(session, game, [a], 777, 'x', clue.id);
+    expect(names()[0]).toBe('Memes $777');
+    undo(session);
+    expect(names()[0]).toBe('Memes Mystery');
+    // A tile not ticked: the words stay on its face, and it's named by its value, as ever.
+    clue.hideValue = undefined;
+    expect(names()).toEqual(['Memes $777', 'Memes $777', 'Memes $777']);
+  });
+
+  it('a step about it has quiet words by the tick alone, whether its value shows now or not', () => {
+    const { game, session, clue } = hiddenTile();
+    const say = () => clueSaid(game, ref, (name) => `${name} closed`);
+    expect(say()).toEqual(['Memes $777 closed', 'Memes ? (row 3) closed']);
+    session.reveals = { [`value:${game.rounds[0].id}/${clue.id}`]: true };
+    expect(say()).toEqual(['Memes $777 closed', 'Memes ? (row 3) closed']);
+    clue.hideValue = undefined;
+    expect(say()).toEqual(['Memes $777 closed']);
   });
 });
 

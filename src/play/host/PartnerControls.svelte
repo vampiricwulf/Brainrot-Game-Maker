@@ -94,7 +94,7 @@
     rivalsOn,
   } from '../../lib/partner';
   import { cardItems, cardLinks, cardWords, phoneCard } from '../../lib/phonecard';
-  import { clueName, nameList, partnerSteal, questionNext, stealersLeft } from '../../lib/session';
+  import { clueNameSeen, nameList, partnerSteal, questionNext, stealersLeft } from '../../lib/session';
   import { buzzerOn, remote, roomHasAnswers, roomHasCards, roomHasFiles, roomMembers } from '../../lib/remote.svelte';
   import { cardFileCounts, filesCounted, phoneCan, retryFiles, unputGone } from '../../lib/cardfiles.svelte';
   import { cardsFullText, partnerAnswerId, roomCardsFull, sendOf, teamsOn } from '../../lib/buzz';
@@ -182,7 +182,8 @@
   const candidates = $derived(partnerCandidates(session, s));
   /** Phone buzzer teams: each row is a team, and the words say so ("Which team picked it?"). */
   const noun = $derived(buzzerOn(game.settings) && teamsOn(game.settings) ? 'team' : 'player');
-  const where = $derived(session.currentClue ? clueName(game, session.currentClue) : '');
+  /** The tile on a card's copied words, as viewers may hear it (its value not while it's hidden). */
+  const where = $derived(session.currentClue ? clueNameSeen(game, session, session.currentClue) : '');
   const name = (id: Id | undefined) => (id ? (byId[id]?.name ?? '?') : '?');
 
   // The partner wheel on screen (under the scores too), and whether it's still spinning: the chips wait for it to land,

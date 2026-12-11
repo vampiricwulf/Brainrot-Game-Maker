@@ -6,7 +6,7 @@ import {
   applyScore,
   backToBoard,
   clueMarks,
-  clueName,
+  clueSaid,
   finalNext,
   findClueRef,
   inSteps,
@@ -1631,14 +1631,16 @@ export function closeClue(session: Session, game: Game): string | null {
   // close, which forgets who picked the tile and clears the Daily Double and the partner clue.)
   const anyRight = Object.values(clueMarks(session, c.clueId, c.clueAt ?? 0)).some((m) => m.right);
   const next = pickerAfterClose(game, session, anyRight);
+  const [text, quiet] = clueSaid(game, c.ref, (name) => `${name} closed`);
   logged(
     session,
-    `${clueName(game, c.ref)} closed`,
+    text,
     () => {
       closed = backToBoard(session, game);
       if (next !== undefined) session.currentPickerId = next;
     },
     game,
+    quiet,
   );
   const a = session.actionLog?.at(-1);
   if (a && a !== last) a.closed = c;
@@ -1669,15 +1671,17 @@ export function reopenClue(session: Session, game: Game, clueId: string): boolea
   if (!found) return false;
   const c = found.clue;
   const last = session.actionLog?.at(-1);
+  const [text, quiet] = clueSaid(game, c.ref, (name) => `${name} opened again`);
   logged(
     session,
-    `${clueName(game, c.ref)} opened again`,
+    text,
     () => {
       delete session.used[clueId];
       if (session.lastClosed === clueId) session.lastClosed = null;
       openAgain(session, c);
     },
     game,
+    quiet,
   );
   const a = session.actionLog?.at(-1);
   if (a && a !== last) a.opened = copy(c);
@@ -1761,9 +1765,10 @@ export function closeWagerTile(session: Session, game: Game): string | null {
   const from = again ? shut.from : session.currentPickerId;
   const next = pickerAfterClose(game, again ? { ...session, tilePicker: from, currentPickerId: from && session.currentPickerId } : session, false);
   const last = session.actionLog?.at(-1);
+  const [text, quiet] = clueSaid(game, tile.ref, (name) => `${name} closed`);
   logged(
     session,
-    `${clueName(game, tile.ref)} closed`,
+    text,
     () => {
       session.used[id] = true;
       session.lastClosed = id;
@@ -1771,6 +1776,7 @@ export function closeWagerTile(session: Session, game: Game): string | null {
       shutWagerTile(session, game);
     },
     game,
+    quiet,
   );
   const a = session.actionLog?.at(-1);
   if (a && a !== last) a.closedWager = { clue: id, at, from, next: session.currentPickerId };
@@ -1813,15 +1819,17 @@ export function reopenWagerTile(session: Session, game: Game, clueId: string): b
   if (log.slice(i + 1).some((a) => `used:${clueId}` in JSON.parse(a.before))) return false;
   const was = { ...w };
   const last = log.at(-1);
+  const [text, quiet] = clueSaid(game, ref, (name) => `${name} opened again`);
   logged(
     session,
-    `${clueName(game, ref)} opened again`,
+    text,
     () => {
       delete session.used[clueId];
       if (session.lastClosed === clueId) session.lastClosed = null;
       openWagerAgain(session, game, was);
     },
     game,
+    quiet,
   );
   const a = session.actionLog?.at(-1);
   if (a && a !== last) a.openedWager = was;

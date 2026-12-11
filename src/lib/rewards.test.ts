@@ -10,6 +10,7 @@ import {
   attachGains,
   backToBoard,
   clueName,
+  clueNameSeen,
   giveTo,
   describeStep,
   judgePartner,
@@ -1029,6 +1030,10 @@ describe('words', () => {
     clue.value = 0;
     expect(tilePrize(g, r, r.categories[0], 0, clue)).toBe('Key');
     expect(clueName(g, { round: 0, cat: 0, row: 0 })).toBe('Memes 🎁 Key');
+    // (Its value hidden in play: nor is the prize named.)
+    clue.hideValue = true;
+    expect(clueNameSeen(g, newSession(g), { round: 0, cat: 0, row: 0 })).toBe('Memes ? (row 1)');
+    clue.hideValue = undefined;
     // All of it hidden from viewers, or a face of its own: by its value, as the stage shows it.
     clue.onRight = [item('map')];
     expect(clueName(g, { round: 0, cat: 0, row: 0 })).toBe('Memes $0');

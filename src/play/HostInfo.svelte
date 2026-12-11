@@ -332,7 +332,9 @@
     {/if}
   {:else if session.phase === 'final' && finalRound}
     <div class="meta"
-      ><span class="cat">{wager ? wagerTitle(game, wager.ref) : `${finalName(finalRound)}${finalRound.category ? ` · ${finalRound.category}` : ''}`}</span></div
+      ><span class="cat"
+        >{wager ? wagerTitle(game, session, wager.ref, true) : `${finalName(finalRound)}${finalRound.category ? ` · ${finalRound.category}` : ''}`}</span
+      ></div
     >
     {@const slides = questionSlides(finalRound)}
     {@const at = clueSlideIndex(session, finalRound)}

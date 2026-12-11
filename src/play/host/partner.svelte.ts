@@ -8,7 +8,7 @@ import { app, hint, toast } from '../../lib/app.svelte';
 import { clueCardWords, formatPoints, newId } from '../../lib/model';
 import {
   backToBoard,
-  clueName,
+  clueNameSeen,
   clueScored,
   currentClueInfo,
   nameList,
@@ -510,7 +510,10 @@ export function createPartner(host: PartnerHost) {
       cardRecipients(session, s, card).map((t) => t.seat),
     );
     if (cardWords(card) || cardLinks(game, card).length)
-      void copyText(cardCopyText(game, card, i + 1, clueName(game, session.currentClue), to), `${W}’s words copied: paste them to ${to.join(', ') || 'them'}`);
+      void copyText(
+        cardCopyText(game, card, i + 1, clueNameSeen(game, session, session.currentClue), to),
+        `${W}’s words copied: paste them to ${to.join(', ') || 'them'}`,
+      );
     else void copyCardPicture(game, card, W, to.join(', ') || 'them');
   }
 
