@@ -1127,9 +1127,9 @@
     width: 9ch;
   }
   /* (As wide as the other kinds need: the longest, 💰 Everyone wagers, gets its room only once it's picked, where No answer
-     is off the row. Else 🖼️ Tile image would drop under the row on that laptop.) */
+     is off the row. Any wider, 🖼️ Tile image would drop under the row on that laptop, or at 1400 wide.) */
   .type:not(.wager) {
-    max-width: 11em;
+    max-width: 10.1em;
   }
   /* An empty tile has no type, value, timer or face. */
   .opts :global(:is(input, select):disabled) {

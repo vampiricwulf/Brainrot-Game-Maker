@@ -806,6 +806,24 @@ try {
     return { type: type.getBoundingClientRect().bottom, image: top(image) };
   });
   assert(typeRow.image < typeRow.type, `at 1280, 🖼️ Tile image is on the Type row (its top ${typeRow.image}, the row's foot ${Math.round(typeRow.type)})`);
+  // And 💰 Everyone wagers, the longest of its kinds, takes no more of that row: it is as tall
+  // without it. (Measured against itself: where the row breaks goes by the fonts.)
+  for (const width of [1280, 1366, 1400, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [tall, without] = await clueDlg.evaluate((d) => {
+      const row = d.querySelector('.opts');
+      const option = d.querySelector('select.type option[value="wager"]');
+      const after = option.nextSibling;
+      const list = option.parentNode;
+      const heights = [row.offsetHeight];
+      option.remove();
+      heights.push(row.offsetHeight);
+      list.insertBefore(option, after);
+      return heights;
+    });
+    assert(tall === without, `at ${width}, 💰 Everyone wagers in the Type box makes the Type row no taller (${tall}, ${without} without it)`);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
   const typed = async (field, text) => {
     await field.fill(text);
     await field.press('Tab');
