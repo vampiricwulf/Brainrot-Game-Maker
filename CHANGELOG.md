@@ -18,6 +18,10 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 - ✍ Everyone answers is greyed on a Just slides tile, in its editor and in its right-click menu, as there’s no answer to judge the typed ones against (its tooltip says so). A tile that had both plays without typed answers now: with phone buzzers, its players buzz once you press U. Its tick and its multiple choices are kept, and are back when you make it a Standard tile. (90d4a5e1, 86ce42b8)
 
+### Fixed
+
+- A wheel, dice or partner tile that was a ✍ Everyone answers tile before: where its players buzz, their phones offer Pass and say ✔ Right or ✘ Wrong, as on any such tile, and the 🖨 Answer key no longer tags it ✍ Everyone answers. (90d4a5e1)
+
 ## 2026-12-11
 
 ### Added
