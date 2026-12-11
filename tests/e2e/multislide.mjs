@@ -119,6 +119,14 @@ try {
   await only.focus();
   await page.keyboard.press('Alt+ArrowLeft');
   assert(await until(async () => (await q.inputValue()) === 'This started as a lead-in'), 'and Alt+← there comes back');
+  // The same on the Answer's tab, which never moves (the tile beside opens on its question).
+  const answerTab = tabs.getByRole('tab', { name: 'Answer slide (hidden until revealed)' });
+  await answerTab.click();
+  await page.keyboard.press('Alt+ArrowRight');
+  assert(await until(async () => (await q.inputValue()) === ''), 'Alt+→ on the Answer’s tab goes to the tile beside');
+  await answerTab.click();
+  await page.keyboard.press('Alt+ArrowLeft');
+  assert(await until(async () => (await q.inputValue()) === 'This started as a lead-in'), 'and Alt+← there comes back');
 
   await addSlide.click();
   assert(JSON.stringify(await tabNames()) === JSON.stringify(['Question 1', 'Question 2', 'Answer']), '＋ Add slide makes Question 1 · Question 2 · Answer');

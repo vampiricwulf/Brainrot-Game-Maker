@@ -333,8 +333,13 @@
       }
       return;
     }
-    if (tab === 'a') return;
-    if (e.altKey && !mod && !e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    const altArrow = e.altKey && !mod && !e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight');
+    if (tab === 'a') {
+      // (The answer never moves: a tile's window goes to the tile beside, anywhere else the browser's Back is kept off.)
+      if (altArrow && !tile) e.preventDefault();
+      return;
+    }
+    if (altArrow) {
       if (tile && (cardOpen ? list.length : n) < 2) return;
       e.preventDefault();
       moveOpen(e.key === 'ArrowLeft' ? -1 : 1);
