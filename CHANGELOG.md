@@ -24,7 +24,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Edit board in a show: a question button's window checks a card's name, shows the countdown's default and styles new text by the game being played, not the editor's copy (a4cee647).
 - The tiebreaker's and an Ask a question button's answer preview show the question above the answer when 📺 On stream has it on, as the stream does (7ef47d6c).
 - History: a change to a button on a die face or a dice total is named by the button ("Changed value of button “Ask the question”"), not the dice, as a wheel slice's is; and an undo in its question's window shows the tab it changed (df3ee475).
-- Media: the “used 3× ▾” list names a file on a die face's or a dice total's button by its place there (“Dares › question”, “Dares › pop-up”), as a wheel slice's is, not only “a face” or “a total”.
+- Media: the “used 3× ▾” list names a file on a die face's or a dice total's button by its place there (“Dares › question”, “Dares › pop-up”), as a wheel slice's is, not only “a face” or “a total” (68f357c5).
 
 ## 2026-12-10
 
