@@ -16,8 +16,8 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
-- Hosting: on a narrow window or a phone, 👁 Show value and 🙈 Hide value no longer make the line above the players wrap onto a second row, which moved the buttons under it.
-- Editor: double-clicking a very small picture on a slide opens it (or goes to 🔁 Use another picture… when its file was deleted) when the click lands on one of its resize handles too.
+- Hosting: on a narrow window or a phone, 👁 Show value and 🙈 Hide value no longer make the line above the players wrap onto a second row, which moved the buttons under it. (082a8c47)
+- Editor: double-clicking a very small picture on a slide opens it (or goes to 🔁 Use another picture… when its file was deleted) when the click lands on one of its resize handles too. (fc37dba6)
 
 ## 2026-12-11
 
