@@ -2579,6 +2579,7 @@ export function migrateSession(session: Session, game: Game): Session {
   screensFromKnowledge(session);
   buttonsFromFields(session);
   repairTokenParts(session);
+  repairPrizes(session);
   tokensFromItems(session, game);
   markCheckedGains(session);
   dropOverCards(game, session);
@@ -2933,6 +2934,23 @@ function repairTokenParts(session: Session): void {
     if (isRecord(shown)) for (const [k, v] of Object.entries(shown)) if (typeof v !== 'boolean') delete shown[k];
     if (!isRecord(shown) || !Object.keys(shown).length) delete session.shown;
   }
+}
+
+/** 💠 Prizes handed out (Session.prizes), as saved: each a tile, a player, a token, a whole number of it and when (anything else goes). */
+function repairPrizes(session: Session): void {
+  const prizes: unknown = session.prizes;
+  if (prizes === undefined) return;
+  const id = (v: unknown): v is string => typeof v === 'string' && !!v;
+  if (isRecord(prizes))
+    for (const [item, list] of Object.entries(prizes)) {
+      const kept = (Array.isArray(list) ? list : []).filter(
+        (x) => isRecord(x) && id(x.clue) && id(x.to) && id(x.token) && Number.isSafeInteger(x.n) && (x.n as number) >= 1 && Number.isFinite(x.at),
+      ) as Record<string, unknown>[];
+      for (const x of kept) if (x.from !== undefined && !id(x.from)) delete x.from;
+      if (kept.length) prizes[item] = kept;
+      else delete prizes[item];
+    }
+  if (!isRecord(prizes) || !Object.keys(prizes).length) delete session.prizes;
 }
 
 /**

@@ -20,6 +20,7 @@ const FILES = [
   ...dir('src/play/boardgame/'),
   'src/lib/boardgame/BoardSpaces.svelte',
   'src/play/host/CoverRow.svelte',
+  'src/play/host/GiveRow.svelte',
   'src/play/host/stageops.ts',
   'src/lib/stageitems.ts',
   'src/lib/slide/SlideView.svelte',
@@ -31,6 +32,7 @@ const FILES = [
   'src/lib/rpg.ts',
   'src/lib/boardgame.ts',
   'src/lib/actions.ts',
+  'src/lib/prizes.ts',
 ];
 
 /**
@@ -102,6 +104,8 @@ describe('the guard: only hidden.ts reads what the host showed or hid', () => {
       'src/play/boardgame/SpaceCard.svelte',
       'src/play/boardgame/BoardHost.svelte',
       'src/play/boardgame/BoardGameStage.svelte',
+      'src/play/host/GiveRow.svelte',
+      'src/lib/prizes.ts',
     ])
       expect(FILES).toContain(f);
     for (const line of [

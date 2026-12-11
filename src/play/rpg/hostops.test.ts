@@ -17,7 +17,8 @@ import {
   type WorldState,
 } from '../../lib/model';
 import { addScreenBeside, ensureWorld, mapState, newRpgRound, splitParty } from '../../lib/rpg';
-import { goToRound, newSession, score } from '../../lib/session';
+import { prizeShow } from '../../lib/prizes.fixtures';
+import { backToBoard, goToRound, newSession, score } from '../../lib/session';
 import { liveGame } from '../../lib/tokens';
 import { panelViewer } from '../../lib/visibility';
 import { newStatField, setShown, setStat, statNumber, undoAction } from '../../lib/toolset';
@@ -1418,6 +1419,24 @@ describe('one token menu: the same lines in the same order from every home', () 
     expect(q.text).toContain('Bob has');
     q.onok('');
     expect([statNumber(game, session, 'p0', f.crown), statNumber(game, session, 'p1', f.crown)]).toEqual([1, 0]);
+  });
+
+  it('a 💠 Prize someone else holds: the strip’s yes moves it and notes the give, in one step; the tile closed, nothing to ask', () => {
+    const { game, session, clue, f } = prizeShow();
+    setStat(session, 'b', f.mario, 1);
+    const ask: TokenAskReq = { what: 'move', field: 'mario', player: 'c', prize: { item: 'p-mario', clue: clue.id } };
+    const asking = () => tokenQuestion(game, session, ask, { viewer: panelViewer(false), oneWindow: false, home: 'strip' });
+    expect(asking()).toMatchObject({ text: 'Bob has Mario: move to Cy?', ok: 'Move' });
+    expect(asking()!.onok('')).toBeNull();
+    expect(['a', 'b', 'c'].map((p) => statNumber(game, session, p, f.mario))).toEqual([0, 0, 1]);
+    expect(session.prizes?.['p-mario']).toMatchObject([{ clue: clue.id, to: 'c', token: 'mario', n: 1, from: 'b' }]);
+    expect(session.actionLog).toHaveLength(1);
+    expect(asking()).toBeNull();
+    undoAction(session, game);
+    expect(session.prizes?.['p-mario']).toBeUndefined();
+    expect(asking()).not.toBeNull();
+    backToBoard(session, game, { markUsed: false });
+    expect(asking()).toBeNull();
   });
 
   it('every question of a 🔒 token, asked with the audience window, is masked once this is the one window', () => {

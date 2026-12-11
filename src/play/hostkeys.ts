@@ -75,7 +75,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ],
       [
         'Esc',
-        'Close the log, a tool (with its score effect not given, it asks in the check, as N does; a board game’s own roll or movement wheel says so first, Esc again closes it), Who was who or a card; on a clue: back to the board, the tile used up (with no points given and the answer not shown: put back, still to play); else clear the selection',
+        'Close the log, a tool (with its score effect not given, it asks in the check, as N does; a board game’s own roll or movement wheel says so first, Esc again closes it), Who was who or a card; on a clue: back to the board, the tile used up (with no points or prize given and the answer not shown: put back, still to play); else clear the selection',
       ],
       [
         'K or B',

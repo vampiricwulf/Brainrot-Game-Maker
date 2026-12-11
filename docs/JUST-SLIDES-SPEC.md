@@ -905,7 +905,8 @@ listed when all hold:
    until the tool closes (`AudienceView.svelte:1074`: `waiting = tileToolUp(live, info.clue) && !session.revealed`).
    So `prizesHere` takes `live` and returns nothing while `tileToolUp(live, clue)` (`live.ts:373`). Without this a
    prize in plain sight, or one uncovered on an earlier visit, would read "Give Ann: [Mario]" beside a spinning
-   wheel.
+   wheel. **Nor is anything else over the stage** (`live.overlay`, `live.cover`): what took that wheel's place (a
+   slice's pop-up or shop, dice rolled over it), a tool opened by hand, the scores, the Be right back card.
 3. The item has `gives`, and its token is a player's own number token as the show has it (`tokenOf`).
 4. **It is not still covered:** `!hiddenNow(session, { kind: 'item', el })`. One the host covered again leaves the
    group. (`hiddenIn` says false for every item with no cover, so this alone is not "viewers see it": rule 5.)
@@ -915,9 +916,11 @@ listed when all hold:
    - `el.opacity > 0`;
    - **an entrance that comes in late** (its Delay above 2 s, the line `seenAtOnce` draws for the phones,
      `buzz.ts:319`): listed only once `shownFor(el)` is at least its delay plus its duration. `shownFor` is the
-     caller's: `GiveRow` notes, for each item, when this window first had it on stage and uncovered on this visit,
-     and ticks once a second while any prize is waiting. A reload starts that clock again, as it starts the
-     entrance again on the stage. A delay of 2 s or less is listed at once: the picture is on its way in.
+     caller's: `GiveRow` notes, for each item, when its entrance began on the stage, and ticks once a second while any
+     prize is waiting (`prizeClock`). It begins as the slide comes up, the item's card or blur included; as it is
+     uncovered for one hidden outright or a text box that types its letters. The stage plays it again each time the
+     slide comes up (another slide and back, the answer shown and hidden, the tile reopened), so the clock starts
+     again then, as a reload starts it; something over the stage does not start it again. A delay of 2 s or less is listed at once: the picture is on its way in.
 
    Rules 4 and 5 together are `seenAtOnce(el)` and not hidden, with the late entrance let in when it has arrived.
    `prizes.ts` imports `seenAtOnce` from `buzz.ts`, as `CardSend.svelte:272` does for a card's words, so the
@@ -1186,7 +1189,7 @@ No migration. `GAME_VERSION` unchanged.
 | Risk | What stops it |
 | --- | --- |
 | What a covered picture gives | A prize is listed only when `hiddenNow` says it is not covered. No button, tooltip, `aria-label` or `data-` holds a token's name before that |
-| A prize in plain sight on a 🎡 / 🎲 tile, while the wheel or dice is still up | Nothing is listed while `tileToolUp` ("What it lists", rule 2): viewers have not seen the slide yet |
+| A prize in plain sight on a 🎡 / 🎲 tile, while the wheel or dice is still up; any prize under another tool, a pop-up, the scores or the Be right back card | Nothing is listed while anything is over the stage ("What it lists", rule 2): viewers do not see the slide |
 | A prize that fades in late, is see-through, or is a host-only (secret) item | Not listed until it has come in; never listed while see-through or secret (rule 5). The surprise picture set to appear after 10 s is not named at second 0 |
 | Which covered pictures give anything | The Hidden here buttons are unchanged, the same for every card. The Give group's label shows only while at least one prize is listed |
 | A 🔒 token's name | The button and the ✓ read `a token` / `some tokens` (`tokenWords` with `panelViewer(!dual)`). A masked prize that has a cover adds its card's words: `a token (3)`, so two can be told apart by what viewers already saw |
@@ -2055,7 +2058,7 @@ No change to the protocol (`src/lib/buzzproto.ts`), the server (`buzzer/src/room
 2. The panel's words for a Just slides tile name no card, file, token, value or answer. The `📽️` mark is drawn by
    `hostMarks` only.
 3. A prize is listed in the Give group only once viewers see it: uncovered, drawn for viewers (not a secret or
-   see-through item), come in if its entrance is late, and not behind the tile's own wheel or dice. Before that no
+   see-through item), come in if its entrance is late, and with nothing over the stage. Before that no
    button, tooltip, `aria-label` or `data-` attribute holds its token's name, and nothing marks which cards give
    anything (G.4).
 4. A 🔒 token is "a token" in the group, its ✓, its step, its toast and the played tile's menu.

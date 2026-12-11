@@ -1153,7 +1153,12 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     screen's 🖥 Display card, ❔ Help during the game, and that status line, whose "🖨 answer key" is a link to it,
     with 📄 Save beside it to save it as a file): every clue, answer and host note, the Final, the questions that
     ❓ Ask a question buttons ask and the tiebreaker, as a page in a window of its own or saved as a file
-    (src/lib/answerkey.ts), never drawn in the host panel or on the stage. A button's question is listed by where the
+    (src/lib/answerkey.ts), never drawn in the host panel or on the stage. Under each question slide's words comes a
+    line for every covered item on it (`cardLines`), by what viewers see of it (its card's words or number) and what's
+    under it: "Card 3: cat.png" (the item's layer name, else its words or its file's name), "Card 5 (blurred): …",
+    "Card 6 (gone): …"; on a tile's question, where an item can give a token (`SlideElement.gives`), what it gives instead
+    ("Card 3: gives Mario"), and the same of one in plain sight ("In plain sight: luigi.png gives Luigi"), 🔒 tokens by
+    name. A button's question is listed by where the
     button is (Where · Question · Answer · Notes), with what it's worth and who answers under that: a board game's under
     its round, by space or zone; an RPG's after the rounds under "World: <name>", by map, screen and object (once, when an
     object's copies on a screen's looks ask it alike, renamed or not; a look's own version, with other words or another
@@ -2561,7 +2566,7 @@ moves something adds its line there. The main keys:
 | `R` | Reveal (or hide) the answer |
 | `N` / `Shift+N` | The blue button, Next or Reveal: the round intro, a clue's next slide, 👁 Reveal answer, ▦ Done ▶ board, the Final's steps, Next turn ▶; with something left it asks first (the check), `N` again goes on anyway, except into an answer (`R`) / one step back, never asking |
 | `Shift`+click on the blue button | Its step without asking (must items still ask) |
-| `Esc` / `Shift+Esc` | Back to board (marks the tile used; with no points given and the answer not shown, ↩ Put back instead) / ↩ Put back (keep tile): the tile stays playable |
+| `Esc` / `Shift+Esc` | Back to board (marks the tile used; with no points or prize given and the answer not shown, ↩ Put back instead) / ↩ Put back (keep tile): the tile stays playable |
 | `K` or `B` | "Be right back" cover: the countdown and media wait under it, and so do phone buzzers (`HostState.held`: no buzz counts or is early, answers and wagers wait; off, the buzzers open on a new armId. `HostState.cover`, to a room that lists `'results'`: the card's words, in every phase, which phones show paused; a room from before gets `held` alone and its phones say "Paused") |
 | `Q` | 👁 Show next: the next hidden thing in 🙈 Hidden here, in its order (the cards 1, 2, 3…; a question pop-up's, when one is up; an RPG screen's hidden objects) |
 | `T` / `Shift+T` | Start/pause the countdown / 10 more seconds |

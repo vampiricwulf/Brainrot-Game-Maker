@@ -322,6 +322,31 @@ label.check:has(> input:disabled) {
 .spacer {
   flex: 1;
 }
+/* The host panel's groups of what's on stage now (🙈 Hidden here, 💠 Give): a name, then a button for each. */
+.here-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  background: var(--panel-2);
+  border-radius: 8px;
+}
+.here-group > .nm {
+  font-weight: 600;
+  margin-right: 4px;
+}
+.here-group > button.small {
+  padding: 2px 10px;
+  max-width: 100%;
+}
+/* (A touch screen: big enough for a finger.) */
+@media (hover: none) {
+  .here-group > button.small {
+    min-height: 32px;
+    min-width: 32px;
+  }
+}
 
 /* Rows that drag to reorder by their ⋮⋮ grip (dragorder.svelte.ts): a line shows where the dragged one goes. */
 .drag-row {

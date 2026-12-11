@@ -28,6 +28,7 @@
     defaultCharge,
     hasWorldRound,
     newStatField,
+    nextTokenColor,
     playerFields,
     playerTokens,
     SCORE_CURRENCY,
@@ -96,13 +97,10 @@
     });
   }
 
-  /** A new token's colors, in turn: the first one no token or stat has yet (white blends into the plates). */
-  const STAT_COLORS = ['#f58231', '#3cb44b', '#4363d8', '#911eb4', '#f032e6', '#46f0f0', '#e6194b', '#ffe119'];
   /** ＋ Add a token: a number in the next color, on the plates (in every round), so it shows on stream from the first. */
   function freshToken(): StatField {
     const f = newStatField(`Token ${tokens.length + 1}`);
-    const used = new Set((game.statFields ?? []).map((x) => x.color?.toLowerCase()));
-    f.color = STAT_COLORS.find((c) => !used.has(c)) ?? STAT_COLORS[(game.statFields?.length ?? 0) % STAT_COLORS.length];
+    f.color = nextTokenColor(game);
     f.onPlates = true;
     return f;
   }

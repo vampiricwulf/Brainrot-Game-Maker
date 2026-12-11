@@ -435,6 +435,7 @@
   import { mediaUsage, slideMediaIds } from '../lib/usage';
   import { gameSound, keyTarget, localMedia, openMediaPopup, popupFailed, remoteMedia, sounding, stopAll as stopListed } from '../lib/mediactl.svelte';
   import { registerGameFonts } from '../lib/fonts';
+  import { prizeGivenHere, prizesSaid } from '../lib/prizes';
   import { inTauri, popupBlocked, toggleFullscreen } from '../lib/platform';
   import { onDestroy, onMount, setContext, tick, untrack } from 'svelte';
   import { NEXT_GAME } from './host/nextgame';
@@ -4109,7 +4110,7 @@
   });
 
   /**
-   * Esc on an open clue. Nothing scored on it and its answer not shown: ↩ Put back (keep tile), so a reflex Esc never uses
+   * Esc on an open clue. Nothing scored on it, no 💠 prize handed out on this visit and its answer not shown: ↩ Put back (keep tile), so a reflex Esc never uses
    * a tile up. Otherwise ▦ Done ▶ board at once, and the toast says how to get it back.
    */
   function escClue(): void {
@@ -4117,7 +4118,7 @@
     const ref = session.currentClue;
     // (Before a Daily Double's or partner clue's question shows, closing it leaves the tile on the board anyway.)
     if (ownPlayers(session)?.setup) return back();
-    if (!id || !ref || (!session.revealed && !clueScored(session, id))) return cancelClue();
+    if (!id || !ref || (!session.revealed && !clueScored(session, id) && !prizeGivenHere(session, id))) return cancelClue();
     back();
     if (session.phase === 'board' && session.used[id]) toast((usedUpSaid = `${clueName(game, ref)} used up · Ctrl+Z or ↶ Reopen opens it again`));
   }
@@ -4164,6 +4165,7 @@
         { label: VERBS.tileSkip.label, onclick: () => toggleTile(clue.id) },
       ]);
     const scored = session.scoreLog.filter((x) => !x.undone && tilePoints(x, clue.id));
+    const prizes = prizesSaid(game, session, clue.id, panelViewer(!dual));
     momentMenuAt(e, at, [
       ...lead,
       { heading: clueName(game, ref) },
@@ -4172,6 +4174,7 @@
           ? scored.map((x) => `${playerName(session, x.playerId)} ${x.delta < 0 ? '' : '+'}${formatPoints(x.delta, sym)}`).join(', ')
           : 'No points given',
       },
+      ...(prizes ? [{ heading: prizes }] : []),
       { label: VERBS.tileReopen.label, onclick: () => reopenTile(clue.id) },
     ]);
   }
@@ -5931,7 +5934,7 @@
 
   /**
    * ▦ Done ▶ board as a way out (while the blue button is still 👁 Reveal answer or a slide): it asks as the blue one would.
-   * Esc's tag only while Esc does this (escClue): before the answer, with no points given, Esc puts the tile back.
+   * Esc's tag only while Esc does this (escClue): before the answer, with no points or 💠 prize given, Esc puts the tile back.
    */
   function doneItem(): StageItem {
     const esc = escIsDone();
@@ -5951,7 +5954,7 @@
     if (app.live.coverCode || showLog || app.live.overlay || askedUp(session) || session.deal?.shown || boxNext.on || rpgObject || bgSpace) return false;
     // (A stage item picked, or a placed picture: Esc puts it down first, itemKey's.)
     if (itemPicked()) return false;
-    return !ownPlayers(session)?.setup && (session.revealed || clueScored(session, id));
+    return !ownPlayers(session)?.setup && (session.revealed || clueScored(session, id) || prizeGivenHere(session, id));
   }
 
   /**
@@ -7936,6 +7939,7 @@
         onslide={slideStep}
         onback={() => back()}
         oncancelclue={cancelClue}
+        onasktoken={askToken}
         askcancel={stageAsk ?? tokenQuestionAsked ?? scoreQuestion ?? keepQuestion ?? kickQuestion ?? takeBackQuestion}
         onreopen={reopenTile}
         onanswerkey={(save) => void answerKey(save)}

@@ -56,6 +56,7 @@ import { playerFields, statsProblems, tokenCheckWords } from './toolset';
 import { STAGE_VIEWER, statSeenBy } from './visibility';
 import { actionProblem, allActions, objectsWhere } from './refs';
 import { scoreEffect } from './actions';
+import { prizeProblem } from './prizes';
 import { dealSetupProblems, partName } from './deals';
 import type { Verdict } from './shrink/playable';
 import { aOrAn, fixBoxName } from './shrink/words';
@@ -523,6 +524,7 @@ export function validate(game: Game, room: Checking = {}): Problem[] {
     out.push(...boardChoiceProblems(round, r.name, i));
     out.push(...wagerChoiceProblems(game, round, i));
     out.push(...rewardProblems(game, round, r.name, i));
+    out.push(...prizeProblems(game, round, r.name, i));
   });
   // The tiebreaker once ticked on: a tie at the end offers it as the main button, so an empty one puts a blank slide on stream.
   const tb = game.tiebreaker;
@@ -904,6 +906,52 @@ export function rewardProblems(game: Game, round: BoardRound, name: string, tab:
   if (hidden.length)
     out.push({
       text: `${name}: ${plural(hidden.length, '🎁 reward')} give${hidden.length === 1 ? 's' : ''} a 🔒 token viewers don’t see: given quietly (viewers see "a token changed"), and never on its tile`,
+      tab,
+      level: 'info',
+      place: hidden[0],
+    });
+  return out;
+}
+
+/**
+ * 💠 A board's prizes (pictures and words on its tiles' question slides that give a token) that give nothing (the token
+ * deleted, made a stat, or not each player's own), or that give a 🔒 token viewers don't see (only a note). Each said
+ * once, at the first such item, by the round alone: the checklist may be on stream. (Not on a 💰 Everyone wagers tile,
+ * where nothing is handed out.)
+ */
+export function prizeProblems(game: Game, round: BoardRound, name: string, tab: number): Problem[] {
+  const bad: { place: Place; why: string }[] = [];
+  const hidden: Place[] = [];
+  for (const c of round.categories)
+    for (const cl of c.clues) {
+      if (cl.empty || isWagerTile(cl)) continue;
+      for (const s of questionSlides(cl)) {
+        for (const el of s.elements) {
+          if (!el.gives) continue;
+          const more = cl.extraSlides?.find((x) => x === s);
+          const place: Place = {
+            tab: 'round',
+            round: round.id,
+            part: { kind: 'clue', category: c.id, clue: cl.id, side: 'q', ...(more ? { slide: more.id } : {}), element: el.id },
+          };
+          const why = prizeProblem(game, el.gives);
+          const f = game.statFields?.find((x) => x.id === el.gives!.token);
+          if (why) bad.push({ place, why });
+          else if (f && !statSeenBy(f, STAGE_VIEWER)) hidden.push(place);
+        }
+      }
+    }
+  const out: Problem[] = [];
+  if (bad.length)
+    out.push({
+      text: `${name}: ${plural(bad.length, 'picture')} give${bad.length === 1 ? 's' : ''} nothing (${bad[0].why}): pick another under 💠 Prize`,
+      tab,
+      level: 'warn',
+      place: bad[0].place,
+    });
+  if (hidden.length)
+    out.push({
+      text: `${name}: ${plural(hidden.length, 'picture')} give${hidden.length === 1 ? 's' : ''} a 🔒 token viewers don’t see: handed over quietly (the host panel says "a token")`,
       tab,
       level: 'info',
       place: hidden[0],

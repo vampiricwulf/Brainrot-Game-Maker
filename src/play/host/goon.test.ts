@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from '../../lib/testgame';
 import {
+  newImageEl,
   newSlidesRound,
   scoreCardAction,
   setSlideText,
@@ -11,6 +12,7 @@ import {
   type FinalRound,
   type Game,
   type Session,
+  type SlideElement,
   type WheelSegment,
 } from '../../lib/model';
 import { applyScore, goToRound, newSession, openClue, questionNext, removePlayer, startTiebreaker, stepSlide, undo } from '../../lib/session';
@@ -20,7 +22,9 @@ import { draftPick, openDice, openWheel, quickDice, scoreCards, spinWheel, toggl
 import { newWheel } from '../../lib/tools';
 import { ensureBoard, HOP_MS, movePlayer, newBoardGameRound } from '../../lib/boardgame';
 import { moveNow, rollMover, runLanding, runSpace, sendNow } from '../boardgame/bgops';
-import { undoAction } from '../../lib/toolset';
+import { newStatField, undoAction } from '../../lib/toolset';
+import { givePrize, prizeGiven, takePrizeBack } from '../../lib/prizes';
+import { HOST_VIEWER } from '../../lib/visibility';
 import { describeAction } from '../../lib/actions';
 import {
   answersBoxWords,
@@ -383,6 +387,30 @@ describe('what’s left (3.4)', () => {
     delete clue.noAnswer;
     s.revealed = true;
     expect(left({})[0][0]).toBe('loss: Ann is answering and has no points for this clue yet.');
+  });
+
+  it('A: a player handed a 💠 Prize on this visit isn’t asked about, with or without an answer step; taken back, they are', () => {
+    for (const noAnswer of [true, false]) {
+      const { g, s } = setup();
+      const clue = board(g).categories[0].clues[1];
+      if (noAnswer) clue.noAnswer = true;
+      g.statFields = [{ ...newStatField('Mario'), id: 'mario', min: 0 }];
+      const prize: SlideElement = { ...newImageEl('m'), id: 'pic', gives: { token: 'mario', qty: 2 } };
+      clue.questionSlide.elements.push(prize);
+      openClue(s, REF, g);
+      if (!noAnswer) s.revealed = true;
+      const left = (selected: string[]) => {
+        const c = ctx(g, s, { selected });
+        return leftNow(c, mainStep(c)!);
+      };
+      expect(left(['a'])).toHaveLength(1);
+      expect(givePrize(g, s, prize, 'a', { viewer: HOST_VIEWER }).did).toBe('given');
+      expect(left(['a'])).toEqual([]);
+      // (Two picked, one of them given nothing: the other only.)
+      expect(left(['a', 'b'])[0].text).toMatch(/^Bob is /);
+      takePrizeBack(g, s, 'pic', prizeGiven(s, 'pic')[0].at);
+      expect(left(['a'])[0].text).toMatch(/^Ann is /);
+    }
   });
 
   it('A: an older Daily Double ticked No answer still asks about its player, worth nothing or not', () => {

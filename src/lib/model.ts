@@ -77,8 +77,20 @@ export interface ElementBase {
    * nothing in its place, the host's copy (two windows) sees it faded. What's uncovered is the session's (Session.reveals).
    */
   cover?: Cover;
+  /**
+   * A 💠 Prize: what it hands a player in play (a tile's question slides only: elsewhere it is kept and does nothing):
+   * which token, and how many (left out: 1; a one-of-a-kind token: always 1). The host presses its button in the panel's
+   * Give group, once viewers can see it (prizes.ts).
+   */
+  gives?: Gives;
   /** Never shown on stream. */
   hostNotes?: string;
+}
+
+/** What a 💠 Prize gives (ElementBase.gives): a player's token, and how many of it (left out: 1). */
+export interface Gives {
+  token: Id;
+  qty?: number;
 }
 
 /**
@@ -448,7 +460,7 @@ export interface GameAudio {
   blocked?: Id;
   /** RPG: through a doorway (or a way that leads somewhere else). */
   doorway?: Id;
-  /** RPG: a player picks something up. */
+  /** A player picks something up (RPG), or is handed a 💠 Prize. */
   pickUp?: Id;
   /** Buying or selling in a shop. */
   coin?: Id;
@@ -1467,6 +1479,20 @@ export interface AskedQuestion {
   revealed?: boolean;
 }
 
+/**
+ * One 💠 Prize handed over (Session.prizes): the tile it was on, who got it, which token and how many, and when
+ * (Date.now(), against Session.clueAt: on this visit to the tile, or an earlier one). `from`: the player a one-of-a-kind
+ * token was moved from, so taking it back gives it back to them.
+ */
+export interface PrizeGiven {
+  clue: Id;
+  to: Id;
+  token: Id;
+  n: number;
+  at: number;
+  from?: Id;
+}
+
 export interface Session {
   gameId: Id;
   players: Player[];
@@ -1642,6 +1668,8 @@ export interface Session {
    * is deleted. Read only through hidden.ts.
    */
   reveals?: Reveals;
+  /** 💠 Prizes handed out from tiles' slides this show (prizes.ts), by the item's id, oldest first. */
+  prizes?: Record<Id, PrizeGiven[]>;
   /** legacy: migrateSession only (Covered items the host uncovered, by item id: reveals' `item:` entries now). */
   uncovered?: Record<Id, true>;
   /**
@@ -3204,6 +3232,21 @@ export function repairElement(el: SlideElement): void {
   }
   repairNumbers(el);
   repairCover(el);
+  repairGives(el);
+}
+
+/**
+ * What a 💠 Prize gives, written by hand: only a picture or a text box gives, a token by its id, a whole number of it (1
+ * is left out). Whether the token exists is the checklist's to say (validate.ts prizeProblems), as a pile's is.
+ */
+export function repairGives(el: { kind?: unknown; gives?: unknown }): void {
+  if (el.gives === undefined) return;
+  const g = el.gives;
+  if (!isObj(g) || typeof g.token !== 'string' || !g.token || (el.kind !== 'image' && el.kind !== 'text')) return void delete el.gives;
+  if (g.qty === undefined) return;
+  const n = Math.max(1, Math.round(Number(g.qty)) || 1);
+  if (n > 1 && Number.isSafeInteger(n)) g.qty = n;
+  else delete g.qty;
 }
 
 /** A cover written by hand: an unknown look is a card, a label isn't longer than COVER_LABEL_MAX; anything else isn't a cover. */

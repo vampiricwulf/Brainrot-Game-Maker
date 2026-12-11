@@ -114,7 +114,7 @@ export const VERBS = {
   done: {
     label: '▦ Done ▶ board',
     key: 'Esc',
-    title: 'Esc: back to the board (marks the tile used; with no points given and the answer not shown, Esc puts it back instead)',
+    title: 'Esc: back to the board (marks the tile used; with no points or prize given and the answer not shown, Esc puts it back instead)',
   },
   putBack: { label: '↩ Put back (keep tile)', key: '⇧Esc', title: 'Shift+Esc: back to the board without using up this tile' },
 
