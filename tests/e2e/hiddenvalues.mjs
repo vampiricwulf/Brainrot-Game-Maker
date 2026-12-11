@@ -551,6 +551,32 @@ try {
     assertEq(heights, [heights[1], heights[1], heights[1]], `at ${width}×${height} the status line is as tall with the long words as with the value`);
   };
   await lineHolds(360, 740);
+  // At every width of a phone, not one only: where the line is about to wrap depends on the machine's letters. (The "?"
+  // is far narrower than the value it turns into; long words are cut to the same least width.)
+  for (const [id, worth] of [
+    ['wide', '$600'],
+    ['bare', '$777'],
+  ]) {
+    await shown.setViewportSize({ width: 1280, height: 720 });
+    await shown.keyboard.press('Escape');
+    await open(shown, id);
+    const hidden = await line(valueChip(shown));
+    /** @type {string[]} */
+    const moved = [];
+    for (let width = 320; width <= 420; width += 4) {
+      await shown.setViewportSize({ width, height: 740 });
+      await sleep(100);
+      const before = await lineHeight();
+      await shown.keyboard.press('v');
+      await until(async () => (await line(valueChip(shown))) === worth, { what: `${worth} in place of “${hidden}” at ${width} px` });
+      const after = await lineHeight();
+      if (after !== before) moved.push(`${width} px: ${before} to ${after}`);
+      if (await valueChip(shown).evaluate((e) => e.scrollWidth > e.clientWidth)) moved.push(`${width} px: ${worth} cut short`);
+      await shown.keyboard.press('v');
+      await until(async () => (await line(valueChip(shown))) === hidden, { what: `“${hidden}” again at ${width} px` });
+    }
+    assertEq(moved, [], `320 to 420 px wide: the status line is as tall with ${worth}, whole, as with “${hidden}”`);
+  }
   await shown.setViewportSize({ width: 1280, height: 720 });
   await shown.keyboard.press('Escape');
   await open(shown, 'wider');
