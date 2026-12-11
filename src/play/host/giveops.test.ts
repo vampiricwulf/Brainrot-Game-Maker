@@ -21,6 +21,7 @@ function panel() {
     ...s,
     wait: (ms: number) => (now += ms),
     give: (e = at(1)) => givePress(guard, e, s.game, s.session, s.peach, 'a', { viewer: HOST_VIEWER }),
+    giveTix: (e = at(1)) => givePress(guard, e, s.game, s.session, s.tix, 'a', { viewer: HOST_VIEWER }),
     take: (e = at(1)) => takePress(guard, e, s.game, s.session, 'p-peach', peach()[0]),
     given: () => [peach().length, tokenCount(s.game, s.session, 'a', s.f.peach), s.session.actionLog?.length ?? 0],
   };
@@ -48,6 +49,18 @@ describe('💠 Give’s clicks', () => {
     p.wait(200);
     expect(p.give(at(2))).toBeNull();
     expect(p.given()).toEqual([0, 0, 2]);
+  });
+
+  it('by the keys, two prizes one right after the other are both given: a key’s click has no place on screen', () => {
+    const p = panel();
+    const key = at(0, 0, 0);
+    expect(p.give(key)).toEqual({ did: 'given' });
+    p.wait(200);
+    expect(p.giveTix(key)).toEqual({ did: 'given' });
+    expect(tokenCount(p.game, p.session, 'a', p.f.tix)).toBe(3);
+    // (And its ✓.)
+    p.wait(200);
+    expect(p.take(key)).toBe('');
   });
 
   it('says what a take-back couldn’t do', () => {

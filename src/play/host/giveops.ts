@@ -9,8 +9,12 @@ import type { ClickGuard } from './guard';
 
 type Click = Pick<MouseEvent, 'detail' | 'clientX' | 'clientY'>;
 
-/** A click on a control that puts another in its place goes through (the guard notes it). */
-const goes = (guard: ClickGuard, control: string, e: Click): boolean => guard.press(control, e.detail, { x: e.clientX, y: e.clientY, redraw: true }) === 'go';
+/**
+ * A click on a control that puts another in its place goes through (the guard notes it). A key on a focused button
+ * (detail 0) has no place: its 0, 0 is no spot two buttons share.
+ */
+const goes = (guard: ClickGuard, control: string, e: Click): boolean =>
+  guard.press(control, e.detail, { ...(e.detail >= 1 ? { x: e.clientX, y: e.clientY } : {}), redraw: true }) === 'go';
 
 /** A click on a prize's button: what came of it (givePrize), or null for the rest of a double-click. */
 export function givePress(
