@@ -94,18 +94,22 @@ describe('the tile as a Final (wagerView, currentFinal)', () => {
 
   it('viewers get none of its wagers, nor a typed answer not on screen yet', () => {
     const { game, session, clue } = wagerShow();
+    // Ids with the wagers' digits in them, as a random one may have: they say nothing of the wagers.
+    session.gameId = '1c0de333-466e-4819-a819-983777deeda8';
+    clue.id = '777a333b-466e-4819-a819-333deeda8777';
     putUp(session, game);
     wagersIn(session, { a: 777, b: 333, c: 0 });
     session.final!.answers = { a: { text: 'a secret guess', n: 1 }, b: { text: 'another', n: 1 } };
     session.final!.wagerFrom = { a: 'phone' };
     session.finals = { [clue.id]: { state: session.final!, step: 'wagers' } };
+    // A wager as a number of its own, however it's written: an id or a time stamp can hold the same digits by chance.
     const seen = JSON.stringify(forViewers(session));
-    for (const secret of ['777', '333', 'a secret guess', 'another', 'phone']) expect(seen, secret).not.toContain(secret);
+    for (const secret of [/\b777\b/, /\b333\b/, /a secret guess/, /another/, /phone/]) expect(seen).not.toMatch(secret);
     finalShow(session, 'a');
     finalShowAnswer(session, 'a');
     const then = JSON.stringify(forViewers(session));
-    expect([then.includes('777'), then.includes('a secret guess')]).toEqual([true, true]);
-    expect([then.includes('333'), then.includes('another')]).toEqual([false, false]);
+    expect([/\b777\b/.test(then), then.includes('a secret guess')]).toEqual([true, true]);
+    expect([/\b333\b/.test(then), then.includes('another')]).toEqual([false, false]);
   });
 
   it('its question slides step as a Final’s do', () => {
