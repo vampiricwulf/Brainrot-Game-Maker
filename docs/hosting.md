@@ -577,7 +577,10 @@ latecomer's phone can be checked mid-show. Opening a tile ends a test that's run
 
 - The buzzers open when the clue does, or when you press `U` (**🔔 Open the buzzers**), as **⚖ Rules › Countdown** says.
   Changed during the game, it counts from the next clue. On a 📽️ **Just slides** tile they always wait for `U`: until
-  then `1`–`9` only picks a player (the phones still say "Get ready…", with no Pass) and `0` lets go of them.
+  then `1`–`9` only picks a player (the phones still say "Get ready…", with no Pass) and `0` lets go of them. Use it to
+  give one player a task of their own, as on a Daily Double, then press `U` if the others may have a go too: it opens the
+  buzzers for everyone, also once that player is marked ✔ or ✘. Without phone buzzers the player you pick shows as
+  answering, and you can pick more (or everyone, with `0`).
 - The fastest reaction wins, timed on each phone, so the usual delay of a phone's connection doesn't cost the buzz. A very
   slow one (more than about 0.4 s there and back) can still lose a close race.
 - Every buzz is listed in the panel, fastest first. A wrong answer locks that player out and the next one answers.

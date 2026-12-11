@@ -496,8 +496,8 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   category and `Alt`+`↑`/`↓` on a tile for its row, the keys going with it). Duplicate a category. Make a tile a
   **⬚ Empty tile** (its one name: the clue editor's "⬚ Empty tile (not played)", the tile menu's ⬚ Empty tile).
 - A tile's right-click menu has a **Make it a…** group, the kind it is ticked: Standard · ⭐ Daily Double · 🤝 Partner
-  clue · 🎡 Wheel tile… · 🎲 Dice tile… · 💰 Everyone wagers · 📽️ Just slides, then ✍ Everyone answers (standard tiles; on or off), 🚫 No Pass (on or off, one
-  step; ticked and greyed where it's always on, its tooltip saying why) and ⬚ Empty tile. A wheel or dice tile opens
+  clue · 🎡 Wheel tile… · 🎲 Dice tile… · 💰 Everyone wagers · 📽️ Just slides, then ✍ Everyone answers (standard tiles; on or off; greyed
+  and unticked on a Just slides one, its tooltip saying why), 🚫 No Pass (on or off, one step; ticked and greyed where it's always on, its tooltip saying why) and ⬚ Empty tile. A wheel or dice tile opens
   the clue editor with the keys in its Which wheel / Which dice box. Which wheel lists 🎯 Pick a player, the game's own
   wheels, a **Ready-made (adds a copy to the game)** group (the wheels of 🎡 › 📋 Ready-made wheel ▾: picked, one is added to the game and the tile
   uses it, one undo step) and ＋ Add wheel…. In play, a wheel or dice tile with nothing to ask says so in the host
@@ -519,13 +519,15 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   with no Reveal step (§6.3), say a board of covered pictures the host uncovers as the players (or teams) pick them. Its
   editor is a slides round's: tabs Slide 1, Slide 2… and its 🤫 cards, no Answer tab or box, the first quick box **Text**,
   no ⧉ Same as the answer. A line under the options says Next (N) goes back to the board after the last slide, then what
-  its phones do (a ✍ tile's box opens with the tile and never locks; else, in a game with phone buzzers, they stay off
-  until `U`), then that its answer slide is kept, if anything is on it. The Value box's tooltip says that at 0 ▦ Done
-  never asks about a picked player's points. Its answer slide is kept, unused, until it's given another Type, and the
-  checklist and the validation panel don't count it as a missing answer. Picking the Type says so in a toast.
-  - What it keeps turns up nowhere in its editor: ＋ Multiple choice starts with four empty choices (`startingChoices`), a
-    card's bar never says it shows the answer, and a 👁 Show / 🙈 Hide button offers nothing hidden on that slide (one
-    aimed there already keeps it). The History's places for its slides are "Slide", "Slide 2".
+  its phones do (in a game with phone buzzers, they stay off until `U`), then that its answer slide is kept, if anything
+  is on it. The Value box's tooltip says that at 0 ▦ Done never asks about a picked player's points. Its
+  answer slide is kept, unused, until it's given another Type, and the checklist and the validation panel don't count it as a missing answer. Picking the Type says so in a toast.
+  - ✍ Everyone answers is greyed and unticked on it, its tooltip saying why (there's no answer to judge the typed ones
+    against) and that a Standard tile has it. A tick and multiple choices set before are kept with no effect
+    (`takesTyped` in model.ts: what every part of play, the board's marks and the checks ask, never `Clue.everyone`
+    itself), as on a Daily Double, and are back with Standard. Until then the tile plays without typed answers.
+  - What it keeps turns up nowhere in its editor: a card's bar never says it shows the answer, and a 👁 Show / 🙈 Hide button
+    offers nothing hidden on that slide (one aimed there already keeps it). The History's places for its slides are "Slide", "Slide 2".
   - On the board page it wears 📽️ (", just slides" in its spoken label) and no red "No answer"; with its first slide
     empty it says "Nothing on its slide yet".
   - A Daily Double, partner clue, wheel or dice tile ticked No answer before this was a Type keeps both (no new one can be
@@ -2111,7 +2113,7 @@ there.
      countdown runs out or it's judged, it opens the check instead, as the blue button would (`R` shows it any time, and in
      the check `R` or a click on 👁 Reveal anyway); while a steal is open (until it's stolen or missed by everyone) it
      says how the steal goes on, as Enter does.
-   - *✍ Everyone answers* (a standard tile with the box ticked, with phone buzzers): nobody buzzes; every player types
+   - *✍ Everyone answers* (a standard tile with the box ticked, never a 📽️ Just slides one, with phone buzzers): nobody buzzes; every player types
      an answer on their phone (a team: anyone on it) until the answer is shown, or until the host judges theirs (then
      it's locked on their phone, which says how it went in green or red, "✔ Right! +$200" / "✘ Wrong −$200", over the
      answer they sent; undoing the mark takes that away and opens it again, and once they change it, redo doesn't bring
@@ -2168,7 +2170,7 @@ there.
      "Slide 2 of 5 (on screen)" and no Answer, and the host's own board marks a Just slides tile 📽️. The answer slide it
      keeps, unused, is drawn, offered, copied and compared nowhere. Scoring works as on any clue.
      **Its phone buzzers stay off until U**, whatever Open the buzzers says (`buzzOpensShut`, `buzzWaitsForU` in buzz.ts:
-     every such tile that buzzes at all, so not a ✍ one, a Daily Double, a partner clue or a wheel or dice tile with nothing
+     every such tile that buzzes at all, so not a Daily Double, a partner clue or a wheel or dice tile with nothing
      to ask). Until then a player picked (1–9, a click) is only picked, for ✔ / ✘ / ＋ / −: nobody is answering on the stage
      or the phones, which say "Get ready… / Don't buzz yet" with no Pass; `0` lets go of the pick and opens nothing, there's
      no ↺ Reset, and the buzzers' row says "Buzzers off on this tile until you open them (U) · 1–6 only picks a player, 0
@@ -2176,8 +2178,8 @@ there.
      buzz-in tile from then on, till it's opened again, and viewers see "🔔 Buzz now!" as in a game set to "When I press U". Its row then says ▦ Done ▶ board where an ordinary tile's says
      reveal the answer.
      **▦ Done's check asks about a picked player only with points to give**: "Ann is picked and has no points for this tile
-     yet." when the amount its buttons would give (the Amount box, else the tile's value) isn't 0, never at 0; nor, on a ✍
-     one, about the answers not judged when that amount is 0.
+     yet." when the amount its buttons would give (the Amount box, else the tile's value) isn't 0, never at 0.
+     A tile from before with ✍ Everyone answers ticked too plays like any other: no typed answers, the same buzzers.
 3. Optional timer starts automatically or manually: ⚖ Rules › Countdown's **Start the countdown when a question shows**
    starts it as a clue opens, the tiebreaker opens or a question pop-up shows (`autoTimer`; actions.ts for the pop-up,
    leaving a clue's countdown already running alone), at the question's own seconds, else `defaultTimerSeconds` (0:

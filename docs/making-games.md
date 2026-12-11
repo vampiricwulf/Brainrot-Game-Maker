@@ -91,6 +91,8 @@ video, audio or YouTube, arranged freely.
   when it isn't worth points, and **▦ Done ▶ board** never asks about a picked player. With phone buzzers on, they stay off
   on it until you press `U`. (Tiles ticked **No answer** in an earlier version are Just slides tiles now. A Daily Double, a
   partner clue, a wheel or a dice tile ticked so stays what it is; its editor says so, and can give it an answer step.)
+  **✍ Everyone answers** is greyed on it, as there's no answer to judge the typed ones against: a tile that had it ticked
+  plays without typed answers, and has its tick back when you make it Standard.
 - **A hidden value**: tick **🙈 Hidden in play** beside a tile's **Value**. Viewers then see **?** in its place on the board,
   in the caption and on their phones, or the words you type in **Tile shows** ("Mystery"), until you press **👁 Show value**
   (`V`) in play or give points for the tile. With one window the host panel doesn't say it either. Words in Tile shows

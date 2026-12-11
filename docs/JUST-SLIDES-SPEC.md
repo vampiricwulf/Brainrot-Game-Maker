@@ -5,7 +5,9 @@
 (the Type, the gives, hidden values), joined here and made to agree with each other and with round 4. Where a part and
 this text differ, this text wins: 6.3 lists what the join changed. Nothing here is built. Nothing was run: every claim
 is read from code. **Reviewed once since** (22 findings, each checked against the code, lane A then at `4e6bb31e`):
-6.6 lists what that changed, so a builder who read the first text can see what moved.
+6.6 lists what that changed, so a builder who read the first text can see what moved. **Changed by the owner after it
+shipped** (2026-12-11): ✍ Everyone answers is greyed on a Just slides tile and has no effect there. The rows below say
+so; the decision is at the end of this file.
 
 **Where a line number is from.**
 
@@ -123,7 +125,8 @@ the app are plain and short, for a game host and not a programmer.
   answer step (answer 5). The ones that exist stay and play (T.5).
 - A change to what the phones say while their buzzers are shut ("Get ready… / Don't buzz yet"): it would need a phone
   page change and a deploy.
-- A way to close typed answers on a ✍ tile with no Reveal (a gap that exists today, T.5).
+- A way to close typed answers on a ✍ tile with no Reveal: not needed since 2026-12-11, as no such tile takes typed
+  answers (the owner's decisions after the release, at the end).
 - A give from under a card, a click on the stage that gives, drag to a plate, a "Give to" line on the picture's or the
   stage's menu, a key that gives.
 - Prizes on a slides round, a Final, the tiebreaker, a button's question, an answer slide or a card.
@@ -249,10 +252,9 @@ with a card: no empty column where the Answer box was.
 
 Then one sentence more, by what the tile's phones will do, so the line never promises what the show does not do:
 
-- ✍ Everyone answers ticked: `✍ Phones get a box to type in as soon as the tile opens. It never locks: there is no
-  answer to reveal.` (U does nothing for a ✍ tile, so the buzzers' sentence is left out. T.5 has the gap.)
-- else, when the game has phone buzzers on (`game.settings.buzzer`, `model.ts:340`, set on the pre-game screen):
-  `Phone buzzers stay off until you press U.`
+- when the game has phone buzzers on (`game.settings.buzzer`, `model.ts:340`, set on the pre-game screen):
+  `Phone buzzers stay off until you press U.` (A ✍ tick kept from another Type has no effect, so it has no sentence of
+  its own: the owner's decision of 2026-12-11.)
 - else nothing more.
 
 and, while the kept answer slide has something on it: `Its answer slide is kept: pick another Type to get it back.`
@@ -277,7 +279,7 @@ is the usual value for these tiles.
 
 | Setting | On a Just slides tile |
 | --- | --- |
-| ✍ Everyone answers, Multiple choice | **Stay**, as on Standard (tiles that have both today lose nothing). The known gap stays: T.5, and the line says it. ＋ Multiple choice never fills choice A from the kept answer (T.4) |
+| ✍ Everyone answers, Multiple choice | **Greyed and unticked** (the owner, 2026-12-11; it had stayed as on Standard): there is no answer to judge the typed ones against, and the box's tooltip says so. The tick and the choices are kept with no effect (`takesTyped`, `model.ts`), as the answer slide is: they are back with Standard |
 | 🚫 No Pass | Stays, the author's tick. It matters once U has opened the buzzers |
 | Value, 🙈 Hidden in play under it (area H), Tile shows, tile image | Stay. Value 0 is common; it decides the Done check (the Value box's tooltip says so, above) |
 | 🎁 Reward (the tile's own, or its category's or row's) | Stays and works as on any tile: the board tile wears its 🎁 badge and a ✔ Right gives it (Enter with one player picked). A Just slides tile in a row or category with a 🎁 **inherits it, as today**; the maker stops that with the tile's own 🎁 set to None. Not changed: a tile ticked No answer does this now, and a silent change would take a reward off tiles that count on it. Area G gives the 🎁 button and the picture's 💠 Prize section words that tell them apart (G.2) |
@@ -348,9 +350,9 @@ was moved on purpose.
 | Esc, Shift+Esc | As today, and area G's rule: after a prize was given on this visit, Esc is ▦ Done (G.2) |
 
 **The show: phone buzzers** (answer 4). Applies to **every tile with `noAnswer`** that buzzes at all: Just slides
-tiles, the existing No answer tiles, an older wheel or dice combination once its question is up. Not to a ✍ tile (it
-does not buzz), a Daily Double or a partner clue (they have their own players; a partner clue's steal still opens the
-buzzers at once, which is the clue's own step), nor a wheel or dice tile with nothing to ask.
+tiles (one with ✍ ticked before too: its tick has no effect), the existing No answer tiles, an older wheel or dice
+combination once its question is up. Not to a Daily Double or a partner clue (they have their own players; a partner
+clue's steal still opens the buzzers at once, which is the clue's own step), nor a wheel or dice tile with nothing to ask.
 
 One helper in `src/lib/buzz.ts`, beside `buzzNeverOpened` (`:254-255`):
 
@@ -418,8 +420,8 @@ item already works out (`:811`: the Amount box if the host typed a number, else 
 - **It reads the real amount even when the value is hidden** (area H masks the buttons' words as "+?"). So in one
   window a check that appears tells a viewer who knows the app that the tile is not worth 0. Accepted: the other
   ways (always ask, never ask) are worse for the host, and the next press shows the value anyway.
-- The same rule for a ✍ tile's "not judged yet" item (`judgeItems`, `:861-910`): on a tile with `noAnswer` worth 0 it
-  is not asked ("nobody gets points" is not a loss at 0). This goes one step past the owner's words (6.2).
+- A ✍ tile's "not judged yet" item (`judgeItems`, `:861-910`) never comes up here: no tile with `noAnswer` takes typed
+  answers (2026-12-11; it was left out at 0 before).
 
 **The show: the status line and the host's info box.**
 
@@ -445,8 +447,8 @@ hidden · " and "reveal the answer": `🔔 A steal: the others can answer`, `Nob
 The host's info box (`HostInfo.svelte:281-297`, audience window open): on a tile with `noAnswer` the label is
 `Slide (on screen)` or `Slide 2 of 5 (on screen)`, "Next slide" stays, and **the Answer label and box are not drawn**.
 
-The host's own board (`markOf`, `Board.svelte:32-39`, under `hostMarks` only): a Just slides tile that is not ✍ wears
-`📽️`, words `just slides`, after the ✍ case.
+The host's own board (`markOf`, `Board.svelte:32-39`, under `hostMarks` only): a Just slides tile wears
+`📽️`, words `just slides`, one with ✍ ticked before too.
 
 The keys list (`hostkeys.ts:311-312`, U's line) gains: `On a 📽️ Just slides tile the buzzers stay off until U: 1–9
 only picks a player till then, and 0 lets go`.
@@ -457,7 +459,7 @@ only picks a player till then, and 0 lets go`.
 | --- | --- | --- |
 | 1 | Type box, "Make it a…" | `📽️ Just slides` |
 | 2 | History | `Made Memes $400 a Just slides tile` |
-| 3 | Editor line | `📽️ Just slides: no answer slide. After the last slide, Next (N) goes back to the board.` then, a ✍ tile: `✍ Phones get a box to type in as soon as the tile opens. It never locks: there is no answer to reveal.`; else, a game with phone buzzers on: `Phone buzzers stay off until you press U.` |
+| 3 | Editor line | `📽️ Just slides: no answer slide. After the last slide, Next (N) goes back to the board.` then, in a game with phone buzzers on: `Phone buzzers stay off until you press U.` |
 | 3a | The Value box's tooltip on a Just slides tile | `Points a ✔ Right gives here. At 0, ▦ Done never asks about a picked player’s points.` |
 | 4 | Editor line, kept answer | `Its answer slide is kept: pick another Type to get it back.` |
 | 5 | Toast, switching with an answer written | `The answer slide is kept, not shown: pick another Type to get it back` |
@@ -550,7 +552,7 @@ answer (…)`.
 | `checklist.ts:49-64` `answerCardAt` (what that ⧉ copies) | returns null for a tile with `noAnswer` (`found` gets the holder: one test there), so no press can copy an answer the maker does not see onto a card that goes to a player's phone |
 | `validate.ts:748` `cardNameProblems(…, slidesOfClue(cl), …)` ("its name repeats… the answer") | on a tile with `noAnswer`: `questionSlides(cl)` in place of `slidesOfClue(cl)` (`model.ts:2205`, which adds the answer slide) |
 | The card bar's `answer` (`ClueEditor.svelte:957`; `CardBar.svelte:57`, `:90`: "This card shows the answer", and its name check) | `answer` becomes optional on `CardBar`; a tile with `noAnswer` passes none, wherever the bar is mounted for a tile (the body's, if E6 landed) |
-| `ChoicesEditor.svelte:51-58` `start()` (＋ Multiple choice fills choice A from the answer, marks it ✔ Right) | reads no answer when its owner has `noAnswer`: four empty choices, the plain note "Added multiple choice to …" |
+| `ChoicesEditor.svelte:51-58` `start()` (＋ Multiple choice fills choice A from the answer, marks it ✔ Right) | never there on a tile with `noAnswer` (2026-12-11; it made four empty choices before) |
 | `HostInfo.svelte:317` (a 🤫 card marked as showing the answer, `sameAsAnswer(clue, c)`) | false on a tile with `noAnswer` |
 | `validate.ts:407` (`noQ`: "1 clue with no question") | does not count a tile with `noAnswer`; those are counted apart and said as `Round 1: 1 tile with nothing on its slide` (warn, the same `tab`), the board page's words for the same tile |
 | `find.ts:104-105` (a hit's place, "… › Question" / "… › Question 2") | on a tile with `noAnswer`: "… › Slide" / "… › Slide 2", the open tile's tab names |
@@ -574,7 +576,7 @@ media file's use). A builder who meets a reader of `answerSlide` not in this tab
 | --- | --- |
 | **Two windows** | The host's info box has no Answer. The host's own board wears `📽️`. The status line says `📽️ Just slides`. Viewers see the slides, and nobody "answering" before U in a game with phone buzzers |
 | **One window** | The same panel words; none names a card, file, token, value or answer. The kept answer slide is in no reader that draws. The `📽️` mark is under `hostMarks` only, so never on the board viewers see. The buzzers' row and the status line keep their one height; no box is added; the stage keeps its size |
-| **Phones** | "Get ready… / Don't buzz yet" until U, no Pass until U, then as any buzz-in tile. A ✍ tile's typing box from the open, as today. Nothing changes in `buzzer/` |
+| **Phones** | "Get ready… / Don't buzz yet" until U, no Pass until U, then as any buzz-in tile, with ✍ ticked before or not. Nothing changes in `buzzer/` |
 
 ### T.5 What is kept
 
@@ -584,7 +586,7 @@ media file's use). A builder who meets a reader of `answerSlide` not in this tab
   | Today | From now on | In play |
   | --- | --- | --- |
   | Standard, No answer ticked | **Just slides.** Nothing changes in the file | As today, plus the buzzers and the Done check |
-  | Standard, No answer and ✍ | Just slides, ✍ still ticked and offered | As today (typed answers from the phones) |
+  | Standard, No answer and ✍ | Just slides, ✍ greyed and unticked, the tick and its choices kept | Without typed answers: the phones have buzzers, off until U (2026-12-11; typed answers from the phones before) |
   | ⭐ Daily Double, 🤝 Partner clue, 🎡 / 🎲 with a question, each with No answer | Stays what it is, with no answer step | As today. A wheel or dice tile's question gets the buzzers' rule once it is up |
   | 🎡 / 🎲 with nothing to ask, No answer | Stays; the flag means nothing | As today |
   | Standard with `wager` and `noAnswer` | Everyone wagers; `noAnswer` removed by repair | As round 4 plays it |
@@ -599,9 +601,9 @@ media file's use). A builder who meets a reader of `answerSlide` not in this tab
   page has no red "No answer"; the checklist no longer offers ⧉ Same as the answer for their empty cards, and
   ＋ Multiple choice no longer starts from their unused answer.
 - **Not changed:** a row's or category's 🎁 still reaches such a tile (T.2).
-- **A gap that exists today and stays** (filed, not fixed here): on a ✍ tile with no answer step the typed answers
-  close only when an answer is revealed (`Play.svelte:934-939`), so they never close, ✔ Judge all never comes, and in
-  one window the host never sees the typed words.
+- **A gap closed since** (2026-12-11): on a ✍ tile with no answer step the typed answers closed only when an answer is
+  revealed (`Play.svelte:934-939`), so they never closed, ✔ Judge all never came, and in one window the host never saw
+  the typed words. Such a tile takes no typed answers now.
 - Esc and ↩ Put back are unchanged by this area: with no points given, Esc puts the tile back; what was uncovered
   stays uncovered; N or the blue button uses the tile up.
 
@@ -624,7 +626,7 @@ media file's use). A builder who meets a reader of `answerSlide` not in this tab
   there; a slides round's row and a `shut` row as before.
 - `goon.test.ts`: `scoreItems` on a `noAnswer` tile worth 0 with one picked: no item; worth 400: the new line and
   today's buttons; worth 0 with Amount 300: the item, giving 300; a Daily Double with `noAnswer` not judged: its item
-  as today; a standard tile: today's line. `judgeItems`: a ✍ `noAnswer` tile worth 0: none; worth 200: as today.
+  as today; a standard tile: today's line.
 - `answerkey.test.ts`, `find.test.ts`, `usage.test.ts`, `clueimport.test.ts`, `questioncopy.test.ts`: the tag; a
   blank answer cell with the kept slide written; no Find hit on the kept slide, and a hit on the tile's slide placed
   "› Slide" / "› Slide 2"; `coveredItems` still finds a covered item on the kept slide, marked `kept`, and
@@ -635,8 +637,9 @@ media file's use). A builder who meets a reader of `answerSlide` not in this tab
 - `validate.test.ts`, `checklist.test.ts`: a Just slides tile with a written kept answer and an empty 🤫 card: the
   card's line offers no ⧉ (`answerCard` unset) and `answerCardAt` is null; a card named as the kept answer says: no
   "repeats the answer" line; an empty first slide: line 14a, and no "clue with no question".
-- Editor, `*.svelte.test.ts` (lane B): ＋ Multiple choice on a ✍ Just slides tile with a kept one-line answer makes
-  four empty choices; the card bar has no "This card shows the answer"; the Show / Hide picker does not list a kept
+- Editor, `*.svelte.test.ts` (lane B): ✍ Everyone answers on a Just slides tile, greyed and unticked with its choices
+  gone, both back with Standard (2026-12-11); the card bar has no "This card shows the answer"; the Show /
+  Hide picker does not list a kept
   slide's card, but still shows one a button already aims at. `historylabel.test.ts`: the crumb `Slide` and "Edited
   text “…”".
 - `emojistyle.test.ts` passes with the new `📽️` strings.
@@ -659,15 +662,15 @@ sections on a game file that has the fields; lane B adds the editor sections (Pa
    "Get ready…"**; 1 again; U: the pick is let go, phones say BUZZ!, Pass is offered; a phone
    buzzes and that player answers; ✘: the other can buzz; U again resets; ▦ Done. Opened again: shut again. A reload
    on the tile before U: still shut. A game set to "host opens": the same.
-4. **A ✍ Just slides tile:** phones get the typing box from the open; Done at value 0 asks nothing. (Lane B, in
-   section 7: its editor line is the ✍ sentence, with no word about U.)
+4. **An older Just slides tile with ✍ ticked too** (2026-12-11): no typing box on the phones and no choices, its buzzers
+   off until U, opened also once a picked player was judged.
 5. **An older combination in a show** (`type: 'dailyDouble', noAnswer: true`): wager, slide, no Reveal, ✔, Done.
 6. **Start with random placement:** a board whose only free tiles are Just slides gets no Daily Double; the box's
    "Most" says so.
 7. **Editor** (lane B). The Type box has `📽️ Just slides` last and no "No answer" tick is in the page. Picking it on
    a tile with an answer written: no Answer tab, no `[data-field="a"]`, tabs "Slide", box "Text", line 3 with line
    4, the toast. Line 3's last sentence: none in a game without phone buzzers, the U sentence once
-   `settings.buzzer` is on, the ✍ sentence with ✍ ticked. The checklist beside it has no ⧉ on that tile's empty
+   `settings.buzzer` is on. ✍ Everyone answers greyed, with why. The checklist beside it has no ⧉ on that tile's empty
    card, and says line 14a (never "no question") while the slide is empty. → and End from the first slide reach a 🤫 card and stop. Picking Standard: the Answer tab is back
    with its words. Ctrl+Z, Ctrl+Y step through it. A narrow and a wide window: no empty column in the boxes.
 8. **Board page** (lane B). The `📽️` badge and its spoken label; no red "No answer"; "Make it a… › 📽️ Just slides"
@@ -724,7 +727,7 @@ Each is a commit, with its changelog line where it has one. Lane A builds 1 to 6
    line.*
 7. **The editor** (lane B; needs step 1 in `main`, and is pushed only once step 5 is, because line 3 promises the
    buzzers' rule). The Type box, `KINDS` and `makeKind`, the tick removed, the strip (`plain`, `lastTab`),
-   `QuestionQuick`'s `plain`, the lines (by ✍ and by `settings.buzzer`) and toasts, the Value box's tooltip, the
+   `QuestionQuick`'s `plain`, the lines (by `settings.buzzer`) and toasts, the Value box's tooltip, the
    older combination's button, the board page, and T.4's editor rows: the card bar's `answer`, `ChoicesEditor`'s
    `start()`, the Show / Hide picker (`ActionListEditor.svelte`), the history's crumb. E2E sections 7 to 9. *Its
    Changed line.*
@@ -2169,7 +2172,7 @@ Each could go the other way; this is what is built unless the owner says otherwi
 3. **Play goes by `noAnswer`, the Type by `isJustSlides`,** so answer 4 and answer 6 reach older combinations too.
 4. **"Has a value" (answer 6) is read as "the check's buttons would give points":** the Amount box if the host typed
    a number, else the tile's value. A tile worth 0 whose 🎁 reward is the prize is not asked about, by the owner's
-   words. The same rule is applied to a ✍ tile's "not judged yet" question, one step past the owner's words.
+   words.
 5. **Phones keep "Get ready… / Don't buzz yet"** until U: other words need a phone page change and a deploy.
 6. **A Daily Double or partner clue placed at random never lands on a Just slides tile.** Today it can; this is a
    visible fix.
@@ -2205,8 +2208,8 @@ Each could go the other way; this is what is built unless the owner says otherwi
 26. **Until U, 0 only lets go of the pick and ↺ Reset is not drawn,** so answer 4 ("off until the host presses U")
     has no back door.
 27. **An inherited 🎁 (a row's or a category's) stays on a Just slides tile,** as it does on a No answer tile today.
-28. **The Just slides line's last sentence goes by the tile:** ✍'s words, else the buzzers' when the game has them
-    on, else none.
+28. **The Just slides line's last sentence goes by the game:** the buzzers' when it has them on, else none. (✍ had words
+    of its own until 2026-12-11.)
 
 ## 6.3 What the join changed in the three parts
 
@@ -2250,7 +2253,6 @@ Each could go the other way; this is what is built unless the owner says otherwi
 - An RPG pile of a one-of-a-kind token someone holds says "not given" where a prize asks to move it.
 - An RPG pile under its card can toast its token's name in one window: the refusals return before the hidden
   handling (`hostops.ts:1033-1037`; read, not run). Lifting `pileFits` does not change it.
-- A ✍ tile with no answer step: its typed answers never close and cannot be judged in one window (T.5).
 - Covering several selected pictures at once.
 - A tile that costs something (a ticket, a trap): the plate chip's − 1 stays the way.
 - The 🙈 Hidden here row lists a 🎡 / 🎲 tile's question slide's cards while the wheel or dice is still up
@@ -2292,12 +2294,14 @@ where a finding's own fix was not taken, the last column says what was done in i
 
 # Questions only the owner could settle: all settled (2026-12-10)
 
-The owner was asked 2, 4, 5 and 6 and took the first option of each; 1 and 3 stand at their first option, and the
-owner is told so. Build the first option everywhere.
+The owner was asked 2, 4, 5 and 6 and took the first option of each; 1 and 3 stood at their first option, and the
+owner was told so. Told, the owner changed 1 and kept 3: the decisions after the release, below. Everywhere else the
+first option is what is built.
 
 1. **✍ Everyone answers on a Just slides tile.**
-   - **It stays offered, as on Standard (recommended).** Tiles that have both today lose nothing. The gap in T.5
-     stays: the typed answers never close, so they cannot be judged, and in one window the host never sees the words.
+   - **It stays offered, as on Standard (recommended, and built first; the owner changed it, below).** Tiles that have
+     both today lose nothing. The gap in T.5 stays: the typed answers never close, so they cannot be judged, and
+     in one window the host never sees the words.
    - Not offered on Just slides. Today's tiles that have both become an older combination, with the line and the
      button of T.2.
 
@@ -2344,3 +2348,30 @@ owner is told so. Build the first option everywhere.
 
 Not a choice, but to know before it ships: **an older version of the app does not hide a hidden value** (4.6). The
 changelog says to update before hosting.
+
+---
+
+# The owner's decisions after the release (2026-12-11)
+
+They win over anything above.
+
+1. **✍ Everyone answers is not for a Just slides tile** (question 1). Told "Everyone answers can still be ticked on a Just
+   slides tile, but the typed answers can't be judged together there", the owner said: "Disable the box".
+   - The box, and its line in the tile's menu, are greyed and unticked, with why (there is no answer to judge the typed
+     ones against) and that a Standard tile has it.
+   - The saved tick and the multiple choices are **kept, with no effect**, as the answer slide is and as the tick already
+     sleeps on a Daily Double. Pick Standard and they are back.
+   - So an older tile with both plays without typed answers everywhere: its phones have buzzers, off until U, and Pass
+     from then; the stage has no choices; the host's board marks it 📽️; 🚫 No Pass is its author's again; the checklist,
+     Find and the 🖨 Answer key say nothing of its typed answers or choices. One test says whether a tile takes typed
+     answers, `takesTyped` (`model.ts`), and nothing that plays or checks a game reads `Clue.everyone` itself.
+   - A 💰 Everyone wagers tile keeps its own "Players type their answers" tick.
+2. **Without phone buzzers, the player picked still shows as answering** (question 3, its first option). The owner: that's
+   fine, "because it might be treated like a daily double type of scenario where the selected player alone gets to do a
+   fun task. However it is possible it might also extend to the other players so opening buzzers or a selection for that
+   should still be available."
+   - Nothing had to change. Without phone buzzers: more players can be picked by number or click, or everyone with 0, and
+     points and prizes can go to any of them (the stage names a player only while one alone is picked).
+   - With phone buzzers: before U a pick is only a pick; U (and 🔔 Open the buzzers) opens them for everyone, with a player
+     picked too, and after that player was judged right or wrong; more can be picked by hand at any time.
+   - Both are in `tests/e2e/justslides.mjs`.
