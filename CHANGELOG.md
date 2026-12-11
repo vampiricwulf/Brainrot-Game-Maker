@@ -35,7 +35,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Media: the “used 3× ▾” list names a file on a die face's or a dice total's button by its place there (“Dares › question”, “Dares › pop-up”), as a wheel slice's is, not only “a face” or “a total” (68f357c5).
 - Dice: a board game round pasted or imported from another copy of the game rolls the same dice from its Move by as from its 🎲 Roll dice buttons, when it says them by name and its own dice came in as a copy (“d6 (copy)”). The Move by rolled this game's “d6” (7eadc625).
 - Import rounds…, Paste round: a round from another copy of the game no longer brings a second token, shop or wheel named “… (copy)” that is the same as this game's, when a button on it rolls saved dice by name and the round brings other dice of its own (a2fd1150).
-- Editor: Alt+← on the Answer tab of a Final's, the tiebreaker's or an Ask a question button's slides no longer goes back a page in the browser.
+- Editor: Alt+← on the Answer tab of a Final's, the tiebreaker's or an Ask a question button's slides no longer goes back a page in the browser (aee14183).
 - Checklist: the tiebreaker's 🤫 cards are checked as a tile's are (an empty one, with ⧉ Same as the answer beside the line; one a phone can't show whole; a name that gives the answer away).
 
 ## 2026-12-10
