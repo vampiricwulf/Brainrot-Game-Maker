@@ -849,7 +849,8 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
 - **Autosave** of the editing session to IndexedDB after every change: the next launch opens where you left off (a game
   in progress offers Resume game). The desktop app can also write timed autosaves into BrainrotSaves (⚙ Settings).
   A game left in the middle in one window (the window on stream) never shows the editor, with every clue still to
-  play: Exit › Keep & leave (its question says so), a reload (a flag in the tab's sessionStorage), or the tab closed and
+  play: Exit › Keep & leave (its question says so, if it was one window when Exit was pressed: the question doesn't change
+  as the audience window closes or opens), a reload (a flag in the tab's sessionStorage), or the tab closed and
   the app opened again within 12 hours (a timestamped mark in localStorage, kept while such a game plays: `midgame.ts`)
   opens on the game's cover card, laid out where the stage is, with Resume game and Go to the editor under it. Go to
   the editor, Discard, the game's end or the audience window clear the mark; a tab taking over from one still playing
@@ -1276,7 +1277,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   its slices?”, Cancel · 💾 Keep in red),
   and so does an RPG shop: short of money, “Short by 🪙1 for Potion.” Cancel · Give it free · Other price… · **Sell
   anyway** (the buyer goes below zero); Other price… asks the price (Cancel · Sell), and 📦 the stock left (Cancel ·
-  Set; blank is unlimited).
+  Set; blank is unlimited). If the audience window closes while one of them asks about a 🔒 token, its box starts again
+  as one window starts it (a price blank, a stock as the stage shows it), what was typed gone.
 - **The host panel** has one layout in every round: the status line (📱 phones and ⏱ countdown chips: the 📱 chip's pop-up is the room, its code, who's asking to join, the
   needs-attention line, New players can ask, Players can pick their color on their phone (▸ Buzzer options' own, saved
   with the game, not with Teams), 🔒 Lock seats and ⚖ Rules ›, never a list of the players, whose phones are on
@@ -1424,7 +1426,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   words never carry what players typed, picked or wagered, nor a 🤫 card's words. The stage (and the editor's previews)
   keeps the game's colors under a Windows contrast theme; the host's controls take the contrast colors.
   Questions for the host (Exit, leaving a round, a locked door…) appear in one strip above that bar, never over the
-  stage; in one window it lies over the tools row, so the panel and the stage keep their size, and the tools under it are inert until it is answered. Its answers are the panel's own button size (beside the stage, the column's small ones); one too long for the strip (on a phone, “Next: <a long round name> ▶”) is cut short (…), its ▶ kept, in full in its tooltip and read out in full, so nothing runs past the window's edge. Leaving a round says what it does and its answers name it (“7 clues are left in Jeopardy! Go on to Double
+  stage; in one window it lies over the tools row, so the panel and the stage keep their size, and the tools under it are inert until it is answered. A question about a score, a token, a kick or a stage text box's words follows the game while it asks (a 🔒 token masked at once as the audience window closes, and who holds it), its words changing in place: what's typed, the keys and its clicks are kept (but the words of a text box still covered go, question and all, as the audience window closes: “Show it to viewers first…”). Its answers are the panel's own button size (beside the stage, the column's small ones); one too long for the strip (on a phone, “Next: <a long round name> ▶”) is cut short (…), its ▶ kept, in full in its tooltip and read out in full, so nothing runs past the window's edge. Leaving a round says what it does and its answers name it (“7 clues are left in Jeopardy! Go on to Double
   Jeopardy!?” Keep playing / Next: Double Jeopardy! ▶; a round picked in Go to round that isn't the next one: Go to <round> ▶; “Go to the results now? 7 clues are left in Final Round.” Keep playing / 🏆 Results ▶;
   an RPG or board-game round: “Leave Adventure for Board game?”; a board game whose race is won, a player on its one end
   space, goes on without asking, the status line saying “🏁 Ann reached Finish”: `boardgame.ts` `endSpace`, `raceWinner`, derived, nothing
@@ -1604,6 +1606,11 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     without a toast naming it; the steps (undo, 📜 Log) say "a picture", "a text box", "a covered picture", never a file
     name or the words; and a covered item isn't edited until it's uncovered ("Show it to viewers first: in one window,
     viewers see what you edit").
+  - *The audience window closes with one of these open*: what one window wouldn't open closes, with the same words
+    (Play.svelte `closeForOneWindow`): ✎ Edit its words… on a covered text box, with what was typed; the picture editor
+    on a covered picture, with its edits not yet applied; ⚙ Advanced edit with a covered item in it (its changes so far
+    stay, one undo step); ⚙ Edit the slide… (it names the slide's files); the picker; and a right-click menu.
+    Anything else stays open, what was typed in it kept.
 - **Pictures placed in the editor, during the game** (a slide's pictures and the round's 🖼️ Board images;
   `stageops.ts` placedMenu, `ItemHandles.svelte`): a right-click on one (on the board, under a tile too: found by where
   it is) gives its group at the head of the moment's menu, so the moment's own steps (👁 Reveal answer, ▦ Done ▶ board)

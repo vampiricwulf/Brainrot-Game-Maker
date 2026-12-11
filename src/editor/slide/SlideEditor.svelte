@@ -529,6 +529,15 @@
     pickerFrom = from;
   }
 
+  // On stream from now on (the audience window closed): an open picker goes, as it lists the game's files by name.
+  $effect(() => {
+    if (!quiet) return;
+    untrack(() => {
+      picker = null;
+      replacing = null;
+    });
+  });
+
   /** On stream: a file from this computer, in the computer's own window, then as one picked in the picker is. */
   async function pickOwn(kind: MediaKind, rep: string | null): Promise<void> {
     const file = await pickFile(ACCEPT[kind]);

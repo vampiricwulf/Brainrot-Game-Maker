@@ -73,6 +73,18 @@
   } = $props();
 
   let typed = $state(untrack(() => value));
+  /** The host has typed in the box: it's theirs from then on. */
+  let touched = false;
+  // Until then it goes with the text it starts with (a score that changes while ✎ Set the score… asks: a plain Enter
+  // there must not put the old one back), selected again if the keys are in it.
+  $effect(() => {
+    const now = value;
+    untrack(() => {
+      if (touched || typed === now) return;
+      typed = now;
+      void tick().then(() => document.activeElement === box && box?.select());
+    });
+  });
   let box = $state<HTMLInputElement>();
   let cancelBtn = $state<HTMLButtonElement>();
   /** What had the keys when it asked (🚪 Exit, Next: <round> ▶…): Cancel gives them back there. */
@@ -142,7 +154,7 @@
       class:n={number}
       min={number ? 0 : undefined}
       value={typed}
-      oninput={(e) => (typed = e.currentTarget.value)}
+      oninput={(e) => ((touched = true), (typed = e.currentTarget.value))}
       placeholder={placeholder ?? field}
       aria-label={field}
       onkeydown={(e) => {

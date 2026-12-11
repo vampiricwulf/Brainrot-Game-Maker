@@ -23,6 +23,7 @@ import {
   roundRulesIn,
   roundTabsIn,
   section,
+  sleep,
   setRoundRule,
   stageBoxIn,
   stored,
@@ -161,6 +162,17 @@ try {
     (await plainPlayers.locator('[data-score-chip]').first().innerText()).includes('$500'),
     '👥 Players: ✎ on Ann’s score asks under the row, and sets it ($500)',
   );
+  // Asked again, the score changing under it (↶ Undo, ↷ Redo): the box goes with it until it's typed in.
+  await scoreSet.click();
+  const rowBox = rowAsk.getByRole('textbox');
+  await hostPanelIn(page).locator('button[title^="Undo:"]').first().dispatchEvent('click');
+  await until(async () => (await rowBox.inputValue()) === '0', { what: 'the row’s score box on the score Ann is back on' });
+  await rowBox.fill('800');
+  await hostPanelIn(page).locator('button[title^="Redo:"]').first().dispatchEvent('click');
+  await until(async () => (await plates().first().locator('.score').innerText()) === '$500', { what: 'Ann on $500 again' });
+  assert((await rowBox.inputValue()) === '800', 'that box follows her score until something is typed in it, which then stays');
+  await rowBox.press('Escape');
+  await rowAsk.waitFor({ state: 'detached' });
   await page.keyboard.press('Escape');
   await plainPlayers.waitFor({ state: 'detached' });
   const setTip = (await hostPanelIn(page).locator('button[title^="Undo:"]').getAttribute('title')) ?? '';
@@ -641,14 +653,219 @@ try {
   await page.keyboard.press('Escape');
 
   section('With the audience window: I opens 👥 Players with the cards');
-  await play(counters, { dual: true });
+  await play(
+    (game) => {
+      counters(game);
+      // (One of a kind, 🔒: what moving it asks is checked below. A bar, so that it's on the menu of who hasn't got it too.)
+      game.statFields.push({ id: 'f_crown', name: 'Crown', type: 'number', start: 0, min: 0, max: 1, unique: true, audience: 'hidden', display: 'bar' });
+    },
+    { dual: true },
+  );
   await page.locator('body').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('i');
   const dualWin = page.getByRole('dialog', { name: 'Players' });
   await dualWin.waitFor();
   assert((await dualWin.getByRole('group', { name: "Ann's card" }).count()) === 1, 'two windows: I opens 👥 Players with the cards');
+  await dualWin.getByLabel('Give Bob a token').selectOption({ label: 'Crown' });
   await closePlayers();
   assert(true, 'Esc puts it away');
+
+  section('What the panel’s strip asks keeps what’s typed while the game goes on under it: a score, a token as the audience window closes');
+  {
+    const strip = confirmStrip(page);
+    /** This question, marked, so one asked afresh in its place is told apart. */
+    const mark = async () => {
+      await strip.locator('[data-ask][data-ready]').waitFor();
+      await strip.locator('[data-ask]').evaluate((el) => el.setAttribute('data-first-asked', ''));
+    };
+    const same = async () => (await strip.locator('[data-ask][data-first-asked][data-ready]').count()) === 1;
+    const annMenu = async (/** @type {string} */ item) => {
+      await plates().first().click({ button: 'right', force: true });
+      await openMenu(page).getByRole('menuitem', { name: item, exact: true }).click();
+    };
+    const annScore = async () => (await plates().first().locator('.score').innerText()).replace(/[^\d-]/g, '');
+    const undo = hostPanelIn(page).locator('button[title^="Undo:"]').first();
+    const redo = hostPanelIn(page).locator('button[title^="Redo:"]').first();
+    await setScore('Ann', 500);
+    await until(async () => (await annScore()) === '500', { what: 'Ann on 500' });
+    await annMenu('✎ Set the score…');
+    const scoreBox = strip.getByRole('textbox');
+    await mark();
+    assert((await scoreBox.inputValue()) === '500', '✎ Set the score… starts with the score she has');
+    await undo.click();
+    await until(async () => (await annScore()) === '0', { what: 'Ann back on 0' });
+    assert(
+      (await same()) && (await scoreBox.inputValue()) === '0',
+      `her score changed, nothing typed yet: the box goes with it (${await scoreBox.inputValue()})`,
+    );
+    await scoreBox.fill('800');
+    await redo.click();
+    await until(async () => (await annScore()) === '500', { what: 'Ann on 500 again' });
+    assert((await same()) && (await scoreBox.inputValue()) === '800', `changed again: what was typed stays (${await scoreBox.inputValue()})`);
+    await scoreBox.press('Enter');
+    await until(async () => (await annScore()) === '800', { what: 'Ann on the 800 typed' });
+    await strip.waitFor({ state: 'detached' });
+
+    // A 🔒 token, named for the host while the audience window is up; that window closed, this one is on stream.
+    await annMenu('Doom');
+    await openMenu(page).getByRole('menuitem', { name: '✎ Set…', exact: true }).click();
+    await mark();
+    const doomBox = strip.getByRole('textbox');
+    assert((await strip.innerText()).includes('Doom'), 'with the audience window, ✎ Set… names the 🔒 token');
+    await doomBox.pressSequentially('4');
+    const aud = page
+      .context()
+      .pages()
+      .find((p) => p !== page && p.url().endsWith('#audience'));
+    if (!aud) throw new Error('no audience window');
+    await aud.close();
+    await hostPanelIn(page).locator('[data-audience-lost]').waitFor();
+    const masked = await strip.evaluate((el) => ({
+      words: [
+        el.textContent,
+        ...[...el.querySelectorAll('*')].flatMap((x) => [x.getAttribute('aria-label'), x.getAttribute('placeholder'), x.getAttribute('title')]),
+      ].join(' '),
+      typed: el.querySelector('input')?.value,
+      keys: document.activeElement === el.querySelector('input'),
+    }));
+    const stillAsked = await same();
+    // (At once, as a host on the way to it would.)
+    await strip.getByRole('button', { name: '✎ Set', exact: true }).click();
+    assert(
+      !masked.words.includes('Doom') && masked.words.includes('🔒 Token 1'),
+      `the audience window closed: the question says “🔒 Token 1” at once, its name nowhere in it (${masked.words.replace(/\s+/g, ' ').trim()})`,
+    );
+    assert(stillAsked && masked.typed === '4' && masked.keys, `the same question, the 4 typed still in its box and the keys too (${masked.typed})`);
+    await strip.waitFor({ state: 'detached', timeout: 3000 });
+    await until(async () => (await undo.getAttribute('title'))?.includes('Ann’s tokens changed'), { what: 'the token set (↶ Undo says so)' });
+    assert(true, 'and ✎ Set pressed just then sets it');
+
+    // ＋ 1 on a 🔒 one of a kind Bob holds asks to move it: its name goes as the window closes, and who holds it.
+    const [aud2] = await Promise.all([page.waitForEvent('popup'), hostPanelIn(page).getByRole('button', { name: 'Reopen (A)' }).click()]);
+    await hostPanelIn(page).locator('[data-audience-lost]').waitFor({ state: 'detached' });
+    await annMenu('Crown');
+    await openMenu(page).getByRole('menuitem', { name: '＋ 1', exact: true }).click();
+    await mark();
+    const moveSays = async () => (await strip.innerText()).replace(/\s+/g, ' ');
+    assert((await moveSays()).includes('Bob has Crown: move to Ann?'), `with the audience window, ＋ 1 asks to move it by name (${await moveSays()})`);
+    // Nobody holds it any more: nothing to ask, and it isn't asked again by itself once Bob has it back.
+    const bobMenu = async (/** @type {string} */ item) => {
+      await plates().nth(1).click({ button: 'right', force: true });
+      await openMenu(page).getByRole('menuitem', { name: 'Crown', exact: true }).click();
+      await openMenu(page).getByRole('menuitem', { name: item, exact: true }).click();
+    };
+    await bobMenu('− 1');
+    await strip.waitFor({ state: 'detached' });
+    await bobMenu('＋ 1');
+    await sleep(300);
+    assert((await strip.count()) === 0, 'Bob’s Crown taken away and given back: the question that went isn’t asked again by itself');
+    await annMenu('Crown');
+    await openMenu(page).getByRole('menuitem', { name: '＋ 1', exact: true }).click();
+    assert((await moveSays()).includes('Bob has Crown: move to Ann?'), `(Bob has it: ＋ 1 on Ann asks again) (${await moveSays()})`);
+    await mark();
+    await aud2.close();
+    await hostPanelIn(page).locator('[data-audience-lost]').waitFor();
+    const moveMasked = `${await moveSays()} ${await strip.locator('[data-ask]').getAttribute('aria-label')}`;
+    assert(
+      (await same()) && /Someone else has 🔒 Token \d: move it to Ann\?/.test(moveMasked) && !/Crown|Bob/.test(moveMasked),
+      `the audience window closed: the same question names neither it nor who holds it (${moveMasked})`,
+    );
+    await strip.getByRole('button', { name: 'Cancel' }).click();
+    await strip.waitFor({ state: 'detached' });
+
+    // The same asked on her card in 👥 Players.
+    const [aud3] = await Promise.all([page.waitForEvent('popup'), hostPanelIn(page).getByRole('button', { name: 'Reopen (A)' }).click()]);
+    await hostPanelIn(page).locator('[data-audience-lost]').waitFor({ state: 'detached' });
+    await page.locator('body').click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press('i');
+    const cards = dualWin;
+    await cards.waitFor();
+    await cards.getByLabel('Give Ann a token').selectOption({ label: 'Crown' });
+    const cardAsk = cards.getByRole('group', { name: "Ann's card" }).locator('[data-ask]');
+    await cardAsk.getByText('Bob has Crown: move to Ann?').waitFor();
+    await cards.getByRole('button', { name: 'Bob Crown minus 1' }).click();
+    await cardAsk.waitFor({ state: 'detached' });
+    await cards.getByLabel('Give Bob a token').selectOption({ label: 'Crown' });
+    await cards.getByRole('button', { name: 'Bob Crown minus 1' }).waitFor();
+    await sleep(300);
+    assert((await cardAsk.count()) === 0, 'nor on her card, the same way');
+    await cards.getByLabel('Give Ann a token').selectOption({ label: 'Crown' });
+    await cardAsk.getByText('Bob has Crown: move to Ann?').waitFor();
+    await aud3.close();
+    await hostPanelIn(page).locator('[data-audience-lost]').waitFor({ state: 'attached' });
+    const cardSays = (await cardAsk.innerText()).replace(/\s+/g, ' ');
+    assert(/Someone else has 🔒 Token \d: move it to Ann\?/.test(cardSays) && !/Crown|Bob/.test(cardSays), `and so on her card in 👥 Players (${cardSays})`);
+    await cardAsk.getByRole('button', { name: 'Cancel' }).click();
+    await closePlayers();
+  }
+
+  section('🛒 Shop, as the audience window closes: a price in a 🔒 token, and a 🔒 one-of-a-kind ware’s stock, as one window shows them');
+  await play(
+    (game) => {
+      counters(game);
+      game.statFields.push({ id: 'f_crown', name: 'Crown', type: 'number', start: 0, min: 0, max: 1, unique: true, audience: 'hidden', display: 'counter' });
+      game.shops = [{ id: 'sh_secret', name: 'Back room', currency: 'f_doom', stock: ['i_mario', 'f_crown'].map((item) => ({ item, price: 43, qty: 1 })) }];
+    },
+    { dual: true },
+  );
+  {
+    const panel = hostPanelIn(page);
+    const closeAudience = async () => {
+      const aud = page
+        .context()
+        .pages()
+        .find((p) => p !== page && p.url().endsWith('#audience'));
+      if (!aud) throw new Error('no audience window');
+      await aud.close();
+      await panel.locator('[data-audience-lost]').waitFor();
+    };
+    const reopen = async () => {
+      await Promise.all([page.waitForEvent('popup'), panel.getByRole('button', { name: 'Reopen (A)' }).click()]);
+      await panel.locator('[data-audience-lost]').waitFor({ state: 'detached' });
+    };
+    await page.locator('body').click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press('i');
+    const players = page.getByRole('dialog', { name: 'Players' });
+    await players.waitFor();
+    await players.getByLabel('Give Bob a token').selectOption({ label: 'Crown' });
+    await closePlayers();
+    await toolsRowIn(page).getByRole('button', { name: '🛒 Shop… ▾' }).click();
+    await openMenu(page).getByRole('menuitem', { name: 'Back room' }).click();
+    const shopBox = page.locator('[data-tool-controls]');
+    const priceBox = shopBox.getByRole('spinbutton', { name: 'Price' });
+    const otherPrice = async () => {
+      await shopBox.locator('[data-ask][data-ready]').waitFor();
+      await shopBox.getByRole('button', { name: 'Other price…' }).click();
+    };
+    await shopBox.getByRole('button', { name: /^Mario · / }).click();
+    await otherPrice();
+    assert((await priceBox.inputValue()) === '43', `with the audience window, Other price… starts at the price (${await priceBox.inputValue()})`);
+    await closeAudience();
+    assert(
+      (await priceBox.inputValue()) === '' && !(await shopBox.innerText()).includes('43'),
+      `that window closed: the box is blank, as in one window, the price masked everywhere in the shop’s box (“${await priceBox.inputValue()}”)`,
+    );
+    assert(await priceBox.evaluate((b) => b === document.activeElement), 'the keys still in it');
+    await reopen();
+    await priceBox.fill('42');
+    await closeAudience();
+    assert((await priceBox.inputValue()) === '', `a price typed with the audience window goes too (“${await priceBox.inputValue()}”)`);
+    // (Out of the price, then out of "Not enough…".)
+    for (const left of [1, 0]) {
+      await shopBox.locator('[data-ask][data-ready]').getByRole('button', { name: 'Cancel' }).click();
+      await until(async () => (await shopBox.locator('[data-ask]').count()) === left, { what: 'the question answered' });
+    }
+    await reopen();
+
+    // The Crown, which Bob holds: none left to the host, one to viewers (who'd else learn that someone has it).
+    const stockBox = shopBox.getByRole('spinbutton', { name: 'Stock left' });
+    await shopBox.getByRole('button', { name: 'Change the stock of Crown' }).click();
+    assert((await stockBox.inputValue()) === '0', `with the audience window, 📦 on the Crown Bob holds starts at 0 (${await stockBox.inputValue()})`);
+    await closeAudience();
+    assert((await stockBox.inputValue()) === '1', `that window closed: it starts at 1, as 📦 does in one window (${await stockBox.inputValue()})`);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+  }
 
   section('20 players with four tokens each on the plates: “+N”, nothing cut off');
   await play((game) => {

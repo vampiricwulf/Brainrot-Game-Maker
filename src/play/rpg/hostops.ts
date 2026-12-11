@@ -1418,12 +1418,13 @@ export function revealAsk(game: Game, session: Session, f: StatField, owner: str
  * What a token's menu asks its home for (the card under the chip in 👥 Players, or the host panel's strip): its new
  * value (✎ Set…), how many to give or drop (with more than one, or a masked one), or moving a one-of-a-kind token from
  * whoever holds it (＋ 1). `player`: whose token (GAME_OWNER for a game's or an opponent's). ▶ Spend never asks.
+ * No words here: tokenQuestion makes them as it's read, so a 🔒 token is masked once the audience window closes.
  */
 export type TokenAskReq =
   | { what: 'set'; field: string; player: string }
   | { what: 'give'; field: string; player: string; to: string }
   | { what: 'drop'; field: string; player: string }
-  | { what: 'move'; field: string; player: string; from: string; text: string };
+  | { what: 'move'; field: string; player: string };
 
 /** Where a token's menu was opened, and how it asks. */
 export interface TokenMenuCtx {
@@ -1477,7 +1478,7 @@ export function tokenMenu(game: Game, session: Session, field: StatField, who: s
   const bump = (d: number) => () => {
     // One of a kind someone else holds: ＋ 1 asks to move it to them (one step), never a second one.
     const offer = d > 0 && !game1 ? uniqueOffer(game, session, f, who, viewer) : null;
-    if (offer) return ctx.ask({ what: 'move', field: f.id, player: who, from: offer.from, text: offer.text });
+    if (offer) return ctx.ask({ what: 'move', field: f.id, player: who });
     say(bumpStat(game, session, who, f, d, viewer));
   };
   const counts: MenuItem[] = [
@@ -1605,8 +1606,11 @@ export function tokenQuestion(game: Game, session: Session, a: TokenAskReq, ctx:
         ok: '⬇ Drop',
         onok: (v) => dropHere(game, session, a.player, f.id, howMany(v), undefined, ctx.oneWindow),
       };
-    case 'move':
-      return { text: a.text, ok: 'Move', onok: () => moveToken(game, session, a.from, a.player, f, 1, ctx.viewer) };
+    case 'move': {
+      // (Whoever holds it now. Nobody else any more: nothing to ask.)
+      const offer = uniqueOffer(game, session, f, a.player, ctx.viewer);
+      return offer && { text: offer.text, ok: 'Move', onok: () => moveToken(game, session, offer.from, a.player, f, 1, ctx.viewer) };
+    }
   }
 }
 

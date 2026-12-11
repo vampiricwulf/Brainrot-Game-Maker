@@ -1184,6 +1184,24 @@ try {
   await aud.locator('.end h1').waitFor({ state: 'detached' });
   assert(true, 'View results after a reload re-attaches the audience window: going back to the reveals leaves the results on stream');
 
+  // ---------- The audience window closes while 🚪 Exit asks: the question stays as it is, so a press on its way counts ----------
+  await page.getByRole('button', { name: '🚪 Exit' }).click();
+  const leaving = confirmStrip(page).locator('[data-ask][data-ready]');
+  await leaving.waitFor();
+  await leaving.evaluate((el) => el.setAttribute('data-first-asked', ''));
+  const keepBox = await leaving.getByRole('button', { name: 'Keep & leave', exact: true }).boundingBox();
+  const [keepX, keepY] = [keepBox.x + keepBox.width / 2, keepBox.y + keepBox.height / 2];
+  await aud.close();
+  await hostPanelIn(page).locator('[data-audience-lost]').waitFor();
+  const sameAsk = await confirmStrip(page).locator('[data-ask][data-first-asked][data-ready]').count();
+  const underPointer = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.textContent.trim() ?? '(no button)', [keepX, keepY]);
+  // (Where the pointer already was, as a host about to press it has it.)
+  await page.mouse.click(keepX, keepY);
+  assert(sameAsk === 1, 'the audience window closed while Exit asks: the same question, still taking clicks (not asked afresh)');
+  assertEq(underPointer, 'Keep & leave', 'and its answers stay where they were');
+  await page.getByRole('region', { name: 'Game paused' }).waitFor();
+  assert(true, 'a press on Keep & leave just then leaves the game, to its cover card');
+
   assert(!errors.length, `no page errors (${errors.join(' | ')})`);
   console.log('hosting: all passed');
 } catch (e) {

@@ -12,6 +12,15 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
+## Unreleased
+
+### Fixed
+
+- A question in the host panel's strip is no longer asked afresh while you answer it: ✎ Set… on a token as the audience window closes or opens, ✎ Set the score… as a score changes, ⛔ Kick all on a team as a phone joins or leaves, and ✎ Edit its words… on a stage text box as something else on the stage is undone or deleted. What you typed stays, and a press in the moment after counts. A score box, there and in 👥 Players, follows the score until you type in it (d6128901, 9c536d02).
+- If the audience window closes while ＋ 1 asks to move a 🔒 one-of-a-kind token from whoever holds it, the question no longer keeps the token's name and its holder's on stream: it says “Someone else has 🔒 Token 1” at once (9c536d02, f6174960).
+- If the audience window closes while something is open that one window wouldn't open, it no longer stays on stream: ✎ Edit its words…, the picture editor and ⚙ Advanced edit on things still covered, ⚙ Edit the slide…, the list of the game's files, and a right-click menu close. In 🛒 Shop, Other price… in a 🔒 token goes blank, and 📦 on a 🔒 one-of-a-kind token no longer tells whether someone holds it (a314b839, f6174960).
+- If the audience window closes while 🚪 Exit asks, the question isn't asked afresh any more: a press on Keep & leave or Discard & leave in the moment after is no longer ignored (6d913920).
+
 ## 2026-12-10
 
 ### Added

@@ -1411,12 +1411,41 @@ describe('one token menu: the same lines in the same order from every home', () 
   it('one of a kind someone else holds: ＋ 1 asks to move it, never a second one', () => {
     const { game, session, f, asked, ctx } = stocked();
     press(tokenMenu(game, session, f.crown, 'p0', ctx()), '＋ 1');
-    expect(asked).toEqual([{ what: 'move', field: 'crown', player: 'p0', from: 'p1', text: expect.stringContaining('Bob') }]);
+    expect(asked).toEqual([{ what: 'move', field: 'crown', player: 'p0' }]);
     expect(statNumber(game, session, 'p0', f.crown)).toBe(0);
     const q = tokenQuestion(game, session, asked[0], { viewer: panelViewer(false), oneWindow: false, home: 'card' })!;
     expect(q.ok).toBe('Move');
+    expect(q.text).toContain('Bob has');
     q.onok('');
     expect([statNumber(game, session, 'p0', f.crown), statNumber(game, session, 'p1', f.crown)]).toEqual([1, 0]);
+  });
+
+  it('every question of a 🔒 token, asked with the audience window, is masked once this is the one window', () => {
+    const { game, session, f, asked, ctx } = stocked();
+    f.crown.audience = 'hidden';
+    press(tokenMenu(game, session, f.crown, 'p0', ctx()), '＋ 1');
+    const asks = [
+      asked[0],
+      { what: 'set', field: 'ring', player: 'p0' },
+      { what: 'give', field: 'ring', player: 'p0', to: 'p1' },
+      { what: 'drop', field: 'ring', player: 'p0' },
+    ] as const;
+    const words = (oneWindow: boolean) =>
+      asks.map((a) => {
+        const { text, field, value } = tokenQuestion(game, session, a, { viewer: panelViewer(oneWindow), oneWindow, home: 'strip' })!;
+        return [text, field, value].join(' ');
+      });
+    const named = new RegExp(`${f.crown.name}|${f.ring.name}`);
+    for (const w of words(false)) expect(w).toMatch(named);
+    for (const w of words(true)) {
+      expect(w).not.toMatch(named);
+      expect(w).toContain('🔒 Token');
+    }
+    // (Nor who holds it.)
+    expect(words(true)[0]).not.toContain('Bob');
+    // (Taken from Bob meanwhile: nothing to move.)
+    setStat(session, 'p1', f.crown, 0);
+    expect(tokenQuestion(game, session, asked[0], { viewer: panelViewer(false), oneWindow: false, home: 'strip' })).toBeNull();
   });
 
   it('a game’s token (the owner matrix): only − 1 · ＋ 1 · ✎ Set… · 👁, and none for a 🔒 one in one window', () => {
