@@ -624,11 +624,11 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   page the tile keeps its real value, with a 🙈 badge (", value hidden in play" in its spoken label). It's the tile's, as
   Value is: 📋 Copy clue and a swap take it along, 📋 Paste question, another Type and ⌫ Clear clue leave it; greyed on an
   Empty tile. The options' row is no taller than it was before the tick at 1000 px wide and from 1280 up (but for a dice
-  tile near 1280 with 🎁 in the row too); between about 1050 and 1250 it can take a line more. What makes the room: the
-  words in brackets go as the window narrows (✍'s and No Pass's under 1900 px; Tile shows', Empty's and the tick's "in
-  play" under 1600), and Tile shows' and Empty's at any width when 🎁, a Which wheel or Which dice box or a 💰 wager
-  tile's ✍ is in the row; the wheel or dice box is at most 130 px wide under 1600; Value (with no up and down buttons)
-  and Tile shows are narrower from 1300 down; and from 1100 px down the other ticks go after the boxes.
+  or 💰 wager tile near 1300 with 🎁 in the row too); between about 1015 and 1275 it can take a line more. What makes the
+  room: the words in brackets go as the window narrows (✍'s and No Pass's under 1900 px; Tile shows', Empty's and the
+  tick's "in play" under 1600), and Tile shows' and Empty's at any width when 🎁, a Which wheel or Which dice box or a
+  💰 wager tile's ✍ is in the row; the wheel or dice box is at most 130 px wide under 1600; Value (with no up and down
+  buttons) and Tile shows are narrower from 1300 down; and from 1100 px down the other ticks go after the boxes.
   - In the tile's menu: **🙈 Value hidden in play**, ticked, in a group of its own after Make it a…. In the row's part of
     it and a row value's menu: **🙈 Hide this row's values in play**, or **👁 Stop hiding this row's values** once every tile
     played in it is ticked; in a category's: **🙈 Hide its values in play** / **👁 Stop hiding its values**. One step each
