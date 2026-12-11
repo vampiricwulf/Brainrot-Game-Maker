@@ -934,6 +934,20 @@ describe('🙈 a tile whose value is hidden in play: its names', () => {
     expect(text()).toBe('−$500 (P1) · Jeopardy! · Memes $777');
   });
 
+  it('a “$” in the category or the Tile shows words is said as it is once the points are taken back', () => {
+    for (const face of ['$$$', '$&']) {
+      const { game, session, a, clue } = hiddenTile(face);
+      board(game, 0).categories[ref.cat].title = 'Ca$$h';
+      const [e] = applyScore(session, game, [a], 777, 'Jeopardy! · Ca$$h $777', clue.id);
+      const text = () => undoneText(session, game, [e], describeStep(session, [e], '$', true, game));
+      undo(session);
+      expect(text()).toBe(`+? (P1) · Jeopardy! · Ca$$h ${face}`);
+      clue.type = 'dailyDouble';
+      e.delta = 500;
+      expect(text()).toBe(`+$500 (P1) · Jeopardy! · Ca$$h ${face}`);
+    }
+  });
+
   it('a step about it has quiet words by the tick alone, whether its value shows now or not', () => {
     const { game, session, clue } = hiddenTile();
     const say = () => clueSaid(game, ref, (name) => `${name} closed`);

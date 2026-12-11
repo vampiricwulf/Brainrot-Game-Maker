@@ -467,10 +467,12 @@ export function undoneText(session: Session, game: Game, events: readonly ScoreE
   const at = ref && getClue(game, ref);
   if (!ref || !at || !valueHidden(session, at.round.id, at.clue)) return text;
   const [name, hidden] = [clueName(game, ref), clueNameHidden(game, ref)];
-  if (at.clue.type === 'dailyDouble' || isWagerTile(at.clue)) return text.replaceAll(name, hidden);
+  // (Replaced by a function: as a string, a "$$" or "$&" in the maker's own words would be read as a pattern.)
+  const hide = (s: string) => s.replaceAll(name, () => hidden);
+  if (at.clue.type === 'dailyDouble' || isWagerTile(at.clue)) return hide(text);
   const right = e.right ?? e.delta > 0;
   const who = nameList(events.map((x) => playerName(session, x.playerId)));
-  return `${right ? '+' : '−'}? (${who}) · ${e.reason.includes(name) ? e.reason.replaceAll(name, hidden) : hidden}`;
+  return `${right ? '+' : '−'}? (${who}) · ${e.reason.includes(name) ? hide(e.reason) : hidden}`;
 }
 
 /** Undo (or restore, if it's fully undone) a whole step from the score log. */
