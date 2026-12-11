@@ -4110,7 +4110,7 @@
     display: none;
   }
   /* The value 👁 / 🙈 turns, and a hidden one's words: pressing neither wraps the line nor unwraps it, so what's under it
-     stays put. The line breaks by its items' least widths, so the value's is the same whichever is up (3em holds $1000),
+     stays put. The line breaks by its items' least widths, so the value's is the same whichever is up (3em holds $600; $1,000 and up is cut on a full line as narrow as a phone),
      and it's cut short before the line wraps: whole in the tooltip, and whole here where there's room. */
   .val.turns {
     flex: 1000000 1 0;
