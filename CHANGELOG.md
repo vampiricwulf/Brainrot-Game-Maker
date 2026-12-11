@@ -20,7 +20,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
-- Tokens: in one window, a 🔒 token that can’t be moved (a drag, Give to…, or a prize’s Give) says “That token can’t move” instead of naming who holds it.
+- Tokens: in one window, a 🔒 token that can’t be moved (a drag, Give to…, or a prize’s Give) says “That token can’t move” instead of naming who holds it. (f285eacf)
 
 ## 2026-12-11
 
