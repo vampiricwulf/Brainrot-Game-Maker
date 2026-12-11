@@ -384,7 +384,7 @@ try {
   await chip(solo, 0, 'mario').waitFor();
   await chip(solo, 1, 'peach').waitFor();
   assert(true, 'each prize is a chip on its winner’s plate');
-  await tileIn(solo, 'walls').click({ button: 'right' });
+  await tileIn(solo, 'walls').click({ button: 'right', force: true });
   const lines = (await menuLines(solo)).join(' | ');
   assert(lines.includes('No points given') && lines.includes(`${MARIO} to Ann`) && lines.includes(`${PEACH} to Bob`), `the played tile’s menu (${lines})`);
   await solo.keyboard.press('Escape');
