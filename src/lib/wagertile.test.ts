@@ -716,6 +716,46 @@ describe('opening, leaving and closing it (toolset.ts)', () => {
       }
   });
 
+  it('put back and picked again, its pick passes on from whoever picks now, also the one its last close named', () => {
+    for (const picker of ['seat', 'alternate'] as const) {
+      const { game, session, round, clue } = wagerShow();
+      round.picker = picker;
+      delete session.currentPickerId;
+      toReveals(session, game);
+      closeWagerTile(session, game);
+      expect(session.currentPickerId, picker).toBe('a');
+      toggleUsed(session, clue.id);
+      // (Other tiles played meanwhile, the pick gone round to Ann again.)
+      for (const next of ['b', 'c', 'a']) setPicker(session, next);
+      later();
+      openWagerTile(session, game, WAGER_REF);
+      closeWagerTile(session, game);
+      expect(session.currentPickerId, picker).toBe('b');
+      // That play's own close done again: the same seat.
+      expect(reopenWagerTile(session, game, clue.id)).toBe(true);
+      closeWagerTile(session, game);
+      expect(session.currentPickerId, picker).toBe('b');
+    }
+  });
+
+  it('opened again, and whoever the host had named since taken out: closed again, the pick stays where its close left it', () => {
+    for (const picker of ['seat', 'alternate'] as const) {
+      const { game, session, round, clue } = wagerShow();
+      round.picker = picker;
+      delete session.currentPickerId;
+      toReveals(session, game);
+      setPicker(session, 'b');
+      closeWagerTile(session, game);
+      // (As many times as it is.)
+      for (let i = 0; i < 2; i++) {
+        expect(reopenWagerTile(session, game, clue.id), picker).toBe(true);
+        if (!i) removePlayer(session, 'b', game);
+        closeWagerTile(session, game);
+        expect(session.currentPickerId, picker).toBe('c');
+      }
+    }
+  });
+
   it('whoever picked it taken out while it is up: their seat’s pick has passed on already, and no seat is skipped', () => {
     const { game, session, round } = wagerShow();
     round.picker = 'seat';

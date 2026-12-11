@@ -665,10 +665,10 @@ other way: `stashFinal`, `session.ts:1248`, is exported for them.)
   `tilePicker` cleared, `dropOverCards(game, session)`. The tile stays unused.
 - `closeWagerTile(session, game)`: one logged step named "Memes $400 closed", for both closes (the reveals' end, and
   nobody playing). Before the step, `next = pickerAfterClose(game, session, false)` (it reads `tilePicker`; with nobody
-  picking as the tile opened, the picker now: one the host named while it was up, but not the one its own last close
-  named, kept with `closedWager`). In it:
-  `used[id] = true`, `lastClosed = id`, `currentPickerId = next` when there is one, `stashFinal` (the state keeps its
-  `picker`), `phase = 'board'`, `tilePicker` cleared, `dropOverCards(game, session)` (as `backToBoard` does,
+  picking as the tile opened, the picker now: one the host named while it was up, but not the one the last close of the
+  same play named, kept with `closedWager`: that close's `from` again, or, with them taken out since, the picker now).
+  In it: `used[id] = true`, `lastClosed = id`, `currentPickerId = next` when there is one, `stashFinal` (the state keeps
+  its `picker`), `phase = 'board'`, `tilePicker` cleared, `dropOverCards(game, session)` (as `backToBoard` does,
   `session.ts:1177`: a card sent from the tile's panel lasts until it closes). Its action event carries
   `closedWager: { clue: <id>, at: <session.openedAt> }`.
 - **Undo and redo of the close** (`undoAction`, `redoAction`, `toolset.ts:1643`, `:1666`; today's lines for an

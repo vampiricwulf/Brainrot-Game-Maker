@@ -1723,11 +1723,17 @@ export function closeWagerTile(session: Session, game: Game): string | null {
   const id = tile.clue.id;
   const at = session.openedAt;
   // (A right answer never takes the pick here: several can be right. Nobody was picking as it opened: whoever picks now,
-  // named by the host while it was up. But when that's only who its last close named, as that close had it: closing it
-  // again after ↶ Reopen names the same seat, not the one after it.)
-  const shut = session.final?.picker === null ? [...(session.actionLog ?? [])].reverse().find((a) => a.closedWager?.clue === id)?.closedWager : undefined;
-  const from = shut && shut.next === session.currentPickerId ? shut.from : session.currentPickerId;
-  const next = pickerAfterClose(game, { ...session, currentPickerId: from }, false);
+  // named by the host while it was up. But when that's only who the last close of this same play of it named (opened when
+  // it was: not one put back and picked again), as that close had it: closing it again after ↶ Reopen names the same
+  // seat, not the one after it. Who that close passed it on from goes in as the tile's own note, so with them gone since
+  // the pick stays where it is.)
+  const shut =
+    session.final?.picker === null
+      ? [...(session.actionLog ?? [])].reverse().find((a) => a.closedWager?.clue === id && a.closedWager.at === at)?.closedWager
+      : undefined;
+  const again = !!shut && shut.next === session.currentPickerId;
+  const from = again ? shut.from : session.currentPickerId;
+  const next = pickerAfterClose(game, again ? { ...session, tilePicker: from, currentPickerId: from && session.currentPickerId } : session, false);
   const last = session.actionLog?.at(-1);
   logged(
     session,
