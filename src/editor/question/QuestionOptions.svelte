@@ -3,6 +3,12 @@
   Drawn inline (no box of their own), so they sit in the place's own row of options among its own fields (a tile's
   Value, No Pass…); `only` picks the ones drawn here, in that order. Their row's styles reach them (`.opts :global(…)`).
 -->
+<script module lang="ts">
+  /** The tooltip of "✍ Players type their answers on their phones", where everyone plays the question (a Final, a 💰 wager tile). */
+  export const PLAYERS_TYPE_TITLE =
+    'With phone buzzers: once the question shows, each player in it types their answer on their phone (on a team, anyone on it) until you show the answer. Only you see them until you reveal each one. Off, or without phone buzzers: they answer out loud or on paper.';
+</script>
+
 <script lang="ts">
   import { editedGame } from '../../lib/app.svelte';
   import { clueCountdown, type QuestionParts } from '../../lib/model';

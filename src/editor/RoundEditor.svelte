@@ -19,6 +19,7 @@
     clueValueTyped,
     fitRowOnRight,
     formatPoints,
+    isWagerTile,
     newImageEl,
     PARTNER_COUNT_MAX,
     PARTNER_GAMES,
@@ -597,28 +598,31 @@
   }
 
   /** The tile menu's "Make it a…" kinds, in the clue editor's Type order (a wheel or dice opens the clue at its picker). */
-  const KINDS: { type: ClueType; label: string; words: string }[] = [
+  const KINDS: { type: ClueType; wager?: true; label: string; words: string }[] = [
     { type: 'standard', label: 'Standard', words: 'a standard tile' },
     { type: 'dailyDouble', label: '⭐ Daily Double', words: 'a Daily Double' },
     { type: 'partner', label: '🤝 Partner clue', words: 'a partner clue' },
     { type: 'wheel', label: '🎡 Wheel tile…', words: 'a wheel tile' },
     { type: 'dice', label: '🎲 Dice tile…', words: 'a dice tile' },
+    { type: 'standard', wager: true, label: '💰 Everyone wagers', words: 'an Everyone wagers tile' },
   ];
+  /** The clue is of this kind (a 💰 wager tile is a Standard one with its mark: never both). */
+  const isKind = (clue: Clue, k: (typeof KINDS)[number]) => clue.type === k.type && isWagerTile(clue) === !!k.wager;
 
   /**
    * Make it a… from the tile's menu: one step (its rules and cards stay on a partner clue made a standard tile again, for
    * when it's made one again). A wheel or dice tile opens the clue at its Which wheel / Which dice box.
    */
-  function makeKind(p: TilePos, type: ClueType): void {
+  function makeKind(p: TilePos, kind: (typeof KINDS)[number]): void {
     const clue = round.categories[p.cat].clues[p.row];
-    const words = KINDS.find((k) => k.type === type)!.words;
+    const { type, words, wager } = kind;
     // (Undone, it shows on the board, where it was made: the clue doesn't open. A partner clue made from a tile with an
     // answer gets a copy of it on Card 1, as 🔀 Randomize gives one.)
     const card = type === 'partner' && clue.type !== 'partner' && answerCardDue(round, clue);
-    if (clue.type !== type)
+    if (!isKind(clue, kind))
       step(
         `Made ${tileName(p)} ${words}${card ? ' (card: a copy of the answer)' : ''}`,
-        () => (type === 'partner' ? followTheme(() => setClueType(round, clue, type)) : setClueType(round, clue, type)),
+        () => (type === 'partner' ? followTheme(() => setClueType(round, clue, type)) : setClueType(round, clue, type, { wager })),
         {
           place: tilePlace(p.cat, clue.id),
         },
@@ -650,6 +654,7 @@
   function tileMenu(e: MouseEvent, p: TilePos): void {
     const clue = round.categories[p.cat].clues[p.row];
     const on = (yes: boolean, label: string) => `${yes ? '✓ ' : ''}${label}`;
+    const wager = isWagerTile(clue);
     cursor = p;
     showMenu(
       e,
@@ -659,14 +664,23 @@
         kinds: {
           heading: 'Make it a…',
           items: [
-            ...KINDS.map((k) => ({ label: on(clue.type === k.type, k.label), disabled: clue.empty, onclick: () => makeKind(p, k.type) })),
+            ...KINDS.map((k) => ({ label: on(isKind(clue, k), k.label), disabled: clue.empty, onclick: () => makeKind(p, k) })),
             {
-              label: on(!!clue.everyone && clue.type === 'standard', '✍ Everyone answers'),
+              // (Everyone always answers a 💰 wager tile: the tick says whether they type it, as a Final's does.)
+              label: on(!!clue.everyone && clue.type === 'standard', wager ? '✍ Players type their answers' : '✍ Everyone answers'),
               disabled: clue.empty || clue.type !== 'standard',
-              hint: clue.type === 'standard' ? 'Every player types an answer on their phone, in secret' : 'For a standard tile',
+              hint: wager
+                ? 'On their phones, while the question is up'
+                : clue.type === 'standard'
+                  ? 'Every player types an answer on their phone, in secret'
+                  : 'For a standard tile',
               onclick: () =>
                 step(
-                  clue.everyone ? `Took ✍ Everyone answers off ${tileName(p)}` : `Made ${tileName(p)} ✍ Everyone answers`,
+                  wager
+                    ? `Typed answers ${clue.everyone ? 'off' : 'on'} for ${tileName(p)}`
+                    : clue.everyone
+                      ? `Took ✍ Everyone answers off ${tileName(p)}`
+                      : `Made ${tileName(p)} ✍ Everyone answers`,
                   () => (clue.everyone ? delete clue.everyone : (clue.everyone = true)),
                   { place: tilePlace(p.cat, clue.id) },
                 ),
@@ -1341,8 +1355,11 @@
         <!-- A wheel or dice tile's question is optional: what it needs is its wheel or dice (as the checklist says). -->
         {@const tool = clue.type === 'wheel' || clue.type === 'dice'}
         {@const noTool = tool && !clue.empty && !toolChosen(app.game, clue)}
-        {@const everyone = !!clue.everyone && clue.type === 'standard' && !clue.empty}
-        {@const choices = everyone && !!clue.choices?.length}
+        {@const wager = isWagerTile(clue) && !clue.empty}
+        <!-- (Its players type their answers: a ✍ tile's, or a 💰 wager tile's, whose one badge is 💰.) -->
+        {@const typed = !!clue.everyone && clue.type === 'standard' && !clue.empty}
+        {@const everyone = typed && !wager}
+        {@const choices = typed && !!clue.choices?.length}
         <!-- Its choices' first fault, as the checklist warns of it (not "none marked ✔ Right": the host judges then). -->
         {@const cf = choices ? choiceFaults(clue.choices!) : null}
         {@const choiceFault = cf ? (cf.one ? 'Only one choice' : cf.empty ? 'Empty choice' : cf.same ? 'Two choices the same' : '') : ''}
@@ -1356,7 +1373,7 @@
         <!-- (What its badges say, for a screen reader.) -->
         {@const kind = clue.empty
           ? ''
-          : `${clue.value !== null ? ' (custom)' : ''}${gives ? `, also gives ${gives}` : ''}${TILE_KIND[clue.type] ?? ''}${everyone ? ', everyone answers' : ''}${choices ? ', multiple choice' : ''}${noPassBadge(clue) ? ', no Pass' : ''}${clue.extraSlides?.length ? `, ${clue.extraSlides.length + 1} question slides` : ''}${faceText ? `, tile shows “${faceText}”` : ''}`}
+          : `${clue.value !== null ? ' (custom)' : ''}${gives ? `, also gives ${gives}` : ''}${TILE_KIND[clue.type] ?? ''}${wager ? ', everyone wagers' : ''}${everyone ? ', everyone answers' : ''}${choices ? ', multiple choice' : ''}${noPassBadge(clue) ? ', no Pass' : ''}${clue.extraSlides?.length ? `, ${clue.extraSlides.length + 1} question slides` : ''}${faceText ? `, tile shows “${faceText}”` : ''}`}
         {@const what = clue.empty
           ? 'empty tile, not played'
           : tool
@@ -1398,6 +1415,7 @@
             {#if clue.type === 'wheel' && !clue.empty}<span class="dd" title="Wheel tile">🎡</span>{/if}
             {#if clue.type === 'dice' && !clue.empty}<span class="dd" title="Dice tile">🎲</span>{/if}
             {#if clue.type === 'partner' && !clue.empty}<span class="dd" title="Partner clue: played by the picker and a partner, nobody buzzes">🤝</span>{/if}
+            {#if wager}<span class="dd" title="Everyone wagers">💰</span>{/if}
             {#if everyone}<span class="dd" title={choices ? 'Everyone answers · multiple choice' : 'Everyone answers, in secret on their phones'}>✍</span>{/if}
             {#if noPassBadge(clue)}<span class="dd" title="🚫 No Pass: everyone must play (players' phones offer no Pass on this clue)">🚫</span>{/if}
             {#if clue.extraSlides?.length && !clue.empty}

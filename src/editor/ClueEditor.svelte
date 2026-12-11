@@ -35,8 +35,10 @@
     clueCardWords,
     clueValueTyped,
     formatPoints,
+    isWagerTile,
     MAX_CARDS,
     PLAYER_WHEEL,
+    playsNoAnswer,
     questionSlides,
     roundName,
     type ClueType,
@@ -48,12 +50,24 @@
     type Slide,
     type TextEl,
   } from '../lib/model';
-  import { addCard, deleteCard, duplicateCard, GOES_TO, goesToLabel, moveCard, partnerRules, TILE_GOES_TO, tileGoesToLabel } from '../lib/partner';
+  import {
+    addCard,
+    deleteCard,
+    duplicateCard,
+    FINAL_GOES_TO,
+    finalGoesToLabel,
+    GOES_TO,
+    goesToLabel,
+    moveCard,
+    partnerRules,
+    TILE_GOES_TO,
+    tileGoesToLabel,
+  } from '../lib/partner';
   import { clip } from '../lib/buzzproto';
   import { questionText } from '../lib/buzz';
   import CardBar from './CardBar.svelte';
   import QuestionQuick from './question/QuestionQuick.svelte';
-  import QuestionOptions from './question/QuestionOptions.svelte';
+  import QuestionOptions, { PLAYERS_TYPE_TITLE } from './question/QuestionOptions.svelte';
   import { copyQuestion, pasteCopiedQuestion, questionCopied } from './question/questionclip';
   import RecapNote from './RecapNote.svelte';
   import PartnerSettings from './PartnerSettings.svelte';
@@ -91,6 +105,8 @@
 
   const cat = $derived(round.categories[pos.cat]);
   const clue = $derived(cat?.clues[pos.row]);
+  /** 💰 Everyone wagers: it plays as a Final does, so its ✍ tick, its choices and its cards read as a Final's. */
+  const wager = $derived(!!clue && isWagerTile(clue));
   // Why No Pass (everyone must play) is always on for this clue, when it is: those are played by everyone in them.
   const mustWhy = $derived(clue ? noPassFixed(clue) : '');
   const sym = $derived(app.game.settings.currencySymbol);
@@ -111,12 +127,15 @@
   });
   const ownReward = $derived(clue?.onRight === undefined ? null : rewardWords(app.game, clue.onRight, HOST_VIEWER));
 
-  const TYPE_WORDS: Record<ClueType, string> = {
+  /** The Type box's kinds: a clue's types, and 💰 Everyone wagers (a Standard tile with Clue.wager). */
+  type TileType = ClueType | 'wager';
+  const TYPE_WORDS: Record<TileType, string> = {
     standard: 'a standard tile',
     dailyDouble: 'a Daily Double',
     wheel: 'a wheel tile',
     dice: 'a dice tile',
     partner: 'a partner clue',
+    wager: 'an Everyone wagers tile',
   };
   /** The tile as the board shows it ("Memes $400"), for the history. */
   const tileName = () => `${categoryLabel(cat)} ${formatPoints(clue.value ?? round.values[pos.row] ?? 0, sym)}`;
@@ -124,9 +143,10 @@
    * The tile's type (one step, with the ⭐ Daily Doubles count it raises). A partner clue made from a tile with an answer
    * gets a copy of it on Card 1, as 🔀 Randomize gives one (the round's 🤫 Card choice), and a toast says so.
    */
-  function setType(type: ClueType): void {
+  function setType(kind: TileType): void {
+    const type = kind === 'wager' ? 'standard' : kind;
     const copy = type === 'partner' && clue.type !== 'partner' && answerCardDue(round, clue);
-    record(`Made ${tileName()} ${TYPE_WORDS[type]}${copy ? ' (card: a copy of the answer)' : ''}`, () => {
+    record(`Made ${tileName()} ${TYPE_WORDS[kind]}${copy ? ' (card: a copy of the answer)' : ''}`, () => {
       // (A partner clue's starting cards take the theme's clue text, as new clues do: only the new ones, and not a Card 1
       // copied from the answer, which keeps the answer's look.)
       if (type === 'partner')
@@ -135,9 +155,13 @@
           () => cardSlides(clue),
           () => setClueType(round, clue, type),
         );
-      else setClueType(round, clue, type);
+      else setClueType(round, clue, type, { wager: kind === 'wager' });
     });
     if (copy) toast(CARD_COPIED);
+  }
+  /** ✍ Players type their answers, on a 💰 wager tile (a step with its own name, as a Final's). */
+  function setTyped(on: boolean): void {
+    record(`Typed answers ${on ? 'on' : 'off'} for ${tileName()}`, () => (on ? (clue.everyone = true) : delete clue.everyone));
   }
   /** The tab open: a question slide, the answer, or one of a partner clue's 🤫 cards. */
   let side = $state<ClueSide>('q');
@@ -152,7 +176,7 @@
    * 📺 On stream › Show the question above the answer is on: the answer slide has the question's words in a band over
    * it on stage (the last question slide's, as the phones get them), so its ▶ Preview does too. None with no words.
    */
-  const recap = $derived(app.game.settings.stream?.questionOnAnswer && clue && !clue.noAnswer ? questionText(qslides.at(-1)) : '');
+  const recap = $derived(app.game.settings.stream?.questionOnAnswer && clue && !playsNoAnswer(clue) ? questionText(qslides.at(-1)) : '');
   const at = $derived(Math.min(qi, Math.max(0, qslides.length - 1)));
   const qslide = $derived(qslides[at]);
 
@@ -167,14 +191,16 @@
   const cards = $derived(clue && !clue.empty ? cardSlides(clue) : []);
   /** Who a card starts with, in words: a partner clue's parts ("the describer"), or on any other tile "the picker"… */
   const goesTo = (to: CardGoesTo, long = true): string =>
-    clue.type === 'partner' ? goesToLabel(partnerRules(clue), to, long) : tileGoesToLabel(clue.type, to, long);
+    clue.type === 'partner' ? goesToLabel(partnerRules(clue), to, long) : wager ? finalGoesToLabel(to, long) : tileGoesToLabel(clue.type, to, long);
   const cardAt = $derived(Math.min(ci, Math.max(0, cards.length - 1)));
   const card = $derived<ClueCard | undefined>(cards[cardAt]);
   /**
    * The Goes to choices for the open card's tile. (A partner clue's card kept on another tile goes to nobody there, and
-   * says so; one made on another tile that goes to the picker keeps that on a partner clue.)
+   * says so; one made on another tile that goes to the picker keeps that on a partner clue. A 💰 wager tile's are a Final's.)
    */
-  const goesList = $derived(clue?.type === 'partner' ? (card?.to === 'picker' ? [...GOES_TO, 'picker' as const] : GOES_TO) : TILE_GOES_TO);
+  const goesList = $derived(
+    clue?.type === 'partner' ? (card?.to === 'picker' ? [...GOES_TO, 'picker' as const] : GOES_TO) : wager ? FINAL_GOES_TO : TILE_GOES_TO,
+  );
   /** The tab shown: a card's when there's one to show (its type changed, it was deleted: the question). */
   const shown = $derived<ClueSide>(side === 'card' && !card ? 'q' : side);
   /** Short card tab names (🤫 1, 🤫 2…) when there are many tabs; named ones cut shorter from four cards. */
@@ -211,7 +237,7 @@
   /** ＋ 🤫 Card: a new card at the end, its words box ready to type in. */
   function newCardTab(): void {
     cardStep(`Added card ${cards.length + 1} to ${tileName()}`, () => {
-      const c = addCard(clue);
+      const c = addCard(clue, wager ? 'playing' : undefined);
       if (c) followClueText(app.game, [c]);
       return cardSlides(clue).length - 1;
     });
@@ -669,12 +695,19 @@
         <label class="field">
           Type
           <!-- (Making it a Daily Double raises the board's ⭐ Daily Doubles count when it's more than that.) -->
-          <select value={clue.type} disabled={clue.empty} onchange={(e) => setType(e.currentTarget.value as ClueType)}>
+          <select
+            class="type"
+            class:wager
+            value={wager ? 'wager' : clue.type}
+            disabled={clue.empty}
+            onchange={(e) => setType(e.currentTarget.value as TileType)}
+          >
             <option value="standard">Standard</option>
             <option value="dailyDouble">⭐ Daily Double</option>
             <option value="wheel">🎡 Wheel</option>
             <option value="dice">🎲 Dice</option>
             <option value="partner">🤝 Partner clue</option>
+            <option value="wager">💰 Everyone wagers</option>
           </select>
         </label>
         {#if clue.type === 'wheel'}
@@ -732,21 +765,37 @@
           />
           ⬚ Empty tile<span class="more-words">{' '}(not played)</span></label
         >
-        <label
-          class="check"
-          title="No answer: the tile is its question slides alone (covered pictures you uncover as players pick them, say). There's no Reveal: ▦ Done ▶ board follows the last slide."
-          ><input
-            type="checkbox"
-            disabled={clue.empty}
-            aria-label="No answer (just its slides)"
-            data-no-answer
-            bind:checked={() => !!clue.noAnswer, (v) => (v ? (clue.noAnswer = true) : delete clue.noAnswer)}
-          />
-          No answer<span class="more-words wide-words">{' '}(just its slides)</span></label
-        >
-        {#if clue.type === 'standard'}<QuestionOptions q={clue} only={['everyone']} disabled={clue.empty} />{/if}
+        {#if wager}
+          <!-- (No answer isn't offered: a wager needs something to be right about. Its ✍ tick is a Final's, in its words.) -->
+          <label class="check" title={PLAYERS_TYPE_TITLE}
+            ><input
+              type="checkbox"
+              disabled={clue.empty}
+              aria-label="✍ Players type their answers on their phones"
+              data-wager-typed
+              checked={!!clue.everyone}
+              onchange={(e) => setTyped(e.currentTarget.checked)}
+            />
+            ✍ Players type their answers<span class="more-words">{' '}on their phones</span></label
+          >
+        {:else}
+          <label
+            class="check"
+            title="No answer: the tile is its question slides alone (covered pictures you uncover as players pick them, say). There's no Reveal: ▦ Done ▶ board follows the last slide."
+            ><input
+              type="checkbox"
+              disabled={clue.empty}
+              aria-label="No answer (just its slides)"
+              data-no-answer
+              bind:checked={() => !!clue.noAnswer, (v) => (v ? (clue.noAnswer = true) : delete clue.noAnswer)}
+            />
+            No answer<span class="more-words wide-words">{' '}(just its slides)</span></label
+          >
+          {#if clue.type === 'standard'}<QuestionOptions q={clue} only={['everyone']} disabled={clue.empty} />{/if}
+        {/if}
         <!-- No Pass (everyone must play): the author's choice on an ordinary buzz-in tile; a ✍ clue (and its multiple
-             choice), a Daily Double and a partner clue are always played by everyone in them, so it shows ticked and fixed. -->
+             choice), a Daily Double, a partner clue and a 💰 wager tile are always played by everyone in them, so it shows
+             ticked and fixed. -->
         <label
           class="check"
           title={mustWhy
@@ -789,7 +838,9 @@
             aria-label="Also gives: {ownReward === null
               ? `as ${inheritedReward.from}${inheritedReward.words ? ` (${inheritedReward.words})` : ''}`
               : ownReward || 'none'}"
-            title="What a right answer also gives (tokens), with its points or instead of them (Value 0). Blank: its category’s, else its row’s{fromCat
+            title="{wager
+              ? 'What every player judged right also gets (tokens), with the wager they win'
+              : 'What a right answer also gives (tokens), with its points or instead of them (Value 0)'}. Blank: its category’s, else its row’s{fromCat
               ? ` (now the category’s: ${inheritedReward.words || 'nothing'})`
               : ''}"
             >🎁 {fromCat
@@ -799,7 +850,8 @@
                 : ownReward || 'None'}</button
           >
         {/if}
-        <QuestionOptions q={clue} only={['countdown']} disabled={clue.empty} />
+        <!-- (A 💰 wager tile's starts with its question, after the wagers, not as it opens.) -->
+        <QuestionOptions q={clue} only={['countdown']} disabled={clue.empty} what={wager ? 'question' : 'clue'} />
         <label class="field" title="Show this on the board tile instead of the value">
           Tile shows
           <input
@@ -849,9 +901,14 @@
       {#if !clue.empty && clue.type === 'partner'}
         <PartnerSettings {clue} value={clue.value ?? round.values[pos.row] ?? 0} tile={tileName} />
       {/if}
+      {#if !clue.empty && wager}
+        <p class="hint" data-wager-hint>
+          Everyone wagers in private, then the question, then each player's answer and wager are shown. The board comes back after it.
+        </p>
+      {/if}
       {#if !clue.empty && clue.type === 'standard' && clue.everyone}
         <!-- (In a box of its own: with the choices taken off, the keys land on ＋ Multiple choice, not the header's Next ▶.) -->
-        <div><ChoicesEditor owner={clue} where={tileName} /></div>
+        <div><ChoicesEditor owner={clue} where={tileName} final={wager} /></div>
       {/if}
       {#if !clue.empty && (clue.type === 'wheel' || clue.type === 'dice')}
         <p class="hint">
@@ -1068,6 +1125,11 @@
   /* (Narrow enough that the Type row, 🖼️ Tile image included, is one line on a 1280 laptop.) */
   .opts :global(input[type='number']) {
     width: 9ch;
+  }
+  /* (As wide as the other kinds need: the longest, 💰 Everyone wagers, gets its room only once it's picked, where No answer
+     is off the row. Else 🖼️ Tile image would drop under the row on that laptop.) */
+  .type:not(.wager) {
+    max-width: 11em;
   }
   /* An empty tile has no type, value, timer or face. */
   .opts :global(:is(input, select):disabled) {

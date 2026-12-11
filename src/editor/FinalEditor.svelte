@@ -11,6 +11,7 @@
   import { FINAL_GOES_TO, finalGoesToLabel } from '../lib/partner';
   import ChoicesEditor from './ChoicesEditor.svelte';
   import QuestionBody from './question/QuestionBody.svelte';
+  import { PLAYERS_TYPE_TITLE } from './question/QuestionOptions.svelte';
   import RoundRulesFields from './RoundRulesFields.svelte';
 
   let { round }: { round: FinalRound } = $props();
@@ -64,10 +65,7 @@
       /></label
     >
     <!-- (Whether players at 0 or less play it is in ⚖ This round's rules, below: as ⚖ Game rules say, or its own.) -->
-    <label
-      class="check"
-      title="With phone buzzers: once the question shows, each player in it types their answer on their phone (on a team, anyone on it) until you show the answer. Only you see them until you reveal each one. Off, or without phone buzzers: they answer out loud or on paper."
-    >
+    <label class="check" title={PLAYERS_TYPE_TITLE}>
       <input type="checkbox" checked={!round.phoneAnswersOff} onchange={(e) => setPhoneAnswers(e.currentTarget.checked)} data-final-typed />
       ✍ Players type their answers on their phones
     </label>
