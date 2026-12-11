@@ -1258,6 +1258,17 @@ try {
   {
     await page.getByRole('button', { name: 'Add tiebreaker (optional)' }).click();
     await page.locator('main [data-field="q"]').fill('How many toilets?');
+    // Alt+← on its only question slide's tab has nothing to move: swallowed, or the browser would go a page back.
+    const swallowed = await page
+      .locator('main')
+      .getByRole('tab', { name: 'Question slide' })
+      .evaluate((tab) => {
+        let kept = false;
+        window.addEventListener('keydown', (e) => (kept = e.defaultPrevented), { once: true });
+        tab.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true, cancelable: true }));
+        return kept;
+      });
+    assert(swallowed, 'Alt+← on the first tab, with nothing to move, never reaches the browser (Back)');
     await page
       .locator('main')
       .getByRole('tab', { name: /^Answer/ })

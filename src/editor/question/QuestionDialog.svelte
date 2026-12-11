@@ -100,7 +100,7 @@
     name: () => 'the question',
     start: () => 'picker',
     goes: (to) => askGoesToLabel(to, false),
-    full: `A question holds ${MAX_CARDS} cards`,
+    full: () => `A question holds ${MAX_CARDS} cards`,
     place: (id) => (id ? place('card', id) : place('q')),
     openPlace: () =>
       cardOpen ? place('card', card!.id) : side === 'a' && !hide ? place('a') : place('q', (qslides[at] as Partial<ExtraSlide> | undefined)?.id),

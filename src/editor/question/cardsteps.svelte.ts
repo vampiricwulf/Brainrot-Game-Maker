@@ -22,7 +22,7 @@ export interface CardHome {
   /** Who a card goes to, in a step's few words ("everyone playing"). */
   goes: (to: CardGoesTo) => string;
   /** Said when it can't hold another: "A Final holds 6 cards". */
-  full: string;
+  full: () => string;
   /** Where one of its cards is, or with none its question: where an undo or a redo leads. */
   place: (card?: Id) => Place;
   /** Where the tab open now is. */
@@ -95,7 +95,7 @@ export function cardSteps(home: CardHome): CardSteps {
       const at = home.at();
       const c = cards()[at];
       if (!c) return;
-      if (cards().length >= MAX_CARDS) return void toast(home.full);
+      if (cards().length >= MAX_CARDS) return void toast(home.full());
       change(`Duplicated ${clueCardWords(c, at)} of ${home.name()}`, (h) => duplicateCard(h, at));
     },
     move(d) {
