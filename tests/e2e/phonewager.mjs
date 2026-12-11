@@ -10,7 +10,9 @@
 // too: typed on the phones once the question shows, only the host sees them (one window: not until each is revealed),
 // and N in the reveals puts each on stream before C / X shows the wager. The team's Final has multiple choice (made in
 // its editor): they show on stream under the question (the right one lit with the answer), a member taps one, and the
-// reveal says whether it's the right one. Needs `npm ci` in buzzer/.
+// reveal says whether it's the right one. Last, a 💰 Everyone wagers tile beside the Final's case, with teams: one wager
+// and one typed answer a team, sent by anyone on it, hidden in one window until the reveals, the verdict on every
+// member's phone, and no phone ever says "Final". Needs `npm ci` in buzzer/.
 import { mkdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
@@ -25,12 +27,14 @@ import {
   failureShots,
   finalControlsIn,
   flowIs,
+  gameJson,
   goOnCheck,
   hostPanelIn,
   launchChromium,
   leaveAnswer,
   mainButton,
   noSelection,
+  openGameFileAnyway,
   playWithPlayers,
   quick,
   recordSeen,
@@ -47,6 +51,7 @@ import {
   statusLineIn,
   toastsIn,
   openRules,
+  wagerTileGame,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -1159,6 +1164,92 @@ try {
     (await big(cy).innerText()) === 'You sit this one out' && (await small(cy).innerText()) === 'Your team isn’t in this one',
     `and through the reveals (${await big(cy).innerText()} · ${await small(cy).innerText()})`,
   );
+
+  // ---------- A 💰 Everyone wagers tile with teams: one wager and one answer a team (one window) ----------
+  const host3 = await newHost(undefined, true);
+  await openGameFileAnyway(
+    host3,
+    gameJson(wagerTileGame({ settings: { buzzer: true }, tile: { everyone: true }, title: 'Teams at a wager tile' })),
+    'Teams at a wager tile',
+  );
+  await host3.getByRole('button', { name: '▶ Play' }).click();
+  await host3.getByRole('button', { name: 'Start game ▶' }).waitFor();
+  const code3 = await startRoom(host3, true);
+  const onTeam = async (name, team) => {
+    const p = await phonePage(code3, name);
+    await p.getByRole('heading', { name: 'Pick your team' }).waitFor();
+    await p.getByRole('button', { name: team }).click();
+    await p.getByRole('textbox', { name: 'Your name (everyone sees it)' }).fill(name);
+    await p.getByRole('button', { name: 'Join the team' }).click();
+    await p.locator('#me').getByText(`${name} · ${team}`).waitFor();
+    return p;
+  };
+  const deb = await onTeam('Deb', 'Ann');
+  const eli = await onTeam('Eli', 'Ann');
+  const fay = await onTeam('Fay', 'Bob');
+  await startNewGame(host3);
+  /** No phone says “Final” (a tile's a tile). */
+  const neverFinal = async (when) => {
+    for (const [p, who] of [
+      [deb, 'Deb'],
+      [eli, 'Eli'],
+      [fay, 'Fay'],
+    ])
+      assert(!/\bfinal\b/i.test(await text(p)), `${when}: ${who}’s phone never says “Final” (${await text(p)})`);
+  };
+  const WOW = 'Doge-wqz';
+  /** One window: neither a team's amounts nor what it typed is in the host's panel. */
+  const keptQuiet = async (when) => {
+    const t = await hostPanelIn(host3).innerText();
+    const found = await shownOf(host3, [WOW]);
+    assert(!/\$(310|460)\b/.test(t) && !found.length, `${when}: one window, the panel has no amount and the page nothing of the team’s answer`);
+  };
+  await boardTilesIn(boardIn(stageBoxIn(host3)))
+    .and(host3.locator('[data-cat="0"][data-row="0"]'))
+    .click();
+  for (const p of [deb, eli, fay]) await form(p).waitFor();
+  assert(
+    (await deb.locator('#wager-label').innerText()) === 'Your team’s wager (shown on stream at the reveals)',
+    'a wager tile with teams: every member’s phone gets the team’s wager box',
+  );
+  await neverFinal('the wagers');
+  const rows3 = finalControlsIn(host3).locator('.wagers');
+  const annTag = rows3.locator('[data-phone-wager="p1"]');
+  await sendWager(deb, 310);
+  await annTag.filter({ hasText: 'from phone, sent by Deb' }).waitFor();
+  await eli.locator('#wager-state').getByText('📨 Deb sent $310 for your team').waitFor();
+  await sendWager(eli, 460);
+  await annTag.filter({ hasText: 'from phone, sent by Eli' }).waitFor();
+  await deb.locator('#wager-state').getByText('📨 Eli sent $460 for your team').waitFor();
+  assert(
+    (await rows3.locator('[data-phone-wager]', { hasText: 'sent by' }).count()) === 1 && (await noneOf(fay, [310, 460])),
+    'one wager for the team, the last one sent; the other team never sees it',
+  );
+  await keptQuiet('the wagers');
+  for (const id of ['p2', 'p3']) await rows3.locator(`input[data-wager="${id}"]`).fill('0');
+  await finalControlsIn(host3).locator('[data-wagers-in]').waitFor();
+  await mainButton(host3, 'Show question ▶').click();
+  for (const p of [deb, eli, fay]) await answerForm(p).waitFor();
+  await sendAnswer(deb, WOW);
+  await eli.locator('#answer-state').getByText('📨 Deb sent it for your team').waitFor();
+  await finalControlsIn(host3).locator('[data-answer-in]', { hasText: 'Ann 📨' }).waitFor();
+  assert(await noneOf(fay, [WOW]), 'one answer for the team too: Eli’s phone says Deb sent it, the other team’s nothing of it');
+  await keptQuiet('its question');
+  await neverFinal('its question');
+  // (Bob's team hasn't answered: R shows the answer at once.)
+  await statusLineIn(host3).click({ position: { x: 4, y: 4 } });
+  await host3.keyboard.press('r');
+  await mainButton(host3, 'Start team reveals ▶').click();
+  const annRow = finalControlsIn(host3).locator('.pl', { hasText: 'Ann' });
+  await annRow.waitFor();
+  await keptQuiet('the reveals, before hers');
+  await annRow.getByRole('button', { name: '✔ Right: Ann' }).click();
+  for (const p of [deb, eli])
+    await big(p)
+      .getByText(/^✔ Right! \+\u2060?\$460$/)
+      .waitFor();
+  assert(true, 'judged right: both phones of the team say “✔ Right! +$460”');
+  await neverFinal('the reveals');
 
   assert(errors.length === 0, `no page errors (${errors.join(' | ')})`);
   console.log('Phone wagers E2E passed.');

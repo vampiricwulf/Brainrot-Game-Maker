@@ -1278,6 +1278,113 @@ export async function packGame(game, files) {
   return zip.generateAsync({ type: 'nodebuffer', compression: 'STORE' });
 }
 
+let slideTexts = 0;
+/**
+ * A slide with these words on it, as a game file has it.
+ * @param {string} words
+ */
+export const textSlide = (words) => ({
+  background: {},
+  elements: [
+    {
+      id: `txt${slideTexts++}`,
+      kind: 'text',
+      x: 100,
+      y: 100,
+      w: 1400,
+      h: 300,
+      rotation: 0,
+      opacity: 1,
+      zIndex: 1,
+      text: words,
+      font: 'Arial',
+      size: 90,
+      weight: 700,
+      italic: false,
+      underline: false,
+      uppercase: false,
+      color: '#ffffff',
+      align: 'center',
+      vAlign: 'middle',
+      lineHeight: 1.2,
+      letterSpacing: 0,
+      autoFit: true,
+    },
+  ],
+});
+
+/**
+ * A small game whose first tile, Memes $200 ("Which dog says wow?"), is a 💰 Everyone wagers one: a 2 × 2 board with no
+ * title card, no Countdown and nothing placed at random, then the round Quokkadown (a Final), for Ann, Bob and Cat. As a
+ * game file's JSON: openGameFile(page, gameJson(wagerTileGame())).
+ * @param {{ settings?: object, tile?: object, title?: string }} [more] more settings, and more for the wager tile
+ */
+export const wagerTileGame = ({ settings = {}, tile = {}, title = 'Wager tile' } = {}) => {
+  const clue = (/** @type {string} */ id, /** @type {string} */ q, /** @type {string} */ a, /** @type {object} */ own = {}) => ({
+    id,
+    value: null,
+    type: 'standard',
+    questionSlide: textSlide(q),
+    answerSlide: textSlide(a),
+    ...own,
+  });
+  return {
+    id: 'g_wager_tile',
+    version: 2,
+    title,
+    settings: {
+      allowNegativeScores: true,
+      deductOnWrong: true,
+      defaultTimerSeconds: null,
+      finalTimerSeconds: 30,
+      currencySymbol: '$',
+      rollOffDie: 20,
+      timerAutoStart: false,
+      roundIntro: { titleCard: false, tileFill: false, categoryReveal: 'off' },
+      maxPlayers: 8,
+      stream: { clueCaption: true },
+      buzzer: false,
+      ...settings,
+    },
+    players: ['Ann', 'Bob', 'Cat'].map((name, i) => ({ id: `p${i + 1}`, name, color: ['#e6194b', '#3cb44b', '#4363d8'][i] })),
+    rounds: [
+      {
+        id: 'r1',
+        name: 'Round one',
+        mode: 'board',
+        values: [200, 400],
+        dailyDoubleCount: 0,
+        partnerCount: 0,
+        categories: [
+          { id: 'c0', title: 'Memes', clues: [clue('q1', 'Which dog says wow?', 'The doge', { wager: true, ...tile }), clue('q2', 'A plain one', 'A fox')] },
+          { id: 'c1', title: 'Cheese', clues: [clue('q3', 'Another plain one', 'Brie'), clue('q4', 'The last plain one', 'Edam')] },
+        ],
+      },
+      {
+        id: 'f1',
+        name: 'Quokkadown',
+        mode: 'final',
+        category: 'Rivers',
+        timerSeconds: 30,
+        allowNonPositive: true,
+        questionSlide: textSlide('The last question'),
+        answerSlide: textSlide('The last answer'),
+      },
+    ],
+    media: [],
+    audio: {},
+    wheels: [],
+    dice: [],
+    theme: {},
+  };
+};
+
+/**
+ * A game as a file of its own (its JSON, no media), for openGameFile.
+ * @param {{ title: string }} game
+ */
+export const gameJson = (game) => ({ name: `${game.title}.json`, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(game)) });
+
 /**
  * An init script: everything the page puts on screen or says from now on (text added, and the labels, titles and alt
  * texts set, the screen-reader announcements included: the live region's host keeps its words in data-said) goes in

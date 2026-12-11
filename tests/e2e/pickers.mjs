@@ -6,28 +6,37 @@
 // after Team 1's clue closes, Ctrl+Z gives it back, Shift+P and the ★ picker chip's ⏭ pass it on, its ★ makes another
 // team the picker), kept after a reload; mid-game ⚖ Rules opens with "This round" first, its change one step. And who
 // picked it is who the host named: with nobody picking, a Daily Double given to Team 3 and missed passes the pick to
-// Team 4, the seat after Team 3 (not the first seat).
+// Team 4, the seat after Team 3 (not the first seat). Last, after a 💰 Everyone wagers tile a right answer never takes the
+// pick: taking turns, the seat after whoever picked it has it, the same one however often the tile is closed (Ctrl+Z,
+// ↶ Reopen); where whoever scores picks next, the picker keeps it.
 import { pathToFileURL } from 'node:url';
 import {
   addClassicRounds,
   appFile,
   assert,
   boardIn,
+  editorReady,
   failureShots,
+  finalControlsIn,
   flowButton,
+  flowIs,
+  gameJson,
   hostPanelIn,
   launchChromium,
   mainButton,
   noDailyDoubles,
+  openGameFile,
   openMenu,
   playerRowsIn,
   roundRulesIn,
   section,
   setRoundRule,
   stageBoxIn,
+  startNewGame,
   statusLineIn,
   stored,
   until,
+  wagerTileGame,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -198,6 +207,59 @@ try {
     what: 'the pick passes to the seat after Team 3, who the host named (not the first seat)',
   });
   await ctx.close();
+
+  section('A 💰 Everyone wagers tile: a right answer never takes the pick, and closing it again names the same seat');
+  for (const [policy, before, after] of /** @type {const} */ ([
+    ['alternate', 'Ann picks (a right answer takes the pick, else Bob)', 'Bob picks (a right answer takes the pick, else Cat)'],
+    ['award', 'Ann picks', 'Ann picks'],
+  ])) {
+    const wctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    const w = await wctx.newPage();
+    w.on('pageerror', (e) => errors.push(e.message));
+    w.on('dialog', (d) => d.accept());
+    await w.goto(pathToFileURL(file).href);
+    await openGameFile(w, gameJson(wagerTileGame({ settings: { picker: policy } })));
+    await w.getByText(/^Opened “/).waitFor();
+    await editorReady(w);
+    await w.getByRole('button', { name: '▶ Play' }).click();
+    await startNewGame(w);
+    const says = (/** @type {string} */ words, /** @type {string} */ what) =>
+      until(async () => (await statusLineIn(w).innerText()).includes(words), { timeout: 10_000, what: `${policy}: ${what} (“${words}”)` });
+    const board = boardIn(stageBoxIn(w));
+    await board.waitFor();
+    // (P then 1: Ann picks.)
+    await w.keyboard.press('p');
+    await w.keyboard.press('1');
+    await says(before, 'Ann picks first');
+    await board.locator('.tile[data-cat="0"][data-row="0"]').click();
+    const fc = finalControlsIn(w);
+    for (const id of ['p1', 'p2', 'p3']) await fc.locator(`input[data-wager="${id}"]`).fill('50');
+    await fc.locator('[data-wagers-in]').waitFor();
+    for (const label of ['Show question ▶', '👁 Reveal answer', 'Start player reveals ▶']) await mainButton(w, label).click();
+    // Only Cat is right: whoever scores would be her.
+    const rows = fc.locator('.pl');
+    await rows.getByRole('button', { name: '✘ Wrong: Ann' }).click();
+    await rows.getByRole('button', { name: '✘ Wrong: Bob' }).click();
+    await rows.getByRole('button', { name: '✔ Right: Cat' }).click();
+    const close = async () => {
+      await until(() => flowIs(w, '▦ Done ▶ board'), { timeout: 10_000, what: `${policy}: everyone judged, the blue button closes the tile` });
+      await mainButton(w).click();
+      await board.waitFor();
+    };
+    await close();
+    await says(after, 'the pick once it closes');
+    await statusLineIn(w).click({ position: { x: 4, y: 4 } });
+    await w.keyboard.press('Control+z');
+    await rows.first().waitFor();
+    await close();
+    await says(after, 'the same after Ctrl+Z and closing it again');
+    await statusLineIn(w).getByRole('button', { name: '↶ Reopen Memes $200' }).click();
+    await rows.first().waitFor();
+    await close();
+    await says(after, 'the same after ↶ Reopen and closing it again');
+    assert(true, `${policy}: only Cat right, the pick after the tile: “${after}”, closed once, twice and a third time`);
+    await wctx.close();
+  }
 
   assert(errors.length === 0, `no page errors (${errors.join('; ')})`);
 } catch (e) {
