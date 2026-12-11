@@ -37,32 +37,36 @@ export interface ChecklistLine {
   shrink?: Id[];
   /** 🔄: files to convert (Problem.convert): the line gets a button for them all. */
   convert?: Id[];
-  /** ⧉: an empty 🤫 card on a tile or Final with an answer (Problem.sameAsAnswer): the line gets ⧉ Same as the answer for the first. */
+  /**
+   * ⧉: an empty 🤫 card on a tile, a Final or the tiebreaker with an answer (Problem.sameAsAnswer): the line gets ⧉ Same
+   * as the answer for the first.
+   */
   answerCard?: Place;
 }
 
 /**
- * The 🤫 card a checklist line's ⧉ Same as the answer copies the answer onto (its place: a tile's card or a Final's),
- * with its tile's or Final's answer and its name for the history ("Card 1 of Memes $400"). Null: it's gone, or not empty
- * any more.
+ * The 🤫 card a checklist line's ⧉ Same as the answer copies the answer onto (its place: a tile's card, a Final's or the
+ * tiebreaker's), with its Question's answer and its name for the history ("Card 1 of Memes $400"). Null: it's gone, or
+ * not empty any more.
  */
 export function answerCardAt(game: Game, place: Place): { holder: { answerSlide: Slide }; card: ClueCard; name: string } | null {
+  const found = (holder: { answerSlide: Slide; cards?: ClueCard[] }, id: string | undefined, where: string) => {
+    const cards = cardSlides(holder);
+    const i = cards.findIndex((c) => c.id === id);
+    if (i < 0 || slideHasContent(cards[i]) || !slideHasContent(holder.answerSlide)) return null;
+    return { holder, card: cards[i], name: `${clueCardWords(cards[i], i)} of ${where}` };
+  };
+  if (place.tab === 'tiebreaker') return game.tiebreaker ? found(game.tiebreaker, place.card, 'the tiebreaker') : null;
   if (place.tab !== 'round' || !place.part) return null;
   const round = game.rounds.find((r) => r.id === place.round);
   const part = place.part;
   const sym = game.settings.currencySymbol;
-  const found = (holder: { answerSlide: Slide; cards?: ClueCard[] }, where: string) => {
-    const cards = cardSlides(holder);
-    const i = cards.findIndex((c) => c.id === (part as { slide?: string }).slide);
-    if (i < 0 || slideHasContent(cards[i]) || !slideHasContent(holder.answerSlide)) return null;
-    return { holder, card: cards[i], name: `${clueCardWords(cards[i], i)} of ${where}` };
-  };
-  if (round && isFinal(round) && part.kind === 'final' && part.side === 'card') return found(round, finalName(round));
+  if (round && isFinal(round) && part.kind === 'final' && part.side === 'card') return found(round, part.slide, finalName(round));
   if (!round || !isBoard(round) || part.kind !== 'clue' || part.side !== 'card') return null;
   const cat = round.categories.find((c) => c.id === part.category);
   const row = cat?.clues.findIndex((c) => c.id === part.clue) ?? -1;
   if (!cat || row < 0) return null;
-  return found(cat.clues[row], `${categoryLabel(cat)} ${formatPoints(clueValue(round, row, cat.clues[row]), sym)}`);
+  return found(cat.clues[row], part.slide, `${categoryLabel(cat)} ${formatPoints(clueValue(round, row, cat.clues[row]), sym)}`);
 }
 
 /**
@@ -94,6 +98,13 @@ export function boardPlace(game: Game, round: BoardRound): Place | undefined {
   const nameless = round.categories.find((c) => !c.title.trim() && !c.image) ?? round.categories.find(defaultNamed);
   if (first) return { tab: 'round', round: round.id, part: { kind: 'clue', ...first, onBoard: true } };
   if (nameless) return { tab: 'round', round: round.id, part: { kind: 'category', category: nameless.id } };
+}
+
+/** A problem's fixes (🗜's files, 🔄's, ⧉'s card) added to the line that says it with others. */
+function addFixes(line: ChecklistLine, p: Problem): void {
+  if (p.shrink && !line.shrink?.includes(p.shrink)) line.shrink = [...(line.shrink ?? []), p.shrink];
+  for (const id of p.convert ?? []) if (!line.convert?.includes(id)) line.convert = [...(line.convert ?? []), id];
+  if (p.sameAsAnswer && p.place && !line.answerCard) line.answerCard = p.place;
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -146,7 +157,7 @@ export function shownShrink(c: { shrink?: string; quiet?: string; fix?: string }
 /**
  * The checklist's lines: a round's problems make one line ("Jeopardy!: 30 clues to finish"), and so do the tiebreaker's,
  * the rest one each. A board's line goes to its first unfinished tile (else its first nameless category), the
- * tiebreaker's to its first empty side.
+ * tiebreaker's to the first thing to fix in it (an empty side, a 🤫 card).
  */
 export function checklistLines(game: Game, problems: Problem[]): ChecklistLine[] {
   const lines: ChecklistLine[] = [];
@@ -163,10 +174,12 @@ export function checklistLines(game: Game, problems: Problem[]): ChecklistLine[]
       ...(p.convert?.length ? { convert: [...p.convert] } : {}),
       ...(p.sameAsAnswer && p.place ? { answerCard: p.place } : {}),
     };
-    // (The tiebreaker isn't a round, but its question and answer are one thing to write, like a Final's: one line, going to
-    // the first side left empty.)
+    // (The tiebreaker isn't a round, but its question, answer and 🤫 cards are one thing to write, like a Final's: one
+    // line, going to the first warning's side or card.)
     if (p.tab === 'tiebreaker' && tiebreaker) {
       tiebreaker.details.push(p.text);
+      addFixes(tiebreaker, p);
+      if (p.level === 'warn' && tiebreaker.level !== 'warn' && p.place) tiebreaker.place = p.place;
       if (p.level === 'warn') tiebreaker.level = 'warn';
       continue;
     }
@@ -175,9 +188,7 @@ export function checklistLines(game: Game, problems: Problem[]): ChecklistLine[]
     if (had) {
       // (Words said already aren't listed again: in the stream's list they're all the same.)
       if (!had.details.includes(p.text)) had.details.push(p.text);
-      if (p.shrink && !had.shrink?.includes(p.shrink)) had.shrink = [...(had.shrink ?? []), p.shrink];
-      for (const id of p.convert ?? []) if (!had.convert?.includes(id)) had.convert = [...(had.convert ?? []), id];
-      if (p.sameAsAnswer && p.place && !had.answerCard) had.answerCard = p.place;
+      addFixes(had, p);
       // (A warning after only notes: the line says the warning, and its file comes first.)
       if (p.level === 'warn' && had.level !== 'warn') {
         had.level = 'warn';
@@ -195,9 +206,7 @@ export function checklistLines(game: Game, problems: Problem[]): ChecklistLine[]
     const line = byRound.get(p.tab as number);
     if (line) {
       line.details.push(p.text);
-      if (p.shrink && !line.shrink?.includes(p.shrink)) line.shrink = [...(line.shrink ?? []), p.shrink];
-      for (const id of p.convert ?? []) if (!line.convert?.includes(id)) line.convert = [...(line.convert ?? []), id];
-      if (p.sameAsAnswer && p.place && !line.answerCard) line.answerCard = p.place;
+      addFixes(line, p);
       // (The first warning's place: the first thing worth fixing.)
       if (p.level === 'warn' && line.level !== 'warn' && p.place) line.place = p.place;
       if (p.level === 'warn') line.level = 'warn';

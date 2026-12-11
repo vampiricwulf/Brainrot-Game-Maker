@@ -18,6 +18,7 @@ import {
   type ScoreAction,
   type Slide,
   type StatField,
+  type Tiebreaker,
 } from './model';
 import { newDice, newWheel } from './tools';
 import { newBoardGameRound } from './boardgame';
@@ -902,6 +903,77 @@ describe('a Final’s 🤫 cards', () => {
         tab: 1,
         level: 'info',
         place: at(final, second.id),
+      },
+    ]);
+  });
+});
+
+describe('the tiebreaker’s 🤫 cards', () => {
+  /** A game with a written tiebreaker ("97") and its card "Leader hint" with words on it. */
+  function tiebreakerGame() {
+    const game = jeopardyGame();
+    const tb: Tiebreaker = { questionSlide: textSlide('Closest to 100?'), answerSlide: textSlide('Ninety-seven') };
+    game.tiebreaker = tb;
+    const card = addCard(tb, 'playing')!;
+    setSlideText(card, 'Go low');
+    card.name = 'Leader hint';
+    return { game, tb, card };
+  }
+  const mine = (game: Game, filesOff = false) => validate(game, { ...OLD, filesOff }).filter((p) => p.tab === 'tiebreaker');
+  const at = (card: string) => ({ tab: 'tiebreaker', card });
+
+  it('says nothing of one with something on it', () => {
+    expect(mine(tiebreakerGame().game)).toEqual([]);
+  });
+
+  it('warns of an empty one, going to it, with ⧉ Same as the answer once there’s an answer', () => {
+    const { game, tb } = tiebreakerGame();
+    const empty = addCard(tb, 'playing')!;
+    expect(mine(game)).toEqual([
+      { text: "The tiebreaker: card 2 is empty: there's nothing on it to send", tab: 'tiebreaker', level: 'warn', place: at(empty.id), sameAsAnswer: true },
+    ]);
+    setSlideText(tb.answerSlide, '');
+    expect(mine(game).find((p) => p.text.includes('card 2 is empty'))?.sameAsAnswer).toBeUndefined();
+  });
+
+  it('warns of more than six, going to the seventh, and of what won’t reach a phone', () => {
+    const { game, tb, card } = tiebreakerGame();
+    for (let i = 0; i < 5; i++) setSlideText(addCard(tb, 'playing')!, `More ${i}`);
+    tb.cards!.push({ ...card, id: 'c7', name: undefined });
+    expect(mine(game)).toEqual([
+      { text: 'The tiebreaker has 7 cards: it holds 6 (＋ 🤫 Card adds no more)', tab: 'tiebreaker', level: 'warn', place: at('c7') },
+    ]);
+    tb.cards!.length = 1;
+    card.elements.push({ ...newImageEl('pic'), y: 20 });
+    game.media.push({ id: 'pic', name: 'ogre.png', mime: 'image/png', size: 1000, kind: 'image' });
+    expect(mine(game)).toEqual([]);
+    expect(mine(game, true).map((p) => [p.text, p.place])).toEqual([
+      [
+        "The tiebreaker: card “Leader hint” has a picture that's a file on this computer, and this buzzer server isn't taking files: phones get the words and links only (📋 Copy picture)",
+        at(card.id),
+      ],
+    ]);
+  });
+
+  it('notes a name that repeats what’s on it, any question slide or the answer, and two cards called alike', () => {
+    const { game, tb, card } = tiebreakerGame();
+    const gives = (name: string) =>
+      `The tiebreaker: the name of card “${name}” repeats what’s on it, the question or the answer, and in one window viewers can read a card’s name in the host panel`;
+    addClueSlide(tb, 0);
+    setSlideText(questionSlides(tb)[1], 'Bald eagle');
+    for (const name of ['Ninety-seven, maybe', 'Bald eagle hint', 'Go low tip']) {
+      card.name = name;
+      expect(mine(game)).toEqual([{ text: gives(name), tab: 'tiebreaker', level: 'info', place: at(card.id) }]);
+    }
+    card.name = 'Card 2';
+    const second = addCard(tb, 'nobody')!;
+    setSlideText(second, 'Side bet');
+    expect(mine(game)).toEqual([
+      {
+        text: 'The tiebreaker has two cards called “Card 2”: in the host panel you can’t tell them apart',
+        tab: 'tiebreaker',
+        level: 'info',
+        place: at(second.id),
       },
     ]);
   });

@@ -391,7 +391,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   (▾); it starts folded on a window under 800 px high, where the lines would cover the sidebar's own tabs, and the
   choice is kept (`prefs.checklistFolded`). When more of the sidebar is below, a fade over the checklist's top edge says
   it scrolls. A round's problems make one line, and so do the tiebreaker's ("Tiebreaker: no question, no answer", going
-  to the first side left empty): two or three are named in it, the round's name once, more are counted ("3 things to
+  to the first side left empty, else to its 🤫 card, checked as a Final's are): two or three are named in it, the round's name once, more are counted ("3 things to
   fix"), as is a line that wouldn't fit (checklist.ts `inline`). Until the game has a round it leaves out a new game's own lines (no title, players or rounds yet: `Problem.starter`), as the first screen says what to do. No
   label is cut to "…": a long one goes on two lines, and "(optional)" sits on a small line under its name.
 - **A slides round's page** says how it plays in its header's line, and its slide is no taller than the window has
@@ -492,7 +492,7 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   (`partnerCardFrom` 'empty' keeps it empty): one step, "Made Movies $400 a partner clue (card: a copy of the answer)",
   and a toast. A pasted or copy-dropped one keeps the cards it was set up with (who each goes to, their phone lines):
   the copy goes on its Card 1 when that one goes to the giver, and none at all when it goes to anyone else. **⧉ Same as the answer** is in the corner of an empty card's words box (the clue and Final editors), and
-  a checklist line about an empty card on a tile or Final with an answer has a ⧉ beside it (and in its menu) for the
+  a checklist line about an empty card on a tile, a Final or the tiebreaker with an answer has a ⧉ beside it (and in its menu) for the
   first such card. In the clue editor a partner clue's rules are one line, always in view: 🤝 Game [▾] · Who describes:
   (•) the partner ( ) the picker · Who plays [▾] (the picker and one partner, partners the wheel picks with how many,
   2–12, the picker against everyone else, or two teams you make when it opens; against everyone else, **Everyone else

@@ -21,10 +21,10 @@ import {
   PARTNER_GAMES,
   partnerTilesPlaced,
   playableClues,
+  questionOf,
   questionSlides,
   roundName,
   savedCardName,
-  slidesOfClue,
   type Action,
   type BoardRound,
   type Choice,
@@ -34,6 +34,7 @@ import {
   type Game,
   type Id,
   type MediaRef,
+  type QuestionPlace,
   ROUND_RULES,
   type RoundRules,
   type ScoreAction,
@@ -79,7 +80,7 @@ export interface Problem {
   shrink?: Id;
   /** 🔄: the files to convert, so they play here (or ↻: so phones can open them); the editor's line gets a button. */
   convert?: Id[];
-  /** ⧉: an empty 🤫 card (its place) on a tile or Final with an answer: the editor's line gets ⧉ Same as the answer. */
+  /** ⧉: an empty 🤫 card (its place) on a tile, a Final or the tiebreaker with an answer: the editor's line gets ⧉ Same as the answer. */
   sameAsAnswer?: boolean;
   /**
    * Its words where viewers read them (▶ Play in one window), when they name a place the game keeps from them: a tile
@@ -354,7 +355,8 @@ export function validate(game: Game, room: Checking = {}): Problem[] {
           tab: i,
           level: 'info',
         });
-      out.push(...finalCardProblems(game, round, name, i, room));
+      const onCard = (card: ClueCard): Place => ({ tab: 'round', round: round.id, part: { kind: 'final', side: 'card', slide: card.id } });
+      out.push(...questionCardProblems(game, round, name, 'a Final', i, onCard, room));
       out.push(...finalChoiceProblems(round, name, i));
       return;
     }
@@ -488,16 +490,12 @@ export function validate(game: Game, room: Checking = {}): Problem[] {
     if (!slideHasContent(tb.answerSlide))
       out.push({ text: 'The tiebreaker has no answer', tab: 'tiebreaker', level: 'warn', place: { tab: 'tiebreaker', side: 'a' } });
     // Its ✍ multiple choices, as a tile's (unticked, they're kept, unused).
-    if (tb.everyone && tb.choices?.length) {
-      const f = choiceFaults(tb.choices);
-      const lines: [keyof typeof f, string, Problem['level']][] = [
-        ['empty', 'The tiebreaker has an empty choice', 'warn'],
-        ['one', 'The tiebreaker has only one choice (add another, or take it off)', 'warn'],
-        ['same', 'The tiebreaker has two choices the same', 'warn'],
-        ['noRight', 'The tiebreaker has multiple choice with no right answer (you pick the winner with 🏆)', 'info'],
-      ];
-      for (const [k, text, level] of lines) if (f[k]) out.push({ text, tab: 'tiebreaker', level, place: { tab: 'tiebreaker' } });
-    }
+    if (tb.everyone)
+      out.push(
+        ...choiceLines(tb.choices, 'The tiebreaker', 'tiebreaker', { tab: 'tiebreaker' }, 'multiple choice with no right answer (you pick the winner with 🏆)'),
+      );
+    // Its 🤫 cards, as a Final's.
+    out.push(...questionCardProblems(game, tb, 'The tiebreaker', 'it', 'tiebreaker', (card) => ({ tab: 'tiebreaker', card: card.id }), room));
   }
 
   out.push(...statsProblems(game), ...toolButtonProblems(game, room), ...savedCardProblems(game, room));
@@ -750,27 +748,21 @@ export function partnerProblems(game: Game, round: BoardRound, tab: number, room
       // (Any tile's cards: a partner clue's, or a standard or Daily Double tile's own.)
       if (cl.empty || (cl.type !== 'partner' && !cardSlides(cl).length)) return;
       const tile = `${categoryLabel(c)} ${formatPoints(clueValue(round, row, cl), sym)}`;
-      const at = (card?: ClueCard): Problem['place'] => ({
+      const at = (card?: ClueCard): Place => ({
         tab: 'round',
         round: round.id,
         part: { kind: 'clue', category: c.id, clue: cl.id, ...(card ? { side: 'card' as const, slide: card.id } : {}) },
       });
       const mine: Problem[] = [];
-      const warn = (text: string, card?: ClueCard, same = false) =>
-        mine.push({ text, tab, level: 'warn', place: at(card), ...(same ? { sameAsAnswer: true } : {}) });
       const rules = partnerRules(cl);
       const cards = cardSlides(cl);
       // (A Custom game's cards are up to the host.)
       if (cl.type === 'partner' && !cards.length && rules.game !== 'custom') {
         const g = PARTNER_GAMES[rules.game];
-        warn(`${tile} is ${article(g.label)} ${g.label} partner clue with no card: the ${lowerWord(partWords(rules).giver)} has nothing to ${g.task}`);
+        const text = `${tile} is ${article(g.label)} ${g.label} partner clue with no card: the ${lowerWord(partWords(rules).giver)} has nothing to ${g.task}`;
+        mine.push({ text, tab, level: 'warn', place: at() });
       }
-      if (cards.length > MAX_CARDS) warn(`${tile} has ${cards.length} cards: a clue holds ${MAX_CARDS} (＋ 🤫 Card adds no more)`, cards[MAX_CARDS]);
-      cards.forEach((card, n) => {
-        if (!slideHasContent(card)) warn(`${tile}: ${clueCardWords(card, n)} is empty: there's nothing on it to send`, card, slideHasContent(cl.answerSlide));
-        mine.push(...cardLines(game, [card], `${tile}: ${clueCardWords(card, n)}`, tab, at(card)!, room));
-      });
-      mine.push(...cardNameProblems(game, cards, slidesOfClue(cl), tile, tab, (card) => at(card)!));
+      mine.push(...questionCardProblems(game, cl, tile, 'a clue', tab, at, room));
       out.push(...hushed(mine, tile, quietTile));
     });
   return out;
@@ -874,7 +866,7 @@ export function rewardProblems(game: Game, round: BoardRound, name: string, tab:
  * a ✍ clue's, each said once.
  */
 function finalChoiceProblems(round: FinalRound, name: string, tab: number): Problem[] {
-  return round.phoneAnswersOff ? [] : revealChoiceLines(round.choices, name, tab, { tab: 'round', round: round.id });
+  return round.phoneAnswersOff ? [] : choiceLines(round.choices, name, tab, { tab: 'round', round: round.id }, AT_REVEALS);
 }
 
 /**
@@ -888,49 +880,64 @@ function wagerChoiceProblems(game: Game, round: BoardRound, tab: number): Proble
       if (cl.empty || !isWagerTile(cl) || !cl.everyone) return [];
       const tile = `${categoryLabel(c)} ${formatPoints(clueValue(round, row, cl), game.settings.currencySymbol)}`;
       const place: Place = { tab: 'round', round: round.id, part: { kind: 'clue', category: c.id, clue: cl.id } };
-      return hushed(revealChoiceLines(cl.choices, tile, tab, place), tile, `A tile in ${roundName(round, tab)}`);
+      return hushed(choiceLines(cl.choices, tile, tab, place, AT_REVEALS), tile, `A tile in ${roundName(round, tab)}`);
     }),
   );
 }
 
-/** What's off with multiple choices whose picks are judged at the reveals (a Final's, a 💰 wager tile's), by `name`. */
-function revealChoiceLines(choices: readonly Choice[] | undefined, name: string, tab: number, place: Place): Problem[] {
+/** choiceLines' `noRight` where the picks are judged at the reveals (a Final's, a 💰 wager tile's). */
+const AT_REVEALS = 'choices but none marked ✔ Right (the reveals won’t say whose pick is right)';
+
+/**
+ * What's off with one Question's multiple choices, as "<name> has <fault>": an empty choice, only one, two the same
+ * (warnings), none marked ✔ Right (a note: `noRight`, what that means there).
+ */
+function choiceLines(choices: readonly Choice[] | undefined, name: string, tab: Problem['tab'], place: Place, noRight: string): Problem[] {
   if (!choices?.length) return [];
   const f = choiceFaults(choices);
   const lines: [keyof typeof f, string, Problem['level']][] = [
-    ['empty', 'has an empty choice', 'warn'],
-    ['one', 'has only one choice (add another, or take it off)', 'warn'],
-    ['same', 'has two choices the same', 'warn'],
-    ['noRight', 'has choices but none marked ✔ Right (the reveals won’t say whose pick is right)', 'info'],
+    ['empty', 'an empty choice', 'warn'],
+    ['one', 'only one choice (add another, or take it off)', 'warn'],
+    ['same', 'two choices the same', 'warn'],
+    ['noRight', noRight, 'info'],
   ];
-  return lines.flatMap(([k, words, level]) => (f[k] ? [{ text: `${name} ${words}`, tab, level, place }] : []));
+  return lines.flatMap(([k, words, level]) => (f[k] ? [{ text: `${name} has ${words}`, tab, level, place }] : []));
 }
 
 /**
- * A Final's 🤫 cards (`name`: the round's, "Final Jeopardy!"): more than MAX_CARDS, an empty one, what of one won't reach
- * a phone (`room`: what the buzzer server in use takes), and their names (cardNameProblems). Each goes to its card.
+ * A Question's 🤫 cards (`q`: a tile, a Final, the tiebreaker), by its `name` ("Final Jeopardy!"): more than MAX_CARDS
+ * ("<holder> holds 6"), an empty one (with ⧉ Same as the answer when there's an answer), what of one won't reach a phone
+ * (`room`: what the buzzer server in use takes), and their names (cardNameProblems). Each goes to its card (`at`).
  */
-export function finalCardProblems(game: Game, round: FinalRound, name: string, tab: number, room: CardRoom = {}): Problem[] {
+function questionCardProblems(
+  game: Game,
+  q: QuestionPlace,
+  name: string,
+  holder: string,
+  tab: Problem['tab'],
+  at: (card: ClueCard) => Place,
+  room: CardRoom,
+): Problem[] {
   const out: Problem[] = [];
-  const cards = cardSlides(round);
-  const at = (card: ClueCard): Place => ({ tab: 'round', round: round.id, part: { kind: 'final', side: 'card', slide: card.id } });
+  const { questionSlide, extraSlides, answerSlide, parts } = questionOf(q);
+  const cards = cardSlides(parts);
   const warn = (text: string, card: ClueCard, same = false) => out.push({ text, tab, level: 'warn', place: at(card), ...(same ? { sameAsAnswer: true } : {}) });
-  if (cards.length > MAX_CARDS) warn(`${name} has ${cards.length} cards: a Final holds ${MAX_CARDS} (＋ 🤫 Card adds no more)`, cards[MAX_CARDS]);
+  if (cards.length > MAX_CARDS) warn(`${name} has ${cards.length} cards: ${holder} holds ${MAX_CARDS} (＋ 🤫 Card adds no more)`, cards[MAX_CARDS]);
   cards.forEach((card, n) => {
-    if (!slideHasContent(card)) warn(`${name}: ${clueCardWords(card, n)} is empty: there's nothing on it to send`, card, slideHasContent(round.answerSlide));
+    if (!slideHasContent(card)) warn(`${name}: ${clueCardWords(card, n)} is empty: there's nothing on it to send`, card, slideHasContent(answerSlide));
     out.push(...cardLines(game, [card], `${name}: ${clueCardWords(card, n)}`, tab, at(card), room));
   });
-  out.push(...cardNameProblems(game, cards, slidesOfClue(round), name, tab, at));
+  out.push(...cardNameProblems(game, cards, [questionSlide, ...extraSlides, answerSlide], name, tab, at));
   return out;
 }
 
 /**
- * A tile's or a Final's card names (`where`: "Movies $200", "Final Jeopardy!"): one that repeats what's on its card or
- * on `secret` (the tile's or the Final's question and answer slides: a Final's cards, and a Daily Double's, are in the
- * panel before its question is shown), and two cards that read alike (one with no name is "Card 2"; said once, going
+ * A Question's card names (`where`: "Movies $200", "Final Jeopardy!", "The tiebreaker"): one that repeats what's on its
+ * card or on `secret` (the question and answer slides: a Final's cards, and a Daily Double's, are in the panel before
+ * its question is shown), and two cards that read alike (one with no name is "Card 2"; said once, going
  * to the second). Info only.
  */
-function cardNameProblems(game: Game, cards: ClueCard[], secret: Slide[], where: string, tab: number, at: (c: ClueCard) => Place): Problem[] {
+function cardNameProblems(game: Game, cards: ClueCard[], secret: Slide[], where: string, tab: Problem['tab'], at: (c: ClueCard) => Place): Problem[] {
   const out: Problem[] = [];
   const seen = new Set<string>();
   const told = new Set<string>();

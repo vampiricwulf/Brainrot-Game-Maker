@@ -620,8 +620,9 @@
   // ---------- Checklist ----------
 
   /**
-   * A checklist line's ⧉: the answer copied onto the first empty 🤫 card it's about (a tile's or a Final's), one step
-   * named as the card's own ⧉ names it. The keys stay on the checklist (the line goes there with its own click).
+   * A checklist line's ⧉: the answer copied onto the first empty 🤫 card it's about (a tile's, a Final's, the
+   * tiebreaker's), one step named as the card's own ⧉ names it. The keys stay on the checklist (the line goes there with
+   * its own click).
    */
   function sameAsAnswer(line: ChecklistLine): void {
     const at = line.answerCard;
@@ -662,11 +663,11 @@
     if (!place || (place.tab === 'round' && !place.part) || (place.tab !== 'round' && place.tab !== 'world' && place.tab !== 'tiebreaker')) return;
     goTo(place);
     const part = place.tab === 'round' ? place.part : undefined;
-    // A Final's side or one of its 🤫 cards, a Slides round's slide or the tiebreaker's side: its quick text box (the one
-    // with nothing in it).
+    // A Final's or the tiebreaker's side or one of its 🤫 cards, or a Slides round's slide: its quick text box (the one with
+    // nothing in it).
     if (part?.kind === 'final' || part?.kind === 'slides' || place.tab === 'tiebreaker') {
       const field =
-        part?.kind === 'final' && part.side === 'card'
+        (part?.kind === 'final' && part.side === 'card') || (place.tab === 'tiebreaker' && place.card)
           ? 'card'
           : (part?.kind === 'final' && part.side === 'a') || (place.tab === 'tiebreaker' && place.side === 'a')
             ? 'a'
