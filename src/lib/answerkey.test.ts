@@ -254,6 +254,12 @@ describe('answer key: the questions that buttons ask', () => {
       ['Overworld · Cave · Riddle cat', 'An echo'],
       ['Overworld · Cave (Fire) · Sleeping cat', 'The fire'],
     ]);
+    // Renamed on that look alone, or with no name there.
+    onSlide(0).name = 'Riddle cat';
+    expect(listed(g)[1][0]).toBe('Overworld · Cave (Fire) · Sleeping cat');
+    onSlide(1).name = '';
+    expect(listed(g)[1][0]).toBe('Overworld · Cave (Fire) · object');
+    onSlide(0).name = onSlide(1).name = 'Sleeping cat';
     // Named only on its looks.
     cave.slide.elements.find((e) => e.role)!.name = '';
     setSlideText(onLook(1, 'Sleeping cat').answer, 'An echo');

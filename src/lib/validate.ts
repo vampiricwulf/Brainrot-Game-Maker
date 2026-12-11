@@ -604,10 +604,18 @@ export function validate(game: Game, room: Checking = {}): Problem[] {
     const path = others.map((id) => mediaPath(game, id)).find((p) => !!p);
     const at = path ? placeAt(game, path) : null;
     const crumbs = at?.crumbs ?? [];
-    const on = crumbs.length ? ` (${others.length === 1 ? 'on' : 'one on'} ${crumbs.join(' › ')})` : '';
+    const where = (crumbs: string[]) => (crumbs.length ? ` (${others.length === 1 ? 'on' : 'one on'} ${crumbs.join(' › ')})` : '');
+    // (Viewers read it in one window: no file's name there, and nothing of a secret place.)
+    const seen = namesSecret(game, at?.place) ? [] : crumbs.filter((c) => !game.media.some((m) => m.name === c));
     const text = `${plural(others.length, 'media file')} missing`;
     const player = (on: string) => `${plural(others.length, 'media file')} missing from this game${on}: ask whoever made it for a new copy`;
-    out.push({ text, tab: 'media', level: 'warn', player: player(on), ...(on && namesSecret(game, at?.place) ? { quiet: { text, player: player('') } } : {}) });
+    out.push({
+      text,
+      tab: 'media',
+      level: 'warn',
+      player: player(where(crumbs)),
+      ...(seen.length < crumbs.length ? { quiet: { text, player: player(where(seen)) } } : {}),
+    });
   }
   // Videos and sounds this browser won't play, or plays without their sound: as worked out from what's inside them
   // (`room.plays`), else as their type says. (A live link already played when it was added; its type is often unknown

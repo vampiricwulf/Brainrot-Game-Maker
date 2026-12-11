@@ -1731,7 +1731,11 @@ export function closeWagerTile(session: Session, game: Game): string | null {
     session.final?.picker === null
       ? [...(session.actionLog ?? [])].reverse().find((a) => a.closedWager?.clue === id && a.closedWager.at === at)?.closedWager
       : undefined;
-  const again = !!shut && shut.next === session.currentPickerId;
+  // (Who it passed on to may have gone since: their leaving moved the pick to the seat after, which is that close's still.)
+  const order = turnOrderOf(session);
+  const again =
+    !!shut &&
+    (shut.next === session.currentPickerId || (!!shut.next && !order.includes(shut.next) && session.currentPickerId === nextInTurn(order, shut.from)));
   const from = again ? shut.from : session.currentPickerId;
   const next = pickerAfterClose(game, again ? { ...session, tilePicker: from, currentPickerId: from && session.currentPickerId } : session, false);
   const last = session.actionLog?.at(-1);

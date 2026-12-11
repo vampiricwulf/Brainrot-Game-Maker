@@ -786,6 +786,28 @@ describe('opening, leaving and closing it (toolset.ts)', () => {
     }
   });
 
+  it('opened again, and whoever its close passed the pick on to taken out: closed again, no seat is skipped', () => {
+    for (const [named, next, after] of [
+      ['b', 'c', 'a'],
+      [undefined, 'a', 'b'],
+    ] as const) {
+      const { game, session, round, clue } = wagerShow();
+      round.picker = 'seat';
+      delete session.currentPickerId;
+      toReveals(session, game);
+      if (named) setPicker(session, named);
+      closeWagerTile(session, game);
+      expect(session.currentPickerId).toBe(next);
+      for (let i = 0; i < 2; i++) {
+        expect(reopenWagerTile(session, game, clue.id)).toBe(true);
+        if (!i) removePlayer(session, next, game);
+        expect(session.currentPickerId).toBe(after);
+        closeWagerTile(session, game);
+        expect(session.currentPickerId).toBe(after);
+      }
+    }
+  });
+
   it('whoever picked it taken out while it is up: their seat’s pick has passed on already, and no seat is skipped', () => {
     const { game, session, round } = wagerShow();
     round.picker = 'seat';

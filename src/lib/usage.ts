@@ -283,12 +283,12 @@ function questionSays(a: QuestionAction): string {
  * (with the same button ids), so a question is left out when an earlier look of that screen has it alike (questionSays)
  * on a button of the same id, or on an object of the same name; another object asking the same is listed, as is one with
  * no name (its button's id alone says whose copy it is). A copy changed on its own look is another question: it stays,
- * and its name says the look when an earlier look has an object of that name asking too.
+ * and its name says the look when an earlier look has that button, or an object of that name, asking too.
  */
 export function questionButtons(game: Game): QuestionButton[] {
   const out: QuestionButton[] = [];
   let screen: Screen | undefined;
-  // (This screen's questions, by their button and by their object's name, and the names asking any, each with the look
+  // (This screen's questions, by their button and by their object's name, and the buttons and names asking any, each with the look
   // it was first on.)
   let said = new Map<string, Slide>();
   let names = new Map<string, Slide>();
@@ -309,8 +309,9 @@ export function questionButtons(game: Game): QuestionButton[] {
       const says = questionSays(ask);
       const sameButton = before(said, JSON.stringify(['button', ask.id, says]), on.look);
       const sameName = on.hasName && before(said, JSON.stringify(['name', name, says]), on.look);
-      const nameAgain = before(names, name, on.look);
-      if (!sameButton && !sameName) out.push({ ask, group, name: nameAgain ? on.name : name });
+      const nameAgain = before(names, JSON.stringify(['name', name]), on.look);
+      const buttonAgain = before(names, JSON.stringify(['button', ask.id]), on.look);
+      if (!sameButton && !sameName) out.push({ ask, group, name: nameAgain || buttonAgain ? on.name : name });
     }
   }
   return out;

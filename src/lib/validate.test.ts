@@ -171,6 +171,10 @@ describe('the checklist', () => {
     expect(lines[1].player).toBe(
       '1 media file missing from this game (on Jeopardy! › Category 1 › $200 › Question › tone.wav): ask whoever made it for a new copy',
     );
+    // (Read by viewers in one window: never the file's name.)
+    expect(lines[1].quiet?.player).toBe(
+      '1 media file missing from this game (on Jeopardy! › Category 1 › $200 › Question): ask whoever made it for a new copy',
+    );
   });
 
   it('names where a deleted file is still used, and its line goes there', () => {
