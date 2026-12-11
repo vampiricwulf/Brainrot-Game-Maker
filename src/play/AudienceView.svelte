@@ -46,6 +46,7 @@
     askedSlides,
     askedOnStream,
     askedUp,
+    wagerTile,
   } from '../lib/session';
   import { everyoneElse, manyVerb, partnerRoles, partnerRules, partSides, raceVerb, rivalPart, rivalsOn, sideIds, sidesOn } from '../lib/partner';
   import { onMount, untrack } from 'svelte';
@@ -637,7 +638,8 @@
       session.phase === 'clue' && c
         ? `clue:${c.round}.${c.cat}.${c.row}`
         : session.phase === 'final' || session.phase === 'tiebreaker' || session.phase === 'slides'
-          ? `${session.phase}:${session.currentRound}`
+          ? // (A 💰 wager tile by its own id: a board can have several.)
+            `${session.phase}:${(session.phase === 'final' && wagerTile(session, game)?.clue.id) || session.currentRound}`
           : '',
     );
   });

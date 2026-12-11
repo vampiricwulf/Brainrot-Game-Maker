@@ -158,8 +158,8 @@
   /** A die from d2 to d1000 (a blank box, or a d1 that would tie every round, can't be rolled). */
   const sidesOk = $derived(!!sides && sides >= 2 && sides <= 1000);
 
-  /** On a board: how many of its categories have clues left (null: not on a board). */
-  const cats = $derived(game.rounds[session.currentRound]?.mode === 'board' ? openCategories(game, session).length : null);
+  /** On a board: how many of its categories have clues left (null: not on a board, or a 💰 wager tile of it is up, as in a Final). */
+  const cats = $derived(session.phase !== 'final' && game.rounds[session.currentRound]?.mode === 'board' ? openCategories(game, session).length : null);
 
   /** The button that opened the menu: Esc gives it the focus back. */
   let opener: HTMLElement | null = null;

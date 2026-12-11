@@ -68,6 +68,8 @@
     askedUp,
     askTag,
     tbTag,
+    wagerTile,
+    wagerTitle,
   } from '../lib/session';
   import { awardJob, pressIds } from './flow';
   import MediaControls from './MediaControls.svelte';
@@ -1757,7 +1759,9 @@
             title="Host notes (viewers can see them in this window): {info.clue.hostNotes}">📝 {info.clue.hostNotes}</span
           >{:else}{@render notesPeek(info.clue.hostNotes)}{/if}{/if}
     {:else if session.phase === 'final'}
-      <b>{finalRound ? finalName(finalRound) : 'Final'}</b>
+      <!-- (A 💰 wager tile by its own name: mid-board it's no Final.) -->
+      {@const wager = wagerTile(session, game)}
+      <b>{wager ? wagerTitle(game, wager.ref) : finalRound ? finalName(finalRound) : 'Final'}</b>
       {#if session.intro?.stage === 'title'}
         <!-- Its title card is up: viewers don't see the category yet. -->
         <span class="muted" title="Title card · {goOnSay}" use:tinyCut={goOnSay}>Title card <span class="hint">· {goOnSay}</span></span>

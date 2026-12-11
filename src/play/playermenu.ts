@@ -14,7 +14,7 @@ import { menuItem, menuOf, type MenuEntry, type MenuItem } from '../lib/menustat
 import { newId, type Game, type Session, type StatField } from '../lib/model';
 import { partnerChoiceLabel, sideMoveLabel, sidesOn } from '../lib/partner';
 import { nextInTurn, turnOrderOf } from '../lib/picker';
-import { awardOpen, playerName, typedAnswer } from '../lib/session';
+import { awardOpen, playerName, typedAnswer, wagerTile } from '../lib/session';
 import { logged, setPicker, shopSells } from '../lib/toolset';
 import { chipShown, heldTokens, liveGame, maskedTokenLabel, spendLabel, tokenCount, tokenHeading } from '../lib/tokens';
 import { panelViewer, statSeenBy } from '../lib/visibility';
@@ -354,9 +354,10 @@ export function partnerUpVerbs(
 
 /**
  * The Final's reveals: 🔦 Spotlight (their number) · Show answer · Show wager · ✔ Right ⏎ / C · ✘ Wrong ⇧⏎ / X (the keys while
- * they're spotlit). Greyed for one sitting this Final out, so their menu keeps the same places.
+ * they're spotlit). Greyed for one sitting this Final (or 💰 wager tile) out, so their menu keeps the same places.
  */
 export function revealVerbs(
+  game: Game,
   session: Session,
   id: string,
   a: { spotlight: (id: string) => void; showAnswer: (id: string) => void; showWager: (id: string) => void; judge: (id: string, right: boolean) => void },
@@ -364,7 +365,7 @@ export function revealVerbs(
   const f = session.final;
   if (session.phase !== 'final' || session.finalStep !== 'reveal' || !f) return [];
   const plays = f.order.includes(id);
-  const out = plays ? {} : { hint: `${playerName(session, id)} sits out this Final` };
+  const out = plays ? {} : { hint: `${playerName(session, id)} sits out ${wagerTile(session, game) ? 'this tile' : 'this Final'}` };
   const now = f.current === id;
   return [
     // (Their number while it would move the spotlight to them: not once it's on them.)

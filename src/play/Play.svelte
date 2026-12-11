@@ -20,6 +20,7 @@
     isBoard,
     isBoardGame,
     isFinal,
+    isWagerTile,
     isRpg,
     isSlides,
     MAX_PLAYERS,
@@ -89,6 +90,8 @@
     finalTakeNewcomers,
     finalLetsNonPositive,
     wagerTile,
+    wagerTitle,
+    tilePoints,
     forViewers,
     coWinnersHold,
     ownPlayers,
@@ -312,8 +315,12 @@
     closedClue,
     copySettingParts,
     finalNextStep,
+    lastAction,
     logged,
     reopenClue,
+    openWagerTile,
+    leaveWagerTile,
+    reopenWagerTile,
     startStep,
     playStep,
     redoAction,
@@ -1626,7 +1633,9 @@
       );
     if (session.phase === 'final') {
       const f = currentFinal(session, game);
-      return f ? finalName(f) : 'Final';
+      // (A 💰 wager tile's points are the tile's, as its judgments'.)
+      const tile = wagerTile(session, game);
+      return tile ? clueName(game, tile.ref) : f ? finalName(f) : 'Final';
     }
     if (session.phase === 'tiebreaker') return 'Tiebreaker';
     return 'Adjustment';
@@ -2691,7 +2700,10 @@
 
   function pick(ref: ClueRef): void {
     whoWasWhoOff();
-    openClue(session, ref, game);
+    // (💰 Everyone wagers: played as a Final is, its wagers taken first.)
+    const wager = getClue(game, ref)?.clue;
+    if (wager && isWagerTile(wager)) openWagerTile(session, game, ref);
+    else openClue(session, ref, game);
     selected = [];
     const c = currentClueInfo(session, game);
     amount = c?.value ?? null;
@@ -2705,6 +2717,9 @@
     introNonce = undefined;
     // (Their own splash first: no tool, no countdown.)
     if (session.dd || session.partner) return;
+    // (Its countdown starts with its question. Picked again after it was played, it's back at its reveals: Enter waits a
+    // moment before it judges anyone.)
+    if (session.phase === 'final') return void (finalShownAt = Date.now());
     if (c?.clue.type === 'wheel') {
       const w = game.wheels.find((x) => x.id === c.clue.wheelId);
       if (c.clue.wheelId === PLAYER_WHEEL) openPlayerWheel(app.live, session, pregameTeams);
@@ -3324,7 +3339,7 @@
     const c = sendCard(
       game,
       session,
-      { to: cardTo(h, card), content: { clue: h.holder.id, card: card.id }, until: h.final ? 'round' : 'tile' },
+      { to: cardTo(h, card), content: { clue: h.holder.id, card: card.id }, until: h.final && !wagerTile(session, game) ? 'round' : 'tile' },
       Date.now(),
       over,
     );
@@ -3996,8 +4011,8 @@
     flashIt: () => flashCheck(),
   });
 
-  /** Which clue is open now (null: none), so an Undo or Redo can tell whether it opened or closed one. */
-  const openNow = () => (session.phase === 'clue' ? clueKey(session.currentClue) : null);
+  /** Which clue is open now (null: none; a 💰 wager tile by its id), so an Undo or Redo can tell whether it opened or closed one. */
+  const openNow = () => (session.phase === 'clue' ? clueKey(session.currentClue) : (wagerTile(session, game)?.clue.id ?? null));
   /**
    * A step that closed a clue (▦ Done ▶ board) or opened one again (↶ Reopen), undone or redone, that opened or closed it
    * (not one that only put its tile back, with another clue open): the panel follows, as
@@ -4005,21 +4020,17 @@
    * the Amount is the clue's (the buzzers come back by themselves, from the clue's saved state).
    */
   function clueFollow(a: ActionEvent): void {
-    if (!a.closed && !a.opened) return;
+    const id = (a.closed ?? a.opened)?.clueId ?? (a.closedWager ?? a.openedWager)?.clue;
+    if (!id) return;
     amount = null;
     selected = [];
     app.live.timer = null;
     delete app.live.toolTile;
     dropPartnerWheel();
-    if (session.phase !== 'clue') {
-      // Closed again: the keys go on from its tile, as after ▦ Done ▶ board.
-      const id = (a.closed ?? a.opened)!.clueId;
-      void tick().then(() => {
-        ringOff = true;
-        document.querySelector<HTMLElement>(`.play .stage-box .tile[data-clue="${id}"]`)?.focus({ preventScroll: true });
-      });
-      return;
-    }
+    // (A 💰 wager tile back at its reveals: Enter waits a moment before it judges anyone.)
+    if (session.phase === 'final') return void (finalShownAt = Date.now());
+    // Closed again: the keys go on from its tile, as after ▦ Done ▶ board.
+    if (session.phase !== 'clue') return tileFocus(id);
     const dd = session.dd;
     const b = session.remote?.buzz;
     if (dd?.stage === 'question' && dd.playerId) selected = [dd.playerId];
@@ -4027,12 +4038,19 @@
     amount = dd?.stage === 'question' ? (dd.wager ?? null) : (currentClueInfo(session, game)?.value ?? null);
   }
 
+  /** The keys go on from tile `id` of the board that is back (the arrow keys move from it), not from the top of the page. */
+  function tileFocus(id: string): void {
+    void tick().then(() => {
+      ringOff = true;
+      document.querySelector<HTMLElement>(`.play .stage-box .tile[data-clue="${id}"]`)?.focus({ preventScroll: true });
+    });
+  }
+
   /** Who keeps points from a tile ("Jordan keeps +$200, Sam keeps −$200"): its score changes still counted, by player. */
   function keepsText(clueId: string): string {
     const by = new Map<string, number>();
     for (const e of session.scoreLog)
-      if (!e.undone && (e.clueId === clueId || e.toolTile === clueId) && session.players.some((p) => p.id === e.playerId))
-        by.set(e.playerId, (by.get(e.playerId) ?? 0) + e.delta);
+      if (!e.undone && tilePoints(e, clueId) && session.players.some((p) => p.id === e.playerId)) by.set(e.playerId, (by.get(e.playerId) ?? 0) + e.delta);
     return [...by].map(([id, d]) => `${playerName(session, id)} keeps ${d < 0 ? '' : '+'}${formatPoints(d, sym)}`).join(', ');
   }
 
@@ -4049,7 +4067,7 @@
     const ref = findClueRef(game, clueId);
     const name = ref ? clueName(game, ref) : 'That tile';
     const keeps = keepsText(clueId);
-    if (last && closedClue(session, clueId) && reopenClue(session, game, clueId)) {
+    if (last && (reopenWagerTile(session, game, clueId) || (closedClue(session, clueId) && reopenClue(session, game, clueId)))) {
       clueFollow(session.actionLog!.at(-1)!);
       return toast(`${name} is open again, as it was${keeps ? `: ${keeps}` : ''}`);
     }
@@ -4071,8 +4089,7 @@
       onok: () => {
         takeBackAsk = null;
         // (One at a time, newest first: a switched verdict taken back brings back the mark it took, taken back next.)
-        const counted = () =>
-          [...session.scoreLog].reverse().find((e) => !e.undone && (e.clueId === id || e.toolTile === id) && session.players.some((p) => p.id === e.playerId));
+        const counted = () => [...session.scoreLog].reverse().find((e) => !e.undone && tilePoints(e, id) && session.players.some((p) => p.id === e.playerId));
         for (let e = counted(), n = 0; e && n < 1000; e = counted(), n++) toggleEvent(session, e.id);
         toast(`Took back the points for ${ref ? clueName(game, ref) : 'that tile'} (📜 Log: ↩ Count again gives them back)`);
       },
@@ -4139,7 +4156,7 @@
         { label: VERBS.tileOpen.label, keys: 'Enter', onclick: () => pick(ref) },
         { label: VERBS.tileSkip.label, onclick: () => toggleTile(clue.id) },
       ]);
-    const scored = session.scoreLog.filter((x) => !x.undone && x.clueId === clue.id);
+    const scored = session.scoreLog.filter((x) => !x.undone && tilePoints(x, clue.id));
     momentMenuAt(e, at, [
       ...lead,
       { heading: clueName(game, ref) },
@@ -4230,9 +4247,19 @@
     finalStep();
   }
 
-  /** Final round started by mistake (or a tile was skipped): back to the round before it, wagers kept. */
+  /**
+   * Final round started by mistake (or a tile was skipped): back to the round before it, wagers kept. From a 💰 wager
+   * tile: back to its board, the tile still to play.
+   */
   function backFromFinal(): void {
     whoWasWhoOff();
+    const tile = wagerTile(session, game);
+    if (tile) {
+      if (!leaveWagerTile(session, game)) return;
+      app.live.timer = null;
+      app.live.sound = null;
+      return tileFocus(tile.clue.id);
+    }
     goToRound(session, game, Math.max(0, session.currentRound - 1));
     app.live.timer = null;
     app.live.sound = null;
@@ -4385,6 +4412,13 @@
     // (The Final went on, to its question, its answer, the reveals or past it: not under Who was who.)
     whoWasWhoOff();
     app.live.timer = null;
+    // A 💰 wager tile closed: its board is back, the keys on its tile (the status line then offers ↶ Reopen, as for any).
+    const shut = session.phase === 'board' ? lastAction(session)?.closedWager?.clue : undefined;
+    if (shut && findClueRef(game, shut)?.round === session.currentRound) {
+      selected = [];
+      amount = null;
+      return tileFocus(shut);
+    }
     if (session.phase === 'final' && session.finalStep === 'question') thinkClock();
     if (session.phase === 'final' && session.finalStep === 'answer') stopCues();
     // The reveals start on the first player: Enter waits a moment before it judges them (N, then Enter at once, only
@@ -4421,7 +4455,8 @@
       } else {
         finishArmed = true;
         const after = game.rounds[session.currentRound + 1];
-        announce(`Everyone is judged: press N again ${after ? `to go on to ${roundName(after, session.currentRound + 1)}` : 'for the 🏆 Results'}`);
+        if (wagerTile(session, game)) announce('Everyone is judged: press N again to go back to the board');
+        else announce(`Everyone is judged: press N again ${after ? `to go on to ${roundName(after, session.currentRound + 1)}` : 'for the 🏆 Results'}`);
       }
     } else if (r === 'waiting' && session.final?.current) hint(`Mark ${playerName(session, session.final.current)} right (C) or wrong (X) first`);
   }
@@ -4676,7 +4711,10 @@
     }
     // A clue an Undo of its ▦ Done opened again, though it was opened after the row: back to the board, its tile to play
     // (as it was then).
-    if (openNow() && openNow() !== wasOpen && (session.clueAt ?? 0) > row.ts) back(true);
+    if (openNow() && openNow() !== wasOpen)
+      if (wagerTile(session, game)) {
+        if ((session.openedAt ?? 0) > row.ts) backFromFinal();
+      } else if ((session.clueAt ?? 0) > row.ts) back(true);
     if (n) toast(`Undid ${n} step${n === 1 ? '' : 's'} (back to ${clock(row.ts)})`, 4000);
   }
 
@@ -4959,7 +4997,7 @@
     return [
       ...fromBoxes,
       ...partnerUpVerbs(session, id, { picked: partnerPicker, partner: partnerChoose, spinning: toolGoing() }),
-      ...revealVerbs(session, id, {
+      ...revealVerbs(game, session, id, {
         spotlight,
         showAnswer,
         showWager: (who) => {
@@ -5856,7 +5894,8 @@
   function finalMoment(): Moment {
     const round = finalRound;
     const f = session.final;
-    const heading = round ? finalName(round) : 'Final';
+    const tile = wagerTile(session, game);
+    const heading = tile ? wagerTitle(game, tile.ref) : round ? finalName(round) : 'Final';
     if (!f) return { heading, steps: [] };
     const noun = pregameTeams ? 'team' : 'player';
     const step = session.finalStep ?? 'wagers';
@@ -6188,7 +6227,7 @@
       if (f.current !== id) finalShownAt = Date.now();
       f.current = id;
       announce(`Spotlight: ${playerName(session, id)}`);
-    } else toast(`${playerName(session, id)} isn't playing ${round ? finalName(round) : 'this Final'}`);
+    } else toast(`${playerName(session, id)} isn't playing ${wagerTile(session, game) ? 'this tile' : round ? finalName(round) : 'this Final'}`);
   }
 
   /**
@@ -7112,6 +7151,7 @@
         else {
           finishArmed = true;
           const after = game.rounds[session.currentRound + 1];
+          if (wagerTile(session, game)) return hint(`Nobody plays this tile: press N again to go back to the board (or click ${mainNow.verb.label})`);
           hint(
             `Nobody plays this Final: press N again ${after ? `to go on to ${roundName(after, session.currentRound + 1)}` : 'for the 🏆 Results'} (or click ${mainNow.verb.label})`,
           );

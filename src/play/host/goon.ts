@@ -51,6 +51,7 @@ import {
   typedAnswer,
   askedUp,
   askTag,
+  wagerTile,
 } from '../../lib/session';
 import { isRespin, needsSource, sliceLabel } from '../../lib/tools';
 import { boardNow, decidingAction, isMover, landingRan, moverDiceName, moverResult } from '../boardgame/bgops';
@@ -566,14 +567,16 @@ export function mainStep(c: GoCtx): Step | null {
   return null;
 }
 
-/** On past the Final: the next round by its name, or 🏆 Results ▶. */
-const finishVerb = (c: GoCtx): FlowVerb => onVerb(c.game, c.session.currentRound);
+/** On past the Final: the next round by its name, or 🏆 Results ▶. From a 💰 wager tile: ▦ Done ▶ board. */
+const finishVerb = (c: GoCtx): FlowVerb =>
+  // (Not the clue's whole tooltip: Esc doesn't close a wager tile.)
+  wagerTile(c.session, c.game) ? { ...FLOW.done, title: 'Back to the board, the tile used' } : onVerb(c.game, c.session.currentRound);
 
 /**
  * The Final's step: Show question ▶ (the wagers; nobody plays: on past it), its question slides, 👁 Reveal answer, Start
  * player reveals ▶, then the reveals one by one (Show their answer ▶, Show their wager ▶, Next player ▶) and 🏆 Results ▶ (or
  * Next: <round> ▶). With the spotlit player's verdict due, it's what comes after it: Next player ▶, or for the last one
- * 🏆 Results ▶ (it asks for the verdict first).
+ * 🏆 Results ▶ (it asks for the verdict first). A 💰 wager tile's are the same, with ▦ Done ▶ board at the end.
  */
 function finalStepOf(c: GoCtx): Step | null {
   const s = c.session;
@@ -585,7 +588,11 @@ function finalStepOf(c: GoCtx): Step | null {
     return f.players.length
       ? n({ ...FLOW.showQuestion, title: 'The question goes on screen, for the wagers in' }, 'finalshow', c.act.finalShow, { enterIsNext: true })
       : // (Nobody plays it: N twice goes on, as at the reveals' end; a click at once.)
-        n({ ...finishVerb(c), title: 'Nobody plays this Final: on past it' }, 'finalshow', c.act.finalShow);
+        n(
+          { ...finishVerb(c), title: wagerTile(s, c.game) ? 'Nobody plays this tile: back to the board' : 'Nobody plays this Final: on past it' },
+          'finalshow',
+          c.act.finalShow,
+        );
   if (step === 'question') {
     const pos = slidePosition(s, c.game);
     if (pos && pos.at < pos.of) return n(FLOW.nextSlide(pos.at, pos.of), 'slide', c.act.slide, { flow: 'pager' });
@@ -1168,7 +1175,7 @@ function cardItems(c: GoCtx, final = false): LeftItem[] {
     id: `card:${k.id}`,
     kind: 'first',
     box: `card:${k.id}`,
-    text: `${final ? `The Final’s ${k.name.charAt(0).toLowerCase()}${k.name.slice(1)}` : k.name} hasn’t gone to ${named(c, k.to)} yet.`,
+    text: `${final ? `The ${wagerTile(c.session, c.game) ? 'tile' : 'Final'}’s ${k.name.charAt(0).toLowerCase()}${k.name.slice(1)}` : k.name} hasn’t gone to ${named(c, k.to)} yet.`,
     quick: [
       {
         label: '📤 Send it',
