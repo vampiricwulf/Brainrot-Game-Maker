@@ -119,6 +119,24 @@ describe('clue import: onto a board', () => {
     expect([isJustSlides(slides), slideText(slides.questionSlide)]).toEqual([true, 'G1']);
   });
 
+  it('makes every 📽️ Just slides tile a plain clue again when it replaces the board, with no answer or no clue for it too', () => {
+    const round = newRound('R', 2);
+    for (const cat of round.categories) for (const clue of cat.clues) clue.noAnswer = true;
+    // (Geo's first clue has no answer, and Food has none for the second row.)
+    const clues = cluesFromTable(parseTable('category,value,question,answer\nGeo,200,G1,\nGeo,400,G2,A2\nFood,200,F1,B1'));
+    const plan = planImport(round, clues, 'replace').round;
+    expect(plan.categories.map((c) => c.clues.map((cl) => [slideText(cl.questionSlide), 'noAnswer' in cl]))).toEqual([
+      [
+        ['G1', false],
+        ['G2', false],
+      ],
+      [
+        ['F1', false],
+        ['', false],
+      ],
+    ]);
+  });
+
   it('replaces the board with the imported categories and rows', () => {
     const round = newRound('R', 6);
     const id = round.categories[0].id;
