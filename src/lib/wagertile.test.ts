@@ -31,7 +31,7 @@ import {
   wagerTitle,
   wagerView,
 } from './session';
-import { finalAnswerAsk, hostState, newBuzz, phoneStatus, wagerAsk } from './buzz';
+import { finalAnswerAsk, hostState, newBuzz, phoneStatus, seatResults, wagerAsk } from './buzz';
 import { addCard } from './partner';
 import { cardsOut, finalRecipients, sendCard } from './sentcards';
 import { addItem, liveTextItem, slideHolder, stageMoment } from './stageitems';
@@ -161,6 +161,67 @@ describe('who plays the tile', () => {
     session.players = [...session.players, { id: 'd', name: 'Dan', color: '#123456', startScore: 700 }];
     finalTakeNewcomers(session, game, currentFinal(session, game)!, ['d']);
     expect(session.final!.order).toEqual(['c', 'b', 'd', 'a']);
+  });
+});
+
+describe('its verdicts (finalJudge)', () => {
+  it('go by the tile’s name, tagged as a Final’s with its own id; judged again, the new one replaces the old', () => {
+    const { game, session, clue } = wagerShow();
+    toReveals(session, game, { a: 300, b: 0, c: 100 });
+    const tag = finalTag(clue.id);
+    expect([finalJudge(session, game, 'a', true), finalJudge(session, game, 'b', true)]).toEqual([true, true]);
+    const [a, b] = session.scoreLog;
+    expect(a).toMatchObject({ playerId: 'a', delta: 300, reason: 'Memes $400', clueId: tag, round: 0, right: true });
+    expect(b).toMatchObject({ playerId: 'b', delta: 0, reason: 'Memes $400', clueId: tag, round: 0, right: true });
+    finalJudge(session, game, 'a', false);
+    expect([a.undone, session.scoreLog.at(-1)]).toEqual([true, expect.objectContaining({ delta: -300, right: false, replaces: a.id })]);
+    expect(score(session, 'a')).toBe(700);
+  });
+
+  it('a miss goes by its board’s rule, both ways', () => {
+    const wrong = (game?: boolean, round?: boolean) => {
+      const show = wagerShow();
+      if (game) show.game.settings.missesFree = true;
+      if (round !== undefined) show.round.missesFree = round;
+      toReveals(show.session, show.game, { a: 300, b: 0, c: 0 });
+      finalJudge(show.session, show.game, 'a', false);
+      const e = show.session.scoreLog.at(-1)!;
+      return [e.delta, e.stake, show.session.final!.results.a];
+    };
+    expect(wrong()).toEqual([-300, undefined, 'wrong']);
+    expect(wrong(true)).toEqual([0, 300, 'wrong']);
+    expect(wrong(false, true)).toEqual([0, 300, 'wrong']);
+    expect(wrong(true, false)).toEqual([-300, undefined, 'wrong']);
+  });
+
+  it('a phone hears its verdict as a Final’s, once it’s shown, with what changed on their plate', () => {
+    const { game, session } = wagerShow();
+    toReveals(session, game);
+    expect(seatResults(game, session)).toBeNull();
+    finalJudge(session, game, 'a', true);
+    const at = session.scoreLog.at(-1)!.ts;
+    expect(seatResults(game, session, 0, (id, when) => (id === 'a' && when === at ? ['🎟 +1'] : []))).toEqual({
+      a: { kind: 'final', right: true, delta: 100, key: `${finalTag(session.final!.roundId!)}:${at}`, extra: ['🎟 +1'] },
+    });
+  });
+
+  it('with teams: one wager and one answer a team', () => {
+    const { game, session, clue } = wagerShow();
+    game.settings.buzzTeams = true;
+    clue.everyone = true;
+    putUp(session, game);
+    expect(
+      wagerAsk(game, session, true)!
+        .seats.map((s) => s.id)
+        .sort(),
+    ).toEqual(['a', 'b', 'c']);
+    wagersIn(session, { a: 100, b: 100, c: 0 });
+    finalNext(session, game);
+    expect(
+      finalAnswerAsk(game, session)!
+        .seats!.map((s) => s.id)
+        .sort(),
+    ).toEqual(['a', 'b', 'c']);
   });
 });
 

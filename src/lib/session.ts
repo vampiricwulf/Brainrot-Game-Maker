@@ -1971,13 +1971,19 @@ export function hasWager(f: FinalState | null | undefined, playerId: string): bo
 /**
  * Mark a Final response right/wrong and apply ± their wager. Re-judging replaces the earlier result. A player with no
  * wager isn't judged (false): the host enters it first.
+ *
+ * On a 💰 Everyone wagers tile the points go by the tile's name, and a right answer is given its 🎁 reward as any tile's
+ * is (attachGains, with its `notes`): judged again, the earlier judgment's stops counting with its points. A Final round
+ * gives none.
  */
-export function finalJudge(session: Session, game: Game, playerId: string, right: boolean): boolean {
+export function finalJudge(session: Session, game: Game, playerId: string, right: boolean, notes?: string[]): boolean {
   const f = session.final;
   const round = currentFinal(session, game);
   // (Not someone taken out of the game: no points would go to them, only a 0 in the log.)
   if (!f || !round || !hasWager(f, playerId) || !session.players.some((p) => p.id === playerId)) return false;
   const tag = finalTag(round.id);
+  const tile = wagerTile(session, game);
+  const reason = tile ? clueName(game, tile.ref) : finalName(round);
   // Undo the earlier judgment's score change (Undo brings it back).
   const earlier = f.results[playerId] ? [...session.scoreLog].reverse().find((x) => x.playerId === playerId && x.clueId === tag && !x.undone) : undefined;
   if (earlier) earlier.undone = true;
@@ -1986,10 +1992,10 @@ export function finalJudge(session: Session, game: Game, playerId: string, right
   f.shown[playerId] = true;
   // Misses cost nothing (the Final's own rule, else the game's): wrong takes nothing, the wager kept as what was at stake.
   const free = !right && missesFree(game, session.currentRound);
-  let [e] = free ? [] : applyScore(session, game, [playerId], right ? wager : -wager, finalName(round), tag);
+  let [e] = free ? [] : applyScore(session, game, [playerId], right ? wager : -wager, reason, tag);
   // Nothing to add or take (a 0 wager, or no points left to lose): logged all the same, so Undo takes it back too.
   if (!e) {
-    e = { id: newId(), ts: Date.now(), playerId, delta: 0, reason: finalName(round), clueId: tag, round: session.currentRound };
+    e = { id: newId(), ts: Date.now(), playerId, delta: 0, reason, clueId: tag, round: session.currentRound };
     const stake = free ? stakeOf(wager) : 0;
     if (stake) e.stake = stake;
     session.scoreLog.push(e);
@@ -1997,6 +2003,7 @@ export function finalJudge(session: Session, game: Game, playerId: string, right
   }
   e.right = right;
   if (earlier) e.replaces = earlier.id;
+  if (right && tile) attachGains(session, game, [e], 0, notes);
   return true;
 }
 
@@ -2159,9 +2166,11 @@ function rewardDue(session: Session, game: Game, clueId: string, playerId: strin
   }
   // (A question pop-up's: its button's list as it was asked, kept for the show.)
   if (clueId.startsWith('ask:')) return session.askRewards?.[clueId.slice(4)];
-  const ref = findClueRef(game, clueId);
+  // (A judgment tagged `final:`: a 💰 wager tile's, by its id. A Final round's gives none.)
+  const wagered = clueId.startsWith('final:');
+  const ref = findClueRef(game, wagered ? clueId.slice(6) : clueId);
   const at = ref && getClue(game, ref);
-  if (!ref || !at) return undefined;
+  if (!ref || !at || (wagered && !isWagerTile(at.clue))) return undefined;
   return tileReward(at.round, at.category, ref.row, at.clue);
 }
 

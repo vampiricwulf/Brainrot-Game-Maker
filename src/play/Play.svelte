@@ -4464,7 +4464,10 @@
   /** Judge a player in the final reveal (their wager goes up with it). */
   function judge(id: string, right: boolean): void {
     // No wager typed for them: it's asked for (never taken as 0).
-    if (!finalJudge(session, game, id, right)) return toast(`Enter ${playerName(session, id)}’s wager first (in their row)`, 4000);
+    // (🎁 What a 💰 wager tile's reward couldn't give, said as on any tile.)
+    const notes: string[] = [];
+    if (!finalJudge(session, game, id, right, notes)) return toast(`Enter ${playerName(session, id)}’s wager first (in their row)`, 4000);
+    if (notes.length) toast(notes.join(' · '), 3000);
     finalShow(session, id);
     // Their typed answer goes up with it too (judged before N showed it, it would never reach the stream).
     if (typedAnswer(session.final, id) && !session.final?.answerShown?.[id]) finalShowAnswer(session, id);

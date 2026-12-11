@@ -38,6 +38,8 @@
     typedAnswer,
     wagerFromPhone,
     wagerSentBy,
+    finalTag,
+    rewardText,
     wagerTile,
     wagerTitle,
   } from '../../lib/session';
@@ -49,6 +51,7 @@
   import { onVerb, wagersLine } from './goon';
   import AnswersHost from './AnswersHost.svelte';
   import TileCards from './TileCards.svelte';
+  import { panelViewer } from '../../lib/visibility';
   import Peek from './Peek.svelte';
 
   let {
@@ -140,6 +143,17 @@
   const title = $derived(tile ? wagerTitle(game, tile.ref) : round ? finalName(round) : 'the Final');
   /** What the box's lines call it. */
   const thisOne = $derived(tile ? 'this tile' : 'this Final');
+  /**
+   * 🎁 What a wager tile also gives `id` for a right answer now, in this panel's words (in one window it's on stream: a
+   * 🔒 token is "a token"), as the chips' ✔ say on any tile. '' for a Final, and once their judgment gave them any of it.
+   */
+  const rewardNow = (id: string): string => (tile ? rewardText(session, game, finalTag(tile.clue.id), id, 0, panelViewer(!dual)) : '');
+  /** ✔ Right's tooltip on `id`'s row: its keys while they're spotlit, and the tile's reward. */
+  const rightTitle = (id: string): string => {
+    const keys = session.final?.current === id ? (VERBS.right(byId[id]?.name ?? '?').title ?? '') : '';
+    const gives = rewardNow(id);
+    return !gives ? keys : keys ? `${keys} · also gives ${gives}` : `Also gives ${gives}`;
+  };
   /** A wager tile's way back, where a Final has ◀ Previous round (…). */
   const TO_BOARD = '↩ Back to the board';
   /** Its multiple choices (as phones letter them), and the one marked ✔ Right. */
@@ -922,8 +936,8 @@
                 aria-pressed={res === 'right'}
                 disabled={!hasWager(f, id)}
                 onclick={() => onjudge(id, true)}
-                title={f.current === id ? VERBS.right(p?.name ?? '?').title : undefined}
-                aria-label="✔ Right: {p?.name ?? '?'}">✔ Right</button
+                title={rightTitle(id) || undefined}
+                aria-label="✔ Right: {p?.name ?? '?'}{rewardNow(id) && `, also gives ${rewardNow(id)}`}">✔ Right</button
               >
               <button
                 class="small bad"
