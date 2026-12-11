@@ -89,8 +89,24 @@ describe('answer key', () => {
     delete clue.noAnswer;
     expect(tags()).toBe('✍ Everyone answers');
     expect(answerKeyHtml(game)).toContain('A. Shiba ✔');
-    clue.type = 'dailyDouble';
-    expect(tags()).toBe('Daily Double');
+    // (Its choices are kept, and not played, where its players don't type: another Type, or ✍ unticked.)
+    for (const [type, words] of [
+      ['dailyDouble', 'Daily Double'],
+      ['wheel', '🎡 Wheel'],
+      ['dice', '🎲 Dice'],
+    ] as const) {
+      clue.type = type;
+      expect(tags()).toBe(words);
+      expect(answerKeyHtml(game)).not.toContain('Shiba');
+    }
+    clue.type = 'standard';
+    delete clue.everyone;
+    for (const wager of [false, true]) {
+      clue.wager = wager || undefined;
+      expect(answerKeyHtml(game)).not.toContain('Shiba');
+    }
+    clue.everyone = true;
+    expect(answerKeyHtml(game)).toContain('A. Shiba ✔');
   });
 
   it('a 📽️ Just slides tile by its Type, one of another type by that and “No answer step”: neither with its kept answer', () => {

@@ -173,10 +173,12 @@ export function answerKeyHtml(game: Game, { used = {}, beforeStart = false }: { 
             if (c.empty) return '';
             const tags = clueTags(c);
             if (used[c.id]) tags.push('played');
+            // (Its multiple choices only while its players type their answers: else they're kept, and nobody sees them.)
+            const played = takesTyped(c) ? c : { ...c, choices: undefined };
             return (
               `<tr${used[c.id] ? ' class="used"' : ''}><td class="val">${esc(formatPoints(clueValue(r, row, c), sym))}` +
               `${tags.length ? `<div class="tags">${esc(tags.join(' · '))}</div>` : ''}</td>` +
-              `<td>${cell(question(playsNoAnswer(c) ? { ...c, choices: undefined } : c, game, !isWagerTile(c)))}</td><td class="ans">${cell(playsNoAnswer(c) ? '' : slideWords(c.answerSlide))}</td><td>${cell(notesText(c))}</td></tr>`
+              `<td>${cell(question(played, game, !isWagerTile(c)))}</td><td class="ans">${cell(playsNoAnswer(c) ? '' : slideWords(c.answerSlide))}</td><td>${cell(notesText(c))}</td></tr>`
             );
           })
           .join('');
