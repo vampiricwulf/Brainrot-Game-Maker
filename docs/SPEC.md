@@ -511,6 +511,9 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   until `U`), then that its answer slide is kept, if anything is on it. The Value box's tooltip says that at 0 ▦ Done
   never asks about a picked player's points. Its answer slide is kept, unused, until it's given another Type, and the
   checklist and the validation panel don't count it as a missing answer. Picking the Type says so in a toast.
+  - What it keeps turns up nowhere in its editor: ＋ Multiple choice starts with four empty choices (`startingChoices`), a
+    card's bar never says it shows the answer, and a 👁 Show / 🙈 Hide button offers nothing hidden on that slide (one
+    aimed there already keeps it). The History's places for its slides are "Slide", "Slide 2".
   - On the board page it wears 📽️ (", just slides" in its spoken label) and no red "No answer"; with its first slide
     empty it says "Nothing on its slide yet".
   - A Daily Double, partner clue, wheel or dice tile ticked No answer before this was a Type keeps both (no new one can be

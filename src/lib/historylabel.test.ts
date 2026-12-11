@@ -15,6 +15,7 @@ import {
   type AudioEl,
   type BoardGameRound,
   type BoardRound,
+  type Clue,
   type EmbedEl,
   type FinalRound,
   type Game,
@@ -102,6 +103,33 @@ describe('step labels', () => {
     // A second text box is just text.
     const second = step((g) => board(g).categories[0].clues[0].questionSlide.elements.push(newTextEl('Hint')));
     expect(second.label).toBe('Added text box “Hint”');
+  });
+
+  it('calls the slides of a tile with no answer step slides, and their words text', () => {
+    /** A change to $400 of Category 1, with two slides and these fields before it. */
+    const on = (more: Partial<Clue>, fn: (c: Clue) => void) => {
+      const before = sample();
+      const at = (g: Game) => board(g).categories[0].clues[1];
+      Object.assign(at(before), { extraSlides: [{ id: 'x1', ...textSlide('More') }] }, more);
+      const after = structuredClone(before);
+      fn(at(after));
+      return describeStep(diff(before, after), before, after);
+    };
+    const first = (c: Clue) => ((c.questionSlide.elements[0] as TextEl).text = 'Pick a box');
+    // (An older tile of another type ticked No answer as a 📽️ Just slides one.)
+    for (const type of ['standard', 'dailyDouble'] as const) {
+      const one = on({ type, noAnswer: true }, first);
+      expect(one).toMatchObject({ label: 'Edited text “Pick a box”', where: 'Jeopardy! › Category 1 › $400 › Slide 1' });
+      expect(one.place).toMatchObject({ part: { kind: 'clue', side: 'q' } });
+      expect(on({ type, noAnswer: true }, (c) => ((c.extraSlides![0].elements[0] as TextEl).text = 'Thanks'))).toMatchObject({
+        label: 'Edited text “Thanks”',
+        where: 'Jeopardy! › Category 1 › $400 › Slide 2',
+      });
+    }
+    expect(on({ noAnswer: true, extraSlides: undefined }, first).where).toBe('Jeopardy! › Category 1 › $400 › Slide');
+    // A 💰 wager tile asks a question, as a Standard one does.
+    for (const more of [{}, { wager: true, noAnswer: true }] as Partial<Clue>[])
+      expect(on(more, first)).toMatchObject({ label: 'Edited question “Pick a box”', where: 'Jeopardy! › Category 1 › $400 › Question 1' });
   });
 
   it('cuts long text to 40 characters', () => {

@@ -1,6 +1,7 @@
 // What a tile's editor draws. Drawn on the server, as no page is needed to read it.
 import { render } from 'svelte/server';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import CardBar from './CardBar.svelte';
 import ClueEditor from './ClueEditor.svelte';
 import { app } from '../lib/app.svelte';
 import { MAX_CARDS, newGame, newRound, setSlideText, textSlide, type BoardRound, type Clue, type ClueCard } from '../lib/model';
@@ -88,6 +89,19 @@ describe('a tile’s editor', () => {
     expect(words()).not.toContain('Phone buzzers stay off');
     clue.empty = true;
     expect(words()).not.toContain(line);
+  });
+
+  it('a card’s bar says when it shows the answer, and compares with none on a tile that has no answer step', () => {
+    const card: ClueCard = { ...textSlide(), id: 'card', to: 'picker', name: 'Doge' };
+    const answer = textSlide();
+    setSlideText(card, 'Doge');
+    setSlideText(answer, 'Doge');
+    const rest = { index: 0, goesList: [], goesTo: () => '', goesTitle: '', phoneView: false, ongoes: () => {}, ondone: () => {} };
+    const bar = (shown?: typeof answer) => render(CardBar, { props: { ...rest, card, question: [], answer: shown } }).body;
+    expect(bar(answer)).toContain('This card shows the answer');
+    expect(bar(answer)).toContain('what’s on the card, the question or the answer');
+    expect(bar()).toContain('what’s on the card or the tile’s slides');
+    expect(bar()).not.toContain('answer');
   });
 
   it('an older Daily Double ticked No answer says so, with a button to give it an answer step', () => {

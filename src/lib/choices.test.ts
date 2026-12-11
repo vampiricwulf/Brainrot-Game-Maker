@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { answerChoice, choiceCounts, countsLine, judgeAllPlan, letter, matchChoice, pickLabel, pickOf, rightChoice, usableChoices } from './choices';
-import type { Choice } from './model';
+import {
+  answerChoice,
+  choiceCounts,
+  countsLine,
+  judgeAllPlan,
+  letter,
+  matchChoice,
+  pickLabel,
+  pickOf,
+  rightChoice,
+  startingChoices,
+  usableChoices,
+} from './choices';
+import { newClue, setSlideText, type Choice } from './model';
 
 const four = (): Choice[] => [
   { id: 'a', text: 'Paris' },
@@ -10,6 +22,19 @@ const four = (): Choice[] => [
 ];
 
 describe('multiple choice', () => {
+  it('starts as A to D, A the one-line answer marked right, never the answer a tile with no answer step keeps', () => {
+    const clue = newClue();
+    setSlideText(clue.answerSlide, 'Stockholm');
+    const starts = (c: Parameters<typeof startingChoices>[0]) => startingChoices(c).map((x) => [x.text, !!x.right]);
+    const empty = ['', false];
+    expect(starts(clue)).toEqual([['Stockholm', true], empty, empty, empty]);
+    expect(starts({ ...clue, noAnswer: true })).toEqual([empty, empty, empty, empty]);
+    expect(starts({ ...clue, type: 'dailyDouble', noAnswer: true })).toEqual([empty, empty, empty, empty]);
+    // (A 💰 wager tile always has its answer. A Final has no type at all.)
+    expect(starts({ ...clue, wager: true, noAnswer: true })[0]).toEqual(['Stockholm', true]);
+    expect(starts({ answerSlide: clue.answerSlide })[0]).toEqual(['Stockholm', true]);
+  });
+
   it('letters by place among the usable choices: one with no words (or only invisible ones) or a long id is left out', () => {
     expect([0, 1, 5].map(letter)).toEqual(['A', 'B', 'F']);
     const list: Choice[] = [

@@ -8,6 +8,7 @@ import {
   clueCardName,
   clueValue,
   formatPoints,
+  playsNoAnswer,
   roundName,
   savedCardName,
   type Action,
@@ -228,18 +229,21 @@ export function placeAt(game: Game, path: readonly Seg[]): At {
         const clue = cat.clues[row];
         reached(6, 'clue', formatPoints(clueValue(r, row, clue), game.settings.currencySymbol));
         part({ kind: 'clue', category: cat.id, clue: clue.id });
+        // (A tile with no answer step asks nothing: its slides are "Slide 1, 2…", as its tabs and a slides round's are.)
+        const slidesOnly = playsNoAnswer(clue);
+        const question = slidesOnly ? 'Slide' : SIDE_NAME.q;
         if (path[6] === 'extraSlides') {
           // One of the clue's extra question slides ("Question 2").
-          at.crumbs.push(SIDE_NAME.q);
+          at.crumbs.push(question);
           part({ kind: 'clue', category: cat.id, clue: clue.id, side: 'q' });
           const n = clue.extraSlides?.findIndex((s) => s.id === path[7]) ?? -1;
           if (n < 0) return;
           const sl = clue.extraSlides![n];
-          at.crumbs[at.crumbs.length - 1] = `${SIDE_NAME.q} ${n + 2}`;
-          reached(8, 'slide', `question slide ${n + 2}`, undefined, false);
+          at.crumbs[at.crumbs.length - 1] = `${question} ${n + 2}`;
+          reached(8, 'slide', `${slidesOnly ? '' : 'question '}slide ${n + 2}`, undefined, false);
           const at8 = { kind: 'clue', category: cat.id, clue: clue.id, side: 'q', slide: sl.id } as const;
           part(at8);
-          slide(sl, 8, (element) => ({ tab: 'round', round: id, part: { ...at8, element } }), 'q');
+          slide(sl, 8, (element) => ({ tab: 'round', round: id, part: { ...at8, element } }), slidesOnly ? undefined : 'q');
           return;
         }
         if (path[6] === 'choices') {
@@ -272,13 +276,13 @@ export function placeAt(game: Game, path: readonly Seg[]): At {
         const side = path[6] === 'questionSlide' ? 'q' : path[6] === 'answerSlide' ? 'a' : null;
         if (!side) return;
         // (A clue with more question slides: "Question 1".)
-        at.crumbs.push(side === 'q' && clue.extraSlides?.length ? `${SIDE_NAME.q} 1` : SIDE_NAME[side]);
+        at.crumbs.push(side === 'a' ? SIDE_NAME.a : clue.extraSlides?.length ? `${question} 1` : question);
         part({ kind: 'clue', category: cat.id, clue: clue.id, side });
         slide(
           clue[path[6] as 'questionSlide'],
           7,
           (element) => ({ tab: 'round', round: id, part: { kind: 'clue', category: cat.id, clue: clue.id, side, element } }),
-          side,
+          side === 'q' && slidesOnly ? undefined : side,
         );
       }
     } else if (r.mode === 'final') {
