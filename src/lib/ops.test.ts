@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from './testgame';
 import {
   gameRules,
+  isWagerTile,
   newClue,
   newFinalRound,
   newImageEl,
@@ -605,6 +606,43 @@ describe('🚫 No Pass on a tile', () => {
     expect(noPassBadge({ ...clue, type: 'partner' })).toBe(false);
     expect(noPassBadge({ ...clue, empty: true })).toBe(false);
     expect(noPassBadge(newClue())).toBe(false);
+  });
+});
+
+describe('💰 an Everyone wagers tile', () => {
+  it('is set by setClueType and taken off by any other Type, its cards going only where the tile sends them', () => {
+    const round = newRound('R');
+    const clue = round.categories[0].clues[0];
+    Object.assign(clue, { everyone: true, noAnswer: true, mustPlay: true, onRight: [] });
+    const [one, two] = [addCard(clue, 'picker')!, addCard(clue, 'nobody')!];
+    setClueType(round, clue, 'standard', { wager: true });
+    expect([clue.type, clue.wager, isWagerTile(clue)]).toEqual(['standard', true, true]);
+    expect([one.to, two.to]).toEqual(['nobody', 'nobody']);
+    // The rest of the tile is left as it is.
+    expect(clue).toMatchObject({ everyone: true, noAnswer: true, mustPlay: true, onRight: [] });
+    one.to = 'playing';
+    setClueType(round, clue, 'standard', { wager: true });
+    expect(one.to).toBe('playing');
+    setClueType(round, clue, 'standard');
+    expect(['wager' in clue, one.to]).toEqual([false, 'nobody']);
+    setClueType(round, clue, 'dailyDouble', { wager: true });
+    expect([clue.type, clue.wager]).toEqual(['standard', true]);
+    setClueType(round, clue, 'dice');
+    expect([clue.type, 'wager' in clue]).toEqual(['dice', false]);
+  });
+  it('stays one when its clue is cleared', () => {
+    const round = newRound('R');
+    const clue = round.categories[0].clues[0];
+    setClueType(round, clue, 'standard', { wager: true });
+    setSlideText(clue.questionSlide, 'Q');
+    clearClue(clue);
+    expect([isWagerTile(clue), slideText(clue.questionSlide)]).toEqual([true, '']);
+  });
+  it('is played by everyone: No Pass is fixed on, with its own words, and no 🚫 badge', () => {
+    const clue: Clue = { ...newClue(), wager: true, mustPlay: true };
+    expect(noPassFixed(clue)).toBe('everyone plays an Everyone wagers tile');
+    expect(noPassFixed({ ...clue, everyone: true })).toBe('everyone plays an Everyone wagers tile');
+    expect([noPassBadge(clue), noPassBadge({ ...clue, everyone: true })]).toEqual([false, false]);
   });
 });
 

@@ -733,6 +733,12 @@ export interface Clue extends QuestionParts {
   /** Blank tile, not playable. */
   empty?: boolean;
   /**
+   * 💰 Everyone wagers: on a Standard tile, it plays as a Final does (private wagers, the question, reveals player by
+   * player) and closes back to its board. Only `true` is kept. A field and not a sixth type, so an app from before it
+   * keeps it (it would make a type it doesn't know 'standard' as it loads). Read it with isWagerTile.
+   */
+  wager?: true;
+  /**
    * No Pass (everyone must play): with phone buzzers, players' phones offer no Pass on this clue. Off (left out) by
    * default and in older games: an ordinary buzz-in clue lets players pass. (Kept when the type changes, unused then.)
    */
@@ -1081,8 +1087,13 @@ export type FinalStep = 'wagers' | 'question' | 'answer' | 'reveal';
 export type WagerSource = 'host' | 'phone' | 'auto';
 
 export interface FinalState {
-  /** The Final round this is for (absent in games saved before Final became a round). */
+  /**
+   * The Final round this is for (absent in games saved before Final became a round), or the 💰 Everyone wagers tile (its
+   * clue's id: rounds and clues have their ids from one set).
+   */
   roundId?: Id;
+  /** A 💰 wager tile's only: who picked it as it first opened (null: nobody was picking). Kept until it is left unplayed. */
+  picker?: Id | null;
   /** Players taking part (others sat out, e.g. score ≤ 0). */
   players: Id[];
   /**
@@ -2309,6 +2320,12 @@ export function getClue(game: Game, ref: ClueRef): { round: BoardRound; category
   return round && category && clue ? { round, category, clue } : null;
 }
 
+/**
+ * A 💰 Everyone wagers tile (Clue.wager): everyone wagers in private, then the question, then each player's reveal, as in
+ * a Final, and the board comes back. (Whatever Empty says: an Empty tile keeps what it is, its cards too.)
+ */
+export const isWagerTile = (clue: Pick<Clue, 'type' | 'wager'>): boolean => clue.type === 'standard' && clue.wager === true;
+
 /** Playable clues in a round (not marked empty). Only board rounds have clues. */
 export function playableClues(round: Round): Clue[] {
   return isBoard(round) ? round.categories.flatMap((c) => c.clues.filter((cl) => !cl.empty)) : [];
@@ -3007,7 +3024,7 @@ function repairExtraSlides(o: { extraSlides?: ExtraSlide[] }, ids: Set<Id>): voi
   }
 }
 
-// (No 'playing' on a tile: it's a Final's.)
+// (No 'playing' on a tile: it's a Final's, or a wager tile's.)
 const CARD_TO = new Set<unknown>(['giver', 'guesser', 'both', 'others', 'nobody', 'picker'] satisfies CardGoesTo[]);
 const FINAL_CARD_TO = new Set<unknown>(['playing', 'nobody'] satisfies CardGoesTo[]);
 const POINTS = new Set<unknown>(['game', 'none', 'all', 'custom'] satisfies PartnerPoints[]);
@@ -3062,7 +3079,7 @@ function repairChoices(o: { choices?: Choice[] }): void {
  * dropped; a partner clue with none plays Describe it.
  */
 function repairPartner(cl: Clue, ids: Set<Id>): void {
-  repairCards(cl, CARD_TO, ids);
+  repairCards(cl, isWagerTile(cl) ? FINAL_CARD_TO : CARD_TO, ids);
   if (cl.partner !== undefined && !isObj(cl.partner)) delete cl.partner;
   const p = cl.partner;
   if (!p) {
@@ -3270,6 +3287,12 @@ function repairGame(g: Game): void {
           if (cl.value !== null && typeof cl.value !== 'number') cl.value = typeof cl.value === 'string' ? clueValueTyped(cl.value) : null;
           // A type the app doesn't know ("daily_double", "DD", "bonus"): a Daily Double's is one, any other a plain clue.
           if (!CLUE_TYPES.includes(cl.type)) cl.type = /daily|^dd$/i.test(String(cl.type ?? '').trim()) ? 'dailyDouble' : 'standard';
+          // 💰 Everyone wagers. (Beside another type: an app from before it changed the type under it, by its Start, its
+          // 🔀 Randomize or its Type box. The tile is a wager tile again. Before its cards, which go by it.)
+          if (cl.wager !== undefined) {
+            if (cl.wager !== true) delete cl.wager;
+            else if (cl.type !== 'standard') cl.type = 'standard';
+          }
           cl.questionSlide = repairSlide(cl.questionSlide);
           cl.answerSlide = repairSlide(cl.answerSlide);
           repairExtraSlides(cl, ids);

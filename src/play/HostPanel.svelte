@@ -50,6 +50,7 @@
     clueScored,
     currentClueInfo,
     currentFinal,
+    finalClock,
     findClueRef,
     ownPlayers,
     partnerSteal,
@@ -655,7 +656,8 @@
   const clueSecs = $derived(Math.round((askedUp(session)?.q ?? (session.phase === 'tiebreaker' ? game.tiebreaker : info?.clue))?.timerSeconds ?? 0));
   const timerDefault = $derived(
     session.phase === 'final' && !askedUp(session)
-      ? currentFinal(session, game)?.timerSeconds || game.settings.finalTimerSeconds || 30
+      ? // (A 💰 wager tile with no countdown of its own: the host's own ⏱️ Start still starts one, as on any tile.)
+        (finalClock(session, game) ?? (game.settings.defaultTimerSeconds || 30))
       : (clueSecs >= 1 ? clueSecs : 0) || game.settings.defaultTimerSeconds || 30,
   );
   // (Where a countdown fits: host/clock.ts.)

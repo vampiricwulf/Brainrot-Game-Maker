@@ -778,6 +778,47 @@ describe('🤝 partner clues in saved games', () => {
   });
 });
 
+describe('💰 Everyone wagers tiles in saved games', () => {
+  const plain = (g: unknown) => JSON.parse(JSON.stringify(g));
+  const cluesOf = (g: Game) => (g.rounds[0] as BoardRound).categories[0].clues;
+
+  it('keeps the field on a standard tile, only as true, and puts back the type an older app changed under it', () => {
+    const g = plain(jeopardyGame());
+    const clues = g.rounds[0].categories[0].clues;
+    clues[0].wager = true;
+    clues[1].wager = 'yes';
+    clues[2].wager = false;
+    expect(cluesOf(migrateGame(plain(g))).map((c) => c.wager)).toEqual([true, undefined, undefined, undefined, undefined]);
+    expect('wager' in cluesOf(migrateGame(plain(g)))[1]).toBe(false);
+    for (const type of ['dailyDouble', 'partner', 'wheel', 'dice', 'DD']) {
+      clues[0].type = type;
+      expect(cluesOf(migrateGame(plain(g)))[0], type).toMatchObject({ type: 'standard', wager: true });
+    }
+  });
+
+  it('keeps its cards for everyone playing (also while the tile is Empty), and those for anyone else go to nobody', () => {
+    const g = plain(jeopardyGame());
+    const clues = g.rounds[0].categories[0].clues;
+    const cards = () => ['playing', 'nobody', 'picker', 'others'].map((to, i) => ({ id: newTextEl('').id + i, to, ...textSlide('x') }));
+    Object.assign(clues[0], { wager: true, cards: cards() });
+    Object.assign(clues[1], { wager: true, empty: true, cards: cards() });
+    clues[2].cards = cards();
+    const to = cluesOf(migrateGame(g)).map((c) => c.cards?.map((x) => x.to));
+    expect(to[0]).toEqual(['playing', 'nobody', 'nobody', 'nobody']);
+    expect(to[1]).toEqual(to[0]);
+    expect(to[2]).toEqual(['nobody', 'nobody', 'picker', 'others']);
+  });
+
+  it('a game with one saved and loaded is the same, so its undo history is kept', () => {
+    const g = migrateGame(plain(jeopardyGame()));
+    Object.assign(cluesOf(g)[0], { wager: true, everyone: true, cards: [{ id: 'c1', to: 'playing', ...textSlide('x') }] });
+    const text = JSON.stringify(g);
+    const once = JSON.stringify(migrateGame(JSON.parse(text)));
+    expect(JSON.stringify(migrateGame(JSON.parse(once)))).toBe(once);
+    expect(migrationKeeps(migrateGame(JSON.parse(text)), text)).toBe(true);
+  });
+});
+
 describe('a Final’s 🤫 cards in saved games', () => {
   const plain = (g: unknown) => JSON.parse(JSON.stringify(g));
   const finalOf = (g: Game) => {

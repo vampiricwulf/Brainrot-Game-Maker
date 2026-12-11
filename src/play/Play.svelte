@@ -47,6 +47,7 @@
     describeStep,
     finalAdvance,
     finalBack,
+    finalClock,
     finalJudge,
     finalRevealNow,
     finalShow,
@@ -87,6 +88,7 @@
     winnerKnown,
     finalTakeNewcomers,
     finalLetsNonPositive,
+    wagerTile,
     forViewers,
     coWinnersHold,
     ownPlayers,
@@ -1382,15 +1384,15 @@
     untrack(() => musicTrack(app.live, track));
   });
   /**
-   * The round's party or turn order takes in the players added or removed. A Final's wager screen takes in the players
-   * `added` (by the step under way only, so its Undo takes them out of the Final too).
+   * The round's party or turn order takes in the players added or removed. A Final's wager screen (a 💰 wager tile's too)
+   * takes in the players `added` (by the step under way only, so its Undo takes them out of the Final too).
    */
   function catchUp(added: string[] = []): void {
     const round = game.rounds[session.currentRound];
     // (After an Undo a party can be back on a screen deleted since: it goes to one that's there.)
     if (session.phase === 'rpg' && isRpg(round)) (ensureWorld(session, game, round), refindPositions(session, game));
     else if (session.phase === 'boardgame' && isBoardGame(round)) ensureBoard(session, game, round);
-    else if (session.phase === 'final' && isFinal(round)) finalTakeNewcomers(session, game, round, added);
+    else if (session.phase === 'final' && finalRound) finalTakeNewcomers(session, game, finalRound, added);
   }
   // Players added or removed mid-round (👥 Players), or a round's state put back by Undo: its party or turn order
   // catches up at once, not only when the round is next visited. (Nobody comes into a Final here: a player an Undo
@@ -1485,8 +1487,8 @@
 
   /** Seconds for the open clue's countdown: its own setting, else the game default (0/blank = none). */
   function clueTimer(): number | null {
-    // In a Final, its own think time.
-    if (session.phase === 'final' && !askedUp(session)) return currentFinal(session, game)?.timerSeconds || game.settings.finalTimerSeconds || 30;
+    // In a Final, its own think time (a 💰 wager tile: its own countdown, which may be none).
+    if (session.phase === 'final' && !askedUp(session)) return finalClock(session, game);
     // (A question pop-up up: its own ⏱️, as a clue's; the tiebreaker's, its own.)
     const c = askedUp(session)?.q ?? (session.phase === 'tiebreaker' ? game.tiebreaker : currentClueInfo(session, game)?.clue);
     const t = c?.timerSeconds ?? game.settings.defaultTimerSeconds;
@@ -2227,7 +2229,8 @@
     });
   });
   // A tile's (or the Final's) 🤫 cards' chosen players are for it only: another one starts from its Goes to.
-  const cardsHolder = $derived(openClueKey ?? (session.phase === 'final' ? `final:${session.currentRound}` : null));
+  // (A 💰 wager tile's by its clue: another one on the same board is another holder.)
+  const cardsHolder = $derived(openClueKey ?? (session.phase === 'final' ? `final:${wagerTile(session, game)?.clue.id ?? session.currentRound}` : null));
   $effect(() => {
     void cardsHolder;
     untrack(forgetRecipients);
@@ -3571,7 +3574,7 @@
    * The Final's countdown at its question, as the check reads it: at the moment the stage's clock and the status line
    * show (clockNow), so its "(26 s left)" never says a second less than they do.
    */
-  function finalClock(): FinalNow['clock'] {
+  function finalTimeLeft(): FinalNow['clock'] {
     const t = app.live.timer;
     if (session.phase !== 'final' || session.finalStep !== 'question' || !t) return null;
     return t.expired ? 'out' : { left: Math.max(0, Math.ceil(timerRemaining(t, clockNow()))), running: t.startedAt !== null };
@@ -3606,7 +3609,7 @@
       wagerLimitsOff,
       ddPhone: !!session.dd?.playerId && wagerPhones.includes(session.dd.playerId),
       partner: partnerNow,
-      final: { teams: pregameTeams, wagerPhones, clock: finalClock() },
+      final: { teams: pregameTeams, wagerPhones, clock: finalTimeLeft() },
       board:
         session.phase === 'boardgame'
           ? { editing: boardEdit.on, steps: bgSteps, noNumber: bgNoNumber, question: bgQuestion?.turn === bgAmountKey ? bgQuestion : null }
@@ -4369,15 +4372,20 @@
     return () => clearTimeout(t);
   });
 
+  /** The Final's question is up: its countdown and the think music. (A 💰 wager tile with no countdown has neither.) */
+  function thinkClock(): void {
+    const t = finalClock(session, game);
+    if (!t) return;
+    startTimer(app.live, t);
+    // (The think music stops the Final's intro, if it's still going.)
+    longCue('finalThink');
+  }
+
   function finalStep(): void {
     // (The Final went on, to its question, its answer, the reveals or past it: not under Who was who.)
     whoWasWhoOff();
     app.live.timer = null;
-    if (session.phase === 'final' && session.finalStep === 'question') {
-      startTimer(app.live, currentFinal(session, game)?.timerSeconds || game.settings.finalTimerSeconds || 30);
-      // (The think music stops the Final's intro, if it's still going.)
-      longCue('finalThink');
-    }
+    if (session.phase === 'final' && session.finalStep === 'question') thinkClock();
     if (session.phase === 'final' && session.finalStep === 'answer') stopCues();
     // The reveals start on the first player: Enter waits a moment before it judges them (N, then Enter at once, only
     // says so).
@@ -4584,8 +4592,7 @@
       if (finalWas && session.phase === 'final' && session.finalStep !== finalWas) {
         if (session.finalStep === 'question') {
           app.live.timer = null;
-          startTimer(app.live, currentFinal(session, game)?.timerSeconds || game.settings.finalTimerSeconds || 30);
-          longCue('finalThink');
+          thinkClock();
         } else if (session.finalStep === 'answer') stopCues();
       }
       return t;

@@ -3,7 +3,6 @@
 // a blur until the host uncovers it. Pure: the play screen does the steps (undoable, see toolset.ts PARTS) and draws them.
 import {
   getClue,
-  isFinal,
   newId,
   newImageEl,
   newTextEl,
@@ -18,7 +17,7 @@ import {
   type Slide,
   type SlideElement,
 } from './model';
-import { askedSlide, askedUp, clueSlideIndex, currentFinal, findClueRef, shownQuestionSlide, slidesRound } from './session';
+import { askedSlide, askedUp, clueSlideIndex, currentFinal, finalById, findClueRef, shownQuestionSlide, slidesRound } from './session';
 import { forgetShown, itemHidden, putItemShown } from './hidden';
 
 /** The key of items that show on every moment (📌 On every screen). */
@@ -49,9 +48,11 @@ export function stageMoment(session: Session, game: Game): string | null {
       return session.revealed ? `a:${clue.id}` : `q:${clue.id}:${slideKey(session, clue)}`;
     }
     case 'final': {
+      // (A 💰 wager tile's are its own, by its clue's id, not its board's.)
       const step = session.finalStep ?? 'wagers';
-      if (step === 'question' && isFinal(round)) return `fq:${rid}:${slideKey(session, round)}`;
-      return `f${step[0]}:${rid}`;
+      const fin = currentFinal(session, game);
+      if (step === 'question' && fin) return `fq:${fin.id}:${slideKey(session, fin)}`;
+      return `f${step[0]}:${fin?.id ?? rid}`;
     }
     case 'slides': {
       const sr = slidesRound(session, game);
@@ -151,14 +152,10 @@ export function slideHolder(game: Game, key: string): { get: () => SlideElement[
       return of(slideIn(clue(a), b));
     case 'a':
       return of(clue(a)?.answerSlide);
-    case 'fq': {
-      const r = round(a);
-      return of(r && isFinal(r) ? slideIn(r, b) : undefined);
-    }
-    case 'fa': {
-      const r = round(a);
-      return of(r && isFinal(r) ? r.answerSlide : undefined);
-    }
+    case 'fq':
+      return of(slideIn(finalById(game, a), b));
+    case 'fa':
+      return of(finalById(game, a)?.answerSlide);
     case 's': {
       const r = round(a);
       return of(r?.mode === 'slides' ? slideIn(r, b) : undefined);

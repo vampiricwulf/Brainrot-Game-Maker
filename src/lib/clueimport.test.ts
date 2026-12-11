@@ -94,6 +94,18 @@ describe('clue import: onto a board', () => {
     expect([replaced.type, replaced.wheelId, slideText(replaced.questionSlide)]).toEqual(['standard', undefined, 'G1']);
   });
 
+  it('leaves a 💰 Everyone wagers tile one when filling, and makes a replaced one a question tile', () => {
+    const round = newRound('R', 2);
+    round.categories[0].title = 'Games';
+    round.categories[0].clues[0].wager = true;
+    const table = 'Games\t200\tG1\tA1';
+    const first = (mode: 'fill' | 'replace') => planImport(round, cluesFromTable(parseTable(table)), mode).round.categories[0].clues[0];
+    const filled = first('fill');
+    expect([filled.wager, slideText(filled.questionSlide)]).toEqual([true, 'G1']);
+    const replaced = first('replace');
+    expect(['wager' in replaced, slideText(replaced.questionSlide)]).toEqual([false, 'G1']);
+  });
+
   it('replaces the board with the imported categories and rows', () => {
     const round = newRound('R', 6);
     const id = round.categories[0].id;

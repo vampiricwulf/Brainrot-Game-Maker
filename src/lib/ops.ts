@@ -10,6 +10,7 @@ import {
   isBoardGame,
   isFinal,
   isSlides,
+  isWagerTile,
   newCategory,
   newClue,
   newId,
@@ -292,11 +293,12 @@ function partnerStartCards(clue: Clue, cardFrom: 'answer' | 'empty'): void {
 
 /**
  * Why 🚫 No Pass (everyone must play) is always on for this clue, when it is ('' when it's the author's to set): a Daily
- * Double, a partner clue and a ✍ clue are played by everyone in them, so their phones never offer Pass.
+ * Double, a partner clue, a 💰 wager tile and a ✍ clue are played by everyone in them, so their phones never offer Pass.
  */
 export function noPassFixed(clue: Clue): string {
   if (clue.type === 'dailyDouble') return 'a Daily Double is played by the player who picked it';
   if (clue.type === 'partner') return 'a partner clue is played by its two partners';
+  if (isWagerTile(clue)) return 'everyone plays an Everyone wagers tile';
   if (clue.type === 'standard' && clue.everyone) return 'everyone answers a ✍ clue';
   return '';
 }
@@ -318,9 +320,18 @@ export function setNoPass(clue: Clue, on: boolean): void {
  * when it stops being one, and with them rules that are a game's own and the 45 s countdown it started with (whichever
  * game it was moved to after): a card the host wrote or named, or rules they changed, stay. Returns whether Card 1 is a
  * copy of the answer now.
+ *
+ * `wager`: 💰 Everyone wagers, a standard tile with Clue.wager (so `type` is 'standard'); any other choice takes it off.
+ * Its cards go to everyone playing or nobody, as a Final's: one that goes to someone the tile doesn't have now goes to
+ * nobody, either way. Its ✍, No answer, No Pass and 🎁 are left alone.
  */
-export function setClueType(round: BoardRound, clue: Clue, type: ClueType): boolean {
+export function setClueType(round: BoardRound, clue: Clue, type: ClueType, { wager = false }: { wager?: boolean } = {}): boolean {
+  if (wager) type = 'standard';
   const was = clue.type;
+  const playing = (c: ClueCard) => c.to === 'playing';
+  for (const c of cardSlides(clue)) if (wager ? !playing(c) : playing(c)) c.to = 'nobody';
+  if (wager) clue.wager = true;
+  else delete clue.wager;
   const copy = type === 'partner' && was !== 'partner' && answerCardDue(round, clue);
   clue.type = type;
   if (type === 'partner') {
