@@ -7,9 +7,9 @@
 import { seenAtOnce } from './buzz';
 import { hiddenNow } from './hidden';
 import { blip, tileToolUp, type Live } from './live';
-import { getClue, questionSlides, type Clue, type Game, type Gives, type Id, type PrizeGiven, type Session, type SlideElement, type StatField } from './model';
+import { getClue, questionSlides, type Game, type Gives, type Id, type PrizeGiven, type Session, type Slide, type SlideElement, type StatField } from './model';
 import { whoPickedTile } from './picker';
-import { askedUp, clueMarks } from './session';
+import { askedUp, clueMarks, clueSlideIndex } from './session';
 import { coverLabel, roundSlideOnStage } from './stageitems';
 import { moveToken, pileFits, pileStep, tokenCount, tokenOf, uniqueOffer } from './tokens';
 import { addStat, holderName, logged, newStatField, nextTokenColor, playerTokens, statRoom } from './toolset';
@@ -93,22 +93,24 @@ export interface Prize {
   left: number;
 }
 
-/** The open tile, at its question with nothing on top and its own wheel or dice away: its question slide is what viewers see. */
-function tileUp(game: Game, session: Session, live: Live): Clue | null {
-  if (session.phase !== 'clue' || session.revealed || askedUp(session) || !session.currentClue) return null;
-  const clue = getClue(game, session.currentClue)?.clue;
-  return clue && !tileToolUp(live, clue) ? clue : null;
+/**
+ * The open tile's question slide, while the stage draws it (its answer not up, its own wheel or dice away). Something may
+ * be over it: a pop-up, another tool, the Be right back card.
+ */
+function slideDrawn(game: Game, session: Session, live: Live): Slide | undefined {
+  const clue = session.phase === 'clue' && !session.revealed && session.currentClue ? getClue(game, session.currentClue)?.clue : undefined;
+  return clue && !tileToolUp(live, clue) ? roundSlideOnStage(session, game) : undefined;
 }
 
 /**
  * The prizes on the question slide on stage that viewers see, or will once their entrance is over (`prizeArrived`), in
- * the slide's order: none off a tile, at its answer, under a question pop-up, at a Daily Double's splash or a partner
- * clue's pick, or while the tile's own wheel or dice is up (viewers see none of that slide until it closes). Never one
- * still under its cover, a secret item or a see-through one, nor one whose token is gone or isn't each player's own.
+ * the slide's order: none off a tile, at its answer, at a Daily Double's splash or a partner clue's pick, or while
+ * anything is over the stage, as viewers see none of the slide then (a question pop-up, any wheel or dice, the scores, a
+ * shop, a slide pop-up, the Be right back card). Never one still under its cover, a secret item or a see-through one, nor
+ * one whose token is gone or isn't each player's own.
  */
 export function prizesDue(game: Game, session: Session, live: Live): Prize[] {
-  const clue = tileUp(game, session, live);
-  const slide = clue && roundSlideOnStage(session, game);
+  const slide = live.cover || live.overlay || askedUp(session) ? undefined : slideDrawn(game, session, live);
   if (!slide) return [];
   return slide.elements.flatMap((el) => {
     const f = el.gives ? tokenOf(game, session, el.gives.token) : undefined;
@@ -119,7 +121,7 @@ export function prizesDue(game: Game, session: Session, live: Live): Prize[] {
 
 /**
  * Viewers see the item: at once, as the phones' rule has it (seenAtOnce: a short delay is on its way in), or after a late
- * entrance once it's over (`shownFor`: seconds since it was first on stage and uncovered on this visit).
+ * entrance once it's over (`shownFor`: seconds since that entrance began on the stage, see PrizeClock).
  */
 export const prizeArrived = (el: SlideElement, shownFor: number): boolean =>
   seenAtOnce(el) || (!!el.entrance && shownFor >= el.entrance.delay + el.entrance.duration);
@@ -127,6 +129,45 @@ export const prizeArrived = (el: SlideElement, shownFor: number): boolean =>
 /** The prizes the host can hand out now: those on stage that viewers can see (prizesDue, prizeArrived). */
 export const prizesHere = (game: Game, session: Session, { live, shownFor }: { live: Live; shownFor: (el: SlideElement) => number }): Prize[] =>
   prizesDue(game, session, live).filter((p) => prizeArrived(p.el, shownFor(p.el)));
+
+/**
+ * When each prize's entrance began on the stage (`at`, in ms), on one showing of a slide (`on`: prizeShowing). The stage
+ * plays the entrances again each time the slide comes up, so another showing starts with none.
+ */
+export interface PrizeClock {
+  on: string;
+  at: Record<Id, number>;
+}
+
+/** Which showing of a tile's question slide the stage is on: another tile, visit or slide is another one ('': none is drawn). */
+export function prizeShowing(game: Game, session: Session, live: Live): string {
+  const clue = slideDrawn(game, session, live) && session.currentClue && getClue(game, session.currentClue)?.clue;
+  return clue ? `${JSON.stringify(session.currentClue)} ${session.clueAt ?? 0} ${clueSlideIndex(session, clue)}` : '';
+}
+
+/**
+ * The prizes whose entrance has begun on the stage, whatever is over it: as their slide comes up, the card on one
+ * included; but as it's uncovered for one hidden outright, or a text box that types its letters (SlideView draws those then).
+ */
+export function prizesEntering(game: Game, session: Session, live: Live): Id[] {
+  const fromUncovered = (el: SlideElement) => el.cover?.look === 'hidden' || (el.kind === 'text' && el.entrance?.type === 'typewriter');
+  return (slideDrawn(game, session, live)?.elements ?? [])
+    .filter((el) => el.gives && !(fromUncovered(el) && hiddenNow(session, { kind: 'item', el })))
+    .map((el) => el.id);
+}
+
+/**
+ * The clock moved on to `now`, at showing `on` with the prizes `ids` (prizesEntering): one that left the stage is
+ * forgotten, so it starts again when it's back. The same clock when nothing changed.
+ */
+export function prizeClock(was: PrizeClock, on: string, ids: readonly Id[], now: number): PrizeClock {
+  const at = was.on === on ? was.at : {};
+  if (was.on === on && ids.length === Object.keys(at).length && ids.every((id) => id in at)) return was;
+  return { on, at: Object.fromEntries(ids.map((id) => [id, at[id] ?? now])) };
+}
+
+/** Seconds since prize `id`'s entrance began, at showing `on` (0: not on this showing yet). */
+export const shownSecs = (clock: PrizeClock, on: string, id: Id, now: number): number => (clock.on === on && id in clock.at ? (now - clock.at[id]) / 1000 : 0);
 
 /**
  * Who a prize goes to: the first player selected; else the one player marked right on this visit to the tile (every ✔

@@ -22,18 +22,22 @@ import {
   givePrize,
   movePrize,
   newPrizeToken,
+  prizeClock,
   prizeGiven,
   prizeGivenHere,
   prizeGivenTo,
   prizeGoesBackTo,
   prizeLeft,
   prizeReceiver,
+  prizesEntering,
   prizesHere,
   prizesSaid,
+  prizeShowing,
   prizeStands,
   prizeWords,
   setGives,
   setGivesQty,
+  shownSecs,
   takePrizeBack,
 } from './prizes';
 import { putItemShown } from './hidden';
@@ -186,6 +190,28 @@ describe('what the Give group lists: only what viewers see now', () => {
     expect(here(s, live)).toEqual(['p-mario', 'p-peach']);
   });
 
+  it('nothing while anything else is over the stage: what took the tile’s wheel’s place, a tool opened by hand, the scores, Be right back', () => {
+    const s = prizeShow(false);
+    s.clue.type = 'wheel';
+    openClue(s.session, PRIZE_REF, s.game);
+    // (With something else up, the wheel is no longer the tile's own: Play deletes live.toolTile.)
+    for (const kind of ['popup', 'shop', 'rolloff', 'dice', 'wheel', 'scoreboard', 'sheet']) {
+      const live = newLive();
+      live.overlay = { kind, nonce: 'n' } as never;
+      expect(here(s, live)).toEqual([]);
+      live.overlay = null;
+      expect(here(s, live)).toEqual(['p-peach']);
+    }
+    const live = newLive();
+    live.cover = true;
+    expect(here(s, live)).toEqual([]);
+    // (A card turned under it.)
+    putItemShown(s.session, 'p-mario', true);
+    expect(here(s, live)).toEqual([]);
+    live.cover = false;
+    expect(here(s, live)).toEqual(['p-mario', 'p-peach']);
+  });
+
   it('never a secret item nor a see-through one; one coming in late only once it is in', () => {
     const s = prizeShow();
     s.peach.secret = true;
@@ -210,6 +236,128 @@ describe('what the Give group lists: only what viewers see now', () => {
     expect(here(s)).toEqual([]);
     s.game.statFields!.splice(1, 1);
     expect(here(s)).toEqual([]);
+  });
+});
+
+describe('one that comes in late: its clock goes by the stage', () => {
+  const late = { type: 'fade', delay: 10, duration: 1 } as const;
+  /** The Give group's clock, as GiveRow drives it: what it lists `s` seconds into the show. */
+  function panel(s: Show, live: Live = newLive()) {
+    let clock = { on: '', at: {} as Record<string, number> };
+    return (sec: number): string[] => {
+      const on = prizeShowing(s.game, s.session, live);
+      clock = prizeClock(clock, on, prizesEntering(s.game, s.session, live), sec * 1000);
+      // (Nothing new: the same clock, so nothing is drawn again.)
+      expect(prizeClock(clock, on, prizesEntering(s.game, s.session, live), sec * 1000 + 1)).toBe(clock);
+      return prizesHere(s.game, s.session, { live, shownFor: (el) => shownSecs(clock, on, el.id, sec * 1000) }).map((p) => p.el.id);
+    };
+  }
+  const lateShow = () => {
+    const s = prizeShow();
+    s.peach.entrance = { ...late };
+    return s;
+  };
+
+  it('listed once it has come in', () => {
+    const at = panel(lateShow());
+    expect([at(0), at(9), at(11)]).toEqual([[], [], ['p-peach']]);
+  });
+
+  it('its slide left and come back to: it comes in again, so it’s waited for again', () => {
+    const s = lateShow();
+    s.clue.extraSlides = [{ id: newId(), background: {}, elements: [] }];
+    const at = panel(s);
+    at(0);
+    s.session.slide = 1;
+    expect(at(2)).toEqual([]);
+    s.session.slide = 0;
+    expect([at(15), at(16), at(25), at(26)]).toEqual([[], [], [], ['p-peach']]);
+  });
+
+  it('two slides that share an item’s id are two showings', () => {
+    const s = lateShow();
+    s.clue.extraSlides = [{ id: newId(), background: {}, elements: [{ ...s.peach }] }];
+    const at = panel(s);
+    expect([at(0), at(11)]).toEqual([[], ['p-peach']]);
+    s.session.slide = 1;
+    expect([at(12), at(23)]).toEqual([[], ['p-peach']]);
+  });
+
+  it('so too with the answer shown and hidden again, or the tile closed and reopened as it was', () => {
+    const s = lateShow();
+    const at = panel(s);
+    at(0);
+    s.session.revealed = true;
+    expect(at(2)).toEqual([]);
+    s.session.revealed = false;
+    expect([at(12), at(22), at(23)]).toEqual([[], [], ['p-peach']]);
+    closeClue(s.session, s.game);
+    expect(at(24)).toEqual([]);
+    expect(reopenClue(s.session, s.game, s.clue.id)).toBe(true);
+    expect([at(30), at(40), at(41)]).toEqual([[], [], ['p-peach']]);
+  });
+
+  it('something over the stage hides it, but the slide under it goes on: no new wait', () => {
+    const s = lateShow();
+    const live = newLive();
+    const at = panel(s, live);
+    at(0);
+    s.session.asked = { id: 'q', round: 0, at: 1, from: 'x', q: { questionSlide: textSlide('?'), answerSlide: textSlide('!') } } as never;
+    expect(at(12)).toEqual([]);
+    delete s.session.asked;
+    expect(at(13)).toEqual(['p-peach']);
+    live.cover = true;
+    expect(at(14)).toEqual([]);
+    live.cover = false;
+    expect(at(15)).toEqual(['p-peach']);
+  });
+
+  it('a 🎡 tile’s starts as its wheel closes', () => {
+    const s = prizeShow(false);
+    s.clue.type = 'wheel';
+    s.peach.entrance = { ...late };
+    openClue(s.session, PRIZE_REF, s.game);
+    const live = newLive();
+    live.toolTile = s.clue.id;
+    live.overlay = { kind: 'wheel', nonce: 'n' } as never;
+    const at = panel(s, live);
+    expect([at(0), at(20)]).toEqual([[], []]);
+    live.overlay = null;
+    expect([at(21), at(31), at(32)]).toEqual([[], [], ['p-peach']]);
+  });
+
+  it('under a card it comes in card and all: turned after that, it’s listed at once', () => {
+    const s = prizeShow();
+    s.mario.entrance = { ...late };
+    const at = panel(s);
+    expect([at(0), at(30)]).toEqual([['p-peach'], ['p-peach']]);
+    putItemShown(s.session, 'p-mario', true);
+    expect(at(30)).toEqual(['p-mario', 'p-peach']);
+    // (Turned before that: the rest of it.)
+    const early = prizeShow();
+    early.mario.entrance = { ...late };
+    const then = panel(early);
+    then(0);
+    putItemShown(early.session, 'p-mario', true);
+    expect([then(4), then(11)]).toEqual([['p-peach'], ['p-mario', 'p-peach']]);
+  });
+
+  it('one hidden outright, or typed letter by letter, comes in from when it’s shown, each time', () => {
+    const s = prizeShow();
+    s.mario.cover = { look: 'hidden' };
+    s.mario.entrance = { ...late };
+    s.tix.entrance = { ...late, type: 'typewriter' };
+    const at = panel(s);
+    at(0);
+    for (const id of ['p-mario', 'p-tix']) putItemShown(s.session, id, true);
+    expect([at(30), at(40), at(41)]).toEqual([['p-peach'], ['p-peach'], ['p-mario', 'p-peach', 'p-tix']]);
+    putItemShown(s.session, 'p-mario', false);
+    expect(at(42)).toEqual(['p-peach', 'p-tix']);
+    putItemShown(s.session, 'p-mario', true);
+    expect([at(43), at(54)]).toEqual([
+      ['p-peach', 'p-tix'],
+      ['p-mario', 'p-peach', 'p-tix'],
+    ]);
   });
 });
 

@@ -1,7 +1,7 @@
 <!--
   💠 Give (docs/JUST-SLIDES-SPEC.md, area G): the tokens the open tile's slide hands out, beside 🙈 Hidden here: one press
   gives one to the player named (who's selected, else who was marked right, else who picked the tile), as one undoable
-  step. Only prizes viewers can see now (prizes.ts prizesDue, prizeArrived): the panel is on stream in one window, so one
+  step. Only prizes viewers can see now (prizes.ts prizesHere): the panel is on stream in one window, so one
   named before its card is turned would give it away, and a 🔒 token is "a token" there. A given one stays as its ✓: press
   it to take it back.
 -->
@@ -9,8 +9,21 @@
   import { untrack } from 'svelte';
   import { announce } from '../../lib/announce';
   import { app, toast } from '../../lib/app.svelte';
-  import type { Game, PrizeGiven, Session, SlideElement } from '../../lib/model';
-  import { prizeArrived, prizeGiven, prizeGoesBackTo, prizeReceiver, prizesDue, prizeWords, type Prize } from '../../lib/prizes';
+  import type { Game, PrizeGiven, Session } from '../../lib/model';
+  import {
+    prizeClock,
+    prizeGiven,
+    prizeGoesBackTo,
+    prizeReceiver,
+    prizesDue,
+    prizesEntering,
+    prizesHere,
+    prizeShowing,
+    prizeWords,
+    shownSecs,
+    type Prize,
+    type PrizeClock,
+  } from '../../lib/prizes';
   import { currentClueInfo } from '../../lib/session';
   import { roundSlideOnStage } from '../../lib/stageitems';
   import { tokenOf } from '../../lib/tokens';
@@ -41,30 +54,28 @@
   const slide = $derived(roundSlideOnStage(session, game));
   const due = $derived(prizesDue(game, session, app.live));
 
-  // When each was first on stage for viewers on this visit to the tile: one with a late entrance is listed once it's in.
-  const visit = $derived(session.currentClue ? `${JSON.stringify(session.currentClue)} ${session.clueAt ?? 0}` : '');
-  let seen = $state.raw<{ visit: string; at: Record<string, number> }>({ visit: '', at: {} });
+  // When each one's entrance began on the stage, since its slide last came up: one that comes in late is listed once it's in.
+  const on = $derived(prizeShowing(game, session, app.live));
+  const entering = $derived(prizesEntering(game, session, app.live));
+  let clock = $state.raw<PrizeClock>({ on: '', at: {} });
   let now = $state(Date.now());
   $effect(() => {
-    const ids = due.map((p) => p.el.id);
-    const on = visit;
+    const [showing, ids] = [on, entering];
+    // (Its card turned, or what was over the stage gone: `now` only ticks while one is waited for, so it's read again.)
+    void due;
     untrack(() => {
-      const at = seen.visit === on ? seen.at : {};
-      const fresh = ids.filter((id) => !(id in at));
-      if (seen.visit === on && !fresh.length) return;
       now = Date.now();
-      seen = { visit: on, at: { ...at, ...Object.fromEntries(fresh.map((id) => [id, now])) } };
+      clock = prizeClock(clock, showing, ids, now);
     });
   });
-  const arrived = (el: SlideElement): boolean => prizeArrived(el, seen.visit === visit && el.id in seen.at ? (now - seen.at[el.id]) / 1000 : 0);
-  const waiting = $derived(due.some((p) => !arrived(p.el)));
+  const prizes = $derived(prizesHere(game, session, { live: app.live, shownFor: (el) => shownSecs(clock, on, el.id, now) }));
+  const waiting = $derived(due.length > prizes.length);
   $effect(() => {
     if (!waiting) return;
     const t = setInterval(() => (now = Date.now()), 1000);
     return () => clearInterval(t);
   });
 
-  const prizes = $derived(due.filter((p) => arrived(p.el)));
   const to = $derived(prizeReceiver(game, session, selected));
   const who = $derived(to ? holderName(session, to) : '');
   const keys = $derived(Math.min(9, session.players.length) > 1 ? `1–${Math.min(9, session.players.length)}` : '1');

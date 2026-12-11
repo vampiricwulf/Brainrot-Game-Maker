@@ -4,7 +4,7 @@
 // Give group beside 🙈 Hidden here has its button, which gives it to who picked the tile, or to who is picked; its ✓ and
 // Ctrl+Z take it back; a double-click gives once; a 🔒 token is "a token" everywhere; one of a kind someone else holds is
 // asked about in the strip, and its ✓ gives it back to them. Not before viewers see it: a 🎡 tile's while its wheel is up,
-// one that comes in late. After a ✔ the group goes on naming who was right; Done doesn't ask about a player handed a
+// one that comes in late (again each time its slide comes back), any under the Be right back card. After a ✔ the group goes on naming who was right; Done doesn't ask about a player handed a
 // prize; Esc after a give uses the tile up, ↩ Put back leaves it on the board with the prize still taken, and the played
 // tile's menu says who got what. The stage keeps its size with the group there. With the audience window, viewers see
 // nothing new on a given picture. The 🖨 answer key says what every card gives, in a window of its own.
@@ -135,8 +135,10 @@ const game = () => ({
             ),
             // In plain sight, on a 🎡 tile with a question.
             tile('wheel', slide(words('e_yoshi', 'Egg', 300, { gives: { token: 'yoshi' } })), { type: 'wheel', wheelId: 'w1' }),
-            // It comes in after 4 seconds.
-            tile('late', slide(words('e_late', 'Mushroom', 300, { gives: { token: 'toad' }, entrance: { type: 'fade', delay: 4, duration: 0.5 } }))),
+            // It comes in after 4 seconds; then a slide with nothing to give.
+            tile('late', slide(words('e_late', 'Mushroom', 300, { gives: { token: 'toad' }, entrance: { type: 'fade', delay: 4, duration: 0.5 } })), {
+              extraSlides: [{ id: 'late2', ...textSlide('A slide with no prize') }],
+            }),
           ],
         },
         {
@@ -430,6 +432,34 @@ try {
   assertEq([await group(shy).count(), await held(shy, ['Toad'])], [0, []], 'one that comes in after 4 seconds: no button while it isn’t there');
   await give(shy, 'e_late').waitFor({ timeout: 15_000 });
   assert(Date.now() - opened >= 4000, `a button once it has come in (${Date.now() - opened} ms)`);
+  await putBack(shy);
+  // Its slide left before it came in: back on it, the stage brings it in again from nothing.
+  const onSlide = (/** @type {number} */ n) => stageBoxIn(shy).locator(`[data-slide="${n}"]`).waitFor();
+  await open(shy, 'late');
+  await sleep(1000);
+  await shy.keyboard.press('n');
+  await onSlide(2);
+  await sleep(5000);
+  await shy.keyboard.press('Shift+N');
+  await onSlide(1);
+  const again = Date.now();
+  await sleep(1500);
+  assertEq([await group(shy).count(), await held(shy, ['Toad'])], [0, []], 'its slide left and come back to: still no button before it’s in again');
+  await give(shy, 'e_late').waitFor({ timeout: 15_000 });
+  assert(Date.now() - again >= 4000, `a button once it has come in again (${Date.now() - again} ms)`);
+  await putBack(shy);
+
+  // ⬛ Be right back over the slide: a card turned under it names nothing until the card goes.
+  await open(shy, 'walls');
+  const covered = statusLineIn(shy).getByText('⬛ Viewers see “Be right back”');
+  await shy.keyboard.press('k');
+  await covered.waitFor();
+  await turn(shy, 'e_mario');
+  await until(async () => (await session(shy))?.reveals?.['item:e_mario'] === true, { what: 'the card turned' });
+  assertEq([await held(shy, [MARIO]), await group(shy).count()], [[], 0], 'a card turned under Be right back: its prize is named nowhere');
+  await shy.keyboard.press('k');
+  await give(shy, 'e_mario').waitFor();
+  assertEq(await line(give(shy, 'e_mario')), MARIO, 'the stage back on: its button is there');
   await putBack(shy);
 
   // =====================================================================================================================
