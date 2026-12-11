@@ -1101,6 +1101,37 @@ try {
     assert((await dialog.getByLabel('Goes to').inputValue()) === 'nobody', 'and its card for everyone playing goes to nobody there');
     await close();
 
+    // Final → an Empty tile: its window has 📋 Question ▾ too, and the question brings the tile back.
+    const emptyBox = dialog.getByRole('checkbox', { name: '⬚ Empty tile (not played)' });
+    await openTile(2);
+    // (Marked No answer too: that mark goes as well, and the note is over one line long in any font.)
+    await dialog.getByRole('checkbox', { name: /^No answer/ }).check();
+    await emptyBox.check();
+    await dialog.getByText("An empty tile isn't played").waitFor();
+    await question(dialog, 'Copy');
+    await toastsIn(p, { hasText: 'Nothing on this tile to copy' }).waitFor();
+    await question(dialog, 'Paste');
+    await toastsIn(p, { hasText: 'the tile is no longer Empty or No answer' }).waitFor();
+    assert(
+      !(await emptyBox.isChecked()) && (await words(dialog)) === 'Who is the cat? | Maxwell',
+      'a question pasted on an Empty tile takes the mark off, and is there',
+    );
+    const onEmpty = await overWindow();
+    assert(
+      onEmpty.clear && onEmpty.lines === 2 && onEmpty.text.includes('1 card now goes to nobody: Leader hint'),
+      `its longer note takes two lines, whole and above the window (${JSON.stringify(onEmpty)})`,
+    );
+    await until(
+      () => dialog.locator('[data-field="q"]').evaluate((e) => e === document.activeElement),
+      'the keys go to the question that came (its button went with the Empty note)',
+    );
+    await close();
+    // (Undo opens the tile's window again, where the step was made.)
+    await p.getByRole('button', { name: 'Undo (Ctrl+Z)' }).click();
+    await dialog.waitFor();
+    await until(() => emptyBox.isChecked(), 'one Undo makes it Empty again');
+    await close();
+
     // Final → tile, by 📋 Paste clue here: a Standard tile at the row's value.
     await tiles.nth(2).click({ button: 'right' });
     await p.getByRole('menuitem', { name: /^📋 Paste clue here/ }).click();

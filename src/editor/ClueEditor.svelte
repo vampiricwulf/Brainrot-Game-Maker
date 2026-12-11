@@ -62,6 +62,7 @@
   import { followClueText, followNewClueText } from '../lib/cluetext';
   import SlideEditor from './slide/SlideEditor.svelte';
   import { NARROW_CARDS } from './SlideTabs.svelte';
+  import QuestionMenu from './QuestionMenu.svelte';
   import SlideGroup from './SlideGroup.svelte';
   import MediaPicker from './slide/MediaPicker.svelte';
   import { mediaDrop } from '../lib/mediadrop';
@@ -346,6 +347,7 @@
   const copyWhole = () => copyQuestion({ home: 'tile', holder: clue, name: tileName() });
   /** 📋 Paste question: its slides, answer, notes, choices and cards; its Type, Value, countdown and the rest stay. */
   function pasteWhole(): void {
+    const wasEmpty = clue.empty;
     const here = (part: RoundPart): Place => ({ tab: 'round', round: round.id, part });
     const done = pasteCopiedQuestion({
       home: 'tile',
@@ -357,6 +359,8 @@
       after: () => followDailyDoubles(round),
     });
     if (done) ((side = 'q'), (qi = 0), (ci = 0));
+    // (An Empty tile's 📋 Question ▾ goes with its note, the keys on it: they go to the question that came.)
+    if (done && wasEmpty) focusQuestion();
   }
   /** A card's ⧉ Duplicate card, ◀ ▶ and 🗑 Delete card; else the question slide's (none on the Answer). */
   const duplicateOpen = () => (shown === 'card' ? duplicateCardTab() : shown === 'q' ? duplicateSlide() : undefined);
@@ -857,6 +861,8 @@
       {/if}
       {#if clue.empty}
         <p class="muted empty-note">⬚ An empty tile isn't played: the board shows a blank here. Untick <b>⬚ Empty tile</b> to use this tile again.</p>
+        <!-- (A copied question pasted here brings the tile back too.) -->
+        <div class="empty-note menu"><QuestionMenu oncopy={copyWhole} onpaste={pasteWhole} copied={questionCopied()} /></div>
       {:else}
         <!-- Quick text: the main text of each slide, so plain clues never need the canvas. Tab moves along. -->
         <QuestionQuick
@@ -1070,6 +1076,9 @@
   .empty-note {
     margin: 24px 0;
     text-align: center;
+  }
+  .empty-note.menu {
+    margin-top: 0;
   }
   .opts :global(.secs) {
     width: 70px;

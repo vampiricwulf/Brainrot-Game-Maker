@@ -3,13 +3,14 @@
   ＋ 🤫 Card), ⧉ Duplicate slide, 📋 Copy slide, 📋 Paste slide (as a new slide; its ▾: over this one, one undo step), ◀ ▶,
   then 🗑 Delete slide apart at the right. Always there, greyed where the open tab can't do it (the Answer); on a 🤫
   card's tab they're the card's (⧉ Duplicate card, ◀ ▶ among the cards, 🗑 Delete card). Where the whole question can be
-  copied (a tile's, a Final's and the tiebreaker's editor), 📋 Question ▾ after 📋 Paste slide has 📋 Copy question and
-  📋 Paste question (one button, so the group still fits beside the tabs of a laptop's clue editor).
+  copied (a tile's, a Final's and the tiebreaker's editor), 📋 Question ▾ (QuestionMenu) after 📋 Paste slide has
+  📋 Copy question and 📋 Paste question (one button, so the group still fits beside the tabs of a laptop's clue editor).
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { dropMenu } from '../lib/menustate.svelte';
   import { oneShot } from '../lib/oneshot';
+  import QuestionMenu from './QuestionMenu.svelte';
 
   let {
     tab,
@@ -111,27 +112,7 @@
     >
   </span>
   {#if onquestioncopy && onquestionpaste}
-    <button
-      class="ghost small"
-      onclick={(e) =>
-        dropMenu(e, [
-          {
-            label: '📋 Copy question',
-            hint: 'Its slides, answer, notes, choices and 🤫 cards, to paste in a tile’s, a Final’s or the tiebreaker’s editor, here or in another game',
-            onclick: onquestioncopy,
-          },
-          {
-            label: '📋 Paste question',
-            disabled: !questionCopied,
-            hint: questionCopied
-              ? 'In place of this one: its slides, answer, notes, choices and 🤫 cards. The countdown and the ✍ tick here stay (Undo brings this one back)'
-              : 'Copy a question first (📋 Copy question, or 📋 Copy clue in a tile’s menu)',
-            onclick: onquestionpaste,
-          },
-        ])}
-      aria-haspopup="menu"
-      title="Copy the whole question, or paste a copied one in place of this">📋 Question ▾</button
-    >
+    <QuestionMenu oncopy={onquestioncopy} onpaste={onquestionpaste} copied={questionCopied} />
   {/if}
   <button
     class="ghost small"

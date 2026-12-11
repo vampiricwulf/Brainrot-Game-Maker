@@ -522,7 +522,8 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
 - **Copying a question between homes**: a question is five parts, its question slides, answer slide, 📝 host notes, multiple
   choices and 🤫 cards; everything else a home has is its own. **📋 Question ▾** in the slide's group (§5.3) of a tile's,
   a Final's and the tiebreaker's editor has 📋 Copy question and 📋 Paste question (questionclip.ts over
-  lib/questioncopy.ts); a button's window and a slides round have neither, nor has a tiebreaker that's off.
+  lib/questioncopy.ts). An ⬚ Empty tile's window has the button alone, under its note (QuestionMenu); a button's window
+  and a slides round have neither, nor has a tiebreaker that's off.
   - **One slot** (`clipboard.clue`, with `clueFrom` and `clueName`, never saved): 📋 Copy question on a tile is 📋 Copy clue,
     the whole tile; on a Final or the tiebreaker it makes a Standard clue of the five parts. So each paste takes what its
     name says: a **question** is the five parts, a **clue** the whole tile. 📋 Paste clue here on a Final's or the
