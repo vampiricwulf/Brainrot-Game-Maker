@@ -16,7 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
-- Board: a tile can be 💰 Everyone wagers (its Type, or Make it a… in its right-click menu): everyone wagers in private, the question shows, each answer and wager is revealed as in a Final, and the board comes back. Its 🎁 reward goes to every player judged right. An older app plays it as a plain tile. (c01832da)
+- Board: a tile can be 💰 Everyone wagers (its Type, or Make it a… in its right-click menu): everyone wagers in private, the question shows, each answer and wager is revealed as in a Final, and the board comes back. Its 🎁 reward goes to every player judged right. An older app plays it as a plain tile. (c01832da, 2ca27fa3, 4dcee02f)
 - Editor: 📋 Question ▾ by the slide tabs of a tile’s, a Final’s and the tiebreaker’s editor has 📋 Copy question and 📋 Paste question, which move a whole question (its slides, answer, notes, choices and 🤫 cards) between them, in this game or another. Each keeps its own clock and its own typed-answers tick, and a tile its Type and Value; pasted on an ⬚ Empty tile, the question brings the tile back into play. A Final’s or the tiebreaker’s question copied this way pastes on the board as a clue too. (e275f8e9, d3c67731, e20deca8)
 - Board: a tile’s menu has “Use as the Final’s question”, which puts the tile’s question on the game’s Final in one step (with several Finals, a line for each). (8514ace9)
 - 🖨 Answer key: it lists the questions that ❓ Ask a question buttons ask (a board game's spaces and zones, an RPG world's objects, wheel slices, die faces and tokens), each by where its button is, with what it's worth and who answers, and the tiebreaker's 🤫 cards (932eb1da, 5a5cc120, 32d79a21).
