@@ -92,6 +92,7 @@
   import LayerMenu from './LayerMenu.svelte';
   import ItemBar from './ItemBar.svelte';
   import { itemsNamed, layerLabel, lockedNote, type Align, type LayerAction, type MenuExtra } from '../../lib/layerlabel';
+  import { asStageItem } from '../../lib/stageitems';
   import { themeStyle } from '../../lib/theme';
   import { itemsFor, placeElement, take } from '../../lib/nav.svelte';
   import { gameUndo, slideHistory } from '../../lib/slideundo.svelte';
@@ -122,6 +123,7 @@
     coverable = false,
     gives = false,
     quiet = false,
+    stageitems = false,
     previewabove = '',
   }: {
     slide: Slide;
@@ -194,6 +196,11 @@
      * them by name); what's added is named by what it is, so Layers never shows its file's name; a toast doesn't either.
      */
     quiet?: boolean;
+    /**
+     * The stage's own items, edited in play (⚙ Advanced edit): what's pasted becomes one of them (asStageItem), with an
+     * audience window too. Once that closes, this window is the one on stream, its Layers with it.
+     */
+    stageitems?: boolean;
     /**
      * Words ▶ Preview draws in a band across the top, the slide smaller under it, as the stage does (a clue's answer
      * with 📺 the question above it). Nothing while it's edited.
@@ -907,6 +914,7 @@
       // (Its covers stay behind where nothing can take them off, as for pasted items.)
       if (!coverable || onCard) for (const e of s.elements) delete e.cover;
       if (coverable === 'screen') for (const e of s.elements) repairScreenCover(e);
+      if (stageitems) s.elements.forEach(asStageItem);
       slide.background = s.background;
       slide.elements = s.elements;
       selected = [];
@@ -1178,6 +1186,7 @@
     // (A cover stays behind where nothing can take it off: a card, an RPG screen, a slice's slide. It would stay a card all game.)
     if (!coverable || onCard) for (const c of copies) delete c.cover;
     if (coverable === 'screen') for (const c of copies) repairScreenCover(c);
+    if (stageitems) copies.forEach(asStageItem);
     if (at) centreOn(copies, at, SLIDE_W, SLIDE_H);
     else {
       // Copies that would land exactly on an existing item (pasting onto the same slide) shift down-right.

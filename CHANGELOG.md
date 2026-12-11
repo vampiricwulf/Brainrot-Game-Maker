@@ -52,6 +52,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - A clue with several question slides, on one before the last: a 🤝 partner clue's box, once it's judged, says Next slide ▶ comes next, as the blue button does, and `Enter` once everyone has passed says `N` shows the next slide. They skipped ahead to the answer or the board. (fbb78a54)
 - The answer a tile with no answer step keeps unused no longer turns up in its editor: ＋ Multiple choice starts with four empty choices, a 🤫 card's bar no longer says the card shows the answer, and a 👁 Show or 🙈 Hide button doesn't offer a card hidden on it. The History calls such a tile's slides Slide 1, Slide 2…, not questions. (1c216324)
 - 📥 Import clues, with Replace the board: a tile ticked No answer before is a plain tile again, as a wheel or ✍ one is. (c38e06a5)
+- ⚙ Advanced edit on the stage’s items: what you paste is called Picture, Video or Sound in its Layers, not by the name it had in the editor, which could be a 🔒 token’s, on stream.
 
 ## 2026-12-10
 

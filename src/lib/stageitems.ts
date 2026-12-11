@@ -19,6 +19,7 @@ import {
 } from './model';
 import { askedSlide, askedUp, clueSlideIndex, currentFinal, finalById, findClueRef, shownQuestionSlide, slidesRound } from './session';
 import { forgetShown, itemHidden, putItemShown } from './hidden';
+import { QUIET_NAME } from './layerlabel';
 
 /** The key of items that show on every moment (📌 On every screen). */
 export const STAGE_EVERY = '*';
@@ -330,6 +331,17 @@ export function livePictureItem(media: Id, size: { w: number; h: number }, at?: 
   const el = newImageEl(media, Math.round(size.w), Math.round(size.h));
   // (Named, so the advanced editor's Layers list never shows its file's name: in one window it's on stream.)
   return { ...el, ...centredAt(at, el.w, el.h), name: 'Picture' };
+}
+
+/**
+ * A copied item made one of the stage's own, as it's pasted there. Its settings for where it was (the board images, an
+ * RPG screen, a tile: its 💠 Prize) stay behind: a 🤫 secret one would be on the stage with nothing to see. And it's named
+ * by what it is, as one put on here is: an editor's layer name (a 🔒 token's), or its file's, would show in ⚙ Advanced
+ * edit's Layers, on stream in one window.
+ */
+export function asStageItem(el: SlideElement): void {
+  for (const k of ['behind', 'clickThrough', 'secret', 'role', 'hostNotes', 'gives', 'name'] as const) delete (el as unknown as Record<string, unknown>)[k];
+  if (el.kind === 'image' || el.kind === 'video' || el.kind === 'audio') el.name = QUIET_NAME[el.kind];
 }
 
 /** The smallest and biggest a stage text box's words get from 🔠 Bigger text / 🔡 Smaller text. */

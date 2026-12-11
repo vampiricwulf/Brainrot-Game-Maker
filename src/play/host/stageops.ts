@@ -10,6 +10,7 @@ import type { MenuEntry } from '../../lib/menustate.svelte';
 import { newId, type CoverLook, type Game, type Session, type Slide, type SlideElement } from '../../lib/model';
 import {
   addItem,
+  asStageItem,
   coverLabel,
   duplicateItem,
   findItem,
@@ -120,13 +121,7 @@ export function pasteItems(game: Game, session: Session, key: string): string | 
     // (An RPG screen's hotspot is never drawn: on the stage it would be a frame around nothing.)
     if (src.kind === 'shape' && src.hotspot) continue;
     const el: SlideElement = { ...JSON.parse(JSON.stringify(src)), id: newId() };
-    // (Copied from the board images, an RPG screen or a tile (its 💠 Prize): their settings for there stay behind. A 🤫 secret one would be
-    // on the stage with nothing to see.)
-    for (const k of ['behind', 'clickThrough', 'secret', 'role', 'hostNotes', 'gives'] as const) delete (el as unknown as Record<string, unknown>)[k];
-    // (Named by what it is, as one put on here is: an editor's layer name, or its file's, would show in ⚙ Advanced
-    // edit's Layers, on stream in one window.)
-    delete el.name;
-    if (el.kind === 'image' || el.kind === 'video' || el.kind === 'audio') el.name = el.kind === 'image' ? 'Picture' : el.kind === 'video' ? 'Video' : 'Sound';
+    asStageItem(el);
     const on = here.some((e) => e.x === el.x && e.y === el.y);
     Object.assign(el, clampOnStage({ ...el, x: el.x + (on ? 40 : 0), y: el.y + (on ? 40 : 0) }));
     // (Copied in another game: its file comes along.)

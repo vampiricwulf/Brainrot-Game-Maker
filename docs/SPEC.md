@@ -1729,7 +1729,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   - *⚙ Advanced edit…* (`src/play/LiveItemsEditor.svelte`): the slide editor on the moment's items ("⚙ Items on the
     stage", or "⚙ Items on every screen"), the slide on stage under them as a guide only; it and the picture editor work
     on the game being played (`app.editGame = app.playGame`) and the host's keys are off while it's open. Everything
-    done there is one undo step ("Edit the stage's items", "Edit a picture on the stage"). With an audience window it
+    done there is one undo step ("Edit the stage's items", "Edit a picture on the stage"). What's pasted into it is
+    named by what it is and drops its settings for elsewhere, as a paste on the stage does (`asStageItem`), with an
+    audience window too: that may close with the editor still open. With an audience window it
     says "Viewers see changes as you make them."; in one window "One window: viewers see this editor, covered items
     too. Open 📺 Audience to edit off stream." `Esc` or Done closes it.
     In one window (`SlideEditor`'s `quiet`) it's on stream, so: it doesn't open while an item kept with that moment is
