@@ -45,7 +45,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - A Daily Double or a partner clue placed at random never lands on a tile ticked No answer. (92d82f7a)
 - A tile ticked No answer no longer shows an Answer in the host's info box, “Answer hidden” in the host panel, or its unused answer slide in Find. The checklist no longer offers to copy that unused answer onto a 🤫 card, and calls an empty one “a tile with nothing on its slide”, not “a clue with no question”. (1d40cda4, 963cb67f)
 - A 🤝 partner clue ticked No answer, once judged or missed by everyone, says ▦ Done ▶ board comes next, not 👁 Reveal answer, which it doesn't have. (f8804ea1)
-- A clue with several question slides, on one before the last: a 🤝 partner clue's box, once it's judged, says Next slide ▶ comes next, as the blue button does, and `Enter` once everyone has passed says `N` shows the next slide. They skipped ahead to the answer or the board.
+- A clue with several question slides, on one before the last: a 🤝 partner clue's box, once it's judged, says Next slide ▶ comes next, as the blue button does, and `Enter` once everyone has passed says `N` shows the next slide. They skipped ahead to the answer or the board. (fbb78a54)
 - 📥 Import clues, with Replace the board: a tile ticked No answer before is a plain tile again, as a wheel or ✍ one is. (c38e06a5)
 
 ## 2026-12-10
