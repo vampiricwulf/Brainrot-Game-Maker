@@ -220,6 +220,8 @@
   }
   /** Less room than this for a pop's name ("Ch…" at best): it shows just the points (its plate says whose they are). */
   const POP_NAME_MIN = 60;
+  /** A click on "+N" opens its list: the host's copy, live, with the list's place (the host panel) there to draw it. */
+  const opens = $derived(host && !!onpicker && plateMore.shown);
   const rows = $derived.by(() => {
     if (!rowOn) return [];
     const room = plateRowRoom(count, reserve, 1920, pad);
@@ -228,7 +230,7 @@
         list.map((t) => chipWidth(chipText(t), !!picOf(t))),
         room,
       );
-      return { list: list.slice(0, fit.shown), more: fit.more, ...plateRest(list, fit.shown, host && !!onpicker) };
+      return { list: list.slice(0, fit.shown), more: fit.more, ...plateRest(list, fit.shown, opens) };
     });
   });
   /**
@@ -248,6 +250,7 @@
   $effect(() => {
     const m = plateMore.now;
     if (m?.bar !== me) return;
+    if (!plateMore.shown) return void (plateMore.now = null);
     const i = session.players.findIndex((p) => p.id === m.player);
     const rest = rows[i]?.rest ?? [];
     const chip = barEl?.querySelector<HTMLElement>(`[data-player-id="${CSS.escape(m.player)}"] [data-plate-more]`);
@@ -277,8 +280,9 @@
       disabled={!onpicker}
       onclick={(e) => {
         if (secondClick(e)) return;
-        // ("+N" opens the list instead, on the host's copy; the plate's other clicks still make them the picker.)
-        const more = host && onpicker && e.target instanceof Element ? e.target.closest<HTMLElement>('[data-plate-more]') : null;
+        // ("+N" opens the list instead, on the host's copy with the panel there; the plate's other clicks, and "+N"'s with
+        // the controls hidden, still make them the picker.)
+        const more = opens && e.target instanceof Element ? e.target.closest<HTMLElement>('[data-plate-more]') : null;
         if (more) openMore(p.id, more);
         else onpicker?.(p.id);
       }}
@@ -317,8 +321,7 @@
               >{#if pic && t.kind === 'token'}<img src={pic} alt={t.what} draggable="false" />{/if}{chipText(t)}</span
             >
           {/each}
-          {#if rows[i]?.more}<span class="chip" class:opens={host && !!onpicker} role="listitem" data-plate-more title={rows[i].title}>+{rows[i].more}</span
-            >{/if}
+          {#if rows[i]?.more}<span class="chip" class:opens role="listitem" data-plate-more title={rows[i].title}>+{rows[i].more}</span>{/if}
         </span>
       {/if}
       <span class="score" class:neg={s < 0}>

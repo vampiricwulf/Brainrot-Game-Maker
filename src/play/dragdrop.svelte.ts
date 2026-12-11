@@ -22,9 +22,13 @@ export const itemDrag = $state<{ now: { from: string; entryId: string; n: number
 /**
  * A score plate's "+N" opened on the host's copy (PlateMore.svelte): whose plate, the "+N" chip it opened from, and the
  * chips it stands for, kept current by the plate's bar (`bar`: which ScoreBar opened it). Not drawn inside the bar (the
- * stage is scaled, and in one window it's what viewers see): Play draws it in the host panel's tools row.
+ * stage is scaled, and in one window it's what viewers see): Play draws it in the host panel's tools row. `shown`: a
+ * PlateMore is there to draw it (not with the controls hidden), so "+N" opens it; else a click on it picks, as before.
  */
-export const plateMore = $state<{ now: { player: string; anchor: HTMLElement; things: PlateThing[]; bar: symbol } | null }>({ now: null });
+export const plateMore = $state<{ now: { player: string; anchor: HTMLElement; things: PlateThing[]; bar: symbol } | null; shown: boolean }>({
+  now: null,
+  shown: false,
+});
 
 /**
  * The RPG stage's menu's ▭ Select in a box: the next press-and-drag on a screen draws a box, even from a player or an

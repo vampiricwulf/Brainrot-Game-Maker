@@ -5200,9 +5200,9 @@
   /** The host panel's strip asks something now (HostPanel's `asking`). */
   let panelAsking = $state(false);
   // In one window the strip lies over the tools row and makes it inert, a plate's "+N" list with it: the list closes
-  // first (the question names the token and the player, so nothing is lost).
+  // first (the question names the token and the player, so nothing is lost), and one opened while it asks closes at once.
   $effect(() => {
-    if (panelAsking && !dual) untrack(() => (plateMore.now = null));
+    if (panelAsking && !dual && plateMore.now) plateMore.now = null;
   });
   /**
    * A token on a player's score plate, or on their card on the stats strip, right-clicked: its token menu (not the

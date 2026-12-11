@@ -5,7 +5,8 @@
   Drawn in the host panel's tools row, so in one window it stays in the panel, never over the stage viewers see; with
   the audience window, by the "+N" over the host's own copy of the stage. No backdrop: the plates stay live to drop on.
   It follows the plate (ScoreBar keeps `plateMore` current) and closes on Esc, a press outside it (which still does its
-  own job), "+N" again, nothing hidden any more, the plates going, and, in one window, a question in the panel's strip.
+  own job), "+N" again, nothing hidden any more, the plates going, the controls hiding, and, in one window, a question
+  in the panel's strip (one already asking keeps it shut).
 -->
 <script lang="ts">
   import { anchored, type AnchoredOptions } from '../../lib/anchored';
@@ -41,6 +42,14 @@
   let box = $state<HTMLElement>();
 
   const close = () => (plateMore.now = null);
+  // Here, "+N" opens the list; gone (⛶ Stage only, H), it closes, so it never comes back by itself with the controls.
+  $effect(() => {
+    plateMore.shown = true;
+    return () => {
+      plateMore.shown = false;
+      plateMore.now = null;
+    };
+  });
   /** A line's token as the show has it (its name, emoji, picture), when it's a token. */
   const fieldOf = (t: PlateThing): StatField | undefined => (t.kind === 'token' ? tokenOf(game, session, t.id) : undefined);
   /** A token's tooltip: "🎟 Tickets 3" (one of a kind: no count). */

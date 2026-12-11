@@ -993,8 +993,37 @@ try {
     await strip.getByRole('textbox').waitFor();
     const setSays = (await strip.innerText()).replace(/\s+/g, ' ').trim();
     assert(setSays.includes('P1’s new 🎟 C0:'), `✎ Set… from a line closes the list and asks in the strip (${setSays})`);
+    // "+N" clicked while the strip asks: the tools row is inert under it, so no list opens there.
+    await more(1).click();
+    await sleep(300);
+    assert(
+      (await list().count()) === 0 && (await strip.getByRole('textbox').isVisible()),
+      'one window, the strip asking: P2’s “+N” opens no list (it would be inert), and the question stays',
+    );
     await strip.getByRole('button', { name: 'Cancel' }).click();
     await strip.waitFor({ state: 'detached' });
+
+    // ⛶ Stage only: no panel to hold the list, so "+N" picks, as the rest of the plate does, and says nothing of a list.
+    await more(0).click();
+    await list().waitFor();
+    await page.keyboard.press('h');
+    await hostPanelIn(page).waitFor({ state: 'detached' });
+    await page.keyboard.press('h');
+    await hostPanelIn(page).waitFor();
+    await sleep(300);
+    assert((await list().count()) === 0, 'a list open when the controls hide closes, and doesn’t come back with them');
+    await page.getByRole('button', { name: '⛶ Stage only', exact: true }).click();
+    await hostPanelIn(page).waitFor({ state: 'detached' });
+    const hiddenTip = await more(3).getAttribute('title');
+    assert(hiddenTip === '4 more: 🎟 12, ❤ 12, ⭐ 12, 💎 12', `with the controls hidden, “+N”’s tooltip offers no list (${hiddenTip})`);
+    await more(3).click();
+    assert(await until(async () => (await pickerIs()) === 'p4', 5000), `⛶ Stage only: a click on P4’s “+N” makes her the picker (${await pickerIs()})`);
+    assert((await list().count()) === 0, 'and opens no list');
+    await page.keyboard.press('h');
+    await hostPanelIn(page).waitFor();
+    await sleep(300);
+    assert((await list().count()) === 0, 'nor does one open when H brings the controls back');
+    assert((await more(3).getAttribute('title'))?.endsWith('Click for the list'), 'and “+N” offers its list again');
   }
 
   section('“+N” with the plates at the top, one window: the list and its menu stay in the panel');
