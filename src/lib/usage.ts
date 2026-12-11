@@ -63,6 +63,15 @@ export function mediaPath(game: Game, id: string): Path | null {
 }
 
 /**
+ * The path to the button `id`, in whichever list has it (a space's, a zone's, an object's, a token's Spend, a wheel
+ * slice's…), for historylabel's placeAt. Null: none.
+ */
+export function buttonPath(game: Game, id: string): Path | null {
+  const list = pathsWhere(game, (_k, v) => Array.isArray(v) && v.some((a) => a?.id === id && typeof a.do === 'string'), { first: true })[0];
+  return list ? [...list, id] : null;
+}
+
+/**
  * Every place in the game that uses file `id`, as mediaPath's paths, for 🖼️ Media's "used 3× ▾": slides' items and
  * backgrounds, tiles' and categories' pictures, 🔊 Sounds, the theme, wheels, dice, RPG avatars, icons and music… A
  * font's are the texts in it (slides', pictures' captions, the theme's).

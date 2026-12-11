@@ -1,24 +1,25 @@
 <!--
   ✎ Question… on an "❓ Ask a question" button (ActionListEditor): every part of its Question in one modal, as a tile has
   them. Worth, Who answers, ✍ Everyone answers (with its multiple choices) and ⏱️ Countdown (s) on one row; the quick
-  fields (Question, Answer, 📝 Host notes); the slide tabs (Question 1…n, 🤫 Card 1…k, Answer, ＋ Slide, ＋ 🤫 Card,
-  🗑 Delete slide / card) over the open slide, with the open card's bar (its name, Goes to: whoever set it off, everyone
+  fields (Question, Answer, 📝 Host notes); the slide tabs with the open slide's tools, their keys and menus (SlideTabs, as
+  a Final's) over the open slide, with the open card's bar (its name, Goes to: whoever set it off, everyone
   or nobody, and 📱 On their phone: the card as a phone gets it, laid out as 🤫 Cards lay it out, beside the slide editor
   when the window has room for the slide, its inspector and a phone's width, else above the inspector so the slide keeps
   its size). In play in one window (✎ Edit board, viewers see it), the answer, the notes, the cards and the choices' ✔
-  stay "••••" until 🫣 Peek: the Answer and card tabs too. 📱 On their phone is off there even with 🫣 Peek: it names the
+  stay "••••" until 🫣 Peek: the Answer and card tabs too, by click, key or menu. 📱 On their phone is off there even with 🫣 Peek: it names the
   card's files, and viewers see this window.
 -->
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { editedGame } from '../../lib/app.svelte';
   import { clip } from '../../lib/buzzproto';
   import { followClueText } from '../../lib/cluetext';
-  import { step } from '../../lib/history.svelte';
+  import { buttonPlace } from '../../lib/historylabel';
   import { modal } from '../../lib/modal';
-  import { clueCardName, clueCardWords, MAX_CARDS, questionSlides, slideText, type Action, type CardGoesTo, type ClueCard } from '../../lib/model';
-  import { addClueSlide, cardFromAnswer, deleteClueSlide, questionHolder } from '../../lib/ops';
-  import { addCard, ASK_GOES_TO, askGoesToLabel, deleteCard } from '../../lib/partner';
+  import { take, type ClueSide, type Place, type Side } from '../../lib/nav.svelte';
+  import { clueCardName, MAX_CARDS, questionSlides, slideText, type Action, type ClueCard, type ExtraSlide } from '../../lib/model';
+  import { questionHolder } from '../../lib/ops';
+  import { ASK_GOES_TO, askGoesToLabel } from '../../lib/partner';
   import CardBar from '../CardBar.svelte';
   import PhoneCardPreview from '../PhoneCardPreview.svelte';
   import Peek from '../../play/host/Peek.svelte';
@@ -27,7 +28,8 @@
   import { rewardsOffered, rewardWords } from '../../lib/rewards';
   import { HOST_VIEWER } from '../../lib/visibility';
   import SlideEditor from '../slide/SlideEditor.svelte';
-  import { slideKeyOf } from '../SlideTabs.svelte';
+  import SlideTabs, { slideKeyOf } from '../SlideTabs.svelte';
+  import { cardSteps } from './cardsteps.svelte';
   import QuestionOptions from './QuestionOptions.svelte';
   import QuestionQuick from './QuestionQuick.svelte';
 
@@ -51,7 +53,7 @@
   const hide = $derived(masked && !peek);
   const holder = $derived(questionHolder(a));
   /** The tab open: a question slide (0: the first) or the answer. */
-  let side = $state<'q' | 'a'>('q');
+  let side = $state<Side>('q');
   let qi = $state(0);
   const qslides = $derived(questionSlides(holder));
   const at = $derived(Math.min(qi, qslides.length - 1));
@@ -64,6 +66,7 @@
   let bodyWidth = $state(0);
   const beside = $derived(bodyWidth >= BESIDE_MIN);
   let bar = $state<ReturnType<typeof CardBar>>();
+  let tabs = $state<ReturnType<typeof SlideTabs>>();
   let cardField = $state<HTMLTextAreaElement>();
   const cards = $derived(a.cards ?? []);
   const cardAt = $derived(Math.min(ci, Math.max(0, cards.length - 1)));
@@ -81,44 +84,51 @@
   let rewarding = $state(false);
   const gives = $derived(a.onRight?.length ? rewardWords(editedGame(), a.onRight, HOST_VIEWER) : '');
 
-  function addSlide(): void {
-    const from = side === 'q' ? at : qslides.length - 1;
-    qi = step(`Added question slide ${from + 2} to the question`, () => {
-      const i = addClueSlide(holder, from);
-      followClueText(editedGame(), [questionSlides(holder)[i]]);
-      return i;
-    });
-    side = 'q';
-    void tick().then(() => qField?.focus());
-  }
-  function deleteSlide(): void {
-    qi = step(`Deleted question slide ${at + 1} of the question`, () => deleteClueSlide(holder, at), { notify: true });
-  }
+  // ---------- Its steps ----------
+  /** The page under this window (the button's space, object, token, slice…): an undo made here stays there. */
+  const under = untrack(() => buttonPlace(editedGame(), a.id));
+  /** A tab of this window, as a step has it: the page under it, with the part only this window reads. */
+  const place = (sd: ClueSide, slide?: string): Place => ({ ...(under ?? { tab: 'title' }), ask: { action: a.id, side: sd, slide } });
+  const steps = cardSteps({
+    holder: () => holder,
+    name: () => 'the question',
+    start: () => 'picker',
+    goes: (to) => askGoesToLabel(to, false),
+    full: `A question holds ${MAX_CARDS} cards`,
+    place: (id) => (id ? place('card', id) : place('q')),
+    openPlace: () =>
+      cardOpen ? place('card', card!.id) : side === 'a' && !hide ? place('a') : place('q', (qslides[at] as Partial<ExtraSlide> | undefined)?.id),
+    at: () => cardAt,
+    open: (i) => (i < 0 ? ((onCard = false), (side = 'q')) : ((onCard = true), (ci = i))),
+  });
   /** ＋ 🤫 Card: a new card at the end, starting with whoever set it off, its words box ready to type in. */
   function addCardTab(): void {
     if (cards.length >= MAX_CARDS) return;
-    ci = step(`Added card ${cards.length + 1} to the question`, () => {
-      const c = addCard(a, 'picker');
-      if (c) followClueText(editedGame(), [c]);
-      return (a.cards ?? []).length - 1;
-    });
-    onCard = true;
+    steps.add();
     void tick().then(() => cardField?.focus());
   }
   function deleteCardTab(): void {
-    if (!card) return;
-    const to = step(`Deleted ${clueCardWords(card, cardAt)} of the question`, () => deleteCard(a, cardAt), { notify: true });
-    if (to < 0) onCard = false;
-    else ci = to;
+    steps.remove();
+    // (The last one: its bar goes with the button pressed, so the keys go on from the question's tab, not the top.)
+    if (!a.cards?.length) void tabs?.focusTab();
   }
-  function setGoesTo(to: CardGoesTo): void {
-    const c = card;
-    if (c) step(`${clueCardWords(c, cardAt, true)} of the question goes to ${askGoesToLabel(to, false)}`, () => (c.to = to));
-  }
-  function copyAnswer(): void {
-    const c = card;
-    if (c) step(`Copied the answer onto ${clueCardWords(c, cardAt)} of the question`, () => cardFromAnswer(holder, c));
-  }
+
+  // An undo or redo of a step made here shows the tab it changed.
+  const handled = { seq: 0 };
+  $effect(() => {
+    const ask = take(handled)?.ask;
+    if (!ask?.side || ask.action !== untrack(() => a.id)) return;
+    untrack(() => {
+      if (ask.side === 'card') {
+        onCard = true;
+        ci = Math.max(0, a.cards?.findIndex((c) => c.id === ask.slide) ?? 0);
+        return;
+      }
+      onCard = false;
+      side = ask.side!;
+      if (side === 'q') qi = ask.slide ? Math.max(0, (a.extraSlides?.findIndex((s) => s.id === ask.slide) ?? -1) + 1) : 0;
+    });
+  });
 
   /** Esc closes it (the slide editor takes an Esc that deselects first), unless it's for a picker open inside. */
   function key(e: KeyboardEvent): void {
@@ -202,56 +212,40 @@
       {hide}
       card={cardOpen ? card : undefined}
       {cardAt}
-      oncopy={copyAnswer}
+      oncopy={steps.sameAsAnswer}
       bind:qField
       bind:cardField
     />
-    <div class="tabs" role="tablist" aria-label="Its slides">
-      {#each qslides as s, i (slideKeyOf(s))}
-        <button
-          role="tab"
-          aria-selected={!cardOpen && side === 'q' && at === i}
-          class:on={!cardOpen && side === 'q' && at === i}
-          onclick={() => ((side = 'q'), (qi = i), (onCard = false))}>Question{qslides.length > 1 ? ` ${i + 1}` : ''}</button
-        >
-      {/each}
-      {#each cards as c, i (c.id)}
-        <button
-          role="tab"
-          data-question-card={i + 1}
-          aria-selected={cardOpen && cardAt === i}
-          class:on={cardOpen && cardAt === i}
-          disabled={hide}
-          title={hide
-            ? 'Viewers see this window, so its cards stay shut (🫣 Peek opens them)'
-            : `🤫 ${clueCardName(c, i)}: only the players you send it to see it, never on stream. It starts with ${askGoesToLabel(c.to, false)}`}
-          onclick={() => ((onCard = true), (ci = i))}>🤫 {clueCardName(c, i)}{hide ? ' ••••' : ''}</button
-        >
-      {/each}
-      <button
-        role="tab"
-        aria-selected={side === 'a' && !hide}
-        class:on={side === 'a' && !hide}
-        disabled={hide}
-        title={hide ? 'Viewers see this window, so the answer slide stays shut (🫣 Peek opens it)' : undefined}
-        onclick={() => ((side = 'a'), (onCard = false))}>Answer{hide ? ' ••••' : ''}</button
-      >
-      <span class="spacer"></span>
-      <button class="small" onclick={addSlide} title="A question slide after this one: N shows them in order in play">＋ Slide</button>
-      <button
-        class="small"
-        onclick={addCardTab}
-        disabled={hide || cards.length >= MAX_CARDS}
-        title={cards.length >= MAX_CARDS
-          ? `A question holds ${MAX_CARDS} cards`
-          : 'A 🤫 card: a slide only the players you send it to see (in play, from the question’s box), until it’s put away'}>＋ 🤫 Card</button
-      >
-      {#if cardOpen}
-        <button class="small danger" onclick={deleteCardTab}>🗑 Delete card</button>
-      {:else if side === 'q' && qslides.length > 1}
-        <button class="small danger" onclick={deleteSlide}>🗑 Delete slide</button>
-      {/if}
-    </div>
+    <SlideTabs
+      bind:this={tabs}
+      {holder}
+      bind:side
+      bind:qi
+      bind:ci
+      bind:onCard
+      {masked}
+      peeked={peek}
+      what="the question"
+      {place}
+      newslide={(s) => followClueText(editedGame(), [s])}
+      cards={{
+        list: cards,
+        onadd: addCardTab,
+        onname: () => void tick().then(() => bar?.focusName()),
+        title: (c, i) =>
+          `🤫 ${clueCardName(c, i)}: only the players you send it to see it, never on stream. It starts with ${askGoesToLabel(c.to, false)}. F2: rename it`,
+        place: (id) => place('card', id),
+        onduplicate: steps.duplicate,
+        onmove: steps.move,
+        ondelete: deleteCardTab,
+        onsame: steps.sameAsAnswer,
+        onphone: () => (phoneView = !phoneView),
+        phone: phoneView,
+        addtitle: 'A 🤫 card: a slide only the players you send it to see (in play, from the question’s box), until it’s put away',
+        fulltitle: `A question holds ${MAX_CARDS} cards`,
+      }}
+      onadded={() => void tick().then(() => qField?.focus())}
+    />
     {#if cardOpen && card}
       <CardBar
         bind:this={bar}
@@ -264,8 +258,8 @@
         answer={a.answer}
         bind:phoneView
         phoneOff={masked}
-        ongoes={setGoesTo}
-        ondone={() => box?.querySelector<HTMLElement>('[role="tab"].on')?.focus()}
+        ongoes={steps.goesTo}
+        ondone={() => void tabs?.focusTab()}
       />
     {/if}
     <!-- (📱 On their phone sits beside the slide editor, or above its inspector, as in 🤫 Cards, never over its toolbar
@@ -276,6 +270,7 @@
         <SlideEditor
           slide={open}
           fill
+          tabbed
           coverable
           sidetop={phoneCard && !beside ? preview : undefined}
           quickfield={cardOpen ? 'card' : side === 'a' && !hide ? 'a' : 'q'}
@@ -324,17 +319,10 @@
     font-size: 12px;
     opacity: 0.75;
   }
-  .tabs {
-    display: flex;
-    gap: 4px;
-    align-items: center;
-    flex-wrap: wrap;
-    border-bottom: 1px solid var(--border);
-    padding-bottom: 4px;
-  }
-  .tabs [role='tab'].on {
-    border-color: var(--accent);
-    background: rgba(79, 124, 255, 0.15);
+  /* (The window's own gap is the room around the tabs.) */
+  .question-modal > :global(.tabs) {
+    margin: 0;
+    flex-shrink: 0;
   }
   .body {
     flex: 1;

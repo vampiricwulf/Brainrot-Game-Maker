@@ -30,14 +30,26 @@ import { cueName, hasBuiltin, type CueKey } from './sounds';
 import { letter } from './choices';
 import { fontLabel } from './fonts';
 import { PICKER_WORDS } from './picker';
-import { mediaPaths } from './usage';
+import { buttonPath, mediaPaths } from './usage';
 
 export type Side = 'q' | 'a';
 /** A board clue's or a Final's tabs: a question slide, the answer, or one of its 🤫 cards (its id in `slide`). */
 export type ClueSide = Side | 'card';
 
-/** A place in the editor: the tab, and what's open or selected in it. */
-export type Place =
+/**
+ * The tab of an "❓ Ask a question" button's ✎ Question… window: the button's id (`action`), then the side and the slide
+ * as a clue's. Only that window reads it, while it's open: nothing opens the window from it.
+ */
+export interface AskPart {
+  action: string;
+  side?: ClueSide;
+  slide?: string;
+}
+
+/** A place in the editor: the tab, and what's open or selected in it (and in a question button's window over it: `ask`). */
+export type Place = PagePlace & { ask?: AskPart };
+
+type PagePlace =
   | { tab: 'title' }
   /** `cue`: one sound's row (its key). */
   | { tab: 'sounds'; cue?: string }
@@ -155,12 +167,15 @@ export function placeAt(game: Game, path: readonly Seg[]): At {
     owned = true;
     const a = byId<Action>(list, path[i]);
     if (!a) return;
+    /** In a question's ✎ Question… window: the place stays on the button's owner, with the window's tab. */
+    const ask = (side: ClueSide, slide?: string) => at.place && (at.place = { ...at.place, ask: { action: a.id, side, slide } });
     reached(i + 1, 'button', describeAction(game, a), undefined, false);
     if ((a.do === 'popup' || a.do === 'card') && path[i + 1] === 'slide') {
       at.crumbs.push(a.do === 'card' ? 'card' : a.do === 'popup' && a.talk ? 'dialogue' : 'pop-up');
       slide(a.slide, i + 2, placeFor);
     } else if (a.do === 'question' && (path[i + 1] === 'question' || path[i + 1] === 'answer')) {
       at.crumbs.push('question');
+      ask(path[i + 1] === 'question' ? 'q' : 'a');
       slide(a[path[i + 1] as 'question' | 'answer'], i + 2, placeFor);
     } else if (a.do === 'question' && (path[i + 1] === 'extraSlides' || path[i + 1] === 'cards')) {
       // (Its ✎ Question… dialog: a question slide after the first, "question 2", or a 🤫 card, "Card 2" or its name.)
@@ -171,9 +186,11 @@ export function placeAt(game: Game, path: readonly Seg[]): At {
       if (path[i + 1] === 'cards') {
         const card = list[n] as ClueCard;
         at.crumbs.push(clueCardName(card, n));
+        ask('card', card.id);
         reached(i + 3, 'card', card.name?.trim() || `card ${n + 1}`, '🤫', false);
       } else {
         at.crumbs.push(`${SIDE_NAME.q} ${n + 2}`);
+        ask('q', list[n].id);
         reached(i + 3, 'slide', `question slide ${n + 2}`, undefined, false);
       }
       slide(list[n], i + 3, placeFor);
@@ -618,6 +635,15 @@ export function placeWhere(place: Place): string | null {
     default:
       return null;
   }
+}
+
+/**
+ * The page the button `id` is on (its space, its object's screen, its token, its wheel…), as the steps made in its list
+ * have it: where a step made in its ✎ Question… window leads, with the window's own `ask`. Null: not in the game.
+ */
+export function buttonPlace(game: Game, id: string): Place | null {
+  const path = buttonPath(game, id);
+  return path && placeAt(game, path).place;
 }
 
 /** Where an item on a clue's (or its cards'), a Final's or the tiebreaker's slide is (a restyle starts there but changes other slides). */

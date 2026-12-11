@@ -37,8 +37,35 @@ export interface SlideTabMenu {
    * new slide shows no key.
    */
   newest?: boolean;
-  /** A card's: it has nothing on it yet (⧉ Same as the answer), the answer has, 📱 On their phone is on, the cards are full. */
-  card?: { empty: boolean; answer: boolean; phone: boolean; full: boolean };
+  /**
+   * A card's: it has nothing on it yet (⧉ Same as the answer), the answer has, 📱 On their phone is on, the cards are
+   * full; `phoneOff`: viewers see this window, so 📱 On their phone is off (it names the card's files).
+   */
+  card?: { empty: boolean; answer: boolean; phone: boolean; full: boolean; phoneOff?: boolean };
+}
+
+/** A row of slide tabs: the question slides first, then the 🤫 cards, then the answer. */
+export interface SlideTabRow {
+  questions: number;
+  cards: number;
+  /** Slides with nothing to answer (a slides round): no Answer tab. */
+  plain?: boolean;
+  /** The cards' and the answer's tabs are shut (a question button's window that viewers see, until 🫣 Peek). */
+  shut?: boolean;
+}
+
+/** Whether tab `i` is one that's there and not shut. */
+export const tabOpens = (row: SlideTabRow, i: number): boolean => i >= 0 && i <= lastTab(row);
+
+/** The last tab that opens: the answer, or the last question slide while the cards and the answer are shut. */
+export const lastTab = (row: SlideTabRow): number => (row.plain || row.shut ? row.questions - 1 : row.questions + row.cards);
+
+/** The tab that ←, →, Home or End opens from tab `now` (never a shut one), or null for another key. */
+export function tabFor(key: string, now: number, row: SlideTabRow): number | null {
+  if (key === 'ArrowLeft') return Math.max(0, Math.min(now - 1, lastTab(row)));
+  if (key === 'ArrowRight') return Math.min(lastTab(row), now + 1);
+  if (key === 'Home') return 0;
+  return key === 'End' ? lastTab(row) : null;
 }
 
 /**
@@ -70,7 +97,12 @@ export function slideTabMenu(m: SlideTabMenu, act: SlideTabActs): MenuEntry[] {
           disabled: !c.empty || !c.answer,
           hint: !c.empty ? 'Only on an empty card' : !c.answer ? 'The answer slide is empty' : 'A copy of the answer slide on this card, once',
         },
-        { label: `${c.phone ? '✓ ' : ''}📱 On their phone`, onclick: () => act.phone?.(), hint: 'The card exactly as a player’s phone gets it' },
+        {
+          label: `${c.phone && !c.phoneOff ? '✓ ' : ''}📱 On their phone`,
+          onclick: () => act.phone?.(),
+          disabled: c.phoneOff,
+          hint: c.phoneOff ? 'Viewers see this window, and it names the card’s files' : 'The card exactly as a player’s phone gets it',
+        },
       ],
       rename: menuItem.rename(() => act.rename?.()),
       duplicate: menuItem.duplicate(act.duplicate, { label: '⧉ Duplicate card', disabled: c.full, hint: c.full ? `It holds ${MAX_CARDS} cards` : undefined }),

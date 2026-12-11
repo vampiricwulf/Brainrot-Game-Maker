@@ -404,7 +404,7 @@ try {
         `1280×720: ✎ Question…'s 📱 On their phone beside the slide editor, in the dialog, the slide keeping its size (editor's right ${Math.round(se.x + se.width)}, phone ${Math.round(p.x)}–${Math.round(p.x + p.width)}, dialog's right ${Math.round(d.x + d.width)}; slide ${Math.round(qOn.width)}×${Math.round(qOn.height)} with it, ${Math.round(qOff.width)}×${Math.round(qOff.height)} without)`,
       );
     }
-    await qDialog.getByRole('tab', { name: 'Question', exact: true }).click();
+    await qDialog.getByRole('tab', { name: 'Question slide', exact: true }).click();
     await qAside.waitFor({ state: 'detached' });
     await qDialog.getByRole('tab', { name: '🤫 Card 1' }).click();
     await qAside.waitFor();

@@ -965,6 +965,34 @@ try {
     (await answerTab.isDisabled()) && (await answerTab.innerText()).includes('••••'),
     'one window: ✎ Question… keeps its Answer tab shut, "Answer ••••", never drawing the answer slide',
   );
+  // No key or right-click on its tabs opens the shut one, nor gives its menu, and ＋ 🤫 Card waits for 🫣 Peek too.
+  {
+    const open = qDialog.getByRole('tab', { selected: true });
+    await open.focus();
+    const went = [];
+    for (const k of ['ArrowRight', 'End', 'ArrowLeft', 'Home']) {
+      await page.keyboard.press(k);
+      went.push(await open.innerText());
+    }
+    const b = await answerTab.boundingBox();
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2, { button: 'right' });
+    await sleep(200);
+    assert(
+      went.every((t) => t.startsWith('Question')) && !(await openMenu(page).count()) && (await open.innerText()).startsWith('Question'),
+      `one window: ← → Home End and a right-click never open ✎ Question…'s shut Answer tab (${went.join(' | ')})`,
+    );
+    await open.focus();
+    await page.keyboard.press('Shift+F10');
+    const lines = await menuLines(page);
+    assert(
+      lines[0].includes('Question') && !lines.some((l) => /🤫|On their phone|as the answer/.test(l)),
+      `one window: Shift+F10 gives the question slide's own menu (${lines.join(' | ')})`,
+    );
+    await page.keyboard.press('Escape');
+    await openMenu(page).waitFor({ state: 'detached' });
+    assert(await qDialog.getByRole('button', { name: '＋ 🤫 Card' }).isDisabled(), 'one window: ＋ 🤫 Card is greyed until 🫣 Peek');
+    await nowhere('✎ Question… with its tabs shut', 'Quicksand');
+  }
   await qDialog.getByRole('button', { name: 'Done' }).click();
   await qDialog.waitFor({ state: 'detached' });
   // With its row's 🫣 Peek on when ✎ Question… is pressed, it opens peeking: the Answer tab opens the answer slide, ⚠
@@ -989,8 +1017,24 @@ try {
       !(await page.locator('.phone-preview').count()),
     `one window: ✎ Question…'s 🤫 card has 📱 On their phone off, even with 🫣 Peek, and nothing draws the card as a phone gets it (${await qPhone.getAttribute('title')})`,
   );
+  // 🫣 Peek off again with the card open: its tab shuts ("🤫 Card 1 ••••"), the question shows, and no key opens it.
+  await qDialog.locator('textarea[data-field="card"]').fill('Psst, bananas');
+  const dialogPeek = qDialog.getByRole('button', { name: /Peek/ });
+  await dialogPeek.click();
+  const cardTab = qDialog.getByRole('tab', { name: /^🤫 Card 1/ });
+  await until(() => cardTab.isDisabled(), '🫣 Peek off: the card’s tab shuts');
+  await qDialog.getByRole('tab', { selected: true }).focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('End');
+  assert(
+    (await cardTab.innerText()) === '🤫 Card 1 ••••' && (await qDialog.getByRole('tab', { selected: true }).innerText()) === 'Question slide',
+    `one window: with 🫣 Peek off again the 🤫 card is shut, and → and End stay on the question (${await cardTab.innerText()})`,
+  );
+  await nowhere('✎ Question… with its card shut', 'bananas');
+  await dialogPeek.click();
+  await cardTab.click();
   await qDialog.getByRole('button', { name: '🗑 Delete card' }).click();
-  await qDialog.getByRole('tab', { name: '🤫 Card 1' }).waitFor({ state: 'detached' });
+  await cardTab.waitFor({ state: 'detached' });
   await qDialog.getByRole('button', { name: 'Done' }).click();
   await qDialog.waitFor({ state: 'detached' });
   assert(

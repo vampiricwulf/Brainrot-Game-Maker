@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { diff } from './historyops';
-import { describe as describeStep, filePlaces, itemPlace, placeAt, placeWhere, short } from './historylabel';
+import { buttonPlace, describe as describeStep, filePlaces, itemPlace, placeAt, placeWhere, short } from './historylabel';
 import {
   gameRules,
   newAudioEl,
@@ -1035,6 +1035,32 @@ describe('a question button’s ✎ Question… dialog', () => {
     expect(edit((q) => ((q.cards![0].elements[0] as TextEl).text = 'Shhh')).where).toContain('question › Hint');
     expect(edit((q) => (q.choices![1].text = 'Bacon')).label).toContain('choice B');
     expect(edit((q) => (q.hostNotes = 'Be kind')).where).toContain('question');
+    // Where it leads: the object's screen, with the tab of the window the change is on (none for what no tab has).
+    const ask = (f: (q: Extract<Action, { do: 'question' }>) => void) => edit(f).place?.ask;
+    expect(edit((q) => ((q.answer.elements[0] as TextEl).text = 'An egg')).place).toMatchObject({ tab: 'world', ask: { action: 'q1', side: 'a' } });
+    expect(ask((q) => ((q.question.elements[0] as TextEl).text = 'What am I?'))).toEqual({ action: 'q1', side: 'q', slide: undefined });
+    expect(ask((q) => ((q.extraSlides![0].elements[0] as TextEl).text = 'Even more'))).toEqual({ action: 'q1', side: 'q', slide: 'x1' });
+    expect(ask((q) => (q.cards![0].name = 'Clue'))).toEqual({ action: 'q1', side: 'card', slide: 'k1' });
+    expect(ask((q) => (q.hostNotes = 'Be kind'))).toBeUndefined();
+  });
+
+  it('a step made in it stays on the page the button is on: its space, its object’s screen, its token, its wheel', () => {
+    const g = sample();
+    const q = (id: string): Action => ({ id, do: 'question', question: textSlide('?'), answer: textSlide('!') });
+    const race = newBoardGameRound('Race');
+    Object.assign(race.spaces[0], { id: 's1', onLand: [q('onSpace')] });
+    g.rounds.push(race);
+    screens(g)[1].slide.elements[1].role!.actions = [q('onObject')];
+    g.statFields = [{ ...newStatField('Potion'), id: 'potion', onUse: [q('onToken')] }];
+    g.wheels[0].segments[0].actions = [q('onSlice')];
+    expect(buttonPlace(g, 'onSpace')).toMatchObject({ tab: 'round', round: race.id, part: { kind: 'space', space: 's1' } });
+    expect(buttonPlace(g, 'onObject')).toMatchObject({ tab: 'world', screen: screens(g)[1].id });
+    expect(buttonPlace(g, 'onToken')).toMatchObject({ tab: 'stats' });
+    expect(buttonPlace(g, 'onSlice')).toMatchObject({ tab: 'tools' });
+    expect(buttonPlace(g, 'gone')).toBeNull();
+    // (An undo of one leads where its words say: the page's.)
+    const place = { ...buttonPlace(g, 'onSpace')!, ask: { action: 'onSpace', side: 'a' as const } };
+    expect(placeWhere(place)).toBe(placeWhere(buttonPlace(g, 'onSpace')!));
   });
 });
 

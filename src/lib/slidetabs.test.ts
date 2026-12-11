@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { slideTabMenu, slideTabTitle, type SlideTabActs } from './slidetabs';
+import { slideTabMenu, slideTabTitle, tabFor, tabOpens, type SlideTabActs, type SlideTabRow } from './slidetabs';
 import type { MenuEntry } from './menustate.svelte';
 
 const acts = (): SlideTabActs & { done: string[] } => {
@@ -104,9 +104,35 @@ describe("a slide tab's menu", () => {
     );
     expect(item(full, '⧉ Same as the answer').disabled && item(full, '⧉ Duplicate card').disabled).toBe(true);
   });
+  it('📱 On their phone is greyed in a window viewers see, never ticked', () => {
+    const card = { empty: false, answer: true, phone: true, full: false, phoneOff: true };
+    const m = slideTabMenu({ tab: 'card', name: 'Card 1', at: 0, count: 1, copied: false, card }, acts());
+    expect(item(m, '📱 On their phone').disabled).toBe(true);
+  });
   it('a slides round says slide, never question slide', () => {
     const m = slideTabMenu({ tab: 'q', name: 'Slide 1', at: 0, count: 1, plain: true, copied: false }, acts());
     expect(item(m, '🗑 Delete slide').hint).toBe('The only slide stays (empty it instead)');
+  });
+});
+
+describe('the tabs the keys open', () => {
+  // Two question slides, two cards, the answer: tabs 0 to 4.
+  const row: SlideTabRow = { questions: 2, cards: 2 };
+  const walk = (r: SlideTabRow, from: number) => ['ArrowLeft', 'ArrowRight', 'Home', 'End'].map((k) => tabFor(k, from, r));
+  it('← → go along and stop at the ends, Home and End go to them, another key opens none', () => {
+    expect(walk(row, 0)).toEqual([0, 1, 0, 4]);
+    expect(walk(row, 2)).toEqual([1, 3, 0, 4]);
+    expect(walk(row, 4)).toEqual([3, 4, 0, 4]);
+    expect(tabFor('a', 1, row)).toBeNull();
+  });
+  it('plain slides have no answer to go to', () => {
+    expect(walk({ questions: 3, cards: 0, plain: true }, 2)).toEqual([1, 2, 0, 2]);
+  });
+  it('never a shut one: the cards and the answer, in a window viewers see', () => {
+    const shut = { ...row, shut: true };
+    for (let from = 0; from < 5; from++) for (const to of walk(shut, from)) expect(to).toBeLessThan(2);
+    expect([0, 1, 2, 3, 4, 5].map((i) => tabOpens(shut, i))).toEqual([true, true, false, false, false, false]);
+    expect([0, 1, 2, 3, 4, 5].map((i) => tabOpens(row, i))).toEqual([true, true, true, true, true, false]);
   });
 });
 
