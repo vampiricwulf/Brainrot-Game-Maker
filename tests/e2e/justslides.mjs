@@ -2,11 +2,13 @@
 // 📽️ Just slides tiles in a show, end to end (docs/JUST-SLIDES-SPEC.md, area T): a tile that is its slides alone, with no
 // answer step. The show in one window: N steps its slides and the blue button is ▦ Done ▶ board, R and a click on the
 // last slide stay on it, the status line says what it is (with the answer key's link only while a card is covered), and
-// the host panel holds nothing of the answer it keeps. With the audience window open: the host's info box has no Answer,
+// the host panel holds nothing of the answer it keeps; ▦ Done asks about a picked player only when the tile is worth
+// points. With the audience window open: the host's info box has no Answer,
 // and the host's own board marks it 📽️. With phone buzzers (the real buzzer room, buzzer/ under `wrangler dev`, local;
 // needs `npm ci` in buzzer/) its buzzers stay off until U, whatever Buzzers open says: the phones say "Get ready…" with
 // no Pass, a number only picks a player (nobody is answering on stage or phones), 0 only lets go, there's no ↺ Reset, and
-// a reload or opening it again has them off again; after U it's an ordinary buzz-in tile. An older Daily Double ticked No answer plays with no answer step too. Start's
+// a reload or opening it again has them off again; after U it's an ordinary buzz-in tile. A ✍ one has the phones' box to
+// type in from the open, and worth nothing it's left with the answers not judged. An older Daily Double ticked No answer plays with no answer step too. Start's
 // placement at random: on a board whose only free tiles are Just slides no Daily Double and no partner clue is placed,
 // and the boxes' lines on the board page say there's room for none; with one Standard tile among them, the Daily Double
 // goes on that one.
@@ -17,6 +19,7 @@ import {
   assertEq,
   boardIn,
   boardTilesIn,
+  checkItem,
   editorReady,
   failureShots,
   flowButton,
@@ -184,9 +187,16 @@ const showGame = () =>
     ['Cheese', [slidesTile('s3', 'Holey slides'), slidesTile('s4', 'Type a cheese', { everyone: true })]],
   ]);
 
-/** A game with phone buzzers: a Standard tile and a Just slides one. @param {string} title @param {'open' | 'host'} buzzArm */
+/** A game with phone buzzers: a Standard tile, a Just slides one and a ✍ Just slides one worth nothing. @param {string} title @param {'open' | 'host'} buzzArm */
 const phonesGame = (title, buzzArm) =>
-  gameOf(title, [['Memes', [tile('q1', 'Which dog says wow?', 'Doge'), slidesTile('s0', 'Draw a meme')]]], { settings: { buzzer: true, buzzArm } });
+  gameOf(
+    title,
+    [
+      ['Memes', [tile('q1', 'Which dog says wow?', 'Doge'), slidesTile('s0', 'Draw a meme')]],
+      ['Cheese', [slidesTile('s3', 'Name a cheese', { everyone: true, value: 0 }), tile('q4', 'Which cheese has holes?', 'Emmental')]],
+    ],
+    { settings: { buzzer: true, buzzArm } },
+  );
 /** That game started with its room open, the phones that `sit` (by the room's code) in it. @param {string} name @param {ReturnType<typeof gameOf>} game @param {(code: string) => Promise<void>} [sit] */
 async function roomShow(name, game, sit) {
   const page = await editorWith(name, game);
@@ -254,9 +264,24 @@ try {
   await until(async () => (await placeNow(solo)) === 'Slide 2 of 3');
   await solo.keyboard.press('n');
   await until(() => flowIs(solo, '▦ Done ▶ board'));
+  await solo.keyboard.press('1');
+  await until(async () => (await pickedCount(solo)) === 1);
   await solo.keyboard.press('n');
-  assert(await until(() => played(solo, 's0')), 'N after its last slide goes back to the board, the tile used');
-  assertEq(await goOnCheck(solo).count(), 0, 'with nobody picked nothing is asked');
+  assert(await until(() => played(solo, 's0')), 'worth $0 with Ann picked, N after its last slide goes back to the board, the tile used');
+  assertEq(await goOnCheck(solo).count(), 0, 'and nothing is asked: there are no points to give');
+
+  // (Ann is let go as the tile closes, or not: the next tile starts with her picked either way.)
+  await tileIn(solo, 's3').click();
+  await slideOn(solo).waitFor();
+  if (!(await pickedCount(solo))) await solo.keyboard.press('1');
+  await until(async () => (await pickedCount(solo)) === 1);
+  await solo.keyboard.press('n');
+  await goOnCheck(solo, { ready: true }).waitFor();
+  const asked = ((await checkItem(solo, 'picked').innerText()) ?? '').replace(/\s+/g, ' ');
+  assert(asked.includes('Ann is picked and has no points for this tile yet.'), `worth $200 it asks (${asked})`);
+  await solo.keyboard.press('Enter');
+  assert(await until(() => played(solo, 's3')), 'Enter gives them and goes back to the board');
+  assert((await playerRowsIn(solo).first().innerText()).includes('$200'), 'Ann has her $200');
   await solo.context().close();
 
   // =====================================================================================================================
@@ -371,6 +396,20 @@ try {
   assertEq(await pickedCount(buzzed), 0, 'a ✘ lets the others buzz, and U while one answers resets them for everyone');
   await buzzed.keyboard.press('n');
   assert(await until(() => played(buzzed, 's0')), 'N goes back to the board, the tile used');
+
+  section('A ✍ Just slides tile: the phones type from the open, and worth nothing ▦ Done asks nothing');
+  await tileIn(buzzed, 's3').click();
+  const box = ann.getByLabel(/Your answer/);
+  await box.waitFor();
+  assertEq(await at.waits.count(), 0, 'nobody buzzes on it: no word about U');
+  await box.fill('Gouda');
+  await ann.getByRole('button', { name: 'Send answer' }).click();
+  await ann.locator('#answer-state').getByText('📨 Sent').waitFor();
+  await hostPanelIn(buzzed).locator('[data-answer-row]').first().waitFor();
+  await until(async () => ((await stored(buzzed))?.session?.remote?.answers?.seats?.p1?.text ?? '') === 'Gouda', { what: 'Ann’s answer with the host' });
+  await buzzed.keyboard.press('n');
+  assert(await until(() => played(buzzed, 's3')), 'N goes back to the board with her answer not judged: it is worth nothing');
+  assertEq(await goOnCheck(buzzed).count(), 0, 'and nothing is asked');
   for (const p of phones) await p.context().close();
   await buzzed.context().close();
 

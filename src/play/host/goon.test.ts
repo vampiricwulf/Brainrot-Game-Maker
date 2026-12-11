@@ -358,6 +358,42 @@ describe('what’s left (3.4)', () => {
     expect(leftNow(ctx(g, s), mainStep(c)!)).toEqual([]);
   });
 
+  it('A: a tile with no answer step: who’s picked is asked about only with points to give', () => {
+    const { g, s } = setup();
+    const clue = board(g).categories[0].clues[1];
+    clue.noAnswer = true;
+    openClue(s, REF, g);
+    const left = (over: Partial<GoCtx>) => {
+      const c = ctx(g, s, { selected: ['a'], ...over });
+      expect(mainStep(c)!.verb.label).toBe('▦ Done ▶ board');
+      return lines(leftNow(c, mainStep(c)!));
+    };
+    // Worth $400: asked, as picked (nobody need have buzzed), with the buttons any tile has.
+    expect(left({})).toEqual([
+      ['loss: Ann is picked and has no points for this tile yet.', '✔ Right Ann $400 ▶ board ⏎ · go', '✘ Wrong Ann −$400 ▶ board [⇧⏎] · go'],
+    ]);
+    expect(left({ selected: ['a', 'b'] })[0][0]).toBe('loss: Ann & Bob are picked, with no points yet.');
+    // Worth nothing: not asked, one or several picked, unless an amount is typed.
+    clue.value = 0;
+    expect([left({}), left({ amount: 0 }), left({ selected: ['a', 'b'] })]).toEqual([[], [], []]);
+    expect(left({ amount: 300 })).toEqual([
+      ['loss: Ann is picked and has no points for this tile yet.', '＋ Give Ann $300 ▶ board ⏎ · go', '− Take Ann $300 ▶ board [⇧⏎] · go'],
+    ]);
+    // A Standard tile worth nothing asks as it did.
+    delete clue.noAnswer;
+    s.revealed = true;
+    expect(left({})[0][0]).toBe('loss: Ann is answering and has no points for this clue yet.');
+  });
+
+  it('A: an older Daily Double ticked No answer still asks about its player, worth nothing or not', () => {
+    const { g, s } = setup();
+    Object.assign(board(g).categories[0].clues[1], { type: 'dailyDouble', noAnswer: true, value: 0 });
+    openClue(s, REF, g);
+    s.dd = { stage: 'question', playerId: 'a', wager: 500 };
+    const c = ctx(g, s, { selected: ['a', 'b'] });
+    expect(leftNow(c, mainStep(c)!).map((i) => i.text)).toEqual(['Ann hasn’t been judged on this Daily Double.']);
+  });
+
   it('A: several picked: a line each, no ⏎ (Enter says how), and each keeps the others picked', () => {
     const { g, s } = setup();
     openClue(s, REF, g);
@@ -637,6 +673,17 @@ describe('what’s left (3.4)', () => {
     // Multiple choice: ✔ Judge all ▶ board, ringed.
     const mc = leftNow(ctx(g, s, { everyone: true, answers: { seats, locked: true }, judgeAll: { right: ['b'], wrong: [] } }), mainStep(done)!);
     expect([lines(mc), ringOf(mc)]).toEqual([[['loss: Not judged yet: Bob.', '✔ Judge all ▶ board ⏎ · go']], 'judgeall']);
+  });
+
+  it('C: a ✍ tile with no answer step asks about the answers not judged only when it is worth something', () => {
+    const { g, s } = setup();
+    const clue = board(g).categories[0].clues[1];
+    Object.assign(clue, { noAnswer: true, everyone: true, value: 200 });
+    openClue(s, REF, g);
+    const c = ctx(g, s, { everyone: true, answers: { seats: { a: { text: 'Paris' } }, locked: false }, phones: ['a'] });
+    expect(lines(leftNow(c, mainStep(c)!))).toEqual([['loss: Nobody’s answer is judged yet (1 is in).', '✍ Judge them ⏎ · close']]);
+    clue.value = 0;
+    expect(leftNow(c, mainStep(c)!)).toEqual([]);
   });
 
   it('C: a ✍ question pop-up’s and the ✍ tiebreaker’s answers still coming in at the reveal, their asked players only', () => {

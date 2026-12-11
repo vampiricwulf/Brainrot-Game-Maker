@@ -19,6 +19,7 @@ import {
   formatPoints,
   isBoard,
   isBoardGame,
+  playsNoAnswer,
   roundName,
   type Action,
   type AskedQuestion,
@@ -816,6 +817,9 @@ function scoreItems(c: GoCtx): LeftItem[] {
   const picked = c.selected.filter((id) => id !== ddId && !c.marks[id] && s.players.some((p) => p.id === id));
   if (!picked.length) return out;
   const a = c.amount != null && Number.isFinite(c.amount) ? Math.abs(c.amount) : info.value;
+  // (A tile with no answer step: a pick there is often just whose go it is, so it's asked about only with points to give.)
+  const stepless = playsNoAnswer(info.clue);
+  if (stepless && a === 0) return out;
   const pts = formatPoints(a, sym(c));
   if (picked.length === 1) {
     const id = picked[0];
@@ -824,7 +828,7 @@ function scoreItems(c: GoCtx): LeftItem[] {
     out.push({
       id: 'picked',
       kind: 'loss',
-      text: `${who} is answering and has no points for this clue yet.`,
+      text: stepless ? `${who} is picked and has no points for this tile yet.` : `${who} is answering and has no points for this clue yet.`,
       lost: 'no points',
       quick: [
         {
@@ -864,10 +868,13 @@ function scoreItems(c: GoCtx): LeftItem[] {
   return out;
 }
 
-/** A ✍ clue's answers in and not judged, at ▦ Done ▶ board (3.4 C): names and counts, never the words. */
+/**
+ * A ✍ clue's answers in and not judged, at ▦ Done ▶ board (3.4 C): names and counts, never the words. Not on a tile with
+ * no answer step worth nothing: nobody loses points there.
+ */
 function judgeItems(c: GoCtx): LeftItem[] {
   const info = currentClueInfo(c.session, c.game);
-  if (!c.everyone || !c.answers || !info) return [];
+  if (!c.everyone || !c.answers || !info || (playsNoAnswer(info.clue) && info.value === 0)) return [];
   const judged = judgedOn(c.session, info.clue.id);
   const inIds = c.session.players.filter((p) => c.answers?.seats[p.id]).map((p) => p.id);
   const left = inIds.filter((id) => !judged[id]);

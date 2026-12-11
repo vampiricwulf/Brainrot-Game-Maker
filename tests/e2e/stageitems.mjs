@@ -4,7 +4,7 @@
 // file dropped on the stage goes where it's dropped. An item drags, resizes by a handle, and has its own menu (cover it,
 // delete…); a press beside the picked one only puts it down (the tile under it doesn't open). Items stay with their
 // moment: the board's come back on the board, a clue's question and answer have their own. Delete and Ctrl+Z.
-// A No answer tile of covered pictures (a card, a blur, hidden): viewers see the card's number, never the picture under
+// A 📽️ Just slides tile of covered pictures (a card, a blur, hidden): viewers see the card's number, never the picture under
 // it, and nothing of a hidden one; a click on one, or its button in the panel's Covered row, uncovers it; the blue
 // button goes to Done ▶ board (no Reveal). Two windows: the audience window draws the items and the covers; the host's
 // copy shows a covered picture faded. In one window no file name reaches the host panel or a toast.
@@ -359,7 +359,7 @@ try {
   await boardTilesIn(page).first().waitFor();
   await until(async () => (await items.count()) === 2, "the board's two items again");
 
-  section('A No answer tile of covered pictures');
+  section('A Just slides tile of covered pictures');
   await boardTilesIn(page).first().click();
   await stage.locator('[data-slide]').waitFor();
   const slideEl = (/** @type {string} */ id) => stage.locator(`.slide-area [data-el="${id}"]`);
