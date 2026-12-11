@@ -27,7 +27,7 @@
     /**
      * The host's own board with the audience window open (never on stream): a tile still to play that's a Daily Double,
      * a 🤝 partner clue, a 💰 Everyone wagers one, a ✍ one or a 📽️ Just slides one has a small badge in its corner, and its
-     * name says which.
+     * name says which; and one whose value viewers don't see has it in the other corner, "🙈 $400".
      */
     hostMarks?: boolean;
   } = $props();
@@ -198,6 +198,7 @@
         <!-- (A prize face leads with 🎁, so viewers can tell it from a value.) -->
         {@const value = hidden ? '?' : prizeFace ? `🎁 ${gives}` : formatPoints(points, sym)}
         {@const mark = hostMarks && !used ? markOf(clue) : null}
+        {@const worth = hostMarks && !used && hidden ? formatPoints(points, sym) : ''}
         <!-- One Tab stop for the whole board (the arrow keys reach every tile, played ones too, for their menu). -->
         <button
           class="cell tile"
@@ -208,6 +209,8 @@
           class:gone={used && usedLook === 'hidden'}
           class:host-mark={!!mark}
           data-mark={mark?.[0]}
+          class:host-worth={!!worth}
+          data-worth={worth ? `🙈 ${worth}` : undefined}
           data-clue={clue.id}
           data-row={row}
           data-cat={ci}
@@ -222,7 +225,7 @@
           oncontextmenu={ontilemenu && !clue.empty ? (e) => ontilemenu(e, { round: session.currentRound, cat: ci, row }) : undefined}
           aria-label="{categoryLabel(cat)}{hidden && !words ? ', value hidden' : ` for ${hidden ? words : value}`}{gives && !prizeFace
             ? `, also gives ${gives}`
-            : ''}{clue.empty ? ', empty' : used ? ', played' : mark ? `, ${mark[1]}` : ''}"
+            : ''}{worth ? `, worth ${worth}, hidden from viewers` : ''}{clue.empty ? ', empty' : used ? ', played' : mark ? `, ${mark[1]}` : ''}"
         >
           {#if !used}
             {#if clue.tileFace?.image && mediaUrls[clue.tileFace.image]}
@@ -460,5 +463,18 @@
     font-size: 34px;
     line-height: 1;
     text-shadow: none;
+  }
+  .tile.host-worth::before {
+    content: attr(data-worth);
+    position: absolute;
+    z-index: 1;
+    top: 6px;
+    left: 10px;
+    max-width: calc(100% - 64px);
+    overflow: hidden;
+    font-size: 28px;
+    line-height: 1.2;
+    white-space: nowrap;
+    text-shadow: 2px 2px 0 var(--tile-shadow, #000);
   }
 </style>

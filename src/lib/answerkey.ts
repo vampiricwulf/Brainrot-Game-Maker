@@ -34,6 +34,7 @@ import { layerLabel } from './layerlabel';
 import { prizeProblem, prizeQty } from './prizes';
 import { coverLabel } from './stageitems';
 import { HOST_VIEWER, tokenWords } from './visibility';
+import { valueWords } from './session';
 
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -113,6 +114,11 @@ function clueTags(c: Clue): string[] {
   if (isJustSlides(c)) tags.push('📽️ Just slides');
   // (A tile of another type ticked No answer before that was a Type.)
   else if (playsNoAnswer(c)) tags.push('No answer step');
+  // (The Value cell keeps the value: this sheet is the host's.)
+  if (c.hideValue) {
+    const words = valueWords(c);
+    tags.push(`🙈 Value hidden in play${words === '?' ? '' : ` (tile shows “${words}”)`}`);
+  }
   return tags;
 }
 

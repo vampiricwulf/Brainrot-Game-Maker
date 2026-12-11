@@ -286,6 +286,9 @@ export function valueTitle(game: Game, ref: ClueRef, shown: boolean, dual: boole
     : 'Shows this tile’s value to everyone, on the board and here (V). Giving points shows it too.';
 }
 
+/** The value chip's tooltip with the audience window open, on a value viewers don't see ("$400 🙈"). */
+export const valueAway = (clue: Parameters<typeof valueWords>[0]): string => `Viewers see “${valueWords(clue)}” until you show it`;
+
 const LOOK_WORDS: Record<CoverLook, string> = { card: 'under a numbered card', blur: 'blurred', hidden: 'gone' };
 
 /**

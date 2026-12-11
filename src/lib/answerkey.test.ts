@@ -96,6 +96,19 @@ describe('answer key', () => {
     expect(answerKeyHtml(game)).toContain('<td class="ans">Doge</td>');
   });
 
+  it('a tile’s value hidden in play: the value is there, with a tag saying viewers don’t see it, and what they see', () => {
+    const { game, clue } = wagerShow();
+    delete clue.wager;
+    clue.hideValue = true;
+    const tags = () => /Memes[\s\S]*?\$400<div class="tags">(.*?)<\/div>/.exec(answerKeyHtml(game))?.[1];
+    expect(tags()).toBe('🙈 Value hidden in play');
+    clue.tileFace = { text: 'Mystery' };
+    clue.noAnswer = true;
+    expect(tags()).toBe('📽️ Just slides · 🙈 Value hidden in play (tile shows “Mystery”)');
+    delete clue.hideValue;
+    expect(tags()).toBe('📽️ Just slides');
+  });
+
   it('marks tiles already played', () => {
     const g = game();
     const id = (g.rounds[0] as BoardRound).categories[0].clues[1].id;

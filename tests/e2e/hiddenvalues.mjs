@@ -9,6 +9,7 @@
 // 2. 👁 Show value: its button on the status line, V, the tile's menu and Ctrl+Z; V says why where there's nothing to show.
 // 3. Points show the value, and Ctrl+Z of them hides it again, everywhere. A tile with a picture and no words keeps its
 //    picture. A question pop-up over the tile is judged at its own worth, and its Amount goes with it.
+// 4. With the audience window open the host's own window says the value, with 🙈; the audience window says "?".
 // 5. The stage keeps its size through it. 6. What Tile shows says, long, right to left or an emoji, in a hidden value's
 //    place. 8. A reload mid-show keeps what was shown.
 import { pathToFileURL } from 'node:url';
@@ -224,7 +225,8 @@ const said = (page, words) =>
     for (const e of document.body.querySelectorAll('*')) {
       if (e.matches('script, style')) continue;
       for (const n of e.childNodes) if (n.nodeType === Node.TEXT_NODE) tell(e, 'text', n.textContent);
-      for (const a of ['title', 'aria-label', 'aria-description', 'aria-valuetext', 'placeholder', 'alt', 'data-mark']) tell(e, a, e.getAttribute(a));
+      for (const a of ['title', 'aria-label', 'aria-description', 'aria-valuetext', 'placeholder', 'alt', 'data-mark', 'data-worth'])
+        tell(e, a, e.getAttribute(a));
       if (e instanceof HTMLInputElement || e instanceof HTMLTextAreaElement) tell(e, 'value', e.value);
     }
     return at;
@@ -576,6 +578,45 @@ try {
   );
   await wager.context().close();
   await points.context().close();
+
+  // =====================================================================================================================
+  section('With the audience window open: the value and 🙈 in the host’s window, “?” in the audience’s');
+  const host = await show('host', game());
+  const [aud] = await Promise.all([host.waitForEvent('popup'), host.getByRole('button', { name: '📺 Audience', exact: true }).click()]);
+  watch(aud, 'audience');
+  const audTile = aud.locator('.tile[data-clue="bare"]');
+  await audTile.waitFor();
+  const marked = tileIn(host, 'bare');
+  await until(async () => (await marked.getAttribute('data-worth')) === `🙈 $${BARE}`, { what: 'the mark on the host’s own board' });
+  assertEq(
+    [await line(marked), await marked.getAttribute('aria-label')],
+    ['?', `Memes, value hidden, worth $${BARE}, hidden from viewers`],
+    'the host’s tile: “?” as viewers see it, its value and 🙈 in the corner, and said',
+  );
+  assertEq(
+    [await line(audTile), await audTile.getAttribute('data-worth'), await audTile.getAttribute('aria-label')],
+    ['?', null, 'Memes, value hidden'],
+    'the audience’s: “?” alone',
+  );
+  assertEq(await tileIn(host, 'plain').getAttribute('data-worth'), null, 'a tile that hides nothing has no mark');
+  await open(host, 'bare');
+  await pickAnn(host);
+  const audCaption = aud.locator('.caption');
+  await until(async () => (await audCaption.count()) === 1 && (await line(audCaption)) === 'Memes · ?', { what: 'the audience’s caption' });
+  assertEq(
+    [await line(valueChip(host)), await valueChip(host).getAttribute('title'), (await verdicts(host))[0]],
+    [`$${BARE} 🙈`, 'Viewers see “?” until you show it', `✔ Right Ann +$${BARE}`],
+    'the panel says the value, that viewers don’t see it, and what ✔ Right gives',
+  );
+  assertEq(await line(host.locator('.stage-area .meta .val')), `$${BARE} 🙈`, 'and so does the column beside the stage');
+  assertEq(await said(aud, BARE), [], 'nothing in the audience window says it');
+  await showButton(host).click();
+  await until(async () => (await line(audCaption)) === `Memes · $${BARE}`, { what: 'the value in the audience’s caption' });
+  assertEq([await line(valueChip(host)), await line(showButton(host))], [`$${BARE}`, '🙈 Hide value'], '👁 Show value: viewers have it, and the 🙈 goes');
+  await host.keyboard.press('Escape');
+  await until(async () => (await line(audTile)) === `$${BARE}`, { what: 'the value on the audience’s board' });
+  assertEq(await tileIn(host, 'bare').getAttribute('data-worth'), null, 'on the host’s board the mark is gone with it');
+  await host.context().close();
 
   // =====================================================================================================================
   assert(errors.length === 0, `no page errors (${errors.join(' | ')})`);

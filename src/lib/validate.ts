@@ -99,8 +99,8 @@ export interface Problem {
 
 /**
  * Whether a place's name says what viewers mustn't know yet: a question's 🤫 card wherever it's asked (its name may be
- * the answer; a tile with one is a partner clue, a Daily Double's), a secret board-game space, a secret RPG object, a 🔒
- * token. A line naming it gets other words for them (Problem.quiet).
+ * the answer; a tile with one is a partner clue, a Daily Double's), a tile whose value is hidden in play (it's named by
+ * it), a secret board-game space, a secret RPG object, a 🔒 token. A line naming it gets other words for them (Problem.quiet).
  */
 function namesSecret(game: Game, place: Place | null | undefined): boolean {
   if (place?.ask?.side === 'card') return true;
@@ -112,7 +112,9 @@ function namesSecret(game: Game, place: Place | null | undefined): boolean {
   }
   if (place?.tab !== 'round') return false;
   const part = place.part;
-  if (part?.kind === 'clue' || part?.kind === 'final') return part.side === 'card';
+  const hides = (id: string) => boardRounds(game).some((r) => r.categories.some((c) => c.clues.some((cl) => cl.id === id && cl.hideValue)));
+  if (part?.kind === 'clue') return part.side === 'card' || hides(part.clue);
+  if (part?.kind === 'final') return part.side === 'card';
   const round = game.rounds.find((r) => r.id === place.round);
   return part?.kind === 'space' && isBoardGame(round) && !!round.spaces.find((x) => x.id === part.space)?.secret;
 }

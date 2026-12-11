@@ -19,6 +19,7 @@ import {
   showNext,
   showValue,
   uncover,
+  valueAway,
   valueTitle,
   valueTurn,
 } from './stageops';
@@ -184,5 +185,6 @@ describe('👁 Show value', () => {
     expect(valueTitle(game, REF, false, true)).toBe('Viewers see “?” in its place until you show it (V). Giving points shows it too.');
     clue.tileFace = { text: 'Mystery' };
     expect(valueTitle(game, REF, true, true)).toBe('Viewers see “Mystery” in its place again (V)');
+    expect([valueAway(clue), valueAway({})]).toEqual(['Viewers see “Mystery” until you show it', 'Viewers see “?” until you show it']);
   });
 });

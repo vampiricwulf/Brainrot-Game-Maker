@@ -129,7 +129,7 @@
   import { hiddenLeft, hiddenRow, valueHidden } from '../lib/hidden';
   import { clip } from '../lib/buzzproto';
   import { amountHidden, worthHidden } from './host/worth';
-  import { showValue, valueTitle, valueTurn } from './host/stageops';
+  import { showValue, valueAway, valueTitle, valueTurn } from './host/stageops';
   import { roundSlideOnStage } from '../lib/stageitems';
   import { onMount, tick, untrack, type Snippet } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
@@ -1766,15 +1766,17 @@
       {/if}
     {:else if session.phase === 'clue' && info}
       <b>{categoryLabel(info.category)}</b>
-      {#if !dual && valueHidden(session, info.round.id, info.clue)}
+      {#if !valueHidden(session, info.round.id, info.clue)}
+        <span class="val" data-value-chip>{formatPoints(info.value, sym)}</span>
+      {:else if dual}
+        <span class="val" data-value-chip title={valueAway(info.clue)}>{formatPoints(info.value, sym)} 🙈</span>
+      {:else}
         <!-- (As viewers see it, cut at 16 characters: the line keeps to one.) -->
         {@const words = valueWords(info.clue)}
         {@const cut = clip(words, 16)}
         <span class="val" data-value-chip title="{cut === words ? '' : `“${words}” · `}Hidden value: 👁 Show value shows it to everyone"
           ><span dir="auto">{cut}</span></span
         >
-      {:else}
-        <span class="val" data-value-chip>{formatPoints(info.value, sym)}</span>
       {/if}
       {#if valueNow}
         {@const { ref, shown } = valueNow}
