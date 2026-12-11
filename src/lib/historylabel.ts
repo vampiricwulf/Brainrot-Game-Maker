@@ -592,8 +592,9 @@ function useWord(path: readonly Seg[], at: At): string | null {
   if (k === 'icon') return 'icon';
   if (k === 'music') return 'music';
   if (at.noun === 'slice') return `slice “${at.name}”`;
-  if (path.includes('customFaces')) return 'a face';
-  if (path.includes('totalOutcomes')) return 'a total';
+  // (Not one on a button there: placeAt goes on to it, and names the slide and the item.)
+  if (at.noun === 'dice' && path.includes('customFaces')) return 'a face';
+  if (at.noun === 'dice' && path.includes('totalOutcomes')) return 'a total';
   if (at.noun === 'button') return 'a button';
   return null;
 }

@@ -768,6 +768,37 @@ describe('🖼️ Media’s “used 3× ▾”', () => {
     // (Not the library's own entry.)
     expect(where.some((w) => w.startsWith('Media'))).toBe(false);
   });
+
+  it('on a die face’s or a total’s button: on one of its slides as a wheel slice’s is; “a button” for its own file, “a face” for the face’s', () => {
+    const pictures = (id: string): Action[] => {
+      const cover = newImageEl('m1');
+      cover.name = 'Cover';
+      const slide = (...elements: SlideElement[]) => ({ background: {}, elements });
+      return [
+        { id: `${id}_q`, do: 'question', question: slide(cover), answer: slide(newImageEl('m1')) },
+        { id: `${id}_p`, do: 'popup', slide: slide(newImageEl('m1')) },
+      ];
+    };
+    const sound = (id: string): Action => ({ id, do: 'sound', media: 'm1' });
+    const g = sample();
+    g.rounds = [];
+    g.worlds = [];
+    const [dares, sums] = [newDice('Dares', 1), newDice('Sums', 2)];
+    dares.dice[0].customFaces = [{ label: 'Sip' }, { label: 'Quiz', media: 'm1', actions: [...pictures('face'), sound('face_s')] }];
+    sums.totalOutcomes = [{ id: 't1', min: 2, max: 4, outcome: { label: 'Quiz', media: 'm1', actions: [...pictures('total'), sound('total_s')] } }];
+    g.dice = [dares, sums];
+    const wheel = newWheel('Wheely');
+    wheel.segments[0].actions = pictures('slice');
+    g.wheels = [wheel];
+    const under = (name: string) =>
+      filePlaces(g, 'm1')
+        .filter((u) => u.where.includes(name))
+        .map((u) => u.where.replace(`Wheels, dice & deals › ${name} › `, ''));
+    const slides = ['question › Cover', 'question', 'pop-up'];
+    expect(under('Wheely')).toEqual(slides);
+    expect(under('Dares')).toEqual(['a face', ...slides, 'a button']);
+    expect(under('Sums')).toEqual(['a total', ...slides, 'a button']);
+  });
 });
 
 describe('🤝 partner clues in the history', () => {
