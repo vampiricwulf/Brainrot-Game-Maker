@@ -269,7 +269,7 @@ async function pickOnly(page, n) {
 }
 /**
  * A click soon after another on the same spot is the rest of a slow double-click to the panel (a given prize's ✓ comes
- * where its button was): let that pass.
+ * where its button was, and so does the next tile's prize): let that pass.
  */
 const apart = () => sleep(1100);
 /**
@@ -410,6 +410,7 @@ try {
   await open(solo, 'again');
   await give(solo, 'e_again').waitFor();
   await pickOnly(solo, 3);
+  await apart();
   await give(solo, 'e_again').click();
   const strip = confirmStrip(solo);
   await strip.getByText(`Ann has ${MARIO}: move to Cat?`).waitFor();
@@ -506,6 +507,7 @@ try {
   await open(shy, 'points');
   await give(shy, 'e_tix').waitFor();
   await pickOnly(shy, 3);
+  await apart();
   await give(shy, 'e_tix').click();
   await given(shy, 'e_tix').waitFor();
   assertEq(await line(given(shy, 'e_tix')), '✓ 3 🎟 Tickets to Cat', 'a count is handed over whole');
@@ -516,6 +518,7 @@ try {
   await give(shy, 'e_worth').waitFor();
   await pickOnly(shy, 3);
   // (She has 3 tickets, the most anyone can carry: a press gives none, and says why.)
+  await apart();
   await give(shy, 'e_worth').click();
   await toastsIn(shy, { hasText: /^Cat can’t carry any more Tickets/ }).waitFor();
   assertEq(await given(shy, 'e_worth').count(), 0, 'at her most: none given');
