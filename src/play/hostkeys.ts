@@ -196,7 +196,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ],
       [
         'Drag a token from a score plate',
-        'Onto another player’s plate: one goes to them, as one step (Ctrl+Z gives it back; never past the giver’s min or the taker’s max). In 👥 Players, drag it from one player’s card onto another’s; in an RPG round, onto the stage to drop it there',
+        'Onto another player’s plate: one goes to them, as one step (Ctrl+Z gives it back; never past the giver’s min or the taker’s max). A plate’s “+N” opens the rest of their tokens: drag one from there, or click it for Give to…. In 👥 Players, drag it from one player’s card onto another’s; in an RPG round, onto the stage to drop it there',
       ],
       [
         'Right-click a token on a player’s plate or card',

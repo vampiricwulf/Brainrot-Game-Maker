@@ -686,6 +686,11 @@ export const inspectorIn = hook('data-inspector');
 export const logIn = hook('data-log');
 /** The 📜 Log's rows: scores, steps and rolls, newest first (`.tl .item`); not "● Now" nor the round headings. */
 export const logRowsIn = hook('data-log-row');
+/**
+ * A score plate's "+N" list, open on the host's copy (`.pm`, in the host panel's tools row): its lines are
+ * `[data-plate-more-line]` (a token's with `data-token`), and `data-plate-more-list` holds the player's id.
+ */
+export const plateMoreIn = hook('data-plate-more-list');
 
 /**
  * 🤫 Cards on the host panel's tools row and its box: `button` (`[data-cards-tool]`, its count in

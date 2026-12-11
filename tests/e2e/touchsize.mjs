@@ -13,7 +13,7 @@
 // (360×740), a tablet on its side shorter than 768px (1024×700, 1024×600: there the row stays one line) and a phone on
 // its side. Each moment's box keeps its room (60px, or all it needs: the RPG's and the board game's at 1024×600 too),
 // the stage is the same size as with a mouse (on a tablet held upright, at the top, the screen's width, as on a phone),
-// and the fixed bar on screen. With a mouse, nothing changes: the bar's words go to signs at 990–1340px as before, and the
+// and the fixed bar on screen. A score plate's "+N" list's lines are 32px to tap. With a mouse, nothing changes: the bar's words go to signs at 990–1340px as before, and the
 // tools row's at 1040–1240px.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -22,16 +22,20 @@ import {
   assert,
   failureShots,
   finalControlsIn,
+  gameJson,
   hostPanelIn,
   launchChromium,
   leaveAnswer,
   openGameFile,
+  openMenu,
+  plateMoreIn,
   resultsPath,
   section,
   sleep,
   stageBoxIn,
   statusLineIn,
   toolsRowIn,
+  wagerTileGame,
 } from './helpers.mjs';
 
 /** @typedef {import('playwright-core').Page} Page */
@@ -374,6 +378,40 @@ try {
       const tight = await roomless(page);
       assert(tight.length === 0, `${say(o)}: the ${round}’s box has room (60px, or all it needs)${tight.length ? ` (not: ${tight.join(', ')})` : ''}`);
     }
+    await ctx.close();
+  }
+
+  section('A score plate’s “+N” on a touch screen: its list’s lines 32px to tap, and a tap on one gives its menu');
+  {
+    const game = /** @type {any} */ (wagerTileGame({ settings: { maxPlayers: 20 }, title: 'Touch plates' }));
+    game.players = Array.from({ length: 20 }, (_, i) => ({ id: `p${i + 1}`, name: `P${i + 1}`, color: `hsl(${i * 18}, 70%, 50%)` }));
+    game.statFields = ['🎟', '❤', '⭐', '💎'].map((symbol, i) => ({
+      id: `f${i}`,
+      name: `C${i}`,
+      type: 'number',
+      start: 12,
+      symbol,
+      audience: 'hud',
+      display: 'counter',
+      onPlates: true,
+    }));
+    const t = touch(1024, 768);
+    const { ctx, page } = await newPage(t);
+    await openGameFile(page, gameJson(game));
+    await page.getByText(/^Opened “/).waitFor();
+    await page.getByRole('button', { name: '▶ Play' }).click();
+    await page.getByRole('button', { name: 'Start game ▶' }).click();
+    const plus = stageBoxIn(page).locator('[data-plate-more]').first();
+    await plus.tap();
+    const lines = plateMoreIn(page).locator('[data-plate-more-line]');
+    await lines.first().waitFor();
+    const hs = await lines.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)));
+    assert(hs.length === 4 && hs.every((h) => h >= 32), `${say(t)}: the “+N” list’s four lines at least 32px tall (${hs.join(', ')})`);
+    const how = (await plateMoreIn(page).innerText()).replace(/\s+/g, ' ');
+    assert(how.includes('Tap one for Give to…') && !how.includes('Drag'), `${say(t)}: it says to tap one, not drag (${how})`);
+    await lines.first().tap();
+    await openMenu(page).getByRole('menuitem', { name: 'Give to P2…' }).waitFor();
+    assert(true, `${say(t)}: a tap on a line gives its token menu, with Give to P2…`);
     await ctx.close();
   }
 

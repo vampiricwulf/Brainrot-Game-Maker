@@ -281,6 +281,7 @@
   import { announce } from '../lib/announce';
   import { keyedRoundColors, keyedThemeColors, otherStageKey, roundStageColors, STAGE_KEYS } from '../lib/theme';
   import ToolLauncher from './host/ToolLauncher.svelte';
+  import PlateMore from './host/PlateMore.svelte';
   import KeysHelp from './KeysHelp.svelte';
   import { BEFORE, KEYS_FIRST } from './hostkeys';
   import Stage from '../lib/Stage.svelte';
@@ -410,7 +411,7 @@
   import PlayerCard, { playerCards } from './rpg/PlayerCard.svelte';
   import PlayersTools from './rpg/PlayersTools.svelte';
   import { editScreen } from './rpg/screenedit.svelte';
-  import { boxNext, dragDone, dragGhost, dropHover, itemDrag } from './dragdrop.svelte';
+  import { boxNext, dragDone, dragGhost, dropHover, itemDrag, plateMore } from './dragdrop.svelte';
   import Avatar from '../lib/rpg/Avatar.svelte';
   import { shopBuy, wareMenu } from './host/shopops';
   import { stockAsk } from './host/shopask.svelte';
@@ -5196,6 +5197,13 @@
       selected,
       ask: askToken,
     });
+  /** The host panel's strip asks something now (HostPanel's `asking`). */
+  let panelAsking = $state(false);
+  // In one window the strip lies over the tools row and makes it inert, a plate's "+N" list with it: the list closes
+  // first (the question names the token and the player, so nothing is lost).
+  $effect(() => {
+    if (panelAsking && !dual) untrack(() => (plateMore.now = null));
+  });
   /**
    * A token on a player's score plate, or on their card on the stats strip, right-clicked: its token menu (not the
    * player's), asking in the strip. Null when it's no token of a player there.
@@ -8074,6 +8082,7 @@
         onopenbuzzers={openBuzzers}
         bind:boxMenu
         bind:playerVerbs={boxVerbs}
+        bind:asking={panelAsking}
         {markSince}
         goon={goPanel}
         clicknote={clickNote}
@@ -8159,6 +8168,8 @@
             onpartnertakeback={partnerTakeBack}
             ondealgone={dealGone}
           />
+          <!-- A plate's "+N" list: here, so in one window it stays in the panel (see PlateMore.svelte). -->
+          <PlateMore {game} {session} {dual} menu={tokenMenuFor} />
         {/snippet}
       </HostPanel>
     {/if}

@@ -34,8 +34,11 @@ import {
   plateCenter,
   plateCounts,
   plateParts,
+  plateRest,
   plateRow,
   plateRowRoom,
+  plateWord,
+  SCORE_CHIP,
   rowBlips,
   plateScore,
   plateScores,
@@ -253,6 +256,23 @@ describe('the score plates’ thin row (Forge Phase 1)', () => {
     expect(plateCenter(22, 21) + plateWidth(22) / 2).toBeLessThanOrEqual(1920 - 24 + 0.001);
     // A pill plate pads more: less room.
     expect(plateRowRoom(22, 0, 1920, 24)).toBeLessThan(room);
+  });
+
+  it('“+N” stands for the chips past those shown, and its tooltip names them (the host’s copy: a click opens them)', () => {
+    const list: PlateThing[] = [
+      { kind: 'stat', id: SCORE_CHIP, text: '$200' },
+      { kind: 'token', id: 'tix', what: '🎟', text: '🎟 2', n: 2 },
+      { kind: 'token', id: 'mario', what: 'Mario', text: 'Mario', n: 1, unique: true },
+      { kind: 'stat', id: 'vip', text: 'VIP' },
+    ];
+    expect(plateRest(list, 4)).toEqual({ rest: [], title: '' });
+    const r = plateRest(list, 1);
+    expect(r.rest.map((t) => t.id)).toEqual(['tix', 'mario', 'vip']);
+    expect(r.title).toBe('3 more: 🎟 2, Mario, VIP');
+    expect(plateRest(list, 2, true).title).toBe('2 more: Mario, VIP. Click for the list');
+    // A headline round's score, hidden on a narrow plate, says what it is.
+    expect(plateRest(list, 0).title).toBe('4 more: Score $200, 🎟 2, Mario, VIP');
+    expect(plateWord(list[0])).toBe('Score $200');
   });
 
   it('a blip for each count that changed on a plate’s row (not the first time it shows, nor for one gone)', () => {

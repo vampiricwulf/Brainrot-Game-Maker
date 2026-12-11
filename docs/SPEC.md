@@ -2739,7 +2739,16 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   picture and its count, even 1; a one-of-a-kind token its picture and name with no number; a token held like a thing,
   a Potion or a Helmet, only while held), and the ticked Yes/no stats (a ticked box by its name, `"stat"`), and "+N"
   past what fits (text and tags only on the cards: the thin plates have no room for words). The show's 👁 Show on the
-  plates / Hide from the plates (`Session.shown`) counts as on them or not.
+  plates / Hide from the plates (`Session.shown`) counts as on them or not. "+N"'s tooltip names what it stands for
+  ("3 more: Mario, 🎟 2, Crown", `flow.ts` plateRest). On the host's copy, on a plate that can be clicked, a click on
+  "+N" opens that player's list of them instead of making them the picker ("Ann’s other tokens",
+  `host/PlateMore.svelte`, the `plateMore` store in `dragdrop.svelte.ts`): drag a token from it onto another plate (one
+  goes, as a plate chip's drag), or click it for its token menu (Give to Bob…). A ticked Yes/no stat, or a headline
+  round's score ("Score $200"), is there greyed. It holds nothing viewers can't see on the plates, and it's drawn in the
+  host panel's tools row: in one window inside the panel, never over the stage; with the audience window by the "+N". It
+  follows the plate, and closes on Esc, a press outside it (which still does its own job), "+N" again, nothing hidden any
+  more, the plates going, and in one window a question in the panel's strip (which makes the tools row inert). The
+  audience's "+N", and one on a plate that can't be clicked, stay a label.
   Only what viewers may see (`visibility.ts` through `liveGame`, the stage's eyes even on the host's own copy): never a
   🔒 token, not even as "a token". A game with nothing on its plates has no row. `GameSettings.plates` 'none', or a
   round's own, shows nothing but the score (`toolset.ts` plateThings, `flow.ts` plateRow). A count that changes there gets the coin blip: "🎟 +1" or "Mario +1" floats up over

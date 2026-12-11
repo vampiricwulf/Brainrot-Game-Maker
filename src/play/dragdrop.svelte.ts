@@ -2,6 +2,8 @@
 // party, a piece onto a space or a zone, a token onto a player (or an RPG screen). What's under the pointer lights up while
 // dragging. Only the host's window has any of this: the audience window never takes pointer input.
 
+import type { PlateThing } from '../lib/toolset';
+
 /** What a drag is over now, as '<kind>:<id>' ('screen:…', 'party:…', 'player:…', 'space:…', 'zone:…'), or null. */
 export const dropHover = $state<{ at: string | null }>({ at: null });
 
@@ -16,6 +18,13 @@ export const dragGhost = $state<{ now: { x: number; y: number; player: { name: s
  * until the drop): whose it is, which token (`entryId`: its id), and how many go.
  */
 export const itemDrag = $state<{ now: { from: string; entryId: string; n: number } | null }>({ now: null });
+
+/**
+ * A score plate's "+N" opened on the host's copy (PlateMore.svelte): whose plate, the "+N" chip it opened from, and the
+ * chips it stands for, kept current by the plate's bar (`bar`: which ScoreBar opened it). Not drawn inside the bar (the
+ * stage is scaled, and in one window it's what viewers see): Play draws it in the host panel's tools row.
+ */
+export const plateMore = $state<{ now: { player: string; anchor: HTMLElement; things: PlateThing[]; bar: symbol } | null }>({ now: null });
 
 /**
  * The RPG stage's menu's ▭ Select in a box: the next press-and-drag on a screen draws a box, even from a player or an

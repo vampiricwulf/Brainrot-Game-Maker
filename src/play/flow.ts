@@ -287,6 +287,26 @@ export function plateRow(widths: number[], room: number): { shown: number; more:
   return { shown: 0, more: widths.length };
 }
 
+/** The id of a headline round's score on the plates' row (ScoreBar puts it first, as a chip: "$200"). */
+export const SCORE_CHIP = '·score';
+
+/**
+ * A chip as the "+N" list and its tooltip say it: a token's chip words ("🎟 2", one of a kind's name), a ticked Yes/no
+ * stat's name, a headline round's score with its name ("Score $200").
+ */
+export const plateWord = (t: PlateThing): string => (t.id === SCORE_CHIP ? `Score ${t.text}` : t.text);
+
+/**
+ * What a plate's "+N" stands for: its chips past the `shown` ones its row has room for (only what viewers may see on
+ * the plates: no secret), and the "+N" chip's tooltip ("3 more: Mario, 🎟 2, Crown", and on the host's copy, where a
+ * click opens them as a list, ". Click for the list"). Nothing past them: no tooltip.
+ */
+export function plateRest(list: PlateThing[], shown: number, opens = false): { rest: PlateThing[]; title: string } {
+  const rest = list.slice(shown);
+  if (!rest.length) return { rest, title: '' };
+  return { rest, title: `${rest.length} more: ${rest.map(plateWord).join(', ')}${opens ? '. Click for the list' : ''}` };
+}
+
 /**
  * The coin blip: what changed on a plate's row since it last showed, by chip (a token's id) and by how much (+1, −2; a
  * chip come in counts all it brings). Nothing the first time the row shows (`before` undefined),

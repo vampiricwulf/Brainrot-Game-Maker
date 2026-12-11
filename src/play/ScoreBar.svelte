@@ -13,8 +13,9 @@
   import { autofit } from '../lib/autofit';
   import { formatPoints, pointsTag, type Game, type Session } from '../lib/model';
   import { score } from '../lib/session';
-  import { chipWidth, plateRow, plateRowRoom, plateScores } from './flow';
-  import { dragDone, dropHover, itemDrag } from './dragdrop.svelte';
+  import { untrack } from 'svelte';
+  import { chipWidth, plateRest, plateRow, plateRowRoom, plateScores, SCORE_CHIP } from './flow';
+  import { dragDone, dropHover, itemDrag, plateMore } from './dragdrop.svelte';
   import { counterName, formatStat, gamePlates, headlineField, plateThings, statColor, statNumber, statValue, type PlateThing } from '../lib/toolset';
   import { GAME_OWNER } from '../lib/model';
   import type { Pop } from '../lib/live';
@@ -144,7 +145,7 @@
    */
   const things = $derived(
     session.players.map((p): PlateThing[] => [
-      ...(head ? [{ kind: 'stat' as const, id: '·score', text: formatPoints(score(session, p.id), sym) }] : []),
+      ...(head ? [{ kind: 'stat' as const, id: SCORE_CHIP, text: formatPoints(score(session, p.id), sym) }] : []),
       ...plateThings(game, session, p.id, head?.id),
     ]),
   );
@@ -227,8 +228,37 @@
         list.map((t) => chipWidth(chipText(t), !!picOf(t))),
         room,
       );
-      return { list: list.slice(0, fit.shown), more: fit.more };
+      return { list: list.slice(0, fit.shown), more: fit.more, ...plateRest(list, fit.shown, host && !!onpicker) };
     });
+  });
+  /**
+   * "+N" clicked on the host's copy: that player's list of what it stands for opens (PlateMore.svelte, in the host
+   * panel), or closes when it's theirs already. The click never makes them the picker.
+   */
+  // (A symbol, not an object: a plain object put in the store would come back as its proxy, never equal to this.)
+  const me = Symbol('bar');
+  function openMore(id: string, chip: HTMLElement): void {
+    const m = plateMore.now;
+    if (m?.bar === me && m.player === id) return void (plateMore.now = null);
+    const i = session.players.findIndex((p) => p.id === id);
+    if (rows[i]?.rest.length) plateMore.now = { player: id, anchor: chip, things: rows[i].rest, bar: me };
+  }
+  // The list opened from this bar follows its plate: a chip that now fits leaves it, one that no longer fits joins it,
+  // and it closes when nothing is hidden any more, the player goes, or the plates do.
+  $effect(() => {
+    const m = plateMore.now;
+    if (m?.bar !== me) return;
+    const i = session.players.findIndex((p) => p.id === m.player);
+    const rest = rows[i]?.rest ?? [];
+    const chip = barEl?.querySelector<HTMLElement>(`[data-player-id="${CSS.escape(m.player)}"] [data-plate-more]`);
+    if (!rest.length || !chip) return void (plateMore.now = null);
+    untrack(() => {
+      if (JSON.stringify(m.things) !== JSON.stringify(rest)) m.things = rest;
+      if (m.anchor !== chip) m.anchor = chip;
+    });
+  });
+  $effect(() => () => {
+    if (untrack(() => plateMore.now?.bar) === me) plateMore.now = null;
   });
 </script>
 
@@ -245,7 +275,13 @@
       style:--c={p.color}
       data-player-id={host ? p.id : undefined}
       disabled={!onpicker}
-      onclick={(e) => !secondClick(e) && onpicker?.(p.id)}
+      onclick={(e) => {
+        if (secondClick(e)) return;
+        // ("+N" opens the list instead, on the host's copy; the plate's other clicks still make them the picker.)
+        const more = host && onpicker && e.target instanceof Element ? e.target.closest<HTMLElement>('[data-plate-more]') : null;
+        if (more) openMore(p.id, more);
+        else onpicker?.(p.id);
+      }}
       title={onpicker ? hint : undefined}
     >
       <span class="name" style:background={p.color} style:color={textOn(p.color)} title={p.name}>
@@ -281,7 +317,8 @@
               >{#if pic && t.kind === 'token'}<img src={pic} alt={t.what} draggable="false" />{/if}{chipText(t)}</span
             >
           {/each}
-          {#if rows[i]?.more}<span class="chip" role="listitem" data-plate-more>+{rows[i].more}</span>{/if}
+          {#if rows[i]?.more}<span class="chip" class:opens={host && !!onpicker} role="listitem" data-plate-more title={rows[i].title}>+{rows[i].more}</span
+            >{/if}
         </span>
       {/if}
       <span class="score" class:neg={s < 0}>
@@ -536,6 +573,11 @@
   }
   .chip[draggable='true'] {
     cursor: grab;
+  }
+  /* "+N" on the host's copy: a click opens the rest of that player's tokens. (Nothing more: in one window viewers see
+     these plates too.) */
+  .chip.opens {
+    cursor: pointer;
   }
   /* A token dragged over this plate (the host's copy): it goes to them. */
   .plate.drop-on {

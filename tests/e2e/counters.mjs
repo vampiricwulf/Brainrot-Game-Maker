@@ -20,6 +20,7 @@ import {
   openMenu,
   awardRowIn,
   playerRowsIn,
+  plateMoreIn,
   roundRulesIn,
   roundTabsIn,
   section,
@@ -108,6 +109,22 @@ function counters(/** @type {any} */ game) {
     { id: 'i_mario', name: 'Mario', stackable: false },
     { id: 'i_ring', name: 'Cursed ring', stackable: false, secret: true },
   ];
+}
+
+/** 20 players with four tokens each on the plates (🎟 ❤ ⭐ 💎, 12 of each): every plate says “+N”. */
+function twenty(/** @type {any} */ game) {
+  game.settings.maxPlayers = 20;
+  game.players = Array.from({ length: 20 }, (_, i) => ({ id: `p${i + 1}`, name: `P${i + 1}`, color: `hsl(${i * 18}, 70%, 50%)` }));
+  game.statFields = ['🎟', '❤', '⭐', '💎'].map((symbol, i) => ({
+    id: `f${i}`,
+    name: `C${i}`,
+    type: 'number',
+    start: 12,
+    symbol,
+    audience: 'hud',
+    display: 'counter',
+    onPlates: true,
+  }));
 }
 
 try {
@@ -868,25 +885,197 @@ try {
   }
 
   section('20 players with four tokens each on the plates: “+N”, nothing cut off');
-  await play((game) => {
-    game.settings.maxPlayers = 20;
-    game.players = Array.from({ length: 20 }, (_, i) => ({ id: `p${i + 1}`, name: `P${i + 1}`, color: `hsl(${i * 18}, 70%, 50%)` }));
-    game.statFields = ['🎟', '❤', '⭐', '💎'].map((symbol, i) => ({
-      id: `f${i}`,
-      name: `C${i}`,
-      type: 'number',
-      start: 12,
-      symbol,
-      audience: 'hud',
-      display: 'counter',
-      onPlates: true,
-    }));
-  });
+  await play(twenty);
   await rows().first().waitFor();
   assert((await rows().count()) === 20, 'every plate has its row');
   assert((await stageBoxIn(page).locator('[data-plate-more]').count()) === 20, 'each plate says “+N” for what doesn’t fit');
   const cut = await rows().evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth + 1).length);
   assert(cut === 0, `no row is wider than its plate (${cut} cut off)`);
+
+  section('A plate’s “+N” opens the rest of that player’s tokens: drag one or click it for Give to… (one window)');
+  {
+    const list = () => plateMoreIn(page);
+    const lines = () => list().locator('[data-plate-more-line]');
+    const more = (/** @type {number} */ i) => plates().nth(i).locator('[data-plate-more]');
+    const pickerIs = () =>
+      plates().evaluateAll((els) =>
+        els
+          .filter((el) => el.classList.contains('picker'))
+          .map((el) => el.getAttribute('data-player-id'))
+          .join(),
+      );
+    const lineText = async (/** @type {number} */ i) => (await lines().nth(i).innerText()).replace(/\s+/g, ' ').trim();
+    /** Whether `l` lies inside the host panel and clear of the stage viewers see. */
+    const inPanel = async (/** @type {import('playwright-core').Locator} */ l) => {
+      const b = await box(l);
+      const p = await box(hostPanelIn(page));
+      const st = await box(stageBoxIn(page));
+      const inside = b.x >= p.x - 1 && b.y >= p.y - 1 && b.x + b.width <= p.x + p.width + 1 && b.y + b.height <= p.y + p.height + 1;
+      const clear = b.y >= st.y + st.height - 1 || b.y + b.height <= st.y + 1 || b.x >= st.x + st.width - 1 || b.x + b.width <= st.x + 1;
+      return inside && clear;
+    };
+    const tokens = ['f0', 'f1', 'f2', 'f3'];
+    // (P2 picks, so a change would show.)
+    const p2 = await box(plates().nth(1));
+    await page.mouse.click(p2.x + p2.width / 2, p2.y + 12);
+    await until(async () => (await pickerIs()) === 'p2', 5000);
+    const before = await pickerIs();
+    const tip = await more(0).getAttribute('title');
+    assert(tip === '4 more: 🎟 12, ❤ 12, ⭐ 12, 💎 12. Click for the list', `“+N” says what it stands for, and that a click lists them (${tip})`);
+    await more(0).click();
+    await list().waitFor();
+    const onPlate = await rows()
+      .nth(0)
+      .locator('[data-plate-chip="token"]')
+      .evaluateAll((els) => els.map((el) => el.getAttribute('data-token')));
+    const listed = await lines().evaluateAll((els) => els.map((el) => el.getAttribute('data-token')));
+    assert(
+      JSON.stringify(listed) === JSON.stringify(tokens.filter((t) => !onPlate.includes(t))),
+      `clicking P1’s “+N” lists exactly the chips her plate doesn’t show, in its order (${listed} | on the plate: ${onPlate})`,
+    );
+    assert((await list().getAttribute('aria-label')) === 'P1’s other tokens', `it’s named for her (${await list().getAttribute('aria-label')})`);
+    assert(before === 'p2' && (await pickerIs()) === before, `the click didn’t change the picker (${before} → ${await pickerIs()})`);
+    assert(await inPanel(list()), 'one window, the plates at the bottom: the list lies in the host panel, clear of the stage');
+    assert((await lines().first().getAttribute('title')) === '🎟 C0 12', `a line’s tooltip: “${await lines().first().getAttribute('title')}”`);
+    assert((await lineText(0)).includes('C0') && (await lineText(0)).includes('12'), `a line: its emoji, name and count (${await lineText(0)})`);
+
+    // Click a line: its token menu, in the panel; Give to P2… asks how many in the strip, so the list closes first.
+    await lines().first().click();
+    const give = openMenu(page).getByRole('menuitem', { name: 'Give to P2…' });
+    await give.waitFor();
+    assert(await inPanel(openMenu(page)), 'its token menu stays in the panel too');
+    await give.click();
+    await list().waitFor({ state: 'detached' });
+    const strip = confirmStrip(page);
+    await strip.getByRole('spinbutton', { name: 'How many' }).press('Enter');
+    await strip.waitFor({ state: 'detached' });
+    const given = await until(
+      async () => (await more(0).getAttribute('title'))?.includes('🎟 11') && (await more(1).getAttribute('title'))?.includes('🎟 13'),
+      5000,
+    );
+    assert(given, `Give to P2… moves one: P1 🎟 11, P2 🎟 13 (${await more(0).getAttribute('title')} | ${await more(1).getAttribute('title')})`);
+
+    // Drag a line onto another plate: one goes, the list stays open and follows; one Ctrl+Z takes it back.
+    await more(0).click();
+    await list().waitFor();
+    await lines().nth(1).dragTo(plates().nth(2));
+    const dragged = await until(async () => (await lineText(1)).includes('11') && (await more(2).getAttribute('title'))?.includes('❤ 13'), 5000);
+    assert(dragged, `a ❤ dragged from the list onto P3’s plate is hers, and the list follows: “${await lineText(1)}” (${await more(2).getAttribute('title')})`);
+    assert(await list().isVisible(), 'the list stays open through the drag');
+    const dragSaid = (await toastsIn(page).allInnerTexts()).join(' | ');
+    assert(dragSaid.includes('P1 gives 1 ❤ C1 to P3'), `the host is told what moved, as a plate drag says it (${dragSaid})`);
+    await page.keyboard.press('Control+z');
+    assert(await until(async () => (await lineText(1)).includes('12'), 5000), `one Ctrl+Z gives it back: “${await lineText(1)}”`);
+
+    // A click on another plate: the list closes, and that plate's player is the picker, in one click.
+    const p5 = await box(plates().nth(4));
+    await page.mouse.click(p5.x + p5.width / 2, p5.y + 12);
+    await list().waitFor({ state: 'detached' });
+    assert((await pickerIs()) === 'p5', `a click on P5’s plate closes the list and makes her the picker (${await pickerIs()})`);
+
+    // Esc closes it, and nothing else; "+N" again closes it too.
+    await more(0).click();
+    await list().waitFor();
+    await page.keyboard.press('Escape');
+    await list().waitFor({ state: 'detached' });
+    assert((await pickerIs()) === 'p5' && (await boardIn(stageBoxIn(page)).isVisible()), 'Esc closes the list and nothing else');
+    await more(0).click();
+    await list().waitFor();
+    await more(0).click();
+    await list().waitFor({ state: 'detached' });
+    assert(true, '“+N” clicked again closes it');
+
+    // ✎ Set… from a line asks in the strip: the list closes first.
+    await more(0).click();
+    await lines().first().click();
+    await openMenu(page).getByRole('menuitem', { name: '✎ Set…' }).click();
+    await list().waitFor({ state: 'detached' });
+    await strip.getByRole('textbox').waitFor();
+    const setSays = (await strip.innerText()).replace(/\s+/g, ' ').trim();
+    assert(setSays.includes('P1’s new 🎟 C0:'), `✎ Set… from a line closes the list and asks in the strip (${setSays})`);
+    await strip.getByRole('button', { name: 'Cancel' }).click();
+    await strip.waitFor({ state: 'detached' });
+  }
+
+  section('“+N” with the plates at the top, one window: the list and its menu stay in the panel');
+  await play((game) => {
+    twenty(game);
+    game.theme = { ...game.theme, scoreBar: 'top' };
+  });
+  await rows().first().waitFor();
+  await plates().nth(3).locator('[data-plate-more]').click();
+  await plateMoreIn(page).waitFor();
+  {
+    const l = plateMoreIn(page);
+    const b = await box(l);
+    const p = await box(hostPanelIn(page));
+    const st = await box(stageBoxIn(page));
+    assert(
+      b.y >= p.y - 1 && b.y + b.height <= p.y + p.height + 1 && (b.y >= st.y + st.height - 1 || b.x >= st.x + st.width - 1),
+      'the list lies in the panel, clear of the stage',
+    );
+    await l.locator('[data-plate-more-line]').first().click();
+    await openMenu(page).getByRole('menuitem', { name: 'Give to P1…' }).waitFor();
+    const m = await box(openMenu(page));
+    assert(
+      m.y >= p.y - 1 && m.y + m.height <= p.y + p.height + 1 && (m.y >= st.y + st.height - 1 || m.x >= st.x + st.width - 1),
+      'and so does a menu opened from one of its lines',
+    );
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await l.waitFor({ state: 'detached' });
+  }
+
+  section('“+N” in a headline round on a narrow plate: the score’s line is there, greyed');
+  await play((game) => {
+    twenty(game);
+    game.rounds[0].headline = 'f0';
+  });
+  await rows().first().waitFor();
+  {
+    const plus = plates().first().locator('[data-plate-more]');
+    const tip = await plus.getAttribute('title');
+    assert(tip?.startsWith('4 more: Score $0, ❤ 12'), `its tooltip names the score first (${tip})`);
+    await plus.click();
+    const first = plateMoreIn(page).locator('[data-plate-more-line]').first();
+    await first.waitFor();
+    const it = await first.evaluate((el) => ({ tag: el.tagName, text: el.textContent?.trim() }));
+    assert(it.tag === 'SPAN' && it.text === 'Score $0', `the score’s line: “Score $0”, not a button (${JSON.stringify(it)})`);
+    await page.keyboard.press('Escape');
+  }
+
+  section('“+N” with the audience window: the host’s copy opens the list by it; the audience page’s opens nothing');
+  await play(twenty, { dual: true });
+  await rows().first().waitFor();
+  {
+    const plus = plates().first().locator('[data-plate-more]');
+    await plus.click();
+    const l = plateMoreIn(page);
+    await l.waitFor();
+    const b = await box(l);
+    const c = await box(plus);
+    assert(
+      Math.abs(b.y + b.height + 6 - c.y) < 3 || Math.abs(b.y - (c.y + c.height + 6)) < 3,
+      `it opens by the “+N” (list ${Math.round(b.y)}–${Math.round(b.y + b.height)}, chip at ${Math.round(c.y)})`,
+    );
+    await page.keyboard.press('Escape');
+    await l.waitFor({ state: 'detached' });
+    const aud = page
+      .context()
+      .pages()
+      .find((p) => p !== page && p.url().endsWith('#audience'));
+    if (!aud) throw new Error('no audience window');
+    const audMore = aud.locator('[data-plate-more]').first();
+    await audMore.waitFor();
+    assert(
+      (await audMore.getAttribute('title'))?.endsWith('💎 12'),
+      `the audience page’s “+N” has the tooltip without the click (${await audMore.getAttribute('title')})`,
+    );
+    await audMore.click({ force: true });
+    await sleep(300);
+    assert((await plateMoreIn(page).count()) === 0 && (await plateMoreIn(aud).count()) === 0, 'and a click on it opens nothing');
+    await aud.close();
+  }
 
   section('A round’s headline token: the big number on the plates, the score on the row');
   await play((game) => {

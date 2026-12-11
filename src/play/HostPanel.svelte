@@ -246,6 +246,7 @@
     phoneChip,
     boxMenu = $bindable(null),
     playerVerbs = $bindable(null),
+    asking = $bindable(false),
     markSince = 0,
     goon = null,
     clicknote = null,
@@ -465,6 +466,11 @@
     boxMenu?: (() => StageItem[]) | null;
     /** What the boxes open here add to a player's menu, first in it (read back by the play screen: see playermenu.ts). */
     playerVerbs?: PlayerVerbs | null;
+    /**
+     * The strip asks something now (read back by the play screen: in one window the strip makes the tools row inert, so
+     * what's open there from outside it, a plate's "+N" list, closes first).
+     */
+    asking?: boolean;
     /** When the open clue opened (Play's: 0 after a reload): its players' marks count from then (a reopened tile starts afresh). */
     markSince?: number;
     /** The blue button's step and the check before going on (Play's: see goon.ts). */
@@ -1156,6 +1162,9 @@
         oncancel: () => (askCloseAudience = false),
       };
     return askcancel ?? slots.ask;
+  });
+  $effect(() => {
+    asking = !!ask;
   });
   // ↩ Put back (keep tile)'s question and a part's (a partner card's) share the strip: the newer one shows, the older one
   // is put away (answered no), so a press never seems to do nothing behind an old question.
@@ -2955,7 +2964,9 @@
     /* The tools row kept out there (something in it on, 📊 Scoreboard, a deal, or ⋯ Tools pressed):
        the moment's part keeps a few rows in sight, and the panel scrolls instead (the fixed bar's below). */
     .panel:not(.dual):not(.side):not(.foldtools) > .act,
-    .panel.foldtools:not(.dual):not(.side):has(> .toolsrow :global(:is([aria-pressed='true'], [aria-expanded='true'], .on, .warn, .cardsout, .winwarn)))
+    .panel.foldtools:not(.dual):not(.side):has(
+        > .toolsrow :global(:is([aria-pressed='true'], [aria-expanded='true'], .on, .warn, .cardsout, .winwarn, [data-plate-more-list]))
+      )
       > .act {
       min-height: min(150px, 34vh);
     }
@@ -3460,20 +3471,22 @@
   .toolsrow:empty {
     display: none;
   }
-  /* Folded in the Final's reveals (see revealFold), unless something in it is on: then it stays, and ⋯ Tools isn't
-     needed. */
-  .panel.foldtools > .toolsrow:not(:has(:global(:is([aria-pressed='true'], [aria-expanded='true'], .on, .warn, .cardsout, .winwarn)))) {
+  /* Folded in the Final's reveals (see revealFold), unless something in it is on (or a plate's "+N" list is open from
+     it): then it stays, and ⋯ Tools isn't needed. */
+  .panel.foldtools > .toolsrow:not(:has(:global(:is([aria-pressed='true'], [aria-expanded='true'], .on, .warn, .cardsout, .winwarn, [data-plate-more-list])))) {
     display: none;
   }
-  .panel.foldtools:has(> .toolsrow :global(:is([aria-pressed='true'], [aria-expanded='true'], .on, .warn, .cardsout, .winwarn))) .toolsfold {
+  .panel.foldtools:has(> .toolsrow :global(:is([aria-pressed='true'], [aria-expanded='true'], .on, .warn, .cardsout, .winwarn, [data-plate-more-list])))
+    .toolsfold {
     display: none;
   }
   /* The same for a slide's clips whose rows would push the fixed bar out of sight (see mediaFold). (Not kept out by
      🔇 Stop sounds: it's there whenever they play, and their rows have ■ and Shift+M stops them all.) */
-  .panel.mediafold > .toolsrow:not(:has(:global(:is([aria-pressed='true'], [aria-expanded='true'], .on, .warn, .cardsout, .winwarn)))) {
+  .panel.mediafold > .toolsrow:not(:has(:global(:is([aria-pressed='true'], [aria-expanded='true'], .on, .warn, .cardsout, .winwarn, [data-plate-more-list])))) {
     display: none;
   }
-  .panel.mediafold:has(> .toolsrow :global(:is([aria-pressed='true'], [aria-expanded='true'], .on, .warn, .cardsout, .winwarn))) .toolsfold {
+  .panel.mediafold:has(> .toolsrow :global(:is([aria-pressed='true'], [aria-expanded='true'], .on, .warn, .cardsout, .winwarn, [data-plate-more-list])))
+    .toolsfold {
     display: none;
   }
   /* Under the stage, with 🔇 Stop sounds, cards out or a 🎭 deal's state in the tools row (they come and go on the
