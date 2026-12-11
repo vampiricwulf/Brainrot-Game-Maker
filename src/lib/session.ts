@@ -2132,6 +2132,16 @@ export function clueName(game: Game, ref: ClueRef): string {
 export const valueWords = (clue: Pick<Clue, 'tileFace'>): string => clue.tileFace?.text?.replace(/\s+/g, ' ').trim() || '?';
 
 /**
+ * The open tile's value as viewers may see it now (the clue's caption, the phones' line, the panel's chip in one window):
+ * its words while it's hidden in play, else the value. `at`: currentClueInfo's.
+ */
+export const valueSaid = (
+  game: Pick<Game, 'settings'>,
+  session: Pick<Session, 'reveals' | 'scoreLog'>,
+  at: { round: Pick<BoardRound, 'id'>; clue: Clue; value: number },
+): string => (valueHidden(session, at.round.id, at.clue) ? valueWords(at.clue) : formatPoints(at.value, game.settings.currencySymbol));
+
+/**
  * A tile's name with its value hidden: "Memes Mystery" by its own words (cut at 24 characters), or "Memes ? (row 3)", by
  * its row so two hidden tiles of a category read apart in a list. Never its value, nor the 🎁 it wears as its face.
  */

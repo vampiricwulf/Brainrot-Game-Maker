@@ -405,6 +405,24 @@ describe('hostState (what the buzzer room is told)', () => {
     expect(hostState(game, session, newBuzz(), 0).colorPick).toBeUndefined();
   });
 
+  it('a tile’s value hidden in play: its caption says “?” or the tile’s words, and the value once the host shows it or points count', () => {
+    const { game, session } = setup();
+    const board = game.rounds[0] as BoardRound;
+    const clue = board.categories[0].clues[0];
+    Object.assign(clue, { value: 777, hideValue: true });
+    openClue(session, { round: 0, cat: 0, row: 0 }, game);
+    const said = () => hostState(game, session, buzzClueOpened(newBuzz(), true), 0);
+    expect(said().clue?.caption).toBe('Memes · ?');
+    expect(JSON.stringify(said())).not.toContain('777');
+    clue.tileFace = { text: 'Mystery' };
+    expect(said().clue?.caption).toBe('Memes · Mystery');
+    session.reveals = { [`value:${board.id}/${clue.id}`]: true };
+    expect(said().clue?.caption).toBe('Memes · $777');
+    session.reveals = undefined;
+    applyScore(session, game, ['a'], 777, 'x', clue.id);
+    expect(said().clue?.caption).toBe('Memes · $777');
+  });
+
   it('during a clue: the question words and caption only (the answer once it shows), never notes, hidden text or media', () => {
     const { game, session } = setup();
     openClue(session, { round: 0, cat: 0, row: 0 }, game);

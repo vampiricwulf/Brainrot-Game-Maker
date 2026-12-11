@@ -104,6 +104,7 @@ import {
   askedUp,
   askTag,
   tbTag,
+  valueSaid,
 } from './session';
 
 export interface BuzzState {
@@ -1532,9 +1533,9 @@ export function hostState(
     clue: info
       ? {
           // (A Daily Double's wager screen: no question yet. Its caption says Daily Double, not the tile's value: the
-          // wager is what's at stake.)
+          // wager is what's at stake. A value hidden in play: its tile's words, or "?", until it shows.)
           text: dd?.stage === 'splash' ? '' : questionText(shownQuestionSlide(session, info.clue), session.reveals),
-          caption: `${categoryLabel(info.category)} · ${dd ? 'Daily Double' : formatPoints(info.value, game.settings.currencySymbol)}`,
+          caption: `${categoryLabel(info.category)} · ${dd ? 'Daily Double' : valueSaid(game, session, info)}`,
         }
       : fin
         ? {
