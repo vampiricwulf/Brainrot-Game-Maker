@@ -460,7 +460,7 @@ export interface GameAudio {
   blocked?: Id;
   /** RPG: through a doorway (or a way that leads somewhere else). */
   doorway?: Id;
-  /** RPG: a player picks something up. */
+  /** A player picks something up (RPG), or is handed a 💠 Prize. */
   pickUp?: Id;
   /** Buying or selling in a shop. */
   coin?: Id;

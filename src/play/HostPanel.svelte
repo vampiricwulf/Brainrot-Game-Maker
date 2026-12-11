@@ -76,6 +76,7 @@
   import { awardJob, pressIds } from './flow';
   import MediaControls from './MediaControls.svelte';
   import CoverRow from './host/CoverRow.svelte';
+  import GiveRow from './host/GiveRow.svelte';
   import { peeks } from './host/peeks.svelte';
   import Peek from './host/Peek.svelte';
   import { localMedia } from '../lib/mediactl.svelte';
@@ -109,7 +110,7 @@
   import InlineAsk from './host/InlineAsk.svelte';
   import { setTypedScore } from './host/scoreset';
   import RpgHost from './rpg/RpgHost.svelte';
-  import type { RpgAsk } from './rpg/hostops';
+  import type { RpgAsk, TokenAskReq } from './rpg/hostops';
   import BoardHost from './boardgame/BoardHost.svelte';
   import { isMover } from './boardgame/bgops';
   import { raceLine, raceWonNow } from '../lib/boardgame';
@@ -168,6 +169,7 @@
     onback,
     oncancelclue,
     askcancel = null,
+    onasktoken,
     onreopen,
     onanswerkey,
     onundo,
@@ -329,6 +331,8 @@
      * status line's "check your 🖨 answer key" link while a clue's answer is hidden.
      */
     onanswerkey?: (save?: boolean) => void;
+    /** A token question for the strip (Play's askToken): 💠 Give's, for a one-of-a-kind token someone else holds. */
+    onasktoken?: (a: TokenAskReq) => void;
     onundo: () => void;
     onredo: () => void;
     onnextround: () => void;
@@ -1892,7 +1896,11 @@
 
   <SoundWarnings {dual} onhelp={onsound} />
   <MediaControls {dual} {game} {session} />
-  <CoverRow {game} {session} {dual} />
+  <!-- (One wrapping line: 💠 Give beside 🙈 Hidden here when both fit, else on a line of its own.) -->
+  <div class="here">
+    <CoverRow {game} {session} {dual} />
+    <GiveRow {game} {session} {selected} {dual} {onasktoken} />
+  </div>
 
   {#if showPlayers}
     <div
@@ -2988,6 +2996,20 @@
      row in RPG and board-game rounds, so less scrolling). */
   .panel.side.dual {
     width: clamp(420px, 36vw, 720px);
+  }
+  /* What's on stage to show or give, in one wrapping line (no line at all with neither). */
+  .here {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .here > :global(*) {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .here:not(:has(> *)) {
+    display: none;
   }
   /* The action row and its NEXT cell: the main button keeps its place at the right, level with the row's foot. */
   .act {

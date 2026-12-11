@@ -30,6 +30,7 @@ import {
   type Session,
 } from '../../lib/model';
 import { cardDone, draftDeltas, scoreCards, scoreCardsLeft, scoreDraft, wheelSpentUp, type ScoreCard } from '../../lib/overlay';
+import { prizeGivenTo } from '../../lib/prizes';
 import { partnerCandidates, partnerChoiceLabel, partnerPickStep, sidesOn } from '../../lib/partner';
 import {
   answerShowing,
@@ -817,7 +818,8 @@ function scoreItems(c: GoCtx): LeftItem[] {
       ],
     });
   }
-  const picked = c.selected.filter((id) => id !== ddId && !c.marks[id] && s.players.some((p) => p.id === id));
+  // (One handed a 💠 Prize on this visit got what the tile had for them.)
+  const picked = c.selected.filter((id) => id !== ddId && !c.marks[id] && !prizeGivenTo(s, info.clue.id, id) && s.players.some((p) => p.id === id));
   if (!picked.length) return out;
   const a = amountNow(c, info.value);
   // (A tile with no answer step: a pick there is often just whose go it is, so it's asked about only with points to give.)

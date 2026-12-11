@@ -49,7 +49,7 @@ describe('items pasted on the stage', () => {
     const was = clipboard.elements;
     // (As copied in the editor: the picture named after its file, the text box renamed in Layers.)
     clipboard.elements = [
-      { ...livePictureItem('m_secret', { w: 400, h: 300 }), name: 'secret-zqxw.png' },
+      { ...livePictureItem('m_secret', { w: 400, h: 300 }), name: 'secret-zqxw.png', gives: { token: 'prize-zqxw' } },
       { ...liveTextItem('The answer'), name: 'The answer layer' },
     ];
     try {
@@ -58,6 +58,8 @@ describe('items pasted on the stage', () => {
       expect(pasted.map((el) => el.kind)).toEqual(['image', 'text']);
       expect(pasted[0].name).toBe('Picture');
       expect(pasted[1].name).toBeUndefined();
+      // (Nor what a tile's picture gives, its 💠 Prize.)
+      expect(pasted[0].gives).toBeUndefined();
       expect(JSON.stringify(pasted)).not.toMatch(/zqxw|layer/);
     } finally {
       clipboard.elements = was;

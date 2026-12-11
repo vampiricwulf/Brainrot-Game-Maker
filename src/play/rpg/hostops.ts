@@ -96,6 +96,7 @@ import { describeAction, holdScores, needsPlayers, runAction, screenTargetWords,
 import { authored, HOST_VIEWER, maskedTokenLabel, PANEL_VIEWER, panelViewer, statSeenBy, statWords, type Viewer } from '../../lib/visibility';
 import { boardNow } from '../boardgame/bgops';
 import { teamsOn } from '../../lib/buzz';
+import { movePrize, prizeStands, type PrizeAsk } from '../../lib/prizes';
 import { buzzerOn } from '../../lib/remote.svelte';
 import { offersIn } from '../host/offered.svelte';
 import { blip } from '../../lib/live';
@@ -1415,13 +1416,14 @@ export function revealAsk(game: Game, session: Session, f: StatField, owner: str
  * What a token's menu asks its home for (the card under the chip in 👥 Players, or the host panel's strip): its new
  * value (✎ Set…), how many to give or drop (with more than one, or a masked one), or moving a one-of-a-kind token from
  * whoever holds it (＋ 1). `player`: whose token (GAME_OWNER for a game's or an opponent's). ▶ Spend never asks.
+ * `prize`: the move hands over a tile's 💠 Prize (the Give group's press), so its yes notes that too (movePrize).
  * No words here: tokenQuestion makes them as it's read, so a 🔒 token is masked once the audience window closes.
  */
 export type TokenAskReq =
   | { what: 'set'; field: string; player: string }
   | { what: 'give'; field: string; player: string; to: string }
   | { what: 'drop'; field: string; player: string }
-  | { what: 'move'; field: string; player: string };
+  | { what: 'move'; field: string; player: string; prize?: PrizeAsk };
 
 /** Where a token's menu was opened, and how it asks. */
 export interface TokenMenuCtx {
@@ -1606,7 +1608,18 @@ export function tokenQuestion(game: Game, session: Session, a: TokenAskReq, ctx:
     case 'move': {
       // (Whoever holds it now. Nobody else any more: nothing to ask.)
       const offer = uniqueOffer(game, session, f, a.player, ctx.viewer);
-      return offer && { text: offer.text, ok: 'Move', onok: () => moveToken(game, session, offer.from, a.player, f, 1, ctx.viewer) };
+      if (!offer) return null;
+      const { prize } = a;
+      // (The prize's tile closed meanwhile, or it went another way: nothing to ask either.)
+      if (prize && !prizeStands(game, session, prize)) return null;
+      return {
+        text: offer.text,
+        ok: 'Move',
+        onok: () =>
+          prize
+            ? movePrize(game, session, prize, offer.from, a.player, f, ctx.viewer, app.live)
+            : moveToken(game, session, offer.from, a.player, f, 1, ctx.viewer),
+      };
     }
   }
 }

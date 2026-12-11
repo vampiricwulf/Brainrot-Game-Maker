@@ -25,7 +25,7 @@ export const CUES: [CueKey, string, string][] = [
   ['step', 'Step', 'RPG: the party walks to the next screen'],
   ['blocked', 'Blocked', 'RPG: there’s no way that way'],
   ['doorway', 'Doorway', 'RPG: through a doorway, or a way that leads somewhere else'],
-  ['pickUp', 'Pick up', 'RPG: a player picks something up'],
+  ['pickUp', 'Pick up', 'A player picks something up, or is handed a prize'],
   ['coin', 'Coins', 'Buying or selling in a shop'],
   ['hurt', 'Damage', 'A token like HP going down (not when it’s spent, traded or given)'],
   ['finalThink', 'Final round think music', 'While the final question is up'],

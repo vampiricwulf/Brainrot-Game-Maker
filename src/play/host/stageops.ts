@@ -120,9 +120,9 @@ export function pasteItems(game: Game, session: Session, key: string): string | 
     // (An RPG screen's hotspot is never drawn: on the stage it would be a frame around nothing.)
     if (src.kind === 'shape' && src.hotspot) continue;
     const el: SlideElement = { ...JSON.parse(JSON.stringify(src)), id: newId() };
-    // (Copied from the board images or an RPG screen: their settings for there stay behind. A 🤫 secret one would be
+    // (Copied from the board images, an RPG screen or a tile (its 💠 Prize): their settings for there stay behind. A 🤫 secret one would be
     // on the stage with nothing to see.)
-    for (const k of ['behind', 'clickThrough', 'secret', 'role', 'hostNotes'] as const) delete (el as unknown as Record<string, unknown>)[k];
+    for (const k of ['behind', 'clickThrough', 'secret', 'role', 'hostNotes', 'gives'] as const) delete (el as unknown as Record<string, unknown>)[k];
     // (Named by what it is, as one put on here is: an editor's layer name, or its file's, would show in ⚙ Advanced
     // edit's Layers, on stream in one window.)
     delete el.name;
