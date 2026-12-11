@@ -140,7 +140,7 @@
   const round = $derived(currentFinal(session, game));
   /** A 💰 Everyone wagers tile that is up, if it's one. */
   const tile = $derived(wagerTile(session, game));
-  const title = $derived(tile ? wagerTitle(game, tile.ref) : round ? finalName(round) : 'the Final');
+  const title = $derived(tile ? wagerTitle(game, session, tile.ref, dual) : round ? finalName(round) : 'the Final');
   /** What the box's lines call it. */
   const thisOne = $derived(tile ? 'this tile' : 'this Final');
   /**

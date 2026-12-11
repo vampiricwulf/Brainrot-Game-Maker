@@ -47,8 +47,10 @@ import {
   reidRound,
   restyle,
   rowStep,
+  scaleValues,
   setClueType,
   setNoPass,
+  setValuesHidden,
   followDailyDoubles,
   setRowCount,
   stepClue,
@@ -719,6 +721,50 @@ describe('📽️ a Just slides tile', () => {
       setClueType(round, clue, type === 'dice' ? 'wheel' : 'dice');
       expect('noAnswer' in clue, type).toBe(false);
     }
+  });
+});
+
+describe('🙈 a tile’s hidden value', () => {
+  it('goes where the tile’s Value goes: copied, cleared, of any Type and scaled, it stays; a new row has none', () => {
+    const round = newRound('R', 2, [100, 200]);
+    const clue = round.categories[0].clues[0];
+    clue.hideValue = true;
+    clue.tileFace = { text: 'Mystery' };
+    expect(copyClue(clue).hideValue).toBe(true);
+    clearClue(clue);
+    expect([clue.hideValue, clue.tileFace]).toEqual([true, undefined]);
+    for (const opts of [{ slides: true }, { wager: true }, {}]) {
+      setClueType(round, clue, 'standard', opts);
+      expect(clue.hideValue).toBe(true);
+    }
+    setClueType(round, clue, 'dailyDouble');
+    scaleValues(round, 2);
+    expect(clue.hideValue).toBe(true);
+    insertRow(round, 0);
+    expect(round.categories.map((c) => c.clues.map((cl) => !!cl.hideValue))).toEqual([
+      [false, true, false],
+      [false, false, false],
+    ]);
+  });
+
+  it('a row or a category is hidden tile by tile, Empty tiles left as they are', () => {
+    const round = newRound('R', 3, [100, 200]);
+    const ticks = () => round.categories.map((c) => c.clues.map((cl) => !!cl.hideValue));
+    round.categories[1].clues[1].empty = true;
+    round.categories[2].clues[1].hideValue = true;
+    expect(setValuesHidden(round, { row: 1 }, true)).toBe(1);
+    expect(ticks()).toEqual([
+      [false, true],
+      [false, false],
+      [false, true],
+    ]);
+    expect(setValuesHidden(round, { cat: 0 }, true)).toBe(1);
+    expect(ticks()[0]).toEqual([true, true]);
+    expect(setValuesHidden(round, { row: 1 }, false)).toBe(2);
+    expect(setValuesHidden(round, { cat: 0 }, false)).toBe(1);
+    expect(ticks().flat().some(Boolean)).toBe(false);
+    // (Nothing left behind: only `true` is ever saved.)
+    expect(round.categories.some((c) => c.clues.some((cl) => 'hideValue' in cl))).toBe(false);
   });
 });
 

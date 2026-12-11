@@ -1,10 +1,29 @@
 import { describe, expect, it, vi } from 'vitest';
 import { announce } from '../../lib/announce';
 import { clipboard } from '../../lib/clipboard.svelte';
-import { newSession } from '../../lib/session';
+import { applyScore, newSession, openClue, undo } from '../../lib/session';
 import { livePictureItem, liveTextItem, setCover } from '../../lib/stageitems';
 import { jeopardyGame } from '../../lib/testgame';
-import { addText, deleteItem, duplicate, hideAllAgain, nudgeItem, pasteItems, rankHook, showAll, showNext, uncover } from './stageops';
+import { judgeAll, toReveals, wagerShow, WAGER_REF } from '../../lib/wagertile.fixtures';
+import { valueHidden } from '../../lib/hidden';
+import type { BoardRound } from '../../lib/model';
+import { leaveWagerTile, openWagerTile, redoAction, stepText, undoAction } from '../../lib/toolset';
+import {
+  addText,
+  deleteItem,
+  duplicate,
+  hideAllAgain,
+  nudgeItem,
+  pasteItems,
+  rankHook,
+  showAll,
+  showNext,
+  showValue,
+  uncover,
+  valueAway,
+  valueTitle,
+  valueTurn,
+} from './stageops';
 
 vi.mock('../../lib/announce', async (real) => ({ ...(await real<typeof import('../../lib/announce')>()), announce: vi.fn() }));
 
@@ -94,5 +113,92 @@ describe('🏅 a ranked cover uncovered', () => {
     } finally {
       rankHook.open = undefined;
     }
+  });
+});
+
+describe('👁 Show value', () => {
+  const REF = { round: 0, cat: 0, row: 1 };
+  /** A board whose second tile, worth 777, has its value hidden. */
+  function setup() {
+    const game = jeopardyGame();
+    const round = game.rounds[0] as BoardRound;
+    round.categories[0].title = 'Memes';
+    const clue = round.categories[0].clues[1];
+    Object.assign(clue, { value: 777, hideValue: true });
+    game.players = [{ id: 'a', name: 'Ann', color: '#e6194b' }];
+    const session = newSession(game);
+    session.intro = null;
+    vi.mocked(announce).mockClear();
+    return { game, session, round, clue, hidden: () => valueHidden(session, round.id, clue) };
+  }
+
+  it('is one step, its Undo and Redo that board’s values alone; one window’s words never hold the value', () => {
+    const { game, session, round, hidden } = setup();
+    // (Another board's, and a slide's card, shown since: an Undo of this one leaves them.)
+    showValue(game, session, REF, true);
+    expect([hidden(), session.actionLog?.length, said().at(-1)]).toEqual([false, 1, 'Value shown: Memes $777']);
+    session.reveals!['value:other/x'] = true;
+    session.reveals!['item:e1'] = true;
+    const shown = session.actionLog!.at(-1)!;
+    expect([stepText(shown, false), stepText(shown, true)]).toEqual(['Show value: Memes $777', 'Show value: Memes ? (row 2)']);
+    undoAction(session, game);
+    expect([hidden(), session.reveals]).toEqual([true, { 'value:other/x': true, 'item:e1': true }]);
+    redoAction(session, game);
+    expect([hidden(), session.reveals]).toEqual([
+      false,
+      { [`value:${round.id}/${(game.rounds[0] as BoardRound).categories[0].clues[1].id}`]: true, 'value:other/x': true, 'item:e1': true },
+    ]);
+    showValue(game, session, REF, false);
+    expect([hidden(), said().at(-1)]).toEqual([true, 'Value hidden again: Memes']);
+    // (Logged while the value showed: its words for one window still don't hold it.)
+    expect(stepText(session.actionLog!.at(-1)!, true)).toBe('Hide value: Memes ? (row 2)');
+  });
+
+  it('is offered while the value is hidden in play and no points show it; else V says why', () => {
+    const { game, session, clue } = setup();
+    expect(valueTurn(game, session, REF)).toEqual({ shown: false });
+    expect(valueTurn(game, session, { ...REF, row: 0 })).toEqual({ why: 'This tile’s value isn’t hidden' });
+    showValue(game, session, REF, true);
+    expect(valueTurn(game, session, REF)).toEqual({ shown: true });
+    showValue(game, session, REF, false);
+    applyScore(session, game, ['a'], 777, 'x', clue.id);
+    expect(valueTurn(game, session, REF)).toEqual({ why: 'Its value shows while its points count' });
+    undo(session);
+    expect(valueTurn(game, session, REF)).toEqual({ shown: false });
+    clue.empty = true;
+    expect(valueTurn(game, session, REF)).toEqual({ why: 'This tile’s value isn’t hidden' });
+  });
+
+  it('is not offered on a tile open and played for a wager; on the board it is', () => {
+    const { game, session, clue } = setup();
+    clue.type = 'dailyDouble';
+    expect(valueTurn(game, session, REF)).toEqual({ shown: false });
+    openClue(session, REF, game);
+    expect(valueTurn(game, session, REF)).toEqual({ why: 'This tile is played for a wager: its value shows once it’s judged' });
+    // (Another tile of the board isn't.)
+    Object.assign((game.rounds[0] as BoardRound).categories[1].clues[0], { hideValue: true });
+    expect(valueTurn(game, session, { round: 0, cat: 1, row: 0 })).toEqual({ shown: false });
+  });
+
+  it('is not offered on a 💰 Everyone wagers tile while it’s up, until a judgment shows it', () => {
+    const { game, session, clue } = wagerShow();
+    clue.hideValue = true;
+    expect(valueTurn(game, session, WAGER_REF)).toEqual({ shown: false });
+    openWagerTile(session, game, WAGER_REF);
+    expect(valueTurn(game, session, WAGER_REF)).toEqual({ why: 'This tile is played for a wager: its value shows once it’s judged' });
+    leaveWagerTile(session, game);
+    expect(valueTurn(game, session, WAGER_REF)).toEqual({ shown: false });
+    toReveals(session, game);
+    judgeAll(session, game);
+    expect(valueTurn(game, session, WAGER_REF)).toEqual({ why: 'Its value shows while its points count' });
+  });
+
+  it('says in its tooltip what viewers see in the value’s place', () => {
+    const { game, clue } = setup();
+    expect(valueTitle(game, REF, false, false)).toBe('Shows this tile’s value to everyone, on the board and here (V). Giving points shows it too.');
+    expect(valueTitle(game, REF, false, true)).toBe('Viewers see “?” in its place until you show it (V). Giving points shows it too.');
+    clue.tileFace = { text: 'Mystery' };
+    expect(valueTitle(game, REF, true, true)).toBe('Viewers see “Mystery” in its place again (V)');
+    expect([valueAway(clue), valueAway({})]).toEqual(['Viewers see “Mystery” until you show it', 'Viewers see “?” until you show it']);
   });
 });

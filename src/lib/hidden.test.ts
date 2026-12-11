@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { newGame, newImageEl, newShapeEl, newTextEl, type BoardSpace, type Session } from './model';
+import { newGame, newImageEl, newShapeEl, newTextEl, type BoardSpace, type ScoreEvent, type Session } from './model';
 import { newSession } from './session';
 import {
   coverSlidesAgain,
@@ -12,10 +12,12 @@ import {
   putShown,
   revealKey,
   revealSlice,
+  scoredTiles,
   seeScreen,
   setShown,
   slicePrefix,
   startsHidden,
+  valueHidden,
   winHidden,
   type Hideable,
 } from './hidden';
@@ -274,5 +276,63 @@ describe('hidden.ts: a board game’s How to win (MERGES-3-SPEC §W.3)', () => {
     expect(Object.keys(JSON.parse(s.actionLog![1].before))).toEqual(['reveals:win:r']);
     undoAction(s);
     expect(s.reveals).toEqual({ 'space:r/s1': true });
+  });
+});
+
+describe('hidden.ts: a tile’s value (🙈 Hidden in play)', () => {
+  const tile = (hideValue?: true, id = 'c1'): Extract<Hideable, { kind: 'value' }> => ({ kind: 'value', round: 'r', clue: { id, hideValue } });
+  const points = (over: Partial<ScoreEvent>): ScoreEvent => ({ id: 'e', ts: 1, playerId: 'p', delta: 100, reason: 'x', ...over });
+
+  it('is keyed by its round and tile, and the Undo slices cut it by the round', () => {
+    expect(revealKey(tile(true))).toBe('value:r/c1');
+    expect(isRevealKey('value:r/c1')).toBe(true);
+    for (const k of ['value:c1', 'value:r/', 'value:/c1', 'value:r/c1/x']) expect(isRevealKey(k), k).toBe(false);
+    expect(revealSlice('value:r/c1')).toBe('reveals:value:r');
+    expect(slicePrefix('reveals:value:r')).toBe('value:r/');
+    expect(hiddenLook(tile(true))).toBe('tile');
+  });
+
+  it('starts hidden when ticked, is shown by the record, and hidden again leaves no entry; a tile not ticked never is', () => {
+    const s = session();
+    expect([startsHidden(tile(true)), startsHidden(tile())]).toEqual([true, false]);
+    expect([hiddenNow(s, tile(true)), nameSecret(s, tile(true)), hiddenNow(s, tile())]).toEqual([true, true, false]);
+    setShown(s, tile(true), true, ['Show value: Memes $777', 'Show value: Memes ? (row 3)']);
+    expect(s.reveals).toEqual({ 'value:r/c1': true });
+    expect([hiddenNow(s, tile(true)), hiddenNow(s, tile(true, 'c2'))]).toEqual([false, true]);
+    expect(Object.keys(JSON.parse(s.actionLog![0].before))).toEqual(['reveals:value:r']);
+    undoAction(s);
+    expect([s.reveals, hiddenNow(s, tile(true))]).toEqual([undefined, true]);
+    putShown(s, tile(true), true);
+    putShown(s, tile(true), false);
+    expect(s.reveals).toBeUndefined();
+    // (Whatever the record says: the tick taken off in an edit.)
+    s.reveals = { 'value:r/c1': false };
+    expect(hiddenNow(s, tile())).toBe(false);
+  });
+
+  it('points that count for the tile show it, and an Undo of them hides it again', () => {
+    const s = session();
+    const { clue } = tile(true);
+    expect(valueHidden(s, 'r', clue)).toBe(true);
+    s.scoreLog = [points({ clueId: 'c1' })];
+    expect(valueHidden(s, 'r', clue)).toBe(false);
+    s.scoreLog[0].undone = true;
+    expect(valueHidden(s, 'r', clue)).toBe(true);
+    // A miss that cost nothing, and a 💰 wager tile's judgment.
+    s.scoreLog = [points({ clueId: 'c1', delta: 0, right: false })];
+    expect(valueHidden(s, 'r', clue)).toBe(false);
+    s.scoreLog = [points({ clueId: 'final:c1' })];
+    expect(valueHidden(s, 'r', clue)).toBe(false);
+    // Not its wheel's own points, another tile's, nor a question pop-up's.
+    s.scoreLog = [points({ toolTile: 'c1' }), points({ clueId: 'c2' }), points({ clueId: 'ask:c1' }), points({})];
+    expect([...scoredTiles(s.scoreLog)]).toEqual(['c2', 'ask:c1']);
+    expect(valueHidden(s, 'r', clue)).toBe(true);
+    // Nor a 💠 Prize given on it: a token isn't points.
+    s.scoreLog = [];
+    s.prizes = { el1: [{ clue: 'c1', to: 'p', token: 't', n: 1, at: 1 }] };
+    expect(valueHidden(s, 'r', clue)).toBe(true);
+    // Never one not ticked; and a set read once says the same.
+    expect(valueHidden(s, 'r', tile().clue)).toBe(false);
+    expect([valueHidden(s, 'r', clue, new Set(['c1'])), valueHidden(s, 'r', clue, new Set())]).toEqual([false, true]);
   });
 });

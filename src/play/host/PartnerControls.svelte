@@ -72,6 +72,7 @@
     setPartner,
     setPartnerPicker,
     setRecipients,
+    HIDDEN_WORTH,
     sharesText,
     swapParts,
     toKey,
@@ -94,7 +95,7 @@
     rivalsOn,
   } from '../../lib/partner';
   import { cardItems, cardLinks, cardWords, phoneCard } from '../../lib/phonecard';
-  import { clueName, nameList, partnerSteal, questionNext, stealersLeft } from '../../lib/session';
+  import { clueNameSeen, nameList, partnerSteal, questionNext, stealersLeft } from '../../lib/session';
   import { buzzerOn, remote, roomHasAnswers, roomHasCards, roomHasFiles, roomMembers } from '../../lib/remote.svelte';
   import { cardFileCounts, filesCounted, phoneCan, retryFiles, unputGone } from '../../lib/cardfiles.svelte';
   import { cardsFullText, partnerAnswerId, roomCardsFull, sendOf, teamsOn } from '../../lib/buzz';
@@ -119,6 +120,7 @@
     clue,
     dual = false,
     value,
+    worthHidden = false,
     marks,
     onspin,
     onclock,
@@ -144,6 +146,8 @@
     onclock: () => void;
     /** What the shares are of: the Amount box (the tile's value, unless the host changed it). */
     value: number;
+    /** One window, and that's the tile's value, hidden in play: the shares say "+?" and "−?" (goon.ts GoCtx.worthHidden). */
+    worthHidden?: boolean;
     /** Each player's mark on the clue since it opened (clueMarks): who's scored already. */
     marks: Record<Id, { right: boolean; delta: number }>;
     /** ✔ Got it (true) or ✘ Missed: both of the two in one step (each for themselves: `winner`, who of the others got it). */
@@ -182,7 +186,8 @@
   const candidates = $derived(partnerCandidates(session, s));
   /** Phone buzzer teams: each row is a team, and the words say so ("Which team picked it?"). */
   const noun = $derived(buzzerOn(game.settings) && teamsOn(game.settings) ? 'team' : 'player');
-  const where = $derived(session.currentClue ? clueName(game, session.currentClue) : '');
+  /** The tile on a card's copied words, as viewers may hear it (its value not while it's hidden). */
+  const where = $derived(session.currentClue ? clueNameSeen(game, session, session.currentClue) : '');
   const name = (id: Id | undefined) => (id ? (byId[id]?.name ?? '?') : '?');
 
   // The partner wheel on screen (under the scores too), and whether it's still spinning: the chips wait for it to land,
@@ -344,8 +349,10 @@
   const verdict = $derived(partnerVerdict(s, marks));
   /** Enter and Shift+Enter judge (nobody picked) once the clock runs: the buttons show their keys then. */
   const judgeKeys = $derived(s.stage === 'live' && !verdict.judged);
+  /** What the shares are worked out on: hidden, only their signs are said (partner.ts signed). */
+  const worth = $derived(worthHidden ? HIDDEN_WORTH : value);
   /** What ✔ Got it and ✘ Missed give now: to whoever of the two isn't scored yet (a miss nothing, if misses cost nothing). */
-  const gotShares = $derived(partnerShares(value, rules, s, true, marks));
+  const gotShares = $derived(partnerShares(worth, rules, s, true, marks));
   /**
    * Each for themselves (PartnerRules.rivals): the others still to be marked, each one the host can press as the one who
    * got it, and what ✔ gives then: "winner +$400 · Ann +$200" (names, points and parts only: never a guess's words).
@@ -356,13 +363,13 @@
   const rivalWon = $derived(rivals && rivalIds(s).some((id) => marks[id]?.right));
   const winnerShares = $derived.by(() => {
     if (!rivals) return '';
-    const all = partnerShares(value, rules, s, true, marks, rivalIds(s));
+    const all = partnerShares(worth, rules, s, true, marks, rivalIds(s));
     const first = all.find((x) => rivalIds(s).includes(x.id));
     // (The winner first: "winner +$400 · Ann +$200".)
     const shown = [...(first ? [first] : []), ...all.filter((x) => !rivalIds(s).includes(x.id))];
-    return sharesText(shown, (id) => (id === first?.id ? 'winner' : name(id)), sym);
+    return sharesText(shown, (id) => (id === first?.id ? 'winner' : name(id)), sym, worthHidden);
   });
-  const missShares = $derived(partnerShares(value, noLoss(rules, missesFreeNow(game, session)), s, false, marks));
+  const missShares = $derived(partnerShares(worth, noLoss(rules, missesFreeNow(game, session)), s, false, marks));
   /**
    * Steal on a miss (partner-clues spec §8.3): ✘ Missed let the others answer it, the two locked out. Who can still steal
    * it (not one of the two, nor one who missed the steal), and who did.
@@ -1475,7 +1482,7 @@
             title={verdict.judged ? 'Judged: Ctrl+Z takes it back' : judgeKeys ? 'Enter (nobody picked)' : 'Scores both now (Enter starts the countdown first)'}
             >✔ Got it{#if judgeKeys}{' '}<kbd aria-hidden="true">⏎</kbd>{/if}</button
           >
-          {#if !verdict.judged}<span class="small shares" data-judge-got>{sharesText(gotShares, name, sym)}{already}</span>{/if}
+          {#if !verdict.judged}<span class="small shares" data-judge-got>{sharesText(gotShares, name, sym, worthHidden)}{already}</span>{/if}
         {/if}
         <button
           class:bad={!handStep}
@@ -1488,7 +1495,7 @@
         {#if verdict.judged}
           <span class="small" data-judged>Judged: {marksText(s, marks, name, sym)}</span>
         {:else}
-          <span class="small shares" data-judge-missed>{sharesText(missShares, name, sym)}{already}</span>
+          <span class="small shares" data-judge-missed>{sharesText(missShares, name, sym, worthHidden)}{already}</span>
         {/if}
         {#if handStep}
           <span class="end">
@@ -1551,7 +1558,8 @@
               i + 1,
             )}
           {/each}
-          <span class="muted">Enter: right +{formatPoints(value, sym)} · Shift+Enter: wrong −{formatPoints(value, sym)}</span>
+          {@const pts = worthHidden ? '?' : formatPoints(value, sym)}
+          <span class="muted">Enter: right +{pts} · Shift+Enter: wrong −{pts}</span>
         {/if}
       </div>
     {/if}

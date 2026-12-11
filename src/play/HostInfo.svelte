@@ -56,6 +56,8 @@
   import { boardNow, busyZones } from './boardgame/bgops';
   import { app } from '../lib/app.svelte';
   import { tileToolUp } from '../lib/live';
+  import { valueHidden } from '../lib/hidden';
+  import { valueAway } from './host/stageops';
   import { dealHeld, dealOut } from '../lib/deals';
   import { sidesOn, sidesText, toKey } from '../lib/partner';
   import ShrinkButton from './host/ShrinkButton.svelte';
@@ -249,7 +251,11 @@
   {#if session.phase === 'clue' && info}
     <div class="meta">
       <span class="cat">{categoryLabel(info.category)}</span>
-      <span class="val">{formatPoints(info.value, sym)}</span>
+      {#if valueHidden(session, info.round.id, info.clue)}
+        <span class="val" title={valueAway(info.clue)}>{formatPoints(info.value, sym)} 🙈</span>
+      {:else}
+        <span class="val">{formatPoints(info.value, sym)}</span>
+      {/if}
     </div>
     {#if session.dd}
       <!-- (Before the question, the wager in the host's box, typed or sent from a phone: this column is never on stream.) -->
@@ -332,7 +338,9 @@
     {/if}
   {:else if session.phase === 'final' && finalRound}
     <div class="meta"
-      ><span class="cat">{wager ? wagerTitle(game, wager.ref) : `${finalName(finalRound)}${finalRound.category ? ` · ${finalRound.category}` : ''}`}</span></div
+      ><span class="cat"
+        >{wager ? wagerTitle(game, session, wager.ref, true) : `${finalName(finalRound)}${finalRound.category ? ` · ${finalRound.category}` : ''}`}</span
+      ></div
     >
     {@const slides = questionSlides(finalRound)}
     {@const at = clueSlideIndex(session, finalRound)}

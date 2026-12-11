@@ -1002,15 +1002,24 @@ export function partnerVerdict(s: Parts, marks: Record<Id, Mark>): { judged: boo
   return { judged: players.length > 0 && players.every((p) => !!marks[p.id]), got: guessers.some((p) => !!marks[p.id]?.right) };
 }
 
-/** "+$400", "−$200", "$0". */
-const signed = (n: number, sym: string) => `${n > 0 ? '+' : ''}${formatPoints(n, sym)}`;
+/**
+ * What partnerShares works on while the tile's value is hidden in one window: only the shares' signs are said then
+ * (signed), by the rules' percentages, so a tile worth 0 reads as any other.
+ */
+export const HIDDEN_WORTH = 10_000;
 
-/** What ✔ Got it or ✘ Missed gives, by its button: "Bob +$400 · Ann +$200" (a 0 left out; none at all: "no points"). */
-export function sharesText(shares: { id: Id; points: number }[], name: (id: Id) => string, sym: string): string {
+/** "+$400", "−$200", "$0". `hidden` (shares of HIDDEN_WORTH): "+?", "−?", "$0". */
+export const signed = (n: number, sym: string, hidden = false) => (hidden && n ? (n > 0 ? '+?' : '−?') : `${n > 0 ? '+' : ''}${formatPoints(n, sym)}`);
+
+/**
+ * What ✔ Got it or ✘ Missed gives, by its button: "Bob +$400 · Ann +$200" (a 0 left out; none at all: "no points").
+ * `hidden`: "Bob +? · Ann +?" (see signed).
+ */
+export function sharesText(shares: { id: Id; points: number }[], name: (id: Id) => string, sym: string, hidden = false): string {
   return (
     shares
       .filter((x) => x.points)
-      .map((x) => `${name(x.id)} ${signed(x.points, sym)}`)
+      .map((x) => `${name(x.id)} ${signed(x.points, sym, hidden)}`)
       .join(' · ') || 'no points'
   );
 }

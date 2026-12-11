@@ -1,6 +1,7 @@
 <!-- The game board in stage coordinates (fills its parent). -->
 <script lang="ts">
   import { categoryLabel, clueValue, formatPoints, isBoard, isJustSlides, isWagerTile, type Clue, type ClueRef, type Game, type Session } from '../lib/model';
+  import { scoredTiles, startsHidden, valueHidden } from '../lib/hidden';
   import { rewardBadge } from '../lib/rewards';
   import { tilePrize, tileReward } from '../lib/session';
   import { liveGame } from '../lib/tokens';
@@ -8,6 +9,7 @@
   import { CAT_FLOOR, CAT_MIN, oneWord } from '../lib/boardfit';
   import { imgFallback, mediaUrls } from '../lib/media.svelte';
   import { altHeader, altTile } from '../lib/theme';
+  import { untrack } from 'svelte';
 
   let {
     game,
@@ -25,7 +27,7 @@
     /**
      * The host's own board with the audience window open (never on stream): a tile still to play that's a Daily Double,
      * a 🤝 partner clue, a 💰 Everyone wagers one, a ✍ one or a 📽️ Just slides one has a small badge in its corner, and its
-     * name says which.
+     * name says which; and one whose value viewers don't see has it in the other corner, "🙈 $400".
      */
     hostMarks?: boolean;
   } = $props();
@@ -63,6 +65,27 @@
   /** The board's values share one size: as big as the widest one allows (10 columns of "$1,000" shrink together). */
   const uid = $props.id();
   const valueGroup = `values-${uid}`;
+
+  /**
+   * The tiles with points that count: one given for shows its value (hidden.ts), read once for the whole board. (Keep it
+   * above the $effect.pre that reads it: that runs at once, as the board mounts.)
+   */
+  const scored = $derived(scoredTiles(session.scoreLog));
+
+  /** Tiles whose value viewers don't see, and those whose value just showed with the board up: it pops in (never as the board comes up). */
+  let hiddenWere = new Set<string>();
+  let popped = $state<Record<string, true>>({});
+  $effect.pre(() => {
+    const clues = (round?.categories ?? []).flatMap((c) => c.clues);
+    const now = new Set(clues.filter((c) => round && valueHidden(session, round.id, c, scored)).map((c) => c.id));
+    untrack(() => {
+      for (const { id } of clues) {
+        if (now.has(id)) delete popped[id];
+        else if (hiddenWere.has(id)) popped[id] = true;
+      }
+      hiddenWere = now;
+    });
+  });
 
   /**
    * The host's board is one Tab stop (a roving tabindex): the tile last focused, else the first playable one. The
@@ -165,13 +188,20 @@
         {@const clue = cat.clues[row]}
         {@const used = clue.empty || !!session.used[clue.id]}
         {@const points = clueValue(round, row, clue)}
+        <!-- 🙈 A value hidden in play: the tile's own words, or "?", until it shows; then the value takes the words' place
+             (a tile not hidden keeps its words all game). A picture with no words stays a picture either way. -->
+        {@const hides = startsHidden({ kind: 'value', round: round.id, clue })}
+        {@const hidden = valueHidden(session, round.id, clue, scored)}
+        {@const own = hides && !clue.tileFace?.text?.trim() ? '' : (clue.tileFace?.text ?? '')}
+        {@const words = hides && !hidden ? '' : own}
         <!-- 🎁 What a right answer also gives, as viewers may see it (never a 🔒 host-only counter or a secret item): a badge
              in the corner until the tile is played; a tile worth no points with no face of its own shows it as its face. -->
         {@const gives = used ? '' : rewardBadge(live, tileReward(round, cat, row, clue))}
-        {@const prizeFace = !!gives && !!tilePrize(live, round, cat, row, clue)}
+        {@const prizeFace = !hidden && !!gives && !!tilePrize(live, round, cat, row, clue)}
         <!-- (A prize face leads with 🎁, so viewers can tell it from a value.) -->
-        {@const value = prizeFace ? `🎁 ${gives}` : formatPoints(points, sym)}
+        {@const value = hidden ? '?' : prizeFace ? `🎁 ${gives}` : formatPoints(points, sym)}
         {@const mark = hostMarks && !used ? markOf(clue) : null}
+        {@const worth = hostMarks && !used && hidden ? formatPoints(points, sym) : ''}
         <!-- One Tab stop for the whole board (the arrow keys reach every tile, played ones too, for their menu). -->
         <button
           class="cell tile"
@@ -182,6 +212,8 @@
           class:gone={used && usedLook === 'hidden'}
           class:host-mark={!!mark}
           data-mark={mark?.[0]}
+          class:host-worth={!!worth}
+          data-worth={worth ? `🙈 ${worth}` : undefined}
           data-clue={clue.id}
           data-row={row}
           data-cat={ci}
@@ -194,24 +226,28 @@
           aria-disabled={used || undefined}
           onclick={(e) => !used && onpick?.({ round: session.currentRound, cat: ci, row }, e.detail === 0)}
           oncontextmenu={ontilemenu && !clue.empty ? (e) => ontilemenu(e, { round: session.currentRound, cat: ci, row }) : undefined}
-          aria-label="{categoryLabel(cat)} for {value}{gives && !prizeFace ? `, also gives ${gives}` : ''}{clue.empty
-            ? ', empty'
-            : used
-              ? ', played'
-              : mark
-                ? `, ${mark[1]}`
-                : ''}"
+          aria-label="{categoryLabel(cat)}{hidden && !words ? ', value hidden' : ` for ${hidden ? words : value}`}{gives && !prizeFace
+            ? `, also gives ${gives}`
+            : ''}{worth ? `, worth ${worth}, hidden from viewers` : ''}{clue.empty ? ', empty' : used ? ', played' : mark ? `, ${mark[1]}` : ''}"
         >
           {#if !used}
             {#if clue.tileFace?.image && mediaUrls[clue.tileFace.image]}
               <img src={mediaUrls[clue.tileFace.image]} alt="" draggable="false" onerror={imgFallback} />
             {/if}
-            {#if clue.tileFace?.text}
-              <span class="face" use:autofit={{ size: 84, enabled: true, cache: true, text: clue.tileFace.text }}><span>{clue.tileFace.text}</span></span>
+            {#if words}
+              <span class="face" use:autofit={{ size: 84, enabled: true, cache: true, text: words }}><span dir="auto">{words}</span></span>
             {:else if prizeFace}
-              <span class="face" data-tile-reward-face use:autofit={{ size: 84, min: 24, enabled: true, cache: true, text: value }}><span>{value}</span></span>
-            {:else if !clue.tileFace?.image}
-              <span class="face" use:autofit={{ size: 84, min: 24, noBreak: true, enabled: true, cache: true, group: valueGroup, text: value }}
+              <span
+                class="face"
+                class:popped={popped[clue.id]}
+                data-tile-reward-face
+                use:autofit={{ size: 84, min: 24, enabled: true, cache: true, text: value }}><span>{value}</span></span
+              >
+            {:else if !clue.tileFace?.image || (hides && own)}
+              <span
+                class="face"
+                class:popped={popped[clue.id]}
+                use:autofit={{ size: 84, min: 24, noBreak: true, enabled: true, cache: true, group: valueGroup, text: value }}
                 ><span class="v">{value}</span></span
               >
             {/if}
@@ -253,6 +289,10 @@
       var(--tile-drop, 0 0 0 transparent);
   }
   .fill {
+    animation: fill-in 0.35s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  }
+  /* (A hidden value shown: its face alone, the tile where it was.) */
+  .face.popped {
     animation: fill-in 0.35s cubic-bezier(0.3, 1.5, 0.5, 1) both;
   }
   @keyframes fill-in {
@@ -426,5 +466,18 @@
     font-size: 34px;
     line-height: 1;
     text-shadow: none;
+  }
+  .tile.host-worth::before {
+    content: attr(data-worth);
+    position: absolute;
+    z-index: 1;
+    top: 6px;
+    left: 10px;
+    max-width: calc(100% - 64px);
+    overflow: hidden;
+    font-size: 28px;
+    line-height: 1.2;
+    white-space: nowrap;
+    text-shadow: 2px 2px 0 var(--tile-shadow, #000);
   }
 </style>

@@ -1907,3 +1907,31 @@ describe('how many Daily Doubles and 🤝 partner clues a board has, wants and h
     expect(partners(r)).toEqual([null, 11, { want: 1, placed: 2 }, '2 on the board · all placed']);
   });
 });
+
+describe('a tile’s value hidden in play', () => {
+  it('is never in a line where viewers read it: a tile with something wrong is “A tile in” its round there', () => {
+    const { game, round, clue } = wagerShow();
+    game.settings.buzzer = true;
+    for (const c of round.categories) for (const cl of c.clues) Object.assign(cl, { value: 777, hideValue: true });
+    const [first, second, third] = round.categories[1].clues;
+    // (A wager tile's choices, a partner clue with no card, an empty card, a missing picture, a reward that points nowhere.)
+    Object.assign(clue, {
+      everyone: true,
+      choices: [
+        { id: '1', text: 'Paris' },
+        { id: '2', text: '' },
+      ],
+    });
+    setClueType(round, first, 'partner');
+    first.cards = [];
+    addCard(second);
+    third.questionSlide.elements.push(newImageEl('m_gone', 100, 100));
+    third.onRight = [{ id: 'r', do: 'stat', field: 'gone', op: 'add', amount: 1 }];
+    // (And a file the game lists, with nothing stored for it.)
+    game.media.push({ id: 'm_lost', name: 'lost.png', kind: 'image', mime: 'image/png', size: 1 });
+    third.questionSlide.elements.push(newImageEl('m_lost', 100, 100));
+    const lines = validate(game);
+    expect(lines.filter((p) => `${p.text}${p.player}`.includes('777')).length).toBeGreaterThanOrEqual(4);
+    for (const p of lines) for (const said of [p.quiet?.text ?? p.text, p.quiet?.player ?? p.quiet?.text ?? p.text]) expect(said).not.toContain('777');
+  });
+});

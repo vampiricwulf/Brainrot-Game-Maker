@@ -33,11 +33,8 @@
   import {
     boardRounds,
     cardSlides,
-    categoryLabel,
     clueCardName,
-    clueValue,
     finalName,
-    formatPoints,
     getClue,
     isFinal,
     isRpg,
@@ -72,7 +69,7 @@
     tileCard,
     tileNow,
   } from '../../lib/sentcards';
-  import { askedOnStream, currentClueInfo, currentFinal, finalReached, shownQuestionSlide, slidesRound } from '../../lib/session';
+  import { askedOnStream, clueNameHere, currentClueInfo, currentFinal, finalReached, shownQuestionSlide, slidesRound } from '../../lib/session';
   import { hideFromViewers } from '../../lib/sync.svelte';
   import { cardWindow, openCardWindow } from '../../lib/cardwindow.svelte';
   import { copyText } from '../standings';
@@ -212,12 +209,12 @@
    * Daily Double or partner clue is (the board never marks them).
    */
   const tiles = $derived.by((): FromEditor[] => {
-    const sym = game.settings.currencySymbol;
     const rounds = boardRounds(game);
     const out: FromEditor[] = [];
     for (const r of rounds) {
-      const prefix = rounds.length > 1 ? `${roundName(r, game.rounds.indexOf(r))} · ` : '';
-      for (const c of r.categories)
+      const round = game.rounds.indexOf(r);
+      const prefix = rounds.length > 1 ? `${roundName(r, round)} · ` : '';
+      for (const [cat, c] of r.categories.entries())
         c.clues.forEach((cl, row) => {
           if (cl.empty || (!dual && !session.used[cl.id] && cl.id !== openId)) return;
           cardSlides(cl).forEach((card, i) =>
@@ -225,7 +222,7 @@
               key: `${cl.id}/${card.id}`,
               clue: cl.id,
               card: card.id,
-              label: `${prefix}${categoryLabel(c)} ${formatPoints(clueValue(r, row, cl), sym)} · ${clueCardName(card, i)} · ${cardSummary(game, card)}`,
+              label: `${prefix}${clueNameHere(game, session, { round, cat, row }, dual)} · ${clueCardName(card, i)} · ${cardSummary(game, card)}`,
             }),
           );
         });

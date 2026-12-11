@@ -82,7 +82,14 @@ describe('the tile as a Final (wagerView, currentFinal)', () => {
     expect([view.phoneAnswersOff, view.category]).toEqual([false, 'Doge lore']);
     expect(session.currentClue).toBeNull();
     expect(wagerTile(session, game)).toEqual({ ref: WAGER_REF, round, cat: round.categories[0], clue });
-    expect(wagerTitle(game, WAGER_REF)).toBe('Everyone wagers · Doge lore $400');
+    expect(wagerTitle(game, session, WAGER_REF, false)).toBe('Everyone wagers · Doge lore $400');
+    // (Its value hidden in play: in one window the panel says it as viewers see it.)
+    clue.hideValue = true;
+    expect([wagerTitle(game, session, WAGER_REF, false), wagerTitle(game, session, WAGER_REF, true)]).toEqual([
+      'Everyone wagers · Doge lore ? (row 2)',
+      'Everyone wagers · Doge lore $400',
+    ]);
+    clue.hideValue = undefined;
     // Put away, its state stays (as a Final's), and no tile is up.
     session.phase = 'board';
     expect(currentFinal(session, game)).toBeUndefined();

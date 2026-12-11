@@ -41,11 +41,14 @@
     backToLastRound,
     currentFinal,
     clueName,
+    clueNameHere,
     clueReason,
+    clueSaid,
     clueScored,
     currentClueInfo,
     ddShowQuestion,
     describeStep,
+    undoneText,
     finalAdvance,
     finalBack,
     finalClock,
@@ -129,6 +132,7 @@
     rivalIds,
     rivalsOn,
     sendCards,
+    HIDDEN_WORTH,
     sharesText,
     stealOn,
     wasCopied,
@@ -444,6 +448,7 @@
   import { createPhones } from './host/phones.svelte';
   import { createPregame } from './host/pregame.svelte';
   import { createPartner } from './host/partner.svelte';
+  import { amountHidden } from './host/worth';
   import { createMidgame } from './host/midgame.svelte';
   import ShrinkDialog from '../editor/ShrinkDialog.svelte';
   import { openShrinkDialog, shrinkDialog } from '../lib/shrink/dialog.svelte';
@@ -484,6 +489,8 @@
     uncover,
     showAll,
     showNext,
+    showValue,
+    valueTurn,
     rankHook,
   } from './host/stageops';
   import { clipboard, copyFromMenu, pastingOurs } from '../lib/clipboard.svelte';
@@ -550,7 +557,24 @@
   let selected = $state<string[]>(ddUp?.playerId ? [ddUp.playerId] : !partnerUp && buzzUp?.phase === 'answering' && buzzUp.answering ? [buzzUp.answering] : []);
   /** The host panel's Amount row opened by hand (± Points…, or a number key in an RPG or board-game round). */
   let amountOpen = $state(false);
-  let amount = $state<number | null>(ddUp ? (ddUp.wager ?? null) : untrack(() => currentClueInfo(session, game)?.value ?? null));
+  let amount = $state<number | null>(
+    // (A question pop-up up over the tile: its worth, as it came up.)
+    ddUp
+      ? (ddUp.wager ?? null)
+      : untrack(() => (session.phase === 'clue' ? askedUp(session)?.value : undefined) ?? currentClueInfo(session, game)?.value ?? null),
+  );
+  /**
+   * The Amount is a number of its own, not the open tile's value (the host typed it, or it's a question pop-up's worth):
+   * in one window the panel says it while the tile's value is hidden in play. Off wherever the tile's value (or nothing)
+   * is put there: set the Amount with setAmount.
+   */
+  let amountOwn = $state(untrack(() => session.phase === 'clue' && typeof askedUp(session)?.value === 'number'));
+  function setAmount(n: number | null, own = false): void {
+    amount = n;
+    amountOwn = own;
+  }
+  /** What the Amount is as a tile opens: its value (at a Daily Double's question, the wager). */
+  const tileAmount = (): number | null => (session.dd?.stage === 'question' ? (session.dd.wager ?? null) : (currentClueInfo(session, game)?.value ?? null));
   let showLog = $state(false);
   /** The game has tokens or stats (or the show made some up): the toolset (tokens & stats, sheets) is in every round. */
   const toolsetOn = $derived(!!(game.statFields?.length || session.madeUp?.length));
@@ -782,7 +806,7 @@
     return bs ? turnKey(session.currentRound, bs) : '';
   });
   $effect(() => {
-    if (bgAmountKey) untrack(() => (amount = null));
+    if (bgAmountKey) untrack(() => setAmount(null));
   });
   // A slice's buttons kept under the landing box (its ↔ Move put the wheel away) go at the next turn, or once a wheel or
   // dice is up again (the next spin). (A round change drops them with its offers: dropOffersBut.)
@@ -2714,7 +2738,7 @@
     else openClue(session, ref, game);
     selected = [];
     const c = currentClueInfo(session, game);
-    amount = c?.value ?? null;
+    setAmount(c?.value ?? null);
     app.live.timer = null;
     app.live.overlay = null;
     delete app.live.toolTile;
@@ -3198,7 +3222,7 @@
     ddShowQuestion(session, game, playerId, wager);
     ddShownAt = Date.now();
     selected = [playerId];
-    amount = wager;
+    setAmount(wager);
     autoTimer();
   }
 
@@ -3239,7 +3263,7 @@
       return amount;
     },
     set amount(n: number | null) {
-      amount = n;
+      setAmount(n);
     },
     get ringOff() {
       return ringOff;
@@ -3530,12 +3554,21 @@
     return () => clearInterval(id);
   });
 
+  /** One window, and the Amount is the open tile's value, hidden in play (worth.ts): the checks and the shares don't say it. */
+  const worthMasked = $derived(amountHidden(game, session, dual, amount, amountOwn));
+  // The Amount box emptied while the value showed, or under a question pop-up, and the value hidden now: the Amount is the
+  // tile's again, as the box looks (empty, "?"). The host can't type back a value they can't see.
+  $effect(() => {
+    if (worthMasked && amount === null) untrack(() => setAmount(tileAmount()));
+  });
   /**
    * The open 🤝 partner clue as the blue button and the check read it (goon.ts PartnerNow): its wheel, the cards still
    * to hand out (names and who they're for, never their words), the clock, the verdict, a steal. This screen's and
    * lib's, never the 🤝 box's (H hides the box).
    */
   const partnerNow = $derived.by((): PartnerNow | null => {
+    // (Hidden, the shares' signs alone are said.)
+    const worth = () => (worthMasked ? HIDDEN_WORTH : partnerValue());
     void partnerTick;
     const s = partner;
     if (!s || !info) return null;
@@ -3578,11 +3611,12 @@
           : timerSeconds || clueTimer() || game.settings.defaultTimerSeconds || 30,
       clock: !t ? null : t.expired ? 'out' : { left: Math.max(0, Math.ceil(timerRemaining(t))), running: t.startedAt !== null },
       judged: partnerJudged,
-      got: sharesText(partnerShares(partnerValue(), rules, s, true, partnerMarks), (id) => playerName(session, id), sym),
+      got: sharesText(partnerShares(worth(), rules, s, true, partnerMarks), (id) => playerName(session, id), sym, worthMasked),
       missed: sharesText(
-        partnerShares(partnerValue(), noLoss(rules, missesFreeNow(game, session)), s, false, partnerMarks),
+        partnerShares(worth(), noLoss(rules, missesFreeNow(game, session)), s, false, partnerMarks),
         (id) => playerName(session, id),
         sym,
+        worthMasked,
       ),
       stealOn: stealOn(rules, game.settings),
       stealers: steal && !steal.by && !session.revealed && !t?.expired ? stealersLeft(session.players, steal, partnerMarks) : [],
@@ -3628,6 +3662,7 @@
       clockUp: !!app.live.timer && !app.live.timer.expired,
       cards: tileCardsLeft(),
       ddHidden: !dual && session.dd?.stage === 'question' && session.dd.draftFrom === 'phone' && !session.dd.shown,
+      worthHidden: worthMasked,
       missFree: missesFreeNow(game, session),
       wagerLimitsOff,
       ddPhone: !!session.dd?.playerId && wagerPhones.includes(session.dd.playerId),
@@ -4030,7 +4065,7 @@
   function clueFollow(a: ActionEvent): void {
     const id = (a.closed ?? a.opened)?.clueId ?? (a.closedWager ?? a.openedWager)?.clue;
     if (!id) return;
-    amount = null;
+    setAmount(null);
     selected = [];
     app.live.timer = null;
     delete app.live.toolTile;
@@ -4043,7 +4078,7 @@
     const b = session.remote?.buzz;
     if (dd?.stage === 'question' && dd.playerId) selected = [dd.playerId];
     else if (!session.partner && b?.clue === clueKey(session.currentClue) && b.phase === 'answering' && b.answering) selected = [b.answering];
-    amount = dd?.stage === 'question' ? (dd.wager ?? null) : (currentClueInfo(session, game)?.value ?? null);
+    setAmount(tileAmount());
   }
 
   /** The keys go on from tile `id` of the board that is back (the arrow keys move from it), not from the top of the page. */
@@ -4072,15 +4107,18 @@
    */
   function reopenTile(clueId: string, last = false): void {
     if (!session.used[clueId]) return toggleTile(clueId);
-    const ref = findClueRef(game, clueId);
-    const name = ref ? clueName(game, ref) : 'That tile';
     const keeps = keepsText(clueId);
     if (last && (reopenWagerTile(session, game, clueId) || (closedClue(session, clueId) && reopenClue(session, game, clueId)))) {
       clueFollow(session.actionLog!.at(-1)!);
-      return toast(`${name} is open again, as it was${keeps ? `: ${keeps}` : ''}`);
+      return toast(`${tileHere(clueId)} is open again, as it was${keeps ? `: ${keeps}` : ''}`);
     }
     toggleTile(clueId, !!keeps);
     if (keeps) takeBackAsk = clueId;
+  }
+  /** Tile `clueId` as the panel names it now (clueNameHere): read it after the act it says, as points show a hidden value. */
+  function tileHere(clueId: string): string {
+    const ref = findClueRef(game, clueId);
+    return ref ? clueNameHere(game, session, ref, dual) : 'That tile';
   }
   /** A tile put back on the board with points still given for it: the panel's strip offers to take them back. */
   let takeBackAsk = $state<string | null>(null);
@@ -4089,9 +4127,8 @@
     if (!id || session.phase !== 'board' || session.used[id]) return null;
     const keeps = keepsText(id);
     if (!keeps) return null;
-    const ref = findClueRef(game, id);
     return {
-      text: `${ref ? clueName(game, ref) : 'That tile'} is back on the board: ${keeps}.`,
+      text: `${tileHere(id)} is back on the board: ${keeps}.`,
       ok: '↶ Take them back',
       cancel: 'Keep them',
       onok: () => {
@@ -4099,7 +4136,7 @@
         // (One at a time, newest first: a switched verdict taken back brings back the mark it took, taken back next.)
         const counted = () => [...session.scoreLog].reverse().find((e) => !e.undone && tilePoints(e, id) && session.players.some((p) => p.id === e.playerId));
         for (let e = counted(), n = 0; e && n < 1000; e = counted(), n++) toggleEvent(session, e.id);
-        toast(`Took back the points for ${ref ? clueName(game, ref) : 'that tile'} (📜 Log: ↩ Count again gives them back)`);
+        toast(`Took back the points for ${findClueRef(game, id) ? tileHere(id) : 'that tile'} (📜 Log: ↩ Count again gives them back)`);
       },
       oncancel: () => (takeBackAsk = null),
     };
@@ -4120,7 +4157,7 @@
     if (ownPlayers(session)?.setup) return back();
     if (!id || !ref || (!session.revealed && !clueScored(session, id) && !prizeGivenHere(session, id))) return cancelClue();
     back();
-    if (session.phase === 'board' && session.used[id]) toast((usedUpSaid = `${clueName(game, ref)} used up · Ctrl+Z or ↶ Reopen opens it again`));
+    if (session.phase === 'board' && session.used[id]) toast((usedUpSaid = `${tileHere(id)} used up · Ctrl+Z or ↶ Reopen opens it again`));
   }
 
   /** escClue's toast, said last: it goes once the board does (another tile opens, the round moves on). */
@@ -4139,9 +4176,10 @@
    */
   function toggleTile(clueId: string, quiet = false): void {
     const ref = findClueRef(game, clueId);
-    const name = ref ? clueName(game, ref) : 'That tile';
-    const text = session.used[clueId] ? `${name} back on the board` : `${name} marked as played`;
-    logged(session, text, () => toggleUsed(session, clueId));
+    const say = (name: string) => (session.used[clueId] ? `${name} back on the board` : `${name} marked as played`);
+    const [text, hidden] = ref ? clueSaid(game, ref, say) : [say('That tile')];
+    logged(session, text, () => toggleUsed(session, clueId), undefined, hidden);
+    const name = tileHere(clueId);
     if (!quiet) toast(session.used[clueId] ? `${name} marked as played` : `${name} is back on the board`);
   }
 
@@ -4157,18 +4195,22 @@
     const pic = momentKey ? placedUnder(e) : undefined;
     const lead: MenuEntry[] = pic ? [...placedEntries(pic), { sep: true }] : [];
     const at = boardPoint(e);
+    const value = valueTurn(game, session, ref);
     if (!session.used[clue.id])
       return momentMenuAt(e, at, [
         ...lead,
-        { heading: clueName(game, ref) },
+        { heading: tileHere(clue.id) },
         { label: VERBS.tileOpen.label, keys: 'Enter', onclick: () => pick(ref) },
         { label: VERBS.tileSkip.label, onclick: () => toggleTile(clue.id) },
+        ...('shown' in value
+          ? [{ label: (value.shown ? VERBS.valueHide : VERBS.valueShow).label, keys: 'V', onclick: () => showValue(game, session, ref, !value.shown) }]
+          : []),
       ]);
     const scored = session.scoreLog.filter((x) => !x.undone && tilePoints(x, clue.id));
     const prizes = prizesSaid(game, session, clue.id, panelViewer(!dual));
     momentMenuAt(e, at, [
       ...lead,
-      { heading: clueName(game, ref) },
+      { heading: tileHere(clue.id) },
       {
         heading: scored.length
           ? scored.map((x) => `${playerName(session, x.playerId)} ${x.delta < 0 ? '' : '+'}${formatPoints(x.delta, sym)}`).join(', ')
@@ -4177,6 +4219,27 @@
       ...(prizes ? [{ heading: prizes }] : []),
       { label: VERBS.tileReopen.label, onclick: () => reopenTile(clue.id) },
     ]);
+  }
+
+  /**
+   * V: 👁 Show value, or 🙈 Hide value again, of the tile that's open, or on the board of the one the keys are on; with
+   * nothing to show there it says why.
+   */
+  function valueKey(): void {
+    const on = document.activeElement;
+    const ref =
+      session.phase === 'board'
+        ? on instanceof HTMLElement && on.matches('.play .stage-box .tile[data-clue]')
+          ? findClueRef(game, on.dataset.clue!)
+          : null
+        : session.phase === 'clue'
+          ? session.currentClue
+          : wagerTile(session, game)?.ref;
+    if (session.phase === 'board' && !session.intro && !ref) return hint('V shows a tile’s hidden value: move to the tile with the arrows first');
+    if (!ref) return;
+    const turn = valueTurn(game, session, ref);
+    if ('why' in turn) return hint(turn.why);
+    showValue(game, session, ref, !turn.shown);
   }
 
   /** Where a pointer is on the host's stage, in stage pixels (from anywhere on it: a tile, the board). */
@@ -4191,7 +4254,7 @@
     goToRound(session, game, session.currentRound + delta);
     app.live.timer = null;
     selected = [];
-    amount = null;
+    setAmount(null);
     if (session.intro?.stage === 'title') introCue();
     winnerCue();
     boardFocus();
@@ -4297,7 +4360,7 @@
     whoWasWhoOff();
     startTiebreaker(session);
     selected = [];
-    amount = 0;
+    setAmount(0);
     app.live.timer = null;
     // (⚖ Rules' "Start the countdown when a question shows": its own seconds, else the game's.)
     autoTimer();
@@ -4383,7 +4446,7 @@
       s.remote = room;
     } else s.remote = session.remote;
     selected = [];
-    amount = null;
+    setAmount(null);
     // (Viewers' card says "Rematch! Starting soon…".)
     app.live = { ...newLive(), rematch: true };
     app.session = s;
@@ -4431,7 +4494,7 @@
     const shut = session.phase === 'board' ? lastAction(session)?.closedWager?.clue : undefined;
     if (shut && findClueRef(game, shut)?.round === session.currentRound) {
       selected = [];
-      amount = null;
+      setAmount(null);
       return tileFocus(shut);
     }
     if (session.phase === 'final' && session.finalStep === 'question') thinkClock();
@@ -4547,14 +4610,10 @@
     const a = session.actionRedo?.at(-1);
     if (from === 'action' && a) return `${stepText(a, !dual)}${inRound(a)}`;
     const top = session.scoreLog.find((e) => e.id === session.redoStack.at(-1));
-    return top
-      ? describeStep(
-          session,
-          session.scoreLog.filter((e) => e.undone && stepOf(e) === stepOf(top) && session.redoStack.includes(e.id)),
-          sym,
-          !dual,
-        )
-      : null;
+    if (!top) return null;
+    const events = session.scoreLog.filter((e) => e.undone && stepOf(e) === stepOf(top) && session.redoStack.includes(e.id));
+    const text = describeStep(session, events, sym, !dual);
+    return dual ? text : undoneText(session, game, events, text);
   });
 
   /**
@@ -4618,7 +4677,8 @@
     stealFollow(events);
     buzzFollow(events, true);
     timerFollow(events, true);
-    return describeStep(session, events, sym, !dual, game);
+    const text = describeStep(session, events, sym, !dual, game);
+    return dual ? text : undoneText(session, game, events, text);
   }
 
   /**
@@ -5820,7 +5880,7 @@
    * blue button's step.
    */
   function partnerMoment(s: NonNullable<typeof partner>): Moment {
-    const heading = `🤝 Partner clue · ${info ? clueName(game, session.currentClue!) : ''}`;
+    const heading = `🤝 Partner clue · ${info ? tileHere(info.clue.id) : ''}`;
     if (s.stage === 'pick') {
       // (Shift+Esc, as the box's ↩ Put back and the check show it; Esc puts it back too while the wheel's away.)
       const exits = [putBackItem('Shift+Esc')];
@@ -5965,7 +6025,7 @@
     const round = finalRound;
     const f = session.final;
     const tile = wagerTile(session, game);
-    const heading = tile ? wagerTitle(game, tile.ref) : round ? finalName(round) : 'Final';
+    const heading = tile ? wagerTitle(game, session, tile.ref, dual) : round ? finalName(round) : 'Final';
     if (!f) return { heading, steps: [] };
     const noun = pregameTeams ? 'team' : 'player';
     const step = session.finalStep ?? 'wagers';
@@ -6074,10 +6134,10 @@
     // A Daily Double's splash: who picked it and the wager are typed in its box; Show question ▶ is the blue button's (with
     // one missing, the keys go to the Wager box).
     if (session.phase === 'clue' && info && session.dd?.stage === 'splash')
-      return { heading: `⭐ Daily Double · ${clueName(game, session.currentClue!)}`, steps: [], exits: [putBackItem('Esc')] };
+      return { heading: `⭐ Daily Double · ${clueNameHere(game, session, session.currentClue!, dual)}`, steps: [], exits: [putBackItem('Esc')] };
     if (session.phase === 'clue' && info)
       return {
-        heading: `${session.dd ? '⭐ Daily Double · ' : ''}${clueName(game, session.currentClue!)}`,
+        heading: `${session.dd ? '⭐ Daily Double · ' : ''}${clueNameHere(game, session, session.currentClue!, dual)}`,
         steps: clueSteps(),
         exits: [doneItem(), putBackItem('Shift+Esc')],
       };
@@ -6589,11 +6649,11 @@
     set selected(ids: string[]) {
       selected = ids;
     },
-    get amount() {
-      return amount;
+    askAmount(n: number) {
+      setAmount(n, true);
     },
-    set amount(n: number | null) {
-      amount = n;
+    tileAmountBack() {
+      setAmount(tileAmount());
     },
     get bgSteps() {
       return bgSteps;
@@ -7025,6 +7085,10 @@
             hint('🏅 Rank closed: nothing given');
           } else openRank();
         } else if (showNext(game, session, slideNow, itemsNow) < 0) hint('Nothing hidden on stage');
+        break;
+      // V: 👁 Show value (an RPG round's V is its map, above).
+      case 'v':
+        if (!e.shiftKey) valueKey();
         break;
       case 'p':
         // Who's up (whosup.ts). Shift+P passes it on: ⏭ the next seat picks (as the ★ picker chip's), or a board game's
@@ -7906,6 +7970,7 @@
         missFree={deductFree}
         bind:selected
         bind:amount
+        bind:amountOwn
         bind:adjust={amountOpen}
         bind:rpgObject
         bind:rpgSelObjects

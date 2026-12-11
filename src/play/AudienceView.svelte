@@ -46,6 +46,7 @@
     askedSlides,
     askedOnStream,
     askedUp,
+    valueSaid,
     wagerTile,
   } from '../lib/session';
   import { everyoneElse, manyVerb, partnerRoles, partnerRules, partSides, raceVerb, rivalPart, rivalsOn, sideIds, sidesOn } from '../lib/partner';
@@ -442,9 +443,12 @@
   const pipsW = (of: number) => (of > PIPS_MAX ? 180 : 50 * of + 22);
   /** The clue's caption is up (bottom left): pops along the foot go above it. */
   const captionUp = $derived(!!stream?.clueCaption && session.phase === 'clue' && !own?.setup);
-  /** The clue's caption: "Movies · $400" ("Movies · Daily Double", a partner clue's "Movies · $400 · 🤝"). */
+  /**
+   * The clue's caption: "Movies · $400" ("Movies · Daily Double", a partner clue's "Movies · $400 · 🤝"), a value hidden in
+   * play as its tile's words, or "Movies · ?".
+   */
   const captionText = $derived(
-    info ? `${categoryLabel(info.category)} · ${session.dd ? 'Daily Double' : formatPoints(info.value, sym)}${pt ? ' · 🤝' : ''}` : '',
+    info ? `${categoryLabel(info.category)} · ${session.dd ? 'Daily Double' : valueSaid(game, session, info)}${pt ? ' · 🤝' : ''}` : '',
   );
   const decorBehind = $derived((round?.decor ?? []).filter((d) => d.behind));
   const decorAbove = $derived((round?.decor ?? []).filter((d) => !d.behind));

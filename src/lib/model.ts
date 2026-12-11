@@ -96,9 +96,10 @@ export interface Gives {
 /**
  * A thing in Session.reveals (hidden.ts): a slide or stage item by its id, an RPG object by its world and id, a board
  * space by its round and id, an RPG map screen (its place on the viewers' map) by its world and id, a board game's How
- * to win by its round (`win:<round>/rule`: one per round, its fixed `/rule` so the record's Undo slices cut it as the rest).
+ * to win by its round (`win:<round>/rule`: one per round, its fixed `/rule` so the record's Undo slices cut it as the rest),
+ * a tile's hidden value by its round and the tile.
  */
-export type RevealKey = `item:${Id}` | `object:${Id}/${Id}` | `space:${Id}/${Id}` | `screen:${Id}/${Id}` | `win:${Id}/rule`;
+export type RevealKey = `item:${Id}` | `object:${Id}/${Id}` | `space:${Id}/${Id}` | `screen:${Id}/${Id}` | `win:${Id}/rule` | `value:${Id}/${Id}`;
 /** What the host showed (true) or hid (false) this show, by RevealKey. */
 export type Reveals = Partial<Record<RevealKey, boolean>>;
 
@@ -734,6 +735,12 @@ export interface Clue extends QuestionParts {
   id: Id;
   /** Overrides round.values[row]; null means inherit. */
   value: number | null;
+  /**
+   * 🙈 Hidden in play: viewers see the tile's own words (tileFace.text), or "?", in place of its value until the host
+   * shows it (hidden.ts, kind 'value') or points on the tile count. Only `true` is kept. Play never reads it: it asks
+   * hidden.ts' valueHidden, or one of the tile's names (session.ts).
+   */
+  hideValue?: true;
   type: ClueType;
   questionSlide: Slide;
   answerSlide: Slide;
@@ -3371,6 +3378,7 @@ function repairGame(g: Game): void {
           // (A 💰 wager tile never plays by it. Beside any other type it stays: a tile ticked No answer before 📽️ Just
           // slides was a Type.)
           if (cl.noAnswer !== undefined && (cl.noAnswer !== true || cl.wager)) delete cl.noAnswer;
+          if (cl.hideValue !== undefined && cl.hideValue !== true) delete cl.hideValue;
           // 🎁 (null: none, the row's ignored; anything else not a list goes.)
           if (cl.onRight !== undefined && cl.onRight !== null) {
             const list = rewardList(cl.onRight);

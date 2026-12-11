@@ -171,6 +171,10 @@ export const VERBS = {
   tileSkip: { label: '✓ Mark as played (skip it)' },
   tileReopen: { label: '↩ Put back on the board' },
 
+  // ---------- A tile's value hidden in play (the status line, the tile's menu): its tooltips are stageops.ts' valueTitle ----------
+  valueShow: { label: '👁 Show value', key: 'V' },
+  valueHide: { label: '🙈 Hide value', key: 'V' },
+
   // ---------- A tie at the end (its box; ↩ Back to results from the tiebreaker is FLOW's) ----------
   tiebreakerClue: { label: '❓ Tiebreaker clue' },
   rollOff: { label: '🏁 Roll-off for the win', key: 'O' },

@@ -76,6 +76,7 @@ const tile = (who = 'tile', more: Partial<Clue> = {}): Clue => ({
   ...newClue(),
   ...parts(who, 'picker'),
   value: 350,
+  hideValue: true,
   everyone: true,
   timerSeconds: 12,
   mustPlay: true,

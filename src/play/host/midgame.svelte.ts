@@ -32,12 +32,15 @@ export interface MidgameHost {
   readonly bgAmountKey: string;
   /** A board game's mover result that has no number (a slice's words). */
   readonly bgNoNumber: string | null;
-  /** Who's selected, the Amount box, the Steps box, the 👥 Players dialog and the hidden controls (Play keeps them). */
+  /** Who's selected, the Steps box, the 👥 Players dialog and the hidden controls (Play keeps them). */
   selected: string[];
-  amount: number | null;
   bgSteps: number | null;
   showPlayers: boolean;
   hideControls: boolean;
+  /** The Amount box holds a question pop-up's worth. */
+  askAmount(worth: number): void;
+  /** The Amount box holds the open tile's value again (a Daily Double's wager at its question). */
+  tileAmountBack(): void;
   catchUp(added?: string[]): void;
   dropPartnerWheel(): void;
   stopPairClock(): void;
@@ -69,6 +72,8 @@ export function createMidgame(host: MidgameHost) {
   // A question pop-up ("worth 100", Session.asked): its value goes in the Amount box, as a tile's does when it opens.
   // (Once per firing: by its id, so a reload or an Undo that brings it back doesn't type over the box again.)
   let askedId = untrack(() => session.asked?.id ?? '');
+  /** Its worth took the open tile's place there: once it's put away the Amount is the tile's again (its worth, should it come back). */
+  let askedOverTile = untrack(() => typeof askedUp(session)?.value === 'number' && session.phase === 'clue');
   /**
    * A board game: the question worth points that came up this turn (a space's, a slice's), for the check before Next
    * turn ▶: the last firing on this turn, kept once it's put away.
@@ -76,9 +81,17 @@ export function createMidgame(host: MidgameHost) {
   let bgQuestion = $state<{ id: string; value: number; at: number; turn: string } | null>(null);
   $effect(() => {
     const a = askedUp(session);
-    if (!a || a.id === askedId) return;
+    if (!a) {
+      if (!askedOverTile) return;
+      askedOverTile = false;
+      if (untrack(() => session.phase) !== 'clue') return;
+      askedId = '';
+      return untrack(() => host.tileAmountBack());
+    }
+    if (a.id === askedId) return;
     askedId = a.id;
-    if (typeof a.value === 'number') untrack(() => (host.amount = a.value!));
+    askedOverTile = typeof a.value === 'number' && untrack(() => session.phase === 'clue');
+    if (typeof a.value === 'number') untrack(() => host.askAmount(a.value!));
     if (session.phase === 'boardgame' && typeof a.value === 'number' && a.value > 0)
       bgQuestion = { id: a.id, value: a.value, at: a.at, turn: a.turn ?? untrack(() => bgAmountKey) };
   });

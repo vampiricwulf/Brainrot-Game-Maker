@@ -88,3 +88,13 @@ so the editor doesn't move under your hands; ℹ About shows it at once.
   release, so reloading the page gets the new version (it can take a few minutes to show).
 
 The notice's **✕** hides it until the next version comes out.
+
+### Games with hidden values in an older version
+
+An older version of the app doesn't know a tile's hidden value (🙈 Hidden in play). Update before you host a game that
+uses it.
+
+- It keeps the tick when it saves the game, but **shows the real value**: in the caption, on the phones and in the panel,
+  and on the board where the tile has no words of its own.
+- A show in progress that's resumed there forgets which values you showed with 👁 Show value. Back in this version they're
+  hidden again, unless points were given for the tile.

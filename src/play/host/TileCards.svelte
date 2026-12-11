@@ -39,7 +39,7 @@
   import { cardLinks, cardWords, phoneCard } from '../../lib/phonecard';
   import { buzzerOn, remote, roomHasCards, roomHasFiles } from '../../lib/remote.svelte';
   import { askRecipients, cardsOut, finalRecipients, sendCard, sendCardAgain, sentToText, tbRecipients, tileRecipients, wireId } from '../../lib/sentcards';
-  import { askedSaid, clueName, tbTag } from '../../lib/session';
+  import { askedSaid, clueNameSeen, tbTag } from '../../lib/session';
   import { copyText } from '../standings';
   import { canCopyPicture, copyCardPicture, hasPicture } from './cardcopy';
   import { leftLine, sentLine, slowKinds, slowLine } from './cardrow';
@@ -104,9 +104,10 @@
   /** An older buzzer server: no cards on phones, the host copies them. */
   const older = $derived(room && remote.status === 'online' && !roomHasCards());
   const phones = $derived(new Set(app.live.phones ?? []));
+  /** Where its cards are from, on the words copied for a player (a tile's value not while it's hidden). */
   const where = $derived(
     tile
-      ? clueName(game, tile)
+      ? clueNameSeen(game, session, tile)
       : final
         ? finalName(final)
         : asked
@@ -114,7 +115,7 @@
           : tied
             ? 'the tiebreaker'
             : session.currentClue
-              ? clueName(game, session.currentClue)
+              ? clueNameSeen(game, session, session.currentClue)
               : '',
   );
   const can = $derived(phoneCan(session));

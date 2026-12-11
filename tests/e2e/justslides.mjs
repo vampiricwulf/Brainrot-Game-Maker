@@ -201,7 +201,7 @@ const phonesGame = (title, buzzArm) =>
     title,
     [
       ['Memes', [tile('q1', 'Which dog says wow?', 'Doge'), slidesTile('s0', 'Draw a meme')]],
-      ['Cheese', [slidesTile('s3', 'Name a cheese', { everyone: true, value: 0 }), tile('q4', 'Which cheese has holes?', 'Emmental')]],
+      ['Cheese', [slidesTile('s3', 'Name a cheese', { everyone: true, value: 0 }), tile('q4', 'Which cheese has holes?', 'Emmental', { hideValue: true })]],
     ],
     { settings: { buzzer: true, buzzArm } },
   );
@@ -424,6 +424,15 @@ try {
   await buzzed.keyboard.press('n');
   assert(await until(() => played(buzzed, 's3')), 'N goes back to the board with her answer not judged: it is worth nothing');
   assertEq(await goOnCheck(buzzed).count(), 0, 'and nothing is asked');
+
+  section('A tile whose value is hidden: “?” on the phones too, until it’s shown');
+  await tileIn(buzzed, 'q4').click();
+  const onPhone = ann.locator('#clue-cap');
+  await onPhone.getByText('Cheese · ?', { exact: true }).waitFor();
+  assert(true, 'open: the phone’s line says “Cheese · ?”');
+  await buzzed.keyboard.press('v');
+  await onPhone.getByText('Cheese · $400', { exact: true }).waitFor();
+  assert(true, 'V shows it: “Cheese · $400”');
   for (const p of phones) await p.context().close();
   await buzzed.context().close();
 

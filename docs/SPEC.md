@@ -158,6 +158,8 @@ Category { id, title: RichText, headerSlide?: Slide, clues: Clue[] /* length = r
 Clue {
   id,
   value: number | null,             // override of round.values[row]; null = inherit
+  hideValue?: true                  // viewers see "?" (or tileFace's words) for the value until the host shows it or points
+                                    //   are given for the tile (§6.2, "A tile's hidden value"); older apps ignore it
   type: 'standard' | 'dailyDouble' | 'wheel' | 'dice' | 'partner',
   wheelPresetId?, dicePresetId?,    // for wheel/dice clue types
   partner?: PartnerRules, cards?: ClueCard[],  // a tile's 🤫 cards: a partner clue hands them out (PARTNER-CLUES-SPEC.md §18); any other tile offers them in its panel (§12.2)
@@ -1159,7 +1161,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
 - **Dual window** (📺 Separate audience window)
   - *Host window*: board, host-only info (answer preview, host notes, clue value, and type indicator,
     including Daily Doubles before they are revealed: the host's board marks a Daily Double, 🤝 partner, 💰 wager, ✍ or 📽️
-    Just slides tile still to play with ⭐, 🤝, 💰, ✍ or 📽️ in its corner, never in one window nor in the editor's previews of the board), scoring
+    Just slides tile still to play with ⭐, 🤝, 💰, ✍ or 📽️ in its corner, and one whose value viewers don't see with
+    "🙈 $400" in the other corner, never in one window nor in the editor's previews of the board), scoring
     panel, media controls, timer controls, and tools.
   - *Audience window*: opened with a button. Clean, full-screen friendly, no controls, and never shows answers until the
     host reveals them. Meant to be captured in OBS (window capture). It mirrors state via `postMessage`.
@@ -1344,6 +1347,19 @@ The mode isn't saved with the game: it's dual while the audience window is open.
      not in the page until its 🫣 Peek is held (`winLine`, bgops.ts); its step, "Show How to win to viewers", never
      quotes it. A 👁 Show / 🙈 Hide button can aim at it too (🏆 How to win: "Show How to win"), so a space can reveal
      the real rule when someone lands on it; outside a board-game round it says so and changes nothing.
+  6. **A tile's hidden value** (JUST-SLIDES-SPEC area H; `Clue.hideValue`, "Hidden in play"): viewers see "?", or what
+     the tile's Tile shows says, in its place, on the board, in the caption and on the phones; a tile with a picture and
+     no words shows its picture alone. It shows once the host presses 👁 Show value (`V`, the status line or the tile's
+     menu; 🙈 Hide value puts it back; one undo step, kept in `Session.reveals` as `value:<round>/<tile>`), or while
+     points given for the tile count (`valueHidden`, hidden.ts); Ctrl+Z of them hides it again. In one window the host
+     panel hides it too: the value chip says "?", the green and red buttons, the chips' ✔ / ✘ and the checks say "+?" and
+     "−?" (`worthHidden`, `amountHidden`: worth.ts), the Amount box is empty with a grey "?" until an amount is typed,
+     and steps, toasts, ↶ Reopen and the 📜 Log's lines name the tile by its "?" or its words (`clueNameSeen`,
+     `clueSaid`). Points given show the value, so a score's own line says it. A Daily Double's and a wager tile's wagers
+     are said as always (their tile's value shows once it's judged: `V` says so meanwhile), and a question pop-up over
+     the tile has its own worth. With the audience window open the host's window says "$400 🙈". The 🖨 answer key
+     always lists the value, with a tag. Nothing in `src/play/` or `src/audience/` reads `hideValue` itself
+     (`hidden.guard.test.ts`).
 - **Who sees tokens and stats** (Forge Phase 1, then tokens: `docs/TOKENS-SPEC.md`; `src/lib/visibility.ts`, the one
   place that reads a token's or stat's `audience`; GAMES-MAKER-SPEC §7.7–7.9). A **token** is anything someone has a
   count of (🎟 Tickets, ❤ Lives, 🪙 Gold, a 🧪 Potion, a ⛑ Helmet, the 🏦 Pot): counters and items are one thing now. A
@@ -2609,6 +2625,7 @@ moves something adds its line there. The main keys:
 | `Esc` / `Shift+Esc` | Back to board (marks the tile used; with no points or prize given and the answer not shown, ↩ Put back instead) / ↩ Put back (keep tile): the tile stays playable |
 | `K` or `B` | "Be right back" cover: the countdown and media wait under it, and so do phone buzzers (`HostState.held`: no buzz counts or is early, answers and wagers wait; off, the buzzers open on a new armId. `HostState.cover`, to a room that lists `'results'`: the card's words, in every phase, which phones show paused; a room from before gets `held` alone and its phones say "Paused") |
 | `Q` | 👁 Show next: the next hidden thing in 🙈 Hidden here, in its order (the cards 1, 2, 3…; a question pop-up's, when one is up; an RPG screen's hidden objects) |
+| `V` | 👁 Show value / 🙈 Hide value: the open tile's hidden value, or that of the tile the keys are on (§6.2, "A tile's hidden value"). On a value that isn't hidden, one whose points count, or a tile open for a wager, it says why nothing changes |
 | `T` / `Shift+T` | Start/pause the countdown / 10 more seconds |
 | `Shift+M` | 🔇 Stop sounds: everything viewers hear (§6.7, Playing now): the slide's media paused, game sounds ended, the RPG music silenced until its track changes. `M` mutes the slide's media only |
 | `D` dice · `W` wheel · `O` roll-off (a buzzer tie: 🏁 Roll-off: who answers, never asking; a tie for first at the end: 🏁 Roll-off for the win) · `S` 📊 Standings on screen | Tools |

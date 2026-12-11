@@ -229,6 +229,22 @@ place, you can also click that on your stage to play or pause it. If it won't pl
 tile playable. `Esc` does the same while no points were given and the answer isn't showing; after that it's ▦ Done ▶
 board at once.
 
+### A tile with a hidden value
+
+Some tiles may not say what they're worth: the board shows **?**, or words like "Mystery", in the value's place. It's
+the game's maker who hides them, with the tile's 🙈 Hidden in play tick. Viewers see the value once you show it:
+
+- **👁 Show value** (`V`), beside the value in the panel or in the tile's right-click menu, shows it on the board, on the
+  stage and on the phones. **🙈 Hide value** (`V` again) or `Ctrl+Z` hides it again.
+- Giving points for the tile shows it too. `Ctrl+Z` of the points hides it again.
+
+In a single window, where viewers see your panel, the panel doesn't say the value either: the buttons say **✔ Right Ann
++?**, and still give the tile's real value. Type an amount to give another. With the audience window open your own board
+and panel say it with a 🙈 (**$400 🙈**): viewers don't see it yet. The 🖨 answer key always has it.
+
+A Daily Double's or an Everyone wagers tile's value can't be shown while it's open, as it's played for the wagers: it
+shows once it's judged.
+
 ### Pictures and text on the stage
 
 At any moment of the game (the board, a clue's slide or its answer, the Final, the end…) you can put a picture or some
