@@ -196,6 +196,16 @@ describe('answer key: the questions that buttons ask', () => {
     ]);
   });
 
+  it('another object asking the same on a later look only is listed too', () => {
+    const { g, cave } = quest();
+    const twin: SlideElement = { ...newImageEl('m2'), name: 'Twin', role: { class: 'npc', actions: [ask('t', 'A riddle?', 'An echo', { value: 50 })] } };
+    cave.variants![0].slide.elements.push(twin);
+    expect(under(answerKeyHtml(g), 'World: Hyrule').filter((x) => x.includes('answers'))).toEqual([
+      'Overworld · Cave · Riddle cat / worth 50 · everyone answers',
+      'Overworld · Cave · Twin / worth 50 · everyone answers',
+    ]);
+  });
+
   it('a wheel slice’s, a die face’s and a token’s, together after the rounds', () => {
     const g = game();
     const wheel = newWheel('Prizes');

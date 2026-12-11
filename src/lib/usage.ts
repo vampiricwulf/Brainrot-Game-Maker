@@ -262,14 +262,14 @@ function questionSays(a: QuestionAction): string {
 
 /**
  * Every "❓ Ask a question" button in the game, in buttonLists' order. An RPG screen's looks have copies of its objects
- * (with the same button ids), so a question that a look before it on that screen asks in the same words is left out. A
- * copy changed on its own look is another question: it stays, and its name says the look when an earlier look has an
- * object of that name asking too.
+ * (with the same button ids), so a question is left out when an object of the same name asks it in the same words on an
+ * earlier look of that screen; another object asking the same is listed. A copy changed on its own look is another
+ * question: it stays, and its name says the look when an earlier look has an object of that name asking too.
  */
 export function questionButtons(game: Game): QuestionButton[] {
   const out: QuestionButton[] = [];
   let screen: Screen | undefined;
-  // (This screen's questions and the names asking them, each with the look it was first on.)
+  // (This screen's questions, by who asks them, and the names asking any, each with the look it was first on.)
   let said = new Map<string, Slide>();
   let names = new Map<string, Slide>();
   /** Whether a look before `look` has `key`. */
@@ -280,7 +280,7 @@ export function questionButtons(game: Game): QuestionButton[] {
   for (const { actions, group, name, on } of buttonLists(game)) {
     if (on?.screen !== screen) [screen, said, names] = [on?.screen, new Map(), new Map()];
     for (const ask of actions ?? []) {
-      if (ask.do !== 'question' || (on && before(said, questionSays(ask), on.look))) continue;
+      if (ask.do !== 'question' || (on && before(said, JSON.stringify([name, questionSays(ask)]), on.look))) continue;
       out.push({ ask, group, name: on && before(names, name, on.look) ? on.name : name });
     }
   }

@@ -1053,8 +1053,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     ❓ Ask a question buttons ask and the tiebreaker, as a page in a window of its own or saved as a file
     (src/lib/answerkey.ts), never drawn in the host panel or on the stage. A button's question is listed by where the
     button is (Where · Question · Answer · Notes), with what it's worth and who answers under that: a board game's under
-    its round, by space or zone; an RPG's after the rounds under "World: <name>", by map, screen and object (once, when
-    a screen's looks ask it alike; a look's own version is listed too, by the look); then wheel slices', die faces' and
+    its round, by space or zone; an RPG's after the rounds under "World: <name>", by map, screen and object (once, when an
+    object's copies on a screen's looks ask it alike; a look's own version is listed too, by the look); then wheel slices', die faces' and
     tokens' under "Wheels, dice and tokens". Secret spaces and hidden objects go by their own names there, as the sheet
     is off stream. Notes are the host notes, then the 🤫 cards (a tile's, a Final's, the tiebreaker's, a button's). A
     button's question has no "played" mark, and a 🪧 Show a slide pop-up or a 💬 Talk isn't listed. A board tile
