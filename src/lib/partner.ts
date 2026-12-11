@@ -13,6 +13,7 @@ import {
   newTextEl,
   PART_WORD_MAX,
   PARTNER_GAMES,
+  playsNoAnswer,
   questionSlides,
   wholePoints,
   type CardGoesTo,
@@ -364,7 +365,8 @@ export function sameAsAnswer(clue: Pick<Clue, 'answerSlide'>, card: Slide): bool
 
 /**
  * A tile a 🤝 partner clue can be placed on at random (🔀 Randomize, Start game): a standard tile that plays, with a
- * written question and answer. Never a Daily Double, a wheel or dice tile, a ✍ Everyone answers clue or a 💰 wager tile.
+ * written question and answer. Never a Daily Double, a wheel or dice tile, a ✍ Everyone answers clue, a 💰 wager tile or
+ * a 📽️ Just slides tile (the answer it keeps is unused).
  */
 export function partnerSpot(clue: Clue): boolean {
   return (
@@ -372,6 +374,7 @@ export function partnerSpot(clue: Clue): boolean {
     clue.type === 'standard' &&
     !clue.everyone &&
     !isWagerTile(clue) &&
+    !playsNoAnswer(clue) &&
     questionSlides(clue).some(slideHasContent) &&
     slideHasContent(clue.answerSlide)
   );

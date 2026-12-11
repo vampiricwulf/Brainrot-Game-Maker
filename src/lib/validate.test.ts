@@ -26,7 +26,7 @@ import { newBoardGameRound, SPACE_KINDS } from './boardgame';
 import { newRpgRound, newVariant } from './rpg';
 import { addClueSlide, setClueType } from './ops';
 import { addCard } from './partner';
-import { BOARDS, type BoardName } from './placement.fixtures';
+import { boardOf, BOARDS, type BoardName } from './placement.fixtures';
 import { wagerShow } from './wagertile.fixtures';
 import {
   byHand,
@@ -1784,6 +1784,12 @@ describe('how many Daily Doubles and 🤝 partner clues a board has, wants and h
       [{ want: 5, placed: 0, most: 5 }, 5, null, '0 on the board · Start places 5 at random (on written tiles, 5 at most)'],
     ],
     [
+      'Just slides tiles',
+      // (No room on a 📽️ tile for either, though its kept answer is written.)
+      [{ want: 3, placed: 0 }, 3, null, '0 on the board · Start places 3 at random (one a category, 3 at most)'],
+      [{ want: 5, placed: 0, most: 5 }, 5, null, '0 on the board · Start places 5 at random (on written tiles, 5 at most)'],
+    ],
+    [
       'fewer spots than the count',
       [{ want: 2, placed: 0 }, 2, null, '0 on the board · Start places 2 at random (one a category, 2 at most)'],
       [{ want: 2, placed: 0, most: 2 }, 2, null, '0 on the board · Start places 2 at random (on written tiles, 2 at most)'],
@@ -1792,6 +1798,12 @@ describe('how many Daily Doubles and 🤝 partner clues a board has, wants and h
     const r = BOARDS[name]();
     expect(dds(r)).toEqual(dd);
     expect(partners(r)).toEqual(pt);
+  });
+
+  it('a board of 📽️ Just slides tiles alone has room for neither', () => {
+    const r = boardOf(['SS', 'Ss'], { dailyDoubleCount: 1, partnerCount: 2 });
+    expect([dailyDoublesMost(r), partnerTilesMost(r), dailyDoublesShort(r)]).toEqual([0, 0, null]);
+    expect(partnerTilesShort(r)).toEqual({ want: 0, placed: 0, most: 0 });
   });
 
   it('a box left out asks for 1 Daily Double and no partner clue; a board past its box says so, but for a 🤝 box of 0', () => {

@@ -511,13 +511,14 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
 - **Daily Doubles**: toggle any tile as a DD by hand, or press **Randomize Daily Doubles** to place `dailyDoubleCount`
   of them at random, one a category (asked for more, it places what fits, says “Placed 6 of 8 Daily Doubles: one a
   category”, and the box then says 6; at 0 it's greyed). Placement is weighted toward the lower (higher-value) rows like
-  on TV, and it never picks empty, wheel/dice or 💰 Everyone wagers tiles. The hint under it says how many are on the board and how many
+  on TV, and it never picks empty, wheel/dice or 💰 Everyone wagers tiles, nor one with no answer step (`Clue.noAnswer`). The hint under it says how many are on the board and how many
   Start game places, by the checklist's rule. ⭐ Daily Doubles and 🤝 Partner clues sit on a line of their own under the
   row values, as two fixed columns (one on a phone), each hint under its box, so a box never moves while you type; the
   two hints are level, even where Partner clues' Plays and 🤫 Card take a second line (a laptop). Pressing it again re-rolls the placement. The DD positions are visible only in the editor and the host view.
 - **🤝 Partner clues** (PARTNER-CLUES-SPEC.md §21, P4): make any tile one by hand, or set how many next to ⭐ Daily
   Doubles and press **🔀 Randomize** to place `partnerCount` of them at random, spread over the categories, only on
-  tiles with a written question and answer and never on a Daily Double or a 💰 Everyone wagers tile. A tile that was a partner clue keeps its own
+  tiles with a written question and answer and never on a Daily Double, a 💰 Everyone wagers tile or a tile with no answer
+  step (the answer it keeps is unused). A tile that was a partner clue keeps its own
   rules and cards; any other plays the round's game (`partnerGame`, Describe it by default) with a first 🤫 card that
   copies the tile's answer (or an empty one, `partnerCardFrom`). Start game places the ones still missing. One made or
   pasted by hand raises the box to the number on the board, as a Daily Double does, and the Plays and 🤫 Card choices

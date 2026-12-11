@@ -1410,8 +1410,9 @@ export function ddShowQuestion(session: Session, game: Game, playerId: string, w
  */
 const DAILY_DOUBLE: PlacedKind<Spot & { w: number; written: boolean }> = {
   is: (cl) => cl.type === 'dailyDouble',
-  // (Nor on a ✍ clue or a 💰 wager tile: everyone plays those, a Daily Double has one player.)
-  mayLand: (cl) => !cl.empty && cl.type === 'standard' && !cl.everyone && !isWagerTile(cl),
+  // (Nor on a ✍ clue or a 💰 wager tile: everyone plays those, a Daily Double has one player. Nor on a 📽️ Just slides
+  // tile, which has no question to wager on.)
+  mayLand: (cl) => !cl.empty && cl.type === 'standard' && !cl.everyone && !isWagerTile(cl) && !playsNoAnswer(cl),
   takeOff: (_, cl) => void (cl.type = 'standard'),
   spot: (cat, row, cl, round) => {
     const rows = round.values.length;
@@ -1431,8 +1432,8 @@ const DAILY_DOUBLE: PlacedKind<Spot & { w: number; written: boolean }> = {
 };
 
 /**
- * Scatter `count` Daily Doubles over a round (DAILY_DOUBLE says where one may land). Empty tiles, wheel/dice tiles and
- * 💰 wager tiles are never picked. Returns how many were placed.
+ * Scatter `count` Daily Doubles over a round (DAILY_DOUBLE says where one may land). Empty tiles, wheel/dice tiles,
+ * 💰 wager tiles and 📽️ Just slides tiles are never picked. Returns how many were placed.
  * `keepExisting` leaves the Daily Doubles already on the board alone and only adds the missing ones.
  */
 export function randomizeDailyDoubles(round: BoardRound, count: number, rand = Math.random, { keepExisting = false }: { keepExisting?: boolean } = {}): number {

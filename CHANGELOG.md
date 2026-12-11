@@ -40,6 +40,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - ▶ Play in one window: a line under The game, and its tooltip, no longer give away an answer by saying the name of a question's 🤫 card: one whose name repeats the answer is “check its cards’ names”, and an empty one or one with a file phones can't take is “card 1”. A deleted or missing file on such a card, or on a 🔒 token, is said without where it is. The editor's checklist still says which card and why (e345a275, 64f31b43, e11ee121).
 - 🖨 Answer key: opened before the game, it no longer says Start game puts more Daily Doubles on the board when no tile is left for one (a box asking for more than one a category, or a board of 💰 Everyone wagers tiles) (b822f91c).
 - ✅ Before you start in one window: a line about a missing file says which slide it was on, not the file's name, which could be the answer (5b0dbaeb).
+- A Daily Double or a partner clue placed at random never lands on a tile ticked No answer.
 
 ## 2026-12-10
 

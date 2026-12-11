@@ -204,13 +204,19 @@ interface CountedKind {
   room(clues: readonly Clue[]): number;
 }
 
-/** One a category, on a standard tile (not a 💰 wager tile), in a category without one yet. (Left out, the box asks for 1.) */
+/**
+ * One a category, on a standard tile (not a 💰 wager tile nor a 📽️ Just slides tile), in a category without one yet. (Left
+ * out, the box asks for 1.)
+ */
 const DAILY_DOUBLES: CountedKind = {
   asked: (round) => round.dailyDoubleCount ?? 1,
   placed: dailyDoublesPlaced,
   // (A ✍ tile counts as room, though placing one skips it: session.ts DAILY_DOUBLE.)
   room: (clues) =>
-    !clues.some((cl) => cl.type === 'dailyDouble' && !cl.empty) && clues.some((cl) => !cl.empty && cl.type === 'standard' && !isWagerTile(cl)) ? 1 : 0,
+    !clues.some((cl) => cl.type === 'dailyDouble' && !cl.empty) &&
+    clues.some((cl) => !cl.empty && cl.type === 'standard' && !isWagerTile(cl) && !playsNoAnswer(cl))
+      ? 1
+      : 0,
 };
 
 /** One on each tile with a written question and answer. (Left out, the box asks for none.) */
