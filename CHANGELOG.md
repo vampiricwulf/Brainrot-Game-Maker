@@ -16,7 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
-- Editor: 📋 Question ▾ by the slide tabs of a tile’s, a Final’s and the tiebreaker’s editor has 📋 Copy question and 📋 Paste question, which move a whole question (its slides, answer, notes, choices and 🤫 cards) between them, in this game or another. Each keeps its own clock and its own typed-answers tick, and a tile its Type and Value; pasted on an ⬚ Empty tile, the question brings the tile back into play. A Final’s or the tiebreaker’s question copied this way pastes on the board as a clue too. (e275f8e9, d3c67731)
+- Editor: 📋 Question ▾ by the slide tabs of a tile’s, a Final’s and the tiebreaker’s editor has 📋 Copy question and 📋 Paste question, which move a whole question (its slides, answer, notes, choices and 🤫 cards) between them, in this game or another. Each keeps its own clock and its own typed-answers tick, and a tile its Type and Value; pasted on an ⬚ Empty tile, the question brings the tile back into play. A Final’s or the tiebreaker’s question copied this way pastes on the board as a clue too. (e275f8e9, d3c67731, e20deca8)
 - Board: a tile’s menu has “Use as the Final’s question”, which puts the tile’s question on the game’s Final in one step (with several Finals, a line for each). (8514ace9)
 
 ### Changed
@@ -26,7 +26,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
-- Editor: a long message over an open window takes two lines, instead of being cut off at the end of one.
+- Editor: a long message over an open window takes two lines, instead of being cut off at the end of one (aa56ecb9).
 - Edit board in a show: a question button's window checks a card's name, shows the countdown's default and styles new text by the game being played, not the editor's copy (a4cee647).
 - The tiebreaker's and an Ask a question button's answer preview show the question above the answer when 📺 On stream has it on, as the stream does (7ef47d6c).
 - History: a change to a button on a die face or a dice total is named by the button ("Changed value of button “Ask the question”"), not the dice, as a wheel slice's is; and an undo in its question's window shows the tab it changed (df3ee475).
