@@ -25,6 +25,7 @@ import { newRpgRound, newVariant } from './rpg';
 import { addClueSlide, setClueType } from './ops';
 import { addCard } from './partner';
 import { BOARDS, type BoardName } from './placement.fixtures';
+import { wagerShow } from './wagertile.fixtures';
 import {
   byHand,
   dailyDoublesLine,
@@ -38,6 +39,7 @@ import {
   partnerTilesShort,
   phoneUses,
   phoneUsesLine,
+  rewardProblems,
   savedCardProblems,
   validate,
 } from './validate';
@@ -266,6 +268,37 @@ describe('✍ multiple choice', () => {
     delete c.everyone;
     d.type = 'dailyDouble';
     expect(mine().map((p) => p.text)).toEqual(['Jeopardy!: 2 ✍ clues with an empty choice']);
+  });
+
+  it('a 💰 Everyone wagers tile’s: as a Final’s, by its name, and for viewers only “A tile in” its round', () => {
+    const { game, round, clue } = wagerShow();
+    game.settings.buzzer = true;
+    const mine = () => validate(game).filter((p) => p.text.includes('choice'));
+    const place = { tab: 'round', round: round.id, part: { kind: 'clue', category: round.categories[0].id, clue: clue.id } };
+    clue.choices = [
+      { id: '1', text: 'Paris' },
+      { id: '2', text: 'Oslo' },
+      { id: '3', text: '' },
+    ];
+    // (✍ unticked: kept, unused.)
+    expect(mine()).toEqual([]);
+    clue.everyone = true;
+    const words = ['has an empty choice', 'has choices but none marked ✔ Right (the reveals won’t say whose pick is right)'];
+    expect(mine()).toEqual([
+      { text: `Memes $400 ${words[0]}`, tab: 0, level: 'warn', place, quiet: { text: `A tile in Jeopardy! ${words[0]}` } },
+      { text: `Memes $400 ${words[1]}`, tab: 0, level: 'info', place, quiet: { text: `A tile in Jeopardy! ${words[1]}` } },
+    ]);
+    clue.empty = true;
+    expect(mine()).toEqual([]);
+  });
+
+  it('a 💰 Everyone wagers tile’s 🎁 reward that points nowhere is said as any tile’s, by its round', () => {
+    const { game, round, clue } = wagerShow();
+    clue.onRight = [{ id: 'x', do: 'stat', field: 'gone', op: 'add', amount: 1 }];
+    const place = { tab: 'round', round: round.id, part: { kind: 'clue', category: round.categories[0].id, clue: clue.id } };
+    expect(rewardProblems(game, round, 'Jeopardy!', 0)).toEqual([
+      { text: 'Jeopardy!: 1 🎁 reward points nowhere (that token no longer exists): pick another', tab: 0, level: 'warn', place },
+    ]);
   });
 
   it('a Final’s too, while its players type their answers on their phones', () => {

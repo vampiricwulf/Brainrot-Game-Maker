@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from './testgame';
 import { newImageEl, newTextEl, setSlideText, textSlide, type BoardRound, type FinalRound } from './model';
 import { answerKeyHtml, slideWords } from './answerkey';
+import { wagerShow } from './wagertile.fixtures';
 
 function game() {
   const g = jeopardyGame();
@@ -46,6 +47,16 @@ describe('answer key', () => {
     expect(html).not.toContain('<script>alert');
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
     expect(html).toContain('<title>Quiz &lt;night&gt; · Answer key</title>');
+  });
+
+  it('a 💰 Everyone wagers tile by what it is, never “✍ Everyone answers” too', () => {
+    const { game, clue } = wagerShow();
+    const tags = () => /Memes[\s\S]*?\$400<div class="tags">(.*?)<\/div>/.exec(answerKeyHtml(game))?.[1];
+    expect(tags()).toBe('💰 Everyone wagers');
+    clue.everyone = true;
+    expect(tags()).toBe('💰 Everyone wagers · typed answers');
+    delete clue.wager;
+    expect(tags()).toBe('✍ Everyone answers');
   });
 
   it('marks tiles already played', () => {

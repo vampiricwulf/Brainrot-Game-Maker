@@ -477,6 +477,7 @@ export function validate(game: Game, room: Checking = {}): Problem[] {
       });
     out.push(...partnerProblems(game, round, i, room));
     out.push(...boardChoiceProblems(round, r.name, i));
+    out.push(...wagerChoiceProblems(game, round, i));
     out.push(...rewardProblems(game, round, r.name, i));
   });
   // The tiebreaker once ticked on: a tie at the end offers it as the main button, so an empty one puts a blank slide on stream.
@@ -791,13 +792,13 @@ export function choiceFaults(list: readonly Choice[]): { empty: boolean; one: bo
 /**
  * A board's ✍ clues with multiple choices (standard tiles with ✍ ticked: other tiles don't use them) that have an
  * empty choice, only one, two the same (warnings), or none marked ✔ Right (only a note: the host judges each answer).
- * Each goes to the first such tile.
+ * Each goes to the first such tile. (Not a 💰 Everyone wagers tile's: wagerChoiceProblems.)
  */
 function boardChoiceProblems(round: BoardRound, name: string, tab: number): Problem[] {
   const found = { empty: [] as Place[], one: [] as Place[], same: [] as Place[], noRight: [] as Place[] };
   for (const c of round.categories)
     for (const cl of c.clues) {
-      if (cl.empty || cl.type !== 'standard' || !cl.everyone || !cl.choices?.length) continue;
+      if (cl.empty || cl.type !== 'standard' || isWagerTile(cl) || !cl.everyone || !cl.choices?.length) continue;
       const f = choiceFaults(cl.choices);
       const place: Place = { tab: 'round', round: round.id, part: { kind: 'clue', category: c.id, clue: cl.id } };
       for (const k of ['empty', 'one', 'same', 'noRight'] as const) if (f[k]) found[k].push(place);
@@ -873,9 +874,29 @@ export function rewardProblems(game: Game, round: BoardRound, name: string, tab:
  * a ✍ clue's, each said once.
  */
 function finalChoiceProblems(round: FinalRound, name: string, tab: number): Problem[] {
-  if (round.phoneAnswersOff || !round.choices?.length) return [];
-  const f = choiceFaults(round.choices);
-  const place: Place = { tab: 'round', round: round.id };
+  return round.phoneAnswersOff ? [] : revealChoiceLines(round.choices, name, tab, { tab: 'round', round: round.id });
+}
+
+/**
+ * A board's 💰 Everyone wagers tiles' multiple choices, while their players type their answers (✍ ticked): as a Final's,
+ * as they're judged at the reveals too. Each by its tile's name, or where viewers read it "A tile in Round 1": the board
+ * keeps from them which tile it is.
+ */
+function wagerChoiceProblems(game: Game, round: BoardRound, tab: number): Problem[] {
+  return round.categories.flatMap((c) =>
+    c.clues.flatMap((cl, row) => {
+      if (cl.empty || !isWagerTile(cl) || !cl.everyone) return [];
+      const tile = `${categoryLabel(c)} ${formatPoints(clueValue(round, row, cl), game.settings.currencySymbol)}`;
+      const place: Place = { tab: 'round', round: round.id, part: { kind: 'clue', category: c.id, clue: cl.id } };
+      return hushed(revealChoiceLines(cl.choices, tile, tab, place), tile, `A tile in ${roundName(round, tab)}`);
+    }),
+  );
+}
+
+/** What's off with multiple choices whose picks are judged at the reveals (a Final's, a 💰 wager tile's), by `name`. */
+function revealChoiceLines(choices: readonly Choice[] | undefined, name: string, tab: number, place: Place): Problem[] {
+  if (!choices?.length) return [];
+  const f = choiceFaults(choices);
   const lines: [keyof typeof f, string, Problem['level']][] = [
     ['empty', 'has an empty choice', 'warn'],
     ['one', 'has only one choice (add another, or take it off)', 'warn'],

@@ -11,6 +11,7 @@ import {
   formatPoints,
   isBoard,
   isFinal,
+  isWagerTile,
   PARTNER_GAMES,
   questionSlides,
   roundName,
@@ -65,7 +66,9 @@ function clueTags(c: Clue): string[] {
   if (c.type === 'partner') tags.push(`🤝 Partner clue${c.partner ? ` (${PARTNER_GAMES[c.partner.game]?.label ?? 'custom'})` : ''}`);
   if (c.type === 'wheel') tags.push('🎡 Wheel');
   if (c.type === 'dice') tags.push('🎲 Dice');
-  if (c.everyone) tags.push('✍ Everyone answers');
+  // (A 💰 wager tile's ✍ tick says only whether phones type: everyone always answers.)
+  if (isWagerTile(c)) tags.push(`💰 Everyone wagers${c.everyone ? ' · typed answers' : ''}`);
+  else if (c.everyone) tags.push('✍ Everyone answers');
   if (c.noAnswer) tags.push('No answer step');
   return tags;
 }
