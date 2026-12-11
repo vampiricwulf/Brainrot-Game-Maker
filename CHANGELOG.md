@@ -17,12 +17,12 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 ### Changed
 
 - Theme: a new ❓ Ask a question button's question and answer start in the game's clue text, as a new tile does. Buttons already made keep their look (c50ae2ce).
-- Ask a question: its window has the slide and card tools a tile's editor has (duplicate, copy and paste, reorder, the keys and the right-click menu on the tabs; a card can be duplicated and moved), and an undo shows the tab it changed.
+- Ask a question: its window has the slide and card tools a tile's editor has (duplicate, copy and paste, reorder, the keys and the right-click menu on the tabs; a card can be duplicated and moved), and an undo shows the tab it changed (791123ba).
 
 ### Fixed
 
-- Edit board in a show: a question button's window checks a card's name, shows the countdown's default and styles new text by the game being played, not the editor's copy.
-- The tiebreaker's and an Ask a question button's answer preview show the question above the answer when 📺 On stream has it on, as the stream does.
+- Edit board in a show: a question button's window checks a card's name, shows the countdown's default and styles new text by the game being played, not the editor's copy (a4cee647).
+- The tiebreaker's and an Ask a question button's answer preview show the question above the answer when 📺 On stream has it on, as the stream does (7ef47d6c).
 
 ## 2026-12-10
 
