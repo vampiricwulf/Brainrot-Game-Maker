@@ -1394,7 +1394,8 @@ export function bankGive(game: Game, session: Session, tokenId: string, to: read
   const f = tokenOf(game, session, tokenId);
   if (!f || f.owner) return { say: null };
   const who = how.teams ? 'team' : 'player';
-  const ids = [...new Set(to)].filter((id) => session.players.some((p) => p.id === id));
+  // (In the players' order, as their plates and the names row have them.)
+  const ids = session.players.filter((p) => to.includes(p.id)).map((p) => p.id);
   if (!ids.length) return { say: 'Click who gets it first' };
   const live = liveGame(game, session);
   const { viewer } = how;
@@ -1451,7 +1452,8 @@ export function bankGive(game: Game, session: Session, tokenId: string, to: read
 export function bankNew(game: Game, session: Session, name: string, to: readonly string[]): string | null {
   const typed = name.trim();
   if (!typed) return null;
-  const ids = [...new Set(to)].filter((id) => session.players.some((p) => p.id === id));
+  // (In the players' order, as their plates and the names row have them.)
+  const ids = session.players.filter((p) => to.includes(p.id)).map((p) => p.id);
   if (!ids.length) return 'Click who gets it first';
   const text = `${andList(ids.map((id) => holderName(session, id)))} ${ids.length > 1 ? 'get' : 'gets'} ${typed}`;
   logged(session, text, () => {

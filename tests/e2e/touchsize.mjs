@@ -415,6 +415,31 @@ try {
     await ctx.close();
   }
 
+  section('The 🏦 Bank on a touch screen: its names and its tokens 32px to tap, and it says to tap');
+  {
+    const game = /** @type {any} */ (wagerTileGame({ title: 'Touch bank' }));
+    game.statFields = [
+      { id: 'f_tix', name: 'Tickets', type: 'number', start: 0, min: 0, symbol: '🎟', audience: 'sheet', display: 'counter', onPlates: true },
+      { id: 'f_mario', name: 'Mario', type: 'number', start: 0, min: 0, max: 1, unique: true, audience: 'sheet', display: 'counter' },
+    ];
+    const t = touch(1024, 768);
+    const { ctx, page } = await newPage(t);
+    await openGameFile(page, gameJson(game));
+    await page.getByText(/^Opened “/).waitFor();
+    await page.getByRole('button', { name: '▶ Play' }).click();
+    await page.getByRole('button', { name: 'Start game ▶' }).click();
+    await hostPanelIn(page).locator('[data-bank-chip]').tap();
+    const bankBox = hostPanelIn(page).getByRole('dialog', { name: 'Bank' });
+    await bankBox.waitFor();
+    const hs = await bankBox
+      .locator('[data-bank-name], [data-bank-token] button')
+      .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)));
+    assert(hs.length >= 5 && hs.every((h) => h >= 32), `${say(t)}: the Bank’s names and tokens at least 32px tall (${hs.join(', ')})`);
+    const how = (await bankBox.locator('[data-bank-hint]').innerText()).trim();
+    assert(how === 'tap who gets it', `${say(t)}: it says “tap who gets it” (${how})`);
+    await ctx.close();
+  }
+
   assert(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join('; ') : ''));
   console.log('Touch sizes E2E passed.');
 } catch (e) {

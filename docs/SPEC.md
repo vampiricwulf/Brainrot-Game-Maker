@@ -2771,11 +2771,19 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   its questions (✎ Set…, how many to give or drop, a one-of-a-kind token's move) are asked in the panel's strip
   (Play's `tokenAsk`, the strip's one token question). A game token's plate's (or card's: the host's copy carries
   `data-game-plate`) right-click menu has − 1 / ＋ 1 / ✎ Set… (the Set box never shows the
-  value it has) and Hide from the plates (for this show). The game's
-  tokens, plated or not (so it never comes and goes), are one 🏦 chip on the host's tools row (hostops `counterChips`,
-  `data-counter-chip`: the
-  first one's symbol, name and value, "🏦 Pot 500 · 1 more ▾", 🔢 for one with no symbol; none for a 🔒 one in
-  one window), its menu a heading per token with − 1 / ＋ 1 / ✎ Set… and 👁 Show on the plates. A player's menu puts
+  value it has) and Hide from the plates (for this show). The 🏦 chip on the host's tools row (`data-bank-chip`) shows
+  in any game with a token: its face the game's first token (hostops `counterChips`, `data-counter-chip`: its symbol,
+  name and value, "🏦 Pot 500 · 1 more ▾", 🔢 for one with no symbol; never a 🔒 one in one window), else "🏦 Bank ▾".
+  A click, or Shift+B, opens **the 🏦 Bank** (`host/Bank.svelte`, docs/TOKEN-BANK-SPEC.md Part C), its box over the
+  tools row (in one window inside the panel): 🏦 The game's line (`host/GameTokens.svelte`, − value ＋ and 👁 Show on the
+  plates), then every token the players can hold, by group (lib `bankList`: One of a kind, saying who has it or "not
+  held"; Counts and Things, saying how many are held; Made up tonight; ＋ Something new…). Its own row of names, started
+  from who is selected as it opens, says who gets a token: a click on one gives it to them, several as one step
+  (hostops `bankGive`); a one of a kind someone else has asks in the box before it moves (Shift+click: at once). In one
+  window a 🔒 token is "🔒 Token 2" under 🔒 Kept off stream, every one alike (no kind, holder or count; one refusal
+  for every cause, never a move question), a prize viewers may not have seen isn't listed ("＋ Prizes not out yet",
+  prizes `prizeNotOut`), and 🫣 Peek (a toggle) shows them. Esc, ✕, a click outside, 🏦 again, 👥 Players opening or,
+  in one window, a question in the strip closes it. A player's menu puts
   each of their tokens on one line instead ("🎟 Tickets − 1 ＋ 1 ✎ Set…"), so it fits a laptop's window. 👥 Players' top
   line, 🏦 The game (`data-game-counters`), has every game token (a 🔒 one's value is ••• in one window; a right-click
   gives 👁 Show on the plates / Hide from the plates), and Convert (hostops `convertNow`, any player-held token, one

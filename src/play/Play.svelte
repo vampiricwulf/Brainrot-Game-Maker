@@ -282,6 +282,7 @@
   import { keyedRoundColors, keyedThemeColors, otherStageKey, roundStageColors, STAGE_KEYS } from '../lib/theme';
   import ToolLauncher from './host/ToolLauncher.svelte';
   import PlateMore from './host/PlateMore.svelte';
+  import { bank, closeBank, toggleBank } from './host/bankbox.svelte';
   import KeysHelp from './KeysHelp.svelte';
   import { BEFORE, KEYS_FIRST } from './hostkeys';
   import Stage from '../lib/Stage.svelte';
@@ -291,7 +292,7 @@
   import StartsSecretNote from '../editor/StartsSecretNote.svelte';
   import { ownStartsSet } from './roster';
   import { playerFields, settleGains } from '../lib/toolset';
-  import { liveGame, tokenOf } from '../lib/tokens';
+  import { liveGame, tokenFields, tokenOf } from '../lib/tokens';
   import { panelViewer, statWhere } from '../lib/visibility';
   import { lockSeatsHint } from '../lib/phonesheet';
   import GameRules from './GameRules.svelte';
@@ -658,6 +659,10 @@
   /** The 📜 Log's "Only scores" tick (L opens it as it was left; right-clicking ↶ Undo or ↷ Redo, the whole list). */
   let logScoresOnly = $state(false);
   let showPlayers = $state(false);
+  // One Bank on screen at a time: opening 👥 Players closes the tools row's 🏦 Bank box.
+  $effect(() => {
+    if (showPlayers && untrack(() => bank.open)) untrack(closeBank);
+  });
   /**
    * The round being played, for ⚖ Rules mid-game: its own rules at the top of the window, and the game's it sets
    * otherwise noted beside them.
@@ -6738,6 +6743,14 @@
     hint(say ?? (mainNow.key ? `Press ${mainNow.key} for ${mainNow.verb.label}` : `Click ${mainNow.verb.label} to go on`));
   }
 
+  /** Shift+B: the 🏦 Bank's box on the tools row, opened (the controls shown first) or closed; a game with no token says so. */
+  function bankKey(): void {
+    if (check) return;
+    if (!bank.open && !tokenFields(game, session).length) return void hint('This game has no tokens');
+    if (!bank.open) hideControls = false;
+    toggleBank();
+  }
+
   /** A number key changed who's selected: screen readers hear who is now (before Enter awards them). */
   function saySelected(): void {
     announce(selected.length ? `Selected: ${nameList(selected.map((id) => playerName(session, id)))}` : 'No one selected');
@@ -7079,10 +7092,12 @@
       case 't':
         clockKey(e.shiftKey);
         break;
-      // The cover, in every round (B as well, the key many stream tools use for "be right back").
+      // The cover, in every round (B as well, the key many stream tools use for "be right back"; Shift+K too). Shift+B:
+      // the 🏦 Bank on the tools row (again: closed), never while the check before going on is open.
       case 'k':
       case 'b':
-        app.live.cover = !app.live.cover;
+        if (k === 'b' && e.shiftKey) bankKey();
+        else app.live.cover = !app.live.cover;
         break;
       // Q: 👁 Show next: the next hidden thing of 🙈 Hidden here, in its order (a reveal board's cards, one key a reveal;
       // an RPG screen's hidden objects).
@@ -8161,7 +8176,7 @@
             {dual}
             {selected}
             own={shopOwn}
-            onasktoken={askToken}
+            asking={panelAsking}
             onrolloff={rolloff}
             onstopsounds={soundOn ? stopSounds : undefined}
             oncardtakeback={cardTakeBack}

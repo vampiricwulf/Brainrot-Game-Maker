@@ -23,6 +23,7 @@ See [Hosting a game](hosting.md) for how the show runs.
 | Arrow keys on the board | Move between tiles; `Enter` opens one |
 | `Esc` | Back to the board at once: the tile is used up once points or a prize were given, or the answer shown (`Ctrl+Z` opens it again); before that, it's put back, still to play |
 | `Shift+Esc` | ↩ Put back (keep tile): the tile stays playable |
+| `Shift+B` | 🏦 Bank: every token. Click who gets one (their names there: they start as who is selected), then click a token; with several picked each gets it, as one step. A one of a kind someone else has asks before it moves (`Shift`+click: at once). In one window a 🔒 token is "🔒 Token 2": 🫣 Peek shows them |
 | `K` or `B` | ⬛ Be right back: viewers see only your "Be right back" card (its words: 📺 On stream, the ⬛ Be right back card (K); right-click ⬛ › ✎ The card’s words…) (again: ▶ Back on) |
 | `Ctrl+Z` / `Ctrl+Shift+Z` or `Ctrl+Y` | Undo / redo (on a clue, a step from before it asks first: `Ctrl+Z` again does it) |
 | `L` | Log: one list of the scores, steps and rolls (Only scores keeps the score changes) |
@@ -127,8 +128,8 @@ board-game space, or the stage. Each item shows its key. A tile's or a space's o
   (before the game), ✎ Rename, ▲ ▼, its phone's 📱 Free seat, ↩ Let back and ⛔ Kick from phone… (it asks under the
   row) while the room is up, then 🗑 Delete player (before the game) or 🗑 Remove player… (during it, asking first).
 - **A game's or an opponent's token on its own plate** (a 🏦 Pot, the Boss's HP), or its card of its own in an
-  RPG or board game round: − 1, ＋ 1, ✎ Set… and Hide from the plates (for this show). All of them, plated or not, are under the **🏦** chip on the tools row too: − 1, ＋ 1, ✎
-  Set… and 👁 Show on the plates.
+  RPG or board game round: − 1, ＋ 1, ✎ Set… and Hide from the plates (for this show). All of them, plated or not, are in the **🏦 Bank** on the tools row too
+  (`Shift+B`): − 1, ＋ 1, their value and 👁 Show on the plates, with every token the players can hold.
 - On a ✍ clue or a ✍ question pop-up, once the answer is up, **📺 Show their answers** puts the typed answers on the stage (never who wrote which;
   **📺 With names** adds who). **🛒 Shop…** on the tools row puts a shop on the stage, for the selected player.
 

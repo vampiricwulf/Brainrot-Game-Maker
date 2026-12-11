@@ -549,7 +549,7 @@ try {
   await gamePlates.first().waitFor();
   assert((await clueChip.count()) === 1, 'back on the board, their plates have them and the 🏦 chip stays: it never comes and goes');
 
-  section('A game token without a plate: one 🏦 chip on the tools row, its menu − 1 · ＋ 1 · ✎ Set… · 👁 Show on the plates');
+  section('A game token without a plate: one 🏦 chip on the tools row, opening the Bank: − value ＋ and 👁 Show on the plates there');
   await play((game) => {
     counters(game);
     game.statFields.push(
@@ -562,17 +562,29 @@ try {
   const chipText = (await chip.innerText()).replace(/\s+/g, ' ').trim();
   assert(chipText === '🏦 Pot 500 · 1 more ▾', `it reads “🏦 Pot 500 · 1 more ▾”: the first one’s value, and how many more (${chipText})`);
   await chip.click();
-  const chipMenu = await menuLines(page);
+  const bankGame = toolsRowIn(page).getByRole('dialog', { name: 'Bank' }).locator('[data-game-counters]');
+  await bankGame.waitFor();
+  const potBox = bankGame.getByRole('spinbutton', { name: 'Pot', exact: true });
   assert(
-    chipMenu.join('|') === '# 🏦 Pot|− 1|＋ 1|✎ Set…|👁 Show on the plates|# Boss: HP|− 1|＋ 1|✎ Set…|👁 Show on the plates',
-    `its menu: each token’s − 1 · ＋ 1 · ✎ Set… · 👁 Show on the plates, never a value (${chipMenu})`,
+    (await potBox.inputValue()) === '500' && (await bankGame.getByRole('spinbutton', { name: 'Boss: HP', exact: true }).inputValue()) === '20',
+    'it opens the Bank: The game at its top, Pot 500 and Boss: HP 20, each with − and ＋ (its old menu’s − 1, ＋ 1, ✎ Set…)',
   );
-  await openMenu(page).getByRole('menuitem', { name: '＋ 1' }).first().click();
+  await bankGame.getByRole('button', { name: 'Pot plus 1' }).click();
   await until(async () => (await chip.innerText()).includes('501'));
-  assert(true, '＋ 1 from it: Pot 501');
+  assert(true, '＋ there: Pot 501');
   await page.keyboard.press('Control+z');
   await until(async () => (await chip.innerText()).includes('500'));
   assert(true, 'Ctrl+Z: 500');
+  await potBox.fill('42');
+  await potBox.press('Enter');
+  await until(async () => (await chip.innerText()).includes('42'));
+  assert(true, 'its value box sets it: 42 (✎ Set…)');
+  await bankGame.getByRole('button', { name: 'Boss: HP: more' }).click();
+  const bossMenu = await menuLines(page);
+  assert(bossMenu.join('|') === '# Boss: HP|👁 Show on the plates', `Boss’s ▾: 👁 Show on the plates, never a value (${bossMenu})`);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await toolsRowIn(page).getByRole('dialog', { name: 'Bank' }).waitFor({ state: 'detached' });
 
   section('Convert at the top of 👥 Players: any token the players hold, for the players picked there (the selected first), one step');
   await play((game) => {

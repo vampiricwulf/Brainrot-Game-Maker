@@ -1,0 +1,355 @@
+// @ts-check
+// 🏦 The Bank (docs/TOKEN-BANK-SPEC.md, Part C): the 🏦 chip on the tools row (or Shift+B) opens every token in one box,
+// to give to the players picked in it (its own names, started from the panel's selection). A count or a thing goes to
+// each one picked as one step; a one of a kind someone else has asks before it moves (Shift+click: at once). In one
+// window it's on stream: a 🔒 token is "🔒 Token N" and nothing else, a prize viewers haven't seen isn't named, until
+// 🫣 Peek. Esc, ✕, a click outside it, 🏦 again or a question in the panel's strip closes it, and nothing else.
+import { pathToFileURL } from 'node:url';
+import {
+  addClassicRounds,
+  appFile,
+  assert,
+  assertEq,
+  boardIn,
+  confirmStrip,
+  failureShots,
+  launchChromium,
+  menuLines,
+  openGameFile,
+  openMenu,
+  playerRowsIn,
+  section,
+  stageBoxIn,
+  stored,
+  toastsIn,
+  toolsRowIn,
+  until,
+} from './helpers.mjs';
+
+const file = appFile();
+const browser = await launchChromium();
+const errors = [];
+let page = await fresh();
+async function fresh() {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const p = await context.newPage();
+  p.on('pageerror', (e) => errors.push(e.message));
+  return p;
+}
+
+const plates = () => stageBoxIn(page).locator('button[data-player-id]');
+const chip = () => toolsRowIn(page).locator('[data-bank-chip]');
+const box = () => toolsRowIn(page).getByRole('dialog', { name: 'Bank' });
+const token = (/** @type {string} */ id) => box().locator(`[data-bank-token="${id}"] button`).first();
+const name = (/** @type {string} */ id) => box().locator(`[data-bank-name="${id}"]`);
+const picked = async () =>
+  box()
+    .locator('[data-bank-name][aria-pressed="true"]')
+    .evaluateAll((bs) => bs.map((b) => b.textContent?.trim()));
+const words = async (/** @type {import('playwright-core').Locator} */ l) => (await l.innerText()).replace(/\s+/g, ' ').trim();
+/** The newest toast's words, once one says something. */
+const toasted = async () => (await until(async () => (await toastsIn(page).count()) && (await words(toastsIn(page).last())), { what: 'a toast' })) || '';
+/** The classic game with these tokens (and changes), then ▶ Play and Start (no intro), in one window. */
+async function play(/** @type {(game: any) => void} */ change) {
+  if (page.url().startsWith('file:')) page = await fresh();
+  await page.goto(pathToFileURL(file).href);
+  await addClassicRounds(page);
+  await until(async () => (await stored(page, 'editorDraft'))?.rounds?.length === 2, { timeout: 10_000, every: 100 });
+  const game = await stored(page, 'editorDraft');
+  game.players = [
+    { id: 'p1', name: 'Ann', color: '#e6194b' },
+    { id: 'p2', name: 'Bob', color: '#3cb44b' },
+    { id: 'p3', name: 'Cy', color: '#4363d8' },
+  ];
+  change(game);
+  await openGameFile(page, { name: 'Bank.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(game)) });
+  await page.getByRole('button', { name: 'Open anyway' }).click();
+  await page.getByText(/^Opened “/).waitFor();
+  await page.getByRole('button', { name: '▶ Play' }).click();
+  await page.locator('.mode', { hasText: 'Single window' }).click();
+  await page.getByRole('button', { name: 'Start game ▶' }).click();
+  const skip = page.getByRole('button', { name: 'Skip intro' });
+  await skip.waitFor({ timeout: 5000 }).catch(() => {});
+  if (await skip.isVisible().catch(() => false)) await skip.click();
+  await boardIn(stageBoxIn(page)).waitFor();
+  await plates().first().waitFor();
+}
+
+/** Tickets (a count on the plates, at most 5), Mario (one of a kind), Potion (a thing). */
+function tokens(/** @type {any} */ game) {
+  game.statFields = [
+    { id: 'f_tix', name: 'Tickets', type: 'number', start: 0, min: 0, max: 5, symbol: '🎟', audience: 'sheet', display: 'counter', onPlates: true },
+    { id: 'f_mario', name: 'Mario', type: 'number', start: 0, min: 0, max: 1, unique: true, audience: 'sheet', display: 'counter', onPlates: true },
+    { id: 'f_potion', name: 'Potion', type: 'number', start: 0, min: 0, symbol: '🧪', spendCost: 1, audience: 'sheet', display: 'counter' },
+  ];
+}
+
+/**
+ * The tokens, then a 🔒 Doom (host only, a count: “🔒 Token 1”), a 🔒 Ring (host only, one of a kind: “🔒 Token 2”), a
+ * Star the first tile's question gives (one of a kind), the game's Pot and its 🔒 Mood (“🔒 Token 3”).
+ */
+function secrets(/** @type {any} */ game) {
+  tokens(game);
+  game.statFields.push(
+    { id: 'f_doom', name: 'Doom', type: 'number', start: 0, min: 0, audience: 'hidden', display: 'counter' },
+    { id: 'f_ring', name: 'Ring', type: 'number', start: 0, min: 0, max: 1, unique: true, audience: 'hidden', display: 'counter' },
+    { id: 'f_star', name: 'Star', type: 'number', start: 0, min: 0, max: 1, unique: true, audience: 'sheet', display: 'counter', onPlates: true },
+    { id: 'f_pot', name: 'Pot', type: 'number', start: 500, symbol: '🏦', audience: 'hud', display: 'counter', owner: 'game' },
+    { id: 'f_mood', name: 'Mood', type: 'number', start: 9, audience: 'hidden', display: 'counter', owner: 'game' },
+  );
+  const slide = game.rounds[0].categories[0].clues[0].questionSlide;
+  slide.elements = [
+    ...slide.elements,
+    {
+      id: 'el_star',
+      kind: 'text',
+      text: 'A star',
+      x: 100,
+      y: 100,
+      w: 400,
+      h: 200,
+      rotation: 0,
+      opacity: 1,
+      zIndex: 5,
+      font: 'Georgia, serif',
+      size: 60,
+      weight: 700,
+      italic: false,
+      underline: false,
+      uppercase: false,
+      color: '#ffffff',
+      align: 'center',
+      vAlign: 'middle',
+      lineHeight: 1.2,
+      letterSpacing: 0,
+      autoFit: true,
+      gives: { token: 'f_star' },
+    },
+  ];
+}
+
+/** How many of token `id` player `who` holds, once autosave has it so (null: not that in time). */
+async function holds(/** @type {string} */ who, /** @type {string} */ id, /** @type {number} */ n) {
+  return until(async () => Number((await stored(page))?.session?.stats?.[who]?.[id] ?? 0) === n, { timeout: 8000, every: 150 });
+}
+const rowsOn = async () => playerRowsIn(page).evaluateAll((rs) => rs.filter((r) => r.classList.contains('on')).map((r) => r.getAttribute('aria-label')));
+const chipWords = async (/** @type {string} */ id) => words(box().locator(`[data-bank-token="${id}"]`));
+
+try {
+  section('A game with only players’ tokens has the 🏦 chip: it opens the Bank, Esc closes it and nothing else');
+  await play(tokens);
+  await chip().waitFor();
+  assertEq(await words(chip()), '🏦 Bank ▾', 'the chip reads 🏦 Bank ▾ (no game token to name)');
+  const stageBefore = JSON.stringify(await stageBoxIn(page).boundingBox());
+  await boardIn(stageBoxIn(page)).locator('.tile').first().click();
+  await until(async () => !(await boardIn(stageBoxIn(page)).isVisible()), { what: 'the clue open' });
+  await chip().click();
+  await box().waitFor();
+  assertEq(
+    await words(box()),
+    '🏦 Bank ✕ Give to: Ann Bob Cy click who gets it One of a kind Mario · not held ▾ Counts 🎟 Tickets ▾ Things 🧪 Potion ▾ ＋ Something new…',
+    'the box: its title, Give [1] to: the names, then each group of tokens',
+  );
+  const inPanel = await box().evaluate((b) => {
+    const r = b.getBoundingClientRect();
+    const p = /** @type {HTMLElement} */ (document.querySelector('.play .panel')).getBoundingClientRect();
+    return r.top >= p.top - 0.5 && r.bottom <= p.bottom + 0.5 && r.left >= p.left - 0.5 && r.right <= p.right + 0.5;
+  });
+  assert(
+    inPanel && JSON.stringify(await stageBoxIn(page).boundingBox()) === stageBefore,
+    'one window: the box lies inside the panel, the stage keeps its size',
+  );
+  await page.keyboard.press('Escape');
+  await box().waitFor({ state: 'detached' });
+  assert(!(await boardIn(stageBoxIn(page)).isVisible()), 'Esc closes the Bank and nothing else: the clue stays open');
+  await page.keyboard.press('Escape');
+  await boardIn(stageBoxIn(page)).waitFor();
+
+  section('A game with no token: no chip, and Shift+B only says so (it no longer covers the stage)');
+  await play((game) => (game.statFields = []));
+  assert(!(await chip().count()), 'no 🏦 chip');
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('Shift+B');
+  assertEq(await toasted(), 'This game has no tokens', 'Shift+B toasts');
+  assert(!(await stageBoxIn(page).locator('.cover').count()), 'and the stage isn’t covered');
+  await page.keyboard.press('b');
+  await stageBoxIn(page).locator('.cover').waitFor();
+  assert(true, 'B still covers it');
+  await page.keyboard.press('b');
+  await stageBoxIn(page).locator('.cover').waitFor({ state: 'detached' });
+
+  section('Bob selected, Shift+B: Bob is picked; a click on 🎟 Tickets gives him one, one step, its toast');
+  await play(tokens);
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('2');
+  await page.keyboard.press('Shift+B');
+  await box().waitFor();
+  assertEq(JSON.stringify(await picked()), '["Bob"]', 'the Bank’s names start as who is selected');
+  assertEq(await page.evaluate(() => document.activeElement?.hasAttribute('data-bank-chip')), true, 'Shift+B gives the 🏦 chip the keys');
+  await token('f_tix').click();
+  assertEq(await toasted(), 'Bob: Tickets +1', 'the step’s words, toasted');
+  assert(await holds('p2', 'f_tix', 1), 'Bob has 1 Ticket');
+  assertEq(await chipWords('f_tix'), '🎟 Tickets · 1 held ▾', 'its chip says how many are held');
+  await page.keyboard.press('Control+z');
+  assert(await holds('p2', 'f_tix', 0), 'Ctrl+Z takes it back');
+
+  section('Three picked, How many 2: each gets 2 as one step; one Ctrl+Z takes all of it back; How many is 1 again');
+  await name('p1').click();
+  await name('p3').click();
+  await box().getByLabel('How many to give').fill('2');
+  await token('f_tix').click();
+  assertEq(await toasted(), '🎟 Tickets +2: Ann, Bob and Cy', 'one step for the three');
+  assert(await until(async () => (await chipWords('f_tix')) === '🎟 Tickets · 6 held ▾'), 'six held');
+  assertEq(await box().getByLabel('How many to give').inputValue(), '1', 'How many is 1 again after a give');
+  await page.keyboard.press('Control+z');
+  assert(await until(async () => (await chipWords('f_tix')) === '🎟 Tickets ▾'), 'one Ctrl+Z: none held again');
+
+  section('The picks are the Bank’s own: a name clicked there leaves the panel’s selection; a number key leaves the names');
+  assertEq(JSON.stringify(await rowsOn()), '["Bob"]', 'Bob is still the one selected in the panel');
+  await name('p3').click();
+  assertEq(JSON.stringify(await rowsOn()), '["Bob"]', 'Cy let go in the Bank: the panel’s selection is as it was');
+  await page.keyboard.press('1');
+  await until(async () => JSON.stringify(await rowsOn()) === '["Ann","Bob"]', { what: 'Ann selected too' });
+  assertEq(JSON.stringify(await picked()), '["Ann","Bob"]', '1 selects Ann in the panel; the Bank’s names are what they were');
+
+  section('One of a kind: not held → given; held by another → asked in the Bank; Shift+click moves it at once');
+  await name('p2').click();
+  await token('f_mario').click();
+  assertEq(await toasted(), 'Ann: Mario +1', 'Mario to Ann');
+  assert(await until(async () => (await chipWords('f_mario')) === 'Mario · Ann ▾'), 'its chip says Ann has it');
+  await name('p1').click();
+  await name('p2').click();
+  await token('f_mario').click();
+  const ask = box().locator('[data-bank-ask]');
+  await ask.waitFor();
+  assert((await words(ask)).startsWith('Ann has Mario: move to Bob?'), `asked in the Bank: “Ann has Mario: move to Bob?” (${await words(ask)})`);
+  await ask.getByRole('button', { name: 'Cancel' }).click();
+  await ask.waitFor({ state: 'detached' });
+  assertEq(await chipWords('f_mario'), 'Mario · Ann ▾', 'Cancel changes nothing');
+  await token('f_mario').click({ modifiers: ['Shift'] });
+  assertEq(await toasted(), 'Ann gives Mario to Bob', 'Shift+click moves it, no question');
+  assert(await until(async () => (await chipWords('f_mario')) === 'Mario · Bob ▾'), 'Bob has it now');
+  assert(!(await ask.count()), 'nothing asked');
+  await name('p1').click();
+  await token('f_mario').click();
+  assertEq(await toasted(), 'Mario is one of a kind: pick one player', 'two picked: one of a kind isn’t given');
+
+  section('▾: who has it, ＋ 1 on a holder’s line; ＋ Something new…');
+  await token('f_tix').click();
+  await box().getByRole('button', { name: '🎟 Tickets: who has it' }).click();
+  const who = await menuLines(page);
+  assert(who.includes('Ann · 1: − 1 · ＋ 1') && who.includes('Bob · 1: − 1 · ＋ 1'), `its holders’ lines (${who})`);
+  await openMenu(page).locator('.mrow', { hasText: 'Ann · 1' }).getByRole('menuitem', { name: '＋ 1' }).click();
+  assert(await holds('p1', 'f_tix', 2), '＋ 1 on Ann’s line gives her one');
+  await box().getByRole('button', { name: '＋ Something new…' }).click();
+  const naming = box().getByRole('textbox', { name: 'Name of the token' });
+  await naming.fill('Sticker');
+  await naming.press('Enter');
+  assertEq(await toasted(), 'Ann and Bob get Sticker', 'made up and given to the two picked');
+  assert(await until(async () => (await words(box().locator('[data-bank-group="madeUp"]'))) === 'Made up tonight'), 'listed under Made up tonight');
+
+  section('With the Bank open, a click on a score plate closes it and does nothing else; Shift+B, Tab, Enter gives');
+  const pickerBefore = await playerRowsIn(page).evaluateAll((rs) => rs.findIndex((r) => r.classList.contains('picker')));
+  // (The tools row's backdrop lies over it: the click lands there, as a host's would.)
+  await plates().nth(2).click({ force: true });
+  await box().waitFor({ state: 'detached' });
+  assertEq(
+    await playerRowsIn(page).evaluateAll((rs) => rs.findIndex((r) => r.classList.contains('picker'))),
+    pickerBefore,
+    'the click on Cy’s plate only closed the Bank',
+  );
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('3');
+  await page.keyboard.press('Shift+B');
+  await box().waitFor();
+  for (let i = 0; i < 12 && !(await page.evaluate(() => !!document.activeElement?.closest('[data-bank-token="f_potion"]'))); i++)
+    await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  assertEq(await toasted(), 'Cy: Potion +1', 'Enter on 🧪 Potion gives it');
+  const scores = await plates().evaluateAll((ps) => ps.map((p) => p.querySelector('.score')?.textContent?.trim()));
+  assertEq(JSON.stringify(scores), '["$0","$0","$0"]', 'and awards nobody');
+
+  section('One window: a 🔒 token says nothing, a prize not out isn’t named, until 🫣 Peek');
+  await play(secrets);
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  assertEq(await words(chip()), '🏦 Pot 500 ▾', 'the chip’s face: the Pot, never the 🔒 Mood');
+  await page.keyboard.press('1');
+  await page.keyboard.press('Shift+B');
+  await box().waitFor();
+  const all = async () =>
+    box().evaluate((b) =>
+      [/** @type {HTMLElement} */ (b).innerText, ...[...b.querySelectorAll('*')].flatMap((e) => [...e.attributes].map((a) => a.value))].join(' '),
+    );
+  const seen = await all();
+  assert(
+    !/Doom|Ring|Star|Mood/.test(seen) && seen.includes('🔒 Token 1') && seen.includes('🔒 Token 2'),
+    `no 🔒 token’s name, nor the prize’s, in the box’s words, titles or attributes (${seen.match(/.{0,60}(Doom|Ring|Star|Mood).{0,60}/)?.[0] ?? 'none'})`,
+  );
+  assert((await words(box().locator('[data-bank-group="locked"]'))) === '🔒 Kept off stream', 'their group: 🔒 Kept off stream');
+  const mood = await words(box().locator('[data-game-counter]').nth(1));
+  assert(mood.startsWith('🔒 Token 3') && mood.includes('•••'), `the 🔒 Mood is “🔒 Token 3 •••” in The game (${mood})`);
+  assertEq(await words(box().locator('[data-bank-prizes]')), '＋ Prizes not out yet', 'the Star: “＋ Prizes not out yet”');
+  const ring = box().locator('[data-bank-token]').filter({ hasText: '🔒 Token 2' }).locator('button');
+  await ring.click();
+  assertEq(await toasted(), 'Ann’s tokens changed', 'a 🔒 one given: “Ann’s tokens changed”');
+  await name('p1').click();
+  await name('p2').click();
+  await ring.click();
+  assertEq(await toasted(), '🔒 Token 2 wasn’t given to Bob', 'held by Ann: the one refusal, nothing asked');
+  assert(!(await box().locator('[data-bank-ask]').count()), 'no move question for a masked token');
+  await ring.click({ modifiers: ['Shift'] });
+  assertEq(await toasted(), 'Bob’s tokens changed', 'Shift+click moves it, in the same words');
+  assert(await holds('p2', 'f_ring', 1), 'Bob has the Ring now');
+  await box().getByRole('button', { name: '🫣 Peek at the 🔒 tokens' }).click();
+  await until(async () => (await all()).includes('Ring'), { what: 'the Ring named' });
+  const peeked = await words(box());
+  assert(peeked.includes('Ring 🔒 · Bob') && peeked.includes('Star · not held') && peeked.includes('Doom'), `🫣 Peek shows them all (${peeked})`);
+  assert((await page.locator('[data-peek-warn]').count()) > 0, '⚠ Viewers see this is lit');
+  await box().getByRole('button', { name: '🫣 Peek at the 🔒 tokens' }).click();
+  await until(async () => !(await all()).includes('Ring'), { what: 'the Ring masked again' });
+  await box().getByRole('button', { name: '🫣 Peek at the 🔒 tokens' }).click();
+  await until(async () => (await all()).includes('Ring'), { what: 'the Ring named' });
+  await page.keyboard.press('Escape');
+  await box().waitFor({ state: 'detached' });
+  await page.keyboard.press('Shift+B');
+  await box().waitFor();
+  assert(!(await all()).includes('Ring') && !(await page.locator('[data-peek-warn]').count()), 'closing the Bank turned 🫣 Peek off');
+
+  section('One window: a question in the panel’s strip closes the Bank');
+  await plates().nth(0).focus();
+  await page.keyboard.press('Shift+F10');
+  await openMenu(page).getByRole('menuitem', { name: '✎ Set the score…' }).click();
+  await confirmStrip(page).waitFor();
+  await box().waitFor({ state: 'detached' });
+  assert(true, 'the strip asks: the Bank is gone');
+  await confirmStrip(page).getByRole('button', { name: 'Cancel' }).click();
+
+  section('14 tokens: Find a token shows, narrows the list, and Enter with one left gives it');
+  await play((game) => {
+    tokens(game);
+    for (let i = 1; i <= 11; i++)
+      game.statFields.push({ id: `f_x${i}`, name: `Extra ${i}`, type: 'number', start: 0, min: 0, audience: 'sheet', display: 'counter' });
+  });
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('1');
+  await page.keyboard.press('Shift+B');
+  await box().waitFor();
+  await page.keyboard.press('Tab');
+  assertEq(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Find a token', 'Tab from the chip: Find a token first');
+  await page.keyboard.type('ext');
+  assertEq(await box().locator('[data-bank-token]').count(), 11, 'typing narrows it');
+  await page.keyboard.type('ra 7');
+  await page.keyboard.press('Enter');
+  assertEq(await toasted(), 'Ann: Extra 7 +1', 'Enter with one left gives it');
+  await page.keyboard.type('zzz');
+  assert((await words(box())).includes('No token called “extra 7zzz”'), 'nothing left: it says so');
+
+  assert(errors.length === 0, `no page errors (${errors.join('; ')})`);
+  console.log('bank passed.');
+} catch (e) {
+  await failureShots('bank', [page]);
+  throw e;
+} finally {
+  await browser.close();
+}

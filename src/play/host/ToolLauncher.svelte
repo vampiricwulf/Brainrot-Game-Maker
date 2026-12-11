@@ -1,10 +1,11 @@
 <!--
   Dice / wheel / roll-off / scoreboard / 🏅 Rank buttons, usable any time (spec §6.6), 🤫 Cards (Out now, the cards out,
-  folded, then Send a card), 🎭 Deal… and the 🪟 card window (partner-clues spec §11, §12.2, §13.6), and 🔇 Stop sounds
-  while a round intro or the Final's think music may play.
+  folded, then Send a card), 🎭 Deal… and the 🪟 card window (partner-clues spec §11, §12.2, §13.6), the 🏦 Bank (every
+  token, to give to the players picked in it: Bank.svelte, docs/TOKEN-BANK-SPEC.md Part C), and 🔇 Stop sounds while a
+  round intro or the Final's think music may play.
 -->
 <script lang="ts">
-  import { tick, untrack } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
   import { anchored } from '../../lib/anchored';
   import { scrollMore } from '../../lib/scrollmore';
   import { modalOpen } from '../../lib/modal';
@@ -12,11 +13,10 @@
   import { popupBlocked } from '../../lib/platform';
   import { GAME_OWNER, type Game, type SentCard, type Session } from '../../lib/model';
   import { counterName, shopSells, statValue } from '../../lib/toolset';
-  import { counterChips, counterHeading, tokenMenu, type TokenAskReq } from '../rpg/hostops';
-  import { panelViewer } from '../../lib/visibility';
-  import { liveGame } from '../../lib/tokens';
+  import { counterChips, counterHeading } from '../rpg/hostops';
+  import { liveGame, tokenFields } from '../../lib/tokens';
   import { openShop } from './shopops';
-  import { dropMenu } from '../../lib/menustate.svelte';
+  import { contextMenu, dropMenu } from '../../lib/menustate.svelte';
   import { openCategories, openCategoryWheel, openPlayerWheel, openQuickWheel, openTemplateWheel, openWheel, quickDice, rollDice } from '../../lib/overlay';
   import { WHEEL_TEMPLATES } from '../../lib/wheeltemplates';
   import { parseDice, parseQuickWheel, QUICK_DICE } from '../../lib/tools';
@@ -29,6 +29,8 @@
   import CardSend from './CardSend.svelte';
   import CardsOut from './CardsOut.svelte';
   import DealDialog from './DealDialog.svelte';
+  import Bank from './Bank.svelte';
+  import { bank, closeBank } from './bankbox.svelte';
   import { outRowLine } from './cardrow';
 
   let {
@@ -37,7 +39,7 @@
     dual = false,
     selected = [],
     own,
-    onasktoken,
+    asking = false,
     onrolloff,
     onstopsounds,
     oncardtakeback,
@@ -54,8 +56,11 @@
     selected?: string[];
     /** Who buys in a shop opened from 🛒 Shop… with nobody selected: the RPG party's first member, the board game's turn. */
     own?: string;
-    /** A game's or opponent's token's menu (the 🏦 chip's) asks: ✎ Set… its new value, in the panel's strip. */
-    onasktoken?: (a: TokenAskReq) => void;
+    /**
+     * The panel's strip asks something (HostPanel's `asking`): in one window it lies over this row and makes it inert,
+     * so the 🏦 Bank's box closes (a question of its own with it, as its Cancel).
+     */
+    asking?: boolean;
     onrolloff: (ids: string[], sides: number) => void;
     /**
      * 🔇 Stop sounds: shown while something viewers hear is playing (a row of Playing now: the slide's media, the round
@@ -73,32 +78,52 @@
     /** The Rank row is open. */
     rankOn?: boolean;
   } = $props();
-  type Menu = 'dice' | 'wheel' | 'rolloff' | 'cards' | 'deal' | 'win';
+  type Menu = 'dice' | 'wheel' | 'rolloff' | 'cards' | 'deal' | 'win' | 'bank';
   /**
-   * The game's and opponents' tokens (🏦 Pot, The Boss: HP), as the show has them, plated or not (so the chip never comes
-   * and goes): one 🏦 chip for them all, the first one's value on it, its menu each one's − 1 · ＋ 1 · ✎ Set… · 👁 (as a
-   * plate's). In one window never a 🔒 one.
+   * The game's and opponents' tokens (🏦 Pot, The Boss: HP), as the show has them, plated or not: the 🏦 chip's face
+   * says the first one's value ("🏦 Pot 500 · 1 more"). In one window never a 🔒 one.
    */
   const chips = $derived(counterChips(game, session, !dual));
+  /**
+   * The 🏦 chip, the Bank's (Shift+B): in any game with a token of any kind (the game's, the players', one made up
+   * tonight). It reads "🏦 Bank" when it has no game token to name.
+   */
+  const anyToken = $derived(tokenFields(game, session).length > 0);
   /** The shops with something to sell. */
   const openShops = $derived((game.shops ?? []).filter((sh) => shopSells(liveGame(game, session), sh)));
   /** The chip's first token: its own symbol and name ("🏦 Pot"), or 🔢 and its name for one with none ("🔢 Boss: HP"). */
   const chipHead = (f: (typeof chips)[number]) => (counterHeading(f) === counterName(f) ? `🔢 ${counterName(f)}` : counterHeading(f));
-  function counterDrop(e: MouseEvent): void {
-    dropMenu(
-      e,
-      chips.flatMap((f) =>
-        tokenMenu(game, session, f, GAME_OWNER, {
-          viewer: panelViewer(!dual),
-          oneWindow: !dual,
-          home: 'strip',
-          selected,
-          ask: (a) => onasktoken?.(a),
-        }),
-      ),
-    );
-  }
   let menu = $state<Menu | null>(null);
+  /** The 🏦 chip: Shift+B gives it the keys, so Tab goes on into the Bank's box. */
+  let bankChip = $state<HTMLElement | null>(null);
+  // The Bank's box is open while `bank.open` (Shift+B and 👥 Players change it from Play): kept in step with `menu` both
+  // ways, so another tool's box closes it and it closes the others.
+  $effect(() => {
+    const m = menu;
+    untrack(() => {
+      if ((m === 'bank') !== bank.open) {
+        bank.open = m === 'bank';
+        if (!bank.open) bank.ask = null;
+      }
+    });
+  });
+  $effect(() => {
+    const open = bank.open;
+    untrack(() => {
+      if (open && menu !== 'bank') {
+        menu = 'bank';
+        // (Opened by its key: the keys on its chip, so Tab goes into the box.)
+        opener = bankChip;
+        bankChip?.focus({ preventScroll: true });
+      } else if (!open && menu === 'bank') menu = null;
+    });
+  });
+  // In one window a question in the panel's strip makes this row inert: the Bank closes rather than stay there dead.
+  $effect(() => {
+    if (asking && !dual && bank.open) untrack(closeBank);
+  });
+  // (Gone, the controls hidden: closed, so it never comes back by itself with them.)
+  onDestroy(closeBank);
   /** Whose cards the 🪟 card window shows (names only). */
   const winName = $derived(cardWindow.open ? session.players.find((p) => p.id === cardWindow.seat)?.name : undefined);
   /**
@@ -262,8 +287,11 @@
       tabbing = true;
       setTimeout(() => (tabbing = false));
     }
-    if (menu && e.key === 'Escape' && !modalOpen()) {
+    // (A menu opened from the Bank, a token's ▾: Esc closes that first.)
+    if (menu && e.key === 'Escape' && !modalOpen() && !(menu === 'bank' && contextMenu.open)) {
       e.stopImmediatePropagation();
+      // (The Bank asking in its own line: Esc is the question's Cancel first.)
+      if (menu === 'bank' && bank.ask) return void (bank.ask = null);
       menu = null;
       opener?.focus();
     }
@@ -549,20 +577,29 @@
       }}>🛒 <span class="word">Shop…</span> ▾</button
     >
   {/if}
-  {#if chips.length}
+  {#if anyToken}
     {@const f = chips[0]}
-    <button
-      class="cchip"
-      data-counter-chip={f.id}
-      aria-haspopup="menu"
-      title="{chips
-        .map((c) => `${counterName(c)} ${statValue(liveGame(game, session), session, GAME_OWNER, c)}`)
-        .join(', ')}: − 1, ＋ 1 or ✎ Set… for {chips.length > 1 ? 'each' : 'it'} (👥 Players has them too)"
-      onclick={counterDrop}
-      >{chipHead(f)}
-      {statValue(liveGame(game, session), session, GAME_OWNER, f)}{chips.length > 1 ? ` · ${chips.length - 1} more` : ''}
-      ▾</button
-    >
+    {@const said = chips.map((c) => `${counterName(c)} ${statValue(liveGame(game, session), session, GAME_OWNER, c)}`).join(', ')}
+    <div class="pop" onfocusout={(e) => leave(e, 'bank')}>
+      <button
+        class="cchip"
+        bind:this={bankChip}
+        data-bank-chip
+        data-counter-chip={f?.id}
+        aria-haspopup="dialog"
+        aria-expanded={menu === 'bank'}
+        title="🏦 Bank (Shift+B): every token. Pick who gets one there, then click it{said ? `. ${said}` : ''}"
+        onclick={(e) => toggle('bank', e)}
+        >{#if f}{chipHead(f)}
+          {statValue(liveGame(game, session), session, GAME_OWNER, f)}{chips.length > 1 ? ` · ${chips.length - 1} more` : ''}
+          ▾{:else}🏦 <span class="word">Bank</span> ▾{/if}</button
+      >
+      {#if menu === 'bank'}
+        <div class="menu wide" class:roomy={!audience.open} role="dialog" aria-label="Bank" use:anchored={at} use:scrollMore>
+          <Bank {game} {session} {dual} {selected} {teams} />
+        </div>
+      {/if}
+    </div>
   {/if}
   {#if onstopsounds}
     <button

@@ -78,6 +78,10 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
         'Close the log, a tool (with its score effect not given, it asks in the check, as N does; a board game’s own roll or movement wheel says so first, Esc again closes it), Who was who or a card; on a clue: back to the board, the tile used up (with no points or prize given and the answer not shown: put back, still to play); else clear the selection',
       ],
       [
+        'Shift+B',
+        '🏦 Bank: every token. Click who gets one (their names there: they start as who is selected), then click a token; with several picked each gets it, as one step. A one of a kind someone else has asks before it moves (Shift+click: at once). In one window a 🔒 token is “🔒 Token 2”: 🫣 Peek shows them',
+      ],
+      [
         'K or B',
         '⬛ Be right back: viewers see only your “Be right back” card (its words are yours: 📺 On stream, the ⬛ Be right back card (K); right-click ⬛ › ✎ The card’s words…), and the countdown and the clue’s video wait (again: ▶ Back on)',
       ],
@@ -208,7 +212,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ],
       [
         '🏦 on the tools row',
-        'Every game and opponent token, plated or not (never a 🔒 one in one window): each one’s − 1, ＋ 1, ✎ Set… and 👁 Show on the plates. 👥 Players’ 🏦 The game has them too',
+        'The 🏦 Bank (Shift+B): the game’s own tokens, plated or not (− 1, ＋ 1, their value, 👁 Show on the plates), and every token the players can hold. 👥 Players’ 🏦 The game has the game’s too',
       ],
       ['Space', 'Play / pause the slide’s video or audio'],
       ['← / →', 'Seek the media back / forward 5 s'],
