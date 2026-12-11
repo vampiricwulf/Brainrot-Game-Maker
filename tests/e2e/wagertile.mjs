@@ -1,5 +1,7 @@
 // @ts-check
-// A 💰 Everyone wagers tile in a show, end to end (docs/MERGES-4-SPEC.md, area W). One window: picked, it asks everyone for
+// A 💰 Everyone wagers tile, made and played, end to end (docs/MERGES-4-SPEC.md, area W). The editor: the Type box and the
+// tile menu's Make it a… make one (one tick there; Standard takes it off), with one 💰 badge, No Pass fixed, the ✍ tick and
+// the cards of a Final, and its own 🎁 reward. Then in a show. One window: picked, it asks everyone for
 // a wager under its category; N with one missing puts the keys in its box; with nobody ticked the blue button is ▦ Done ▶
 // board; ↩ Back to the board leaves it to play with its wagers kept; its question (two slides), Ctrl+Z back to the
 // wagers, its answer and the reveals; the judged get its 🎁 reward (a token on the plates and a 🔒 one never named), taken
@@ -170,6 +172,143 @@ async function openPlay(page, path) {
 /** @type {Awaited<ReturnType<typeof startBuzzer>> | undefined} */
 let buzzer;
 try {
+  // =====================================================================================================================
+  section('The editor: the Type box makes a tile 💰 Everyone wagers, with a Final’s ✍ tick and cards');
+  const ctx0 = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+  const ed = watch(await ctx0.newPage(), 'editor');
+  await ed.goto(pathToFileURL(file).href);
+  await openGameFile(ed, await pack('wager-tile-editor.brainrot', showGame()));
+  await ed.getByText(/^Opened “/).waitFor();
+  await editorReady(ed);
+  /** Cheese $200, a plain tile with a question and an answer: on the board page, and in the editor's saved game. */
+  const cheese = ed.locator('.grid [data-tile="1,0"]');
+  const saved = async () => (await stored(ed, 'editorDraft'))?.rounds?.[0]?.categories?.[1]?.clues?.[0];
+  const undoTitle = () => ed.getByRole('button', { name: 'Undo (Ctrl+Z)' }).first().getAttribute('title');
+  /** The last step is this one. @param {string} words */
+  const lastStep = async (words) => {
+    const ok = await until(async () => ((await undoTitle()) ?? '').startsWith(`Undo: ${words}`));
+    assert(ok, `one step: “${words}” (${await undoTitle()})`);
+  };
+  const clueDlg = ed.getByRole('dialog', { name: 'Edit clue' });
+  const closeClue = async () => {
+    await clueDlg.getByRole('button', { name: /^Done/ }).click();
+    await clueDlg.waitFor({ state: 'detached' });
+  };
+  await cheese.click();
+  await clueDlg.waitFor();
+  const type = clueDlg.getByRole('combobox', { name: /^Type/ });
+  assert((await clueDlg.locator('[data-no-answer]').count()) === 1, 'a Standard tile: No answer is offered');
+  await type.selectOption({ label: '💰 Everyone wagers' });
+  await clueDlg
+    .locator('[data-wager-hint]', {
+      hasText: "Everyone wagers in private, then the question, then each player's answer and wager are shown. The board comes back after it",
+    })
+    .waitFor();
+  assert((await type.locator('option:checked').innerText()) === '💰 Everyone wagers', 'its Type box says so, with a line on how it plays');
+  assert((await clueDlg.locator('[data-no-answer]').count()) === 0, 'No answer isn’t offered on it');
+  const noPass = clueDlg.getByLabel('🚫 No Pass (everyone must play)');
+  const whyNoPass = (await noPass.locator('xpath=ancestor::label').getAttribute('title')) ?? '';
+  assert(
+    (await noPass.isChecked()) && (await noPass.isDisabled()) && whyNoPass.includes('everyone plays an Everyone wagers tile'),
+    `🚫 No Pass is ticked and fixed, saying why (${whyNoPass})`,
+  );
+  const typedTick = clueDlg.getByLabel('✍ Players type their answers on their phones');
+  assert(!(await typedTick.isChecked()) && !(await clueDlg.getByText('Everyone answers').count()), 'its ✍ tick has a Final’s words, off to start with');
+  await typedTick.check();
+  await clueDlg.getByRole('button', { name: '＋ Multiple choice' }).click();
+  const markRight = clueDlg.getByRole('button', { name: 'Mark right: choice B' });
+  await markRight.waitFor();
+  const rightWords = (await markRight.getAttribute('title')) ?? '';
+  assert(
+    rightWords.includes('the reveals say whether each pick is it') && !rightWords.includes('Judge all'),
+    `ticked, its choices are a Final’s (${rightWords})`,
+  );
+  await clueDlg.getByRole('button', { name: 'Take the choices off' }).click();
+  await clueDlg.getByRole('button', { name: '＋ 🤫 Card' }).click();
+  const goesTo = clueDlg.getByLabel('Goes to');
+  await goesTo.waitFor();
+  const goes = await goesTo.locator('option').allInnerTexts();
+  assert(
+    (await goesTo.inputValue()) === 'playing' && goes.join(' | ') === 'everyone playing it (ticked on the wager screen) | nobody (I’ll choose when playing)',
+    `a new card goes to everyone playing, or nobody (${goes.join(' | ')})`,
+  );
+  await clueDlg.locator('[data-field="card"]').fill('A nudge');
+
+  section('The editor: its 🎁 chip, as any tile’s, for every player judged right');
+  const chip = clueDlg.locator('[data-clue-reward]');
+  const chipWords = (await chip.getAttribute('title')) ?? '';
+  assert(
+    chipWords === 'What every player judged right also gets (tokens), with the wager they win. Blank: its category’s, else its row’s',
+    `its tooltip says who gets it (${chipWords})`,
+  );
+  await chip.click();
+  const rewardDlg = ed.locator('[data-reward-dialog]');
+  await rewardDlg.getByLabel('Its own…').check();
+  await rewardDlg.getByRole('button', { name: '＋ Tokens' }).click();
+  await rewardDlg.getByRole('button', { name: 'Done' }).click();
+  await rewardDlg.waitFor({ state: 'detached' });
+  assert((await chip.innerText()).includes('🎟'), `a reward set there shows on it (${await chip.innerText()})`);
+  await closeClue();
+
+  section('The editor: one 💰 badge on the board page, and the tile’s menu');
+  /** The badges on the tile, in order. */
+  const badges = async () => (await cheese.locator('.val .dd').allInnerTexts()).map((t) => t.trim()).join(' ');
+  const said = async () => (await cheese.getAttribute('aria-label')) ?? '';
+  assert((await badges()) === '🎁 💰', `its reward and one 💰, no ✍ nor 🚫 (${await badges()})`);
+  assert((await cheese.locator('[title="Everyone wagers"]').count()) === 1, 'the 💰’s tooltip: Everyone wagers');
+  assert((await said()).includes(', everyone wagers') && !(await said()).includes('everyone answers'), `and its name says the same (${await said()})`);
+  /** The lines of the tile's menu that say what it is. */
+  const kinds = async () => {
+    await cheese.click({ button: 'right' });
+    return (await menuLines(ed)).filter((l) => /Standard|Everyone|Players type|No Pass/.test(l)).join(' | ');
+  };
+  /** Press a line of the open menu. @param {string} name */
+  const pick = async (name) => {
+    await openMenu(ed).getByRole('menuitem', { name, exact: true }).click();
+    await openMenu(ed).waitFor({ state: 'detached' });
+  };
+  const asWager = await kinds();
+  assert(
+    asWager === 'Standard | ✓ 💰 Everyone wagers | ✓ ✍ Players type their answers | ✓ 🚫 No Pass (off)',
+    `its menu: 💰 alone is ticked among the kinds, ✍ in a Final’s words, No Pass fixed (${asWager})`,
+  );
+  await pick('✓ ✍ Players type their answers');
+  await lastStep('Typed answers off for Cheese $200');
+  await ed.keyboard.press('Control+z');
+  if (!(await until(async () => !(await undoTitle())?.includes('Typed answers off')))) throw new Error(`Ctrl+Z took nothing back (${await undoTitle()})`);
+  const again = await kinds();
+  assert(again === asWager, `Ctrl+Z ticks it again (${again})`);
+  await pick('Standard');
+  await lastStep('Made Cheese $200 a standard tile');
+  const plain = await until(
+    async () => {
+      const c = await saved();
+      return !!c && !('wager' in c) && c.cards?.[0]?.to === 'nobody' && c.onRight?.[0]?.field === 'f_tix';
+    },
+    { timeout: 10_000, every: 100 },
+  );
+  assert(
+    plain,
+    `Standard takes it off: its card goes to nobody, its 🎁 stays (${JSON.stringify({ ...(await saved()), questionSlide: 0, answerSlide: 0, cards: 0 })})`,
+  );
+  assert((await badges()) === '🎁 ✍', `and its ✍ tick is Everyone answers again (${await badges()})`);
+  const asPlain = await kinds();
+  assert(asPlain === '✓ Standard | 💰 Everyone wagers | ✓ ✍ Everyone answers | ✓ 🚫 No Pass (off)', `in its menu Standard is ticked, 💰 not (${asPlain})`);
+  await pick('💰 Everyone wagers');
+  await lastStep('Made Cheese $200 an Everyone wagers tile');
+  assert((await badges()) === '🎁 💰', `Make it a… 💰 Everyone wagers makes it one again, its 🎁 kept (${await badges()})`);
+
+  section('A tile made in the editor plays as one');
+  await ed.getByRole('button', { name: '▶ Play' }).click();
+  await startNewGame(ed);
+  await boardIn(stageBoxIn(ed)).locator('.tile[data-cat="1"][data-row="0"]').click();
+  await finalControlsIn(ed).locator('.wagers').waitFor();
+  await statusLineIn(ed).getByText('Everyone wagers · Cheese $200').waitFor();
+  await stageBoxIn(ed).locator('.final-label', { hasText: 'EVERYONE WAGERS' }).waitFor();
+  assert(true, 'picked in a show, everyone wagers on it');
+  await ctx0.close();
+
+  // =====================================================================================================================
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
   await ctx.addInitScript(recordSeen);
   const page = watch(await ctx.newPage(), 'one window');
