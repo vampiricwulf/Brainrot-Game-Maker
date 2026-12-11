@@ -8,7 +8,7 @@
 // The clue text is a whole look: Use this style elsewhere › Everything in the whole game makes a text's look the game's
 // (one Undo puts back both), the Theme page's line says it, new tiles and a main text brought back come in it, a theme
 // file takes it to another game, and ✕ Reset look puts each clue's own back. A new ❓ Ask a question button's question
-// comes in it too, on the stage; one made before it was set keeps its look.
+// comes in it too, on the stage; one made before it was set keeps its look, but a slide added to it later is in it.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
@@ -1192,15 +1192,32 @@ try {
       await p.locator('.side [data-action]').last().getByRole('textbox', { name: 'Question', exact: true }).fill(words);
     };
     const fontOf = (text) => text.evaluate((e) => getComputedStyle(e).fontFamily);
+    const dialog = p.locator('[data-question-dialog]');
     await askOnQuiz('Made before?');
     await p.getByRole('button', { name: '🎨 Theme' }).click();
     await p.getByRole('combobox', { name: 'Clue text font' }).selectOption({ label: 'Anton' });
     await askOnQuiz('Made after?');
+    // A slide added in the older button's window is new, so it takes the clue text, though the slide before it is plain.
+    await p.locator('.side [data-action]').first().getByRole('button', { name: '✎ Question…' }).click();
+    await dialog.waitFor();
+    const plainFont = await fontOf(dialog.locator('.canvas').getByText('Made before?'));
+    await dialog.getByRole('button', { name: '＋ Add slide' }).click();
+    await dialog.getByRole('tab', { name: 'Question 2', exact: true, selected: true }).waitFor();
+    await dialog.locator('textarea[data-field="q"]').fill('Added later?');
+    const addedFont = await fontOf(dialog.locator('.canvas').getByText('Added later?'));
+    assert(
+      !plainFont.includes('Anton') && addedFont.includes('Anton'),
+      `✎ Question…: a slide added to a button made before the clue text was set starts in it (${plainFont} | ${addedFont})`,
+    );
+    // (Deleted again: the play below asks one slide.)
+    await dialog.getByRole('button', { name: '🗑 Delete slide' }).click();
+    await dialog.getByRole('tab', { name: 'Question 2', exact: true }).waitFor({ state: 'detached' });
+    await dialog.getByRole('button', { name: 'Done' }).click();
+    await dialog.waitFor({ state: 'detached' });
     // A space made a ❓ Question: its button is new too.
     await pickSpace('Dare');
     await p.locator('.side [data-space-kind]').selectOption('question');
     await p.locator('.side').getByRole('button', { name: '✎ Question…' }).click();
-    const dialog = p.locator('[data-question-dialog]');
     const kindFont = await fontOf(dialog.locator('.canvas').getByText('Write the question here'));
     assert(kindFont.includes('Anton'), `a space made a ❓ Question: its question starts in the clue text (${kindFont})`);
     await dialog.getByRole('button', { name: 'Done' }).click();

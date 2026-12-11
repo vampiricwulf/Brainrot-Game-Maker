@@ -7,7 +7,8 @@
 // stays as it was. And a secret space's ✍ multiple-choice question with no phones (the Question on air, round 3
 // merges, Area Q): its strip of choices on stream and no ✍ pill; in one window the host's Choices line waits for its
 // answer and says “? (secret)”, the space's name nowhere on the page.
-// A button copied in another game and pasted in ⚙ Buttons… during the show says a count, no names.
+// A button copied in another game and pasted in ⚙ Buttons… during the show says a count, no names; a slide copied there
+// and pasted in a button's ✎ Question… window brings its picture into the game being played.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
@@ -20,6 +21,10 @@ import {
   openGameFile,
   openGameFileAnyway,
   openMenu,
+  menuLines,
+  inspectorIn,
+  packGame,
+  png,
   quick,
   stepButton,
   failureShots,
@@ -1341,22 +1346,35 @@ try {
   gp.on('pageerror', (e) => errors.push(`[paste] ${e.message}`));
   const goldField = (id) => ({ id, name: 'Gold', type: 'number', start: 10, min: 0, audience: 'sheet', display: 'counter' });
   const give3 = [{ id: 'give3', do: 'stat', field: 'gold_from', op: 'add', amount: 3 }];
+  // (And a question whose slide is a picture.)
+  const gold = png(240, 200, 40);
+  const coin = { id: 'e_coin', kind: 'image', media: 'm_coin', fit: 'contain', x: 500, y: 200, w: 900, h: 600, rotation: 0, opacity: 1, zIndex: 1 };
+  const ofCoin = [{ id: 'q_coin', do: 'question', question: { background: {}, elements: [coin] }, answer: words('A coin') }];
   const goldFrom = {
     ...game,
     id: 'g_boardedit_gold_from',
     title: 'Gold from',
     statFields: [goldField('gold_from')],
-    rounds: [{ ...board, spaces: board.spaces.map((x) => (x.id === 'b4' ? { ...x, onLand: give3 } : x)) }],
+    rounds: [{ ...board, spaces: board.spaces.map((x) => ({ ...x, ...(x.id === 'b4' ? { onLand: give3 } : x.id === 'b5' ? { onLand: ofCoin } : {}) })) }],
+    media: [{ id: 'm_coin', name: 'coin.png', mime: 'image/png', size: gold.length, kind: 'image' }],
   };
-  writeFileSync(resultsPath('boardedit-gold-from.json'), JSON.stringify(goldFrom));
+  writeFileSync(resultsPath('boardedit-gold-from.brainrot'), await packGame(goldFrom, { m_coin: gold }));
   writeFileSync(
     resultsPath('boardedit-gold.json'),
     JSON.stringify({ ...game, id: 'g_boardedit_gold', title: 'Gold here', statFields: [goldField('gold_here')] }),
   );
   await gp.goto(pathToFileURL(file).href);
-  await openGameFile(gp, resultsPath('boardedit-gold-from.json'));
+  await openGameFile(gp, resultsPath('boardedit-gold-from.brainrot'));
   await gp.getByText(/^Opened “Gold from”/).waitFor();
   await roundTabsIn(gp, { hasText: 'Board game' }).click();
+  // Its picture slide first (each copy keeps the other: a slide and buttons are copied apart).
+  const gq = gp.locator('[data-question-dialog]');
+  await gp.locator('.canvas').getByRole('button', { name: 'Space 5', exact: true }).click();
+  await gp.locator('.side [data-action]').getByRole('button', { name: '✎ Question…' }).click();
+  await gq.waitFor();
+  await gq.getByRole('button', { name: '📋 Copy slide' }).click();
+  await gq.getByRole('button', { name: 'Done' }).click();
+  await gq.waitFor({ state: 'detached' });
   await gp.locator('.canvas').getByRole('button', { name: 'Nap time', exact: true }).click();
   await gp.locator('.side').getByRole('button', { name: '📋 Copy buttons' }).click();
   // (Opened without a reload, which would empty the clipboard: start() reloads.)
@@ -1394,6 +1412,22 @@ try {
     `one window: a button from another game pasted during the show says a count, naming no token (${countWords})`,
   );
   assert((await goldBtns.locator('.act').count()) === 1, 'the button is pasted on the space');
+  // The slide copied there, pasted in a new question button's window: its picture's file comes into the game being
+  // played. (Into the editor's copy of the game, and the slide would say its file was deleted.)
+  await goldBtns.getByRole('button', { name: '＋ Add button (when landed on)' }).click();
+  await gp.getByRole('menu').getByRole('menuitem', { name: '❓ Ask a question' }).click();
+  await goldBtns.getByRole('button', { name: '✎ Question…' }).click();
+  await gq.waitFor();
+  await gq.getByRole('button', { name: '📋 Paste slide', exact: true }).click();
+  await gq.getByRole('tab', { name: 'Question 2', exact: true, selected: true }).waitFor();
+  const coinRow = gq.locator('.layers .row');
+  await coinRow.locator('.name').click();
+  await inspectorIn(gq).waitFor();
+  const coinNotes = await inspectorIn(gq).locator('p.missing').allInnerTexts();
+  assert(
+    (await coinRow.count()) === 1 && (await coinRow.locator('.gone').count()) === 0 && coinNotes.length === 0,
+    `✎ Question… in a show: a slide pasted from another game has its picture in the game being played (${coinNotes.join(' | ') || 'no note'})`,
+  );
   await ctxG.close();
 
   // ---------- A phone (390×844): the check's lines and its “Don't ask” tick get the card's whole width ----------
