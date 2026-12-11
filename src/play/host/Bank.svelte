@@ -84,6 +84,8 @@
     }),
   );
   const found = $derived(groups.flatMap((g) => g.rows));
+  /** With one group only (The game's counting as one), it has no heading (C.4). */
+  const headed = $derived(groups.length + (gameTokens.length ? 1 : 0) > 1);
   const who = $derived(teams ? 'team' : 'player');
   const nameOf = (id: string) => session.players.find((p) => p.id === id)?.name ?? '';
   /** A name cut at `n` letters, with "…" (its whole self in the tooltip). */
@@ -225,11 +227,11 @@
     </div>
   {/if}
   {#if gameTokens.length}
-    <div class="head">The game</div>
+    {#if headed}<div class="head">The game</div>{/if}
     <GameTokens {game} {session} hide={!dual && !peek} lead="" />
   {/if}
   {#each groups as g (g.kind)}
-    <div class="head" data-bank-group={g.kind}>{g.kind === 'prizes' ? `＋ ${g.heading}` : g.heading}</div>
+    {#if headed}<div class="head" data-bank-group={g.kind}>{g.kind === 'prizes' ? `＋ ${g.heading}` : g.heading}</div>{/if}
     <div class="chips">
       {#each g.rows as r (r.id)}
         <span class="chip" data-bank-token={r.id}>

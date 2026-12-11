@@ -362,6 +362,15 @@ try {
   await page.keyboard.type('zzz');
   assert((await words(box())).includes('No token called “extra 7zzz”'), 'nothing left: it says so');
 
+  section('One group of tokens only: no heading');
+  await play((game) => {
+    tokens(game);
+    game.statFields = game.statFields.filter((/** @type {any} */ f) => f.id === 'f_tix');
+  });
+  await chip().click();
+  await box().waitFor();
+  assertEq(await box().locator('.head').count(), 0, 'only Counts: no heading');
+
   assert(errors.length === 0, `no page errors (${errors.join('; ')})`);
   console.log('bank passed.');
 } catch (e) {
