@@ -2228,8 +2228,8 @@ there.
    besides) and offers ↶ Take them back (📜 Log: ↩ Count again gives them back). ✓ Mark as played (skip it), from a tile's right-click menu,
    is a step too, and the status line's quick ↶ Reopen names the tile changed last, played or skipped. By the blue
    button, `N` or a click, with points not given it asks first (✔ Right … ▶ board, or ▦ Done anyway); `Esc` goes at once,
-   once points were given or the answer shown (a toast says Ctrl+Z or ↶ Reopen opens it again). Before that, `Esc` is ↩ Put
-   back (keep tile): a reflex Esc never uses a tile up.
+   once points or a prize were given, or the answer shown (a toast says Ctrl+Z or ↶ Reopen opens it again). Before that,
+   `Esc` is ↩ Put back (keep tile): a reflex Esc never uses a tile up.
 7. When all tiles in a round are used (or the host clicks "Next round"), move to the next round, then Final.
 
 ### 6.4 Final Jeopardy (optional)

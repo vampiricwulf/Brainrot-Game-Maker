@@ -21,7 +21,7 @@ See [Hosting a game](hosting.md) for how the show runs.
 | `Shift`+click on the blue button | Go on without the check |
 | `R` | Reveal or hide the answer |
 | Arrow keys on the board | Move between tiles; `Enter` opens one |
-| `Esc` | Back to the board at once: the tile is used up once points were given or the answer shown (`Ctrl+Z` opens it again); before that, it's put back, still to play |
+| `Esc` | Back to the board at once: the tile is used up once points or a prize were given, or the answer shown (`Ctrl+Z` opens it again); before that, it's put back, still to play |
 | `Shift+Esc` | ↩ Put back (keep tile): the tile stays playable |
 | `K` or `B` | ⬛ Be right back: viewers see only your "Be right back" card (its words: 📺 On stream, the ⬛ Be right back card (K); right-click ⬛ › ✎ The card’s words…) (again: ▶ Back on) |
 | `Ctrl+Z` / `Ctrl+Shift+Z` or `Ctrl+Y` | Undo / redo (on a clue, a step from before it asks first: `Ctrl+Z` again does it) |

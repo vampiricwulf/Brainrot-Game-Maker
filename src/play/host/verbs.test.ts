@@ -69,6 +69,14 @@ describe('the host screen’s words for each step', () => {
     expect(said.filter((w) => /\bclock\b|\btimer\b/i.test(w))).toEqual([]);
   });
 
+  it('says of Esc on a clue that a prize given uses the tile up, as points and a shown answer do', () => {
+    const keys = hostKeys(false)
+      .flatMap((g) => g.keys)
+      .find(([key]) => key === 'Esc')!;
+    for (const words of [FLOW.done.title, VERBS.done.title, keys[1]])
+      expect(words).toMatch(/points or (a )?prize (were )?given,? (or|and) the answer (not )?shown/);
+  });
+
   it('gives each step its own words, and a key cap a few signs long', () => {
     const fixed = all().filter(([name]) => typeof VERBS[name as keyof typeof VERBS] !== 'function');
     const labels = fixed.map(([, v]) => v.label);

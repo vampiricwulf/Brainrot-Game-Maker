@@ -41,7 +41,7 @@ export const FLOW = {
   reveal: { label: '👁 Reveal answer', title: 'The answer goes on screen (R shows or hides it at once) · or click the slide', anyway: '👁 Reveal anyway' },
   done: {
     label: '▦ Done ▶ board',
-    title: 'Back to the board, the tile used (Esc closes at once once points were given or the answer shown)',
+    title: 'Back to the board, the tile used (Esc closes at once once points or a prize were given, or the answer shown)',
     anyway: '▦ Done anyway',
   },
   // Leaving a round (played out, a slides round's last slide, past the Final): one name, where it goes. The next round by

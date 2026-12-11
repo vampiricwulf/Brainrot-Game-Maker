@@ -226,8 +226,8 @@ video set to Sound only works the same, but viewers never see the video; if they
 place, you can also click that on your stage to play or pause it. If it won't play, viewers see nothing there, and the row's **▶ Open on YouTube ↗** opens it for you.
 
 **± Points…** gives a different amount. **↩ Put back (keep tile)** (`Shift+Esc`) closes the clue but keeps the
-tile playable. `Esc` does the same while no points were given and the answer isn't showing; after that it's ▦ Done ▶
-board at once.
+tile playable. `Esc` does the same while no points or prize were given and the answer isn't showing; after that it's
+▦ Done ▶ board at once.
 
 ### A tile with a hidden value
 
