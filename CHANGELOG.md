@@ -48,6 +48,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - A 🤝 partner clue ticked No answer, once judged or missed by everyone, says ▦ Done ▶ board comes next, not 👁 Reveal answer, which it doesn't have. (f8804ea1)
 - A clue with several question slides, on one before the last: a 🤝 partner clue's box, once it's judged, says Next slide ▶ comes next, as the blue button does, and `Enter` once everyone has passed says `N` shows the next slide. They skipped ahead to the answer or the board. (fbb78a54)
 - 📥 Import clues, with Replace the board: a tile ticked No answer before is a plain tile again, as a wheel or ✍ one is. (c38e06a5)
+- A ❓ Ask a question pop-up over an open tile: once it's put away, the Amount box has the tile's value again, not the pop-up's.
 
 ## 2026-12-10
 

@@ -63,6 +63,7 @@ import {
   toggleUsed,
   usedTiles,
   describeStep,
+  undoneText,
   awardOpen,
   clueMarks,
   clueScored,
@@ -909,6 +910,28 @@ describe('🙈 a tile whose value is hidden in play: its names', () => {
     // A tile not ticked: the words stay on its face, and it's named by its value, as ever.
     clue.hideValue = undefined;
     expect(names()).toEqual(['Memes $777', 'Memes $777', 'Memes $777']);
+  });
+
+  it('points taken back leave ↷ Redo and the Undid toast without its value; a wager is said, as it isn’t the value', () => {
+    const { game, session, a, clue } = hiddenTile();
+    const [e] = applyScore(session, game, [a], 777, 'Jeopardy! · Memes $777', clue.id);
+    const text = () => undoneText(session, game, [e], describeStep(session, [e], '$', true, game));
+    expect(text()).toBe('+$777 (P1) · Jeopardy! · Memes $777');
+    undo(session);
+    expect(text()).toBe('+? (P1) · Jeopardy! · Memes ? (row 3)');
+    Object.assign(e, { delta: -777, right: false });
+    expect(text()).toBe('−? (P1) · Jeopardy! · Memes ? (row 3)');
+    // (Edited since: the reason has the tile's older value.)
+    clue.value = 888;
+    expect(text()).toBe('−? (P1) · Memes ? (row 3)');
+    Object.assign(clue, { value: 777, type: 'dailyDouble' });
+    e.delta = -500;
+    expect(text()).toBe('−$500 (P1) · Jeopardy! · Memes ? (row 3)');
+    // Another tile's, and the host's own points, are said as ever.
+    clue.hideValue = undefined;
+    expect(text()).toBe('−$500 (P1) · Jeopardy! · Memes $777');
+    e.clueId = undefined;
+    expect(text()).toBe('−$500 (P1) · Jeopardy! · Memes $777');
   });
 
   it('a step about it has quiet words by the tick alone, whether its value shows now or not', () => {

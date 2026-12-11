@@ -73,6 +73,7 @@ import {
   type Step,
 } from './goon';
 import { FLOW } from './verbs';
+import { amountHidden } from './worth';
 import { openWagerTile } from '../../lib/toolset';
 import { WAGER_REF, wagerShow } from '../../lib/wagertile.fixtures';
 import { confirmScore, pickScore, scoreNow, scoresAt, scoreWaits, skipScore } from './offered.svelte';
@@ -165,6 +166,7 @@ function ctx(g: Game, s: Session, over: Partial<GoCtx> = {}): GoCtx {
     clockUp: false,
     cards: [],
     ddHidden: false,
+    worthHidden: false,
     wagerLimitsOff: false,
     ddPhone: false,
     partner: null,
@@ -473,6 +475,62 @@ describe('what’s left (3.4)', () => {
     const hid = leftNow(ctx(g, s, { selected: ['b'], ddHidden: true }), mainStep(c)!);
     expect(hid[0].quick.map((q) => q.label)).toEqual(['✔ Right Bob (wager hidden) ▶ board', '✘ Wrong Bob (wager hidden) ▶ board']);
     expect(JSON.stringify(hid)).not.toContain('300');
+  });
+
+  it('A: a tile’s value hidden in play: in one window the lines say “+?” and “−?”, never it; a pop-up’s worth and a wager are said', () => {
+    const { g, s } = setup();
+    const clue = board(g).categories[0].clues[1];
+    Object.assign(clue, { value: 777, hideValue: true });
+    openClue(s, REF, g);
+    s.revealed = true;
+    /** The context as Play builds it (worth.ts): the Amount the tile's own, or one typed (`own`). */
+    const at = (over: Partial<GoCtx> = {}, own = false) => {
+      const c = ctx(g, s, { selected: ['a'], amount: 777, ...over });
+      return { ...c, worthHidden: amountHidden(g, s, c.dual, c.amount, own) };
+    };
+    const left = (c: GoCtx) => leftNow(c, mainStep(c)!);
+    const items = left(at());
+    expect(lines(items)).toEqual([
+      ['loss: Ann is answering and has no points for this clue yet.', '✔ Right Ann +? ▶ board ⏎ · go', '✘ Wrong Ann −? ▶ board [⇧⏎] · go'],
+    ]);
+    expect(items[0].quick.map((q) => q.aria)).toEqual([
+      'Ann is right, the tile’s value, then back to the board',
+      'Ann is wrong, minus the tile’s value, then back to the board',
+    ]);
+    expect(JSON.stringify(left(at({ selected: ['a', 'b'] })))).not.toContain('777');
+    // (It still gives the value: the host presses what they can't see.)
+    items[0].quick[0].run();
+    expect(did).toEqual(['+777 a verdict']);
+    // A number the host typed is said; with the audience window open the panel says the value.
+    expect(left(at({ amount: 50 }, true))[0].quick[0].label).toBe('＋ Give Ann $50 ▶ board');
+    expect(left(at({ dual: true }))[0].quick[0].label).toBe('✔ Right Ann $777 ▶ board');
+    // A Just slides tile worth 0: nothing is asked, hidden or not.
+    Object.assign(clue, { noAnswer: true, value: 0 });
+    s.revealed = false;
+    expect(left(at({ amount: 0 }))).toEqual([]);
+    Object.assign(clue, { noAnswer: undefined, value: 777 });
+    // A question pop-up over the tile, worth 200.
+    s.asked = {
+      id: 'q1',
+      at: 5,
+      round: 0,
+      from: 'Riddle',
+      value: 200,
+      revealed: true,
+      q: { questionSlide: clue.questionSlide, answerSlide: clue.answerSlide },
+    };
+    expect(left(at({ amount: 200 }, true))[0].quick[0].label).toBe('✔ Right Ann $200 and close it');
+    s.asked = null;
+    // A Daily Double at its question: what's played for is the wager.
+    clue.type = 'dailyDouble';
+    s.revealed = true;
+    s.dd = { stage: 'question', playerId: 'a', wager: 500 };
+    expect(left(at({ amount: 500 }))[0].quick[0].label).toBe('✔ Right Ann $500 ▶ board');
+    // Points on the tile show its value: said again.
+    s.dd = null;
+    clue.type = 'standard';
+    applyScore(s, g, ['b'], -777, 'x', clue.id);
+    expect(left(at())[0].quick[0].label).toBe('✔ Right Ann $777 ▶ board');
   });
 
   it('B: phone buzzers never opened, at 👁 Reveal answer (not once opened and closed again)', () => {
@@ -1203,6 +1261,12 @@ describe('a 🤝 partner clue (3.4 H)', () => {
     expect(inside({ key: '3' }, open(st, steal), after)).toMatchObject({ do: 'quick', quick: { label: 'Cat steals it' } });
     const on = leftNow(ctx(g, s, { partner: pnow({ judged: true, stealers: ['c'] }), selected: ['c'], amount: 400 }), st);
     expect(lines(on)).toEqual([['first: Cat is stealing it: right or wrong?', '✔ Right Cat $400 ▶ reveal ⏎ · go', '✘ Wrong Cat −$400 [⇧⏎] · keep']]);
+    // (One window, the tile's value hidden in play: never said.)
+    const hid = leftNow(ctx(g, s, { partner: pnow({ judged: true, stealers: ['c'] }), selected: ['c'], amount: 400, worthHidden: true }), st);
+    expect(hid[0].quick.map((q) => [q.label, q.aria])).toEqual([
+      ['✔ Right Cat +? ▶ reveal', 'Cat is right, the tile’s value, then the answer'],
+      ['✘ Wrong Cat −?', 'Cat is wrong, minus the tile’s value'],
+    ]);
     expect(leftNow(ctx(g, s, { partner: pnow({ judged: true }) }), st)).toEqual([]);
   });
 

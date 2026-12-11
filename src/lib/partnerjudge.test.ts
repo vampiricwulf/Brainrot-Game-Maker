@@ -15,7 +15,9 @@ import {
   setPartner,
   setPartnerGame,
   setPartnerPoints,
+  HIDDEN_WORTH,
   sharesText,
+  signed,
   startPartner,
   swapParts,
 } from './partner';
@@ -149,6 +151,13 @@ describe('judged, and the lines that say so', () => {
         '$',
       ),
     ).toBe('no points');
+    // (One window, the tile's value hidden in play: the signs alone.)
+    const shares = [
+      { id: 'b', points: HIDDEN_WORTH },
+      { id: 'a', points: -HIDDEN_WORTH / 2 },
+    ];
+    expect(sharesText(shares, name, '$', true)).toBe('Bob +? · Ann −?');
+    expect([HIDDEN_WORTH, -1, 0].map((n) => signed(n, '$', true))).toEqual(['+?', '−?', '$0']);
     const got = { b: { right: true, delta: 400 }, a: { right: true, delta: 200 } };
     const missed = { a: { right: false, delta: -200 }, b: { right: false, delta: 0 } };
     expect(marksText(pair(), got, name, '$')).toBe('Bob ✔ +$400 · Ann ✔ +$200');

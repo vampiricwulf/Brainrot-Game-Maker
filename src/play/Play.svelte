@@ -48,6 +48,7 @@
     currentClueInfo,
     ddShowQuestion,
     describeStep,
+    undoneText,
     finalAdvance,
     finalBack,
     finalClock,
@@ -131,6 +132,7 @@
     rivalIds,
     rivalsOn,
     sendCards,
+    HIDDEN_WORTH,
     sharesText,
     stealOn,
     wasCopied,
@@ -446,6 +448,7 @@
   import { createPhones } from './host/phones.svelte';
   import { createPregame } from './host/pregame.svelte';
   import { createPartner } from './host/partner.svelte';
+  import { amountHidden } from './host/worth';
   import { createMidgame } from './host/midgame.svelte';
   import ShrinkDialog from '../editor/ShrinkDialog.svelte';
   import { openShrinkDialog, shrinkDialog } from '../lib/shrink/dialog.svelte';
@@ -552,7 +555,24 @@
   let selected = $state<string[]>(ddUp?.playerId ? [ddUp.playerId] : !partnerUp && buzzUp?.phase === 'answering' && buzzUp.answering ? [buzzUp.answering] : []);
   /** The host panel's Amount row opened by hand (± Points…, or a number key in an RPG or board-game round). */
   let amountOpen = $state(false);
-  let amount = $state<number | null>(ddUp ? (ddUp.wager ?? null) : untrack(() => currentClueInfo(session, game)?.value ?? null));
+  let amount = $state<number | null>(
+    // (A question pop-up up over the tile: its worth, as it came up.)
+    ddUp
+      ? (ddUp.wager ?? null)
+      : untrack(() => (session.phase === 'clue' ? askedUp(session)?.value : undefined) ?? currentClueInfo(session, game)?.value ?? null),
+  );
+  /**
+   * The Amount is a number of its own, not the open tile's value (the host typed it, or it's a question pop-up's worth):
+   * in one window the panel says it while the tile's value is hidden in play. Off wherever the tile's value (or nothing)
+   * is put there: set the Amount with setAmount.
+   */
+  let amountOwn = $state(untrack(() => session.phase === 'clue' && typeof askedUp(session)?.value === 'number'));
+  function setAmount(n: number | null, own = false): void {
+    amount = n;
+    amountOwn = own;
+  }
+  /** What the Amount is as a tile opens: its value (at a Daily Double's question, the wager). */
+  const tileAmount = (): number | null => (session.dd?.stage === 'question' ? (session.dd.wager ?? null) : (currentClueInfo(session, game)?.value ?? null));
   let showLog = $state(false);
   /** The game has tokens or stats (or the show made some up): the toolset (tokens & stats, sheets) is in every round. */
   const toolsetOn = $derived(!!(game.statFields?.length || session.madeUp?.length));
@@ -784,7 +804,7 @@
     return bs ? turnKey(session.currentRound, bs) : '';
   });
   $effect(() => {
-    if (bgAmountKey) untrack(() => (amount = null));
+    if (bgAmountKey) untrack(() => setAmount(null));
   });
   // A slice's buttons kept under the landing box (its ↔ Move put the wheel away) go at the next turn, or once a wheel or
   // dice is up again (the next spin). (A round change drops them with its offers: dropOffersBut.)
@@ -2716,7 +2736,7 @@
     else openClue(session, ref, game);
     selected = [];
     const c = currentClueInfo(session, game);
-    amount = c?.value ?? null;
+    setAmount(c?.value ?? null);
     app.live.timer = null;
     app.live.overlay = null;
     delete app.live.toolTile;
@@ -3200,7 +3220,7 @@
     ddShowQuestion(session, game, playerId, wager);
     ddShownAt = Date.now();
     selected = [playerId];
-    amount = wager;
+    setAmount(wager);
     autoTimer();
   }
 
@@ -3241,7 +3261,7 @@
       return amount;
     },
     set amount(n: number | null) {
-      amount = n;
+      setAmount(n);
     },
     get ringOff() {
       return ringOff;
@@ -3532,12 +3552,16 @@
     return () => clearInterval(id);
   });
 
+  /** One window, and the Amount is the open tile's value, hidden in play (worth.ts): the checks and the shares don't say it. */
+  const worthMasked = $derived(amountHidden(game, session, dual, amount, amountOwn));
   /**
    * The open 🤝 partner clue as the blue button and the check read it (goon.ts PartnerNow): its wheel, the cards still
    * to hand out (names and who they're for, never their words), the clock, the verdict, a steal. This screen's and
    * lib's, never the 🤝 box's (H hides the box).
    */
   const partnerNow = $derived.by((): PartnerNow | null => {
+    // (Hidden, the shares' signs alone are said.)
+    const worth = () => (worthMasked ? HIDDEN_WORTH : partnerValue());
     void partnerTick;
     const s = partner;
     if (!s || !info) return null;
@@ -3580,11 +3604,12 @@
           : timerSeconds || clueTimer() || game.settings.defaultTimerSeconds || 30,
       clock: !t ? null : t.expired ? 'out' : { left: Math.max(0, Math.ceil(timerRemaining(t))), running: t.startedAt !== null },
       judged: partnerJudged,
-      got: sharesText(partnerShares(partnerValue(), rules, s, true, partnerMarks), (id) => playerName(session, id), sym),
+      got: sharesText(partnerShares(worth(), rules, s, true, partnerMarks), (id) => playerName(session, id), sym, worthMasked),
       missed: sharesText(
-        partnerShares(partnerValue(), noLoss(rules, missesFreeNow(game, session)), s, false, partnerMarks),
+        partnerShares(worth(), noLoss(rules, missesFreeNow(game, session)), s, false, partnerMarks),
         (id) => playerName(session, id),
         sym,
+        worthMasked,
       ),
       stealOn: stealOn(rules, game.settings),
       stealers: steal && !steal.by && !session.revealed && !t?.expired ? stealersLeft(session.players, steal, partnerMarks) : [],
@@ -3630,6 +3655,7 @@
       clockUp: !!app.live.timer && !app.live.timer.expired,
       cards: tileCardsLeft(),
       ddHidden: !dual && session.dd?.stage === 'question' && session.dd.draftFrom === 'phone' && !session.dd.shown,
+      worthHidden: worthMasked,
       missFree: missesFreeNow(game, session),
       wagerLimitsOff,
       ddPhone: !!session.dd?.playerId && wagerPhones.includes(session.dd.playerId),
@@ -4032,7 +4058,7 @@
   function clueFollow(a: ActionEvent): void {
     const id = (a.closed ?? a.opened)?.clueId ?? (a.closedWager ?? a.openedWager)?.clue;
     if (!id) return;
-    amount = null;
+    setAmount(null);
     selected = [];
     app.live.timer = null;
     delete app.live.toolTile;
@@ -4045,7 +4071,7 @@
     const b = session.remote?.buzz;
     if (dd?.stage === 'question' && dd.playerId) selected = [dd.playerId];
     else if (!session.partner && b?.clue === clueKey(session.currentClue) && b.phase === 'answering' && b.answering) selected = [b.answering];
-    amount = dd?.stage === 'question' ? (dd.wager ?? null) : (currentClueInfo(session, game)?.value ?? null);
+    setAmount(tileAmount());
   }
 
   /** The keys go on from tile `id` of the board that is back (the arrow keys move from it), not from the top of the page. */
@@ -4196,7 +4222,7 @@
     goToRound(session, game, session.currentRound + delta);
     app.live.timer = null;
     selected = [];
-    amount = null;
+    setAmount(null);
     if (session.intro?.stage === 'title') introCue();
     winnerCue();
     boardFocus();
@@ -4302,7 +4328,7 @@
     whoWasWhoOff();
     startTiebreaker(session);
     selected = [];
-    amount = 0;
+    setAmount(0);
     app.live.timer = null;
     // (⚖ Rules' "Start the countdown when a question shows": its own seconds, else the game's.)
     autoTimer();
@@ -4388,7 +4414,7 @@
       s.remote = room;
     } else s.remote = session.remote;
     selected = [];
-    amount = null;
+    setAmount(null);
     // (Viewers' card says "Rematch! Starting soon…".)
     app.live = { ...newLive(), rematch: true };
     app.session = s;
@@ -4436,7 +4462,7 @@
     const shut = session.phase === 'board' ? lastAction(session)?.closedWager?.clue : undefined;
     if (shut && findClueRef(game, shut)?.round === session.currentRound) {
       selected = [];
-      amount = null;
+      setAmount(null);
       return tileFocus(shut);
     }
     if (session.phase === 'final' && session.finalStep === 'question') thinkClock();
@@ -4552,14 +4578,10 @@
     const a = session.actionRedo?.at(-1);
     if (from === 'action' && a) return `${stepText(a, !dual)}${inRound(a)}`;
     const top = session.scoreLog.find((e) => e.id === session.redoStack.at(-1));
-    return top
-      ? describeStep(
-          session,
-          session.scoreLog.filter((e) => e.undone && stepOf(e) === stepOf(top) && session.redoStack.includes(e.id)),
-          sym,
-          !dual,
-        )
-      : null;
+    if (!top) return null;
+    const events = session.scoreLog.filter((e) => e.undone && stepOf(e) === stepOf(top) && session.redoStack.includes(e.id));
+    const text = describeStep(session, events, sym, !dual);
+    return dual ? text : undoneText(session, game, events, text);
   });
 
   /**
@@ -4623,7 +4645,8 @@
     stealFollow(events);
     buzzFollow(events, true);
     timerFollow(events, true);
-    return describeStep(session, events, sym, !dual, game);
+    const text = describeStep(session, events, sym, !dual, game);
+    return dual ? text : undoneText(session, game, events, text);
   }
 
   /**
@@ -6594,11 +6617,11 @@
     set selected(ids: string[]) {
       selected = ids;
     },
-    get amount() {
-      return amount;
+    askAmount(n: number) {
+      setAmount(n, true);
     },
-    set amount(n: number | null) {
-      amount = n;
+    tileAmountBack() {
+      setAmount(tileAmount());
     },
     get bgSteps() {
       return bgSteps;
@@ -7911,6 +7934,7 @@
         missFree={deductFree}
         bind:selected
         bind:amount
+        bind:amountOwn
         bind:adjust={amountOpen}
         bind:rpgObject
         bind:rpgSelObjects

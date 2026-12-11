@@ -456,6 +456,23 @@ export function describeStep(session: Session, events: ScoreEvent[], sym: string
   return `${amount} (${names})${why ? ` · ${why}` : ''}`;
 }
 
+/**
+ * `text` (describeStep's words of `events`) as ↷ Redo's tooltip and the Undid toast say it once the step is taken back: in
+ * one window, on a tile whose value is "?" again, without the value ("+? (Ann) · Jeopardy! · Memes ? (row 3)"). A wager
+ * isn't the tile's value: its amount stays. The 📜 Log keeps the true words: viewers saw the value when the points popped.
+ */
+export function undoneText(session: Session, game: Game, events: readonly ScoreEvent[], text: string): string {
+  const e = events[0];
+  const ref = e?.clueId ? findClueRef(game, e.clueId.replace(/^final:/, '')) : null;
+  const at = ref && getClue(game, ref);
+  if (!ref || !at || !valueHidden(session, at.round.id, at.clue)) return text;
+  const [name, hidden] = [clueName(game, ref), clueNameHidden(game, ref)];
+  if (at.clue.type === 'dailyDouble' || isWagerTile(at.clue)) return text.replaceAll(name, hidden);
+  const right = e.right ?? e.delta > 0;
+  const who = nameList(events.map((x) => playerName(session, x.playerId)));
+  return `${right ? '+' : '−'}? (${who}) · ${e.reason.includes(name) ? e.reason.replaceAll(name, hidden) : hidden}`;
+}
+
 /** Undo (or restore, if it's fully undone) a whole step from the score log. */
 export function toggleStep(session: Session, step: string): void {
   const events = session.scoreLog.filter((e) => stepOf(e) === step);
