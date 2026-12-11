@@ -709,6 +709,8 @@ describe('📽️ a Just slides tile', () => {
     expect(round.dailyDoubleCount).toBe(1);
     setClueType(round, clue, 'standard', { slides: true });
     expect(dailyDoublesPlaced(round)).toBe(0);
+    // (The box keeps its number, as when one is made Standard.)
+    expect(round.dailyDoubleCount).toBe(1);
   });
 
   it('a tile of another type ticked No answer before has an answer step again once its Type changes', () => {
