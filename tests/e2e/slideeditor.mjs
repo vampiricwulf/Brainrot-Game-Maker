@@ -1215,8 +1215,10 @@ try {
 
   // ---------- The Final's answer: the same note and band as a clue's ----------
   {
-    // (Its tab, from the keyboard: the page is scrolled to the drawing's slide, its toolbar over the tabs.)
-    await roundTabsIn(page, { hasText: 'Final' }).press('Enter');
+    // (The $200 clue's editor is still open from the GIF checks: its backdrop covers the round tabs and the sidebar.)
+    await clue.getByRole('button', { name: 'Close' }).click();
+    await clue.waitFor({ state: 'detached' });
+    await roundTabsIn(page, { hasText: 'Final' }).click();
     const fq = page.locator('main [data-field="q"]');
     await fq.fill('Which meme is a cat?');
     await page
@@ -1375,9 +1377,6 @@ try {
       await page.getByRole('button', { name: '✎ Edit screen' }).click();
       await canvas.locator('.slide .el').first().waitFor();
     };
-    // (The $200 clue's editor is still open from the GIF checks: its backdrop would cover Open… and the round tabs.)
-    await clue.getByRole('button', { name: 'Close' }).click();
-    await clue.waitFor({ state: 'detached' });
     await openGameFileAnyway(page, resultsPath('slideeditor-card-from.json'), 'Card from');
     await editStart();
     await click(380, 380);
