@@ -19,6 +19,7 @@ function panel() {
   const peach = () => prizeGiven(s.session, 'p-peach');
   return {
     ...s,
+    guard,
     wait: (ms: number) => (now += ms),
     give: (e = at(1)) => givePress(guard, e, s.game, s.session, s.peach, 'a', { viewer: HOST_VIEWER }),
     giveTix: (e = at(1)) => givePress(guard, e, s.game, s.session, s.tix, 'a', { viewer: HOST_VIEWER }),
@@ -61,6 +62,30 @@ describe('💠 Give’s clicks', () => {
     // (And its ✓.)
     p.wait(200);
     expect(p.take(key)).toBe('');
+  });
+
+  it('Shift+click moves a one of a kind someone else holds, without asking; the rest of its double-click is dropped', () => {
+    const p = panel();
+    setStat(p.session, 'b', p.f.mario, 1);
+    const shift = (detail: number) => ({ ...at(detail), shiftKey: true });
+    expect(givePress(p.guard, shift(1), p.game, p.session, p.mario, 'a', { viewer: HOST_VIEWER })).toEqual({ did: 'given' });
+    expect([tokenCount(p.game, p.session, 'a', p.f.mario), tokenCount(p.game, p.session, 'b', p.f.mario)]).toEqual([1, 0]);
+    expect(prizeGiven(p.session, 'p-mario')[0]).toMatchObject({ to: 'a', from: 'b' });
+    // (Its ✓ comes where the button was: the second click lands on it, and is dropped.)
+    p.wait(150);
+    expect(takePress(p.guard, shift(2), p.game, p.session, 'p-mario', prizeGiven(p.session, 'p-mario')[0])).toBeNull();
+    expect(p.session.actionLog).toHaveLength(1);
+    expect(tokenCount(p.game, p.session, 'a', p.f.mario)).toBe(1);
+  });
+
+  it('a plain click asks, and so does Shift with a key on the focused button (no mouse click)', () => {
+    const p = panel();
+    setStat(p.session, 'b', p.f.mario, 1);
+    const ask = { did: 'ask', from: 'b', text: 'Bob has Mario: move to Ann?' };
+    expect(givePress(p.guard, at(1), p.game, p.session, p.mario, 'a', { viewer: HOST_VIEWER })).toEqual(ask);
+    p.wait(5000);
+    expect(givePress(p.guard, { ...at(0, 0, 0), shiftKey: true }, p.game, p.session, p.mario, 'a', { viewer: HOST_VIEWER })).toEqual(ask);
+    expect(p.session.actionLog ?? []).toEqual([]);
   });
 
   it('says what a take-back couldn’t do', () => {

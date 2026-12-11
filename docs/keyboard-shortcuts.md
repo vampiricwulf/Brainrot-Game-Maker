@@ -40,6 +40,7 @@ See [Hosting a game](hosting.md) for how the show runs.
 | `I` | 👥 Players, in every round; with each one's sheet (their tokens and stats) under their row (at the selected player's) in a game that has some, and in RPG and board-game rounds |
 | `Shift+I` | 📺 The selected player's sheet on screen (again: the next selected, then off) |
 | Drag a token from a score plate onto another | One goes to that player (one step; `Ctrl+Z` gives it back; never past the giver's min or the taker's max). In 👥 Players, drag it from one player's card onto another's; in an RPG round, onto the stage to drop it there |
+| `Shift`+click a prize's Give | A one-of-a-kind token someone else has moves to that player at once, without "Bob has Mario: move to Ann?" (a plain click asks). Its ✓, or `Ctrl+Z`, gives it back |
 | `Enter` / `Shift+Enter` | What the green and red buttons say: on one player at the clue's value ✔ Right / ✘ Wrong, where the other one switches a verdict already given; otherwise ＋ Give / − Take on top (in the Amount box too) |
 | `C` / `X` | Final reveal: right / wrong (or `Enter` / `Shift+Enter`) |
 | `1`–`9`, then `Enter` / `Shift+Enter` | Tiebreaker: that tied player won (their 🏆) / answered wrong (✘, no points) |

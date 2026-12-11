@@ -191,6 +191,10 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
         'A game with shops: a shop on the stage, in every round, for the selected player (else the RPG party’s first, whose turn it is in a board game, or the picker). A player’s menu: 🛒 Shop for them',
       ],
       [
+        'Shift+click a prize’s Give',
+        'A one-of-a-kind token someone else has moves to that player at once, without “Bob has Mario: move to Ann?” (a plain click asks). Its ✓, or Ctrl+Z, gives it back',
+      ],
+      [
         'Drag a token from a score plate',
         'Onto another player’s plate: one goes to them, as one step (Ctrl+Z gives it back; never past the giver’s min or the taker’s max). In 👥 Players, drag it from one player’s card onto another’s; in an RPG round, onto the stage to drop it there',
       ],

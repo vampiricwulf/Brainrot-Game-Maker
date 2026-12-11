@@ -29,6 +29,7 @@
   import { tokenOf } from '../../lib/tokens';
   import { holderName, stepText } from '../../lib/toolset';
   import { touchScreen } from '../../lib/touch.svelte';
+  import { isTextField } from '../../lib/undokeys';
   import { panelViewer, statSeenBy } from '../../lib/visibility';
   import type { TokenAskReq } from '../rpg/hostops';
   import { givePress, takePress } from './giveops';
@@ -89,6 +90,8 @@
   function give(p: Prize, e: MouseEvent): void {
     const clue = currentClueInfo(session, game)?.clue;
     if (!to || !clue) return;
+    // (Shift+click moves a one of a kind without asking: the browser's Shift+click would select text too.)
+    if (e.shiftKey && e.detail >= 1 && !isTextField(document.activeElement)) getSelection()?.removeAllRanges();
     const got = givePress(guard, e, game, session, p.el, to, { viewer, live: app.live });
     if (got?.did === 'given') sayStep();
     else if (got?.did === 'ask') onasktoken?.({ what: 'move', field: p.f.id, player: to, prize: { item: p.el.id, clue: clue.id } });
@@ -138,7 +141,7 @@
           disabled={!to}
           aria-label={to ? `Give ${what} to ${who}` : `Give ${what}`}
           title={to
-            ? `Give it to ${who}${touchScreen.on ? '' : ' (Ctrl+Z takes it back)'}`
+            ? `Give it to ${who}${touchScreen.on ? '' : ' (Ctrl+Z takes it back). Shift+click: one of a kind someone else has moves without asking'}`
             : touchScreen.on
               ? 'Tap who gets it first'
               : `Pick who gets it first (${keys})`}

@@ -3,7 +3,7 @@
 // tokens, on a game file that has them. One window: nothing in the page names a prize before its card is turned; then the
 // Give group beside 🙈 Hidden here has its button, which gives it to who picked the tile, or to who is picked; its ✓ and
 // Ctrl+Z take it back; a double-click gives once; a 🔒 token is "a token" everywhere; one of a kind someone else holds is
-// asked about in the strip, and its ✓ gives it back to them. Not before viewers see it: a 🎡 tile's while its wheel is up,
+// asked about in the strip (Shift+click moves it without asking), and its ✓ gives it back to them. Not before viewers see it: a 🎡 tile's while its wheel is up,
 // one that comes in late (again each time its slide comes back), any under the Be right back card. After a ✔ the group goes on naming who was right; Done doesn't ask about a player handed a
 // prize; Esc after a give uses the tile up, ↩ Put back leaves it on the board with the prize still taken, and the played
 // tile's menu says who got what. The stage keeps its size with the group there. With the audience window, viewers see
@@ -404,6 +404,34 @@ try {
   await solo.keyboard.press('Escape');
   await tileIn(solo, 'luigi').waitFor();
   assert(!(await played(solo, 'luigi')), 'Esc on that visit, with nothing given on it, puts it back');
+
+  // =====================================================================================================================
+  section('Shift+click on its Give: one of a kind someone else holds moves at once, without the question');
+  await open(solo, 'again');
+  await give(solo, 'e_again').waitFor();
+  await pickOnly(solo, 3);
+  await apart();
+  /** Who holds Mario, in the show autosave kept: Ann's, Bob's, Cat's. */
+  const marios = async () => {
+    const s = await session(solo);
+    return ['p1', 'p2', 'p3'].map((p) => s?.stats?.[p]?.mario ?? 0).join(',');
+  };
+  await give(solo, 'e_again').click({ modifiers: ['Shift'] });
+  await given(solo, 'e_again').waitFor();
+  assertEq(await line(given(solo, 'e_again')), `✓ ${MARIO} to Cat`, 'Shift+click moves it to Cat');
+  assertEq(await confirmStrip(solo).getByText(`Ann has ${MARIO}: move to Cat?`).count(), 0, 'and asks nothing');
+  await until(async () => (await session(solo))?.prizes?.e_again?.[0]?.from === 'p1' && (await marios()) === '0,0,1', {
+    what: 'Ann holds none, Cat holds it; the record says it came from Ann',
+  });
+  await solo.keyboard.press('Control+z');
+  await give(solo, 'e_again').waitFor();
+  await until(async () => !(await session(solo))?.prizes?.e_again?.length && (await marios()) === '1,0,0', {
+    what: 'Ctrl+Z: it is Ann’s again, the give forgotten',
+  });
+  assertEq(await given(solo, 'e_again').count(), 0, 'Ctrl+Z puts it back with Ann, its Give button back');
+  await solo.keyboard.press('Escape');
+  await tileIn(solo, 'again').waitFor();
+  assert(!(await played(solo, 'again')), 'nothing given on that visit: Esc puts the tile back');
 
   // =====================================================================================================================
   section('One of a kind someone else holds: the strip asks; its ✓ gives it back to them');

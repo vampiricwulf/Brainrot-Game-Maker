@@ -1016,7 +1016,9 @@ asks "Bob has Mario: move to Ann?" in the panel's strip (`tokenQuestion`'s `'mov
 `Play.svelte:5024`). `TokenAskReq`'s `'move'` (`hostops.ts:1423`) gains an optional `prize?: { item: Id; clue: Id }`;
 with it, the question's yes runs `movePrize(...)`: one logged step that calls `moveToken` and writes the record,
 **with who it came from** (`from: <the holder's id>`). Without it, exactly today's line. `HostPanel` gains a prop `onasktoken` (Play's `askToken`), handed to `GiveRow`. In
-one window the question is the existing masked one: "Someone else has 🔒 Token 1: move it to Ann?".
+one window the question is the existing masked one: "Someone else has 🔒 Token 1: move it to Ann?". A Shift+click with
+the mouse (never a key: `detail` 0 always asks) skips the question and moves it at once, as its yes would
+(`givePrize`'s `move`, from `givePress`).
 
 *Taking one give back.* The last thing done: Ctrl+Z (the token and the record go back together). Any one, later:
 press its "✓ Mario to Ann" (`takePrizeBack`): one logged step that takes back as many as that player still holds, up

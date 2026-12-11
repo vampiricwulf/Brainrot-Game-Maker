@@ -1836,8 +1836,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   lets go of the selection), else whoever picked the tile; with nobody the buttons are greyed. A press gives as many as
   they can carry, as an RPG pile does (tokens.ts `pileFits`, `pileStep`), as one undo step ("Mario to Ann"); the button
   turns into **✓ Mario to Ann**, which takes it back when pressed (from a double-click's second press it's guarded). A
-  one-of-a-kind token another player has asks the strip's move question, and its ✓ gives it back to them. The picture
-  stays as it is. A 🔒 token is "a token (3)", by its card, in the panel, the steps and the toasts of one window. A prize
+  one-of-a-kind token another player has asks the strip's move question (Shift+click moves it without asking), and its ✓
+  gives it back to them. The picture stays as it is. A 🔒 token is "a token (3)", by its card, in the panel, the steps and the toasts of one window. A prize
   given stays given however its tile comes back. After one given on this visit Esc is ▦ Done; ↩ Put back stays; ▦ Done's
   check doesn't ask about a player given one; the played tile's menu says who got what. A give is no score event.
 - **The board-game and RPG stage by keyboard**: the host's board-game board is one Tab stop (a roving tabindex: the space
@@ -2750,7 +2750,7 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   with that player's pop), not in RPG and board game rounds (their cards show it), and the plates coming back
   don't say it again. On the host's copy any player token drags from one plate to another: one of it moves,
   as one step (`moveToken`, as from a card: unworn ones first, arriving unworn; refused, with a toast saying why, at
-  the giver's min or the taker's max; a one-of-a-kind one held by another asks "Bob has Mario: move to Ann?"; a 🔒 one
+  the giver's min or the taker's max; a one-of-a-kind one just moves, as the drag starts from its holder; a 🔒 one
   never draws, so never drags). A game's or opponent's token on the plates is a plate of its own after the
   players' ("🏦 Pot", "The Boss: HP"), never a 🔒 one; it counts among the plates for their widths and where pops
   go (`gamePlates(game, session)`). In RPG and board game rounds the cards' row gives it a card of its own after the

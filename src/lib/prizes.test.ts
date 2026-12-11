@@ -560,6 +560,53 @@ describe('one of a kind moved to whoever won it, and a give taken back', () => {
     expect(last(q)!.quiet).toBe('A token back from Cy');
   });
 
+  it('Shift+click (move): a held one of a kind moves in one step, noting who it came from; its ✓ gives it back', () => {
+    const s = prizeShow();
+    setStat(s.session, 'b', s.f.mario, 1);
+    expect(givePrize(s.game, s.session, s.mario, 'c', { ...host, move: true })).toEqual({ did: 'given' });
+    expect(held(s)).toEqual(['c']);
+    expect(s.session.actionLog).toHaveLength(1);
+    expect(last(s)!.text).toBe('Mario to Cy, from Bob');
+    expect(prizeGiven(s.session, 'p-mario')[0]).toMatchObject({ to: 'c', from: 'b', n: 1 });
+    expect(back(s, 'p-mario')).toBeNull();
+    expect(held(s)).toEqual(['b']);
+    // (Its ✓ undone, then the move: Ctrl+Z puts it back with Bob too.)
+    undoAction(s.session, s.game);
+    undoAction(s.session, s.game);
+    expect(held(s)).toEqual(['b']);
+    expect(prizeGiven(s.session, 'p-mario')).toEqual([]);
+  });
+
+  it('move on any other prize is a plain give; a holder who left: still not given; a refusal says why', () => {
+    const s = prizeShow();
+    expect(givePrize(s.game, s.session, s.peach, 'a', { ...host, move: true })).toEqual({ did: 'given' });
+    expect(last(s)!.text).toBe('Peach to Ann');
+    expect(prizeGiven(s.session, 'p-peach')[0].from).toBeUndefined();
+    givePrize(s.game, s.session, s.tix, 'a', { ...host, move: true });
+    expect(last(s)!.text).toBe('3 🎟 Tickets to Ann');
+    setStat(s.session, 'b', s.f.mario, 1);
+    removePlayer(s.session, 'b');
+    const steps = s.session.actionLog!.length;
+    expect(givePrize(s.game, s.session, s.mario, 'a', { ...host, move: true })).toEqual({ did: 'none', why: 'Bob has Mario: not given' });
+    expect(s.session.actionLog).toHaveLength(steps);
+    // (Never past the giver's min: nothing moves, and the toast says why.)
+    const q = prizeShow();
+    setStat(q.session, 'b', q.f.mario, 1);
+    q.f.mario.min = 1;
+    const got = givePrize(q.game, q.session, q.mario, 'c', { ...host, move: true });
+    expect(got).toEqual({ did: 'none', why: 'Bob has no Mario to give' });
+    expect(held(q)).toEqual(['b']);
+  });
+
+  it('move in one window: a 🔒 one’s quiet words name neither the token nor who had it', () => {
+    const s = prizeShow();
+    s.f.mario.audience = 'hidden';
+    setStat(s.session, 'b', s.f.mario, 1);
+    expect(givePrize(s.game, s.session, s.mario, 'c', { viewer: PANEL_VIEWER, move: true })).toEqual({ did: 'given' });
+    expect(last(s)!.quiet).toBe('A token to Cy');
+    expect(stepText(last(s)!, true)).toBe('A token to Cy');
+  });
+
   it('a plain give goes to nobody, as many as they still hold', () => {
     const s = prizeShow();
     givePrize(s.game, s.session, s.tix, 'a', host);

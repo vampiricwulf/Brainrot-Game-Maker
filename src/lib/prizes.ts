@@ -235,15 +235,25 @@ export type PrizePress = { did: 'given' } | { did: 'ask'; from: Id; text: string
 /**
  * A prize on the open tile handed to player `to`, as one step: as many of it as they can carry, as an RPG pile is. A
  * one-of-a-kind token another player holds isn't moved here: it says who to ask about (tokens.ts uniqueOffer), and a yes
- * is movePrize.
+ * is movePrize; with `move` (a Shift+click), it is moved at once, as that yes.
  */
-export function givePrize(game: Game, session: Session, el: SlideElement, to: Id, { viewer, live }: { viewer: Viewer; live?: Live }): PrizePress {
+export function givePrize(
+  game: Game,
+  session: Session,
+  el: SlideElement,
+  to: Id,
+  { viewer, live, move }: { viewer: Viewer; live?: Live; move?: boolean },
+): PrizePress {
   const clue = session.currentClue && getClue(game, session.currentClue)?.clue;
   const f = el.gives ? tokenOf(game, session, el.gives.token) : undefined;
   if (!clue || !f || f.owner || !session.players.some((p) => p.id === to)) return { did: 'none' };
   const left = prizeLeft(session, el, f);
   if (!left) return { did: 'none' };
   const offer = uniqueOffer(game, session, f, to, viewer);
+  if (offer && move) {
+    const why = movePrize(game, session, { item: el.id, clue: clue.id }, offer.from, to, f, viewer, live);
+    return why === null ? { did: 'given' } : { did: 'none', why };
+  }
   if (offer) return { did: 'ask', ...offer };
   const room = pileFits(game, session, f, left, to, viewer);
   if (room.why !== undefined) return { did: 'none', why: room.why };
