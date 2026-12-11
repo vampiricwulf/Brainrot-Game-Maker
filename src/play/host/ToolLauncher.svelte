@@ -31,6 +31,7 @@
   import DealDialog from './DealDialog.svelte';
   import Bank from './Bank.svelte';
   import { bank, closeBank } from './bankbox.svelte';
+  import { dragDone, dropHover, dropTarget, itemDrag } from '../dragdrop.svelte';
   import { outRowLine } from './cardrow';
 
   let {
@@ -125,6 +126,28 @@
   });
   // (Gone, the controls hidden: closed, so it never comes back by itself with them.)
   onDestroy(closeBank);
+
+  /**
+   * The player whose score plate (or avatar, piece: anything of theirs on the stage) a 🏦 Bank token dragged over the
+   * tools row's backdrop is over: the backdrop lies over the stage while the Bank is open, so it takes the drop and looks
+   * under itself. Only on the stage, and only a player in the game; null for anything else (no drop there).
+   */
+  function bankOver(e: DragEvent): string | null {
+    if (itemDrag.now?.from !== null) return null;
+    const id = dropTarget(e.clientX, e.clientY, '[data-stage-box] [data-player-id]')?.dataset.playerId;
+    return id && session.players.some((p) => p.id === id) ? id : null;
+  }
+  /** A Bank token dropped on a plate: that player gets it, the Bank's way (Shift held: Shift+click); a question goes in the Bank. */
+  function bankDrop(e: DragEvent): void {
+    const d = itemDrag.now;
+    const to = bankOver(e);
+    dragDone();
+    if (d?.from !== null || !to) return;
+    e.preventDefault();
+    const res = d.give(to, e.shiftKey);
+    if (res.ask) bank.ask = res.ask;
+    else if (res.say) toast(res.say, 3000);
+  }
   /** Whose cards the 🪟 card window shows (names only). */
   const winName = $derived(cardWindow.open ? session.players.find((p) => p.id === cardWindow.seat)?.name : undefined);
   /**
@@ -295,7 +318,7 @@
       // or a 🔒 game token's reveal: their Cancel / Not yet, an InlineAsk's first button.)
       if (menu === 'bank') {
         if (bank.ask) return void (bank.ask = null);
-        const cancel = document.querySelector<HTMLButtonElement>('[data-bank] [data-ask] button');
+        const cancel = document.querySelector<HTMLButtonElement>('[data-bank="tools"] [data-ask] button');
         if (cancel) return void cancel.click();
       }
       menu = null;
@@ -622,7 +645,19 @@
   {/if}
 </div>
 
-{#if menu}<div class="backdrop" onclick={() => (menu = null)} role="presentation"></div>{/if}
+<!-- (A 🏦 Bank token dragged out of its box over a score plate: the backdrop takes the drop for the plate under it.) -->
+{#if menu}<div
+    class="backdrop"
+    onclick={() => (menu = null)}
+    ondragover={(e) => {
+      const to = bankOver(e);
+      if (to) e.preventDefault();
+      if (itemDrag.now?.from === null) dropHover.at = to ? `player:${to}` : null;
+    }}
+    ondragleave={() => dropHover.at?.startsWith('player:') && (dropHover.at = null)}
+    ondrop={bankDrop}
+    role="presentation"
+  ></div>{/if}
 
 <style>
   .cchip {

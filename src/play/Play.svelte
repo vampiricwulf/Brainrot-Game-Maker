@@ -5006,7 +5006,8 @@
 
   function itemOver(e: DragEvent): void {
     const d = itemDrag.now;
-    if (!d) return;
+    // (A token from the 🏦 Bank isn't the stage's: the tools row's backdrop takes it over a plate, and nothing else does.)
+    if (!d || d.from === null) return;
     const to = itemTo(e);
     // On a player: they get it. On an RPG screen: it's dropped there.
     if ((to && to !== d.from) || (!to && session.phase === 'rpg')) e.preventDefault();
@@ -5017,7 +5018,7 @@
     const d = itemDrag.now;
     const to = itemTo(e);
     dragDone();
-    if (!d) return;
+    if (!d || d.from === null) return;
     e.preventDefault();
     // (One drag, one step Ctrl+Z takes back. One window: a 🔒 token's toast says “a token”, as its step does there.)
     const said = to

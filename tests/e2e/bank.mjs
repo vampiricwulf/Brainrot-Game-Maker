@@ -12,6 +12,7 @@ import {
   assertEq,
   boardIn,
   confirmStrip,
+  dragBy,
   failureShots,
   launchChromium,
   menuLines,
@@ -147,7 +148,7 @@ try {
   await box().waitFor();
   assertEq(
     await words(box()),
-    '🏦 Bank ✕ Give to: Ann Bob Cy click who gets it One of a kind Mario · not held ▾ Counts 🎟 Tickets ▾ Things 🧪 Potion ▾ ＋ Something new…',
+    '🏦 Bank ✕ Give to: Ann Bob Cy click who gets it, or drag a token onto a name One of a kind Mario · not held ▾ Counts 🎟 Tickets ▾ Things 🧪 Potion ▾ ＋ Something new…',
     'the box: its title, Give [1] to: the names, then each group of tokens',
   );
   const inPanel = await box().evaluate((b) => {
@@ -378,6 +379,55 @@ try {
   await page.keyboard.press('Escape');
   await box().waitFor({ state: 'detached' });
   assertEq(await page.evaluate(() => document.activeElement?.hasAttribute('data-bank-chip')), true, 'Esc closes it, the keys back on the chip');
+
+  section('Drag: a token onto a name in the Bank, onto a score plate with the box open; elsewhere on the stage, nothing');
+  await play(tokens);
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('Shift+B');
+  await box().waitFor();
+  assertEq(JSON.stringify(await picked()), '[]', 'nobody picked');
+  await dragBy(page, token('f_tix'), name('p2'));
+  assertEq(await toasted(), 'Bob: Tickets +1', 'dropped on Bob’s name: he gets one, its step toasted');
+  assert(await holds('p2', 'f_tix', 1), 'Bob has 1 Ticket');
+  assertEq(JSON.stringify(await picked()), '[]', 'and the picks are as they were (nobody)');
+  await box().getByLabel('How many to give').fill('2');
+  await dragBy(page, token('f_tix'), plates().nth(2));
+  assertEq(await toasted(), 'Cy: Tickets +2', 'dropped on Cy’s score plate (the box open): he gets How many, the same toast');
+  assert(await holds('p3', 'f_tix', 2), 'Cy has 2 Tickets');
+  assert(await box().isVisible(), 'the Bank stays open');
+  assertEq(await box().getByLabel('How many to give').inputValue(), '1', 'How many is 1 again');
+  const stage = await stageBoxIn(page).boundingBox();
+  const toastsBefore = await toastsIn(page).count();
+  await dragBy(page, token('f_potion'), { x: (stage?.x ?? 0) + 12, y: (stage?.y ?? 0) + 12 });
+  assert(
+    !(await holds('p1', 'f_potion', 1)) && (await toastsIn(page).count()) <= toastsBefore,
+    'dropped on the stage away from the plates: nothing given, nothing said',
+  );
+  assert(!(await stageBoxIn(page).locator('.plate.drop-on').count()), 'and no plate stays lit');
+
+  section('Drag a one of a kind: onto a name held by another asks in the Bank; Shift held at the drop moves it at once');
+  await dragBy(page, token('f_mario'), name('p1'));
+  assertEq(await toasted(), 'Ann: Mario +1', 'Mario dropped on Ann’s name: hers');
+  await dragBy(page, token('f_mario'), plates().nth(1));
+  const dropAsk = box().locator('[data-bank-ask]');
+  await dropAsk.waitFor();
+  assert((await words(dropAsk)).startsWith('Ann has Mario: move to Bob?'), `dropped on Bob’s plate: asked in the Bank (${await words(dropAsk)})`);
+  await dropAsk.getByRole('button', { name: 'Cancel' }).click();
+  await dropAsk.waitFor({ state: 'detached' });
+  {
+    const a = await token('f_mario').boundingBox();
+    const b = await name('p2').boundingBox();
+    if (!a || !b) throw new Error('no Mario or no Bob');
+    await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 10 });
+    await page.keyboard.down('Shift');
+    await page.mouse.up();
+    await page.keyboard.up('Shift');
+  }
+  assertEq(await toasted(), 'Ann gives Mario to Bob', 'Shift held at the drop on Bob’s name: it moves, no question');
+  assert(await until(async () => (await chipWords('f_mario')) === 'Mario · Bob ▾'), 'Bob has it now');
+  assert(!(await dropAsk.count()), 'nothing asked');
 
   assert(errors.length === 0, `no page errors (${errors.join('; ')})`);
   console.log('bank passed.');

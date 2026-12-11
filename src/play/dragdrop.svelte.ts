@@ -3,8 +3,12 @@
 // dragging. Only the host's window has any of this: the audience window never takes pointer input.
 
 import type { PlateThing } from '../lib/toolset';
+import type { BankResult } from './rpg/hostops';
 
-/** What a drag is over now, as '<kind>:<id>' ('screen:…', 'party:…', 'player:…', 'space:…', 'zone:…'), or null. */
+/**
+ * What a drag is over now, as '<kind>:<id>' ('screen:…', 'party:…', 'player:…', 'space:…', 'zone:…', 'bank:…': a name
+ * in the 🏦 Bank), or null.
+ */
 export const dropHover = $state<{ at: string | null }>({ at: null });
 
 /**
@@ -14,10 +18,18 @@ export const dropHover = $state<{ at: string | null }>({ at: null });
 export const dragGhost = $state<{ now: { x: number; y: number; player: { name: string; color: string; avatar?: string } } | null }>({ now: null });
 
 /**
- * A token being dragged from a player's card or score plate (browser drag and drop, which can't read what's dragged
- * until the drop): whose it is, which token (`entryId`: its id), and how many go.
+ * A token dragged out of the 🏦 Bank (Bank.svelte): from nobody (`from: null`), `n` of it (its How many box), and
+ * `give`, the Bank's own give to the one player it's dropped on (`move`: Shift held at the drop), which says what to
+ * toast or what to ask (hostops.ts bankGive). Dropped on a name in the Bank, a score plate (the tools row's backdrop
+ * takes that drop: ToolLauncher), or a card in 👥 Players; nowhere else (never an RPG screen).
  */
-export const itemDrag = $state<{ now: { from: string; entryId: string; n: number } | null }>({ now: null });
+export type BankDrag = { from: null; entryId: string; n: number; give: (to: string, move: boolean) => BankResult };
+
+/**
+ * A token being dragged from a player's card or score plate (browser drag and drop, which can't read what's dragged
+ * until the drop): whose it is, which token (`entryId`: its id), and how many go. Or one from the 🏦 Bank: `from` null.
+ */
+export const itemDrag = $state<{ now: { from: string; entryId: string; n: number } | BankDrag | null }>({ now: null });
 
 /**
  * A score plate's "+N" opened on the host's copy (PlateMore.svelte): whose plate, the "+N" chip it opened from, and the

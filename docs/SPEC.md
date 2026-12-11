@@ -2779,7 +2779,10 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   plates), then every token the players can hold, by group (lib `bankList`: One of a kind, saying who has it or "not
   held"; Counts and Things, saying how many are held; Made up tonight; ＋ Something new…). Its own row of names, started
   from who is selected as it opens, says who gets a token: a click on one gives it to them, several as one step
-  (hostops `bankGive`); a one of a kind someone else has asks in the box before it moves (Shift+click: at once). In one
+  (hostops `bankGive`); a one of a kind someone else has asks in the box before it moves (Shift+click: at once). A
+  token's face also drags, with a mouse (`itemDrag.now` from `null`, carrying the Bank's own give): onto a name there,
+  or onto a score plate, where the tools row's backdrop, lying over the stage, takes the drop and finds the plate under
+  it; that one player gets it as a click would give it, Shift held at the drop moving a one of a kind at once. In one
   window a 🔒 token is "🔒 Token 2" under 🔒 Kept off stream, every one alike (no kind, holder or count; one refusal
   for every cause, never a move question), a prize viewers may not have seen isn't listed ("＋ Prizes not out yet",
   prizes `prizeNotOut`), and 🫣 Peek (a toggle) shows them. Esc, ✕, a click outside, 🏦 again, 👥 Players opening or,

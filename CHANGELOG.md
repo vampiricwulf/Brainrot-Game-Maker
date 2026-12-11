@@ -19,6 +19,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - 💠 Give: Shift+click a one-of-a-kind prize someone else has to move it at once, without the “Bob has Mario: move to Ann?” question. A plain click still asks, and its ✓ or Ctrl+Z gives it back. (087641f4)
 - Score plates: click a plate’s “+N” for the rest of that player’s tokens. Drag one onto another plate, or click it for Give to…. “+N” also says what it stands for when you point at it. With the controls hidden (⛶ Stage only), a click on it picks that player, as the rest of the plate does. (257610d6, bf682e72)
 - 🏦 Bank (the 🏦 on the tools row, or Shift+B): every token in the game in one list, with who has each one-of-a-kind token and how many of the others are held. Click who gets one, then click it; with several players picked, each gets it as one step. A one-of-a-kind token someone else has asks before it moves (Shift+click: at once), and ＋ Something new… makes up a token for the show. In one window a 🔒 token shows as “🔒 Token 2” and a prize viewers haven’t seen isn’t named, until 🫣 Peek. (48b103ba, 6eb76dca, 68fb44b4, 81f46b77, 50595f70, 6fdf83d5, a1ace6ee)
+- 🏦 Bank: drag a token onto a name in it, or onto a score plate while it’s open, and that player gets it (How many of it), as a click would give it. Hold Shift as you drop to move a one-of-a-kind token someone else has without the question.
 
 ### Changed
 

@@ -5,9 +5,14 @@
   name here changes nothing on stream, and the number keys keep their show jobs), its question line, 🏦 The game's
   tokens (GameTokens.svelte), then the players' tokens by group (lib/bank.ts bankList). Click a token: the players picked
   get it (hostops.ts bankGive: one step, its words toasted; Shift+click moves a one of a kind someone else has without
-  asking). A token's ▾: who has it, − 1 / ＋ 1 on each holder's line, their name for its token menu. A list, not a
+  asking). Or drag it, with a mouse, onto a name here (that one player gets it, whoever is picked), onto a score plate
+  (the tools row's backdrop takes that drop: ToolLauncher) or, in 👥 Players, onto a card (PlayerCard); Shift held at
+  the drop is Shift+click. A token's ▾: who has it, − 1 / ＋ 1 on each holder's line, their name for its token menu. A list, not a
   supply: a give makes tokens. In one window it's on stream: a 🔒 token is "🔒 Token 2" and nothing else, and a prize
   viewers may not have seen is held back, "＋ Prizes not out yet", until 🫣 Peek (a toggle, off when the Bank closes).
+  `home`: 'tools', the 🏦 chip's box (its questions in the shared `bank.ask`, so Esc and the strip reach them); 'players',
+  folded at the top of 👥 Players (PlayersTools.svelte), without 🏦 The game a second time, its title or ✕ (its fold is
+  its title), its questions its own.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
@@ -22,6 +27,8 @@
   import { touchScreen } from '../../lib/touch.svelte';
   import { PANEL_VIEWER, panelViewer, statSeenBy } from '../../lib/visibility';
   import { bankGive, bankNew, bumpStat, showItems, tokenMenu } from '../rpg/hostops';
+  import { dragDone, dropHover, itemDrag } from '../dragdrop.svelte';
+  import type { BankResult, TokenAskReq } from '../rpg/hostops';
   import { bank, closeBank } from './bankbox.svelte';
   import GameTokens from './GameTokens.svelte';
   import InlineAsk from './InlineAsk.svelte';
@@ -34,6 +41,7 @@
     dual = false,
     selected = [],
     teams = false,
+    home = 'tools',
   }: {
     game: Game;
     session: Session;
@@ -43,7 +51,19 @@
     selected?: string[];
     /** Each player is a team ("pick one team"). */
     teams?: boolean;
+    /** Where it is: the 🏦 chip's box on the tools row, or folded at the top of 👥 Players. */
+    home?: 'tools' | 'players';
   } = $props();
+
+  const inTools = untrack(() => home === 'tools');
+  /** 👥 Players' Bank: its question, its own (the tools row's is the shared `bank.ask`, for Esc and the strip). */
+  let ownAsk = $state<TokenAskReq | null>(null);
+  /** What the Bank is asking in its own line. */
+  const asked = $derived(inTools ? bank.ask : ownAsk);
+  function setAsk(a: TokenAskReq | null): void {
+    if (inTools) bank.ask = a;
+    else ownAsk = a;
+  }
 
   const inGame = (id: string) => session.players.some((p) => p.id === id);
   /** Who gets a token: the selected players when it opened, then as clicked here (never the panel's selection). */
@@ -65,14 +85,15 @@
   // 🫣 Peek turned off while the Bank asks about a 🔒 token (its move, how many): the question goes, so a masked token is
   // never asked about.
   $effect(() => {
-    const a = bank.ask;
+    const a = asked;
     if (!a || dual || peek) return;
     const f = tokenOf(game, session, a.field);
-    if (!f || !statSeenBy(f, PANEL_VIEWER)) untrack(() => (bank.ask = null));
+    if (!f || !statSeenBy(f, PANEL_VIEWER)) untrack(() => setAsk(null));
   });
   const list = $derived(bankList(game, session, listViewer, { peek: !dual && peek }));
   const live = $derived(liveGame(game, session));
-  const gameTokens = $derived(gameFields(live).filter((f) => f.type === 'number'));
+  /** 🏦 The game's tokens (👥 Players has them on its own line above its Bank, so not a second time there). */
+  const gameTokens = $derived(inTools ? gameFields(live).filter((f) => f.type === 'number') : []);
   /** A game token kept off stream in one window: 🫣 Peek shows it too. */
   const gameHides = $derived(!dual && gameTokens.some((f) => !statSeenBy(f, PANEL_VIEWER, GAME_OWNER)));
   /** Find a token: past 12 tokens in the box. */
@@ -95,17 +116,46 @@
   };
   const say = (text: string | null | undefined) => text && toast(text, 3000);
 
-  /** A click on a token (`move`: Shift held, with a mouse): the players picked get it, or its question is asked here. */
-  function give(r: BankRow, move: boolean): void {
+  /**
+   * Token `id`, `n` of it, to `to` the Bank's way (`move`: Shift held, with a mouse): How many goes back to 1 after a
+   * give. What to toast, or the question to ask.
+   */
+  function giveTo(id: string, to: readonly string[], n: number, move: boolean): BankResult {
     const before = lastAction(session)?.id;
-    const res = bankGive(game, session, r.id, here, k, { viewer, oneWindow: !dual, move: move && !touchScreen.on, teams });
+    const res = bankGive(game, session, id, to, n, { viewer, oneWindow: !dual, move: move && !touchScreen.on, teams });
+    if (lastAction(session)?.id !== before) many = 1;
+    return res;
+  }
+
+  /** What a give comes to, here: its question in the Bank's line, else its words toasted. */
+  function show(res: BankResult): void {
     if (res.ask) {
       naming = false;
-      bank.ask = res.ask;
-      return;
-    }
-    say(res.say);
-    if (lastAction(session)?.id !== before) many = 1;
+      setAsk(res.ask);
+    } else say(res.say);
+  }
+
+  /** A click on a token (`move`: Shift held, with a mouse): the players picked get it, or its question is asked here. */
+  function give(r: BankRow, move: boolean): void {
+    show(giveTo(r.id, here, k, move));
+  }
+
+  /** A token's face dragged (a mouse): it goes to the one player it's dropped on, as a click for them would. */
+  function dragStart(e: DragEvent, r: BankRow): void {
+    const n = k;
+    itemDrag.now = { from: null, entryId: r.id, n, give: (to, move) => giveTo(r.id, [to], n, move) };
+    e.dataTransfer?.setData('text/x-token', r.id);
+    if (e.dataTransfer) e.dataTransfer.effectAllowed = 'copy';
+  }
+  /** A Bank token over a name here: that one player would get it. */
+  const fromBank = () => itemDrag.now?.from === null;
+  /** A Bank token dropped on a name here: that player gets it, whoever is picked (Shift held: Shift+click). */
+  function dropOn(e: DragEvent, id: string): void {
+    const d = itemDrag.now;
+    dragDone();
+    if (d?.from !== null) return;
+    e.preventDefault();
+    show(d.give(id, e.shiftKey));
   }
 
   /** What a token's chip says in its tooltip, by who is picked (C.12). */
@@ -114,7 +164,7 @@
       return touchScreen.on
         ? 'Kept off stream here. 🫣 Peek shows it (viewers see it too)'
         : 'Kept off stream here. Click gives it. Shift+click also moves it if it is one of a kind someone else has. 🫣 Peek shows it (viewers see it too)';
-    if (!here.length) return 'Click who gets it first';
+    if (!here.length) return touchScreen.on ? 'Click who gets it first' : `Click who gets it first, or drag it onto a name or a ${inTools ? 'plate' : 'card'}`;
     const names = andList(here.map(nameOf));
     const holders = bankHolders(r);
     const most = r.max !== undefined && r.kind !== 'unique' ? `Up to ${r.max.toLocaleString()} each` : '';
@@ -139,7 +189,7 @@
       oneWindow: !dual,
       home: 'card' as const,
       selected: here,
-      ask: (a: typeof bank.ask) => ((naming = false), (bank.ask = a)),
+      ask: (a: TokenAskReq | null) => ((naming = false), setAsk(a)),
       say: (t: string) => say(t),
     };
     const lines: MenuEntry[] = [{ heading: r.label }];
@@ -172,23 +222,25 @@
   }
 </script>
 
-<div class="bank" data-bank>
-  <div class="title">
-    <strong>🏦 Bank</strong>
-    {#if findShown}
-      <input class="find" type="search" placeholder="Find a token" aria-label="Find a token" bind:value={find} onkeydown={findKey} />
-    {/if}
-    <span class="grow"></span>
-    {#if !dual && (list.hides || gameHides)}
-      <Peek
-        mode="toggle"
-        bind:on={peek}
-        what="🫣 Peek at the 🔒 tokens"
-        title={peek ? 'Hide the 🔒 tokens again' : 'Shows the 🔒 tokens here: this panel is on stream, so viewers see them too until you turn it off'}
-      />
-    {/if}
-    <button class="ghost x" title="Close (Esc)" aria-label="Close" onclick={closeBank}>✕</button>
-  </div>
+<div class="bank" data-bank={home}>
+  {#if inTools || findShown || (!dual && (list.hides || gameHides))}
+    <div class="title">
+      {#if inTools}<strong>🏦 Bank</strong>{/if}
+      {#if findShown}
+        <input class="find" type="search" placeholder="Find a token" aria-label="Find a token" bind:value={find} onkeydown={findKey} />
+      {/if}
+      <span class="grow"></span>
+      {#if !dual && (list.hides || gameHides)}
+        <Peek
+          mode="toggle"
+          bind:on={peek}
+          what="🫣 Peek at the 🔒 tokens"
+          title={peek ? 'Hide the 🔒 tokens again' : 'Shows the 🔒 tokens here: this panel is on stream, so viewers see them too until you turn it off'}
+        />
+      {/if}
+      {#if inTools}<button class="ghost x" title="Close (Esc)" aria-label="Close" onclick={closeBank}>✕</button>{/if}
+    </div>
+  {/if}
   <div class="give" role="group" aria-label="Who gets it">
     <span>Give</span>
     <input class="many" type="number" min="1" aria-label="How many to give" bind:value={many} />
@@ -201,16 +253,25 @@
         style:background={on ? p.color : undefined}
         style:color={on ? textOn(p.color) : undefined}
         aria-pressed={on}
+        class:drop-on={dropHover.at === `bank:${p.id}`}
         data-bank-name={p.id}
         title={on ? `${p.name} gets it (click to leave them out)` : `${p.name} gets it too`}
-        onclick={() => (picks = on ? here.filter((x) => x !== p.id) : [...here, p.id])}>{cut(p.name, 10)}</button
+        onclick={() => (picks = on ? here.filter((x) => x !== p.id) : [...here, p.id])}
+        ondragover={(e) => {
+          if (!fromBank()) return;
+          e.preventDefault();
+          dropHover.at = `bank:${p.id}`;
+        }}
+        ondragleave={() => dropHover.at === `bank:${p.id}` && (dropHover.at = null)}
+        ondrop={(e) => dropOn(e, p.id)}>{cut(p.name, 10)}</button
       >
     {/each}
-    {#if !here.length}<span class="muted hint" data-bank-hint>{touchScreen.on ? 'tap who gets it' : 'click who gets it'}</span>{/if}
+    {#if !here.length}<span class="muted hint" data-bank-hint>{touchScreen.on ? 'tap who gets it' : 'click who gets it, or drag a token onto a name'}</span
+      >{/if}
   </div>
-  {#if bank.ask}
+  {#if asked}
     <div class="ask" data-bank-ask>
-      <TokenAsk {game} {session} ask={bank.ask} {viewer} oneWindow={!dual} home="card" onclose={() => (bank.ask = null)} onsay={(t) => say(t)} />
+      <TokenAsk {game} {session} ask={asked} {viewer} oneWindow={!dual} home="card" onclose={() => setAsk(null)} onsay={(t) => say(t)} />
     </div>
   {:else if naming}
     <div class="ask" data-bank-ask>
@@ -236,12 +297,27 @@
       {#each g.rows as r (r.id)}
         <span class="chip" data-bank-token={r.id}>
           {#if r.masked}
-            <button class="tok" aria-disabled={!here.length} title={tip(r)} onclick={(e) => give(r, e.shiftKey)}><span class="nm">{r.label}</span></button>
+            <button
+              class="tok"
+              aria-disabled={!here.length}
+              title={tip(r)}
+              draggable={touchScreen.on ? undefined : 'true'}
+              ondragstart={(e) => dragStart(e, r)}
+              ondragend={dragDone}
+              onclick={(e) => give(r, e.shiftKey)}><span class="nm">{r.label}</span></button
+            >
           {:else}
             {@const pic = r.icon ? mediaUrls[r.icon] : undefined}
             {@const emoji = !pic && r.symbol && !/^[\p{L}\p{N}\p{Sc}]/u.test(r.symbol) ? r.symbol : undefined}
             {@const words = emoji && r.label.startsWith(`${emoji} `) ? r.label.slice(emoji.length + 1) : r.label}
-            <button class="tok" aria-disabled={!here.length} title={tip(r)} onclick={(e) => give(r, e.shiftKey)}
+            <button
+              class="tok"
+              aria-disabled={!here.length}
+              title={tip(r)}
+              draggable={touchScreen.on ? undefined : 'true'}
+              ondragstart={(e) => dragStart(e, r)}
+              ondragend={dragDone}
+              onclick={(e) => give(r, e.shiftKey)}
               >{#if pic}<img src={pic} alt="" draggable="false" />{:else if emoji}<span class="sym">{emoji}</span>{/if}<span class="nm"
                 >{cut(words, 16)}{r.locked ? ' 🔒' : ''}</span
               >{#if bankAfter(r)}<span class="muted">{bankAfter(r)}</span>{/if}</button
@@ -262,7 +338,7 @@
       class="tiny new"
       title="A token made up for this show only (never saved to the game)"
       onclick={() => {
-        bank.ask = null;
+        setAsk(null);
         naming = true;
       }}>＋ Something new…</button
     >
@@ -314,6 +390,11 @@
   }
   .hint {
     font-style: italic;
+  }
+  /* A token from the Bank dragged over a name: it goes to them. */
+  .who.drop-on {
+    outline: 2px dashed var(--accent);
+    outline-offset: 1px;
   }
   .head {
     font-weight: 700;

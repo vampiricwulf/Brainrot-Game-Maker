@@ -79,7 +79,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ],
       [
         'Shift+B',
-        '🏦 Bank: every token. Click who gets one (their names there: they start as who is selected), then click a token; with several picked each gets it, as one step. A one of a kind someone else has asks before it moves (Shift+click: at once). In one window a 🔒 token is “🔒 Token 2”: 🫣 Peek shows them',
+        '🏦 Bank: every token. Click who gets one (their names there: they start as who is selected), then click a token; with several picked each gets it, as one step. Drag a token onto a name or a score plate. A one of a kind someone else has asks before it moves (Shift+click: at once). In one window a 🔒 token is “🔒 Token 2”: 🫣 Peek shows them',
       ],
       [
         'K or B',
