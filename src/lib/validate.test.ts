@@ -204,6 +204,61 @@ describe('the checklist', () => {
     expect(validate(game).find((p) => p.text.includes('deleted file'))?.quiet).toBeUndefined();
   });
 
+  it('nor the name of a Final’s, the tiebreaker’s or a question button’s 🤫 card, nor a 🔒 token’s', () => {
+    type Ask = Extract<Action, { do: 'question' }>;
+    const ask = (): Ask => ({ id: 'ask', do: 'question', question: textSlide('Where?'), answer: textSlide('Paris') });
+    /** A game with a question in one home, and where the checklist says it is. */
+    const homes: [string, (game: Game) => Ask | FinalRound | Tiebreaker][] = [
+      ['Final Jeopardy!', (game) => game.rounds.find((r): r is FinalRound => r.mode === 'final')!],
+      ['Tiebreaker', (game) => (game.tiebreaker = { questionSlide: textSlide('Where?'), answerSlide: textSlide('Paris') })],
+      [
+        'Race › Spaces › Jail › question',
+        (game) => {
+          const board = newBoardGameRound('Race');
+          const q = ask();
+          board.spaces[1] = { ...board.spaces[1], name: 'Jail', onLand: [q] };
+          game.rounds.push(board);
+          return q;
+        },
+      ],
+      [
+        'Tokens & stats › Gold › question',
+        (game) => {
+          const q = ask();
+          game.statFields = [{ id: 'gold', name: 'Gold', type: 'number', audience: 'sheet', onUse: [q] }];
+          return q;
+        },
+      ],
+    ];
+    const quiet = '1 deleted file still used (1 place): not saved with the game. Undo the delete in History, or take it off there';
+    for (const [where, home] of homes) {
+      const game = jeopardyGame();
+      const q = home(game);
+      const deleted = () => validate(game).find((p) => p.text.includes('deleted file'))!;
+      const card: ClueCard = { ...textSlide('Hint'), id: 'c1', to: 'playing', name: 'Paris' };
+      card.elements.push(newImageEl('gone1', 100, 100));
+      q.cards = [card];
+      expect(deleted().text, where).toContain(`1 deleted file still used on ${where} › Paris`);
+      expect(deleted().quiet?.text, where).toBe(quiet);
+      // (A player-only file says where a file that's missing was.)
+      game.media.push({ id: 'gone1', name: 'x.png', kind: 'image', mime: 'image/png' } as never);
+      const missing = validate(game).find((p) => p.text === '1 media file missing')!;
+      expect(missing.player, where).toContain(`${where} › Paris`);
+      expect(missing.quiet?.player, where).toBe('1 media file missing from this game: ask whoever made it for a new copy');
+      game.media.pop();
+      // (On its question it names nothing viewers mustn't read.)
+      q.cards = [];
+      ('question' in q ? q.question : q.questionSlide).elements.push(newImageEl('gone1', 100, 100));
+      expect(deleted().text, where).toContain(`1 deleted file still used on ${where}`);
+      expect(deleted().quiet, where).toBeUndefined();
+      // (A 🔒 token is never named, whichever of its slides it's on.)
+      if (!game.statFields?.length) continue;
+      game.statFields[0].audience = 'hidden';
+      expect(deleted().text).toContain('Tokens & stats › Gold');
+      expect(deleted().quiet?.text).toBe(quiet);
+    }
+  });
+
   it('sends player problems to the Play screen, where players are set', () => {
     const game = jeopardyGame();
     game.players = [];

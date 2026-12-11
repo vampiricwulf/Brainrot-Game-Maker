@@ -415,8 +415,10 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   the button is, is said once for an object on several looks of a screen, and its choices' faults once for a board game
   round, at the first place with each; an empty question or answer there gets no line (a dare or a prompt has none). In
   one window ✅ Before you start says "a secret space", "a hidden object on “Cave”" or "🔒 Token 1: check its settings" in
-  place of a name viewers mustn't read. No
-  label is cut to "…": a long one goes on two lines, and "(optional)" sits on a small line under its name.
+  place of a name viewers mustn't read, and never the name of a question's 🤫 card, which may be the answer: it's "card
+  1", a name that repeats the answer is "check its cards’ names", and a deleted file on a card, or on a 🔒 token, is said
+  with only how many places use it ("1 deleted file still used (1 place)"). No label is cut to "…": a long one goes on
+  two lines, and "(optional)" sits on a small line under its name.
 - **A slides round's page** says how it plays in its header's line, and its slide is no taller than the window has
   room for below the round name, notes, slide tabs and Text box, so the whole slide shows on a laptop screen. The Text
   box (the slide's main text) comes under the slide tabs that pick the slide.

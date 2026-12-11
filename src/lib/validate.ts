@@ -85,8 +85,8 @@ export interface Problem {
   sameAsAnswer?: boolean;
   /**
    * Its words where viewers read them (▶ Play in one window), when they name a place the game keeps from them: a tile
-   * (it may be a Daily Double or a partner clue), a secret board-game space, a secret RPG object; or when they say the
-   * name of a Question's 🤫 card, which may be its answer (`player`: as `player`).
+   * (it may be a Daily Double or a partner clue), a secret board-game space, a secret RPG object, a 🔒 token; or when they
+   * say the name of a Question's 🤫 card, which may be its answer (`player`: as `player`).
    */
   quiet?: { text: string; player?: string };
   /**
@@ -97,18 +97,21 @@ export interface Problem {
 }
 
 /**
- * Whether a place's name says what viewers mustn't know yet: a tile's 🤫 card (which tile has one: a partner clue, a
- * Daily Double's), a secret board-game space, a secret RPG object. A line naming it gets other words for them
- * (Problem.quiet).
+ * Whether a place's name says what viewers mustn't know yet: a question's 🤫 card wherever it's asked (its name may be
+ * the answer; a tile with one is a partner clue, a Daily Double's), a secret board-game space, a secret RPG object, a 🔒
+ * token. A line naming it gets other words for them (Problem.quiet).
  */
 function namesSecret(game: Game, place: Place | null | undefined): boolean {
+  if (place?.ask?.side === 'card') return true;
+  if (place?.tab === 'tiebreaker') return !!place.card;
+  if (place?.tab === 'stats') return !!game.statFields?.some((f) => f.id === place.stat && !statSeenBy(f, STAGE_VIEWER));
   if (place?.tab === 'world') {
     const el = place.element ? game.worlds?.flatMap(objectsWhere).find((o) => o.el.id === place.element)?.el : undefined;
     return !!el?.secret && !neverShown(el);
   }
   if (place?.tab !== 'round') return false;
   const part = place.part;
-  if (part?.kind === 'clue') return part.side === 'card';
+  if (part?.kind === 'clue' || part?.kind === 'final') return part.side === 'card';
   const round = game.rounds.find((r) => r.id === place.round);
   return part?.kind === 'space' && isBoardGame(round) && !!round.spaces.find((x) => x.id === part.space)?.secret;
 }
