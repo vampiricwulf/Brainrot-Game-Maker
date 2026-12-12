@@ -4205,6 +4205,8 @@ export interface BoardGameState {
    * by a button: actions moveEach), so the turn stays played. Older saves have neither. `said`: the stage's line for this
    * move (HOST-UX-SPEC 3.3), what a space did in words viewers may read ("Ann: Coins +2", "?" for a secret space), set by
    * the step that ran it (bgops runSpace), so Ctrl+Z takes it away with that step; a new move or turn has none.
+   * `extra`: a move a token's ▶ Spend made (HOST-UX-SPEC 3.4): it doesn't use up the turn's roll (turnPlayed), and its
+   * landing runs, or is owed, as any move's (`played` with it: the turn's own move was made before it).
    */
   last?: {
     playerId: Id;
@@ -4219,6 +4221,7 @@ export interface BoardGameState {
     byHand?: true;
     played?: true;
     said?: string;
+    extra?: true;
   };
   /**
    * The stage's line with no move made this turn (HOST-UX-SPEC 3.4): what a roll's results came to, for a player in a

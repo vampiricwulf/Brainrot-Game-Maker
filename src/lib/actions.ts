@@ -20,7 +20,7 @@ import {
   type World,
   type WorldState,
 } from './model';
-import { clampSteps, currentPlayer, markByHand, movePlayer, sendTo, skipTurns, spaceById, spaceSaid, turnKey, walk } from './boardgame';
+import { clampSteps, currentPlayer, markByHand, movePlayer, turnPlayed, sendTo, skipTurns, spaceById, spaceSaid, turnKey, walk } from './boardgame';
 import { blip, playSound, startTimer, type Live } from './live';
 import { BUILTIN, CUES, cueMedia, cueVolume, hasBuiltin, type CueKey } from './sounds';
 import { addWheel, openPlayerWheel, openWheel, playerWheelName, quickDice, rollDice } from './overlay';
@@ -851,7 +851,7 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
         session,
         t,
         () => {
-          if (a.do === 'steps') moved = moveEach(board, bs, who, Math.round(a.steps) || 0, !!ctx.hide, spaceSeen(session, board.id));
+          if (a.do === 'steps') moved = moveEach(board, bs, who, Math.round(a.steps) || 0, !!ctx.hide, spaceSeen(session, board.id), ctx.source === 'spend');
           else if (a.do === 'skip') skipTurns(bs, who, a.turns ?? 1);
           else bs.again = who[0];
         },
@@ -889,7 +889,7 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
  * mover's landing buttons, Roll again) stays the mover's, now made if they moved too. Returns what to tell the host
  * (`hide`: one window, “? (secret)” for a secret space not revealed yet).
  */
-function moveEach(board: BoardGameRound, bs: BoardGameState, who: string[], steps: number, hide: boolean, seen: SpaceSeen): string {
+function moveEach(board: BoardGameRound, bs: BoardGameState, who: string[], steps: number, hide: boolean, seen: SpaceSeen, extra = false): string {
   // (What's left of the last move of a player removed from the show, kept only for the turn's earlier landings, is
   // nobody's (syncPlayers), so not one to keep: the move made now is the last.)
   const prior = bs.last && bs.order.includes(bs.last.playerId) ? bs.last : undefined;
@@ -897,6 +897,7 @@ function moveEach(board: BoardGameRound, bs: BoardGameState, who: string[], step
   // The turn stays played if it was, HOST-UX-SPEC 3.2.)
   const before = prior?.byHand ? undefined : prior;
   const played = !!prior?.played;
+  const wasPlayed = turnPlayed(bs);
   // The mover's buttons from this turn (the spaces passed, and the one landed on: landing counts as passing) stay offered
   // after a "Back 3" from there, so a Start bonus passed on the way isn't lost by pressing that first.
   const kept = before && (before.turn ?? 0) === (bs.turns ?? 0) ? [...before.passed, ...(before.landed ? [before.landed] : [])] : [];
@@ -928,5 +929,8 @@ function moveEach(board: BoardGameRound, bs: BoardGameState, who: string[], step
   bs.fork = fork;
   bs.last = before ? (lastOf[before.playerId] ?? before) : bs.last;
   if (played && bs.last && !bs.last.byHand && !bs.last.played) bs.last = { ...bs.last, played: true };
+  // (A token's ▶ Spend that moved: its move is an extra one, the turn's roll still to make unless it was made already,
+  // HOST-UX-SPEC 3.4.)
+  if (extra && bs.last && bs.last !== prior && !bs.last.byHand) bs.last = { ...bs.last, extra: true, ...(wasPlayed ? { played: true } : {}) };
   return said.join(' · ');
 }

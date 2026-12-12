@@ -1602,7 +1602,10 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   with `selfRun` a row that `selfRuns` runs by itself. On the turn of a player in a zone, its first 🎲 Roll dice or
   🎡 Spin is the blue button and D (`zoneRollOf`), once a turn (the panel's memory, `zoneturn.svelte.ts`), and the move
   roll isn't shown; `BoardZone.leaveEndsTurn` makes a 📍 Send to out of it, on its player's turn, play the turn (a hand
-  move's `last`, `played`). One piece put on a space by hand (a drag, 📍 Send … to…, a player's menu: bgops `sendNow`) lists its space's
+  move's `last`, `played`). A token's ▶ Spend that moves marks the move `last.extra` (and `played` when the turn's own
+  move was made before it): `turnPlayed` doesn't count it, so the turn's roll is still to make, and its landing runs or
+  is owed as any move's (the blue button runs it alone, not "▶ next turn", while the roll is to come). ▶ Spend (or
+  ▶ Use) is first on a token's line in a player's menu when spending it does something (`counterItems`). One piece put on a space by hand (a drag, 📍 Send … to…, a player's menu: bgops `sendNow`) lists its space's
   buttons as the last move's, “Put on Coin:”, owing nothing (`last.byHand`; `last.played` keeps a turn already played
   played), unless another player's move this turn still owes something. The landing's run is marked (`BoardGameState.last.ran`) by one helper whichever way it runs (the blue button,
   its list's buttons, its space's card and ▶ Run all / ▶ Start, the stage's menu: bgops `runLanding`), and an Undo of

@@ -398,7 +398,7 @@ const USE_LINES = 3;
 /**
  * Each of their tokens, as the show has them (their own; in one window never a 🔒 one), one line each: its name, then
  * − 1 · ＋ 1 · ✎ Set…, the first lines of its token menu (hostops.ts tokenMenu, whose questions are asked in the panel's
- * strip). The name opens the whole token menu in this one's place: ▶ Spend 1, Wear, Give to…, 👁. A token held like a
+ * strip), after its ▶ Spend when spending it does something. The name opens the whole token menu in this one's place: ▶ Spend 1, Wear, Give to…, 👁. A token held like a
  * thing (a Potion, a Helmet, Mario) only while they hold some: ＋ Token… on their card gives one. One step each ("Ann’s
  * tokens changed" for a 🔒 one in one window); the lines never give a value. (One line each, so the menu fits a
  * laptop's window.)
@@ -420,7 +420,12 @@ function counterItems(h: PlayerMenuHost, id: string): MenuEntry[] {
     .filter((f) => statSeenBy(f, viewer, id) && chipShown(game, session, id, f))
     .map((f): MenuEntry => {
       const all = menu(f);
-      const items = all.filter((e): e is MenuItem => 'label' in e && ['− 1', '＋ 1', ...(ask ? ['✎ Set…'] : [])].includes(e.label));
+      // (A token whose spending does something: its ▶ Spend first, HOST-UX-SPEC 3.4.)
+      const spend = f.onUse?.length ? all.find((e): e is MenuItem => 'label' in e && e.label === spendLabel(f)) : undefined;
+      const items = [
+        ...(spend ? [spend] : []),
+        ...all.filter((e): e is MenuItem => 'label' in e && ['− 1', '＋ 1', ...(ask ? ['✎ Set…'] : [])].includes(e.label)),
+      ];
       // (Its name, not the menu's heading, which says whose it is: only tokens they see are here.)
       return {
         row: tokenHeading(f),

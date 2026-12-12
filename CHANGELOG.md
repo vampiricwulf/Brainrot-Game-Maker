@@ -39,6 +39,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Editor: a pile follows its token's name: renaming a token renames its piles that said the old name and changes a text pile's words, in the same step, unless you gave the pile a Name or words of its own (typed in its Name box, or a text pile's words in its Text box). A pile that says a count before the name, as a dropped or 💾 kept one does ("2 🧪 Potion"), follows too, and keeps its count. (1d76ed3, e971f22)
 - 💠 Tokens & stats: One of a kind is on the token's row, no longer in ▸ More. (1d76ed3)
 - Board game: ✎ Edit board's 💾 Keep for next time brings along what the kept spaces' buttons use that the game in the editor hasn't (a token made there with ＋ New token…), as an adventure's Keep does, and says so. (12425dc)
+- A player's right-click menu has a token's ▶ Spend (or ▶ Use) first on its line, when spending it does something.
 
 ### Fixed
 
@@ -58,6 +59,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Board game: a one-of-a-kind token given from the turn box's landing row with several players picked asks who gets it, as the space's card does. (0e6713b)
 - Board game: a question space run from its card or its right-click menu starts with the player it ran for picked, as from the landing box. (0e6713b)
 - Board game: when a passing action in the check before Next turn ▶ moves the piece on, the space it left no longer runs its landing; the next check asks about where it is now. (0e6713b)
+- A token's ▶ Spend that moves a piece no longer uses up the turn's roll, and its landing runs or is owed as any move's.
 
 ## 2026-12-11
 

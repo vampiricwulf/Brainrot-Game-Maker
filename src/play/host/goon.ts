@@ -2114,9 +2114,12 @@ function owedOf(c: GoCtx, t: Turn, atFork = false) {
         : `▶ ${what}: ${things.join(', ')}`.length > OWED_MAX
           ? `▶ ${what}: its ${count} action${count === 1 ? '' : 's'}`
           : `▶ ${what}: ${things.join(', ')}`;
-  const label = allInstant ? `${head} ▶ next turn` : head;
+  // (A token's ▶ Spend moved them before their roll, HOST-UX-SPEC 3.4: the landing runs, then the turn's roll, not the next
+  // turn.)
+  const goesOn = !(last.extra && !last.played);
+  const label = allInstant && goesOn ? `${head} ▶ next turn` : head;
   const does = what === null ? `what ${who} owes` : what === '?' ? 'what the space does' : `what ${what} does`;
-  const title = allInstant ? `Run ${does}, then the next player’s turn` : `Run ${does}`;
+  const title = allInstant && goesOn ? `Run ${does}, then the next player’s turn` : `Run ${does}`;
   // Skip: “Skip Coin” (a secret space: “Skip the space”; several: “Skip them”), and what its toast says didn't run.
   const whose = owing.map((id) => (shownOf(id) === '?' ? 'a space’s' : `${shownOf(id)}’s`));
   const didnt = andList([...new Set(whose)]);
@@ -2124,6 +2127,7 @@ function owedOf(c: GoCtx, t: Turn, atFork = false) {
     label,
     title,
     instant: allInstant,
+    goesOn,
     pick,
     skip: {
       label: what === null ? 'Skip them' : what === '?' ? 'Skip the space' : `Skip ${what}`,
@@ -2175,7 +2179,7 @@ function turnStep(c: GoCtx): Step | null {
   if (owed) {
     const skip: Also = { verb: { label: owed.skip.label, title: owed.skip.title }, run: () => c.act.skipTurn(owed.skip.said) };
     if (t.moving) return part({ label: 'Moving…' }, () => {}, 'Still moving', skip);
-    if (owed.instant && !owed.pick)
+    if (owed.instant && !owed.pick && owed.goesOn)
       return n({ label: owed.label, title: owed.title }, 'turn', () => c.act.boardOwed(true), {
         also: [prev, skip],
         nothing: `✓ ${who}’s turn is played`,

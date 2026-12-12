@@ -221,6 +221,10 @@ writeFileSync(
       ...game.dice,
       { id: 'dp2', name: 'Two die', dice: [{ id: 'd2', sides: 6, count: 1, customFaces: Array.from({ length: 6 }, () => ({ label: '2' })) }], showTotal: true },
     ],
+    // (Boots: spending one moves you 2 on, HOST-UX-SPEC 3.4.)
+    statFields: [
+      { id: 'boots', name: 'Boots', type: 'number', start: 1, min: 0, spendCost: 1, audience: 'sheet', onUse: [{ id: 'bu', do: 'steps', steps: 2 }] },
+    ],
   }),
 );
 
@@ -585,7 +589,7 @@ try {
       };
     });
     /** @param {number} v */
-    const nextDie = (v) => page.evaluate((x) => /** @type {any} */ ((window).__die = x), v);
+    const nextDie = (v) => page.evaluate((x) => /** @type {any} */ (window.__die = x), v);
     /** @param {string} to */
     const sendTurn = (to) => page.locator('[data-turn-box]').getByLabel('Send to').selectOption(to);
     await banner.filter({ hasText: 'Ann' }).waitFor();
@@ -645,6 +649,16 @@ try {
     await page.keyboard.press('n');
     await mainButton(page, 'Next turn ▶').waitFor();
     assert((await said.innerText()) === 'Ann rolled 3', `a total with no row: Next ▶, the stage says the roll (${await said.innerText()}), then Next turn ▶`);
+    // Bob (on Bonus) spends Boots from his menu before his roll: 2 on, onto Start; the turn's roll is still his.
+    await sleep(1100);
+    await page.keyboard.press('n');
+    await banner.filter({ hasText: 'Bob' }).waitFor();
+    await stageBoxIn(page).locator('.strip .card').nth(1).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: '▶ Spend 1' }).click();
+    await mainButton(page, '🎲 Roll ▶').waitFor();
+    await page.keyboard.press('d');
+    await mainButton(page, /^▶ Move Bob: 2$/).waitFor();
+    assert(true, 'Boots’ ▶ Spend 1 on Bob’s menu moves him, then D still rolls: ▶ Move Bob: 2');
     assert(errors.length === 0, `no page errors (${errors.join(' | ')})`);
     await ctx.close();
   }

@@ -321,12 +321,12 @@ export function currentPlayer(bs: BoardGameState): Id | undefined {
 /**
  * The turn's own move is made (this turn's last move is theirs), or was before a piece was put on a space by hand, or
  * before another player was moved by a button after that (`played`). A hand move alone never plays the turn
- * (HOST-UX-SPEC 3.2).
+ * (HOST-UX-SPEC 3.2), nor does a token's ▶ Spend that moves (`extra`, 3.4).
  */
 export function turnPlayed(bs: BoardGameState): boolean {
   const id = currentPlayer(bs);
   const l = bs.last;
-  return !!id && !!l && (l.turn ?? 0) === (bs.turns ?? 0) && (l.byHand ? !!l.played : l.playerId === id || !!l.played);
+  return !!id && !!l && (l.turn ?? 0) === (bs.turns ?? 0) && (l.byHand || l.extra ? !!l.played : l.playerId === id || !!l.played);
 }
 
 /**
@@ -563,6 +563,8 @@ export function movePlayer(
   const cont = bs.fork?.playerId === playerId && bs.last?.playerId === playerId;
   const prevPassed = cont ? bs.last!.passed : [];
   const prevRan = cont && Array.isArray(bs.last!.ranPass) ? bs.last!.ranPass.filter((x) => typeof x === 'string') : [];
+  // (A ▶ Spend's move going on past a fork is still that move: the turn's roll is still theirs, HOST-UX-SPEC 3.4.)
+  const extra = cont && bs.last!.extra ? { extra: true as const, ...(bs.last!.played ? { played: true as const } : {}) } : {};
   // (Moved again: Next turn ▶ no longer brings back the move they made in the turn gone back from.)
   if (bs.after?.last?.playerId === playerId) delete bs.after;
   // A fork on the way back doesn't offer the space it just stepped back from (the walk left it out too).
@@ -595,6 +597,7 @@ export function movePlayer(
     ...(landed ? { id: newId() } : {}),
     ...(was.length ? { was } : {}),
     ...(prevRan.length ? { ranPass: prevRan } : {}),
+    ...extra,
   };
   const name = (id?: Id) => spaceSaid(seen, spaceById(round, id), hide);
   if (w.fork) return `At ${name(w.fork.at)}: which way? (${Math.abs(w.fork.stepsLeft)} to go)`;

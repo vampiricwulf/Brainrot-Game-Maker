@@ -1749,6 +1749,18 @@ try {
     await page.keyboard.press('Control+z');
     const unspent = await until(async () => (await plateChip(0, 'i_potion')) === 'Potion 1' && (await plateChip(0, 'f_tix')) === '🎟 2', 5000);
     assert(unspent, `one Ctrl+Z takes the spend back whole: Potion 1 and 🎟 2 (${await chipsOf(0)})`);
+    // Her own menu (HOST-UX-SPEC 3.4): a token whose spending does something has ▶ Spend first on its line.
+    await plates().first().click({ button: 'right' });
+    const annLines = await menuLines(page);
+    assert(
+      annLines.includes('Potion: ▶ Spend 1 · − 1 · ＋ 1 · ✎ Set…') && annLines.some((l) => l.startsWith('🎟 Tickets: − 1')),
+      `her own menu: the Potion's line starts with ▶ Spend 1 (🎟 Tickets, which does nothing spent, has none) (${annLines})`,
+    );
+    await openMenu(page).getByRole('menuitem', { name: '▶ Spend 1' }).click();
+    const spentHere = await until(async () => (await plateChip(0, 'i_potion')) === '' && (await plateChip(0, 'f_tix')) === '🎟 4', 5000);
+    assert(spentHere, `▶ Spend 1 there spends it: 🎟 4 (${await chipsOf(0)})`);
+    await page.keyboard.press('Control+z');
+    await until(async () => (await plateChip(0, 'i_potion')) === 'Potion 1' && (await plateChip(0, 'f_tix')) === '🎟 2', 5000);
     // ✎ Set… from its chip's menu: asked on her card, then it's that many.
     const again = await openPlayers();
     const card = again.getByRole('group', { name: "Ann's card" });

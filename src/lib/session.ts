@@ -2705,6 +2705,7 @@ export function migrateSession(session: Session, game: Game): Session {
       // (A hand move's marks are true or absent: anything else is dropped, a move as any other.)
       if (last && last.byHand !== undefined && last.byHand !== true) delete last.byHand;
       if (last && last.played !== undefined && last.played !== true) delete last.played;
+      if (last && last.extra !== undefined && last.extra !== true) delete last.extra;
       // (The stage's line is words: anything else goes, and the stage says nothing.)
       if (last && last.said !== undefined && typeof last.said !== 'string') delete last.said;
     }

@@ -4,7 +4,9 @@ import { spaceSeen } from '../../lib/hidden';
 import { newGame } from '../../lib/model';
 import { addScreenBeside, ensureWorld, newRpgRound } from '../../lib/rpg';
 import { newLive } from '../../lib/live';
-import { currentPlayer, ensureBoard, movePlayer, newBoardGameRound, spaceSaid, spaceShown } from '../../lib/boardgame';
+import { currentPlayer, ensureBoard, movePlayer, newBoardGameRound, spaceSaid, spaceShown, turnPlayed } from '../../lib/boardgame';
+import { spendToken } from '../../lib/tokens';
+import { PANEL_VIEWER } from '../../lib/visibility';
 import { goToRound, migrateSession, newSession, removePlayer, restorePlayer } from '../../lib/session';
 import { newWheel } from '../../lib/tools';
 import { forgetGameParts, newStatField, redoAction, statNumber, stepText, undoAction } from '../../lib/toolset';
@@ -19,6 +21,7 @@ import {
   landingRan,
   moveCounts,
   moveNow,
+  moveOwes,
   moverResult,
   moverSliceNoNumber,
   moverSliceWords,
@@ -1384,5 +1387,46 @@ describe('board game: the stage says what a space did (HOST-UX-SPEC 3.3)', () =>
     bs().last = { playerId: 'a', passed: [], landed: round.spaces[1].id, said: 5 as unknown as string };
     migrateSession(session, game);
     expect(bs().last?.said).toBeUndefined();
+  });
+});
+
+describe('board game: a token’s ▶ Spend that moves keeps the turn’s roll (HOST-UX-SPEC 3.4)', () => {
+  function board() {
+    const game = newGame();
+    game.players = ['Ann', 'Bob'].map((name, i) => ({ id: 'ab'[i], name, color: '#e6194b' }));
+    const round = newBoardGameRound('Board');
+    round.spaces[2].onLand = [{ id: 'x', do: 'score', amount: 100, who: 'party' }];
+    game.rounds.push(round);
+    const boots = { ...newStatField('Boots'), id: 'boots', min: 0, start: 1, spendCost: 1, onUse: [{ id: 'u', do: 'steps', steps: 2 }] as Action[] };
+    game.statFields = [boots];
+    const session = newSession(game);
+    goToRound(session, game, 0);
+    const bs = () => session.boardgames![round.id];
+    const spend = () => spendToken(game, session, 'a', boots, { live: newLive(), selected: [], viewer: PANEL_VIEWER, board: round, bs: bs() });
+    return { game, session, round, bs, spend };
+  }
+
+  it('Ann spends Boots before her roll: she moves 2, its landing is owed, and the turn’s roll is still hers', () => {
+    const { game, session, round, bs, spend } = board();
+    spend();
+    expect(bs().positions.a).toEqual({ space: round.spaces[2].id });
+    expect([bs().last?.extra, bs().last?.played, turnPlayed(bs())]).toEqual([true, undefined, false]);
+    expect(moveOwes(session, round, bs().last!)).toBe(true);
+    expect(rollMover(game, session, newLive())).toBeNull();
+  });
+
+  it('after her own move, a Spend’s move keeps the turn played', () => {
+    const { game, session, bs, spend } = board();
+    moveNow(game, session, 1);
+    expect(turnPlayed(bs())).toBe(true);
+    spend();
+    expect([bs().last?.extra, bs().last?.played, turnPlayed(bs())]).toEqual([true, true, true]);
+  });
+
+  it('a kept show’s extra mark that isn’t true is dropped', () => {
+    const { game, session, round, bs } = board();
+    bs().last = { playerId: 'a', passed: [], landed: round.spaces[1].id, turn: 0, extra: 1 as unknown as true };
+    migrateSession(session, game);
+    expect(bs().last?.extra).toBeUndefined();
   });
 });

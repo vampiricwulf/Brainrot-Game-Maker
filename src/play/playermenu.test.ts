@@ -206,7 +206,7 @@ describe('a player’s menu in every round (💠 tokens)', () => {
     expect(asked).toEqual(['rename a', 'card a']);
   });
 
-  it('their sheet, each of their tokens’ − 1 · ＋ 1 · ✎ Set… on one line after its name (a thing only while held), and their card', () => {
+  it('their sheet, each of their tokens’ − 1 · ＋ 1 · ✎ Set… on one line after its name (a thing only while held), after its ▶ Spend when spending it does something, and their card', () => {
     const { host, asked } = stocked();
     host.askToken = (a) => asked.push(`${a.what} ${a.player} ${a.field}`);
     const items = playerMenu(host, 'a');
@@ -221,9 +221,10 @@ describe('a player’s menu in every round (💠 tokens)', () => {
       'Doom: − 1 · ＋ 1 · ✎ Set…',
       'Lives: − 1 · ＋ 1 · ✎ Set…',
       'Stars: − 1 · ＋ 1 · ✎ Set…',
-      'Wand: − 1 · ＋ 1 · ✎ Set…',
-      'Map: − 1 · ＋ 1 · ✎ Set…',
-      'Cursed ring: − 1 · ＋ 1 · ✎ Set…',
+      // (HOST-UX-SPEC 3.4: a token whose spending does something has its ▶ Spend first.)
+      'Wand: ▶ Spend 1 · − 1 · ＋ 1 · ✎ Set…',
+      'Map: ▶ Spend 1 · − 1 · ＋ 1 · ✎ Set…',
+      'Cursed ring: ▶ Spend 1 · − 1 · ＋ 1 · ✎ Set…',
       '👥 Their sheet',
     ]);
     // (Never a game's token: the Pot is on its plate, the tools row's 🏦 chip and 👥 Players' 🏦 The game.)
@@ -265,7 +266,24 @@ describe('a player’s menu in every round (💠 tokens)', () => {
     // (Left out without a way to ask in the strip: no ✎ Set…, and the name is only a name.)
     delete host.askToken;
     const bare = playerMenu(host, 'a').find((i) => 'row' in i && i.row === 'Map');
-    expect(bare && 'row' in bare ? [bare.onrow, bare.items.map((x) => x.label)] : null).toEqual([undefined, ['− 1', '＋ 1']]);
+    expect(bare && 'row' in bare ? [bare.onrow, bare.items.map((x) => x.label)] : null).toEqual([undefined, ['▶ Spend 1', '− 1', '＋ 1']]);
+  });
+
+  it('a token’s ▶ Spend on the first menu spends it there (HOST-UX-SPEC 3.4)', () => {
+    const { host, game, session } = stocked();
+    app.live = newLive();
+    const wand = playerMenu(host, 'a').find((i) => 'row' in i && i.row === 'Wand');
+    const spend = wand && 'row' in wand ? wand.items.find((x) => x.label === '▶ Spend 1') : undefined;
+    (spend as { onclick: () => void }).onclick();
+    expect(app.live.overlay?.kind).toBe('wheel');
+    expect(
+      statNumber(
+        game,
+        session,
+        'a',
+        game.statFields!.find((f) => f.id === 'wand')!,
+      ),
+    ).toBe(0);
   });
 
   it('a token made up during the show has a line only while they hold some (not a 0 line for everyone)', () => {

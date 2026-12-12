@@ -2555,6 +2555,21 @@ describe('a board game’s turn: the blue button walks it (HOST-UX-SPEC 3.2)', (
     expect(boardKeyAsks(was, 10_400, step('Moving…', 'Still moving'), false)).toBe(false);
   });
 
+  it('a token’s ▶ Spend moved them before their roll (HOST-UX-SPEC 3.4): its landing runs alone, then 🎲 Roll ▶', () => {
+    const { g, s, round, bs, at } = playing();
+    round.spaces[2].onLand = [{ id: 'x', do: 'score', amount: 100, who: 'party' }];
+    moveNow(g, s, 2);
+    bs().last = { ...bs().last!, extra: true };
+    bs().hop = undefined;
+    const st = mainStep(at())!;
+    expect([st.verb.label, st.id]).toEqual(['▶ Space 3: +$100', 'turnstep']);
+    did = [];
+    st.run();
+    expect(did).toEqual(['landing']);
+    runLanding(g, s, round.spaces[2], () => 'ran');
+    expect(mainStep(at())!.verb.label).toBe('🎲 Roll ▶');
+  });
+
   it('a zone with a roll (HOST-UX-SPEC 3.4): 🎲 Roll: Shadow Realm ▶ (D) for whoever is in it, once a turn; none: Next turn ▶', () => {
     const { g, s, round, at } = playing();
     const zone = round.zones[0];

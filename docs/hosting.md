@@ -533,8 +533,8 @@ The tools row works at any time, in any round:
   out to do nothing gives it back ("did nothing, so Ann keeps it"). Outside an RPG round spending does what it can
   (points, tokens, sounds, wheels, dice) and says when a move or a reveal needs an RPG round, and the token is kept.
 - A player's right-click menu has, in every round of such a game, **📺 Show their sheet** (`Shift+I`), each of their
-  tokens with **− 1**, **＋ 1** and **✎ Set…** (click the token's name for its whole token menu, as its chip's: ▶ Spend
-  1, Wear, Give to…, 👁), **＋ Give a token…**, **🛒 Shop for them** (a game with shops), and **👥 Their sheet** (`I`).
+  tokens with **− 1**, **＋ 1** and **✎ Set…**, after **▶ Spend** (or ▶ Use) when spending it does something (click
+  the token's name for its whole token menu, as its chip's: ▶ Spend 1, Wear, Give to…, 👁), **＋ Give a token…**, **🛒 Shop for them** (a game with shops), and **👥 Their sheet** (`I`).
   **＋ Give a token…** is on every player's menu, in every game: it opens the 🏦 Bank with them picked, or, in a game
   with no token yet, its 💠 New token box ("For Bob"). Once a token exists the 🏦 chip, the cards and the plates work as
   in any game with tokens; before then `Shift+B` says "No tokens yet: right-click a player › ＋ Give a token…". In one window a 🔒
@@ -966,7 +966,9 @@ one space a turn. You can also:
   and the stage says the roll ("Ann rolled 3").
 - A token's **▶ Spend** can move its player (↔ Move ±N spaces), skip their next turn or give them a roll again, as a
   space's buttons do. Spent outside a board-game round it says "This works only in board-game rounds", and the token
-  is kept; so it is when the move has nowhere to go (a dead end: "Nowhere to go from here").
+  is kept; so it is when the move has nowhere to go (a dead end: "Nowhere to go from here"). A move it makes is an
+  extra one: the turn's roll is still theirs (spent before it, D still rolls), and the space it lands on runs, or is
+  owed on the blue button, as any landing's.
 - A wheel slice or a die face can hold those three too. One press on a Chance wheel's **Back 3 spaces** puts the wheel
   away and moves whoever the spin was for (tag them under **Who was it for?**), else whoever's turn it is. A score card
   of that spin you haven't given or skipped is asked about first: `Esc` there is **Not yet** (the wheel and its card
