@@ -9,6 +9,7 @@
   import type { ObjectClass, Screen, SlideElement, World, WorldState } from '../../lib/model';
   import { audienceSees, classLabel, neverShown, OBJECT_CLASSES, override } from '../../lib/rpg';
   import { objectSeen } from '../../lib/hidden';
+  import { prizeHeldBack } from '../../lib/prizes';
   import { logged, statFields, statNumber } from '../../lib/toolset';
   import { liveGame, panelViewer, statSeenBy } from '../../lib/visibility';
   import InlineAsk from '../host/InlineAsk.svelte';
@@ -69,10 +70,14 @@
 
   /**
    * Compare: a token against one of the NPC's stats (nothing more: no combat engine). In one window viewers see
-   * this card: only the tokens viewers see (as the show has them: liveGame), never a 🔒 one's name or count.
+   * this card: only the tokens viewers see (as the show has them: liveGame), never a 🔒 one's name or count, nor a
+   * prize they may not have seen yet (prizes prizeHeldBack).
    */
   const live = $derived(liveGame(game, session));
-  const numberFields = $derived(statFields(live).filter((f) => f.type === 'number' && (dual || statSeenBy(f, panelViewer(true)))));
+  const onStream = panelViewer(true);
+  const numberFields = $derived(
+    statFields(live).filter((f) => f.type === 'number' && (dual || (statSeenBy(f, onStream) && !prizeHeldBack(game, session, f, onStream)))),
+  );
   let cmpField = $state('');
   /** The NPC stat picked (null: the one named like the player stat, else the first). */
   let cmpStat = $state<number | null>(null);

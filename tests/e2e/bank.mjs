@@ -53,8 +53,11 @@ const picked = async () =>
 const words = async (/** @type {import('playwright-core').Locator} */ l) => (await l.innerText()).replace(/\s+/g, ' ').trim();
 /** The newest toast's words, once one says something. */
 const toasted = async () => (await until(async () => (await toastsIn(page).count()) && (await words(toastsIn(page).last())), { what: 'a toast' })) || '';
-/** The classic game with these tokens (and changes), then ▶ Play and Start (no intro), in one window. */
-async function play(/** @type {(game: any) => void} */ change) {
+/**
+ * The classic game with these tokens (and changes), then ▶ Play and Start (no intro), in one window, until its board
+ * shows (`rpg`: its RPG round, until the players are on it).
+ */
+async function play(/** @type {(game: any) => void} */ change, rpg = false) {
   if (page.url().startsWith('file:')) page = await fresh();
   await page.goto(pathToFileURL(file).href);
   await addClassicRounds(page);
@@ -75,6 +78,7 @@ async function play(/** @type {(game: any) => void} */ change) {
   const skip = page.getByRole('button', { name: 'Skip intro' });
   await skip.waitFor({ timeout: 5000 }).catch(() => {});
   if (await skip.isVisible().catch(() => false)) await skip.click();
+  if (rpg) return void (await stageBoxIn(page).locator('.rpg .avatar[data-player-id="p1"]').waitFor());
   await boardIn(stageBoxIn(page)).waitFor();
   await plates().first().waitFor();
 }
@@ -621,6 +625,76 @@ try {
   await dragBy(page, masked.locator('[data-bank-token]').filter({ hasText: '🔒 Token 2' }).locator('button'), card2('Bob'));
   assertEq(await toasted(), '🔒 Token 2 wasn’t given to Bob', 'the 🔒 Ring (Ann’s) dragged onto Bob’s card: the one refusal');
   assert(!(await card2('Bob').locator('div.ask').count()), 'nothing asked on the card');
+
+  section('One window: an NPC’s object card doesn’t list the prize viewers haven’t seen under Compare');
+  await play((game) => {
+    secrets(game);
+    const shape = (/** @type {string} */ id, /** @type {string} */ nm, /** @type {number} */ x, /** @type {object} */ role) => ({
+      id,
+      name: nm,
+      kind: 'shape',
+      shape: 'rect',
+      x,
+      y: 300,
+      w: 160,
+      h: 160,
+      rotation: 0,
+      opacity: 1,
+      zIndex: 1,
+      fill: '#887755',
+      stroke: '#000',
+      strokeWidth: 0,
+      radius: 0,
+      role,
+    });
+    game.rounds.unshift({ id: 'r_rpg', name: 'Adventure', mode: 'rpg', world: 'w_bank' });
+    game.worlds = [
+      {
+        id: 'w_bank',
+        name: 'World',
+        maps: [
+          {
+            id: 'm_bank',
+            name: 'Overworld',
+            cols: 1,
+            rows: 1,
+            screens: [
+              {
+                id: 's_bank',
+                name: 'Start',
+                col: 0,
+                row: 0,
+                slide: {
+                  background: { color: '#2f6b3a' },
+                  elements: [
+                    shape('el_goblin', 'Goblin', 300, { class: 'npc', stats: [{ name: 'Power', value: 3 }], statsShown: true }),
+                    shape('el_spawn', 'Arrival point', 1200, { class: 'spawn' }),
+                  ],
+                },
+              },
+            ],
+            visibility: 'discovered',
+            showExits: true,
+            revealNeighbors: true,
+            diagonals: false,
+            wrap: false,
+            transition: 'cut',
+          },
+        ],
+      },
+    ];
+  }, true);
+  await stageBoxIn(page).locator('.rpg .hit[data-object="el_goblin"]').click();
+  const goblin = page.getByRole('dialog', { name: 'Object: Goblin' });
+  await goblin.waitFor();
+  const compare = (await goblin.getByRole('combobox', { name: 'Player stat' }).locator('option').allInnerTexts()).map((o) => o.trim());
+  const onCard = await goblin.evaluate((b) =>
+    [/** @type {HTMLElement} */ (b).innerText, ...[...b.querySelectorAll('*')].flatMap((e) => [...e.attributes].map((a) => a.value))].join(' '),
+  );
+  assert(
+    !/Doom|Ring|Star|Mood/.test(onCard) && !compare.includes('Star') && compare.includes('Mario'),
+    `Compare lists the tokens viewers see, not the prize nor a 🔒 one (${compare.join(' | ')})`,
+  );
 
   assert(errors.length === 0, `no page errors (${errors.join('; ')})`);
   console.log('bank passed.');
