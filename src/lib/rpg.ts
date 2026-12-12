@@ -27,7 +27,7 @@ import {
   type WorldMap,
   type WorldState,
 } from './model';
-import { doorWays, nameList, objectPointsNowhere, objectsWhere } from './refs';
+import { doorWays, nameList, objectPointsNowhere, objectsWhere, worldObjects } from './refs';
 import { hiddenIn, hiddenLook, neverShown, objectHidden, putShown, seeScreen, type Hideable, type ObjectSeen } from './hidden';
 import { baseGame, liveGame, pileName, STAGE_VIEWER, statSeenBy } from './visibility';
 import type { Problem } from './validate';
@@ -839,6 +839,79 @@ export function pileElement(f: StatField, n: number): SlideElement {
       : { ...newTextEl(`📦 ${name}`), size: 44, uppercase: false, autoFit: true, w: 340, h: 90 };
   el.name = name;
   return el;
+}
+
+// ---------- A pile follows its token's name (docs/HOST-UX-SPEC.md 2.5) ----------
+
+/**
+ * A pile that follows its token's name: what goes before the name in its Name (`name`) and in a text pile's words
+ * (`words`), each left out when that one doesn't say the name.
+ */
+export interface PileFollow {
+  el: SlideElement;
+  name?: string;
+  words?: string;
+}
+
+/** What comes before `key` in `said` when it says it: nothing, or an emoji or a symbol ("🪙 ", "📦 "); else undefined. */
+function saysName(said: string | undefined, key: string): string | undefined {
+  const words = (said ?? '').trim();
+  const at = words.length - key.length;
+  if (at < 0 || words.slice(at).toLowerCase() !== key) return undefined;
+  const before = words.slice(0, at);
+  return before === '' || /^[^\p{L}\p{N}]+\s$/u.test(before) ? before : undefined;
+}
+
+/**
+ * The piles of token `f` (every RPG screen and look) that say its name now and have no name of their own
+ * (`role.ownWords`): their Name is the token's name (any case), or a text pile's words are, each alone or after an emoji
+ * or a symbol ("🪙 Gold", "📦 Gold", as the app writes a pile). An older save has no `ownWords`: a pile named as its
+ * token follows, any other keeps its words.
+ */
+export function pilesFollowing(game: Pick<Game, 'worlds'>, f: Pick<StatField, 'id' | 'name'>): PileFollow[] {
+  const key = f.name.trim().toLowerCase();
+  if (!key) return [];
+  const out: PileFollow[] = [];
+  for (const w of game.worlds ?? [])
+    for (const el of worldObjects(w)) {
+      const r = el.role;
+      if (r?.class !== 'item' || r.item !== f.id || r.ownWords) continue;
+      const name = saysName(el.name, key);
+      const words = el.kind === 'text' ? saysName(el.text, key) : undefined;
+      if (name !== undefined || words !== undefined) out.push({ el, ...(name !== undefined ? { name } : {}), ...(words !== undefined ? { words } : {}) });
+    }
+  return out;
+}
+
+/** The piles found by pilesFollowing say `name` now (inside the rename's step). */
+export function followTo(piles: readonly PileFollow[], name: string): void {
+  for (const p of piles) {
+    if (p.name !== undefined) p.el.name = `${p.name}${name}`;
+    if (p.words !== undefined && p.el.kind === 'text') p.el.text = `${p.words}${name}`;
+  }
+}
+
+/** Token `f` renamed `name`, and its piles that say its old name with it (pilesFollowing). How many followed. */
+export function renameToken(game: Pick<Game, 'worlds'>, f: StatField, name: string): number {
+  const piles = pilesFollowing(game, f);
+  f.name = name;
+  followTo(piles, name);
+  return piles.length;
+}
+
+/** What a rename that piles follow is called: "Rename token “Coin” to “Gold” (2 piles follow)". */
+export const renameWords = (was: string, now: string, piles: number): string =>
+  `Rename token “${was.trim()}” to “${now.trim()}”${piles ? ` (${piles} ${piles === 1 ? 'pile follows' : 'piles follow'})` : ''}`;
+
+/**
+ * A pile's Name typed: a name of its own (`role.ownWords`), which a rename of its token leaves as it is; emptied, it
+ * follows its token again.
+ */
+export function setPileName(el: SlideElement, name: string): void {
+  el.name = name;
+  if (el.role?.class !== 'item') return;
+  if (name.trim()) el.role.ownWords = true;
+  else delete el.role.ownWords;
 }
 
 /**

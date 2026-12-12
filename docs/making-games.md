@@ -183,6 +183,16 @@ object's panel has the same button). An RPG thing's Class set to **💠 Tokens**
 class as it was). **💠 Tokens ▾ › ＋ New token…** on a screen makes the selected picture or text box a pile of the new
 token, or, with nothing selected, adds a pile of its emoji and name.
 
+**✎ This token…**, beside a pile's token, a 💠 Prize's and a button's 💠 Give or take tokens, opens that token's row
+from 💠 Tokens & stats in a small box where you are: its picture or emoji, its name, who sees it (**Shows**, 🔒 Host
+only among them), **On the plates** and **One of a kind**. **💠 Open in Tokens & stats** goes to the rest (price,
+▶ Spend, limits). Not while you edit a screen in a show.
+
+**A pile follows its token's name.** Renaming a token renames its piles that said its old name, and changes a text
+pile's words ("🪙 Coin" becomes "🪙 Gold"), in the same step ("Rename token “Coin” to “Gold” (2 piles follow)"). A
+pile whose Name you typed yourself keeps it, words and all; empty its Name and it follows its token again. A pile
+whose words say something else (a picture named after its file, "A shiny thing") keeps them.
+
 **In a list:** every list of tokens ends with **＋ New token…**, made in place and picked at once: a button's 💠 Give or
 take tokens (on characters, objects, board spaces, zones, wheel slices and dice faces, and a token's Spend), 🎁 What a
 right answer also gives, a pile's token, and a shop's **＋ Add token to sell ▾** (the new token is sold there).

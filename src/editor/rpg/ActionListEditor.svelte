@@ -635,6 +635,7 @@
             onpick={(id) => (a.field = id)}
             labelOf={(f) => maskedTokenLabel(game, f, viewer, tokenHeading(f))}
             canMake={!masked}
+            edit={!masked && !app.editGame}
           >
             {#snippet head()}
               {#if !numbers.some((f) => f.id === a.field)}

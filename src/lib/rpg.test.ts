@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { carryShown, objectHidden, objectSeen, putShown } from './hidden';
-import { migrateGame, newGame, newShapeEl, newTextEl, type Game, type RpgRound, type Session, type World } from './model';
+import {
+  migrateGame,
+  newGame,
+  newImageEl,
+  newShapeEl,
+  newTextEl,
+  type Game,
+  type RpgRound,
+  type Session,
+  type SlideElement,
+  type StatField,
+  type TextEl,
+  type World,
+} from './model';
 import {
   addScreenBeside,
   allWorldsAsOne,
@@ -52,10 +65,16 @@ import {
   hasWayRule,
   waysLine,
   waysShown,
+  followTo,
+  pilesFollowing,
+  renameToken,
+  renameWords,
+  setPileName,
 } from './rpg';
 import { newSession, rebaseSession } from './session';
 import { liveGame, makeUpToken } from './tokens';
 import { pileName } from './visibility';
+import { newStatField } from './toolset';
 
 /** A 3×2 overworld (A1 B1 C1 / A2 B2 —) plus a one-screen shop map, and two players. */
 function setup(): { game: Game; session: Session; world: World; round: RpgRound } {
@@ -1073,5 +1092,80 @@ describe('🙈 Hidden in play on a screen: a numbered card, a blur, or gone', ()
     game.worlds = [world];
     const m = migrateGame(JSON.parse(JSON.stringify(game)));
     expect(m.worlds![0].maps[0].screens[0].slide.elements.map((e) => e.cover)).toEqual([undefined, { look: 'blur' }, undefined]);
+  });
+});
+
+describe('a pile follows its token’s name (HOST-UX-SPEC 2.5)', () => {
+  /** A world whose first screen holds piles of Coin: a picture named as it, a text pile "🪙 Coin", one named its own, one of another token; and a look with a copy of the first. */
+  function piles() {
+    const game = newGame();
+    const coin = { ...newStatField('Coin'), id: 'coin', symbol: '🪙' } as StatField;
+    const gem = { ...newStatField('Gem'), id: 'gem' } as StatField;
+    game.statFields = [coin, gem];
+    const world = newWorld('Land');
+    game.worlds = [world];
+    const sc = world.maps[0].screens[0] ?? newScreen(0, 0);
+    if (!world.maps[0].screens.length) world.maps[0].screens.push(sc);
+    const pile = (el: SlideElement, item: string, name: string, own = false): SlideElement => ({
+      ...el,
+      name,
+      role: { class: 'item', item, qty: 1, ...(own ? { ownWords: true as const } : {}) },
+    });
+    const pic = pile(newImageEl('m'), 'coin', 'Coin');
+    const words = pile({ ...newTextEl('🪙 Coin') }, 'coin', '🪙 Coin');
+    const mine = pile(newImageEl('m'), 'coin', 'Lucky coin', true);
+    const ownedSame = pile(newImageEl('m'), 'coin', 'Coin', true);
+    const other = pile(newImageEl('m'), 'gem', 'Coin');
+    const old = pile(newImageEl('m'), 'coin', 'A shiny thing');
+    sc.slide.elements = [pic, words, mine, ownedSame, other, old];
+    sc.variants = [{ id: 'v', name: 'Night', slide: { background: {}, elements: [{ ...pic, id: 'copy' }] } }];
+    return { game, coin, pic, words, mine, ownedSame, other, old, copy: sc.variants[0].slide.elements[0] };
+  }
+
+  it('a rename renames the piles that say the old name, their words too, in every look; not one with a name of its own, another token’s, or one that says something else', () => {
+    const p = piles();
+    expect(pilesFollowing(p.game, p.coin).map((x) => x.el.id)).toEqual([p.pic.id, p.words.id, 'copy']);
+    expect(renameToken(p.game, p.coin, 'Gold')).toBe(3);
+    expect(p.coin.name).toBe('Gold');
+    expect([p.pic.name, p.words.name, (p.words as TextEl).text, p.copy.name]).toEqual(['Gold', '🪙 Gold', '🪙 Gold', 'Gold']);
+    expect([p.mine.name, p.ownedSame.name, p.other.name, p.old.name]).toEqual(['Lucky coin', 'Coin', 'Coin', 'A shiny thing']);
+  });
+
+  it('keystroke by keystroke, from what said the name as the typing began (through an empty name too)', () => {
+    const p = piles();
+    const follow = pilesFollowing(p.game, p.coin);
+    for (const typed of ['Coi', '', 'G', 'Gold']) {
+      p.coin.name = typed;
+      followTo(follow, typed);
+    }
+    expect([p.pic.name, (p.words as TextEl).text]).toEqual(['Gold', '🪙 Gold']);
+    expect(renameWords('Coin', 'Gold', 2)).toBe('Rename token “Coin” to “Gold” (2 piles follow)');
+    expect(renameWords('Coin', 'Gold', 1)).toBe('Rename token “Coin” to “Gold” (1 pile follows)');
+  });
+
+  it('an older save (no ownWords): a pile named as its token follows in any case, any other keeps its words', () => {
+    const p = piles();
+    p.pic.name = 'COIN';
+    expect(renameToken(p.game, p.coin, 'Gold')).toBe(3);
+    expect([p.pic.name, p.old.name]).toEqual(['Gold', 'A shiny thing']);
+  });
+
+  it('a pile’s Name typed is its own; emptied, it follows again; not on a thing that isn’t a pile', () => {
+    const p = piles();
+    setPileName(p.pic, 'Treasure');
+    expect(p.pic.role?.ownWords).toBe(true);
+    setPileName(p.pic, '  ');
+    expect(p.pic.role?.ownWords).toBeUndefined();
+    const npc = { ...newTextEl('🧙'), role: { class: 'npc' as const } };
+    setPileName(npc, 'Old Man');
+    expect([npc.name, 'ownWords' in npc.role]).toEqual(['Old Man', false]);
+  });
+
+  it('ownWords is read back as saved: only true is kept', () => {
+    const p = piles();
+    (p.mine.role as unknown as Record<string, unknown>).ownWords = 'yes';
+    const m = migrateGame(JSON.parse(JSON.stringify(p.game)));
+    const els = m.worlds![0].maps[0].screens[0].slide.elements;
+    expect(els.map((e) => e.role?.ownWords)).toEqual([undefined, undefined, undefined, true, undefined, undefined]);
   });
 });

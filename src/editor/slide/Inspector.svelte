@@ -16,6 +16,7 @@
   import NumField from './NumField.svelte';
   import ColorBox from '../../lib/ColorBox.svelte';
   import { app } from '../../lib/app.svelte';
+  import TokenRowPop from '../TokenRowPop.svelte';
   import { convertNow, editOffer } from '../../lib/shrink/apply';
   import { verdictOf } from '../../lib/shrink/checks.svelte';
   import { jobFor } from '../../lib/shrink/jobs.svelte';
@@ -223,6 +224,8 @@
   const lost = $derived(el.gives ? lostPrize(game, el.gives.token) : null);
   let prizeBox = $state<HTMLSelectElement>();
   let prizeSection = $state<HTMLElement>();
+  /** ✎ This token…'s button, while its box is open. */
+  let rowFor = $state<HTMLElement | null>(null);
   // Another item selected: it's put away.
   $effect(() => {
     if (naming && naming !== el.id) naming = null;
@@ -759,6 +762,13 @@
         {#each tokens as f (f.id)}<option value={f.id}>{tokenHeading(f)}</option>{/each}
         <option value={NEW_TOKEN} title="A new token with this as its look">💠 Make this a token…</option>
       </select>
+      <!-- (✎ This token…: its row from 💠 Tokens & stats, here. In the editor only: not on the stage's items in a show.) -->
+      {#if prize && naming !== el.id && !app.editGame}
+        <button class="small ghost" onclick={(e) => (rowFor = e.currentTarget)} title="{prize.name}’s name, look and ticks, here" data-this-token
+          >✎ This token…</button
+        >
+        {#if rowFor}<TokenRowPop token={prize.id} anchor={rowFor} onclose={() => (rowFor = null)} />{/if}
+      {/if}
       {#if naming === el.id}
         <TokenBox draft={draftHere()} {game} onmake={makeToken} oncancel={named} />
       {:else if el.gives}

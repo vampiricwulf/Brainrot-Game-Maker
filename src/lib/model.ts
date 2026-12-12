@@ -2096,6 +2096,11 @@ export interface ObjectRole {
    * it up gives nothing, as it did then).
    */
   nothing?: true;
+  /**
+   * item: the host gave this pile a name of its own (its Name typed): it doesn't follow its token's (a rename of the token
+   * renames its other piles, rpg.ts pilesFollowing). Absent (older saves too): a pile named as its token follows.
+   */
+  ownWords?: true;
   // (legacy: `shop`, the shop a character or shop opened, and `dialogue`, the slide a character showed when talked to:
   // repairScreenSlide moves them into actions, as its 🛒 Open a shop and 💬 Talk buttons. See objectButtons.)
   /** npc: its own numbers (power, HP…), editable during the game. */
@@ -3036,6 +3041,7 @@ function repairScreenSlide(s: unknown): Slide {
     repairScreenCover(el);
     if (!isObj(el.role)) continue;
     objectButtons(el);
+    if (el.role.ownWords !== undefined && el.role.ownWords !== true) delete el.role.ownWords;
     if (el.role.actions !== undefined) el.role.actions = ownIds<Action>(el.role.actions);
   }
   return slide;

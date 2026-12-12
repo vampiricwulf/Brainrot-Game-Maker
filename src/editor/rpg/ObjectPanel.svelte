@@ -12,7 +12,7 @@
   import { addTalk, firstTalk } from '../../lib/listedit';
   import { doorWays } from '../../lib/refs';
   import { shopButtonFor } from '../../lib/rpgpresets';
-  import { classLabel, findIn, hiddenInPlay, OBJECT_CLASSES, setHiddenInPlay, type PlayLook } from '../../lib/rpg';
+  import { classLabel, findIn, hiddenInPlay, OBJECT_CLASSES, setHiddenInPlay, setPileName, type PlayLook } from '../../lib/rpg';
   import ColorBox from '../../lib/ColorBox.svelte';
   import { playerTokens } from '../../lib/toolset';
   import { panelViewer, tokenHeading } from '../../lib/visibility';
@@ -215,7 +215,15 @@
 
 <section class="obj">
   <h4>Object</h4>
-  <label class="field">Name<input bind:value={el.name} placeholder="e.g. Old Man, Cave door" data-field="object-name" /></label>
+  <!-- (A pile's Name typed is its own: a rename of its token leaves it; emptied, it follows its token again.) -->
+  <label class="field"
+    >Name<input
+      value={el.name ?? ''}
+      oninput={(e) => setPileName(el, e.currentTarget.value)}
+      placeholder="e.g. Old Man, Cave door"
+      data-field="object-name"
+    /></label
+  >
   {#if canGive(el)}
     <div class="row">
       <button class="small" bind:this={makeBtn} onclick={() => openMaking()} title="A new token with this as its look" data-make-token
@@ -272,6 +280,7 @@
           value={pile}
           {tokens}
           canMake={!oneWindow}
+          edit={!oneWindow && !app.editGame}
           onpick={(v) => {
             if (v === NOTHING) {
               r.nothing = true;

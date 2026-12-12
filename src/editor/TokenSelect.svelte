@@ -1,7 +1,8 @@
 <!--
   A list of tokens to pick from that ends with ＋ New token… (docs/HOST-UX-SPEC.md 2.4): the 💠 New token box, made in
   place and picked at once, as a shop list's ＋ New shop… is. A button's 💠 Give or take tokens, a 🎁 reward's, a pile's
-  token. Its own lines before the tokens (no token yet, a deleted one) are its home's (`head`).
+  token. Its own lines before the tokens (no token yet, a deleted one) are its home's (`head`). With `edit`, the token
+  picked has ✎ This token… beside it: its row from 💠 Tokens & stats, in a small window (TokenRowPop, 2.5).
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
@@ -10,6 +11,7 @@
   import { tokenHeading } from '../lib/visibility';
   import { makeToken } from './prizetoken';
   import TokenPop from './TokenPop.svelte';
+  import TokenRowPop from './TokenRowPop.svelte';
 
   let {
     value,
@@ -21,6 +23,7 @@
     draft = tokenDraft,
     canMake = true,
     disabled = false,
+    edit = false,
   }: {
     /** The token picked (or a value of `head`'s). */
     value: string | undefined;
@@ -39,12 +42,17 @@
     /** ＋ New token… is offered (not where the panel is on stream, one window). */
     canMake?: boolean;
     disabled?: boolean;
+    /** ✎ This token… beside the token picked (in the editor: not where the panel is on stream, nor in a show). */
+    edit?: boolean;
   } = $props();
 
   /** The line's value: no token's id. */
   const NEW = '+new-token';
   let sel = $state<HTMLSelectElement>();
   let making = $state(false);
+  let editing = $state<HTMLElement | null>(null);
+  /** The token picked, when it's one of the list's. */
+  const picked = $derived(tokens.find((f) => f.id === value));
 
   function made(d: TokenDraft, had?: StatField): void {
     making = false;
@@ -71,4 +79,10 @@
 </select>
 {#if making}
   <TokenPop draft={draft()} anchor={sel} onmake={made} oncancel={() => (making = false)} />
+{/if}
+{#if edit && picked}
+  <button class="small ghost" onclick={(e) => (editing = e.currentTarget)} title="{picked.name}’s name, look and ticks, here" data-this-token
+    >✎ This token…</button
+  >
+  {#if editing}<TokenRowPop token={picked.id} anchor={editing} onclose={() => (editing = null)} />{/if}
 {/if}

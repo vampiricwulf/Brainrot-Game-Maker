@@ -252,6 +252,79 @@ try {
     'a button’s 💠 Give or take tokens: ＋ New token… last, the new one picked',
   );
 
+  section('✎ This token…: a pile’s token’s row, here; a rename its piles follow, not one named its own');
+  assertEq(await insp.locator('[data-action]').last().locator('[data-this-token]').count(), 1, 'a button’s 💠 Give or take tokens has ✎ This token…');
+  await page.locator(`[data-layer="${goldId}"]`).click();
+  await until(async () => (await pileToken.locator('option:checked').innerText()) === '🪙 Gold', { what: 'the Gold pile picked' });
+  const thisToken = insp.getByRole('button', { name: '✎ This token…' }).first();
+  assertEq(await thisToken.getAttribute('title'), 'Gold’s name, look and ticks, here', 'beside the pile’s token: ✎ This token…, its title');
+  await thisToken.click();
+  // (Its name follows the token's as it's typed: found by its hook after this.)
+  await page.getByRole('dialog', { name: '💠 Gold' }).waitFor();
+  const rowBox = page.locator('[data-token-row-pop]');
+  assertEq(
+    [
+      await line(rowBox.locator('h4')),
+      await rowBox.getByLabel('Token name').inputValue(),
+      await rowBox.locator('[data-unique], [data-on-plates], [data-shows]').count(),
+      await rowBox.getByRole('button', { name: '💠 Open in Tokens & stats' }).count(),
+    ],
+    ['💠 Gold', 'Gold', 3, 1],
+    'its box: 💠 Gold, its row (name, One of a kind, On the plates, Shows), 💠 Open in Tokens & stats',
+  );
+  await rowBox.getByLabel('Token name').fill('Treasure');
+  await rowBox.getByLabel('Token name').press('Tab');
+  // (The typing's step is made once it settles.)
+  await until(async () => (await undoSays(page)) !== 'your latest changes', { what: 'the rename’s step made' });
+  assertEq(
+    [((await items.filter({ hasText: 'Treasure' }).first().textContent()) ?? '').replace(/\s+/g, ' ').trim(), await undoSays(page)],
+    ['🪙 Treasure', 'Rename token “Gold” to “Treasure” (1 pile follows)'],
+    'renamed in the box: the pile’s words follow, in one step that says so',
+  );
+  await rowBox.getByRole('button', { name: 'Done' }).click();
+  await rowBox.waitFor({ state: 'detached' });
+  assertEq(await insp.locator('[data-field="object-name"]').inputValue(), 'Treasure', 'the pile’s Name follows too');
+  // A Name of its own: a rename leaves it (and its words); emptied, the pile follows again.
+  await insp.locator('[data-field="object-name"]').fill('Dragon hoard');
+  await thisToken.click();
+  await page.getByRole('dialog', { name: '💠 Treasure' }).waitFor();
+  const rowBox2 = rowBox;
+  await rowBox2.getByLabel('Token name').fill('Riches');
+  await rowBox2.getByLabel('Token name').press('Tab');
+  assertEq(
+    [
+      await insp.locator('[data-field="object-name"]').inputValue(),
+      await items.filter({ hasText: '🪙 Treasure' }).count(),
+      await pileToken.locator('option:checked').innerText(),
+    ],
+    ['Dragon hoard', 1, '🪙 Riches'],
+    'a pile named its own keeps its name and words when its token is renamed',
+  );
+  await page.keyboard.press('Escape');
+  await rowBox.waitFor({ state: 'detached' });
+  await thisToken.click();
+  await page.getByRole('dialog', { name: '💠 Riches' }).getByRole('button', { name: '💠 Open in Tokens & stats' }).click();
+  await page.getByRole('list', { name: 'Tokens' }).waitFor();
+  assert(
+    (
+      await page
+        .getByRole('list', { name: 'Tokens' })
+        .getByLabel('Token name')
+        .evaluateAll((es) => es.map((e) => /** @type {HTMLInputElement} */ (e).value))
+    ).includes('Riches'),
+    '💠 Open in Tokens & stats: the page, with its row',
+  );
+
+  section('💠 Tokens & stats: One of a kind is on the token’s row, not in ▸ More');
+  const goldRow = page
+    .getByRole('list', { name: 'Tokens' })
+    .locator('[data-token]')
+    .filter({ has: page.getByRole('checkbox', { name: 'One of a kind' }) });
+  assert((await goldRow.count()) >= 1, 'each player’s token row has One of a kind, ▸ More closed');
+  await goldRow.first().locator('[data-more]').click();
+  assertEq(await goldRow.first().locator('[data-token-more] [data-unique]').count(), 0, '▸ More has no One of a kind of its own');
+  await goldRow.first().locator('[data-more]').click();
+
   section('💠 Tokens & stats: ＋ New token…, and a shop’s');
   await page.getByRole('button', { name: /^💠 Tokens & stats/ }).click();
   const rows = page.getByRole('list', { name: 'Tokens' }).locator('[data-token]');
@@ -371,6 +444,11 @@ try {
   await tName.press('Enter');
   await dlg.locator('.gives-badge', { hasText: '💠 Mario' }).waitFor();
   assertEq(await undoSays(dlg), 'New token “Mario” from this picture: a prize here', 'named: a prize of the new token, one step');
+  assertEq(
+    await prize.getByRole('button', { name: '✎ This token…' }).getAttribute('title'),
+    'Mario’s name, look and ticks, here',
+    'beside the prize’s token: ✎ This token…',
+  );
   // The main text box: its words start the name.
   await rightClick(ed, tItems.first());
   await ed.getByRole('menu').getByRole('menuitem', { name: '💠 Make this a token…' }).click();

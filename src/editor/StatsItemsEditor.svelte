@@ -40,11 +40,8 @@
     statColor,
     statRangeProblem,
   } from '../lib/toolset';
-  import { maskedTokenLabel, setStatShows, STAGE_VIEWER, statWhere, tokenHeading, type StatShows } from '../lib/visibility';
-  import { mediaUrls } from '../lib/media.svelte';
-  import MediaPicker from './slide/MediaPicker.svelte';
+  import { maskedTokenLabel, STAGE_VIEWER, tokenHeading } from '../lib/visibility';
   import ColorBox from '../lib/ColorBox.svelte';
-  import { mediaDrop } from '../lib/mediadrop';
   import ActionListEditor from './rpg/ActionListEditor.svelte';
   import { tokenDraft, tokenNamed, type TokenDraft } from '../lib/newtoken';
   import { makeToken } from './prizetoken';
@@ -52,18 +49,16 @@
   import WornLookEditor from './WornLookEditor.svelte';
   import StatStartInput from './StatStartInput.svelte';
   import { setOwnStart } from '../play/roster';
+  import { locked, noun } from './tokenrow';
+  import StatShows from './StatShows.svelte';
+  import TokenRow from './TokenRow.svelte';
 
   const game = $derived(app.game);
   /** The tokens (numbers) and the stats (text, Yes/no, tags): one list in the game, in this order on the plates. */
   const tokens = $derived((game.statFields ?? []).filter((f) => f.type === 'number'));
   const stats = $derived((game.statFields ?? []).filter((f) => f.type !== 'number'));
-  let iconFor = $state<string | null>(null);
   /** The token whose ▸ More is open. */
   let openMore = $state<string | null>(null);
-
-  type Where = StatField['audience'];
-  /** Seen only by its holder or by the host: never on the plates, nor on ± Starting values in one window (on stream). */
-  const locked = (f: StatField): boolean => statWhere(f) === 'hidden' || statWhere(f) === 'holder';
 
   /** What a token's ▸ More holds, for its folded button ("0–10, price 5, 2 when spent"). */
   function inMore(f: StatField): string {
@@ -74,7 +69,6 @@
       f.display === 'bar' || f.display === 'hearts' ? f.display : '',
       f.price !== undefined ? `price ${f.price}` : '',
       f.neverDown ? 'never goes down' : '',
-      f.unique ? 'one of a kind' : '',
       f.onUse?.length ? `${f.onUse.length} when spent` : '',
       f.spendCost === 0 ? 'kept when spent' : f.spendCost !== undefined && f.spendCost !== 1 ? `costs ${f.spendCost} to spend` : '',
       f.wearable ? 'worn' : '',
@@ -145,8 +139,6 @@
     focusName('stat', f.id);
   }
 
-  const noun = (f: StatField) => (f.type === 'number' ? 'token' : 'stat');
-
   // Deleting is done at once: the note at the bottom offers Undo.
   function removeField(f: StatField): void {
     // Shops that charged it say so (and charge points until one is picked); the ones selling it stop.
@@ -204,39 +196,6 @@
     ),
   ];
 
-  // ---------- Who sees it and the plates ----------
-
-  /** A player's token's or stat's "Shows" choices, in its words (who sees it; where is its On the plates tick). */
-  const SHOWS: [Where, string][] = [
-    ['sheet', 'Everyone'],
-    ['holder', '🔒 Only its holder'],
-    ['hidden', '🔒 Host only'],
-  ];
-  /** A game's or an opponent's: one value, no holder of its own. */
-  const OWNED_SHOWS: [Where, string][] = [
-    ['sheet', 'Everyone'],
-    ['hidden', '🔒 Host only'],
-  ];
-  const whereOf = (f: StatField): Where => (f.owner ? (statWhere(f) === 'hidden' ? 'hidden' : 'sheet') : statWhere(f));
-  /** Who sees it and whether it's on the plates, as visibility.ts's one choice (it keeps a 🔒 one off the plates). */
-  function showsOf(where: Where, plates: boolean): StatShows {
-    if (where === 'hidden' || where === 'holder') return where;
-    return plates ? 'plates' : 'sheet';
-  }
-  /** Its "Shows" picked (one step). */
-  function setWhere(f: StatField, v: Where): void {
-    if (v === whereOf(f)) return;
-    const words = (f.owner ? OWNED_SHOWS : SHOWS).find(([k]) => k === v)?.[1] ?? v;
-    step(`${noun(f) === 'token' ? 'Token' : 'Stat'} “${f.name}” shows: ${words.replace('🔒 ', '').toLowerCase()}`, () =>
-      setStatShows(f, showsOf(v, !!f.onPlates)),
-    );
-  }
-  /** Its "On the plates" tick (one step). A 🔒 one never goes there: the plates are on stream. */
-  function setPlates(f: StatField, on: boolean): void {
-    if (on === !!f.onPlates || locked(f)) return;
-    step(`${noun(f) === 'token' ? 'Token' : 'Stat'} “${f.name}” ${on ? 'on' : 'off'} the plates`, () => setStatShows(f, showsOf(whereOf(f), on)));
-  }
-
   /**
    * Whose it is (its Whose). A game's or an opponent's token is no one's to spend, wear, buy or hold alone: what only a
    * player's can have goes (said, with Undo, when it had some), and no shop sells or charges it (toolset setStatOwner).
@@ -261,26 +220,6 @@
   function setTick(f: StatField, key: 'neverDown', on: boolean): void {
     if (on) f[key] = true;
     else delete f[key];
-  }
-
-  /** One of a kind: one in the whole game, so no shop has more than 1 of it in stock (as loading the game makes it). */
-  function setUnique(f: StatField, on: boolean): void {
-    step(on ? `Made “${f.name}” one of a kind` : `Made “${f.name}” a pile of tokens`, () => {
-      if (!on) return void delete f.unique;
-      f.unique = true;
-      for (const s of game.shops ?? []) for (const x of s.stock) if (x.item === f.id && (x.qty === null || x.qty > 1)) x.qty = 1;
-      // (It starts with nobody, or the one player first given it in ± Starting values: a Start of 1 would give everyone one.)
-      delete f.start;
-      let kept = false;
-      for (const p of game.players) {
-        const v = p.stats?.[f.id];
-        if (v === undefined) continue;
-        if (!kept && Number(v) >= 1) {
-          p.stats![f.id] = 1;
-          kept = true;
-        } else if (Number(v) !== 0) setOwnStart(game.players, p.id, f.id, undefined);
-      }
-    });
   }
 
   /** Worn on a slot (or not). The slot changed keeps the picture; its position goes back to the new slot's. */
@@ -577,35 +516,6 @@
   {/if}
 {/snippet}
 
-<!-- (Set through visibility.ts. Who sees it; a 🔒 one is never on the plates, which are on stream. A game's or an
-     opponent's has no holder: everyone, or host only.) -->
-{#snippet shows(f: StatField)}
-  <label
-    class="field who"
-    title={f.owner
-      ? 'Everyone sees it (its plate, its chip, its changes), or only you'
-      : 'Everyone (on the player sheet, and on the plates when it’s ticked On the plates), only the player holding it (on their phone), or only you'}
-    >Shows<select value={whereOf(f)} onchange={(e) => setWhere(f, e.currentTarget.value as Where)} aria-label="{counterName(f)}: who sees it" data-shows>
-      {#each f.owner ? OWNED_SHOWS : SHOWS as [v, words] (v)}<option value={v}>{words}</option>{/each}
-    </select></label
-  >
-{/snippet}
-
-{#snippet plates(f: StatField)}
-  <label
-    class="check small"
-    title={locked(f)
-      ? 'A 🔒 one never goes on the plates: they’re on stream'
-      : f.owner
-        ? 'A plate of its own after the players’ (in every round), a card of its own in RPG and board game rounds'
-        : f.type === 'text' || f.type === 'tags'
-          ? 'On the cards in RPG and board game rounds (the thin plates have no room for words)'
-          : 'On the players’ plates in every round: under the score on a board, on their card in RPG and board game rounds. ⚖ This round’s rules can pick others'}
-    ><input type="checkbox" checked={!!f.onPlates && !locked(f)} disabled={locked(f)} onchange={(e) => setPlates(f, e.currentTarget.checked)} data-on-plates />
-    On the plates</label
-  >
-{/snippet}
-
 <PageHeader
   title="Tokens & stats"
   sub="Tokens (anything someone has a count of: tickets, lives, gold, a potion, a sword), stats and shops, for every round (players’ cards and sheets show them, and the plates: on a board under the score, in RPG and board game rounds on each player’s card). Nothing is enforced: every number can be changed in play."
@@ -657,60 +567,39 @@
         oncontextmenu={(e) => rowMenu(e, 'token', f, i)}
         use:rowKeys={{ move: (d) => move('token', i, i + d), duplicate: () => duplicate('token', f), menu: () => rowItems('token', f, i) }}
       >
-        <div class="line">
-          {@render grip('token', f.id, 'tokens')}
-          <!-- Its picture (or its emoji): a player's own token's drags onto a shop to sell it there. -->
-          <div class="pop">
+        <TokenRow {f} ondragicon={(id) => (iconDrag = id)}>
+          {#snippet before()}{@render grip('token', f.id, 'tokens')}{/snippet}
+          {#snippet middle()}
+            {@render whose(f)}
+            <!-- A number counts as it's typed; an emptied box (or a "-" on its way to a number) keeps what it was until
+                 it's left, then shows its number again. (One of a kind starts with nobody: given in play or with a
+                 reward, so no Start box.) -->
+            {#if !f.unique || f.owner}
+              <label class="field"
+                >Start<input
+                  type="number"
+                  class="n"
+                  value={Number(f.start ?? 0)}
+                  oninput={(e) => e.currentTarget.value !== '' && (f.start = +e.currentTarget.value)}
+                  onchange={(e) => e.currentTarget.value === '' && (e.currentTarget.value = String(Number(f.start ?? 0)))}
+                  aria-label="{f.name} start"
+                /></label
+              >
+            {/if}
+          {/snippet}
+          {#snippet after()}
+            <!-- (Folded, it says what it holds.) -->
             <button
-              class="icon"
-              onclick={() => (iconFor = f.id)}
-              use:mediaDrop={{ kind: 'image', onpick: (id) => (f.icon = id) }}
-              aria-label="Picture for {f.name}"
-              title={own ? 'Its picture (or drop one here) · drag it onto a shop to sell it there' : 'Its picture (or drop one here)'}
-              draggable={own}
-              ondragstart={(e) => {
-                if (!own) return;
-                iconDrag = f.id;
-                e.dataTransfer?.setData('text/x-token', f.id);
-                if (e.dataTransfer) e.dataTransfer.effectAllowed = 'copy';
-              }}
-              ondragend={() => (iconDrag = null)}
+              class="ghost small more-btn"
+              onclick={() => (openMore = openMore === f.id ? null : f.id)}
+              aria-expanded={openMore === f.id}
+              title={inMore(f) ? `Its ${inMore(f)}` : 'Min and max, how it’s shown, its color, and more'}
+              data-more
+              >{openMore === f.id ? '▾' : '▸'} More{#if inMore(f) && openMore !== f.id}<span class="muted">{' '}· {inMore(f)}</span>{/if}</button
             >
-              {#if f.icon && mediaUrls[f.icon]}<img src={mediaUrls[f.icon]} alt="" draggable="false" />{:else}{f.symbol || '💠'}{/if}
-            </button>
-            {#if iconFor === f.id}<MediaPicker kind="image" onpick={(id) => ((f.icon = id), (iconFor = null))} onclose={() => (iconFor = null)} />{/if}
-          </div>
-          <input class="sym" bind:value={f.symbol} placeholder="🎟" aria-label="{f.name} symbol" title="Shown before its number, e.g. 🪙 or $" />
-          <input class="name" bind:value={f.name} aria-label="Token name" />
-          {@render whose(f)}
-          <!-- A number counts as it's typed; an emptied box (or a "-" on its way to a number) keeps what it was until it's
-               left, then shows its number again. -->
-          <!-- (One of a kind starts with nobody: given in play or with a reward, so no Start box.) -->
-          {#if !f.unique || f.owner}
-            <label class="field"
-              >Start<input
-                type="number"
-                class="n"
-                value={Number(f.start ?? 0)}
-                oninput={(e) => e.currentTarget.value !== '' && (f.start = +e.currentTarget.value)}
-                onchange={(e) => e.currentTarget.value === '' && (e.currentTarget.value = String(Number(f.start ?? 0)))}
-                aria-label="{f.name} start"
-              /></label
-            >
-          {/if}
-          {@render shows(f)}
-          {@render plates(f)}
-          <!-- (Folded, it says what it holds.) -->
-          <button
-            class="ghost small more-btn"
-            onclick={() => (openMore = openMore === f.id ? null : f.id)}
-            aria-expanded={openMore === f.id}
-            title={inMore(f) ? `Its ${inMore(f)}` : 'Min and max, how it’s shown, its color, and more'}
-            data-more
-            >{openMore === f.id ? '▾' : '▸'} More{#if inMore(f) && openMore !== f.id}<span class="muted">{' '}· {inMore(f)}</span>{/if}</button
-          >
-          <RowTools menu={() => rowItems('token', f, i)} name={f.name} remove={() => removeField(f)} deleteLabel="Delete {f.name}" size="tiny" />
-        </div>
+            <RowTools menu={() => rowItems('token', f, i)} name={f.name} remove={() => removeField(f)} deleteLabel="Delete {f.name}" size="tiny" />
+          {/snippet}
+        </TokenRow>
         {#if statRangeProblem(f)}<span class="warn small" data-warn="range">⚠ {statRangeProblem(f)}</span>{/if}
         {#if openMore === f.id}
           <!-- (A game's or an opponent's token is no one's to spend, wear, buy or hold alone: those fields aren't here.) -->
@@ -770,9 +659,6 @@
                 from play</label
               >
               {#if own}
-                <label class="check small" title="Only one in the whole game (a character, a crown): giving it to someone else moves it"
-                  ><input type="checkbox" checked={!!f.unique} onchange={(e) => setUnique(f, e.currentTarget.checked)} data-unique /> One of a kind</label
-                >
                 <label class="field"
                   >Worn<select
                     value={f.wearable?.slot ?? ''}
@@ -911,9 +797,8 @@
               />
             </label>
           {/if}
-          {@render shows(f)}
           <!-- (Any stat can go on the plates: text and tags only on the cards, the thin plates have no room for words.) -->
-          {@render plates(f)}
+          <StatShows {f} />
           <ColorBox value={statColor(f)} oninput={(e) => (f.color = e.currentTarget.value)} aria-label="{f.name} color" />
           <RowTools menu={() => rowItems('stat', f, i)} name={f.name} remove={() => removeField(f)} deleteLabel="Delete {f.name}" size="tiny" />
         </div>
@@ -1233,10 +1118,6 @@
   .n {
     width: 64px;
   }
-  .sym {
-    width: 48px;
-    margin-bottom: 0;
-  }
   .pool {
     width: 110px;
   }
@@ -1279,23 +1160,6 @@
     border: 1px solid var(--border);
     border-radius: 10px;
     font-size: 12px;
-  }
-  .icon {
-    width: 36px;
-    height: 36px;
-    padding: 0;
-    display: grid;
-    place-items: center;
-    overflow: hidden;
-    font-size: 20px;
-  }
-  .icon img {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-  }
-  .pop {
-    position: relative;
   }
   .more {
     padding: 6px 0 8px 44px;
