@@ -198,6 +198,8 @@
      * On stream (the stage's items edited in play, in one window): nothing here names a file. A picture, video, sound
      * or font is taken from this computer, in the computer's own window, not from the game's files (the picker lists
      * them by name); what's added is named by what it is, so Layers never shows its file's name; a toast doesn't either.
+     * Not on an RPG screen (`coverable` 'screen'), where a name makes an object: what's added stays unnamed scenery there,
+     * and Layers reads it as what it is all the same (layerLabel's `quiet`).
      */
     quiet?: boolean;
     /**
@@ -401,6 +403,8 @@
   const describe = (els: SlideElement[]) => (els.length === 1 ? NAMES[els[0].kind] : countOf(els.length, nouns));
   /** The items as the History names a step done to them: shape “Ellipse”, 3 shapes, 3 items. */
   const named = (els: SlideElement[]) => itemsNamed(els, game, onCard, nouns.things, quiet);
+  /** A name is what makes an item an object here (an RPG screen's): `quiet` never gives one of its own. */
+  const nameMakesObject = $derived(coverable === 'screen');
 
   // ---------- 💠 Make this a token… (a slide whose items can be prizes: its 💠 Prize section's New token box) ----------
   /** The picture or text box the Inspector's New token box is open for. */
@@ -495,18 +499,18 @@
     if (kind === 'image') {
       const { w, h } = await slideImageSize(id);
       const el = newImageEl(id, w, h);
-      if (quiet) el.name = 'Picture';
+      if (quiet && !nameMakesObject) el.name = 'Picture';
       // Not dropped somewhere: clear of the text (a question alone moves into a band under the picture, the same step).
       add(el, at, at ? undefined : () => placeNewPicture(slide.elements, el), true);
     } else if (kind === 'video') {
       const v = newVideoEl(id);
-      if (quiet) v.name = 'Video';
+      if (quiet && !nameMakesObject) v.name = 'Video';
       if (gif) Object.assign(v, { loop: true, muted: true });
       // Clear of the text, as a picture is.
       add(v, at, at ? undefined : () => placeNewPicture(slide.elements, v), true);
     } else if (kind === 'audio') {
       const a = newAudioEl(id);
-      if (quiet) a.name = 'Sound';
+      if (quiet && !nameMakesObject) a.name = 'Sound';
       // Beside the speakers already there, clear of the text where there's room (never on top of the last one).
       add(a, at, at ? undefined : () => placeSpeaker(slide.elements, a), true);
     } else if (kind === 'font') {
@@ -533,7 +537,7 @@
         edit(() => {
           el.media = id;
           // (On stream: one with no name of its own would show its new file's in Layers.)
-          if (quiet) el.name ??= el.kind === 'image' ? 'Picture' : el.kind === 'video' ? 'Video' : 'Sound';
+          if (quiet && !nameMakesObject) el.name ??= el.kind === 'image' ? 'Picture' : el.kind === 'video' ? 'Video' : 'Sound';
           if (el.kind === 'image') {
             el.editedMedia = undefined;
             el.edits = undefined;

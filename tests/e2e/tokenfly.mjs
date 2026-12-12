@@ -518,6 +518,37 @@ try {
   await liveEditor.getByRole('button', { name: 'Done' }).click();
   await liveEditor.waitFor({ state: 'detached' });
 
+  section('One window, an adventure: ✎ Edit screen’s 🖼️ Picture stays unnamed scenery (a name would make it an object)');
+  const thingIds = async () =>
+    stageBoxIn(page)
+      .locator('[data-thing]')
+      .evaluateAll((els) => els.map((e) => e.getAttribute('data-thing') ?? ''));
+  const thingsBefore = await thingIds();
+  await hostPanelIn(page).getByRole('button', { name: '✎ Edit screen' }).click();
+  await liveEditor.waitFor();
+  const layerRows = () => liveEditor.locator('.layers [data-layer]');
+  const rowsBefore = await layerRows().count();
+  /** How many layers read Picture (an unnamed picture's, on stream). */
+  const pictureRows = async () => (await layerRows().allInnerTexts()).filter((t) => /\bPicture\b/.test(t)).length;
+  const picturesBefore = await pictureRows();
+  const [screenChooser] = await Promise.all([
+    page.waitForEvent('filechooser', { timeout: 5000 }),
+    liveEditor.getByRole('button', { name: '🖼️ Picture' }).click(),
+  ]);
+  await screenChooser.setFiles({ name: 'secret-scenery.png', mimeType: 'image/png', buffer: PICS.m_hid });
+  await until(async () => (await layerRows().count()) === rowsBefore + 1, { what: 'the picture added' });
+  assertEq(await pictureRows(), picturesBefore + 1, '🖼️ Picture: one from this computer, its layer reading Picture');
+  assert(!/secret-boss|hidden-thing|secret-scenery/.test((await liveEditor.innerHTML()).replace(/src="[^"]*"/g, '')), 'the live editor names no file');
+  await liveEditor.getByRole('button', { name: 'Done' }).click();
+  await liveEditor.waitFor({ state: 'detached' });
+  await until(async () => (await thingIds()).length === thingsBefore.length + 1, { what: 'the new picture’s target' });
+  const added = (await thingIds()).filter((id) => !thingsBefore.includes(id));
+  assertEq(added.length, 1, 'the picture added is scenery viewers see (a thing’s target)');
+  assertEq(await stageBoxIn(page).locator(`[data-object="${added[0]}"]`).count(), 0, 'not an object: it was given no name');
+  await page.keyboard.press('Control+z');
+  await until(async () => (await thingIds()).join() === thingsBefore.join(), { what: 'Ctrl+Z: the edit undone' });
+  assert(true, 'Ctrl+Z takes the edit back');
+
   section('One window, an adventure: an unnamed picture or words viewers see › 💠 Make it a token…; a hidden one offers nothing');
   assert(!(await thing('el_hid').count()), 'a hidden picture has no target (nothing to offer)');
   const picMenu = await menuOn(thing('el_pic'));
