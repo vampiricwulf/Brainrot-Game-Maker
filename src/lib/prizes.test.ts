@@ -455,6 +455,13 @@ describe('a token made on the stage in a show (HOST-UX-SPEC 2.6)', () => {
     notePrizeMade(s.game, s.session, loose, s.f.tix, 'b');
     expect(prizeGiven(s.session, 'elsewhere')).toEqual([]);
   });
+
+  it('notePrizeMade on a 💠 Prize already: it keeps giving its own token, and nothing is noted', () => {
+    const s = prizeShow();
+    notePrizeMade(s.game, s.session, s.mario, s.f.tix, 'b');
+    expect(s.mario.gives).toEqual({ token: 'mario' });
+    expect(prizeGiven(s.session, s.mario.id)).toEqual([]);
+  });
 });
 
 describe('one press', () => {

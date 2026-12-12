@@ -276,11 +276,12 @@ export function thingInSight(session: Session, live: Live, el: SlideElement, sho
 /**
  * A picture placed in the editor on the slide the 💠 Give group hands out from (prizeHome), made a token in a show: it gives
  * that token from now on in this show (`el.gives`, on the show's own copy of its slide), noted as given to player `to`, so
- * the group lists it with its ✓, which takes it back (inside the step that makes it). Not on that slide: nothing.
+ * the group lists it with its ✓, which takes it back (inside the step that makes it). Not on that slide, or a 💠 Prize
+ * already (it keeps giving its own token): nothing.
  */
 export function notePrizeMade(game: Game, session: Session, el: SlideElement, f: StatField, to: Id): void {
   const home = prizeHome(game, session);
-  if (!home?.slide?.elements.some((x) => x.id === el.id)) return;
+  if (el.gives || !home?.slide?.elements.some((x) => x.id === el.id)) return;
   el.gives = { token: f.id };
   note(session, el.id, { clue: home.key, to, token: f.id, n: 1 });
 }

@@ -42,8 +42,8 @@ export function keptNow(session: Session, to: Game, id: Id): boolean {
  * Write token `id` made tonight into game `to` (the editor's: call it inside the editor's step), from the show's game
  * `show` (its picture's file is there). Kept before (Session.keptTokens) and still in `to`: that token is written over,
  * keeping its id; else it's added under a new id. The thing it was made from, when `to` has it, gives it: a slide's
- * item as a prize (`gives`), an adventure's object as a pile of one (an object that is something else, such as a door
- * or a shop, stays what it is). Returns the token as kept, or null when `id` isn't a token made tonight.
+ * item as a prize (`gives`; one that's a prize already keeps its own), an adventure's object as a pile of one (an object
+ * that is something else, such as a door or a shop, stays what it is). Returns the token as kept, or null when `id` isn't a token made tonight.
  */
 export function keepToken(show: Game, session: Session, to: Game, id: Id): StatField | null {
   const f = session.madeUp?.find((x) => x.id === id);
@@ -59,8 +59,10 @@ export function keepToken(show: Game, session: Session, to: Game, id: Id): StatF
       show.media.filter((m) => m.id === kept.icon),
     );
   const thing = madeFromIn(session, to, id);
-  if (thing && 'slide' in session.madeFrom![id]) thing.gives = { token: kept.id };
-  else if (thing && (!thing.role || thing.role.class === 'item'))
+  if (thing && 'slide' in session.madeFrom![id]) {
+    // (A 💠 Prize already keeps giving its own token.)
+    if (!thing.gives) thing.gives = { token: kept.id };
+  } else if (thing && (!thing.role || thing.role.class === 'item'))
     thing.role = { ...(thing.role ?? {}), class: 'item', item: kept.id, qty: thing.role?.qty ?? 1 };
   session.keptTokens = { ...(session.keptTokens ?? {}), [id]: kept.id };
   return kept;

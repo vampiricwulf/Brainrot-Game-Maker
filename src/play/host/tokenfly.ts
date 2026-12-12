@@ -47,7 +47,8 @@ export function stageItemToken(game: Game, session: Session, live: Live, selecte
 /**
  * The line for a picture or text box placed in the editor on the moment `key` (a slide, the board), or none where viewers
  * can't see it. It stays where it is; on the slide the 💠 Give group hands out from, it gives the token there from now on,
- * noted as given (prizes notePrizeMade: the step keeps its slide, so Undo puts it back).
+ * noted as given (prizes notePrizeMade: the step keeps its slide, so Undo puts it back), unless it's a 💠 Prize already (it
+ * keeps giving its own, and once kept too).
  */
 export function placedToken(game: Game, session: Session, live: Live, selected: readonly Id[], key: string, id: Id, shownFor?: number): MenuItem | null {
   const el = placedAt(game, key, id)?.el;

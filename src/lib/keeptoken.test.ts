@@ -49,6 +49,20 @@ describe('keeping a token made tonight', () => {
     expect(there.questionSlide.elements.find((e) => e.id === dud.id)?.gives).toEqual({ token: kept.id });
   });
 
+  it('a picture that is a 💠 Prize already keeps its own: the token is kept, the picture still gives Mario', () => {
+    const { game, session, clue, mario } = prizeShow();
+    const editing: Game = clone(game);
+    const f = makeUpToken(session, { ...tokenDraft(), name: 'Star', look: 'picture', icon: 'm1' }, game);
+    session.madeFrom = { [f.id]: { slide: `q:${clue.id}:0`, el: mario.id } };
+    const kept = keepToken(game, session, editing, f.id)!;
+    expect(editing.statFields!.some((x) => x.id === kept.id)).toBe(true);
+    const there = editing.rounds
+      .flatMap((r) => ('categories' in r ? r.categories : []))
+      .flatMap((c) => c.clues)
+      .find((c) => c.id === clue.id)!;
+    expect(there.questionSlide.elements.find((e) => e.id === mario.id)?.gives).toEqual({ token: 'mario' });
+  });
+
   it('an adventure’s object gives it as a pile of one; a door stays a door; one dropped tonight gives nothing', () => {
     const game = newGame();
     game.players = [{ id: 'p0', name: 'Ann', color: '#e6194b' }];
