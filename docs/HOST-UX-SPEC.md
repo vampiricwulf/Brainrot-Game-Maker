@@ -650,6 +650,7 @@ follow a rename unless `ownWords`; an older save's pile named as its token follo
 | The piece is on its way | `Moving…` | hint `Still moving` |
 | A fork waits | `Pick the way` | hint `Pick the way: an arrow key, its button, or its space on the stage` |
 | Landed; passing or landing owed, all of it instant | `▶ Coin: Coins +2 ▶ next turn` | runs what is owed (1.1's `boardOwed`), then the next turn |
+| The same, with a ↔ Move ±N among it | `▶ Back: Back 3 spaces` (no `▶ next turn`) | runs what is owed; where the move lands is owed next |
 | Landed; owed, and something waits for the host (a question, a shop, a roll, a wheel, a pop-up, a timer, a card) | `▶ Start Coin` | runs it; then the outcome, as today; then `Next turn ▶` |
 | A side die, a wheel or a question is up | as today (its own step) | as today |
 | The turn is played | `Next turn ▶` | the next turn |

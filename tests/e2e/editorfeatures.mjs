@@ -895,11 +895,12 @@ try {
   await landing.filter({ hasText: 'Landed on Go back' }).waitFor();
   assert(true, 'Ctrl+Z undoes the move back');
   // Undone, Go back's landing is owed again, never run again by itself: the blue button names it (HOST-UX-SPEC 3.2: a
-  // move needs no judgment, so it runs and goes on in one press), and Skip Go back beside it goes on without running it.
-  await mainButton(page, '▶ Go back: Back 3 spaces ▶ next turn').waitFor({ timeout: 3000 });
+  // move needs no judgment, so it runs in one press, but not on to the next turn: where it lands is owed next), and Skip
+  // Go back beside it goes on without running it.
+  await mainButton(page, '▶ Go back: Back 3 spaces').waitFor({ timeout: 3000 });
   await page.waitForTimeout(1200);
   assert(
-    (await landing.innerText()).includes('Landed on Go back') && (await mainLabel(page)) === '▶ Go back: Back 3 spaces ▶ next turn',
+    (await landing.innerText()).includes('Landed on Go back') && (await mainLabel(page)) === '▶ Go back: Back 3 spaces',
     'and it doesn’t run again by itself',
   );
   await hostPanelIn(page).locator('[data-next-also]', { hasText: 'Skip Go back' }).click();

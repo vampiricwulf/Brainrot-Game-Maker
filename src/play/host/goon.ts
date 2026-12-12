@@ -2119,8 +2119,8 @@ function owedOf(c: GoCtx, t: Turn, atFork = false) {
           ? `▶ ${what}: its ${count} action${count === 1 ? '' : 's'}`
           : `▶ ${what}: ${things.join(', ')}`;
   // (A token's ▶ Spend moved them before their roll, HOST-UX-SPEC 3.4: the landing runs, then the turn's roll, not the next
-  // turn.)
-  const goesOn = !(last.extra && !last.played);
+  // turn. A ↔ Move ±N among them moves the piece on: where it lands is owed next, so no “▶ next turn” either.)
+  const goesOn = !(last.extra && !last.played) && !all.some((a) => a.do === 'steps');
   const label = allInstant && goesOn ? `${head} ▶ next turn` : head;
   const does = what === null ? `what ${who} owes` : what === '?' ? 'what the space does' : `what ${what} does`;
   const title = allInstant && goesOn ? `Run ${does}, then the next player’s turn` : `Run ${does}`;

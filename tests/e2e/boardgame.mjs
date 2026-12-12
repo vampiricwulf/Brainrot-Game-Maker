@@ -2324,14 +2324,15 @@ try {
   await cp.getByLabel('Steps').press('Enter');
   await blurC();
   // (Once his piece is there: Moving… till then.) Spring's Move +2 needs no judgment (HOST-UX-SPEC 3.3's selfRuns, read
-  // by the blue button too), so the blue button runs what he owes and would go on; the owed list has a line for each.
+  // by the blue button too), so the blue button runs what he owes; as it moves him on, it doesn't promise the next turn
+  // (where he lands is owed next). The owed list has a line for each.
   await mainButton(cp)
     .filter({ hasText: /^▶ Run what Bob owes/ })
     .waitFor();
   const owesC = await mainLabel(cp);
   const owedC = (await cp.locator('[data-host-panel] [data-landing]').innerText()).replace(/\s+/g, ' ');
   assert(
-    owesC === '▶ Run what Bob owes (2) ▶ next turn' && owedC.includes('Passed Spring') && owedC.includes('Landed on Coin'),
+    owesC === '▶ Run what Bob owes (2)' && owedC.includes('Passed Spring') && owedC.includes('Landed on Coin'),
     `the blue button starts what passing Spring and landing on Coin owe (${owesC} · ${owedC})`,
   );
   // (N: Spring moved him on, so the turn stays for where he is now.)

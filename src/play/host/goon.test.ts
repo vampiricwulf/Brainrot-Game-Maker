@@ -2308,6 +2308,18 @@ describe('a board game’s turn: the blue button walks it (HOST-UX-SPEC 3.2)', (
     expect(bs().last?.landed).toBe(coin.id);
   });
 
+  it('a list with a ↔ Move ±N doesn’t say “▶ next turn”: its press moves them on, and where they land is owed next', () => {
+    const { g, s, round, at } = playing();
+    const pit = Object.assign(round.spaces[3], { name: 'Pit' });
+    pit.onLand = [{ id: '1', do: 'steps', steps: -3, who: 'party' }];
+    moveNow(g, s, 3);
+    const st = mainStep(at())!;
+    expect([st.verb.label, st.verb.title]).toEqual(['▶ Pit: Back 3 spaces', 'Run what Pit does']);
+    did = [];
+    st.run();
+    expect(did).toEqual(['landing']);
+  });
+
   it('a 🔒 token is “a token” in one window, on the blue button as everywhere it says', () => {
     const { g, s, round, at } = playing();
     g.statFields = [{ ...newStatField('Gold'), id: 'gold', audience: 'hidden' }];

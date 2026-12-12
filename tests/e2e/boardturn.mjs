@@ -518,7 +518,8 @@ try {
     await sleep(1500);
     assert((await mainLabel(page)) === '▶ Coin: +$200 ▶ next turn', 'and it doesn’t run again by itself');
     await page.keyboard.press('Control+z');
-    await mainButton(page, '▶ Back: Back 3 spaces ▶ next turn').waitFor();
+    // (A move: where it lands is owed next, so no “▶ next turn”.)
+    await mainButton(page, '▶ Back: Back 3 spaces').waitFor();
     assert(!(await said.count()), 'Ctrl+Z again takes the move back: Bob is on Back, its move owed, and the stage says nothing');
     // N runs Back: its move lands on Coin, whose +$200 runs by itself.
     await sleep(1100);
