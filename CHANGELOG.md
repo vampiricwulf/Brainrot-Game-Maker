@@ -16,14 +16,14 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
-- Editor: 💠 Make this a token… on any picture or text box of a tile or an adventure screen makes a token from it in one small box (its name, its look, one of a kind, on the plates, 🔒 host only), and the thing gives it: a prize on a tile, a pile on a screen. A text box's words start its name; a file's name never does.
-- Editor: every list of tokens ends with ＋ New token… (a button's 💠 Give or take tokens, a 🎁 reward's, a pile's token, a shop's ＋ Add token to sell ▾), made in place and picked; 💠 Tokens & stats' ＋ Add a token is ＋ New token…, the same box. A board space has ＋ Token on this space…, which makes the token from the space's look and name and a landing button that gives it to whoever lands there.
+- Editor: 💠 Make this a token… on any picture or text box of a tile or an adventure screen makes a token from it in one small box (its name, its look, one of a kind, on the plates, 🔒 host only), and the thing gives it: a prize on a tile, a pile on a screen. A text box's words start its name; a file's name never does. (36db934)
+- Editor: every list of tokens ends with ＋ New token… (a button's 💠 Give or take tokens, a 🎁 reward's, a pile's token, a shop's ＋ Add token to sell ▾), made in place and picked; 💠 Tokens & stats' ＋ Add a token is ＋ New token…, the same box. A board space has ＋ Token on this space…, which makes the token from the space's look and name and a landing button that gives it to whoever lands there. (e5e7e16)
 
 ### Changed
 
-- Editor: a tile's new token (💠 Tokens ▾ › ＋ New token…, or the 💠 Prize list's last line) is made in one 💠 New token box that shows its look and has ticks for One of a kind, On the plates and 🔒 Host only. Made from a picture it starts one of a kind and on the plates; from a name alone, with an emoji box, it starts as a count. A name the game has says so, and its button uses that token.
-- Adventure screens: the "Token N" maker is gone. 💠 Tokens ▾ › ＋ New token… opens the same box and asks for a name first (with a picture or text box selected, that thing becomes the new token's pile), and setting a thing's Class to 💠 Tokens opens it instead of taking the game's first token (Cancel leaves the class as it was).
-- Adventure screens: a pile's token list no longer offers "One named after it"; one saved with no token reads "None yet (made up when picked up)" until one is picked.
+- Editor: a tile's new token (💠 Tokens ▾ › ＋ New token…, or the 💠 Prize list's last line) is made in one 💠 New token box that shows its look and has ticks for One of a kind, On the plates and 🔒 Host only. Made from a picture it starts one of a kind and on the plates; from a name alone, with an emoji box, it starts as a count. A name the game has says so, and its button uses that token. (d93b2c9)
+- Adventure screens: the "Token N" maker is gone. 💠 Tokens ▾ › ＋ New token… opens the same box and asks for a name first (with a picture or text box selected, that thing becomes the new token's pile), and setting a thing's Class to 💠 Tokens opens it instead of taking the game's first token (Cancel leaves the class as it was). (36db934)
+- Adventure screens: a pile's token list no longer offers "One named after it"; one saved with no token reads "None yet (made up when picked up)" until one is picked. (e5e7e16)
 
 ### Fixed
 
