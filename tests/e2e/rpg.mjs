@@ -2203,7 +2203,14 @@ async function hiddenLooks() {
         !momentLines.some((l) => /mist/i.test(l)),
       `one window: 💬 Talk on a hidden object titles its pop-up “🙈 Hidden object 2”, in its box and the stage's menu, never its name (${(await popBox.innerText()).replace(/\s+/g, ' ')}; ${momentLines.join(' | ')})`,
     );
-    await mist.getByRole('button', { name: '👁 Show to viewers' }).click();
+    // (While its own 💬 Talk is on the stage its card is folded to its title, HOST-UX-SPEC 4.4, over the Objects here line:
+    // Q shows it, the next hidden thing, as the moment's menu says.)
+    assert(
+      (await mist.getByRole('button', { name: '👁 Show to viewers' }).count()) === 0,
+      'its 💬 Talk up: its card is folded to its title, 👁 Show to viewers not on it',
+    );
+    await p.evaluate(() => /** @type {HTMLElement | null} */ (document.activeElement)?.blur?.());
+    await p.keyboard.press('q');
     await until(async () => (await popBox.innerText()).includes('🖼️ Mist chest'), '👁 Shown: the pop-up’s box names it');
     await stageBoxIn(p).click({ button: 'right', position: { x: 12, y: 12 } });
     const shownLines = await menuLines(p);
