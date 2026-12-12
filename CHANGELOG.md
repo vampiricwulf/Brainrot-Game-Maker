@@ -26,10 +26,10 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - In a show, in any game (one with no tokens included): a player's right-click menu has ＋ Give a token…, which opens the 🏦 Bank with them picked, or with no token yet its 💠 New token box, "For Bob". The Bank's ＋ Something new… and a player card's Something new… are ＋ New token…, the same box: a name, an emoji, One of a kind, On the plates and 🔒 Host only (in one window, from the token's menu after). Shift+B in a game with no tokens says where to go. (ee883f6)
 - Show: right-click a picture or words viewers can see on the stage (one you put there, one placed on a slide or the board, an adventure's object, and its card) › 💠 Make it a token…: the New token box, with that picture as its look, given to the player selected, the one marked right, whoever picked the tile or whose turn it is (else you pick); an adventure's object leaves the map, and on a slide that gives tokens it's listed as given (a picture that's a 💠 Prize already keeps giving its own), even when the name typed is a token the game has, which is given instead; never on a covered, secret or not-yet-shown thing, nor while something is over the stage. (4415c8f, 6a356e5, f3c81d9, 37f7971, 24bb015, 4d1dc8a, c1abdad)
 - Show: 💾 Keep for next time on a token made in a show (its menu, and its ✎ box) writes it into the game as it is now, with its picture, and the picture placed on a slide (unless it's a 💠 Prize already) or the adventure's object it was made from gives it next time; then it reads ✓ Kept for next time until it changes. (aa11f4f, 8f53735, f3c81d9, b9d98f8)
-- Board game: a round rule "Spaces act by themselves", on for every new board game and in the built-in templates: after a roll the piece moves, and points, tokens, moves, skipped turns and "roll again" happen as it passes or lands, each one step Ctrl+Z takes back. Games you already have keep confirming.
-- Board game: the stage says what a space did, in a line under the turn banner ("Ann: Coins +2", "Bob skips a turn"; "?" for a secret space not shown yet, "a token" for a 🔒 one), and the move's die sits small in the board's corner so the board and the pieces stay in sight.
-- A roll can carry its results ("5 or more: escape"), on a space, a zone or an object. A zone's turn is its roll, with a tick "Leaving ends the turn".
-- Adventure: a round rule "Players take turns": the stage shows whose turn it is, the blue button is Next turn ▶ (N, Shift+N the turn before), and an object's "Host picks who" buttons go to them.
+- Board game: a round rule "Spaces act by themselves", on for every new board game and in the built-in templates: after a roll the piece moves, and points, tokens, moves, skipped turns and "roll again" happen as it passes or lands, each one step Ctrl+Z takes back. Games you already have keep confirming. (2e8f0f2)
+- Board game: the stage says what a space did, in a line under the turn banner ("Ann: Coins +2", "Bob skips a turn"; "?" for a secret space not shown yet, "a token" for a 🔒 one), and the move's die sits small in the board's corner so the board and the pieces stay in sight. (4a4b1cf)
+- A roll can carry its results ("5 or more: escape"), on a space, a zone or an object. A zone's turn is its roll, with a tick "Leaving ends the turn". (6fdeb29)
+- Adventure: a round rule "Players take turns": the stage shows whose turn it is, the blue button is Next turn ▶ (N, Shift+N the turn before), and an object's "Host picks who" buttons go to them. (fe1d447)
 
 ### Changed
 
@@ -40,7 +40,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Editor: a pile follows its token's name: renaming a token renames its piles that said the old name and changes a text pile's words, in the same step, unless you gave the pile a Name or words of its own (typed in its Name box, or a text pile's words in its Text box). A pile that says a count before the name, as a dropped or 💾 kept one does ("2 🧪 Potion"), follows too, and keeps its count. (1d76ed3, e971f22)
 - 💠 Tokens & stats: One of a kind is on the token's row, no longer in ▸ More. (1d76ed3)
 - Board game: ✎ Edit board's 💾 Keep for next time brings along what the kept spaces' buttons use that the game in the editor hasn't (a token made there with ＋ New token…), as an adventure's Keep does, and says so. (12425dc)
-- A player's right-click menu has a token's ▶ Spend (or ▶ Use) first on its line, when spending it does something.
+- A player's right-click menu has a token's ▶ Spend (or ▶ Use) first on its line, when spending it does something. (627cd89)
 
 ### Fixed
 
@@ -60,7 +60,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Board game: a one-of-a-kind token given from the turn box's landing row with several players picked asks who gets it, as the space's card does. (0e6713b)
 - Board game: a question space run from its card or its right-click menu starts with the player it ran for picked, as from the landing box. (0e6713b)
 - Board game: when a passing action in the check before Next turn ▶ moves the piece on, the space it left no longer runs its landing; the next check asks about where it is now. (0e6713b)
-- A token's ▶ Spend that moves a piece no longer uses up the turn's roll, and its landing runs or is owed as any move's.
+- A token's ▶ Spend that moves a piece no longer uses up the turn's roll, and its landing runs or is owed as any move's. (627cd89)
 
 ## 2026-12-11
 
