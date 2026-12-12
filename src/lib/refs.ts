@@ -2,7 +2,18 @@
 // pile or shop) and whether it's still there. Deleting something can leave these pointing nowhere: the editor's checklist
 // lists them, and running such a button says why it can't instead of misbehaving.
 import { coveredItems } from './usage';
-import { PLAYER_WHEEL, showScreen, type Action, type BoardGameRound, type Game, type Screen, type SlideElement, type World, type WorldMap } from './model';
+import {
+  PLAYER_WHEEL,
+  resultLists,
+  showScreen,
+  type Action,
+  type BoardGameRound,
+  type Game,
+  type Screen,
+  type SlideElement,
+  type World,
+  type WorldMap,
+} from './model';
 import { boardLists } from './boardlists';
 
 /**
@@ -141,6 +152,8 @@ export function allActions(game: Game): Action[] {
     for (const die of d.dice) for (const f of die.customFaces ?? []) lists.push(f.actions);
     for (const t of d.totalOutcomes ?? []) lists.push(t.outcome.actions);
   }
+  // (Each 🎲 Roll dice button's results' lists too, one level down: a board round's are in boardLists already.)
+  lists.push(...lists.flatMap((l) => resultLists(l)));
   for (const r of game.rounds) if (r.mode === 'boardgame') lists.push(...boardLists(r).map((l) => l.list));
   // 🎁 Question rewards: a board's rows', categories' and tiles' own.
   for (const r of game.rounds)

@@ -53,6 +53,7 @@
     type ActionKind,
     type BoardGameRound,
     type CardWho,
+    type RollResult,
     type ScoreAction,
     type SlideElement,
     type World,
@@ -72,6 +73,7 @@
   import SlideModal from './SlideModal.svelte';
   import QuestionDialog from '../question/QuestionDialog.svelte';
   import Peek from '../../play/host/Peek.svelte';
+  import ActionListEditor from './ActionListEditor.svelte';
 
   let {
     actions = $bindable(),
@@ -90,6 +92,7 @@
     object = false,
     spend = false,
     owner,
+    inResult = false,
   }: {
     actions: Action[] | undefined;
     /** For "Go to" (moves need a world). */
@@ -137,7 +140,38 @@
     spend?: boolean;
     /** The RPG object's name: a shop made in a 🛒 Open a shop row is called after it (“Old Man’s shop”). */
     owner?: string;
+    /** A roll's result's own list (HOST-UX-SPEC 3.4): its 🎲 Roll dice offers no ＋ Result… (one level only). */
+    inResult?: boolean;
   } = $props();
+
+  /** Which totals a result row is for, as its choice box says. */
+  type ResultMode = 'more' | 'exactly' | 'less' | 'to';
+  const resultMode = (r: RollResult): ResultMode =>
+    r.min !== undefined && r.max !== undefined ? (r.min === r.max ? 'exactly' : 'to') : r.max !== undefined ? 'less' : 'more';
+  /** The row's first number typed: what it means is its choice's. */
+  function setResultFrom(r: RollResult, m: ResultMode, v: number): void {
+    const n = Math.round(v) || 0;
+    if (m === 'less') r.max = n;
+    else if (m === 'exactly') [r.min, r.max] = [n, n];
+    else if (m === 'to') [r.min, r.max] = [n, Math.max(n, r.max ?? n)];
+    else r.min = n;
+  }
+  /** Its choice changed: the number it had stays its first. */
+  function setResultMode(r: RollResult, m: ResultMode): void {
+    const n = (resultMode(r) === 'less' ? r.max : r.min) ?? r.max ?? 1;
+    if (m === 'more') [r.min, r.max] = [n, undefined];
+    else if (m === 'less') [r.min, r.max] = [undefined, n];
+    else if (m === 'exactly') [r.min, r.max] = [n, n];
+    else [r.min, r.max] = [n, Math.max(n + 1, r.max ?? n + 1)];
+    if (r.min === undefined) delete r.min;
+    if (r.max === undefined) delete r.max;
+  }
+  /** ＋ Result…: a row after the last, from the total after its end (“1 or more” for the first). */
+  function addResult(a: Extract<Action, { do: 'dice' }>): void {
+    const prev = a.results?.at(-1);
+    const from = prev ? (prev.max ?? prev.min ?? 0) + 1 : 1;
+    a.results = [...(a.results ?? []), { id: newId(), min: from, actions: [] }];
+  }
   /** The first map with a screen: where a new "Go to a screen" button points (the main map may have none). */
   const firstMap = $derived(world?.maps.find((m) => m.screens.length));
 
@@ -768,6 +802,77 @@
             >{#each game.dice as d (d.id)}<option value={d.name}></option>{/each}</datalist
           >
           {#if a.diceId && !buttonDice(game, a)}<span class="warn small" role="status">⚠ These dice were deleted: pick others</span>{/if}
+          {#if !inResult && !buttonDice(game, a)}
+            <!-- Its results (HOST-UX-SPEC 3.4), for dice as typed: [5] [or more ▾] [words] ✕, then the row's own buttons
+                 (one level down: no results there). Read top to bottom; the first that fits wins. -->
+            <div class="results" data-roll-results>
+              {#each a.results ?? [] as r, ri (r.id)}
+                {@const m = resultMode(r)}
+                <div class="result" data-result={ri}>
+                  <div class="fields">
+                    <input
+                      type="number"
+                      class="n"
+                      value={m === 'less' ? r.max : r.min}
+                      onchange={(e) => setResultFrom(r, m, +e.currentTarget.value)}
+                      aria-label="Result {ri + 1}: total"
+                    />
+                    <select value={m} onchange={(e) => setResultMode(r, e.currentTarget.value as ResultMode)} aria-label="Result {ri + 1}: which totals">
+                      <option value="more">or more</option>
+                      <option value="exactly">exactly</option>
+                      <option value="less">or less</option>
+                      <option value="to">to</option>
+                    </select>
+                    {#if m === 'to'}
+                      <input
+                        type="number"
+                        class="n"
+                        value={r.max}
+                        onchange={(e) => (r.max = Math.max(r.min ?? -Infinity, Math.round(+e.currentTarget.value) || 0))}
+                        aria-label="Result {ri + 1}: up to"
+                      />
+                    {/if}
+                    <input
+                      value={r.label ?? ''}
+                      oninput={(e) => {
+                        const v = e.currentTarget.value;
+                        if (v.trim()) r.label = v;
+                        else delete r.label;
+                      }}
+                      placeholder="words (optional)"
+                      aria-label="Result {ri + 1}: words"
+                    />
+                    <button
+                      class="ghost tiny danger"
+                      title="Remove this result"
+                      aria-label="Remove result {ri + 1}"
+                      onclick={() => {
+                        a.results = a.results?.filter((x) => x.id !== r.id);
+                        if (!a.results?.length) delete a.results;
+                      }}>✕</button
+                    >
+                  </div>
+                  <ActionListEditor
+                    bind:actions={r.actions}
+                    {world}
+                    {objects}
+                    {board}
+                    {askLabel}
+                    {passing}
+                    {zone}
+                    {viewer}
+                    {inPlay}
+                    {spaceNames}
+                    {object}
+                    {spend}
+                    {owner}
+                    inResult
+                  />
+                </div>
+              {/each}
+              <button class="small" data-add-result onclick={() => addResult(a)} title="What a total does: the first row that fits it wins">＋ Result…</button>
+            </div>
+          {/if}
         {:else if a.do === 'popup'}
           <input
             value={slideText(a.slide)}
@@ -1108,6 +1213,19 @@
   }
   .fields {
     margin-top: 4px;
+  }
+  /* A roll's results: a row each, its own buttons under it, indented. */
+  .results {
+    flex: 1 1 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-items: flex-start;
+  }
+  .result {
+    align-self: stretch;
+    border-left: 3px solid var(--border);
+    padding-left: 8px;
   }
   /* Its hint line under the list of shops. */
   .shop {

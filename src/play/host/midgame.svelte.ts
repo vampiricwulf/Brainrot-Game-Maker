@@ -27,12 +27,19 @@ import {
   offBoard,
   passOwed,
   runSpace,
+  runZoneAction,
   SELF_RUN_MOVES,
   SELF_RUN_STOP,
   selfRunNow,
   stepWaysHint,
   turnNow,
+  zoneOf,
+  zoneRollOf,
 } from '../boardgame/bgops';
+import { rollRow, rowSelfRuns, runRollResult } from './rollresult';
+import { markZoneRolled, zoneRolled } from '../boardgame/zoneturn.svelte';
+import { teamsOn } from '../../lib/buzz';
+import { buzzerOn } from '../../lib/remote.svelte';
 import { boardEdit, editDeleteAll, editDisconnect, editIdle, editPicked, setEditing } from '../boardgame/boardedit.svelte';
 import type { Game, Player, Session } from '../../lib/model';
 import { tick, untrack } from 'svelte';
@@ -496,6 +503,47 @@ export function createMidgame(host: MidgameHost) {
     });
   });
 
+  // ---------- A roll's results, a zone's turn (HOST-UX-SPEC 3.4) ----------
+
+  const teamsNow = () => buzzerOn(game.settings) && teamsOn(game.settings);
+
+  /** The turn of a player in a zone: its own roll, for them (the blue button, D). False: none to make. */
+  function zoneRoll(): boolean {
+    const { round, bs } = boardNow(game, session);
+    const id = bs ? currentPlayer(bs) : undefined;
+    const z = round && bs ? zoneOf(round, bs, id) : undefined;
+    const a = z ? zoneRollOf(z) : undefined;
+    if (!bs || !id || !z || !a || zoneRolled(session.currentRound, bs)) return false;
+    markZoneRolled(session.currentRound, bs);
+    toast(runZoneAction(game, session, app.live, z, a, [id], host.selected, !dual, 'zone-turn'), 3000);
+    return true;
+  }
+
+  /** Dice with results landed: their total's row runs and they go (no row: they go, and the stage says the roll). */
+  function rollResult(): void {
+    const said = runRollResult({ game, session, live: app.live, selected: host.selected, teams: teamsNow(), dual });
+    if (said) toast(said, 3000);
+  }
+
+  /** The rolls whose row ran by itself (by the dice's nonce): once each. */
+  const resultsRun = new Set<string>();
+  let resultTick = $state(0);
+  // Spaces act by themselves: a row that needs no judgment runs a beat after the dice land.
+  $effect(() => {
+    void resultTick;
+    const r = rollRow(app.live.overlay);
+    if (!r?.row || resultsRun.has(r.o.nonce) || boardEdit.on || !boardNow(game, session).round?.selfRun || !rowSelfRuns(game, r.row)) return;
+    const wait = overlayDoneAt(r.o) + SELF_MOVE_MS - Date.now();
+    if (wait > 0) {
+      const t = setTimeout(() => resultTick++, wait + 20);
+      return () => clearTimeout(t);
+    }
+    untrack(() => {
+      resultsRun.add(r.o.nonce);
+      rollResult();
+    });
+  });
+
   /**
    * ✎ Edit board's keys: E starts (and ends) it; while editing, Esc lets go of what's picked (then ends it), Delete
    * deletes the picked space or link, F2 renames, and the round's moves (D, Enter, N) wait. True when the key was used.
@@ -560,5 +608,7 @@ export function createMidgame(host: MidgameHost) {
     boardOwed,
     boardEditKey,
     selfMove,
+    zoneRoll,
+    rollResult,
   };
 }

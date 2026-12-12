@@ -1592,7 +1592,17 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   Coins +2”, “?” for a secret space, “a token” for a 🔒 one, cut to 60 characters; only what happened at once, so a score
   card, a roll or a question makes no line and no step), on every copy of the stage; a new move or turn has none. The
   round's own move dice are drawn small at the board's top right (ToolOverlay `corner`, a fifth of the stage's height),
-  the board and pieces in sight; other dice and every wheel stay full size. One piece put on a space by hand (a drag, 📍 Send … to…, a player's menu: bgops `sendNow`) lists its space's
+  the board and pieces in sight; other dice and every wheel stay full size. A 🎲 Roll dice button with dice as typed
+  may carry `results` (`RollResult`: `min?`, `max?`, `label?`, `actions`, one level only; `resultFor`: the first that
+  fits), edited under the roll with ＋ Result… and read by every walker of a round's buttons (`boardLists`,
+  `placeButtons`, `allActions`, repair, copies); the checklist says totals with no row or in two (`resultGaps`). The
+  roll's overlay carries the rows and who it was for; once it lands the blue button is the row (`rollresult.ts`
+  `runRollResult`: the dice go, the row's buttons run as one step with the board, and the stage's line says
+  “Ann rolled 5: escape”, on `last.said`, or `BoardGameState.said` with no move this turn, which Next turn ▶ clears);
+  with `selfRun` a row that `selfRuns` runs by itself. On the turn of a player in a zone, its first 🎲 Roll dice or
+  🎡 Spin is the blue button and D (`zoneRollOf`), once a turn (the panel's memory, `zoneturn.svelte.ts`), and the move
+  roll isn't shown; `BoardZone.leaveEndsTurn` makes a 📍 Send to out of it, on its player's turn, play the turn (a hand
+  move's `last`, `played`). One piece put on a space by hand (a drag, 📍 Send … to…, a player's menu: bgops `sendNow`) lists its space's
   buttons as the last move's, “Put on Coin:”, owing nothing (`last.byHand`; `last.played` keeps a turn already played
   played), unless another player's move this turn still owes something. The landing's run is marked (`BoardGameState.last.ran`) by one helper whichever way it runs (the blue button,
   its list's buttons, its space's card and ▶ Run all / ▶ Start, the stage's menu: bgops `runLanding`), and an Undo of

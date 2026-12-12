@@ -225,6 +225,11 @@ lands there.
   button has it too: a lever's, a character's, a token's Spend, a wheel slice's. On a Doorway they are its ways
   through: "Go through", the lock and the door sound, left out of ▶ Run all. Making a doorway something else keeps them
   as plain buttons.
+- A **🎲 Roll dice** button with dice as typed (d6, 2d6) can carry its **results**: **＋ Result…** under it adds a row,
+  a number and **or more** · **exactly** · **or less** · **to** (with a second number), words if you like ("escape"),
+  and the row's own buttons. "5 or more: Send to Bonus" sends whoever rolled to Bonus once the dice land. Rows are read
+  top to bottom and the first that fits wins; the checklist says when a total has no row ("Roll d6: totals 3 and 4 have
+  no result") or two rows share one. Saved dice keep their faces' and totals' own lists instead.
 - A **💯 Change the score** button is the same row in every list (an object's, a space's, a zone's, a token's Spend, a
   wheel slice's, a die face's): what it does to the score (+/− points, multiply, set, steal, swap; **+ dice total × N**
   on a die face only), its number, and **Host confirms as a card**. Plain points go to its Who at once. Ticked (always,
@@ -260,7 +265,9 @@ lands there.
   nothing is selected, above the tips: **＋ Add zone**, drag ⋮⋮ or `Alt`+`↑`/`↓` to reorder (the host's Send to list
   follows), and a zone's ⋯ (or a right-click, or `Shift`+`F10` on its row) for ✎ Edit its screen…, ⧉ Duplicate, ▲ ▼ and
   🗑. A click on its name sets it up in the panel a space uses: its Name, ✎ Edit its screen…, its **Buttons** (a
-  shop, a wheel, an "Escape: roll dice") and its Host notes. `Esc` goes back to the list.
+  shop, a wheel, an "Escape: roll dice") and its Host notes. `Esc` goes back to the list. Its first 🎲 Roll dice or
+  🎡 Spin is its roll: on the turn of a player in it, that's the blue button. **Leaving ends the turn** (under its
+  buttons): on, a player sent out of it on their turn doesn't also roll and move; off, they do.
 - **🖼 Board backdrop** edits the picture behind the board. The spaces and their links show faint over it, so a river or
   a castle lines up with the path; clicks go through them. **⬤ Spaces over it** hides them.
 

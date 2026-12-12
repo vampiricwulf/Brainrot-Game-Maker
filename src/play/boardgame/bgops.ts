@@ -370,6 +370,17 @@ export function runSpace(
   return decides ? `${said.join(' · ')}: then press the outcome` : said.join(' · ');
 }
 
+/** The zone a player is in (none: on a space, or off the board). */
+export function zoneOf(round: BoardGameRound, bs: Pick<BoardGameState, 'positions'>, id: string | undefined): BoardZone | undefined {
+  const z = id ? bs.positions[id]?.zone : undefined;
+  return z ? round.zones.find((x) => x.id === z) : undefined;
+}
+
+/** A zone's own roll (HOST-UX-SPEC 3.4): the first 🎲 Roll dice or 🎡 Spin in its Buttons list (none: undefined). */
+export function zoneRollOf(z: BoardZone): Extract<Action, { do: 'dice' | 'wheel' }> | undefined {
+  return (z.actions ?? []).find((a): a is Extract<Action, { do: 'dice' | 'wheel' }> => a.do === 'dice' || a.do === 'wheel');
+}
+
 /** The stage's line is cut to this many characters, with "…" (HOST-UX-SPEC 3.3). */
 export const SAID_MAX = 60;
 

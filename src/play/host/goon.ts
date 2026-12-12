@@ -57,7 +57,8 @@ import {
   wagerTile,
 } from '../../lib/session';
 import { isRespin, needsSource, sliceLabel } from '../../lib/tools';
-import { boardNow, decidingAction, isMover, landingRan, moverDiceName, moverResult, passOwed, passRan, selfRuns } from '../boardgame/bgops';
+import { boardNow, decidingAction, isMover, landingRan, moverDiceName, moverResult, passOwed, passRan, selfRuns, zoneOf, zoneRollOf } from '../boardgame/bgops';
+import { resultHead, resultWords, rollRow } from './rollresult';
 import { awardJob } from '../flow';
 import { CHECK_GUARD_MS, KEY_GUARD_MS } from './guard';
 import type { FlowPlace } from './slots.svelte';
@@ -284,6 +285,10 @@ export type GoActs = {
   boardOwed: (next?: boolean) => void;
   /** Skip: the next turn, what's owed not run; `said`: the toast that says so (“Coin’s actions didn’t run”). */
   skipTurn: (said: string | null) => void;
+  /** The turn of a player in a zone: the zone's own roll (its first 🎲 Roll dice or 🎡 Spin), for them (D). */
+  zoneRoll: () => void;
+  /** Dice with results landed: their total's row runs, the dice go (no row: they go, the stage says the roll). */
+  rollResult: () => void;
   /** 🏅 Rank opens on this ranked cover (as uncovering it did). */
   rank: (cover: Id) => void;
 };
@@ -298,6 +303,8 @@ export type BoardNow = {
   noNumber: string | null;
   /** A question worth points that came up this turn (a space's, a slice's), and when. */
   question: { value: number; at: number } | null;
+  /** The turn's player is in a zone and its roll was made this turn (the panel's memory): the blue button is Next turn ▶. */
+  zoneRolled?: boolean;
 };
 
 /** The Final, the tiebreaker: what they read beyond the session (their parts' state, never a box's). */
@@ -548,6 +555,13 @@ function toolStep(c: GoCtx, t: NonNullable<ReturnType<typeof toolOf>>): Step {
   const dice = o.kind === 'dice';
   const busy = t.busy ? { busy: `Still ${dice || o.kind === 'rolloff' ? 'rolling' : 'spinning'}: wait for it to land` } : {};
   const what = { what: TOOL_WORD[o.kind] };
+  // A roll's results (HOST-UX-SPEC 3.4): the total's row, “▶ 5 or more: Send to Bonus”; none: Next ▶ puts them away.
+  const res = rollRow(o);
+  if (res && !t.own) {
+    if (!res.row) return n(FLOW.next, 'tool', c.act.rollResult, { ...busy, ...what });
+    const words = resultWords(c.game, c.session, res.row, !c.dual);
+    return n({ label: `▶ ${resultHead(res.row)}: ${words}`, title: 'Run this result, and the dice go' }, 'tool', c.act.rollResult, { ...busy, ...what });
+  }
   if (!t.own) return n(FLOW.next, 'tool', c.act.closeTool, { ...busy, ...what });
   const fresh = (o.kind === 'wheel' && !o.spin && !wheelSpentUp(o, c.session, c.game)) || (o.kind === 'dice' && !o.roll);
   const word = dice ? 'dice go' : 'wheel goes';
@@ -2171,6 +2185,19 @@ function turnStep(c: GoCtx): Step | null {
   if (t.moving) return part({ label: 'Moving…' }, () => {}, 'Still moving', null);
   if (t.moved) return next;
   const { round, bs } = t;
+  // In a zone (HOST-UX-SPEC 3.4): its own roll, once a turn (🎲 Roll: Shadow Realm ▶); none, or made: Next turn ▶.
+  const zone = zoneOf(round, bs, t.id);
+  const zr = zone && !c.board?.zoneRolled ? zoneRollOf(zone) : undefined;
+  if (zone && zr) {
+    const dice = zr.do === 'dice';
+    return part(
+      {
+        label: `${dice ? '🎲 Roll' : '🎡 Spin'}: ${zone.name} ▶`,
+        title: `${dice ? 'Roll the zone’s dice' : 'Spin the zone’s wheel'} for ${who} (D)`,
+      },
+      c.act.zoneRoll,
+    );
+  }
   // (Off the board or in a zone, a slice with no number (“Lose a turn”), nowhere to go: that's their turn.)
   if (!t.at) return next;
   const ways = waysOn(round, t.at, bs.prev?.[t.id]);

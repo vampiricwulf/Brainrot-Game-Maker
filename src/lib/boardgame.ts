@@ -361,6 +361,8 @@ export function markByHand(bs: BoardGameState, playerId: Id, space: Id): void {
 export function nextTurn(bs: BoardGameState, delta = 1): Id[] {
   const n = bs.order.length;
   bs.fork = undefined;
+  // (The stage's line of the turn left, with no move in it, goes with it.)
+  delete bs.said;
   const { before, after } = bs;
   delete bs.after;
   // Back: to the turn as it was before the last Next turn (the skip or Roll again it used up is theirs again), when

@@ -53,6 +53,7 @@
     setWinShown,
     turnOrder,
     winLine,
+    zoneRollOf,
   } from './bgops';
   import SpaceCard from './SpaceCard.svelte';
   import { START_FIRST, type TokenAskReq } from '../rpg/hostops';
@@ -62,6 +63,7 @@
   import { VERBS } from '../host/verbs';
   import { offersIn } from '../host/offered.svelte';
   import { boardEdit, setEditing } from './boardedit.svelte';
+  import { markZoneRolled, zoneRolled } from './zoneturn.svelte';
   import BoardEditPanel from './BoardEditPanel.svelte';
   import CardOffers from '../host/CardOffers.svelte';
   import { RememberedFold } from '../../lib/fold.svelte';
@@ -154,6 +156,8 @@
     const z = at ? round?.zones.find((x) => x.id === at) : undefined;
     return z?.actions?.length ? z : undefined;
   });
+  /** The turn's player is in a zone: no move roll (the zone's own is the blue button's, HOST-UX-SPEC 3.4). */
+  const inZone = $derived(!!turnId && !!bs?.positions[turnId]?.zone);
   /** This turn's move is made (or there's nothing to roll: a fork to pick). */
   const moved = $derived(!!bs && (!!bs.fork || turnPlayed(bs)));
   /** Several ways on, not moved yet: the arrow key that picks each, as at a fork (Pick the way, HOST-UX-SPEC 3.2). */
@@ -207,6 +211,9 @@
   const firstLine = $derived.by(() => {
     if (!round || !bs) return '';
     if (fork) return `${playerName(session, fork.playerId)} is at a fork: pick the way below first, or ${clickWord()} the space on the stage.`;
+    // (In a zone with a roll of its own, not made yet: the blue button makes it, HOST-UX-SPEC 3.4.)
+    const zr = turnZone && !moved && !zoneRolled(session.currentRound, bs) ? zoneRollOf(turnZone) : undefined;
+    if (turnZone && zr) return `${turnName} is in ${turnZone.name}: the blue button ${zr.do === 'dice' ? 'rolls its dice' : 'spins its wheel'}${keyNote('D')}.`;
     const off = turnId ? offBoard(session, round, bs, turnId) : null;
     if (off) return `${off}.`;
     if (moved) {
@@ -301,6 +308,8 @@
   /** A button of the zone the turn's player is in, for them: its 🤫 offer waits under the row ('zone-turn'). */
   function runTurnZone(z: BoardZone, a: Action): void {
     if (!turnId) return;
+    // (Its own roll, from here: made for the turn, as the blue button's, HOST-UX-SPEC 3.4.)
+    if (bs && a === zoneRollOf(z)) markZoneRolled(session.currentRound, bs);
     toast(runZoneAction(game, session, app.live, z, a, [turnId], selected, !dual, 'zone-turn'), 3000);
   }
 
@@ -630,7 +639,7 @@
               >
             {/each}
           {/if}
-        {:else if slot}
+        {:else if slot && !inZone}
           <!-- The one slot: 🎲 Roll, then ▶ Move in the same place (ringed while it's what's next). -->
           <StepButton step={slot} ring={ring === 'turnslot'} />
           <label class="small" title="How many spaces to move (a minus count goes back). Wrong count? Ctrl+Z puts it back">

@@ -20,7 +20,7 @@ import {
   type World,
   type WorldState,
 } from './model';
-import { clampSteps, movePlayer, sendTo, skipTurns, spaceById, spaceSaid, turnKey, walk } from './boardgame';
+import { clampSteps, currentPlayer, markByHand, movePlayer, sendTo, skipTurns, spaceById, spaceSaid, turnKey, walk } from './boardgame';
 import { blip, playSound, startTimer, type Live } from './live';
 import { BUILTIN, CUES, cueMedia, cueVolume, hasBuiltin, type CueKey } from './sounds';
 import { addWheel, openPlayerWheel, openWheel, playerWheelName, quickDice, rollDice } from './overlay';
@@ -622,6 +622,17 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
         if (!d) return `“${a.dice}” isn’t dice (try d20 or 2d6)`;
         rollDice(live, session, quickDice(d.sides, d.count, a.dice));
       }
+      // (Dice as typed with results, HOST-UX-SPEC 3.4: the rows go with the roll, for whoever it's for; its total shown.)
+      const o = live.overlay;
+      if (o?.kind === 'dice') {
+        delete o.results;
+        if (!preset && a.results?.length) {
+          o.results = JSON.parse(JSON.stringify(a.results));
+          o.preset.showTotal = true;
+          const who = ctx.chosen?.length ? ctx.chosen : ctx.selected;
+          if (who.length) o.tagged = [...who];
+        }
+      }
       return said;
     }
     case 'popup': {
@@ -805,8 +816,25 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
       const who = targets(ctx, a.who);
       if (!who.length) return 'Pick who it’s for first';
       const bs = ctx.bs;
+      // (Out of a zone whose Leaving ends the turn, onto a space, HOST-UX-SPEC 3.4: whose turn it is has played it, so
+      // they don't also roll and move. The space's buttons are listed, as a piece put there by hand.)
+      const turn = currentPlayer(bs);
+      const from = turn ? bs.positions[turn]?.zone : undefined;
+      const ends = !!a.space && !!turn && who.includes(turn) && !!from && !!ctx.board.zones.find((z) => z.id === from)?.leaveEndsTurn;
       const [t, q] = step(` (${names(ctx, who)})`);
-      logged(session, t, () => sendTo(bs, who, { space: a.space, zone: a.zone }), undefined, q || undefined);
+      logged(
+        session,
+        t,
+        () => {
+          sendTo(bs, who, { space: a.space, zone: a.zone });
+          if (ends && turn && a.space) {
+            markByHand(bs, turn, a.space);
+            if (bs.last) bs.last = { ...bs.last, played: true };
+          }
+        },
+        undefined,
+        q || undefined,
+      );
       return `${said}: ${names(ctx, who)}`;
     }
     case 'steps':

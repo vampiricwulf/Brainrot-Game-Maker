@@ -955,7 +955,15 @@ one space a turn. You can also:
   Its buttons run for the players you picked, else whoever's turn it is, each one step for `Ctrl+Z` named with the
   zone ("Shadow Realm: Roll d6"); they never count as the turn's landing. In one window a button that sends to a secret
   space says "?", as a space's does. `Esc` closes the card. On the turn of a player in a zone, the turn box says so
-  ("Ann is in Shadow Realm: 📍 Send them to a space first") and shows the zone's buttons under it, for that player.
+  and shows the zone's buttons under it, for that player, and the move's roll isn't shown. A zone with a roll of its
+  own (its first 🎲 Roll dice or 🎡 Spin) makes it the blue button: **🎲 Roll: Shadow Realm ▶** (`N`, or `D`), once a
+  turn; then **Next turn ▶**. Sent out of it onto a space, they then roll and move, unless the zone's **Leaving ends
+  the turn** is ticked (then it's Next turn ▶). A zone with no roll: Next turn ▶.
+- A roll can carry its **results** (a 🎲 Roll dice button's rows, on a space, a zone or an object): once the dice land,
+  the blue button is the row their total falls in, **▶ 5 or more: Send to Bonus**, which runs it for whoever the roll
+  was for, as one step, and puts the dice away; with **Spaces act by themselves** a row that needs no judgment runs by
+  itself. The stage says what came of it ("Ann rolled 5: escape"). A total with no row: **Next ▶** puts the dice away,
+  and the stage says the roll ("Ann rolled 3").
 - A token's **▶ Spend** can move its player (↔ Move ±N spaces), skip their next turn or give them a roll again, as a
   space's buttons do. Spent outside a board-game round it says "This works only in board-game rounds", and the token
   is kept; so it is when the move has nowhere to go (a dead end: "Nowhere to go from here").

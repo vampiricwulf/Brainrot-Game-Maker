@@ -1,5 +1,5 @@
 // Transient on-screen state shared between the host and the audience window (not saved with the game).
-import { newId, type DicePreset, type Id, type Slide, type WheelSegment } from './model';
+import { newId, type DicePreset, type Id, type RollResult, type Slide, type WheelSegment } from './model';
 import type { DiceRoll, PoolSlice, RollOffRound } from './tools';
 import type { BuzzState } from './buzz';
 import type { CueKey } from './sounds';
@@ -152,6 +152,11 @@ export type Overlay =
       cardsDone?: Record<string, string | true>;
       /** The roll it logged (RollEvent id): 📜 Log hides its result until the dice land, as a wheel's. */
       rollId?: Id;
+      /**
+       * A 🎲 Roll dice button's results (HOST-UX-SPEC 3.4), copied from it: once the dice land, the total's row is the
+       * blue button's (`tagged`: who the roll was for).
+       */
+      results?: RollResult[];
     }
   | {
       kind: 'rolloff';

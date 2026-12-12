@@ -245,7 +245,11 @@
 
   const lit = $derived(dropHover.at?.startsWith('space:') ? dropHover.at.slice(6) : null);
   /** What the last space did, for the line under the banner (bgops spaceLine: viewers' words, set with its step). */
-  const said = $derived(typeof bs?.last?.said === 'string' ? bs.last.said.trim() : '');
+  const said = $derived.by(() => {
+    // (No move this turn: what a roll's results came to, for a player in a zone, HOST-UX-SPEC 3.4.)
+    const t = bs?.last ? bs.last.said : bs?.said;
+    return typeof t === 'string' ? t.trim() : '';
+  });
 </script>
 
 <svelte:window onkeydowncapture={keyed ? keyDownAnywhere : undefined} onpointerdowncapture={keyed ? pointerDownAnywhere : undefined} />

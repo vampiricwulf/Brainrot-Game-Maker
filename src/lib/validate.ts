@@ -52,7 +52,7 @@ import { neverShown, rpgProblems, worldById } from './rpg';
 import { boardGameProblems } from './boardgame';
 import { placeButtons } from './boardlists';
 import { buttonLists, mediaPath, mediaUsage, onlineCount, slideHasContent, slideMediaIds, type QuestionAction } from './usage';
-import { toolChosen } from './tools';
+import { parseDice, toolChosen } from './tools';
 import { placeAt, type Place, type RoundPart } from './historylabel';
 import { categoryTooLong } from './boardfit';
 import { playerFields, statsProblems, tokenCheckWords } from './toolset';
@@ -432,6 +432,7 @@ export function validate(game: Game, room: Checking = {}): Problem[] {
         out.push(
           ...on('a 🤫 card', (says) => cardLines(game, cardsIn(p.actions), says, i, place, room)),
           ...on('a question', (says) => askedProblems(game, asksIn(p.actions), says, i, place, room, faults)),
+          ...on('a roll', (says) => p.actions.flatMap((a) => resultGaps(a).map((g) => ({ ...g, text: `${says}: ${g.text}`, tab: i, place })))),
         );
       }
       out.push(...prizeProblems(game, round, name, i));
@@ -1226,6 +1227,41 @@ function cardLines(game: Game, cards: Slide[], says: string, tab: Problem['tab']
     }));
 }
 
+/** Totals in words: "3", "3 and 4", "1 to 3 and 6" (runs of three or more as "A to B"). */
+function totalsWords(ts: number[]): string {
+  const runs: [number, number][] = [];
+  for (const t of ts) {
+    const last = runs.at(-1);
+    if (last && t === last[1] + 1) last[1] = t;
+    else runs.push([t, t]);
+  }
+  const parts = runs.flatMap(([a, b]) => (b - a >= 2 ? [`${a} to ${b}`] : a === b ? [String(a)] : [String(a), String(b)]));
+  return parts.length < 2 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
+}
+
+/**
+ * A 🎲 Roll dice button's results (HOST-UX-SPEC 3.4) for dice as typed: totals the dice can come to that no row is for
+ * ("Roll d6: totals 3 and 4 have no result", a note: nothing happens then), and totals two rows are for ("Roll d6: 5 is
+ * in two results (the first wins)"). Saved dice, or none: nothing to say.
+ */
+export function resultGaps(a: Action): Pick<Problem, 'text' | 'level'>[] {
+  if (a.do !== 'dice' || !a.results?.length || a.diceId) return [];
+  const d = parseDice(a.dice);
+  if (!d) return [];
+  const none: number[] = [];
+  const two: number[] = [];
+  for (let t = d.count; t <= d.count * d.sides; t++) {
+    const n = a.results.filter((r) => t >= (r.min ?? -Infinity) && t <= (r.max ?? Infinity)).length;
+    if (!n) none.push(t);
+    else if (n > 1) two.push(t);
+  }
+  const what = `Roll ${a.dice}`;
+  const out: Pick<Problem, 'text' | 'level'>[] = [];
+  if (none.length) out.push({ text: `${what}: ${none.length > 1 ? `totals ${totalsWords(none)} have` : `total ${none[0]} has`} no result`, level: 'info' });
+  if (two.length) out.push({ text: `${what}: ${totalsWords(two)} ${two.length > 1 ? 'are' : 'is'} in two results (the first wins)`, level: 'warn' });
+  return out;
+}
+
 /**
  * Items' Use buttons, wheel slices' and dice's buttons that point at something deleted (a shop, a stat, an item, a
  * wheel) or at nothing: in play they only say why they can't. Also their 🤫 cards, and 🎭 deals' parts' cards, that
@@ -1245,7 +1281,7 @@ export function toolButtonProblems(game: Game, room: CardRoom = {}): Problem[] {
     if (!f.onUse?.length) continue;
     const p = why([f.onUse]);
     const place: Place = { tab: 'stats', stat: f.id };
-    const lines: Problem[] = [];
+    const lines: Problem[] = f.onUse.flatMap((a) => resultGaps(a).map((g) => ({ ...g, text: `Token “${f.name}”: ${g.text}`, tab: 'stats' as const, place })));
     if (p) lines.push({ text: `Token “${f.name}”: a Spend button points nowhere (${p})`, tab: 'stats', level: 'warn', place });
     lines.push(...cardLines(game, cardsIn(f.onUse), `Token “${f.name}”: a Spend button’s 🤫 card`, 'stats', place, room));
     lines.push(...askedProblems(game, asksIn(f.onUse), `Token “${f.name}”: a Spend button’s question`, 'stats', place, room));

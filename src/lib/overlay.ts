@@ -568,7 +568,14 @@ export function rollDice(live: Live, session: Session, preset: DicePreset, mover
   const p = JSON.parse(JSON.stringify(preset)) as DicePreset;
   const roll = rollPreset(p);
   const logged = logRoll(session, 'dice', p.name, describeRoll(roll));
+  // (The same dice rolled again, D or ↻ Roll again: a button's results and who it was for stay with them.)
+  const was = live.overlay;
+  const keep =
+    was?.kind === 'dice' && was.results && was.preset.id === p.id && was.name === p.name
+      ? { results: was.results, ...(was.tagged ? { tagged: was.tagged } : {}) }
+      : {};
   live.overlay = {
+    ...keep,
     kind: 'dice',
     nonce: newId(),
     name: p.name,

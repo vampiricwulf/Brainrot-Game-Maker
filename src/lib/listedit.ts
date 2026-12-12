@@ -58,7 +58,9 @@ export function copyActions(list: readonly Action[]): Action[] {
       }
       for (const c of a.choices ?? []) c.id = newId();
       for (const r of a.onRight ?? []) r.id = newId();
-    }
+    } else if (a.do === 'dice' && a.results)
+      // (A roll's results: rows and their buttons with ids of their own.)
+      a.results = a.results.map((r) => ({ ...r, id: newId(), actions: copyActions(r.actions) }));
     return a;
   });
 }

@@ -28,6 +28,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Show: 💾 Keep for next time on a token made in a show (its menu, and its ✎ box) writes it into the game as it is now, with its picture, and the picture placed on a slide (unless it's a 💠 Prize already) or the adventure's object it was made from gives it next time; then it reads ✓ Kept for next time until it changes. (aa11f4f, 8f53735, f3c81d9, b9d98f8)
 - Board game: a round rule "Spaces act by themselves", on for every new board game and in the built-in templates: after a roll the piece moves, and points, tokens, moves, skipped turns and "roll again" happen as it passes or lands, each one step Ctrl+Z takes back. Games you already have keep confirming.
 - Board game: the stage says what a space did, in a line under the turn banner ("Ann: Coins +2", "Bob skips a turn"; "?" for a secret space not shown yet, "a token" for a 🔒 one), and the move's die sits small in the board's corner so the board and the pieces stay in sight.
+- A roll can carry its results ("5 or more: escape"), on a space, a zone or an object. A zone's turn is its roll, with a tick "Leaving ends the turn".
 
 ### Changed
 

@@ -20,6 +20,10 @@
 //    back, and what it took back stays owed (never runs again by itself). The stage says what a space did ("Ann:
 //    +$200", "Bob goes back 3"; a secret space "?"), Ctrl+Z takes the line away with its step, and the move's die sits
 //    small in the board's top right while it rolls, the spaces beside it in sight.
+// 9. A roll's results and zones (HOST-UX-SPEC 3.4): the turn of a player in a zone, its roll is the blue button
+//    (🎲 Roll: Shadow Realm ▶), its total's row next (▶ 5 or more: Send to Bonus), the stage says what came of it; out, they
+//    then roll and move, unless the zone's Leaving ends the turn; no row: Next ▶, the stage says the roll. In the editor,
+//    ＋ Result… adds a row under the roll.
 // Each step waits for what it should do; a pause only where the guard's second is the point.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -171,6 +175,45 @@ writeFileSync(
           space('e5', 'Back', 1200, 650, ['e6'], { onLand: [{ id: 'el5', do: 'steps', steps: -3 }] }),
           space('e6', 'Space 6', 900, 650, ['e7'], { secret: true, onLand: [{ id: 'el6', do: 'score', amount: 10, who: 'party' }] }),
           space('e7', 'Space 7', 600, 650, ['e0']),
+        ],
+      },
+    ],
+    dice: [
+      ...game.dice,
+      { id: 'dp2', name: 'Two die', dice: [{ id: 'd2', sides: 6, count: 1, customFaces: Array.from({ length: 6 }, () => ({ label: '2' })) }], showTotal: true },
+    ],
+  }),
+);
+
+// A roll's results and zones (flow 9): the Shadow Realm's d6 sends to Bonus on 5 or more; the Pit's too, and leaving it
+// ends the turn. The move die's faces are all "2".
+const zoneRoll = (id) => ({
+  id,
+  do: 'dice',
+  dice: 'd6',
+  results: [{ id: `${id}r`, min: 5, actions: [{ id: `${id}g`, do: 'goto', space: 'z3' }] }],
+});
+const zoneFile = resultsPath('boardturn-zone.json');
+writeFileSync(
+  zoneFile,
+  JSON.stringify({
+    ...game,
+    id: 'g_boardturn_zone',
+    title: 'Board Zone',
+    rounds: [
+      {
+        ...game.rounds[0],
+        mover: { kind: 'dice', dice: 'Two die', diceId: 'dp2' },
+        spaces: [
+          space('z0', 'Start', 300, 450, ['z1']),
+          space('z1', 'Space 1', 600, 450, ['z2']),
+          space('z2', 'Space 2', 900, 450, ['z3']),
+          space('z3', 'Bonus', 1200, 450, ['z4'], { onLand: [{ id: 'zl3', do: 'score', amount: 100, who: 'party' }] }),
+          space('z4', 'Space 4', 1500, 450, ['z0']),
+        ],
+        zones: [
+          { id: 'zs', name: 'Shadow Realm', slide: { background: { color: '#220033' }, elements: [] }, actions: [zoneRoll('zr1')] },
+          { id: 'zp', name: 'Pit', slide: { background: { color: '#332200' }, elements: [] }, actions: [zoneRoll('zr2')], leaveEndsTurn: true },
         ],
       },
     ],
@@ -489,6 +532,119 @@ try {
       (await said.innerText()) === '?' && (await score(0)).includes('$210'),
       `a secret space runs by itself and the stage's line is "?" (${await said.innerText()} · ${await score(0)})`,
     );
+    assert(errors.length === 0, `no page errors (${errors.join(' | ')})`);
+    await ctx.close();
+  }
+  {
+    section('A roll’s results and zones: the zone’s roll is the blue button, its total’s row next, Leaving ends the turn');
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => errors.push(`[zone] ${e.message}`));
+    await page.goto(pathToFileURL(file).href);
+    await openGameFile(page, zoneFile);
+    await page.getByText(/^Opened “/).waitFor();
+    await editorReady(page);
+    // The editor: the Shadow Realm's roll has its row; ＋ Result… adds one after it (6 or more), Ctrl+Z takes it back.
+    await page
+      .locator('[data-zone-list]')
+      .getByRole('button', { name: /^🌀 Shadow Realm/ })
+      .click();
+    const results = page.locator('[data-zone-panel] [data-roll-results]');
+    await results.waitFor();
+    const rowOf = (i) => results.locator(`[data-result="${i}"]`);
+    assert(
+      (await rowOf(0).getByLabel('Result 1: total').inputValue()) === '5' &&
+        (await rowOf(0).getByLabel('Result 1: which totals').inputValue()) === 'more' &&
+        (await rowOf(0).locator('[data-action]').count()) === 1,
+      'the editor: the zone’s roll shows its result, 5 or more, with its own button (Send to Bonus)',
+    );
+    await results.locator('[data-add-result]').click();
+    assert(
+      (await rowOf(1).getByLabel('Result 2: total').inputValue()) === '6' &&
+        (await rowOf(1).getByLabel('Result 2: which totals').inputValue()) === 'more' &&
+        !(await rowOf(1).locator('[data-add-result]').count()),
+      '＋ Result… adds a row after it, from the next total (6 or more), whose own roll could have no results',
+    );
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Control+z');
+    await until(async () => (await results.locator('[data-result]').count()) === 1 || !(await results.count()), 'Ctrl+Z takes the row back');
+    await page.getByRole('button', { name: '▶ Play' }).click();
+    await startNewGame(page);
+    const banner = stageBoxIn(page).locator('.turn-banner');
+    const said = stageBoxIn(page).locator('[data-stage-said]');
+    /** @param {number} n */
+    const score = (n) => stageBoxIn(page).locator('.strip .card').nth(n).innerText();
+    // (The next d6 comes up `v`: the page's random numbers, as the dice read them.)
+    await page.evaluate(() => {
+      const real = crypto.getRandomValues.bind(crypto);
+      /** @type {any} */ (crypto).getRandomValues = (/** @type {any} */ a) => {
+        const v = /** @type {any} */ (window).__die;
+        if (!v || !(a instanceof Uint32Array) || a.length !== 1) return real(a);
+        a[0] = Math.floor(((v - 0.5) / 6) * 2 ** 32);
+        return a;
+      };
+    });
+    /** @param {number} v */
+    const nextDie = (v) => page.evaluate((x) => /** @type {any} */ ((window).__die = x), v);
+    /** @param {string} to */
+    const sendTurn = (to) => page.locator('[data-turn-box]').getByLabel('Send to').selectOption(to);
+    await banner.filter({ hasText: 'Ann' }).waitFor();
+    await sendTurn('z:zs');
+    await mainButton(page, '🎲 Roll: Shadow Realm ▶').waitFor();
+    assert(
+      (await mainButton(page, '🎲 Roll: Shadow Realm ▶').getAttribute('title'))?.startsWith('Roll the zone’s dice for Ann') &&
+        !(await page.locator('[data-turn-box]').getByLabel('Steps').count()),
+      'Ann in the Shadow Realm: the blue button is its roll (“Roll the zone’s dice for Ann”), and the move roll isn’t shown',
+    );
+    await nextDie(5);
+    await sleep(1100);
+    await page.keyboard.press('n');
+    await mainButton(page, '▶ 5 or more: Send to Bonus').waitFor();
+    assert(true, 'N rolls it; landed on 5, the blue button is its row: ▶ 5 or more: Send to Bonus');
+    // (Once the dice have landed: greyed till then.)
+    await sleep(1600);
+    await page.keyboard.press('n');
+    await mainButton(page, '🎲 Roll ▶').waitFor();
+    // (The dice fade out.)
+    await stageBoxIn(page).locator('.ov').waitFor({ state: 'detached', timeout: 3000 });
+    assert(
+      (await said.innerText()) === 'Ann rolled 5: Send to Bonus',
+      `N runs it: the dice go, Ann is on Bonus and the stage says so (${await said.innerText()}); out of the zone she then rolls and moves (🎲 Roll ▶)`,
+    );
+    await page.keyboard.press('d');
+    await mainButton(page, /^▶ Move Ann: 2$/).waitFor();
+    await page.keyboard.press('Enter');
+    await mainButton(page, 'Next turn ▶').waitFor();
+    await sleep(1100);
+    await page.keyboard.press('n');
+    await banner.filter({ hasText: 'Bob' }).waitFor();
+    // Bob into the Pit, whose Leaving ends the turn: out on a 6, his turn is played.
+    await sendTurn('z:zp');
+    await mainButton(page, '🎲 Roll: Pit ▶').waitFor();
+    await nextDie(6);
+    await page.keyboard.press('d');
+    await mainButton(page, '▶ 5 or more: Send to Bonus').waitFor();
+    await sleep(1600);
+    await page.keyboard.press('n');
+    await mainButton(page, 'Next turn ▶').waitFor();
+    assert(
+      (await said.innerText()) === 'Bob rolled 6: Send to Bonus' && !(await score(1)).includes('$100'),
+      `D rolls the Pit’s dice too; out on a 6, Leaving ends the turn: Next turn ▶, Bonus’s +$100 not run (${await said.innerText()} · ${await score(1)})`,
+    );
+    await sleep(1100);
+    await page.keyboard.press('n');
+    await banner.filter({ hasText: 'Ann' }).waitFor();
+    assert(!(await said.count()), 'a new turn: the stage’s line goes');
+    // No row: Next ▶ puts the dice away, the stage says the roll, the turn is over.
+    await sendTurn('z:zs');
+    await mainButton(page, '🎲 Roll: Shadow Realm ▶').waitFor();
+    await nextDie(3);
+    await page.keyboard.press('d');
+    await mainButton(page, 'Next ▶').waitFor();
+    await sleep(1600);
+    await page.keyboard.press('n');
+    await mainButton(page, 'Next turn ▶').waitFor();
+    assert((await said.innerText()) === 'Ann rolled 3', `a total with no row: Next ▶, the stage says the roll (${await said.innerText()}), then Next turn ▶`);
     assert(errors.length === 0, `no page errors (${errors.join(' | ')})`);
     await ctx.close();
   }

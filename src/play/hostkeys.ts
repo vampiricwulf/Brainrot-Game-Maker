@@ -396,7 +396,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
     keys: [
       [
         'D',
-        'Roll the round’s dice (or spin its wheel; W too): the result fills in the steps. With side dice up (a space’s roll, 🎲 Dice), D rolls those: the move waits until they’re put away',
+        'Roll the round’s dice (or spin its wheel; W too): the result fills in the steps. With side dice up (a space’s roll, 🎲 Dice), D rolls those: the move waits until they’re put away. On the turn of a player in a zone with a roll of its own, D is that roll, once a turn',
       ],
       [
         'N / Shift+N',

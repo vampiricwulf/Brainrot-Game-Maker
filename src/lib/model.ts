@@ -1900,9 +1900,10 @@ export type Action = { id: Id } &
     /**
      * `dice`: standard dice as typed ("2d6"), or saved dice's name. `diceId`: those saved dice, by id (as a board game's
      * Move by: renaming them keeps the link; `dice` then has their name, kept current on load for an older app, which
-     * matches by it).
+     * matches by it). `results`: what each total does (HOST-UX-SPEC 3.4), for dice as typed (saved dice keep their
+     * faces' and totals' own lists); absent or empty: none.
      */
-    | { do: 'dice'; dice: string; diceId?: Id }
+    | { do: 'dice'; dice: string; diceId?: Id; results?: RollResult[] }
     /**
      * `talk`: 💬 Talk: its words, and the object's name as the pop-up's title. Only on an RPG object's buttons; anywhere
      * else it's dropped (repair, paste).
@@ -3477,6 +3478,7 @@ function repairGame(g: Game): void {
         z.slide = repairSlide(z.slide);
         // (Its Buttons list: entries that are buttons, each with an id of its own, as a space's lists.)
         if (z.actions !== undefined) z.actions = ownIds<Action>(z.actions);
+        if (z.leaveEndsTurn !== undefined && z.leaveEndsTurn !== true) delete z.leaveEndsTurn;
       }
     }
     repairRoundRules(r);
@@ -3545,6 +3547,7 @@ function repairGame(g: Game): void {
   repairSavedCards(g);
   linkMoverDice(g);
   linkButtonDice(g);
+  repairRollResults(g);
   repairSoundCues(g, ids);
 }
 
@@ -3694,7 +3697,33 @@ function buttonLists(g: Game): { objects: unknown[]; all: unknown[] } {
       lists.push(isObj(t) && isObj(t.outcome) ? t.outcome.actions : undefined);
   }
   for (const r of g.rounds) if (isBoardGame(r)) lists.push(...savedBoardLists(r));
-  return { objects: objectLists, all: lists };
+  // (And each 🎲 Roll dice button's results' lists, one level down.)
+  const nested = lists.flatMap(actionsIn).flatMap((a) => (a.do === 'dice' && Array.isArray(a.results) ? a.results.filter(isObj).map((r) => r.actions) : []));
+  return { objects: objectLists, all: [...lists, ...nested] };
+}
+
+/**
+ * A 🎲 Roll dice button's results as saved (HOST-UX-SPEC 3.4): rows that are objects, each with an id of its own, a
+ * `min` and `max` that are numbers, words that are text and a list of buttons, which holds no results of its own; none
+ * left, or on any other button, they go.
+ */
+function repairRollResults(g: Game): void {
+  for (const a of buttonLists(g).all.flatMap(actionsIn)) {
+    if (a.results === undefined) continue;
+    if (a.do !== 'dice' || !Array.isArray(a.results)) {
+      delete a.results;
+      continue;
+    }
+    const rows = ownIds<RollResult>(a.results);
+    for (const r of rows as unknown as Record<string, unknown>[]) {
+      for (const k of ['min', 'max'] as const) if (r[k] !== undefined && !(typeof r[k] === 'number' && Number.isFinite(r[k]))) delete r[k];
+      if (r.label !== undefined && typeof r.label !== 'string') delete r.label;
+      r.actions = ownIds<Action>(r.actions);
+      for (const x of r.actions as Record<string, unknown>[]) delete x.results;
+    }
+    if (rows.length) a.results = rows;
+    else delete a.results;
+  }
 }
 
 /**
@@ -4075,6 +4104,29 @@ export interface BoardSpace {
 }
 
 /** An area off the board (the Shadow Realm) where players are sent until they escape. */
+/**
+ * A row of a 🎲 Roll dice button's results (HOST-UX-SPEC 3.4): the totals it is for (`min` to `max`, either open: "5 or
+ * more" is `{ min: 5 }`, "6" is `{ min: 6, max: 6 }`, "2 or less" is `{ max: 2 }`), its words (optional) and what it does.
+ * Rows are read top to bottom and the first that fits wins. A row's list never holds a roll with results of its own.
+ */
+export interface RollResult {
+  id: Id;
+  min?: number;
+  max?: number;
+  label?: string;
+  actions: Action[];
+}
+
+/** The row of `results` a total falls in: the first that fits (none: undefined). */
+export function resultFor(results: readonly RollResult[] | undefined, total: number): RollResult | undefined {
+  return results?.find((r) => total >= (r.min ?? -Infinity) && total <= (r.max ?? Infinity));
+}
+
+/** Each 🎲 Roll dice button's results' lists in `list` (one level: a row's list holds no results of its own). */
+export function resultLists(list: readonly Action[] | undefined): Action[][] {
+  return (list ?? []).flatMap((a) => (a.do === 'dice' ? (a.results ?? []).map((r) => r.actions) : []));
+}
+
 export interface BoardZone {
   id: Id;
   name: string;
@@ -4085,6 +4137,11 @@ export interface BoardZone {
    * it: one plain list, as nobody passes or lands on a zone. Absent or empty: none (an older version keeps it unread).
    */
   actions?: Action[];
+  /**
+   * Leaving ends the turn (HOST-UX-SPEC 3.4): a player sent out of here on their turn doesn't also roll and move (their
+   * turn is played). Absent: they then roll and move, as before it.
+   */
+  leaveEndsTurn?: true;
 }
 
 export interface BoardGameRound extends RoundRules {
@@ -4163,6 +4220,12 @@ export interface BoardGameState {
     played?: true;
     said?: string;
   };
+  /**
+   * The stage's line with no move made this turn (HOST-UX-SPEC 3.4): what a roll's results came to, for a player in a
+   * zone ("Ann rolled 5: escape"). A move's own line (`last.said`) is shown instead once there is a move; Next turn ▶
+   * clears it.
+   */
+  said?: string;
   /** How many times the turn has changed (Next turn, Previous turn): a move counts for the turn it was made in. */
   turns?: number;
   /** The zone on screen instead of the board (null: the board). */

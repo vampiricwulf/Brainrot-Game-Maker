@@ -134,6 +134,8 @@ const act: GoActs = {
   nextTurn: () => did.push('nextturn'),
   prevTurn: () => did.push('prevturn'),
   boardRoll: () => did.push('boardroll'),
+  zoneRoll: () => did.push('zoneroll'),
+  rollResult: () => did.push('rollresult'),
   boardMove: (steps, way) => did.push(`move ${steps}${way ? ` ${way}` : ''}`),
   boardOwed: (next) => did.push(next ? 'landing next' : 'landing'),
   skipTurn: (said) => did.push(said ? `skipturn ${said}` : 'skipturn'),
@@ -2551,6 +2553,62 @@ describe('a board game’s turn: the blue button walks it (HOST-UX-SPEC 3.2)', (
     expect(boardKeyAsks(null, 10_400, step('Next turn ▶'), false)).toBe(false);
     expect(boardKeyAsks(was, 10_400, step('Next turn ▶'), true)).toBe(false);
     expect(boardKeyAsks(was, 10_400, step('Moving…', 'Still moving'), false)).toBe(false);
+  });
+
+  it('a zone with a roll (HOST-UX-SPEC 3.4): 🎲 Roll: Shadow Realm ▶ (D) for whoever is in it, once a turn; none: Next turn ▶', () => {
+    const { g, s, round, at } = playing();
+    const zone = round.zones[0];
+    zone.actions = [
+      { id: 'n1', do: 'note', text: 'Escape on 5+' },
+      { id: 'r1', do: 'dice', dice: 'd6', results: [{ id: 'x', min: 5, actions: [{ id: 'g', do: 'goto', space: round.spaces[3].id }] }] },
+    ];
+    sendNow(g, s, ['a'], { zone: 'shadow' });
+    const st = mainStep(at())!;
+    expect([blue(st), st.verb.title]).toEqual(['🎲 Roll: Shadow Realm ▶ · turnstep · ◀ Previous turn | Skip the turn', 'Roll the zone’s dice for Ann (D)']);
+    did = [];
+    st.run();
+    expect(did).toEqual(['zoneroll']);
+    // Made this turn: Next turn ▶.
+    expect(blue(mainStep(at({}, { zoneRolled: true })))).toBe('Next turn ▶ · turn · ◀ Previous turn');
+    // A wheel: 🎡 Spin: …; no roll at all: Next turn ▶.
+    const w = newWheel('Escape');
+    g.wheels.push(w);
+    zone.actions = [{ id: 'w1', do: 'wheel', wheel: w.id }];
+    expect(mainStep(at())!.verb.label).toBe('🎡 Spin: Shadow Realm ▶');
+    zone.actions = [{ id: 'n1', do: 'note', text: 'Wait it out' }];
+    expect(blue(mainStep(at()))).toBe('Next turn ▶ · turn · ◀ Previous turn');
+  });
+
+  it('dice with results landed: the total’s row is the blue button (“▶ 5 or more: Send to Bonus”), greyed while they roll; no row: Next ▶', () => {
+    const { round, live, at } = playing();
+    round.spaces[3].name = 'Bonus';
+    const roll = (total: number) => {
+      openDice(live, quickDice(6, 1));
+      const o = live.overlay!;
+      if (o.kind !== 'dice') throw new Error('no dice');
+      o.results = [
+        { id: 'x', min: 5, actions: [{ id: 'g', do: 'goto', space: round.spaces[3].id }] },
+        { id: 'y', min: 2, max: 2, label: 'so close', actions: [] },
+      ];
+      o.roll = { dice: [{ sides: 6, value: total }], total };
+      o.startedAt = Date.now();
+      return o;
+    };
+    roll(5);
+    expect(blue(mainStep(at({ now: Date.now() })))).toBe('▶ 5 or more: Send to Bonus · tool · Still rolling: wait for it to land');
+    let st = mainStep(at())!;
+    expect([st.verb.label, st.verb.title]).toEqual(['▶ 5 or more: Send to Bonus', 'Run this result, and the dice go']);
+    did = [];
+    st.run();
+    expect(did).toEqual(['rollresult']);
+    roll(2);
+    expect(mainStep(at())!.verb.label).toBe('▶ 2: so close');
+    roll(3);
+    st = mainStep(at())!;
+    expect(st.verb.label).toBe(FLOW.next.label);
+    did = [];
+    st.run();
+    expect(did).toEqual(['rollresult']);
   });
 });
 

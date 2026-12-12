@@ -412,6 +412,7 @@
     sideTool,
   } from './boardgame/bgops';
   import { boardEdit, editAt, setEditing } from './boardgame/boardedit.svelte';
+  import { zoneRolled } from './boardgame/zoneturn.svelte';
   import { partnerUpVerbs, playerMenu, revealVerbs, type SeatPhone } from './playermenu';
   import { makeUp, passUp, rollUp, type UpHost } from './whosup';
   import { padMove } from './numpad';
@@ -3499,6 +3500,8 @@
     nextTurn: () => boardTurn(1),
     prevTurn: () => boardTurn(-1),
     boardRoll: () => moveRoll(),
+    zoneRoll: () => void midgame.zoneRoll(),
+    rollResult: () => midgame.rollResult(),
     boardMove: (steps, way) => boardMoveBy(steps, way),
     boardOwed: (next) => boardOwed(next),
     skipTurn: (said) => {
@@ -3701,7 +3704,13 @@
       final: { teams: pregameTeams, wagerPhones, clock: finalTimeLeft() },
       board:
         session.phase === 'boardgame'
-          ? { editing: boardEdit.on, steps: bgSteps, noNumber: bgNoNumber, question: bgQuestion?.turn === bgAmountKey ? bgQuestion : null }
+          ? {
+              editing: boardEdit.on,
+              steps: bgSteps,
+              noNumber: bgNoNumber,
+              question: bgQuestion?.turn === bgAmountKey ? bgQuestion : null,
+              zoneRolled: ((bs) => !!bs && zoneRolled(session.currentRound, bs))(boardNow(game, session).bs),
+            }
           : null,
       // (The controls hidden: a wager missing is said in a toast, naming whose, with no box under it.)
       controlsHidden: hideControls,
@@ -7402,6 +7411,8 @@
    */
   function moveRoll(): void {
     if (session.intro) return hint('Start the round first (N, or click the title card)');
+    // (The turn of a player in a zone: the zone's own roll, once, HOST-UX-SPEC 3.4.)
+    if (!toolOverlay(app.live) && midgame.zoneRoll()) return;
     const why = rollMover(game, session, app.live);
     // (Each says what to do first, as Enter's do: it goes once the way is picked, N is pressed…)
     if (why) hint(why);

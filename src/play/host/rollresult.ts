@@ -1,0 +1,103 @@
+// A 🎲 Roll dice button's results in a show (HOST-UX-SPEC 3.4): once the dice land, the row its total falls in is the
+// blue button's ("▶ 5 or more: Send to Bonus"), run as one step for whoever the roll was for, the dice put away; the
+// board game's stage says what came of it ("Ann rolled 5: escape"; no row: "Ann rolled 3").
+import { panelWords, runAction, type RunContext } from '../../lib/actions';
+import type { Live, Overlay } from '../../lib/live';
+import { logged } from '../../lib/toolset';
+import { nameList, playerName } from '../../lib/session';
+import { resultFor, type Game, type RollResult, type Session } from '../../lib/model';
+import { currentPlayer } from '../../lib/boardgame';
+import { boardNow, cutSaid, selfRuns } from '../boardgame/bgops';
+import { rpgNow } from '../rpg/hostops';
+import { offersIn } from './offered.svelte';
+
+/** The totals a row is for, in words: "5 or more", "6", "2 or less", "3 to 4" (neither end: "any total"). */
+export function resultHead(r: Pick<RollResult, 'min' | 'max'>): string {
+  const { min, max } = r;
+  if (min !== undefined && max !== undefined) return min === max ? String(min) : `${min} to ${max}`;
+  if (min !== undefined) return `${min} or more`;
+  if (max !== undefined) return `${max} or less`;
+  return 'any total';
+}
+
+/** What a row does, as the panel may say it (`hush`: one window): its words, else its buttons' ("Send to Bonus"). */
+export function resultWords(game: Game, session: Session, r: RollResult, hush: boolean, teams = false): string {
+  return r.label?.trim() || r.actions.map((a) => panelWords(game, session, a, hush, teams)).join(', ') || 'nothing';
+}
+
+/** The dice up with results, landed or not, and the row their total falls in (none: `row` undefined). */
+export function rollRow(o: Overlay | null | undefined): { o: Extract<Overlay, { kind: 'dice' }>; total: number; row: RollResult | undefined } | null {
+  if (o?.kind !== 'dice' || !o.results?.length || !o.roll) return null;
+  return { o, total: o.roll.total, row: resultFor(o.results, o.roll.total) };
+}
+
+/** Its row runs by itself in a round whose spaces act by themselves: every button in it needs no judgment (selfRuns). */
+export const rowSelfRuns = (game: Game, row: RollResult): boolean => row.actions.every((a) => selfRuns(a, game));
+
+/** Where it runs: who for, the board and world as the round has them, the words' masks. */
+export interface ResultWhere {
+  game: Game;
+  session: Session;
+  live: Live;
+  selected: string[];
+  teams: boolean;
+  /** An audience window is open (none: the panel is on stream, the words masked). */
+  dual: boolean;
+}
+
+/**
+ * The dice's row run (HOST-UX-SPEC 3.4): the dice go first (what the row puts up stays), then its buttons, one step,
+ * for whoever the roll was for (else whose turn it is), and the stage's line says what came of it. No row: the dice go
+ * and the line says the roll. Returns what to tell the host (null: no dice with results up).
+ */
+export function runRollResult(w: ResultWhere): string | null {
+  const { game, session, live, selected, teams, dual } = w;
+  const r = rollRow(live.overlay);
+  if (!r) return null;
+  const { o, total, row } = r;
+  live.overlay = null;
+  const { round, bs } = boardNow(game, session);
+  const turn = bs ? currentPlayer(bs) : undefined;
+  const who = o.tagged?.length ? [...o.tagged] : turn ? [turn] : [];
+  const names = nameList(who.map((id) => playerName(session, id)));
+  const say = (text: string) => {
+    if (!bs) return;
+    if (bs.last) bs.last.said = cutSaid(text);
+    else bs.said = cutSaid(text);
+  };
+  const rolled = names ? `${names} rolled ${total}` : `Rolled ${total}`;
+  if (!row) {
+    say(rolled);
+    return `${o.name}: ${total}, no result`;
+  }
+  const { world, st } = rpgNow(game, session);
+  const ctx: RunContext = {
+    game,
+    session,
+    live,
+    world,
+    st,
+    ...(round && bs ? { board: round, bs } : {}),
+    selected,
+    chosen: who,
+    teams,
+    hide: !dual,
+    ...offersIn(session, round ? 'land' : undefined, bs),
+  };
+  const head = `${o.name} → ${resultHead(row)}`;
+  const [text, quiet] = [false, true].map((h) => `${head}: ${resultWords(game, session, row, h, teams)}`);
+  let said: string[] = [];
+  logged(
+    session,
+    text,
+    () => {
+      said = row.actions.map((a) =>
+        runAction(ctx, a, `${head}: ${panelWords(game, session, a, false, teams)}`, `${head}: ${panelWords(game, session, a, true, teams)}`),
+      );
+      say(`${rolled}: ${resultWords(game, session, row, true, teams)}`);
+    },
+    undefined,
+    quiet === text ? undefined : quiet,
+  );
+  return said.filter(Boolean).join(' · ') || (dual ? text : quiet);
+}

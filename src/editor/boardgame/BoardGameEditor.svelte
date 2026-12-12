@@ -1320,6 +1320,22 @@
             </div>
             <h5>Buttons <span class="muted small">(on its card in play, and on the turn of a player in it · e.g. Escape: roll dice)</span></h5>
             <ActionListEditor bind:actions={zonePicked.actions} board={round} zone />
+            <!-- (Off: a player sent out of it on their turn then rolls and moves, as before it. HOST-UX-SPEC 3.4.) -->
+            <label class="check small" title="On: a player sent out of here on their turn doesn’t also roll and move"
+              ><input
+                type="checkbox"
+                checked={!!zonePicked.leaveEndsTurn}
+                data-leave-ends-turn
+                onchange={(e) => {
+                  const on = e.currentTarget.checked;
+                  const zp = zonePicked;
+                  step(`${zp.name}: Leaving ends the turn: ${on ? 'on' : 'off'}`, () => {
+                    if (on) zp.leaveEndsTurn = true;
+                    else delete zp.leaveEndsTurn;
+                  });
+                }}
+              /> Leaving ends the turn</label
+            >
             <label class="field"
               >Host notes (off stream, except in a single window)<textarea
                 rows="2"
