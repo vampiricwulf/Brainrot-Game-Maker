@@ -16,9 +16,13 @@ line only when spending it does something (3.4's rule); without its token menu's
 the Bank's "What Ann holds" is in the tools row's Bank with one player picked (in 👥 Players her card is beside it);
 ✎ Edit players folds the roster only where there are cards (a game with tokens or stats, RPG and board game rounds),
 and ✎ Rename… or F2 opens it for that time. Needs a token (4.5) asks which holder on an RPG object's card (and
-Shift+click or Run it anyway there); a board game's space, zone and owed buttons name it and run for the holder, but
-say two holders or nobody in words (select one and press again). In one window with a 🔒 token, two candidates are
-asked "Who is it for?" among those it's for, never only the holders. The owner's four answers are the last section;
+Shift+click or Run it anyway there); a board game's space, zone and owed buttons name it and run only for whom they
+name (selected, else whose turn it is: no holder elsewhere on the board), say two holders or nobody in words (select
+one and press again), and Shift+click runs them without it (no Run it anyway: a toast has no button); ▶ Run all and
+the blue button never overrule, run nothing of a list while a token stops one of it, and a list with such a button
+never runs by itself. A button for Everyone or The party runs for them all: a pick (or the selection) says whose
+token pays. In one window with a 🔒 token, two candidates are asked "Who is it for?" among those it's for, never only
+the holders, and a button's tooltip is the same whether the one picked holds it or not. The owner's four answers are the last section;
 where the audit's text and an answer differ, the answer wins. Every claim about "today" below is read from code in
 `main` at `0699441c` (v2.77.0), or measured in the app built from it. Every line number comes with the function's name
 or the words on the line: **find the place by those**, not by the number.

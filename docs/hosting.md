@@ -896,8 +896,12 @@ names (**🛒 Shop…** is on the tools row).
   holds 🗝 Old key" with **Run it anyway** (or Shift+click the button to run it without the token). With Uses it up the
   same step takes the token: "Bob uses 🗝 Old key: Party through Gate", one `Ctrl+Z`. In one window a 🔒 token is "a
   token" and nothing says who holds one: it asks whom it's for as any button does, then says "Bob uses a token: …" or
-  "Nobody here holds it". A board game's space and zone buttons name what they need and run for the holder the same
-  way; there two holders or nobody are said in words: select the one to use theirs and press it again. A door that leads two places has a 🚪 Go through for each, "🚪 Go through to Cave (party)"; in
+  "Nobody here holds it". A button for Everyone or The party goes to them all: with two holders, the one you pick (or
+  select) pays. A board game's space and zone buttons, and the move's, name what they need and run for the one they're
+  for (the selected player, else whose turn it is) when they hold it, never for a holder elsewhere on the board; two
+  holders or nobody are said in words: select the one to use theirs and press it again, or Shift+click the button to
+  run it without. ▶ Run all and the blue button run none of a list while one of it waits on a token, and with Spaces
+  act by themselves such a list waits on the blue button. A door that leads two places has a 🚪 Go through for each, "🚪 Go through to Cave (party)"; in
   one window one to a screen the party hasn't been to yet reads "🚪 Go through, way 2 (party)" until they have, and a
   lever's 🚪 Go to a screen reads "Go to ? (not visited)". A locked door asks on its card before anyone goes through,
   and plays the door sound. A **💠 Tokens** pile (10 🪙 Gold, a 🧪 Potion) is picked up
