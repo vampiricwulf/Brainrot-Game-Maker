@@ -122,6 +122,7 @@
     overlay,
     coverable = false,
     gives = false,
+    rewardhint = false,
     quiet = false,
     stageitems = false,
     previewabove = '',
@@ -191,6 +192,8 @@
      * answer, a board game zone's screen.
      */
     gives?: boolean;
+    /** A tile's slide: a 💠 Prize's settings point to 🎁 in the tile's head (Inspector's `rewardhint`). */
+    rewardhint?: boolean;
     /**
      * On stream (the stage's items edited in play, in one window): nothing here names a file. A picture, video, sound
      * or font is taken from this computer, in the computer's own window, not from the game's files (the picker lists
@@ -1730,6 +1733,7 @@
         {game}
         coverable={coverable === true && !onCard}
         {gives}
+        {rewardhint}
         card={onCard}
         onTile={themedBg && !slide.background.color && !slide.background.gradient && !slide.background.image}
         fit={fits[single.id]}

@@ -50,6 +50,7 @@
     objectsection,
     coverable = false,
     gives = false,
+    rewardhint = false,
     aligns,
     card = false,
     naming = $bindable(null),
@@ -83,6 +84,8 @@
      * Slides round's, a zone's screen).
      */
     gives?: boolean;
+    /** A tile's slide: the 💠 Prize section points to 🎁 in the tile's head for tokens that come with a ✔ Right. */
+    rewardhint?: boolean;
     /** Move it to the slide's edges or middle: shown with X and Y. */
     aligns?: Snippet;
     /** A 🤫 card's item: Sound only isn't offered (a phone plays a card's YouTube video in YouTube's own player). */
@@ -781,7 +784,7 @@
           In play you hand it out yourself: the host panel gets a Give button for it once viewers can see it. Nothing says what it is before that.
         </p>
         {#if el.kind === 'text'}<p class="hint">These words are yours: they don’t change if the token is renamed.</p>{/if}
-        {#if rewardsOffered(game)}<p class="hint">For tokens that come with a ✔ Right, use 🎁 in the tile’s head.</p>{/if}
+        {#if rewardhint && rewardsOffered(game)}<p class="hint">For tokens that come with a ✔ Right, use 🎁 in the tile’s head.</p>{/if}
       {/if}
     </section>{/if}
 

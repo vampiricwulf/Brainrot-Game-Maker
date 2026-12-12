@@ -71,15 +71,17 @@ describe('which slides offer 💠 Prize', () => {
 
   it('a tile’s question slide, whatever its Type, but not an Everyone wagers tile’s; a Final’s and a Slides round’s (HOST-UX-SPEC 2.4)', () => {
     expect(offered()).toBe(true);
+    // (Only a tile's slide points to 🎁 in the tile's head.)
+    expect(mounted.slide.rewardhint).toBe(true);
     expect(offered({ noAnswer: true })).toBe(true);
     expect(offered({ noAnswer: undefined, type: 'dailyDouble' })).toBe(true);
     expect(offered({ type: 'standard', wager: true })).toBe(false);
     mounted.slide = {};
     void render(FinalEditor, { props: { round: app.game.rounds[1] as FinalRound } }).body;
-    expect([mounted.slide.coverable, mounted.slide.gives]).toEqual([true, true]);
+    expect([mounted.slide.coverable, mounted.slide.gives, mounted.slide.rewardhint]).toEqual([true, true, false]);
     mounted.slide = {};
     void render(SlidesEditor, { props: { round: newSlidesRound() } }).body;
-    expect([mounted.slide.coverable, mounted.slide.gives, typeof mounted.slide.tools]).toEqual([true, true, 'function']);
+    expect([mounted.slide.coverable, mounted.slide.gives, typeof mounted.slide.tools, mounted.slide.rewardhint]).toEqual([true, true, 'function', undefined]);
   });
 
   it('a tile’s answer slide too (HOST-UX-SPEC 2.4), never its cards; every slide of a 📽️ Just slides tile', () => {
@@ -110,9 +112,9 @@ describe('which slides offer 💠 Prize', () => {
 });
 
 describe('the 💠 Prize section', () => {
-  const section = (el: SlideElement, gives = true) => {
+  const section = (el: SlideElement, gives = true, rewardhint = true) => {
     const { body } = render(Inspector, {
-      props: { el, game: app.game, gives, coverable: true, onorder: () => {}, onreplace: () => {}, onuploadfont: () => {} },
+      props: { el, game: app.game, gives, rewardhint, coverable: true, onorder: () => {}, onreplace: () => {}, onuploadfont: () => {} },
     });
     return /<section data-prize-settings.*?<\/section>/s.exec(body)?.[0] ?? '';
   };
@@ -137,6 +139,8 @@ describe('the 💠 Prize section', () => {
     expect(many).toMatch(/How many.*value="3"/s);
     expect(words(many)).toContain('In play you hand it out yourself: the host panel gets a Give button for it once viewers can see it.');
     expect(words(many)).toContain('For tokens that come with a ✔ Right, use 🎁 in the tile’s head.');
+    // (Not on a slide that has no tile: a Slides round's, a Final's, a zone's screen.)
+    expect(words(section(picture({ gives: { token: 'tix', qty: 3 } }), true, false))).not.toContain('🎁 in the tile’s head');
     expect(many).not.toContain('These words are yours');
     const one = section({ ...newTextEl('Mario!'), gives: { token: 'mario' } });
     expect(one).not.toContain('How many');

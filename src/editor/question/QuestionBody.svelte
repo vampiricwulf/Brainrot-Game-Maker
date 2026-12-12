@@ -327,6 +327,7 @@
     <SlideEditor
       coverable
       gives={prizes}
+      rewardhint={tile}
       tools={prizes ? prizeTools : undefined}
       slide={shown === 'card' ? card! : shown === 'a' ? holder.answerSlide : qslide}
       {styletargets}
