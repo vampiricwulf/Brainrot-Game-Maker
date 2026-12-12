@@ -51,6 +51,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
+- Board game: when a space's one-of-a-kind token isn't given ("Ann has Crown: not given"), the stage's line no longer says it was ("Bob: Crown +1").
 - A 🎲 Roll dice button's result for "Host picks who" with nobody picked (and no turn to go by) asks who it's for and keeps the dice up: pick a player (1–9) and press again. The dice used to go and the result was lost.
 - Board game, one window: with a side die's, a wheel's, a question's or a shop's box up over the blue button's column, the Amount row's ✔ Right / ✘ Wrong (＋ Give / − Take) are whole again at laptop sizes (they were cut off under the tools row), and the shop's box shows its Buy row first, in sight, its buyer row under it.
 - Board game on a phone: with the player chips in, the round's box has room again, its 🎲 Roll in sight and the bar with 🚪 Exit on screen. Held upright, two rows of chips give way to one (the rest scroll) and the how-to keeps to one line; on its side (under 640 px tall) the how-to goes up beside the round's name and the turn's first line keeps to one line. (60aa9d3)

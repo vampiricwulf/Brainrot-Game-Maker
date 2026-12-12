@@ -371,8 +371,11 @@ export function runSpace(
       text,
       () => {
         const shown = actsShown(seen, space, run, hide);
+        // (A one of a kind someone else holds isn't given, "Ann has Crown: not given": the line leaves it out.)
+        const notGiven: Action[] = [];
         said = run.flatMap((a) => {
           const r = runAction(ctx, a, ...spaceActText(game, seen, space, a, on, !!ctx.teams, session));
+          if (r && r.split(' · ').every((part) => part.endsWith(': not given'))) notGiven.push(a);
           return shown.includes(a) ? [r] : [];
         });
         // (The stage's line, in viewers' words, HOST-UX-SPEC 3.3: with the step, so its Undo takes it away.)
@@ -381,7 +384,7 @@ export function runSpace(
           session,
           spaceSeen(session, round.id),
           space,
-          run.filter((a) => !forOthers.includes(a)),
+          run.filter((a) => !forOthers.includes(a) && !notGiven.includes(a)),
           who,
           on,
           !!ctx.teams,

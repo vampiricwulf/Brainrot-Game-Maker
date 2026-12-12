@@ -1420,6 +1420,20 @@ describe('board game: the stage says what a space did (HOST-UX-SPEC 3.3)', () =>
     expect(overruleHint('Who uses their 🎟 Ticket?')).toBe('Who uses their 🎟 Ticket?');
   });
 
+  it('a one of a kind someone else holds: not given, so the line doesn’t say it was', () => {
+    const { game, session, round, bs } = board();
+    const crown = { ...newStatField('Crown', 'number'), id: 'crown', unique: true as const };
+    game.statFields = [crown];
+    const sp = round.spaces[2];
+    sp.onLand = [{ id: 'x', do: 'stat', field: 'crown', op: 'add', amount: 1, who: 'ask' }];
+    moveNow(game, session, 2);
+    runSpace(game, session, newLive(), sp, ['a']);
+    expect([statNumber(game, session, 'a', crown), bs().last?.said]).toEqual([1, 'Ann: Crown +1']);
+    moveNow(game, session, 2, undefined, 'b');
+    expect(runSpace(game, session, newLive(), sp, ['b'])).toBe('Ann has Crown: not given');
+    expect([statNumber(game, session, 'b', crown), bs().last?.said]).toEqual([0, undefined]);
+  });
+
   it('a kept show’s line that isn’t words is dropped', () => {
     const { game, session, round, bs } = board();
     bs().last = { playerId: 'a', passed: [], landed: round.spaces[1].id, said: 5 as unknown as string };
