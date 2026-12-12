@@ -2,7 +2,7 @@
   The top of 👥 Players, above the players' rows (each with their tokens and stats under it): 🏦 The game, one line with
   the game's and opponents' tokens (host/GameTokens.svelte: a 🏦 Pot, The Boss: HP; right-click one for 👁 Show on the
   plates), and Convert,
-  score to or from any token the players hold, for the players picked here (the ones selected in the host panel to
+  score to or from any token the players hold (in one window, not a prize viewers haven't seen), for the players picked here (the ones selected in the host panel to
   begin with). Every change is one undoable step. In one window (the panel's on stream) a 🔒 token is "🔒 Token 2" with
   its value •••, as on a player's card, and its steps say "a token changed". A 🔒 token's 🔒 is a button, as on a card:
   it asks under the line to reveal it to viewers (masked in one window), 👁 Reveal or Not yet. Under 🏦 The game, folded,
@@ -20,6 +20,7 @@
   import { RememberedFold } from '../../lib/fold.svelte';
   import { textOn } from '../../lib/colors';
   import type { Game, Session } from '../../lib/model';
+  import { prizeHeldBack } from '../../lib/prizes';
   import { gameFields } from '../../lib/toolset';
   import { heldTokens, liveGame, maskedTokenLabel } from '../../lib/tokens';
   import { panelViewer } from '../../lib/visibility';
@@ -45,8 +46,11 @@
   /** The tokens and stats as the show has them (made up during it, shown or hidden on the plates). */
   const live = $derived(liveGame(game, session));
   const counters = $derived(gameFields(live));
-  /** What Convert offers: every token the players hold. */
-  const currencies = $derived(heldTokens(game, session));
+  /**
+   * What Convert offers: every token the players hold, but in one window a prize viewers may not have seen yet (prizes
+   * prizeHeldBack), which it would name. A 🔒 one stays, as "🔒 Token 2".
+   */
+  const currencies = $derived(heldTokens(game, session).filter((f) => !prizeHeldBack(game, session, f, viewer)));
   /**
    * A token's name here: in one window a 🔒 one is "🔒 Token 2" (numbered as on the players' cards), its name kept off
    * stream as its value is.

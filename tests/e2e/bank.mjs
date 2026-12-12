@@ -609,6 +609,15 @@ try {
     !offers.some((o) => /Star/.test(o)) && offers.includes('Mario') && offers.includes('🔒 Token 2'),
     `a card’s ＋ Token… doesn’t name the prize viewers haven’t seen either (${offers.join(' | ')})`,
   );
+  const convert = dlg2.getByRole('group', { name: 'Convert score' });
+  const converts = await convert.evaluate((b) =>
+    [/** @type {HTMLElement} */ (b).innerText, ...[...b.querySelectorAll('*')].flatMap((e) => [...e.attributes].map((a) => a.value))].join(' '),
+  );
+  const toConvert = (await convert.getByRole('combobox', { name: 'Token to convert' }).locator('option').allInnerTexts()).map((o) => o.trim());
+  assert(
+    !/Star/.test(converts) && !toConvert.includes('Star') && toConvert.includes('Mario') && toConvert.includes('🔒 Token 2'),
+    `nor does Convert, in its words, options, titles or attributes (${toConvert.join(' | ')})`,
+  );
   await dragBy(page, masked.locator('[data-bank-token]').filter({ hasText: '🔒 Token 2' }).locator('button'), card2('Bob'));
   assertEq(await toasted(), '🔒 Token 2 wasn’t given to Bob', 'the 🔒 Ring (Ann’s) dragged onto Bob’s card: the one refusal');
   assert(!(await card2('Bob').locator('div.ask').count()), 'nothing asked on the card');

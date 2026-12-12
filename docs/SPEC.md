@@ -1417,8 +1417,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   tokens changed", a refusal "🔒 Token 2 wasn't given to Ann" whatever the cause, and no move is ever asked), and a 🔒
   game token as "🔒 Token 3 •••" in its The game line, as 👥 Players does. A prize viewers may not have seen yet (a
   token a tile's item gives, not a plain count, that nobody holds and that no prize has given this show: prizes
-  `prizeNotOut`, `prizeHeldBack`) isn't named in one window, in the Bank ("＋ Prizes not out yet") or in a player's
-  card's ＋ Token… list. Each step about one keeps a quiet text, which the Log says in one
+  `prizeNotOut`, `prizeHeldBack`) isn't named in one window, in the Bank ("＋ Prizes not out yet"), in a player's
+  card's ＋ Token… list or in 👥 Players' Convert. Each step about one keeps a quiet text, which the Log says in one
   window, so a step taken with the audience window open stays masked once it closes. Selling back is a shop rule that
   asks the same question: a 🔒 token is never bought back. `src/lib/visibility.guard.test.ts` keeps the token and stat
   files (toolset, actions, the RPG views, the shop, the tools row, the phone sheet and 💠 Tokens & stats) from reading
