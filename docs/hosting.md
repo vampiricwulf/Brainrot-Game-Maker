@@ -824,7 +824,8 @@ names (**🛒 Shop…** is on the tools row).
   lever's 🚪 Go to a screen reads "Go to ? (not visited)". A locked door asks on its card before anyone goes through,
   and plays the door sound. A **💠 Tokens** pile (10 🪙 Gold, a 🧪 Potion) is picked up
   up to the token's max; what's left stays on the screen. A pile of the game's own token (an old gold pile that adds
-  to the 🏦 Pot) adds to that one value.
+  to the 🏦 Pot) adds to that one value. A one-of-a-kind token given by hand (the 🏦 Bank, ＋ 1 on a card or its
+  menu, one dropped on a card) takes its pile off the map with it; Ctrl+Z puts both back.
 - **Shops**: right-click a ware on the stage to buy it for a player. A shop charges points or whichever token its
   author picked (🪙 Gold, 🎟 Tickets…). A 🔒 token is "🔒 Token 1" on the stage (no picture), and in one window in the
   shop's box, its menu and what buying one says ("Ann buys a token"); a price or balance in a 🔒 token shows as •••.

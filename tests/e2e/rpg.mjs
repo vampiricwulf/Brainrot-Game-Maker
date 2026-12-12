@@ -461,6 +461,131 @@ async function scoreCards() {
   }
 }
 
+/**
+ * Host-side repairs to an adventure's tokens (docs/HOST-UX-SPEC.md, Package 1), one window: Mario, one of a kind, given by
+ * hand from the 🏦 Bank takes his pile off the map (Ctrl+Z puts it back), a pile of Gold staying (1.9).
+ */
+async function handGives() {
+  section('A one of a kind given by hand takes its pile off the map');
+  const shape = (id, name, x, y, role) => ({
+    id,
+    name,
+    kind: 'shape',
+    shape: 'rect',
+    x,
+    y,
+    w: 160,
+    h: 160,
+    rotation: 0,
+    opacity: 1,
+    zIndex: 1,
+    fill: '#887755',
+    stroke: '#000',
+    strokeWidth: 0,
+    radius: 0,
+    role,
+  });
+  const game = {
+    id: 'g_rpg_hand_gives',
+    version: 2,
+    title: 'RPG hand gives',
+    settings: {
+      allowNegativeScores: true,
+      deductOnWrong: true,
+      defaultTimerSeconds: null,
+      finalTimerSeconds: 30,
+      currencySymbol: '$',
+      rollOffDie: 20,
+      pickerFollowsAward: true,
+      timerAutoStart: true,
+      roundIntro: { titleCard: false, tileFill: false, categoryReveal: 'click' },
+      maxPlayers: 8,
+    },
+    players: ['Ann', 'Bob'].map((name, i) => ({ id: `p${i + 1}`, name, color: ['#e6194b', '#3cb44b'][i] })),
+    rounds: [{ id: 'r_rpg', name: 'Adventure', mode: 'rpg', world: 'w1' }],
+    media: [],
+    audio: {},
+    wheels: [],
+    dice: [],
+    theme: {},
+    statFields: [
+      { id: 'f_gold', name: 'Gold', type: 'number', start: 0, min: 0, symbol: '🪙', audience: 'sheet', display: 'counter' },
+      { id: 'f_mario', name: 'Mario', type: 'number', start: 0, min: 0, max: 1, unique: true, audience: 'sheet', display: 'counter' },
+    ],
+    worlds: [
+      {
+        id: 'w1',
+        name: 'World',
+        maps: [
+          {
+            id: 'm1',
+            name: 'Overworld',
+            cols: 1,
+            rows: 1,
+            screens: [
+              {
+                id: 's_start',
+                name: 'Start',
+                col: 0,
+                row: 0,
+                slide: {
+                  background: { color: '#2f6b3a' },
+                  elements: [
+                    shape('el_mario', 'Mario', 300, 300, { class: 'item', item: 'f_mario', qty: 1 }),
+                    shape('el_gold', 'Gold pile', 900, 300, { class: 'item', item: 'f_gold', qty: 5 }),
+                  ],
+                },
+              },
+            ],
+            visibility: 'discovered',
+            showExits: true,
+            revealNeighbors: false,
+            diagonals: false,
+            wrap: false,
+            transition: 'cut',
+          },
+        ],
+      },
+    ],
+  };
+  const gameFile = resultsPath('rpg-hand-gives.json');
+  writeFileSync(gameFile, JSON.stringify(game));
+  const ctx = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
+  try {
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errors.push(`[hand gives] ${e.message}`));
+    await p.goto(pathToFileURL(file).href);
+    await openGameFile(p, gameFile);
+    await p.getByText(/^Opened “/).waitFor();
+    await editorReady(p);
+    await p.getByRole('button', { name: '▶ Play' }).click();
+    await p.getByRole('button', { name: 'Start game ▶' }).waitFor();
+    await p.locator('.mode', { hasText: 'Single window' }).click();
+    await p.getByRole('button', { name: 'Start game ▶' }).click();
+    await p.locator('.rh').waitFor();
+    const objs = () => p.locator('.rh .objs').innerText();
+    assert((await objs()).includes('Mario') && (await objs()).includes('Gold pile'), `Mario's pile and the Gold lie on the screen (${await objs()})`);
+    // 🏦 Bank: Ann, then Mario. His pile goes with the give; the Gold stays.
+    await p.locator('body').click({ position: { x: 5, y: 5 } });
+    await p.keyboard.press('Shift+B');
+    const bankBox = toolsRowIn(p).getByRole('dialog', { name: 'Bank' });
+    await bankBox.waitFor();
+    await bankBox.locator('[data-bank-name="p1"]').click();
+    await bankBox.locator('[data-bank-token="f_mario"] button').first().click();
+    await toastsIn(p, { hasText: 'Ann: Mario +1' }).waitFor();
+    await p.keyboard.press('Escape');
+    await bankBox.waitFor({ state: 'detached' });
+    await until(async () => !(await objs()).includes('Mario'), { what: 'Mario’s pile gone' });
+    assert((await objs()).includes('Gold pile'), 'Mario given from the Bank: his pile is off the map, the Gold pile stays');
+    await p.keyboard.press('Control+z');
+    await until(async () => (await objs()).includes('Mario'), { what: 'Mario’s pile back' });
+    assert(true, 'Ctrl+Z takes Mario back and puts his pile back');
+    await p.close();
+  } finally {
+    await ctx.close();
+  }
+}
+
 /** The big world's checklist lines, read as it opens in the editor (checked at the end). */
 let bigWorldChecklist = '';
 
@@ -3672,6 +3797,7 @@ try {
   await screenButton();
   await doorWays();
   await scoreCards();
+  await handGives();
   assert(!errors.length, 'no page errors with hidden objects' + (errors.length ? `: ${errors.join('; ')}` : ''));
   assert(!/Pot pile|points nowhere/.test(bigWorldChecklist), `the big world's checklist doesn't flag the pile of the game's own token (${bigWorldChecklist})`);
   console.log('rpg: all passed');

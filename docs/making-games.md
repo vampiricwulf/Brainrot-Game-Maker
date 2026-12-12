@@ -132,6 +132,8 @@ For a wall of cards to choose from: put the pictures on a tile's slide (📽️ 
 In play you turn a card, and the host panel gets a button that gives its token to the player you picked, or to whoever
 picked the tile. You give any of them, or none. Nothing names a prize before viewers see it; the 🖨 Answer key says what
 every card holds. (For tokens that come with a ✔ Right, all of them at once, use the tile's 🎁 Gives… instead.)
+A new token named as one the game has already gives that one, and says so; a picture given the name of a token with
+no picture of its own becomes its picture too, in the same step.
 
 An older version of the app shows the pictures and gives nothing: hand the tokens out by hand there.
 

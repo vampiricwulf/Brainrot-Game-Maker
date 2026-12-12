@@ -21,6 +21,8 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - The check's "Don't ask about landings again" says that Next turn ▶ will skip them, and each skipped landing is said.
 - A token made up during a show is on a score plate only while that player holds some (it read "Mushroom 0" on every plate), has no "▶ Spend 1" that did nothing, and is toasted when given from 👥 Players.
 - Bank: a new token's name waits for you to click who gets it, and a name the game already has gives that token.
+- Editor: on a tile, a picture given an existing token's name becomes that token's picture if it had none.
+- A one-of-a-kind token given from the Bank or a player's card takes its pile off the map (Undo puts it back).
 
 ## 2026-12-11
 

@@ -35,12 +35,20 @@ export function prizeItem(f: StatField, on: readonly SlideElement[] = []): Slide
 
 /**
  * The token called `name` given to `use`: a new one (on the plates, one of a kind, with the picture `media`), in one step
- * called `label`; or the one of that name this game has, with a toast that says so.
+ * called `label`; or the one of that name this game has, with a toast that says so. That one with no picture of its own,
+ * called with a picture, takes it as its picture in the same step (HOST-UX-SPEC 1.8).
  */
 export function usePrizeToken(name: string, label: string, use: (f: StatField) => void, media?: Id): void {
   const game = editedGame();
   const was = tokenNamed(game, name);
   if (!was) return step(label, () => use(newPrizeToken(game, name, media).f));
+  if (media && !was.icon) {
+    step(`“${was.name}” gets this picture, which gives it`, () => {
+      was.icon = media;
+      use(was);
+    });
+    return void toast(`“${was.name}” is a token already: this picture gives it now, and is its picture`);
+  }
   step(null, () => use(was));
   toast(`“${was.name}” is a token already: this picture gives it now`);
 }

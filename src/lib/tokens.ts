@@ -154,10 +154,13 @@ export function uniqueOffer(game: Game, session: Session, f: StatField, to: stri
  * GAME_OWNER, or any player, for a game or opponent token); in one window a 🔒 one's step says "Ann’s tokens changed".
  * Past "never goes down from play", never past its min or max; one of a kind someone else holds isn't given (see
  * uniqueOffer). Nothing changed: no step, and what to tell the host (by `viewer`'s eyes: a masked one isn't told the
- * number); else null. Going down plays the hurt sound (`live`).
+ * number); else null. Going down plays the hurt sound (`live`). Every give by hand comes here (the Bank, ＋ 1 on a card
+ * or in its menu, a token dropped on a card), so a one of a kind given takes its piles off the map here, in the give's
+ * step (takeUniquePiles).
  */
 export function giveToken(game: Game, session: Session, playerId: string, f: StatField, n = 1, viewer: Viewer = PANEL_VIEWER, live?: Live): string | null {
-  return bump(game, session, playerId, f, Math.abs(n), viewer, live);
+  // (Given by hand, a one of a kind takes its piles off the map in the same step: HOST-UX-SPEC 1.9.)
+  return bump(game, session, playerId, f, Math.abs(n), viewer, live, f.unique ? () => takeUniquePiles(game, session, f) : undefined);
 }
 
 /** Names as a give says them: "Ann", "Ann and Bob", "Ann, Bob and Cy". */
@@ -203,7 +206,7 @@ export function takeToken(game: Game, session: Session, playerId: string, f: Sta
   return bump(game, session, playerId, f, -Math.abs(n), viewer, live);
 }
 
-function bump(game: Game, session: Session, playerId: string, f: StatField, delta: number, viewer: Viewer, live?: Live): string | null {
+function bump(game: Game, session: Session, playerId: string, f: StatField, delta: number, viewer: Viewer, live?: Live, gave?: () => void): string | null {
   const g = liveGame(game, session);
   const who = whose(session, playerId, f);
   if (delta > 0) {
@@ -215,7 +218,17 @@ function bump(game: Game, session: Session, playerId: string, f: StatField, delt
   const text = `${who ? `${who}: ` : ''}${f.name} ${by}`;
   // (A step's quiet words by the token as the game has it: kept, they may be said after it's hidden again.)
   const quiet = statWords(authored(f), by, PANEL_VIEWER, who, playerId);
-  logged(session, text, () => (changed = addStat(g, session, playerId, f, delta, 'host')), undefined, quiet === text ? undefined : quiet);
+  logged(
+    session,
+    text,
+    () => {
+      changed = addStat(g, session, playerId, f, delta, 'host');
+      // (Only when the give happened.)
+      if (changed > 0) gave?.();
+    },
+    undefined,
+    quiet === text ? undefined : quiet,
+  );
   if (changed) {
     // (Not for a token viewers don't see: the sound would tell them a hidden one just went down.)
     if (changed < 0 && live && hurts('host') && statSeenBy(statFields(g).find((x) => x.id === f.id) ?? f, STAGE_VIEWER, playerId)) blip(live, 'hurt');
@@ -338,6 +351,30 @@ export function pileStep(
     quiet,
   );
   if (live) blip(live, 'pickUp');
+}
+
+/**
+ * A one-of-a-kind token `f` given by hand (the 🏦 Bank, ＋ 1 on a card or in its token menu, a token dropped on a card):
+ * every pile of it on the map (an item object naming it, in any look of any screen, or dropped during play) of a world
+ * this show has played is marked taken, as picking it up does, so its card no longer offers "✋ Ann picks up Mario". Call
+ * it inside the give's own step: an Undo puts the piles back with the token. A pile of Gold, or of any counted token, is
+ * never touched; nor is a prize picture on a tile (not a pile: its ✓ says where it went).
+ */
+export function takeUniquePiles(game: Game, session: Session, f: StatField): void {
+  if (!f.unique) return;
+  for (const w of game.worlds ?? []) {
+    const st = session.worlds?.[w.id];
+    if (!st) continue;
+    for (const m of w.maps)
+      for (const sc of m.screens) {
+        const els = [sc.slide, ...(sc.variants ?? []).map((v) => v.slide)].flatMap((sl) => sl.elements).concat(st.added?.[sc.id] ?? []);
+        for (const el of els) {
+          const r = el.role;
+          if (r?.class !== 'item' || r.item !== f.id || r.nothing || st.objects[el.id]?.taken) continue;
+          (st.objects[el.id] ??= {}).taken = true;
+        }
+      }
+  }
 }
 
 /**

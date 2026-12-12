@@ -676,6 +676,16 @@ try {
   await lastStep(`Added token “${WARIO}” from a picture`);
   assertEq((await line(prize)).includes('How many'), false, 'one of a kind: no How many');
   assert((await line(prize)).includes('the host panel gets a Give button for it once viewers can see it'), 'and the section says what play does');
+  // A name the game has, Yoshi, who has no picture: this picture gives him and is his picture now, in one step
+  // (HOST-UX-SPEC 1.8). Ctrl+Z puts it back on Wario.
+  await prizeBox.selectOption({ label: '＋ New token from this picture…' });
+  await nameField.fill('yoshi');
+  await ed.keyboard.press('Enter');
+  await toastsIn(ed, { hasText: '“Yoshi” is a token already: this picture gives it now, and is its picture' }).waitFor();
+  await badgesSay(['💠 Yoshi'], 'Yoshi’s name: the picture gives Yoshi, said so');
+  await lastStep('“Yoshi” gets this picture, which gives it');
+  await ed.keyboard.press('Control+z');
+  await badgesSay([`💠 ${WARIO}`], 'Undo: the picture gives Wario again');
 
   // Its words can give a token too, and how many.
   await dlg.locator('[data-layer]', { hasText: 'Nothing to give here' }).click();
@@ -783,7 +793,7 @@ try {
   await tileBadges(['💠 2 🎟 Tickets', `💠 ${DAISY}`], 'its two pictures are no prizes any more; the others still are');
   // (The header's Undo: the note has gone by now.)
   await lastStep(`Deleted token “${WARIO}”`);
-  await ed.getByRole('button', { name: 'Undo (Ctrl+Z)' }).first().click();
+  await ed.keyboard.press('Control+z');
   await ed.getByRole('button', { name: `Delete ${WARIO}`, exact: true }).waitFor();
   await tileBadges(['💠 2 🎟 Tickets', `💠 ${WARIO}`, `💠 ${WARIO}`, `💠 ${DAISY}`], 'undone, both pictures give it again');
   const daisyRow = ed.locator('[data-place^="stat:"]').filter({ has: ed.getByRole('button', { name: `Delete ${DAISY}`, exact: true }) });

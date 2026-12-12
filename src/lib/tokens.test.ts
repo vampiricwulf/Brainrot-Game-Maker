@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { runAction, type RunContext, type ScoreOffer } from './actions';
 import { newLive } from './live';
-import { GAME_OWNER, newGame, newId, type Action, type BoardRound, type Game, type Session, type Shop, type StatField } from './model';
+import { GAME_OWNER, newGame, newId, newShapeEl, type Action, type BoardRound, type Game, type Session, type Shop, type StatField } from './model';
 import { applyScore, attachGains, goToRound, newSession, removePlayer, restorePlayer, toggleEvent } from './session';
 import { movePlayer, newBoardGameRound, nextTurn, sendTo, skipTurns } from './boardgame';
 import { addStat, buy, logged, newStatField, redoAction, setShown, setStat, settleGains, stepText, undoAction } from './toolset';
@@ -640,6 +640,39 @@ describe('a Spend’s 🚪 Go to a screen in one window (MERGES-3-SPEC §D.4)', 
     const last = session.actionLog!.at(-1)!;
     expect([stepText(last, false), stepText(last, true)]).toEqual(['Ann spends 1 🧪 Potion', 'Ann spends 1 🧪 Potion']);
     expect(st.positions.a.screen).toBe(cave.id);
+  });
+});
+
+describe('a one of a kind given by hand takes its piles off the map (HOST-UX-SPEC 1.9)', () => {
+  it('its piles go with the give, in its step, and come back with Undo; a pile of a counted token stays', () => {
+    const { game, session, mario, potion } = setup();
+    const round = newRpgRound(game);
+    game.rounds = [round];
+    goToRound(session, game, 0);
+    const screen = game.worlds![0].maps[0].screens[0];
+    const pile = { ...newShapeEl('rect'), name: 'Mario', role: { class: 'item' as const, item: 'mario', qty: 1 } };
+    const potions = { ...newShapeEl('rect'), name: 'Potions', role: { class: 'item' as const, item: 'potion', qty: 2 } };
+    // (One in another look of the screen too, and one that gives nothing: only Mario's piles go.)
+    screen.variants = [{ id: 'v', name: 'On fire', slide: { background: {}, elements: [{ ...pile, id: 'pile2' }] } }];
+    const dud = { ...newShapeEl('rect'), name: 'Dud', role: { class: 'item' as const, item: 'mario', nothing: true as const } };
+    screen.slide.elements.push(pile, potions, dud);
+    const st = ensureWorld(session, game, round)!;
+    const steps = session.actionLog?.length ?? 0;
+    expect(giveToken(game, session, 'a', mario)).toBeNull();
+    expect([st.objects[pile.id]?.taken, st.objects.pile2?.taken, st.objects[dud.id], session.actionLog?.length]).toEqual([true, true, undefined, steps + 1]);
+    undoAction(session, game);
+    // (Undo puts the show's world state back as a whole: read it again.)
+    const now = session.worlds![game.worlds![0].id];
+    expect([tokenCount(game, session, 'a', mario), now.objects[pile.id], now.objects.pile2]).toEqual([0, undefined, undefined]);
+    // Not given (Bob has him): nothing taken.
+    giveToken(game, session, 'b', mario);
+    undoAction(session, game);
+    setStat(session, 'b', mario, 1);
+    expect(giveToken(game, session, 'a', mario)).toBe('Bob has Mario: not given');
+    expect(session.worlds![game.worlds![0].id].objects[pile.id]).toBeUndefined();
+    // A counted token's pile is never touched.
+    giveToken(game, session, 'a', potion, 2);
+    expect(session.worlds![game.worlds![0].id].objects[potions.id]).toBeUndefined();
   });
 });
 

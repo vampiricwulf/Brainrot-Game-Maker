@@ -177,15 +177,24 @@ describe('a new token from a picture', () => {
     expect(html).not.toMatch(/<button[^>]*disabled[^>]*>Cancel/);
   });
 
-  it('a name this game has gives that token, and says so', () => {
-    app.game.statFields = [mario()];
+  it('a name this game has gives that token, and says so; one with no picture takes this one (HOST-UX-SPEC 1.8)', () => {
+    app.game.statFields = [{ ...mario(), icon: 'm0' }];
     const got: string[] = [];
     usePrizeToken(' mario ', 'Added token “mario” from a picture', (f) => got.push(f.id), 'm1');
-    expect([got, app.game.statFields.length]).toEqual([['mario'], 1]);
+    expect([got, app.game.statFields.length, app.game.statFields[0].icon]).toEqual([['mario'], 1, 'm0']);
     expect(app.toast).toBe('“Mario” is a token already: this picture gives it now');
+    // (A Mario with no picture: this picture is his now, in the same step.)
+    app.game.statFields = [mario()];
+    usePrizeToken('MARIO', 'Added token “MARIO” from a picture', (f) => got.push(f.id), 'm1');
+    expect([got, app.game.statFields.length, app.game.statFields[0].icon]).toEqual([['mario', 'mario'], 1, 'm1']);
+    expect(app.toast).toBe('“Mario” is a token already: this picture gives it now, and is its picture');
+    // (Words, no picture: none set.)
+    app.game.statFields = [mario()];
+    usePrizeToken('Mario', 'Added token “Mario” and its prize on this slide', (f) => got.push(f.id));
+    expect([app.game.statFields[0].icon, app.toast]).toEqual([undefined, '“Mario” is a token already: this picture gives it now']);
     app.toast = '';
     usePrizeToken('Peach', 'Added token “Peach” from a picture', (f) => got.push(f.name), 'm1');
-    expect(got[1]).toBe('Peach');
+    expect(got.at(-1)).toBe('Peach');
     expect(app.game.statFields.at(-1)).toMatchObject({ name: 'Peach', icon: 'm1', unique: true, onPlates: true });
     expect(app.toast).toBe('');
   });
