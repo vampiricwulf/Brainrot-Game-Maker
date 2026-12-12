@@ -4,7 +4,7 @@
 // masked row carries its id and its label only, so a screen can't give it away by accident), and a prize viewers may not
 // have seen yet isn't listed (prizes.ts prizeNotOut), only counted as there being some. Pure: bank.test.ts.
 import { type Id, type Game, type Session, type StatField } from './model';
-import { prizeNotOut } from './prizes';
+import { prizeHeldBack } from './prizes';
 import { chipAtZero, playerFields, statNumber, tokenMax } from './toolset';
 import { liveGame, maskedTokenLabel, PANEL_VIEWER, statSeenBy, tokenHeading, type Viewer } from './visibility';
 
@@ -90,7 +90,7 @@ export function bankList(game: Game, session: Session, viewer: Viewer, { peek = 
     }
     // (A 🔒 one is never held back as a prize: masked, it names nothing, and listing it always says nothing of whether
     // anyone has it.)
-    const notOut = !masked && viewer.kind !== 'host' && prizeNotOut(game, session, f);
+    const notOut = !masked && prizeHeldBack(game, session, f, viewer);
     if (notOut) hides = true;
     if (notOut && !peek) {
       prizesHeld = true;

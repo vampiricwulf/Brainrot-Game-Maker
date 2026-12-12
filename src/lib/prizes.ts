@@ -87,6 +87,14 @@ export function prizeNotOut(game: Game, session: Session, f: StatField): boolean
   return !Object.values(session.prizes ?? {}).some((gs) => gs.some((g) => g.token === f.id));
 }
 
+/**
+ * Left out of a list of tokens the panel names (the 🏦 Bank, ＋ Token… on a player's card), for `viewer`: a prize not out
+ * yet (prizeNotOut) while the panel is on stream (one window, 🫣 Peek off). A 🔒 one masked there isn't: it names
+ * nothing, and leaving it out would say something of whether anyone has it. The host's own eyes see every one.
+ */
+export const prizeHeldBack = (game: Game, session: Session, f: StatField, viewer: Viewer, holder?: Id): boolean =>
+  viewer.kind !== 'host' && statSeenBy(f, viewer, holder) && prizeNotOut(game, session, f);
+
 /** Token `token` is deleted: nothing on any slide of the game gives it any more. How many items did. */
 export function dropGivesOf(game: Game, token: Id): number {
   const all = givesOf(game, token);

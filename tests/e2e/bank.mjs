@@ -529,6 +529,11 @@ try {
   assert(await masked.getByRole('button', { name: '🫣 Peek at the 🔒 tokens' }).isVisible(), 'its 🫣 Peek is there');
   await until(async () => !(await toastsIn(page).count()), { what: 'the toasts gone' });
   const card2 = (/** @type {string} */ who) => dlg2.getByRole('group', { name: `${who}'s card` });
+  const offers = (await card2('Bob').getByRole('combobox', { name: 'Give Bob a token' }).locator('option').allInnerTexts()).map((o) => o.trim());
+  assert(
+    !offers.some((o) => /Star/.test(o)) && offers.includes('Mario') && offers.includes('🔒 Token 2'),
+    `a card’s ＋ Token… doesn’t name the prize viewers haven’t seen either (${offers.join(' | ')})`,
+  );
   await dragBy(page, masked.locator('[data-bank-token]').filter({ hasText: '🔒 Token 2' }).locator('button'), card2('Bob'));
   assertEq(await toasted(), '🔒 Token 2 wasn’t given to Bob', 'the 🔒 Ring (Ann’s) dragged onto Bob’s card: the one refusal');
   assert(!(await card2('Bob').locator('div.ask').count()), 'nothing asked on the card');

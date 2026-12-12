@@ -36,6 +36,7 @@
   } from '../../lib/model';
   import { addStat, chipAtZero, logged, playerFields, statValue } from '../../lib/toolset';
   import { chipFacts, chipShown, liveGame, makeUpToken, tokenCount, tokenHeading, uniqueOffer, wornCount } from '../../lib/tokens';
+  import { prizeHeldBack } from '../../lib/prizes';
   import InlineAsk from '../host/InlineAsk.svelte';
   import TokenAsk from '../host/TokenAsk.svelte';
   import Peek from '../host/Peek.svelte';
@@ -81,8 +82,13 @@
    * some (＋ Token… gives one). In one window a 🔒 one always (on stream: whether it's listed never says they hold some).
    */
   const tokens = $derived(playerFields(live).filter((f) => f.type === 'number' && chipShown(game, session, p.id, f, hide)));
-  /** Every token a player can hold, for ＋ Token…. */
+  /** Every token a player can hold. */
   const catalog = $derived(playerFields(live).filter((f) => f.type === 'number'));
+  /**
+   * ＋ Token…'s list: every one, but in one window a prize viewers may not have seen yet (prizes prizeHeldBack: the
+   * panel's on stream), which 💠 Give hands over once it's in sight. (Never a 🔒 one: masked, it names nothing.)
+   */
+  const offered = $derived(catalog.filter((f) => !prizeHeldBack(game, session, f, viewer, p.id)));
   const pos = $derived(st?.positions[p.id]);
   const name = $derived(p.name);
   /** 🫣 Peek held: the 🔒 tokens' and stats' names and values on this card (viewers see them too, while it's held). */
@@ -385,7 +391,7 @@
       }}
     >
       <option value="">＋ Token…</option>
-      {#each catalog as f (f.id)}<option value={f.id}>{label(f)}</option>{/each}
+      {#each offered as f (f.id)}<option value={f.id}>{label(f)}</option>{/each}
       <option value="*">Something new (this show only)…</option>
     </select>
     <span class="end">

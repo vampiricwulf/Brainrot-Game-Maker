@@ -29,6 +29,7 @@ import {
   prizeGivenTo,
   prizeGoesBackTo,
   prizeLeft,
+  prizeHeldBack,
   prizeNotOut,
   prizeReceiver,
   prizesEntering,
@@ -683,6 +684,21 @@ describe('a prize not out yet: the 🏦 Bank holds it back in one window', () =>
     setStat(s.session, 'a', s.f.peach, 0);
     expect(tokenCount(s.game, s.session, 'a', s.f.peach)).toBe(0);
     expect(prizeNotOut(s.game, s.session, s.f.peach)).toBe(false);
+  });
+
+  it('held back from a list the panel names (the Bank, ＋ Token… on a card) only in its on-stream eyes, and never a 🔒 one', () => {
+    const s = prizeShow(false);
+    expect(prizeHeldBack(s.game, s.session, s.f.mario, PANEL_VIEWER, 'a')).toBe(true);
+    expect(prizeHeldBack(s.game, s.session, s.f.mario, HOST_VIEWER, 'a')).toBe(false);
+    expect(prizeHeldBack(s.game, s.session, s.f.tix, PANEL_VIEWER, 'a')).toBe(false);
+    // (A 🔒 one is “🔒 Token 1” there: it names nothing, and leaving it out would say nobody has it.)
+    s.f.mario.audience = 'hidden';
+    expect(prizeHeldBack(s.game, s.session, s.f.mario, PANEL_VIEWER, 'a')).toBe(false);
+    s.f.peach.audience = 'holder';
+    expect(prizeHeldBack(s.game, s.session, s.f.peach, PANEL_VIEWER, 'a')).toBe(false);
+    setStat(s.session, 'b', s.f.mario, 1);
+    s.f.mario.audience = 'sheet';
+    expect(prizeHeldBack(s.game, s.session, s.f.mario, PANEL_VIEWER, 'a')).toBe(false);
   });
 });
 
