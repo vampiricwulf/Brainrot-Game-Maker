@@ -761,11 +761,18 @@ try {
     'a map renamed on its tab, then the round’s name box clicked: the typing and Backspace go there',
   );
 
-  // ---------- ＋ Add a token and ＋ Add shop put the typing in the new one's name ----------
+  // ---------- ＋ New token… and ＋ Add shop put the typing in the new one's name ----------
   await page.getByRole('button', { name: '💠 Tokens & stats' }).click();
-  await page.getByRole('button', { name: '＋ Add a token' }).click();
+  await page.getByRole('button', { name: '＋ New token…' }).click();
+  await page.getByRole('dialog', { name: 'New token', exact: true }).waitFor();
+  const boxName = await typingIn();
+  assert(boxName.label === null && boxName.value === '', `＋ New token… puts the typing in the New token box's empty name (${JSON.stringify(boxName)})`);
+  await page.keyboard.type('Lamp');
+  await page.keyboard.press('Enter');
+  await page.getByRole('dialog', { name: 'New token', exact: true }).waitFor({ state: 'detached' });
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Token name');
   const item = await typingIn();
-  assert(item.label === 'Token name' && item.value === 'Token 3' && item.all, `＋ Add a token puts the typing in its name (${JSON.stringify(item)})`);
+  assert(item.label === 'Token name' && item.value === 'Lamp' && item.all, `made, the typing is in its row's name (${JSON.stringify(item)})`);
   await page.getByRole('button', { name: '＋ Add shop' }).click();
   const shop = await typingIn();
   assert(shop.label === 'Shop name' && shop.value === 'Shop 1' && shop.all, `＋ Add shop too (${JSON.stringify(shop)})`);
@@ -791,10 +798,10 @@ try {
   const gold = await importItems('prices.csv', 'Name,Price\nShield,$12\nHelmet,8 gold\n', 'Imported 2 tokens: 2 new, 0 updated ·');
   assert(gold.includes('Imported 2 tokens') && gold.includes('1 number couldn’t be read (“8 gold”)'), `a price it can’t read is said, “$12” is read (${gold})`);
   {
-    // ＋ Add a token, 📥 Import CSV… and ⬇ Export CSV line up top and bottom; a token's ⋯ 🗑 end its row, as a stat's and a
+    // ＋ New token…, 📥 Import CSV… and ⬇ Export CSV line up top and bottom; a token's ⋯ 🗑 end its row, as a stat's and a
     // shop's do (not straight after ▸ More).
     const edges = await Promise.all(
-      ['＋ Add a token', '📥 Import CSV…', '⬇ Export CSV'].map(async (name) => {
+      ['＋ New token…', '📥 Import CSV…', '⬇ Export CSV'].map(async (name) => {
         const b = await page.getByRole('button', { name, exact: true }).boundingBox();
         return `${Math.round(b.y)}-${Math.round(b.y + b.height)}`;
       }),

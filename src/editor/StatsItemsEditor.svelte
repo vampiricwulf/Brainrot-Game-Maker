@@ -29,7 +29,6 @@
     defaultCharge,
     hasWorldRound,
     newStatField,
-    nextTokenColor,
     playerFields,
     playerTokens,
     SCORE_CURRENCY,
@@ -47,6 +46,9 @@
   import ColorBox from '../lib/ColorBox.svelte';
   import { mediaDrop } from '../lib/mediadrop';
   import ActionListEditor from './rpg/ActionListEditor.svelte';
+  import { tokenDraft, type TokenDraft } from '../lib/newtoken';
+  import { makeToken } from './prizetoken';
+  import TokenPop from './TokenPop.svelte';
   import WornLookEditor from './WornLookEditor.svelte';
   import StatStartInput from './StatStartInput.svelte';
   import { setOwnStart } from '../play/roster';
@@ -98,12 +100,26 @@
     });
   }
 
-  /** ＋ Add a token: a number in the next color, on the plates (in every round), so it shows on stream from the first. */
-  function freshToken(): StatField {
-    const f = newStatField(`Token ${tokens.length + 1}`);
-    f.color = nextTokenColor(game);
-    f.onPlates = true;
-    return f;
+  /**
+   * ＋ New token… (the Tokens list's, or a shop's ＋ Add token to sell ▾): the 💠 New token box, dropping from that button,
+   * a bare name's (newtoken.ts: in the next color, on the plates, so it shows on stream from the first). Made, its row
+   * is scrolled to with the keys in its name; a shop's sells it too, in the same step.
+   */
+  let making = $state<{ anchor: HTMLElement | null; shop?: Shop } | null>(null);
+  function madeToken(draft: TokenDraft, had?: StatField): void {
+    const m = making;
+    making = null;
+    if (!m) return;
+    makeToken(
+      draft,
+      `New token “${draft.name.trim()}”`,
+      (f) => {
+        const s = m.shop;
+        if (s && s.currency !== f.id && !s.stock.some((x) => x.item === f.id)) s.stock.push({ item: f.id, qty: f.unique ? 1 : null });
+        if (!s) focusName('stat', f.id);
+      },
+      had,
+    );
   }
 
   /**
@@ -346,6 +362,7 @@
   function stockMenu(e: MouseEvent, s: Shop): void {
     const left = waresOf(s).filter((f) => !s.stock.some((x) => x.item === f.id));
     const open = left.filter((f) => !locked(f));
+    const anchor = e.currentTarget as HTMLElement;
     dropMenu(e, [
       // (A 🔒 token sells as "🔒 Token 1" on stream: picked one by one, never by ＋ Add everything.)
       ...left.map((f) => ({
@@ -355,6 +372,8 @@
       ...(open.length > 1
         ? [{ sep: true as const }, { label: '＋ Add everything', onclick: () => stock(s, open), hint: `${open.length} tokens (not the 🔒 ones)` }]
         : []),
+      ...(left.length ? [{ sep: true as const }] : []),
+      { label: '＋ New token…', hint: 'A new token, sold here', onclick: () => (making = { anchor, shop: s }) },
     ]);
   }
 
@@ -603,7 +622,10 @@
     {/each}
   </div>
   <div class="row actions">
-    <button onclick={() => addField(freshToken())}>＋ Add a token</button>
+    <button onclick={(e) => (making = { anchor: e.currentTarget })} title="A token, made in a small box (its name, its look and its ticks)"
+      >＋ New token…</button
+    >
+    {#if making}<TokenPop draft={tokenDraft()} anchor={making.anchor} onmake={madeToken} oncancel={() => (making = null)} />{/if}
     <button class="ghost" onclick={importCsv} title="Columns: name, symbol, start, min, max, price, wearable, description (a table of items still reads)"
       >📥 Import CSV…</button
     >
@@ -1106,14 +1128,13 @@
         <div class="row">
           <button
             class="small"
-            disabled={!unstocked(s)}
             onclick={(e) => stockMenu(e, s)}
             aria-haspopup="menu"
             title={unstocked(s)
-              ? 'Pick a token to sell here (or drag a token’s picture onto the shop)'
+              ? 'Pick a token to sell here (or drag a token’s picture onto the shop), or make a new one'
               : forSale.length
-                ? 'It sells every token already'
-                : 'Add a token each player holds first (not the one it charges)'}>＋ Add token to sell ▾</button
+                ? 'It sells every token already: make a new one'
+                : 'Make a token to sell here'}>＋ Add token to sell ▾</button
           >
         </div>
       </div>

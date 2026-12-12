@@ -51,6 +51,13 @@ try {
   for (const p of [/^＋ ❤ HP \(bar/, '＋ 🪙 Gold', '＋ 💪 Power']) await page.getByRole('button', { name: p, exact: typeof p === 'string' }).click();
   const tokenRows = page.locator('[data-token]');
   const tokenNames = page.getByLabel('Token name');
+  /** ＋ New token…, its name typed in the New token box, and Enter: a row at the end of the list. @param {string} name */
+  const newToken = async (name) => {
+    await page.getByRole('button', { name: '＋ New token…' }).click();
+    await page.getByRole('dialog', { name: 'New token', exact: true }).getByRole('textbox', { name: 'Name', exact: true }).fill(name);
+    await page.keyboard.press('Enter');
+    await page.getByRole('dialog', { name: 'New token', exact: true }).waitFor({ state: 'detached' });
+  };
   /** A token's row, by its name. @param {string} name */
   const tokenRow = (name) => tokenRows.filter({ has: page.getByRole('button', { name: `Delete ${name}`, exact: true }) });
   await tokenNames.first().focus();
@@ -117,8 +124,7 @@ try {
   await page.keyboard.press('Control+z');
 
   // ---------- Tokens spent for something, and shops ----------
-  await page.getByRole('button', { name: '＋ Add a token' }).click();
-  await tokenNames.last().fill('Potion');
+  await newToken('Potion');
   // Its buttons (Spending one does…), under its ▸ More: a note and a score change.
   await tokenRow('Potion').locator('[data-more]').click();
   const use = tokenRow('Potion').locator('.actions');
@@ -160,8 +166,7 @@ try {
     .click();
   assert((await values(tokenNames)).join() === 'Power,Gold,HP,Potion,Potion (copy)', 'a token duplicates (its ⋯), right after it');
   assert((await texts(tokenRow('Potion (copy)').locator('.actions .act .head b'))).length === 3, 'with its buttons (its ▸ More, open, goes with the copy)');
-  await page.getByRole('button', { name: '＋ Add a token' }).click();
-  await tokenNames.last().fill('Hat');
+  await newToken('Hat');
   await tokenRow('Hat').locator('[data-more]').click();
   const hatUse = tokenRow('Hat').locator('.actions');
   await hatUse.getByRole('button', { name: '📋 Paste 3 buttons' }).click();
@@ -185,8 +190,8 @@ try {
   await shop.getByRole('button', { name: '＋ Add token to sell ▾' }).click();
   const sellable = (await texts(page.getByRole('menu').getByRole('menuitem'))).map((t) => t.split('\n')[0]);
   assert(
-    sellable.join('|') === 'Power|HP|Potion|Potion (copy)|Hat|＋ Add everything',
-    `Something to sell lists every token players hold but the one it charges (🪙 Gold), and Everything (${sellable.join(' | ')})`,
+    sellable.join('|') === 'Power|HP|Potion|Potion (copy)|Hat|＋ Add everything|＋ New token…',
+    `Something to sell lists every token players hold but the one it charges (🪙 Gold), Everything, and a new token (${sellable.join(' | ')})`,
   );
   await page.keyboard.press('Escape');
   await charges.selectOption({ label: 'Points (the score)' });

@@ -68,6 +68,7 @@
   import { newQuestionButton } from './questionbutton';
   import ScreenPicker from './ScreenPicker.svelte';
   import ShopSelect from './ShopSelect.svelte';
+  import TokenSelect from '../TokenSelect.svelte';
   import SlideModal from './SlideModal.svelte';
   import QuestionDialog from '../question/QuestionDialog.svelte';
   import Peek from '../../play/host/Peek.svelte';
@@ -627,18 +628,20 @@
             aria-label="Amount"
             class="n"
           />
-          <select bind:value={a.field} aria-label="Token">
-            {#if !numbers.some((f) => f.id === a.field)}
-              <option value={a.field}
-                >{a.field && !game.statFields?.some((f) => f.id === a.field)
-                  ? '⚠ Deleted token — pick another'
-                  : numbers.length
-                    ? '— choose —'
-                    : 'Add a token in 💠 Tokens & stats'}</option
-              >
-            {/if}
-            {#each numbers as f (f.id)}<option value={f.id}>{maskedTokenLabel(game, f, viewer, tokenHeading(f))}</option>{/each}
-          </select>
+          <!-- (＋ New token… last: made in place and picked. Not in one window, where the box would be typed on stream.) -->
+          <TokenSelect
+            value={a.field}
+            tokens={numbers}
+            onpick={(id) => (a.field = id)}
+            labelOf={(f) => maskedTokenLabel(game, f, viewer, tokenHeading(f))}
+            canMake={!masked}
+          >
+            {#snippet head()}
+              {#if !numbers.some((f) => f.id === a.field)}
+                <option value={a.field}>{a.field && !game.statFields?.some((f) => f.id === a.field) ? '⚠ Deleted token — pick another' : '— choose —'}</option>
+              {/if}
+            {/snippet}
+          </TokenSelect>
           {#if !reward}{@render who(a)}{/if}
         {:else if a.do === 'score'}
           <!-- [kind ▾] [number] [☐ Host confirms as a card] [Who ▾], in every list (MERGES-3-SPEC §S.2): a card is for

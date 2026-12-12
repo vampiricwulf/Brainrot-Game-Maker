@@ -8,6 +8,7 @@
   import { canGive, makeToken } from '../prizetoken';
   import { makePile, thingDraft } from '../tokenitem';
   import TokenPop from '../TokenPop.svelte';
+  import TokenSelect from '../TokenSelect.svelte';
   import { addTalk, firstTalk } from '../../lib/listedit';
   import { doorWays } from '../../lib/refs';
   import { shopButtonFor } from '../../lib/rpgpresets';
@@ -252,10 +253,10 @@
           aria-label="How many"
           disabled={!!r.nothing}
         />
-        <select
+        <TokenSelect
           value={pile}
-          onchange={(e) => {
-            const v = e.currentTarget.value;
+          {tokens}
+          onpick={(v) => {
             if (v === NOTHING) {
               r.nothing = true;
               r.item = undefined;
@@ -264,26 +265,26 @@
               r.item = v || undefined;
             }
           }}
-          aria-label="Token"
         >
-          {#if r.item && !tokens.some((f) => f.id === r.item)}
-            <!-- (A game's or an opponent's token, as an old gold pile that added to the 🏦 Pot: it stays, and picking it up
-                 adds to that one value.) -->
-            {@const owned = game.statFields?.find((f) => f.id === r.item && f.type === 'number')}
-            <option value={r.item}
-              >{owned
-                ? `${tokenHeading(owned)} (adds to its one value)`
-                : game.statFields?.some((f) => f.id === r.item)
-                  ? '⚠ Not a token — pick another'
-                  : '⚠ Deleted token — pick another'}</option
-            >
-          {/if}
-          {#each tokens as f (f.id)}<option value={f.id}>{tokenHeading(f)}</option>{/each}
-          <option value="">One named after it (made up when picked up)</option>
-          {#if r.nothing}<option value={NOTHING}>Nothing (it gives nothing)</option>{/if}
-        </select>
+          {#snippet head()}
+            {#if r.item && !tokens.some((f) => f.id === r.item)}
+              <!-- (A game's or an opponent's token, as an old gold pile that added to the 🏦 Pot: it stays, and picking it up
+                   adds to that one value.) -->
+              {@const owned = game.statFields?.find((f) => f.id === r.item && f.type === 'number')}
+              <option value={r.item}
+                >{owned
+                  ? `${tokenHeading(owned)} (adds to its one value)`
+                  : game.statFields?.some((f) => f.id === r.item)
+                    ? '⚠ Not a token — pick another'
+                    : '⚠ Deleted token — pick another'}</option
+              >
+            {/if}
+            <!-- (A pile saved with no token is picked up as one named after it: until one is picked here.) -->
+            {#if !r.item && !r.nothing}<option value="">None yet (made up when picked up)</option>{/if}
+            {#if r.nothing}<option value={NOTHING}>Nothing (it gives nothing)</option>{/if}
+          {/snippet}
+        </TokenSelect>
       </div>
-      {#if !tokens.length}<span class="muted small">Add a token in 💠 Tokens & stats to put a pile of it here.</span>{/if}
     {:else if r.class === 'npc'}
       <div class="stats" bind:this={statsEl}>
         {#each r.stats ?? [] as s, i (i)}

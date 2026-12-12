@@ -2451,12 +2451,15 @@ try {
   const goldStart = page.getByLabel('Gold start', { exact: true });
   assert((await goldStart.inputValue()) === '10', `the Gold preset starts at 10 (${await goldStart.inputValue()})`);
   await goldStart.fill('0');
-  // ＋ Add a token: a row at the end of the Tokens list, named, then its ▸ More opened.
+  // ＋ New token…: named in the New token box, a row at the end of the Tokens list, then its ▸ More opened.
   const tokenRows = page.getByRole('list', { name: 'Tokens' }).locator('[data-token]');
   const addToken = async (name) => {
-    await page.getByRole('button', { name: '＋ Add a token', exact: true }).click();
+    const rows = await tokenRows.count();
+    await page.getByRole('button', { name: '＋ New token…', exact: true }).click();
+    await page.getByRole('dialog', { name: 'New token', exact: true }).getByRole('textbox', { name: 'Name', exact: true }).fill(name);
+    await page.keyboard.press('Enter');
+    await until(async () => (await tokenRows.count()) === rows + 1, { what: `the ${name} row` });
     const row = tokenRows.last();
-    await row.getByLabel('Token name').fill(name);
     await row.locator('[data-more]').click();
     return row;
   };

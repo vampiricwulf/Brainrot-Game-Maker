@@ -177,6 +177,16 @@ object's panel has the same button). An RPG thing's Class set to **💠 Tokens**
 class as it was). **💠 Tokens ▾ › ＋ New token…** on a screen makes the selected picture or text box a pile of the new
 token, or, with nothing selected, adds a pile of its emoji and name.
 
+**In a list:** every list of tokens ends with **＋ New token…**, made in place and picked at once: a button's 💠 Give or
+take tokens (on characters, objects, board spaces, zones, wheel slices and dice faces, and a token's Spend), 🎁 What a
+right answer also gives, a pile's token, and a shop's **＋ Add token to sell ▾** (the new token is sold there).
+**💠 Tokens & stats › ＋ New token…** opens the box too: the new row is scrolled to, the keys in its name. A pile saved
+with no token reads **None yet (made up when picked up)** until one is picked.
+
+**On a board space:** **＋ Token on this space…** (under When landed on) takes its look from the space's picture or
+emoji and its name from the space's, and makes, in one step, the token and a landing button that gives one to whoever
+lands there.
+
 ## The RPG map
 
 - Click a ＋ to add a screen. The ＋ column past the map's right edge and the ＋ row under it grow the map (up to 16×16).

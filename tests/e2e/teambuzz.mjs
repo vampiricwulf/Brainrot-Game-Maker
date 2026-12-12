@@ -812,8 +812,10 @@ try {
     ['Zorblax', '7', '🔒 Host only'],
     ['Clue', '1', '🔒 Only its holder'],
   ]) {
-    await host.getByRole('button', { name: '＋ Add a token' }).click();
-    await host.getByLabel('Token name').last().fill(name);
+    await host.getByRole('button', { name: '＋ New token…' }).click();
+    await host.getByRole('dialog', { name: 'New token', exact: true }).getByRole('textbox', { name: 'Name', exact: true }).fill(name);
+    await host.keyboard.press('Enter');
+    await host.getByLabel(`${name} start`).waitFor();
     await host.getByLabel(`${name} start`).fill(start);
     await host.getByLabel(`${name}: who sees it`).selectOption({ label: shows });
   }

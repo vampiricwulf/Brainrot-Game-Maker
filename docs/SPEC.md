@@ -660,7 +660,13 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   A picture or a text box's right-click menu has **💠 Make this a token…** where it can be one: on a tile's question
   slides it opens the Inspector's 💠 Prize box; on a screen the object panel's button of the same name (the thing becomes a
   pile, `role: { class: 'item', item, qty: 1 }`, keeping its buttons). An object's Class set to 💠 Tokens opens that box
-  too, and Cancel leaves the class as it was (it no longer takes the game's first token). (From 901 to 1000 px wide the
+  too, and Cancel leaves the class as it was (it no longer takes the game's first token). Every list of tokens ends with
+  ＋ New token… (`TokenSelect.svelte`: made in place and picked, in one step "New token “Potion”"; not in one window,
+  where the panel is on stream): a button's 💠 Give or take tokens and a 🎁 reward's (ActionListEditor), a pile's token
+  (its "One named after it" is gone: a pile saved with none reads "None yet (made up when picked up)"), a shop's
+  ＋ Add token to sell ▾ (sold there too); 💠 Tokens & stats' ＋ Add a token is ＋ New token…, the same box; a board
+  space's panel has ＋ Token on this space… under When landed on (the token, from the space's picture or emoji and
+  name, and a landing `{ do: 'stat', field, op: 'add', amount: 1, who: 'ask' }`, whoever landed there). (From 901 to 1000 px wide the
   toolbar's buttons are slimmer there, so it stays one line and the slide keeps its size.)
 - **Background ▾** (on the toolbar, its swatch the background as it is: the picture's thumbnail when it has one; on an RPG
   screen, whose objects fill the row, it leads the right-hand group before ▶ Preview, and the add buttons wrap instead): Color

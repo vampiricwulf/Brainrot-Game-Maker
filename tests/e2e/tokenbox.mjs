@@ -4,7 +4,10 @@
 //    of a kind and on the plates, with that picture, and the picture a pile of it, in two clicks and a name. The box's
 //    name starts empty for a file called secret-boss.png. Class › 💠 Tokens opens the box (Cancel leaves the class as it
 //    was), and 💠 Tokens ▾ › ＋ New token… with nothing selected makes a token from a bare name and a pile of its words.
-// 2. A tile's slide: right-click a picture › 💠 Make this a token… opens its 💠 Prize section's box; a text box's words
+//    Every list of tokens ends with ＋ New token…: a pile's token, a button's 💠 Give or take tokens; and in 💠 Tokens &
+//    stats the list's ＋ New token… and a shop's ＋ Add token to sell ▾.
+// 2. A board space: ＋ Token on this space… makes the token, named after it, and a landing button that gives one.
+// 3. A tile's slide: right-click a picture › 💠 Make this a token… opens its 💠 Prize section's box; a text box's words
 //    start its name.
 import { pathToFileURL } from 'node:url';
 import {
@@ -177,6 +180,103 @@ try {
   );
   await page.keyboard.press('Escape');
   await box.waitFor({ state: 'detached' });
+
+  section('Every list of tokens ends with ＋ New token…: a pile’s, a button’s');
+  // (Picked in Layers: the rectangle is over it now.)
+  await page.locator('[data-layer]', { hasText: 'secret-boss.png' }).click();
+  const pileToken = insp.getByLabel('Token', { exact: true }).first();
+  await until(async () => (await pileToken.locator('option:checked').innerText()) === 'Boss Key', { what: 'the Boss Key pile picked' });
+  const pileOptions = (await pileToken.locator('option').allInnerTexts()).map((t) => t.trim());
+  assertEq(
+    [pileOptions.at(-1), pileOptions.some((t) => t.startsWith('One named after it'))],
+    ['＋ New token…', false],
+    'a pile’s token list ends with ＋ New token…, and offers no “One named after it”',
+  );
+  await pileToken.selectOption({ label: '＋ New token…' });
+  await name.waitFor();
+  assertEq(
+    [await pileToken.locator('option:checked').innerText(), await ticks(box)],
+    ['Boss Key', [false, true, false]],
+    'the box (a bare name’s), the pile’s token as it was',
+  );
+  await name.fill('Silver Key');
+  await name.press('Enter');
+  await box.waitFor({ state: 'detached' });
+  assertEq(
+    [await pileToken.locator('option:checked').innerText(), await undoSays(page)],
+    ['Silver Key', 'New token “Silver Key”'],
+    'made and picked at once, one step',
+  );
+  await insp.getByRole('button', { name: '＋ Add button' }).click();
+  await page.getByRole('menuitem', { name: '💠 Give or take tokens' }).click();
+  const buttonToken = insp.locator('[data-action]').last().getByLabel('Token', { exact: true });
+  await buttonToken.selectOption({ label: '＋ New token…' });
+  await name.fill('Potion');
+  await name.press('Enter');
+  await box.waitFor({ state: 'detached' });
+  assertEq(
+    [await buttonToken.locator('option:checked').innerText(), (await buttonToken.locator('option').allInnerTexts()).at(-1)?.trim()],
+    ['Potion', '＋ New token…'],
+    'a button’s 💠 Give or take tokens: ＋ New token… last, the new one picked',
+  );
+
+  section('💠 Tokens & stats: ＋ New token…, and a shop’s');
+  await page.getByRole('button', { name: /^💠 Tokens & stats/ }).click();
+  const rows = page.getByRole('list', { name: 'Tokens' }).locator('[data-token]');
+  const had = await rows.count();
+  await page.getByRole('button', { name: '＋ New token…', exact: true }).click();
+  assertEq(await ticks(box), [false, true, false], '＋ New token… opens the box: a bare name, a count on the plates');
+  await name.fill('Lantern');
+  await name.press('Enter');
+  await until(async () => (await rows.count()) === had + 1, { what: 'the Lantern row' });
+  await until(
+    () =>
+      rows
+        .last()
+        .getByLabel('Token name')
+        .evaluate((e) => e === document.activeElement),
+    { what: 'the keys in its name' },
+  );
+  assertEq(await rows.last().getByLabel('Token name').inputValue(), 'Lantern', 'its row, last, with the keys in its name');
+  await page.getByRole('button', { name: '＋ Add shop' }).click();
+  const shop = page.locator('.shop').last();
+  await shop.getByRole('button', { name: '＋ Add token to sell ▾' }).click();
+  await page.getByRole('menu').getByRole('menuitem', { name: '＋ New token…' }).click();
+  await name.fill('Crown');
+  await box.getByRole('checkbox', { name: 'One of a kind' }).check();
+  await name.press('Enter');
+  await box.waitFor({ state: 'detached' });
+  assertEq(
+    [await shop.getByLabel('Token for sale').last().locator('option:checked').innerText(), await undoSays(page)],
+    ['Crown', 'New token “Crown”'],
+    'a shop’s ＋ Add token to sell ▾ › ＋ New token…: made and sold there',
+  );
+
+  // ===================================================================================================================
+  section('A board space: ＋ Token on this space…');
+  const bg = await editor('board');
+  await bg.getByRole('button', { name: '＋ Add round' }).click();
+  await bg.getByRole('menuitem', { name: /Race to the finish/ }).click();
+  await bg.locator('.canvas [data-space]').nth(3).click();
+  const spaceName = await bg.getByLabel('Space name').inputValue();
+  await bg.getByRole('button', { name: '＋ Token on this space…' }).click();
+  const bbox = bg.getByRole('dialog', { name: 'New token', exact: true });
+  const bname = bbox.getByRole('textbox', { name: 'Name', exact: true });
+  await bname.waitFor();
+  assertEq([await bname.inputValue(), await ticks(bbox)], [spaceName, [true, true, false]], 'the box, named after the space, one of a kind and on the plates');
+  await bname.fill('Flamingo');
+  await bname.press('Enter');
+  await bbox.waitFor({ state: 'detached' });
+  const landed = bg.locator('.side [data-action]').last();
+  assertEq(
+    [
+      await landed.getByLabel('Token', { exact: true }).locator('option:checked').innerText(),
+      await landed.getByLabel('Who').locator('option:checked').innerText(),
+      await undoSays(bg),
+    ],
+    ['Flamingo', 'Whoever landed there', `New token “Flamingo”: landing on ${spaceName} gives it`],
+    'a landing button that gives one to whoever lands there, in one step',
+  );
 
   // ===================================================================================================================
   section('A tile’s slide: right-click a picture or words › 💠 Make this a token…');

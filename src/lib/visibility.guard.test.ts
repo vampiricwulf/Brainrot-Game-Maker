@@ -82,9 +82,9 @@ describe('the editor’s buttons in play (one window: viewers see them)', () => 
     const uses = files.flatMap((f) => (code(read(`src/play/${f}`)).match(/<ActionListEditor\b[^>]*>/g) ?? []).map((tag) => ({ f, tag })));
     expect(uses.length).toBeGreaterThan(0);
     expect(uses.filter(({ tag }) => !/\bviewer=/.test(tag))).toEqual([]);
-    expect(read('src/editor/rpg/ActionListEditor.svelte')).toMatch(
-      /<option value=\{f\.id\}>\{maskedTokenLabel\(game, f, viewer, tokenHeading\(f\)\)\}<\/option>/,
-    );
+    // (Its token picker is a TokenSelect, which words each token by its labelOf.)
+    expect(read('src/editor/rpg/ActionListEditor.svelte')).toMatch(/labelOf=\{\(f\) => maskedTokenLabel\(game, f, viewer, tokenHeading\(f\)\)\}/);
+    expect(read('src/editor/TokenSelect.svelte')).toMatch(/<option value=\{f\.id\}>\{labelOf\(f\)\}<\/option>/);
     // (A 👁 Show aimed at a covered picture says only its card when masked: never its `where`, which may name a secret
     // space, a 🔒 token or an RPG object.)
     expect(read('src/editor/rpg/ActionListEditor.svelte')).toMatch(/<option value=\{t\}>\{masked \? itemCard\(game, t\.slice\(2\)\) : /);

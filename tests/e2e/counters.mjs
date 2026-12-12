@@ -1487,7 +1487,10 @@ try {
     'Tokens & stats points to ▶ Play › 👥 Players › ± Starting values for each player’s own',
   );
   // (A host-only token: its name never shows on the pre-game screen in one window, which is on stream.)
-  await page.getByRole('button', { name: '＋ Add a token' }).click();
+  // (＋ New token…: its name typed in the New token box first.)
+  await page.getByRole('button', { name: '＋ New token…' }).click();
+  await page.getByRole('dialog', { name: 'New token', exact: true }).getByRole('textbox', { name: 'Name', exact: true }).fill('Doom');
+  await page.keyboard.press('Enter');
   const doom = page.locator('[data-place^="stat:"]').nth(2);
   await doom.locator('input.name').fill('Doom');
   await doom.getByLabel('Doom: who sees it').selectOption('hidden');

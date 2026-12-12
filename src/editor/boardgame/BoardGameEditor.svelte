@@ -49,12 +49,15 @@
   import BoardSpaces from '../../lib/boardgame/BoardSpaces.svelte';
   import ColorBox from '../../lib/ColorBox.svelte';
   import { mediaUrls } from '../../lib/media.svelte';
-  import { linkMoverDice, newId, SLIDE_H, SLIDE_W, textSlide, type BoardGameRound, type BoardSpace, type BoardZone } from '../../lib/model';
+  import { linkMoverDice, newId, SLIDE_H, SLIDE_W, textSlide, type BoardGameRound, type BoardSpace, type BoardZone, type StatField } from '../../lib/model';
   import { followQuestionButtons } from '../../lib/cluetext';
   import { clone } from '../../lib/ops';
   import SlideView from '../../lib/slide/SlideView.svelte';
   import { newShop, numberStat } from '../../lib/rpgpresets';
   import ActionListEditor from '../rpg/ActionListEditor.svelte';
+  import { tokenDraft, type TokenDraft } from '../../lib/newtoken';
+  import { makeToken } from '../prizetoken';
+  import TokenPop from '../TokenPop.svelte';
   import SlideModal from '../rpg/SlideModal.svelte';
   import MediaPicker from '../slide/MediaPicker.svelte';
   import { fittingFile, hasFiles, isGameDrop, mediaDrop, useFile } from '../../lib/mediadrop';
@@ -118,6 +121,23 @@
   const picked = $derived(selIds.map((id) => spaceById(round, id)).filter((s): s is BoardSpace => !!s));
   /** The one space selected, whose settings the side panel shows. */
   const sel = $derived(picked.length === 1 ? picked[0] : undefined);
+
+  /**
+   * ＋ Token on this space… (HOST-UX-SPEC 2.4): the 💠 New token box with the space's picture or emoji and name, and, in
+   * the same step, a landing button that gives one to whoever lands there.
+   */
+  let spaceToken = $state<{ space: string; anchor: HTMLElement } | null>(null);
+  function madeSpaceToken(draft: TokenDraft, had?: StatField): void {
+    const sp = round.spaces.find((x) => x.id === spaceToken?.space);
+    spaceToken = null;
+    if (!sp) return;
+    makeToken(
+      draft,
+      `New token “${draft.name.trim()}”: landing on ${sp.name} gives it`,
+      (f) => (sp.onLand = [...(sp.onLand ?? []), { id: newId(), do: 'stat', field: f.id, op: 'add', amount: 1, who: 'ask' }]),
+      had,
+    );
+  }
   const selectOnly = (id: string | null) => (selIds = id ? [id] : []);
   /** The next space clicked is connected from (or disconnected from) the selected one. */
   let linking = $state(false);
@@ -1227,6 +1247,22 @@
           <ActionListEditor bind:actions={sel.onPass} board={round} passing addLabel="＋ Add button (when passed)" />
           <h5>When landed on</h5>
           <ActionListEditor bind:actions={sel.onLand} board={round} addLabel="＋ Add button (when landed on)" />
+          <div class="row">
+            <button
+              class="small"
+              onclick={(e) => (spaceToken = { space: sel.id, anchor: e.currentTarget })}
+              title="A new token that landing here gives"
+              data-space-token>＋ Token on this space…</button
+            >
+          </div>
+          {#if spaceToken?.space === sel.id}
+            <TokenPop
+              draft={tokenDraft({ kind: 'space', name: sel.name, icon: sel.icon, mark: sel.mark })}
+              anchor={spaceToken.anchor}
+              onmake={madeSpaceToken}
+              oncancel={() => (spaceToken = null)}
+            />
+          {/if}
           <label class="field" title="Viewers see a “?” (or it blurred) in its place until you show it in play"
             >🙈 Hidden in play<select
               value={spaceHiddenInPlay(sel)}
