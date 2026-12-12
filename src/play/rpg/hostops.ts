@@ -104,7 +104,6 @@ import { app, toast } from '../../lib/app.svelte';
 import { keepItem } from '../host/keeptonight';
 import {
   describeAction,
-  givesUnique,
   holdScores,
   needsPlayers,
   runAction,
@@ -745,7 +744,9 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
   // Who a "Host picks who" button goes to (HOST-UX-SPEC 4.3): the players picked on the card, else the selected ones, else
   // whose turn it is when the adventure takes turns and they're here, else nobody yet: the card asks (Everyone here is
   // one of its choices, never the fallback). The buttons' names say who (→ Bob), so the label and the run can't differ.
-  const aim: WhoFor = whoFor(game, session, run.selected, { picked, here });
+  // (Every name unpicked on the card is nobody, never back to the selected ones: the card asks, as its names row shows.)
+  const unpicked = !!picked && !picked.length;
+  const aim: WhoFor = unpicked ? { by: 'ask', ids: [] } : whoFor(game, session, run.selected, { picked, here });
   const who = aim.ids;
   const whoNames = names(session, who) || 'nobody';
   // (A pile picked up with nobody picked goes to one player: whose turn it is when they're here, else the first one here
@@ -759,7 +760,7 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
     live: run.live,
     world,
     st,
-    selected: run.selected,
+    selected: unpicked ? [] : run.selected,
     teams,
     chosen: who,
     at: screen.id,
@@ -784,6 +785,11 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
     return [text, quiet === text ? undefined : quiet];
   };
   const said = (a: Action) => say((q) => words(a, q));
+  // A button for the selected players runs for those picked on the card (they're the selected ones unless the host picked
+  // others there), so a pick on its names row answers it, and a one of a kind goes to the one picked there (HOST-UX-SPEC 1.10).
+  const ctxFor = (a: Action): RunContext => ('who' in a && a.who === 'selected' ? { ...ctx, selected: picked ?? [] } : ctx);
+  /** Whether a pick on the card can answer it while it waits ("Host picks who", or the selected players): only then does the card ask. */
+  const cardPicks = (a: Action): boolean => ['ask', 'selected'].includes((a as { who?: Who }).who ?? 'ask');
   const acts: ObjectAct[] = [];
   const door = role?.class === 'doorway';
   if (role?.class === 'doorway') {
@@ -810,12 +816,13 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
         if (picked?.length) acts.push({ id: `go-only:${a.id}`, label: `🚪 Only ${whoNames}${where}`, run: through(who), ...lock });
         return;
       }
-      // (A Who the maker chose: one button, for them, no "Only" twin. Nobody to go: it asks, as any button does.)
-      const movers = targets(ctx, a.who);
+      // (A Who the maker chose: one button, for them, no "Only" twin. Nobody to go: it asks, as any button does, when a
+      // pick on the card can answer it.)
+      const movers = targets(ctxFor(a), a.who);
       acts.push({
         id: `go:${a.id}`,
         label: `🚪 Go through${where} (${names(session, movers) || 'nobody'})`,
-        ...(movers.length ? lock : { asks: 'who' as const }),
+        ...(movers.length ? lock : cardPicks(a) ? { asks: 'who' as const } : {}),
         run: movers.length ? through(movers) : () => ({ text: 'Pick who it’s for first' }),
       });
     });
@@ -866,9 +873,6 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
   // Its Buttons list, in order: 💬 Talk and 🛒 Shop are entries in it (an Open a shop whose shop is gone is greyed out).
   const list = role?.actions ?? [];
   const shops = list.filter((a) => a.do === 'shop').length;
-  // A button that gives a one of a kind to the selected players runs for those picked on the card (they're the selected
-  // ones unless the host picked others there), so that one picked there gets it (HOST-UX-SPEC 1.10).
-  const ctxFor = (a: Action): RunContext => (givesUnique(a, game) && 'who' in a && a.who === 'selected' ? { ...ctx, selected: picked ?? [] } : ctx);
   /** Why it can't run yet, as the button answers: nobody to run it for, or a one of a kind with several to go to. */
   const waits = (a: Action): string | null =>
     needsPlayers(a, game) && !targets(ctxFor(a), (a as { who?: Who }).who).length ? 'Pick who it’s for first' : uniqueAsk(ctxFor(a), a);
@@ -881,7 +885,7 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
     acts.push({
       id: `a:${a.id}`,
       label: a.do === 'shop' ? shopLabel(game, a.shop, shops) : words(a, oneWindow, true) + (picksWho(a, game) ? whoArrow(session, aim) : ''),
-      ...(wait ? { asks: 'who' as const } : {}),
+      ...(wait && cardPicks(a) ? { asks: 'who' as const } : {}),
       ...(shopGone ? { disabled: true, title: shopGone } : {}),
       run: () => (shopGone ? { text: shopGone } : wait ? { text: wait } : { text: runAction(ctxFor(a), a, ...said(a)) }),
     });
@@ -894,7 +898,8 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
       label: '▶ Run all',
       small: true,
       title: door ? 'Every button above but 🚪 Go through, 💬 Talk and 🛒 Shop, in order' : 'Every button above but 💬 Talk and 🛒 Shop, in order',
-      ...(runnable.some(waits) ? { asks: 'who' as const } : {}),
+      // (It asks only when a pick on the card can answer every button that waits: else it just says why.)
+      ...(runnable.some(waits) && runnable.filter(waits).every(cardPicks) ? { asks: 'who' as const } : {}),
       run: () => {
         const wait = runnable.map(waits).find(Boolean);
         if (wait) return { text: wait };

@@ -2152,3 +2152,80 @@ describe('🏦 the Bank’s gives (TOKEN-BANK-SPEC C.5, C.8)', () => {
     expect(session.madeUp).toHaveLength(1);
   });
 });
+
+describe('who an object’s button is for: its card asks only when a pick there can answer it (HOST-UX-SPEC 4.3)', () => {
+  function withElf(actions: Action[]) {
+    const { game, session, st } = setup();
+    game.statFields = [{ ...newStatField('HP'), id: 'hp' }];
+    const elf = { ...newShapeEl('rect'), name: 'Elf', role: { class: 'npc' as const, actions } };
+    game.worlds![0].maps[0].screens[0].slide.elements.push(elf);
+    const run = { live: newLive(), selected: [] as string[] };
+    const acts = (picked: string[] | null, selected: string[] = []) => objectActs(game, session, elf.id, { ...run, selected }, picked);
+    const hp = () => game.players.map((p) => statNumber(game, session, p.id, game.statFields![0]));
+    return { game, session, st, elf, acts, hp };
+  }
+
+  it('a Selected players button with nobody selected asks on its card, and a pick there runs it for them; ▶ Run all too', () => {
+    const { game, session, acts, hp } = withElf([
+      { id: 's', do: 'score', amount: 50, who: 'selected' },
+      { id: 'h', do: 'stat', field: 'hp', op: 'add', amount: -1, who: 'ask' },
+    ]);
+    const asked = acts(null);
+    expect(asked.map((a) => [a.label, a.asks])).toEqual([
+      ['+$50', 'who'],
+      ['HP −1 → ?', 'who'],
+      ['▶ Run all', 'who'],
+    ]);
+    expect(asked[0].run().text).toBe('Pick who it’s for first');
+    // Bob picked on its names row: neither waits, and ▶ Run all gives both to him.
+    const bob = acts(['p1']);
+    expect(bob.some((a) => a.asks)).toBe(false);
+    bob.at(-1)!.run();
+    expect(game.players.map((p) => score(session, p.id))).toEqual([0, 50, 0]);
+    expect(hp()).toEqual([0, -1, 0]);
+    // Ann selected in the panel, Cat picked on the card: the card's pick, as its names row shows.
+    acts(['p2'], ['p0'])[0].run();
+    expect(game.players.map((p) => score(session, p.id))).toEqual([0, 50, 50]);
+  });
+
+  it('one a pick on its card can’t answer (Whoever’s up, with nobody up) just says why, never asking; ▶ Run all too', () => {
+    const { acts } = withElf([
+      { id: 'u', do: 'score', amount: 10, who: 'picker' },
+      { id: 'h', do: 'stat', field: 'hp', op: 'add', amount: -1, who: 'ask' },
+    ]);
+    const now = acts(null);
+    expect(now.map((a) => [a.label, a.asks])).toEqual([
+      ['+$10', undefined],
+      ['HP −1 → ?', 'who'],
+      ['▶ Run all', undefined],
+    ]);
+    expect(now[0].run().text).toBe('Pick who it’s for first');
+    expect(now.at(-1)!.run().text).toBe('Pick who it’s for first');
+  });
+
+  it('every name unpicked on the card is nobody, never back to the selected ones: its buttons ask', () => {
+    const { game, session, acts } = withElf([{ id: 's', do: 'score', amount: 50, who: 'ask' }]);
+    const [give] = acts([], ['p0']);
+    expect([give.label, give.asks]).toEqual(['+$50 → ?', 'who']);
+    expect(give.run().text).toBe('Pick who it’s for first');
+    expect(game.players.map((p) => score(session, p.id))).toEqual([0, 0, 0]);
+    // (Nobody picked there at all: the selected player, as before.)
+    expect(acts(null, ['p0'])[0].label).toBe('+$50 → Ann');
+  });
+
+  it('an older save’s move with no Who is the party standing there: no arrow, no asking, and it moves them', () => {
+    const { game, session, st } = setup();
+    const map = game.worlds![0].maps[0];
+    const cave = addScreenBeside(map, map.screens[0], 'e', 'Cave')!;
+    const lever = {
+      ...newShapeEl('rect'),
+      name: 'Lever',
+      role: { class: 'interactable' as const, actions: [{ id: 'go', do: 'move' as const, to: { map: map.id, screen: cave.id } }] },
+    };
+    map.screens[0].slide.elements.push(lever);
+    const [go] = objectActs(game, session, lever.id, { live: newLive(), selected: ['p1'] }, null);
+    expect([go.label, go.asks]).toEqual(['Go to Cave', undefined]);
+    go.run();
+    expect(['p0', 'p1', 'p2'].map((p) => st.positions[p].screen)).toEqual([cave.id, cave.id, cave.id]);
+  });
+});

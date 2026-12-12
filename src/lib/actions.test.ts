@@ -1504,5 +1504,9 @@ describe('whoFor: who a “Host picks who” button goes to (HOST-UX-SPEC 4.3)',
     for (const who of ['all', 'party', 'selected', 'picker'] as const) expect(picksWho({ id: '1', do: 'score', amount: 50, who })).toBe(false);
     // (A move that's the party's by default isn't one.)
     expect(picksWho({ id: '1', do: 'steps', steps: 2 })).toBe(false);
+    // Nor an adventure's move to a screen with no Who, as older saves have it: runAction moves the party standing there.
+    const to = { map: 'm', screen: 's' };
+    expect([needsPlayers({ id: 'm', do: 'move', to }), picksWho({ id: 'm', do: 'move', to })]).toEqual([false, false]);
+    expect(picksWho({ id: 'm', do: 'move', to, who: 'ask' })).toBe(true);
   });
 });

@@ -363,7 +363,10 @@ export function needsPlayers(a: Action, game?: Game): boolean {
   // (A score card starts with whoever set it off, maybe nobody: the host picks on the card.)
   if (a.do === 'score' && (a.card || a.effect)) return false;
   if (a.do === 'steps' || a.do === 'skip' || a.do === 'again') return !!a.who && a.who !== 'party';
-  return a.do === 'stat' || a.do === 'item' || a.do === 'score' || ((a.do === 'move' || a.do === 'goto') && a.who !== 'party');
+  // (A move with no Who, as older saves have it, is the party standing there, as runAction moves it.)
+  return (
+    a.do === 'stat' || a.do === 'item' || a.do === 'score' || (a.do === 'move' && (a.who ?? 'party') !== 'party') || (a.do === 'goto' && a.who !== 'party')
+  );
 }
 
 /**

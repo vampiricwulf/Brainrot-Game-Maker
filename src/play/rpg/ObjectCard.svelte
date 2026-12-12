@@ -7,7 +7,7 @@
   import { app, toast } from '../../lib/app.svelte';
   import { objectToken } from '../host/tokenfly';
   import { textOn } from '../../lib/colors';
-  import { whoFor, type RunContext } from '../../lib/actions';
+  import { whoFor, type RunContext, type WhoFor } from '../../lib/actions';
   import { touchScreen } from '../../lib/touch.svelte';
   import type { ObjectClass, Screen, SlideElement, World, WorldState } from '../../lib/model';
   import { audienceSees, classLabel, neverShown, OBJECT_CLASSES, override } from '../../lib/rpg';
@@ -64,7 +64,8 @@
   const here = $derived(session.players.filter((p) => st.positions[p.id]?.screen === screen.id).map((p) => p.id));
   /** Picked by the host (on this card, or selected): null means nobody was. */
   const picked = $derived(chosen ?? (ctx.selected.length ? ctx.selected : null));
-  const aim = $derived(whoFor(game, session, ctx.selected, { picked, here }));
+  // (Every name unpicked here is nobody, never back to the selected ones: the buttons ask, as this row shows.)
+  const aim = $derived<WhoFor>(picked && !picked.length ? { by: 'ask', ids: [] } : whoFor(game, session, ctx.selected, { picked, here }));
   /** Who Compare lines up against it: those the buttons are for, everyone here while nobody is. */
   const who = $derived(aim.by === 'ask' ? here : aim.ids);
   /** The button waiting for who it's for (pressed with nobody to go to): the names row asks. */
