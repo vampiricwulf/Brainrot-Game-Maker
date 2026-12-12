@@ -12,7 +12,7 @@
   import { app, hint, toast } from '../../lib/app.svelte';
   import { textOn } from '../../lib/colors';
   import { clickWord, keyNote, touchScreen } from '../../lib/touch.svelte';
-  import { describeAction, picksWho, screenTargetWords, whoArrow, type ActionOn, type RunContext } from '../../lib/actions';
+  import { describeAction, needsTail, picksWho, screenTargetWords, whoArrow, type ActionOn, type RunContext } from '../../lib/actions';
   import { teamsOn } from '../../lib/buzz';
   import { buzzerOn } from '../../lib/remote.svelte';
   import {
@@ -703,7 +703,7 @@
           <span class="small">In <b>🌀 {turnZone.name}</b> ({turnName}):</span>
           <!-- (A "Host picks who" one says who it's for, the turn's player: → Ann, HOST-UX-SPEC 4.3.) -->
           {#each turnZone.actions ?? [] as a (a.id)}<button class="small" onclick={() => runTurnZone(turnZone, a)}
-              >{actText(a, 'zone')}{picksWho(a, game) ? whoArrow(session, { by: 'picked', ids: [turnId] }) : ''}</button
+              >{actText(a, 'zone')}{needsTail(game, session, a, !dual)}{picksWho(a, game) ? whoArrow(session, { by: 'picked', ids: [turnId] }) : ''}</button
             >{/each}
         </div>
         <CardOffers {game} {session} {dual} {selected} at="zone-turn" />

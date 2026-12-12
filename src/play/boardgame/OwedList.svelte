@@ -14,6 +14,7 @@
     screenTargetWords,
     uniqueAsk,
     whoArrow,
+    needsTail,
     whoFor,
     type ActionOn,
     type RunContext,
@@ -67,7 +68,9 @@
     (!dual && screenTargetWords(g, session, a)) || describeAction(g, a, on, ctx.teams, dual ? undefined : seen);
   /** A button's name here: what it does, and (a "Host picks who" one) who, the mover these are for (→ Ann, HOST-UX-SPEC 4.3). */
   const label = (a: Action, on: ActionOn) =>
-    actText(a, on) + (last && picksWho(a, game) ? whoArrow(session, whoFor(game, session, selected, { picked: [last.playerId] })) : '');
+    actText(a, on) +
+    needsTail(game, session, a, !dual) +
+    (last && picksWho(a, game) ? whoArrow(session, whoFor(game, session, selected, { picked: [last.playerId] })) : '');
   /** The landing's own list ran (by the blue button, a button here, its card…). */
   const ran = $derived(!!last && landingRan(session, last));
 

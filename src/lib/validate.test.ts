@@ -566,6 +566,16 @@ describe('✍ multiple choice', () => {
 });
 
 describe('buttons on tokens, wheels and dice', () => {
+  it('a button that needs a token since deleted (HOST-UX-SPEC 4.5)', () => {
+    const game = jeopardyGame();
+    game.statFields = [
+      { id: 'scroll', name: 'Scroll', type: 'number', audience: 'sheet', onUse: [{ id: 'a1', do: 'note', text: 'Read it', needs: { token: 'gone' } }] },
+    ];
+    expect(validate(game).find((p) => p.text.startsWith('Token “Scroll”'))?.text).toContain('the token it needs no longer exists');
+    game.statFields.push({ id: 'gone', name: 'Old key', type: 'number', audience: 'sheet' });
+    expect(validate(game).find((p) => p.text.startsWith('Token “Scroll”'))).toBeUndefined();
+  });
+
   it('a 🔒 token’s Spend button lines have words for one window that never name it', () => {
     const game = jeopardyGame();
     const ring: StatField = { id: 'ring', name: 'Cursed ring', type: 'number', audience: 'hidden', onUse: [{ id: 'a1', do: 'shop', shop: 'gone' }] };

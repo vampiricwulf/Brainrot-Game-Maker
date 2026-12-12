@@ -22,6 +22,8 @@ import { boardLists } from './boardlists';
  * there's none (a wheel slice with it says so on its card).
  */
 export function actionProblem(game: Game, a: Action, where: { world?: World; board?: BoardGameRound; outcome?: boolean } = {}): string | null {
+  // (Needs a token, HOST-UX-SPEC 4.5: one deleted since leaves the button nothing to check.)
+  if (a.needs && !game.statFields?.some((f) => f.id === a.needs!.token && f.type === 'number')) return 'The token it needs no longer exists';
   switch (a.do) {
     case 'score':
       return a.effect?.kind === 'addRollTimes' && !where.outcome ? 'Only a die face can do that' : null;

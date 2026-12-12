@@ -2956,3 +2956,27 @@ describe('a board game zone’s Buttons list (MERGES-3-SPEC §Z.3)', () => {
     expect(JSON.stringify(kept.zones[0].actions[0])).toContain(ring);
   });
 });
+
+describe('a button’s Needs a token in saved games (HOST-UX-SPEC 4.5)', () => {
+  it('keeps a good one, tidies its count and tick, and drops one naming no token', () => {
+    const g = jeopardyGame();
+    g.statFields = [
+      {
+        id: 'scroll',
+        name: 'Scroll',
+        type: 'number',
+        audience: 'sheet',
+        onUse: [
+          { id: 'a', do: 'note', text: 'x', needs: { token: 'key', qty: 2, uses: true } },
+          { id: 'b', do: 'note', text: 'x', needs: { token: 'key', qty: 1, uses: 'yes' } as never },
+          { id: 'c', do: 'note', text: 'x', needs: { token: '' } },
+          { id: 'd', do: 'note', text: 'x', needs: 'key' as never },
+          { id: 'e', do: 'note', text: 'x' },
+        ],
+      },
+    ];
+    const onUse = migrateGame(JSON.parse(JSON.stringify(g))).statFields!.find((f) => f.id === 'scroll')!.onUse!;
+    expect(onUse.map((a) => a.needs)).toEqual([{ token: 'key', qty: 2, uses: true }, { token: 'key' }, undefined, undefined, undefined]);
+    expect(onUse.every((a) => !('needs' in a) || a.needs)).toBe(true);
+  });
+});

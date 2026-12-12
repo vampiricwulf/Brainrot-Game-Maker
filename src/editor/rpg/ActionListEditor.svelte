@@ -75,6 +75,7 @@
   import ScreenPicker from './ScreenPicker.svelte';
   import ShopSelect from './ShopSelect.svelte';
   import TokenSelect from '../TokenSelect.svelte';
+  import { SvelteSet } from 'svelte/reactivity';
   import SlideModal from './SlideModal.svelte';
   import QuestionDialog from '../question/QuestionDialog.svelte';
   import Peek from '../../play/host/Peek.svelte';
@@ -192,6 +193,8 @@
    * (it would draw the card in full, and its 📱 On their phone). A question's 🫣 Peek shows its answer.
    */
   const masked = $derived(viewer.kind === 'panel');
+  /** The buttons whose ▸ Needs a token is open with no token picked yet (one that has one shows it open). */
+  const needOpen = new SvelteSet<string>();
   /** The ❓ question whose answer 🫣 Peek shows (one at a time): off once its row loses the keys, or the box closes. */
   let peekAt = $state<string | null>(null);
   /** On a board space (or a zone), the player its buttons are for (or the ones picked on its card). */
@@ -1166,6 +1169,76 @@
           <input bind:value={a.text} placeholder="A reminder for you (off stream, except in a single window)" aria-label="Note" />
         {/if}
       </div>
+      <!-- ▸ Needs a token (docs/HOST-UX-SPEC.md 4.5): in a show it runs for a player who holds it, and Uses it up takes it
+           in the same step. (Not on a 🎁 reward, given by judging, with no press to stop.) -->
+      {#if !reward}
+        {@const need = a.needs}
+        <div class="fields needs" data-needs>
+          {#if need || needOpen.has(a.id)}
+            <button
+              class="ghost tiny"
+              aria-expanded="true"
+              title={need ? 'It needs no token any more' : 'Put it away'}
+              onclick={() => {
+                delete a.needs;
+                needOpen.delete(a.id);
+              }}>▾ Needs a token</button
+            >
+            <span class="small">Needs</span>
+            <TokenSelect
+              value={need?.token ?? ''}
+              tokens={numbers}
+              label="Token it needs"
+              onpick={(id) => (a.needs = { ...(a.needs ?? {}), token: id })}
+              labelOf={(f) => maskedTokenLabel(game, f, viewer, tokenHeading(f))}
+              canMake={!masked}
+            >
+              {#snippet head()}
+                {#if !numbers.some((f) => f.id === need?.token)}
+                  <option value={need?.token ?? ''}
+                    >{need?.token && !game.statFields?.some((f) => f.id === need.token) ? '⚠ Deleted token — pick another' : '— choose —'}</option
+                  >
+                {/if}
+              {/snippet}
+            </TokenSelect>
+            <span class="small muted">×</span>
+            <input
+              type="number"
+              min="1"
+              class="n"
+              disabled={!need}
+              value={need?.qty ?? 1}
+              onchange={(e) => {
+                const n = Math.max(1, Math.round(+e.currentTarget.value) || 1);
+                e.currentTarget.value = String(n);
+                if (!a.needs) return;
+                if (n > 1) a.needs.qty = n;
+                else delete a.needs.qty;
+              }}
+              aria-label="How many it needs"
+            />
+            <label class="small" title="The same step takes it (or them) from whoever uses it"
+              ><input
+                type="checkbox"
+                disabled={!need}
+                checked={!!need?.uses}
+                onchange={(e) => {
+                  if (!a.needs) return;
+                  if (e.currentTarget.checked) a.needs.uses = true;
+                  else delete a.needs.uses;
+                }}
+              /> Uses it up</label
+            >
+          {:else}
+            <button
+              class="ghost tiny"
+              aria-expanded="false"
+              title="It runs only for a player who holds a token you pick (a 🗝 key for a door)"
+              onclick={() => needOpen.add(a.id)}>▸ Needs a token</button
+            >
+          {/if}
+        </div>
+      {/if}
     </div>
   {/each}
   <div class="row">
@@ -1218,6 +1291,9 @@
   }
   .fields {
     margin-top: 4px;
+  }
+  .needs {
+    margin-top: 2px;
   }
   /* A roll's results: a row each, its own buttons under it, indented. */
   .results {

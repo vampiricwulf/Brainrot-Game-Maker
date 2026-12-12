@@ -890,7 +890,14 @@ names (**🛒 Shop…** is on the tools row).
   who" button that gives a one-of-a-kind token (a Crown) while several players would get
   it asks first ("Pick who gets Crown first"): pick one on its card (a click, or 1–9) and press it again. The same on a
   space's or a zone's card. A door's buttons come first: **🚪 Go through (party)**, **🚪 Only Ann** while players are picked on its
-  card, and **🔒 Lock**. A door that leads two places has a 🚪 Go through for each, "🚪 Go through to Cave (party)"; in
+  card, and **🔒 Lock**. A button that **needs a token** says so (`🚪 Go through (party): needs 🗝 Old key`) and
+  runs for whoever holds it: the one holder among those it's for, else among everyone on the screen (its name then
+  says who, `→ Bob`); two holders, its card asks which, only their names offered; nobody, the card says "Nobody here
+  holds 🗝 Old key" with **Run it anyway** (or Shift+click the button to run it without the token). With Uses it up the
+  same step takes the token: "Bob uses 🗝 Old key: Party through Gate", one `Ctrl+Z`. In one window a 🔒 token is "a
+  token" and nothing says who holds one: it asks whom it's for as any button does, then says "Bob uses a token: …" or
+  "Nobody here holds it". A board game's space and zone buttons name what they need and run for the holder the same
+  way; there two holders or nobody are said in words: select the one to use theirs and press it again. A door that leads two places has a 🚪 Go through for each, "🚪 Go through to Cave (party)"; in
   one window one to a screen the party hasn't been to yet reads "🚪 Go through, way 2 (party)" until they have, and a
   lever's 🚪 Go to a screen reads "Go to ? (not visited)". A locked door asks on its card before anyone goes through,
   and plays the door sound. A **💠 Tokens** pile (10 🪙 Gold, a 🧪 Potion) is picked up

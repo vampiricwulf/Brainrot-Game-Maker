@@ -2329,3 +2329,90 @@ describe('the Objects here line’s ✨ Show all and 🙈 Hidden here’s each a
     expect(hideAllAgain(game, session, undefined, [])).toBe(2);
   });
 });
+
+describe('a button that needs a token, on an RPG object’s card (HOST-UX-SPEC 4.5)', () => {
+  /** Ann, Bob and Cat at the start, by a Gate to the Cave that needs an 🗝 Old key (used up), and a Chest with +$50. */
+  function keyed() {
+    const { game, session, st } = setup();
+    game.statFields = [
+      { ...newStatField('Old key'), id: 'key', symbol: '🗝' },
+      { ...newStatField('Seal'), id: 'seal', audience: 'hidden' },
+    ];
+    const map = game.worlds![0].maps[0];
+    const start = map.screens[0];
+    const cave = addScreenBeside(map, start, 'e', 'Cave')!;
+    const gate = {
+      ...newShapeEl('rect'),
+      name: 'Gate',
+      role: {
+        class: 'doorway' as const,
+        actions: [{ id: 'g', do: 'move', to: { map: map.id, screen: cave.id }, who: 'party', needs: { token: 'key', uses: true } }] as Action[],
+      },
+    };
+    const chest = {
+      ...newShapeEl('rect'),
+      name: 'Chest',
+      role: { class: 'interactable' as const, actions: [{ id: 'c', do: 'score', amount: 50, needs: { token: 'key' } }] as Action[] },
+    };
+    start.slide.elements.push(gate, chest);
+    const run = { live: newLive(), selected: [] as string[] };
+    const acts = (el: { id: string }, picked: string[] | null = null, oneWindow = false) => objectActs(game, session, el.id, run, picked, oneWindow);
+    const key = (id: string) => statNumber(game, session, id, game.statFields![0]);
+    return { game, session, st, cave, gate, chest, acts, key, f: game.statFields };
+  }
+
+  it('the door names what it needs, opens for its one holder and takes the key, in one step', () => {
+    const { session, st, cave, gate, acts, key, f } = keyed();
+    setStat(session, 'p1', f[0], 1);
+    const go = acts(gate)[0];
+    expect([go.label, go.asks, go.needs]).toEqual(['🚪 Go through (party): needs 🗝 Old key', undefined, undefined]);
+    expect(go.run()).toEqual({ close: true });
+    expect([st.positions.p0.screen, st.positions.p1.screen, key('p1')]).toEqual([cave.id, cave.id, 0]);
+    expect(session.actionLog?.at(-1)?.text).toBe('Bob uses 🗝 Old key: Party through Gate');
+    undoAction(session);
+    // (Undo puts back the world's state as a new object: read it again.)
+    const now = Object.values(session.worlds ?? {})[0];
+    expect([now?.positions.p1.screen === cave.id, key('p1')]).toEqual([false, 1]);
+  });
+
+  it('nobody holds it: its card answers so (Run it anyway goes through without it); two hold it: it asks which of them', () => {
+    const { session, st, cave, gate, acts, key, f } = keyed();
+    const go = acts(gate)[0];
+    expect([go.needs, go.asks]).toEqual(['Nobody here holds 🗝 Old key', undefined]);
+    setStat(session, 'p0', f[0], 1);
+    setStat(session, 'p2', f[0], 1);
+    const two = acts(gate)[0];
+    expect([two.asks, two.ask]).toEqual(['who', { ids: ['p0', 'p2'], text: 'Who uses their 🗝 Old key?' }]);
+    // Cat picked on its names row: she uses hers.
+    acts(gate, ['p2'])[0].run();
+    expect([key('p0'), key('p2'), st.positions.p0.screen]).toEqual([1, 0, cave.id]);
+    // Overruled: through without it.
+    setStat(session, 'p0', f[0], 0);
+    expect(acts(gate, ['p0'])[1].run(true)).toEqual({ close: true });
+    expect(key('p0')).toBe(0);
+  });
+
+  it('a “Host picks who” button goes to the holder, and says so before it’s pressed', () => {
+    const { game, session, chest, acts, key, f } = keyed();
+    setStat(session, 'p1', f[0], 1);
+    const c = acts(chest)[0];
+    expect(c.label).toBe('+$50: needs 🗝 Old key → Bob');
+    c.run();
+    expect([game.players.map((p) => score(session, p.id)), key('p1')]).toEqual([[0, 50, 0], 1]);
+    expect(session.actionLog?.at(-1)?.text).toBe('Bob has 🗝 Old key: Chest: +$50');
+  });
+
+  it('one window, a 🔒 token: “a token”, and nothing says who holds one', () => {
+    const { session, chest, acts, f } = keyed();
+    chest.role.actions[0].needs = { token: 'seal' };
+    setStat(session, 'p1', f[1], 1);
+    // (Nobody picked: it asks whom it's for, as any button does, never finding Bob by himself.)
+    const c = acts(chest, null, true)[0];
+    expect([c.label, c.asks, c.ask, c.needs]).toEqual(['+$50: needs a token → ?', 'who', undefined, undefined]);
+    expect(acts(chest, ['p0'], true)[0].needs).toBe('Nobody here holds it');
+    acts(chest, ['p1'], true)[0].run();
+    expect(session.actionLog?.at(-1)?.quiet).toBe('Bob has a token: Chest: +$50');
+    // (The host's own window names it, and finds Bob.)
+    expect(acts(chest)[0].label).toBe('+$50: needs Seal → Bob');
+  });
+});

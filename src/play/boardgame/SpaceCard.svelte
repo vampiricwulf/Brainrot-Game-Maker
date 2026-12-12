@@ -16,6 +16,7 @@
     screenTargetWords,
     uniqueAsk,
     whoArrow,
+    needsTail,
     whoFor,
     type ActionOn,
     type RunContext,
@@ -102,6 +103,7 @@
   // (One window: a Show / Hide of a map screen names it only once the party has stood on it.)
   const actText = (a: Action, on: ActionOn) =>
     ((!dual && screenTargetWords(live, session, a)) || describeAction(live, a, on, teams, dual ? undefined : seen)) +
+    needsTail(game, session, a, !dual) +
     (picksWho(a, game) ? whoArrow(session, who.length ? { by: 'picked', ids: who } : aim) : '');
   /**
    * Its passing buttons count for the last move (as the turn box's Passed buttons do): that move passed this space, or

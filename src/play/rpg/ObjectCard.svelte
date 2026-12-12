@@ -121,17 +121,23 @@
   /** Its buttons, in the order (and the words) its menu lists them too (one window: never naming a secret object they reveal). */
   const acts = $derived(objectActs(game, session, el.id, ctx, picked, !dual));
 
-  /** A button pressed: it runs (a locked doorway asks first, here), says what it did, and the card closes when it's done with. */
-  function press(a: ObjectAct, anyway = false): void {
+  /**
+   * A button pressed: it runs (a locked doorway asks first, here), says what it did, and the card closes when it's done
+   * with. `overrule` (Shift+click, or Run it anyway): one that needs a token runs without it (HOST-UX-SPEC 4.5).
+   */
+  function press(a: ObjectAct, anyway = false, overrule = false): void {
     if (a.asks === 'locked' && !anyway) return void (lockedAsk = { act: a.id });
-    // (Nobody to go to, or a one of a kind for several: the names row asks, and a pick there runs it.)
-    if (a.asks === 'who') {
+    // (It needs a token nobody here holds: the card says so, with Run it anyway.)
+    if (a.needs && !overrule) return void (needsAsk = { act: a.id, text: a.needs });
+    // (Nobody to go to, or a one of a kind for several, or two who hold what it needs: the names row asks, and a pick
+    // there runs it.)
+    if (a.asks === 'who' && !(overrule && a.ask)) {
       asking = a.id;
-      const said = a.run().text;
+      const said = a.ask?.text ?? a.run().text;
       if (said) toast(said, 3000);
       return;
     }
-    const r = a.run();
+    const r = a.run(overrule);
     if (r.text) toast(r.text, 3000);
     if (r.close) onclose();
   }
@@ -179,10 +185,10 @@
     if (!asking || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest?.('input, textarea, select, [contenteditable]')) return;
     if (e.key === 'Escape') asking = null;
     else if (e.key === '0') {
-      if (here.length) void choose(here);
+      if (here.length && !askOnly) void choose(here);
     } else if (/^[1-9]$/.test(e.key)) {
       const p = session.players[+e.key - 1];
-      if (p) void choose([p.id]);
+      if (p && (!askOnly || askOnly.ids.includes(p.id))) void choose([p.id]);
     } else return;
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -196,6 +202,10 @@
 
   /** A locked doorway's Go through asks first, inline (a browser dialog would show on stream). */
   let lockedAsk = $state<{ act: string } | null>(null);
+  /** A button whose token nobody here holds: the card answers so, inline, with Run it anyway (HOST-UX-SPEC 4.5). */
+  let needsAsk = $state<{ act: string; text: string } | null>(null);
+  /** The button asking who: only the players it lists (two who hold what it needs), with its own question. */
+  const askOnly = $derived(asking ? acts.find((x) => x.id === asking)?.ask : undefined);
 
   function npcStat(i: number, delta: number): void {
     const next = npcStats.map((s, j) => (j === i ? { ...s, value: s.value + delta } : { ...s }));
@@ -268,36 +278,45 @@
       </div>
     {/if}
     <div class="row who" class:asking={!!asking} data-who-row>
-      <span class="muted small" class:ask={!!asking}>{asking ? 'Who is it for?' : aim.by === 'turn' ? 'For whose turn it is:' : 'For:'}</span>
+      <span class="muted small" class:ask={!!asking}>{asking ? (askOnly?.text ?? 'Who is it for?') : aim.by === 'turn' ? 'For whose turn it is:' : 'For:'}</span
+      >
       {#each session.players as p, i (p.id)}
-        {@const on = !!picked?.includes(p.id)}
-        <!-- Whose turn it is (nobody picked) is outlined, not filled: clicking one picks just them. -->
-        <button
-          class="chip"
-          class:auto={aim.by === 'turn' && aim.ids.includes(p.id)}
-          style:border-color={p.color}
-          style:background={on ? p.color : undefined}
-          style:color={on ? textOn(p.color) : undefined}
-          aria-pressed={on}
-          onclick={() => toggle(p.id)}
-        >
-          {#if asking && !touchScreen.on && i < 9}<kbd aria-hidden="true">{i + 1}</kbd>{/if}{p.name}
-        </button>
+        {#if !askOnly || askOnly.ids.includes(p.id)}
+          {@const on = !!picked?.includes(p.id)}
+          <!-- Whose turn it is (nobody picked) is outlined, not filled: clicking one picks just them. -->
+          <button
+            class="chip"
+            class:auto={aim.by === 'turn' && aim.ids.includes(p.id)}
+            style:border-color={p.color}
+            style:background={on ? p.color : undefined}
+            style:color={on ? textOn(p.color) : undefined}
+            aria-pressed={on}
+            onclick={() => toggle(p.id)}
+          >
+            {#if asking && !touchScreen.on && i < 9}<kbd aria-hidden="true">{i + 1}</kbd>{/if}{p.name}
+          </button>
+        {/if}
       {/each}
       <!-- Everyone here: a choice, never the fallback (a button set to Everyone or The party goes to them all anyway). -->
-      <button
-        class="chip all"
-        data-everyone-here
-        disabled={!here.length}
-        aria-pressed={!!picked && here.length > 0 && here.every((id) => picked.includes(id)) && picked.length === here.length}
-        title="All {here.length} on this screen"
-        onclick={() => (asking ? void choose(here) : (chosen = [...here]))}
-        >{#if asking && !touchScreen.on}<kbd aria-hidden="true">0</kbd>{/if}Everyone here</button
-      >
+      {#if !askOnly}<button
+          class="chip all"
+          data-everyone-here
+          disabled={!here.length}
+          aria-pressed={!!picked && here.length > 0 && here.every((id) => picked.includes(id)) && picked.length === here.length}
+          title="All {here.length} on this screen"
+          onclick={() => (asking ? void choose(here) : (chosen = [...here]))}
+          >{#if asking && !touchScreen.on}<kbd aria-hidden="true">0</kbd>{/if}Everyone here</button
+        >{/if}
     </div>
     <div class="row btns">
       {#each acts as a (a.id)}
-        <button class:small={a.small} disabled={a.disabled} title={a.title} onclick={() => press(a)}>{a.label}</button>
+        <!-- (Shift+click: one that needs a token runs without it.) -->
+        <button
+          class:small={a.small}
+          disabled={a.disabled}
+          title={a.needs ? `${a.needs} · Shift+click runs it anyway` : a.title}
+          onclick={(e) => press(a, false, e.shiftKey)}>{a.label}</button
+        >
       {/each}
     </div>
     {#if lockedAsk && locked}
@@ -313,6 +332,21 @@
             press(act, true);
           }}
           oncancel={() => (lockedAsk = null)}
+        />
+      {/if}
+    {/if}
+    {#if needsAsk}
+      {@const a = acts.find((x) => x.id === needsAsk?.act)}
+      {#if a}
+        <InlineAsk
+          text={needsAsk.text}
+          ok="Run it anyway"
+          onok={() => {
+            const act = a;
+            needsAsk = null;
+            press(act, false, true);
+          }}
+          oncancel={() => (needsAsk = null)}
         />
       {/if}
     {/if}

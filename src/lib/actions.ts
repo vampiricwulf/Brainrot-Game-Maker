@@ -32,9 +32,9 @@ import { applyScore, askedUp, nameList } from './session';
 import { rpgTurns, upKind, whosUp } from './picker';
 import { activeParty, findIn, moveTo, objectIn, partyOn, screenHideable, screenSaid } from './rpg';
 import { coverSlidesAgain, putShown, spaceSeen, startsHidden, type SpaceSeen } from './hidden';
-import { addStat, clampStat, logged, setStat, statFields, statValue, holderName, uniqueHolder } from './toolset';
+import { addStat, clampStat, logged, setStat, statFields, statNumber, statValue, holderName, uniqueHolder } from './toolset';
 import { floored, hurts, type ScoreSource } from './rules';
-import { authored, baseGame, HOST_VIEWER, liveGame, PANEL_VIEWER, STAGE_VIEWER, statSeenBy, statWords } from './visibility';
+import { authored, baseGame, HOST_VIEWER, liveGame, PANEL_VIEWER, STAGE_VIEWER, statSeenBy, statWords, tokenHeading } from './visibility';
 
 export interface RunContext {
   game: Game;
@@ -73,6 +73,8 @@ export interface RunContext {
    * goes down from play still goes down and no hurt sound plays. Left out, a button is a rule, which doesn't lower one.
    */
   source?: ScoreSource;
+  /** A button's Needs a token is met or overruled (Shift+click, Run it anyway): it runs without checking (needsGate). */
+  anyway?: boolean;
 }
 
 /**
@@ -338,6 +340,138 @@ export const panelWords = (game: Game, session: Pick<Session, 'worlds'>, a: Acti
 
 const names = (ctx: RunContext, ids: string[]) => nameList(ids.map((id) => ctx.session.players.find((p) => p.id === id)?.name ?? '?'));
 
+// ---------- Needs a token (docs/HOST-UX-SPEC.md 4.5) ----------
+// A button can need a token: it runs for a player who holds it (and with Uses it up, the same step takes it). One window
+// never names a token the panel may not (a 🔒 one), and never says whether a player holds one: there a button asks only
+// whom it's for, and says "Nobody here holds it" or "Bob uses a token: …".
+
+/** The token a button needs, as the show has it (one made 🔒 or shown since included), or undefined. */
+function neededField(game: Game, session: Session, a: Action) {
+  return a.needs ? statFields(liveGame(game, session)).find((f) => f.id === a.needs!.token && f.type === 'number') : undefined;
+}
+
+/** Whether one window's panel may not name what it needs (a 🔒 token), so its words are masked. */
+export function needsMasked(game: Game, session: Session, a: Action, hide: boolean): boolean {
+  const f = neededField(game, session, a);
+  return hide && !!f && !statSeenBy(f, PANEL_VIEWER);
+}
+
+/** What a button needs, in words: "🗝 Old key", "2 🎟 Tickets"; masked (one window, a 🔒 token): "a token". */
+export function needsWhat(game: Game, session: Session, a: Action, hide: boolean): string {
+  const f = neededField(game, session, a);
+  if (!a.needs || !f) return 'a token';
+  if (needsMasked(game, session, a, hide)) return 'a token';
+  const qty = a.needs.qty ?? 1;
+  return `${qty > 1 ? `${qty} ` : ''}${tokenHeading(f)}`;
+}
+
+/** What a button's name adds when it needs a token: ": needs 🗝 Old key" (nothing when it needs none). */
+export const needsTail = (game: Game, session: Session, a: Action, hide: boolean): string => (a.needs ? `: needs ${needsWhat(game, session, a, hide)}` : '');
+
+/** Who among `among` holds what a button needs (as many as it needs). */
+export function needHolders(game: Game, session: Session, a: Action, among: readonly Id[]): Id[] {
+  const f = neededField(game, session, a);
+  if (!a.needs || !f) return [];
+  const live = liveGame(game, session);
+  const qty = a.needs.qty ?? 1;
+  return among.filter((id) => statNumber(live, session, id, f) >= qty);
+}
+
+/**
+ * Whether a button that needs a token can run, and for whom (HOST-UX-SPEC 4.5): `first`, whoever it's for now (picked
+ * on its card, else selected, else whose turn it is); `rest`, the players it could be for (everyone on the screen, or
+ * every player). The one holder among `first`, else among `rest`, uses it; two or more holders: it asks which (`ask`,
+ * the holders, with its question); nobody: it says so. Masked (one window, a 🔒 token), only `first` counts and the
+ * answer never tells who holds one: several, it asks whom it's for among them; one who doesn't, "Nobody here holds it".
+ * With nobody in `first` while masked, `ask` is empty: whom it's for is asked as for any button.
+ */
+export type NeedsGate = { ok: true; holder?: Id } | { ok: false; text: string; ask?: Id[] };
+
+export function needsGate(game: Game, session: Session, a: Action, first: readonly Id[], rest: readonly Id[], hide: boolean): NeedsGate {
+  if (!a.needs) return { ok: true };
+  if (!neededField(game, session, a)) return { ok: false, text: 'The token it needs no longer exists' };
+  const what = needsWhat(game, session, a, hide);
+  if (needsMasked(game, session, a, hide)) {
+    if (!first.length) return { ok: false, text: 'Pick who it’s for first', ask: [] };
+    if (first.length > 1) return { ok: false, text: 'Who is it for?', ask: [...first] };
+    return needHolders(game, session, a, first).length ? { ok: true, holder: first[0] } : { ok: false, text: 'Nobody here holds it' };
+  }
+  for (const among of [first, rest]) {
+    const holders = needHolders(game, session, a, among);
+    if (holders.length === 1) return { ok: true, holder: holders[0] };
+    if (holders.length > 1) return { ok: false, text: `Who uses their ${what}?`, ask: holders };
+  }
+  return { ok: false, text: `Nobody here holds ${what}` };
+}
+
+/**
+ * The words before a step that used (or showed) a needed token: "Bob uses 🗝 Old key: ", or "Bob has 🗝 Old key: " when
+ * it isn't used up; masked, "Bob uses a token: ". `[text, quiet]`: the second is one window's, when that differs.
+ */
+export function needsStep(game: Game, session: Session, a: Action, holder: Id): [text: string, quiet: string] {
+  const who = session.players.find((p) => p.id === holder)?.name ?? '?';
+  const verb = a.needs?.uses ? 'uses' : 'has';
+  return [`${who} ${verb} ${needsWhat(game, session, a, false)}: `, `${who} ${verb} ${needsWhat(game, session, a, true)}: `];
+}
+
+/**
+ * Run `inner` as the step of a button whose needed token `holder` has: one undoable step, said "Bob uses 🗝 Old key:
+ * <its own words>", that also takes the token when it's used up (taken after what it does, so a token it gives first
+ * isn't what pays). `text` / `quiet`: the button's own words (quiet: one window's, when they differ).
+ */
+export function usingNeeds<T>(game: Game, session: Session, a: Action, holder: Id, text: string, quiet: string | undefined, inner: () => T): T {
+  const [pre, preQuiet] = needsStep(game, session, a, holder);
+  const f = neededField(game, session, a);
+  let out!: T;
+  const said = `${pre}${text}`;
+  const hushed = `${preQuiet}${quiet ?? text}`;
+  logged(
+    session,
+    said,
+    () => {
+      out = inner();
+      if (a.needs?.uses && f) addStat(liveGame(game, session), session, holder, f, -(a.needs.qty ?? 1), 'spend');
+    },
+    game,
+    hushed === said ? undefined : hushed,
+  );
+  return out;
+}
+
+/**
+ * A button that needs a token, run from anywhere (a board space's, a wheel slice's, a token's Spend…): the gate with whom
+ * it's for (`first`: picked or selected, else whose turn it is; `rest`: everyone on its screen, else every player), and
+ * for a "Host picks who" button (or one acting on no player) the holder is whom it runs for. Null: it needs none, or was
+ * overruled.
+ */
+function runNeeding(ctx: RunContext, a: Action, label: string | undefined, quiet: string | undefined): string | null {
+  if (!a.needs || ctx.anyway) return null;
+  const { game, session } = ctx;
+  const who = (a as { who?: Who }).who ?? 'ask';
+  const forHolder = !needsPlayers(a, game) || who === 'ask';
+  const all = session.players.map((p) => p.id);
+  const onScreen = ctx.st && ctx.at ? all.filter((id) => ctx.st!.positions[id]?.screen === ctx.at) : all;
+  let first: string[];
+  if (forHolder) {
+    first = ctx.chosen?.length ? ctx.chosen : ctx.selected.length ? ctx.selected : [];
+    if (!first.length) {
+      const up = upKind(game, session) === 'turn' || rpgTurns(game, session) ? whosUp(game, session) : undefined;
+      if (up && onScreen.includes(up)) first = [up];
+    }
+  } else first = targets(ctx, who);
+  const gate = needsGate(game, session, a, first, forHolder ? onScreen : [], !!ctx.hide);
+  if (!gate.ok) return gate.text;
+  const holder = gate.holder!;
+  const inner: RunContext = { ...ctx, anyway: true, ...(forHolder ? { chosen: [holder] } : {}) };
+  const text = label ?? describeAction(liveGame(game, session), a, undefined, !!ctx.teams);
+  let out = '';
+  usingNeeds(game, session, a, holder, text, quiet, () => (out = runAction(inner, a, label, quiet)));
+  // (For its holder, the step's words say who: "Bob uses 🗝 Old key: +$50". Else its own words say who it went to.)
+  const [pre, preQuiet] = needsStep(game, session, a, holder);
+  if (forHolder) return ctx.hide ? `${preQuiet}${quiet ?? text}` : `${pre}${text}`;
+  return `${ctx.hide ? preQuiet : pre}${out}`;
+}
+
 /**
  * A "give or take an item" button of a game saved before tokens, as the token's change it is now (loading the game makes
  * it one: this is only for one not loaded yet).
@@ -530,6 +664,9 @@ function spaceRound(game: Game, id: string): BoardGameRound | undefined {
 export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: string): string {
   const { game, session, live } = ctx;
   if (a.do === 'item') return runAction(ctx, itemAsToken(a), label, quiet);
+  // (A button that needs a token: for its holder, or it says why not. HOST-UX-SPEC 4.5.)
+  const needing = runNeeding(ctx, a, label, quiet);
+  if (needing !== null) return needing;
   const text = label ?? describeAction(liveGame(game, session), a, undefined, !!ctx.teams);
   /** What the host is told (on stream in one window). */
   const said = ctx.hide && quiet ? quiet : text;

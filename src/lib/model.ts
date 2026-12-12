@@ -1887,8 +1887,19 @@ export type Who = 'party' | 'selected' | 'picker' | 'ask' | 'all';
  */
 export type CardWho = 'trigger' | 'party' | 'ask' | 'others';
 
+/**
+ * A token a button needs (docs/HOST-UX-SPEC.md 4.5): it runs for a player who holds `qty` (default 1) of `token`, and
+ * with `uses` the same step takes them. Nobody holding it, the press says so and does nothing, unless the host overrules
+ * (Shift+click, or Run it anyway).
+ */
+export interface ActionNeeds {
+  token: Id;
+  qty?: number;
+  uses?: boolean;
+}
+
 /** Something the host can run (from an object, an item's "Use", a wheel slice…). Always shown to the host first. */
-export type Action = { id: Id } &
+export type Action = { id: Id; needs?: ActionNeeds } &
   /**
    * 🚪 Go to a screen. `arrive`: an object on that screen to arrive at (left out: the screen's arrival point, else the
    * middle). On a 🚪 Doorway it is a way through.
@@ -3556,6 +3567,7 @@ function repairGame(g: Game): void {
   linkMoverDice(g);
   linkButtonDice(g);
   repairRollResults(g);
+  repairNeeds(g);
   repairSoundCues(g, ids);
 }
 
@@ -3731,6 +3743,28 @@ function repairRollResults(g: Game): void {
     }
     if (rows.length) a.results = rows;
     else delete a.results;
+  }
+}
+
+/**
+ * A button's Needs a token (HOST-UX-SPEC 4.5) as saved: an object naming a token (a non-empty string), its count a
+ * whole number of 2 or more (1 is left out) and `uses` only when true; anything else on it goes, and a block naming no
+ * token goes whole. (A token since deleted stays named: the checklist says so, as for a button giving it.)
+ */
+function repairNeeds(g: Game): void {
+  for (const a of buttonLists(g).all.flatMap(actionsIn)) {
+    if (a.needs === undefined) continue;
+    const n = a.needs;
+    if (!isObj(n) || typeof n.token !== 'string' || !n.token) {
+      delete a.needs;
+      continue;
+    }
+    const qty = n.qty;
+    a.needs = {
+      token: n.token,
+      ...(typeof qty === 'number' && Number.isInteger(qty) && qty > 1 ? { qty } : {}),
+      ...(n.uses === true ? { uses: true } : {}),
+    };
   }
 }
 

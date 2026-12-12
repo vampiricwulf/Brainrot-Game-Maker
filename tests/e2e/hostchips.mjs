@@ -15,6 +15,10 @@
 //    player) folded behind ✎ Edit players, which opens them and is remembered; ✎ Rename… opens them for that time. An
 //    object's card leads with its buttons: its name and class wait behind ✎ at its title's end, and while its own
 //    🛒 Shop is on the stage the card is its title alone.
+// 5. Needs a token (4.5): a Gate that needs an 🗝 Old key (used up) says so on its button and opens for its one holder in
+//    two clicks (its card, 🚪 Go through), taking the key in the same step; in one window an Altar's button that needs a
+//    🔒 Seal says "needs a token" and asks whom it's for, "Cy uses a token" when it runs, "Nobody here holds it" (with
+//    Run it anyway) for one who doesn't: never the Seal's name.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
@@ -34,6 +38,7 @@ import {
   sleep,
   stageBoxIn,
   statusLineIn,
+  toastsIn,
   until,
 } from './helpers.mjs';
 
@@ -74,8 +79,9 @@ const clue = (q, a) => ({
  * A Jeopardy board, an adventure that takes turns (a Chest; `turns` false: one that doesn't) and a board game (its
  * Middle gives "Host picks who" +$20), for `n` players, with a Market selling Potions for points.
  */
-function game(n, turns = true) {
-  return {
+function game(n, turns = true, keyed = false) {
+  /** @type {any} */
+  const g = {
     id: 'g_chips',
     version: 2,
     title: 'Chips',
@@ -153,6 +159,26 @@ function game(n, turns = true) {
       },
     ],
   };
+  if (keyed) {
+    // A Cave east of the Field, through a Gate that needs Bob's 🗝 Old key; an Altar whose +$5 needs Cy's 🔒 Seal.
+    g.statFields.push(
+      { id: 'key', name: 'Old key', type: 'number', start: 0, min: 0, audience: 'sheet', symbol: '🗝' },
+      { id: 'seal', name: 'Seal', type: 'number', start: 0, min: 0, audience: 'hidden' },
+    );
+    g.players[1].stats = { key: 1 };
+    g.players[2].stats = { seal: 1 };
+    const map = g.worlds[0].maps[0];
+    map.cols = 2;
+    map.screens.push({ id: 'sc1', name: 'Cave', col: 1, row: 0, slide: { background: { color: '#222' }, elements: [] } });
+    map.screens[0].slide.elements.push(
+      thing('o_gate', 'Gate', 400, {
+        class: 'doorway',
+        actions: [{ id: 'a_gate', do: 'move', to: { map: 'm1', screen: 'sc1' }, who: 'party', needs: { token: 'key', uses: true } }],
+      }),
+      thing('o_altar', 'Altar', 700, { class: 'interactable', actions: [{ id: 'a_altar', do: 'score', amount: 5, needs: { token: 'seal', uses: true } }] }),
+    );
+  }
+  return g;
 }
 
 const browser = await launchChromium();
@@ -170,10 +196,11 @@ const box = async (l) => {
  * @param {number} h
  * @param {boolean} dual
  * @param {boolean} [turns]
+ * @param {boolean} [keyed]
  */
-async function start(n, w, h, dual, turns = true) {
-  const gameFile = resultsPath(`hostchips-${n}${turns ? '' : '-noturns'}.json`);
-  writeFileSync(gameFile, JSON.stringify(game(n, turns)));
+async function start(n, w, h, dual, turns = true, keyed = false) {
+  const gameFile = resultsPath(`hostchips-${n}${turns ? '' : '-noturns'}${keyed ? '-keyed' : ''}.json`);
+  writeFileSync(gameFile, JSON.stringify(game(n, turns, keyed)));
   const ctx = await browser.newContext({ viewport: { width: w, height: h } });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(`[${n} ${w}×${h}] ${e.message}`));
@@ -527,6 +554,67 @@ try {
     await hostPanelIn(page).getByRole('button', { name: '✕ Close shop' }).click();
     await card.getByRole('button', { name: '🛒 Shop' }).waitFor();
     assert(true, 'the shop closed, its card has its buttons again');
+    await page.keyboard.press('Escape');
+    await ctx.close();
+  }
+
+  section('5. Needs a token: a Gate opens for the key’s holder and takes it; one window never names a 🔒 token');
+  {
+    const { ctx, page } = await start(4, 1280, 800, false, false, true);
+    await nextRound(page, 'Adventure');
+    const rpgChips = hostPanelIn(page).locator('.rh .side > [data-host-players]');
+    await rpgChips.waitFor();
+    const undoTip = () => hostPanelIn(page).locator('button[title^="Undo:"]').first().getAttribute('title');
+    const panelText = async () => (await hostPanelIn(page).innerText()) + (await toastsIn(page).allInnerTexts()).join(' ');
+    // The Gate: its button says what it needs, and opens for Bob (the one holder) in two clicks.
+    await hostPanelIn(page).locator('[data-objects-line] button', { hasText: 'Gate' }).click();
+    const gate = page.getByRole('dialog', { name: 'Object: Gate' });
+    const through = gate.getByRole('button', { name: '🚪 Go through (party): needs 🗝 Old key', exact: true });
+    await through.waitFor();
+    assert(true, 'the Gate’s button says what it needs: “🚪 Go through (party): needs 🗝 Old key”');
+    await through.click();
+    await gate.waitFor({ state: 'detached' });
+    await until(async () => (await undoTip())?.startsWith('Undo: Bob uses 🗝 Old key: Party through Gate'), { what: 'the step: Bob uses his key' });
+    await rpgChips.getByRole('group', { name: 'Bob', exact: true }).click({ button: 'right' });
+    const bobLines = await menuLines(page);
+    await page.keyboard.press('Escape');
+    assert(
+      bobLines.includes('🗝 Old key ×0') && !(await hostPanelIn(page).locator('[data-objects-line] button', { hasText: 'Gate' }).count()),
+      `two clicks: the party is through (no Gate here now), and Bob’s key is used up: “🗝 Old key ×0” on his menu (${bobLines.join(' | ')})`,
+    );
+    await page.keyboard.press('Control+z');
+    await hostPanelIn(page).locator('[data-objects-line] button', { hasText: 'Altar' }).waitFor();
+    assert(true, 'Ctrl+Z: back at the Gate, in one step');
+
+    // The Altar, one window: its 🔒 Seal is “a token”, and nothing says who holds one.
+    await hostPanelIn(page).locator('[data-objects-line] button', { hasText: 'Altar' }).click();
+    const altar = page.getByRole('dialog', { name: 'Object: Altar' });
+    const pray = altar.getByRole('button', { name: /^\+\$5: needs a token/ });
+    await pray.waitFor();
+    assert((await pray.innerText()).trim() === '+$5: needs a token → ?', `its button: “+$5: needs a token → ?” (${await pray.innerText()})`);
+    await pray.click();
+    const whoRow = altar.locator('[data-who-row]');
+    await until(async () => (await whoRow.innerText()).startsWith('Who is it for?'), { what: 'it asks whom it’s for, as any button does' });
+    assert((await altar.locator('[data-everyone-here]').count()) === 1, 'asked as any button is (every name, Everyone here): not only who holds it');
+    await page.locator('body').press('3');
+    await until(async () => (await undoTip())?.startsWith('Undo: Cy uses a token: Altar: +$5'), { what: '3: Cy uses a token' });
+    assert(!(await panelText()).includes('Seal'), 'Cy uses a token: the step, its toast and the panel never name the Seal');
+    await page.keyboard.press('Escape');
+    await altar.waitFor({ state: 'detached' });
+    await hostPanelIn(page).locator('[data-objects-line] button', { hasText: 'Altar' }).click();
+    await pray.click();
+    await page.locator('body').press('1');
+    const nobody = altar.getByText('Nobody here holds it', { exact: true });
+    await nobody.waitFor();
+    assert(
+      (await altar.getByRole('button', { name: 'Run it anyway' }).count()) === 1 && !(await panelText()).includes('Seal'),
+      'Ann holds none: “Nobody here holds it”, with Run it anyway, and still no name',
+    );
+    // (An inline ask's answers count once it's ready: a click a moment after it opens.)
+    await altar.locator('[data-ready]').waitFor();
+    await altar.getByRole('button', { name: 'Run it anyway' }).click();
+    await until(async () => (await rpgChips.innerText()).replace(/\s+/g, ' ').includes('1 Ann $5'), { what: 'Run it anyway: +$5 for Ann without it' });
+    assert(!(await panelText()).includes('Seal'), 'Run it anyway: +$5 for Ann, without a token, and never the name');
     await page.keyboard.press('Escape');
     await ctx.close();
   }

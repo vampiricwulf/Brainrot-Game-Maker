@@ -222,6 +222,15 @@ lands there.
   it is (a board game; an adventure with Players take turns), else the card asks, with Everyone here among the names.
   Its name in play says who before it's pressed (`Potion +2 → Bob`, `→ ?` when it will ask). Everyone and The party
   never ask.
+- Any button can **▸ Needs a token**: pick the token (the list ends with ＋ New token…), how many, and tick **Uses it
+  up** to have the same step take it. In play its name says so (`Go through (party): needs 🗝 Old key`, `needs 2 🎟
+  Tickets`) and it runs for a player who holds it: the one among those it's for (the selected player, whose turn it
+  is), else the one among everyone on the screen; two holders, its card asks which ("Who uses their 🗝 Old key?");
+  nobody, it says "Nobody here holds 🗝 Old key", and the host can still run it anyway (Shift+click, or **Run it
+  anyway**). The step says who used it: "Bob uses 🗝 Old key: Party through Gate" ("Bob has …" when it isn't used up).
+  A door that needs a key needn't be Locked as well. In one window a 🔒 token is "a token" there, and nothing says who
+  holds one: the button asks whom it's for as any button does, then runs or says "Nobody here holds it". A token
+  deleted later is listed in the checklist.
 - An object's **Buttons** are what its card offers in play, in order. A character's 💬 Talk (＋ Add dialogue slide, or ＋ Add
   button › 💬 Talk, adds it) and 🛒 Shop are buttons in the list too: move, copy or delete them like any other, and give a character more than
   one shop. Changing an object's kind keeps its buttons, except to Scenery, 🚩 Arrival point or ⛔ No-go area;

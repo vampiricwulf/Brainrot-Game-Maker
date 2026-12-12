@@ -4,7 +4,9 @@ import {
   describeAction,
   givesUnique,
   itemCard,
+  needsGate,
   needsPlayers,
+  needsTail,
   onCard,
   outcomeActions,
   outcomeButtons,
@@ -52,10 +54,10 @@ import { actionProblem } from './refs';
 import { logged, stepText, undoAction } from './toolset';
 import { addScreenBeside, ensureWorld, mapState, moveTo, newRpgRound, newVariant, newWorld } from './rpg';
 import { objectSeen } from './hidden';
-import { goToRound, newSession } from './session';
+import { goToRound, newSession, score } from './session';
 import { sendNow } from '../play/boardgame/bgops';
 import { movesAway, outcomeRefused, runOutcome, type OutcomeWhere } from '../play/host/outcomerun';
-import { newStatField, statNumber, statValue } from './toolset';
+import { newStatField, setStat, statNumber, statValue } from './toolset';
 
 function setup(): RunContext {
   const game = newGame();
@@ -1508,5 +1510,98 @@ describe('whoFor: who a “Host picks who” button goes to (HOST-UX-SPEC 4.3)',
     const to = { map: 'm', screen: 's' };
     expect([needsPlayers({ id: 'm', do: 'move', to }), picksWho({ id: 'm', do: 'move', to })]).toEqual([false, false]);
     expect(picksWho({ id: 'm', do: 'move', to, who: 'ask' })).toBe(true);
+  });
+});
+
+describe('Needs a token (HOST-UX-SPEC 4.5)', () => {
+  /** Ann, Bob and Cy, an 🗝 Old key everyone sees and a 🔒 Seal only the host does; Bob holds a key, Cy a key and a Seal. */
+  function setup() {
+    const game = newGame();
+    game.players = ['Ann', 'Bob', 'Cy'].map((name, i) => ({ id: 'abc'[i], name, color: '#e6194b' }));
+    game.statFields = [
+      { id: 'key', name: 'Old key', type: 'number', start: 0, min: 0, audience: 'sheet', symbol: '🗝' },
+      { id: 'seal', name: 'Seal', type: 'number', start: 0, min: 0, audience: 'hidden' },
+    ];
+    const session = newSession(game);
+    setStat(session, 'b', game.statFields[0], 1);
+    setStat(session, 'c', game.statFields[0], 1);
+    setStat(session, 'c', game.statFields[1], 1);
+    const ctx = (more: Partial<RunContext> = {}): RunContext => ({ game, session, live: newLive(), selected: [], ...more });
+    const key = (n: string) => statNumber(game, session, n, game.statFields![0]);
+    return { game, session, ctx, key };
+  }
+  const plus50 = (needs: Action['needs'], who?: 'ask' | 'all'): Action => ({ id: 'p', do: 'score', amount: 50, ...(who ? { who } : {}), needs });
+  const scoreOf = (session: ReturnType<typeof newSession>, id: string) => score(session, id);
+
+  it('names what it needs on the button, masked in one window for a 🔒 token', () => {
+    const { game, session } = setup();
+    expect(needsTail(game, session, plus50({ token: 'key' }), false)).toBe(': needs 🗝 Old key');
+    expect(needsTail(game, session, plus50({ token: 'key', qty: 2 }), true)).toBe(': needs 2 🗝 Old key');
+    expect(needsTail(game, session, plus50({ token: 'seal' }), false)).toBe(': needs Seal');
+    expect(needsTail(game, session, plus50({ token: 'seal', qty: 2 }), true)).toBe(': needs a token');
+    expect(needsTail(game, session, plus50(undefined), false)).toBe('');
+  });
+
+  it('the one holder: picked or selected first, else the one among those it could be for', () => {
+    const { game, session } = setup();
+    const a = plus50({ token: 'key' });
+    expect(needsGate(game, session, a, ['b'], ['a', 'b', 'c'], false)).toEqual({ ok: true, holder: 'b' });
+    // (Ann selected holds none: the one holder among the rest.)
+    expect(needsGate(game, session, a, ['a'], ['a', 'b'], false)).toEqual({ ok: true, holder: 'b' });
+  });
+
+  it('two holders: it asks which, naming them; nobody: it says so', () => {
+    const { game, session } = setup();
+    const a = plus50({ token: 'key' });
+    expect(needsGate(game, session, a, [], ['a', 'b', 'c'], false)).toEqual({ ok: false, text: 'Who uses their 🗝 Old key?', ask: ['b', 'c'] });
+    expect(needsGate(game, session, a, ['a'], ['a'], false)).toEqual({ ok: false, text: 'Nobody here holds 🗝 Old key' });
+    expect(needsGate(game, session, plus50({ token: 'key', qty: 2 }), ['b', 'c'], [], false)).toEqual({ ok: false, text: 'Nobody here holds 2 🗝 Old key' });
+    expect(needsGate(game, session, plus50({ token: 'gone' }), ['b'], [], false)).toEqual({ ok: false, text: 'The token it needs no longer exists' });
+  });
+
+  it('masked (one window, a 🔒 token): never says who holds one, only “Nobody here holds it” or whom it’s for', () => {
+    const { game, session } = setup();
+    const a = plus50({ token: 'seal' });
+    // (Nobody picked: whom it's for is asked, as for any button; it never looks for the holder among the rest.)
+    expect(needsGate(game, session, a, [], ['a', 'b', 'c'], true)).toEqual({ ok: false, text: 'Pick who it’s for first', ask: [] });
+    expect(needsGate(game, session, a, ['a', 'c'], [], true)).toEqual({ ok: false, text: 'Who is it for?', ask: ['a', 'c'] });
+    expect(needsGate(game, session, a, ['b'], ['c'], true)).toEqual({ ok: false, text: 'Nobody here holds it' });
+    expect(needsGate(game, session, a, ['c'], [], true)).toEqual({ ok: true, holder: 'c' });
+    // (The host's own window names it.)
+    expect(needsGate(game, session, a, ['b'], ['c'], false)).toEqual({ ok: true, holder: 'c' });
+  });
+
+  it('runs for its holder, and with Uses it up the same step takes the token (one Undo)', () => {
+    const { game, session, ctx, key } = setup();
+    const a = plus50({ token: 'key', uses: true });
+    expect(runAction(ctx({ selected: ['b'] }), a, '+$50')).toBe('Bob uses 🗝 Old key: +$50');
+    expect([scoreOf(session, 'b'), key('b'), session.actionLog?.at(-1)?.text]).toEqual([50, 0, 'Bob uses 🗝 Old key: +$50']);
+    undoAction(session, game);
+    expect([scoreOf(session, 'b'), key('b')]).toEqual([0, 1]);
+    // Not used up: it shows it, and keeps it.
+    expect(runAction(ctx({ selected: ['c'] }), plus50({ token: 'key' }), '+$50')).toBe('Cy has 🗝 Old key: +$50');
+    expect([scoreOf(session, 'c'), key('c')]).toEqual([50, 1]);
+  });
+
+  it('nobody holding it, a press does nothing; overruled (anyway), it runs without it', () => {
+    const { session, ctx } = setup();
+    const a = plus50({ token: 'key', uses: true });
+    expect(runAction(ctx({ selected: ['a'], chosen: ['a'] }), plus50({ token: 'key', qty: 3 }))).toBe('Nobody here holds 3 🗝 Old key');
+    // (Two hold one, nobody picked: it asks which.)
+    expect(runAction(ctx(), a)).toBe('Who uses their 🗝 Old key?');
+    expect(scoreOf(session, 'a') + scoreOf(session, 'b') + scoreOf(session, 'c')).toBe(0);
+    runAction(ctx({ selected: ['a'], chosen: ['a'], anyway: true }), plus50({ token: 'key', qty: 3 }));
+    expect(scoreOf(session, 'a')).toBe(50);
+  });
+
+  it('a button for everyone runs for them all, its holder using the token; one window’s step masks a 🔒 one', () => {
+    const { session, ctx } = setup();
+    // (Its words say who it went to, as the button's own do.)
+    expect(runAction(ctx({ selected: [] }), plus50({ token: 'seal', uses: true }, 'all'), '+$50')).toBe('Cy uses Seal: +$50: Ann, Bob & Cy');
+    expect([scoreOf(session, 'a'), scoreOf(session, 'b'), scoreOf(session, 'c')]).toEqual([50, 50, 50]);
+    expect(runAction(ctx({ selected: ['b'], chosen: ['b'], hide: true }), plus50({ token: 'key' }), '+$50')).toBe('Bob has 🗝 Old key: +$50');
+    setStat(session, 'c', { id: 'seal', name: 'Seal', type: 'number', start: 0, min: 0, audience: 'hidden' }, 1);
+    expect(runAction(ctx({ selected: ['c'], chosen: ['c'], hide: true }), plus50({ token: 'seal' }), '+$50')).toBe('Cy has a token: +$50');
+    expect(session.actionLog?.at(-1)?.quiet).toBe('Cy has a token: +$50');
   });
 });

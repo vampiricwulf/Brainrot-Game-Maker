@@ -876,7 +876,7 @@ export function rewardProblems(game: Game, round: BoardRound, name: string, tab:
   const fields = playerFields(game).filter((f) => f.type === 'number');
   const why = (a: Action): string | null => {
     const p = actionProblem(game, a);
-    if (p) return p.replace(/^That/, 'that').replace(/^No /, 'no ');
+    if (p) return p.replace(/^That/, 'that').replace(/^The /, 'the ').replace(/^No /, 'no ');
     return a.do === 'stat' && !fields.some((f) => f.id === a.field) ? 'that token isn’t each player’s own' : null;
   };
   const quiet = (a: Action): boolean => a.do === 'stat' && !!fields.find((f) => f.id === a.field && !statSeenBy(f, STAGE_VIEWER));
@@ -1274,7 +1274,11 @@ export function toolButtonProblems(game: Game, room: CardRoom = {}): Problem[] {
   const why = (list: (Action[] | undefined)[], outcome = false): string | null => {
     for (const a of list.flatMap((l) => l ?? [])) {
       const p = actionProblem(game, a, { outcome });
-      if (p) return p.replace(/^(That|Those) /, 'its ').replace(/^No /, 'no ');
+      if (p)
+        return p
+          .replace(/^(That|Those) /, 'its ')
+          .replace(/^The /, 'the ')
+          .replace(/^No /, 'no ');
     }
     return null;
   };
