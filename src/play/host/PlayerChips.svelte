@@ -227,6 +227,17 @@
   @media (max-height: 640px) {
     :global(.panel.rounds.side) > .players {
       max-height: 46px;
+      /* (A row: not the 48px Jeopardy's taller chips keep.) */
+      min-height: 46px;
+    }
+  }
+  /* A phone held upright, one window: two rows of chips (three players on a 320 to 390px phone) would leave the round's
+     box under them no room at all, so there they give way first, as Jeopardy's do, down to a row in sight (the rest
+     scroll): the box keeps a few rows, and the fixed bar stays on screen. */
+  @media (orientation: portrait) and (max-width: 600px) {
+    :global(.panel.rounds:not(.dual):not(.side)) > .players {
+      flex-shrink: 1000;
+      min-height: 46px;
     }
   }
   /* (A touch screen: a board game's chips' buttons 32px to tap, as every control of the round: HOST-UX-SPEC 4.2. An

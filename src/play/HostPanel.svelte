@@ -2959,6 +2959,21 @@
       min-height: min(150px, 34vh);
     }
   }
+  /* A board game or an adventure on a phone held upright of any height, one window: its how-to keeps to one line too,
+     cut short (…), whole in its tooltip, as on a short phone above: the chips under the status line take a row, and the
+     round's box under them keeps its room (the tools row is out on a phone over 700px tall). */
+  @media (orientation: portrait) and (max-width: 600px) {
+    .panel.rounds:not(.dual):not(.side) > .status > :is(.hint, .how, .muted:has(> .hint)) {
+      flex: 1 1 0;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .panel.rounds:not(.dual):not(.side) > .status:has(> :is(.hint, .how), > .muted > .hint) > .spacer {
+      flex-grow: 0;
+    }
+  }
   /* The action part sits on the tools row, the room to spare above it (between the chips and it): the main button and
      the flow row stay in one place under the stage whatever the moment (a plain clue or a wheel, dice or 🤫 cards tile,
      a board-game turn, the Final's steps), as with an audience window. (The Final's reveals fold the tools row away, see
@@ -3095,6 +3110,18 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  /* A board game there, on a window under 640px tall (a phone on its side): the how-to goes up onto the name's line, in
+     the room ⋯ Tools leaves (cut short, whole in its tooltip), a line less, so the round's box under the chips keeps its
+     turn part (🎲 Roll) in sight by the blue button. */
+  @media (max-height: 640px) {
+    .panel.side:not(.dual):has(:global(.bh.side)) > .status > :is(.hint, .how, .muted:has(> .hint)) {
+      order: 0;
+      flex: 1 1 0;
+    }
+    .panel.side:not(.dual):has(:global(.bh.side)) > .status:has(> :is(.hint, .how), > .muted > .hint) > .spacer {
+      flex-grow: 0;
+    }
   }
   /* With an audience window the stage here is only a preview: the controls get more of the width (two player cards a
      row in RPG and board-game rounds, so less scrolling). */

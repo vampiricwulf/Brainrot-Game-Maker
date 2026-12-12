@@ -871,6 +871,14 @@
     line-clamp: 2;
     white-space: normal;
   }
+  /* (Under 640px tall, a phone on its side, the column has no such room: one line, as under the stage, so the turn part
+     stays whole by the blue button.) */
+  @media (max-height: 640px) {
+    .bh.side .first {
+      display: block;
+      white-space: nowrap;
+    }
+  }
   .fork {
     padding: 6px 8px;
     border: 1px solid var(--warn);
