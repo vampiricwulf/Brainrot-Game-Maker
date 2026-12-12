@@ -298,8 +298,8 @@ picture under a tile too): its own items come first, then the moment's usual one
   the stage. **🔒 Lock it where it is** when it's placed.
 - **🎨 Edit the picture…** (filters, crop, draw), **⚙ Edit the slide…** (with the audience window open), ⬆ / ⬇, a cover
   or 👁 Show to viewers (and **✕ Take its cover off** if you covered it by mistake), and **🗑 Take it off**.
-- **💠 Make it a token…**, while viewers see it (above), on a picture and on words placed on the slide (their menu has
-  only that line, then the moment's).
+- **💠 Make it a token…**, while viewers see it (above), on a picture and on words placed on the slide (on words, it's
+  after the moment's menu, so the blue button's line stays first).
 - It's for this game only: the game in the editor doesn't change. Each change is one step for `Ctrl+Z`.
 
 ### Covered pictures and reveal boards

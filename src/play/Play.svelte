@@ -6313,18 +6313,20 @@
    * button's step first (N, through the check), then the moment's own actions as the keys do them, with what the boxes
    * open add, then ↶ Undo and ⬛ Be right back.
    */
-  function momentMenuAt(e: MouseEvent, at?: StagePoint, lead: MenuEntry[] = []): void {
+  function momentMenuAt(e: MouseEvent, at?: StagePoint, lead: MenuEntry[] = [], tail: MenuEntry[] = []): void {
     // (With the check open, the moment waits on it: the menu doesn't open, the check flashes, as a click does.)
     if (check) {
       e.preventDefault();
       return flashCheck(CHECK.answerFirst);
     }
     const m = momentMenu(at);
-    // (`lead`: what was right-clicked, a group of its own before the moment's.)
+    // (`lead`: what was right-clicked, a group of its own before the moment's. `tail`: one after it, so the blue button's
+    // line stays first: the words under the click.)
     showMenu(e, [
       ...lead,
       ...(lead.length ? [{ sep: true } as const] : []),
       ...stageMenuOf({ ...m, main: mainItem() }, hideControls ? [] : (boxMenu?.() ?? []), standingItems(m), stageAddItems(at)),
+      ...(tail.length ? [{ sep: true } as const, ...tail] : []),
     ]);
   }
 
@@ -6372,15 +6374,17 @@
     // Done stay there, however big the picture). Any other covered item: uncover it, likewise.
     const placedId = momentKey ? placedUnder(e) : undefined;
     if (placedId) return momentMenuAt(e, byMenuKey ? undefined : stagePoint(e), placedEntries(placedId));
-    // A text box placed in the editor that viewers see: 💠 Make it a token…, heading the moment's menu (a covered one: its
-    // cover's line, below).
+    // A text box placed in the editor that viewers see: 💠 Make it a token…, after the moment's menu (a question's words
+    // are where the stage is right-clicked most: the blue button's line stays first). A covered one: its cover's line.
     const textId = momentKey ? placedUnder(e, true) : undefined;
     const textLine = textId && momentKey ? withControls(() => placedToken(game, session, app.live, selected, momentKey!, textId, shownSecsNow())) : null;
     if (textLine)
-      return momentMenuAt(e, byMenuKey ? undefined : stagePoint(e), [
-        { heading: isBoardMoment(momentKey) ? '🔤 Words on the board' : '🔤 Words on the slide' },
-        textLine,
-      ]);
+      return momentMenuAt(
+        e,
+        byMenuKey ? undefined : stagePoint(e),
+        [],
+        [{ heading: isBoardMoment(momentKey) ? '🔤 Words on the board' : '🔤 Words on the slide' }, textLine],
+      );
     const coverId = t.closest<HTMLElement>('[data-uncover]')?.dataset.uncover;
     if (coverId && momentKey)
       return momentMenuAt(e, byMenuKey ? undefined : stagePoint(e), [

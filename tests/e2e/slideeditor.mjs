@@ -217,6 +217,8 @@ try {
       'Align',
       '🔒 Lock',
       '👁 Hide while editing',
+      // (HOST-UX-SPEC 2.3: a text box's menu makes a token from it.)
+      '💠 Make this a token…',
       '🗑 Delete',
     ];
     assert(JSON.stringify(itemMenu) === JSON.stringify(itemWant), `on its words, the text box's menu in one order (${itemMenu.join(' | ')})`);
