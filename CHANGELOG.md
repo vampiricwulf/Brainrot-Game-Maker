@@ -24,11 +24,11 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Editor: on a tile, a picture given an existing token's name becomes that token's picture if it had none. (28d29d7)
 - A one-of-a-kind token given from the Bank or a player's card takes its pile off the map (Undo puts it back). (28d29d7)
 - A "Host picks who" button that gives a one-of-a-kind token asks who gets it. A question space starts with the player who landed picked. (0ba8fde)
-- Board game: a passing bonus paid while the piece waited at a fork stays paid once the way is picked (the check asked for it again, and Enter paid it twice).
-- Board game: a passing button pressed on the space's own card counts for the move, as the turn box's does: it's ticked there and on the card, and the check doesn't ask for it again.
-- Board game: a one-of-a-kind token given from the turn box's landing row with several players picked asks who gets it, as the space's card does.
-- Board game: a question space run from its card or its right-click menu starts with the player it ran for picked, as from the landing box.
-- Board game: when a passing action in the check before Next turn ▶ moves the piece on, the space it left no longer runs its landing; the next check asks about where it is now.
+- Board game: a passing bonus paid while the piece waited at a fork stays paid once the way is picked (the check asked for it again, and Enter paid it twice). (9645d79)
+- Board game: a passing button pressed on the space's own card counts for the move, as the turn box's does: it's ticked there and on the card, and the check doesn't ask for it again. (0e6713b)
+- Board game: a one-of-a-kind token given from the turn box's landing row with several players picked asks who gets it, as the space's card does. (0e6713b)
+- Board game: a question space run from its card or its right-click menu starts with the player it ran for picked, as from the landing box. (0e6713b)
+- Board game: when a passing action in the check before Next turn ▶ moves the piece on, the space it left no longer runs its landing; the next check asks about where it is now. (0e6713b)
 
 ## 2026-12-11
 
