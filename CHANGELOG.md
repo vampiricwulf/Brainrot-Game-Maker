@@ -21,6 +21,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Prizes work on a Slides round's slides, the Final's question and answer, a tile's answer slide and a board game zone's screen: their pictures and words can be 💠 Prizes (💠 Make this a token…, 💠 Prize, 💠 Tokens ▾), and in a show the 💠 Give row hands them out while that slide is on stage (a zone's on the board game's tools row), to the player picked, or in a board game to whose turn it is. The checklist and the 🖨 Answer key cover them too. (d859fba, f54bb27, d89de43)
 - Editor: ✎ This token…, beside a pile's token, a 💠 Prize's and a button's, opens that token's row from 💠 Tokens & stats in a small box where you are (its look, name, who sees it, On the plates, One of a kind), with 💠 Open in Tokens & stats for the rest. (1d76ed3)
 - A token made up during a show has ✎ This token… on its menu: the 💠 New token box again, to change its name, its emoji, One of a kind, On the plates and 🔒 Host only, each change one step. One of a kind waits while two players hold some.
+- In a show, in any game (one with no tokens included): a player's right-click menu has ＋ Give a token…, which opens the 🏦 Bank with them picked, or with no token yet its 💠 New token box, "For Bob". The Bank's ＋ Something new… and a player card's Something new… are ＋ New token…, the same box: a name, an emoji, One of a kind, On the plates and 🔒 Host only (in one window, from the token's menu after). Shift+B in a game with no tokens says where to go.
 
 ### Changed
 

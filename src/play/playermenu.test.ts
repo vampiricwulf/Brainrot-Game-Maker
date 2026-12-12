@@ -55,6 +55,23 @@ describe('a player’s right-click menu', () => {
     expect(labels(playerMenu(host, 'b'))).toContain('☆ Clear the picker');
   });
 
+  it('＋ Give a token… in every game, a plain one with no tokens included (HOST-UX-SPEC 2.6)', () => {
+    const { host, game, session, asked } = playing(() => newRound('Jeopardy!'));
+    const giving: PlayerMenuHost = { ...host, giveToken: (id) => asked.push(`give ${id}`) };
+    const items = playerMenu(giving, 'b');
+    expect(labels(items)).toEqual(['Bob', 'Select', '★ Make the picker', '✎ Set the score…', '—', '＋ Give a token…', '👥 Their row in Players']);
+    expect(items.find((i) => 'label' in i && i.label === '＋ Give a token…')).toMatchObject({ hint: 'Make a token and give it to Bob' });
+    click(items, '＋ Give a token…');
+    expect(asked).toEqual(['give b']);
+    // A token made tonight: the Bank's list, any token or a new one.
+    makeUpToken(session, 'Mushroom');
+    expect(playerMenu(giving, 'b').find((i) => 'label' in i && i.label === '＋ Give a token…')).toMatchObject({ hint: 'Any token of the game, or a new one' });
+    // A stat alone isn't a token.
+    session.madeUp = undefined;
+    game.statFields = [{ ...newStatField('Class', 'text'), id: 'cls' }];
+    expect(playerMenu(giving, 'b').find((i) => 'label' in i && i.label === '＋ Give a token…')).toMatchObject({ hint: 'Make a token and give it to Bob' });
+  });
+
   it('the picker’s menu passes the pick on: ★ Next seat picks (Shift+P), under ☆ Clear the picker', () => {
     const { host, session, asked } = playing(() => newRound('Jeopardy!'));
     const withNext: PlayerMenuHost = { ...host, nextPicker: () => asked.push('next') };

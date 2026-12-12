@@ -108,7 +108,9 @@ J10.)
   `gainSum`, as today).
 - `worn?: Record<PlayerId, Record<TokenId, number>>`: how many of a token the player wears. Read as `min(worn, count)`.
 - `madeUp?: StatField[]`: tokens made up during a show (ids `mu_…`), never written to the game. They act like any
-  player token (Everyone, not on the plates by default).
+  player token (Everyone, not on the plates by default). (Since docs/HOST-UX-SPEC.md 2.6 they're made in the 💠 New
+  token box, ＋ New token… in place of "Something new…": a look, one of a kind, on the plates, 🔒 host only, and 💾 Keep
+  for next time writes one into the game.)
 - `shown?: Record<TokenId, boolean>`: the host's mid-show visibility override (§6).
 - `inventories` and `granted` are retired (migrated, then deleted). `Gain.items` folds into `Gain.stats`.
 - `stock` keeps its shape; its keys are token ids (the old item ids).

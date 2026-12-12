@@ -252,7 +252,7 @@ try {
   const giveAnn = win.getByLabel('Give Ann a token');
   const offered = (await giveAnn.locator('option').allInnerTexts()).map((t) => t.trim());
   assert(
-    offered.join(' | ') === '＋ Token… | 🎟 Tickets | 🔒 Token 1 | Mario | 🔒 Token 2 | Something new (this show only)…',
+    offered.join(' | ') === '＋ Token… | 🎟 Tickets | 🔒 Token 1 | Mario | 🔒 Token 2 | ＋ New token…',
     `one window: ＋ Token… offers every token, the counters first, the 🔒 ones as “🔒 Token N” (${offered.join(' | ')})`,
   );
   await giveAnn.selectOption({ label: 'Mario' });

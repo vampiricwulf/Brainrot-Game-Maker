@@ -283,7 +283,7 @@
   import { keyedRoundColors, keyedThemeColors, otherStageKey, roundStageColors, STAGE_KEYS } from '../lib/theme';
   import ToolLauncher from './host/ToolLauncher.svelte';
   import PlateMore from './host/PlateMore.svelte';
-  import { bank, closeBank, toggleBank } from './host/bankbox.svelte';
+  import { bank, closeBank, openBankFor, toggleBank } from './host/bankbox.svelte';
   import KeysHelp from './KeysHelp.svelte';
   import { BEFORE, KEYS_FIRST } from './hostkeys';
   import Stage from '../lib/Stage.svelte';
@@ -294,6 +294,7 @@
   import { ownStartsSet } from './roster';
   import { playerFields, settleGains } from '../lib/toolset';
   import { liveGame, tokenFields, tokenOf } from '../lib/tokens';
+  import { tokenDraft } from '../lib/newtoken';
   import { panelViewer, statWhere } from '../lib/visibility';
   import { lockSeatsHint } from '../lib/phonesheet';
   import GameRules from './GameRules.svelte';
@@ -5088,6 +5089,7 @@
         openCard: (who) => ((hideControls = false), openCards(who)),
         nextPicker: nextPickerNow,
         askToken,
+        giveToken: giveTokenTo,
         oneWindow: !dual,
         verbs: (who) => momentVerbs(who, at),
         phone: seatPhone,
@@ -5098,6 +5100,18 @@
       id,
     );
     showMenu(e, items);
+  }
+
+  /**
+   * A player's ＋ Give a token… (docs/HOST-UX-SPEC.md 2.6): the 🏦 Bank's box on the tools row, opened with them picked;
+   * in a game with no token yet, opened on its 💠 New token box, "For Bob". (Not while a window covers the panel in one
+   * window: it would open unseen under it.)
+   */
+  function giveTokenTo(id: string): void {
+    if (check || panelWindow) return;
+    hideControls = false;
+    plateMore.now = null;
+    openBankFor([id], tokenFields(game, session).length ? undefined : { draft: tokenDraft() });
   }
 
   /** What the host panel's boxes add to a player's menu (read back from it: see slots.svelte.ts offerPlayerVerbs). */
@@ -6799,7 +6813,7 @@
    */
   function bankKey(): void {
     if (check || panelWindow) return;
-    if (!bank.open && !tokenFields(game, session).length) return void hint('This game has no tokens');
+    if (!bank.open && !tokenFields(game, session).length) return void hint('No tokens yet: right-click a player › ＋ Give a token…');
     if (!bank.open) {
       hideControls = false;
       plateMore.now = null;

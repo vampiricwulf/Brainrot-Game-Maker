@@ -184,7 +184,7 @@ try {
   await box().waitFor();
   assertEq(
     await words(box()),
-    '🏦 Bank ✕ Give to: Ann Bob Cy click who gets it, or drag a token onto a name One of a kind Mario · not held ▾ Counts 🎟 Tickets ▾ Things 🧪 Potion ▾ ＋ Something new…',
+    '🏦 Bank ✕ Give to: Ann Bob Cy click who gets it, or drag a token onto a name One of a kind Mario · not held ▾ Counts 🎟 Tickets ▾ Things 🧪 Potion ▾ ＋ New token…',
     'the box: its title, Give [1] to: the names, then each group of tokens',
   );
   const inPanel = await box().evaluate((b) => {
@@ -202,12 +202,12 @@ try {
   await page.keyboard.press('Escape');
   await boardIn(stageBoxIn(page)).waitFor();
 
-  section('A game with no token: no chip, and Shift+B only says so (it no longer covers the stage)');
+  section('A game with no token: no chip, and Shift+B only says where to go (it no longer covers the stage)');
   await play((game) => (game.statFields = []));
   assert(!(await chip().count()), 'no 🏦 chip');
   await page.locator('body').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('Shift+B');
-  assertEq(await toasted(), 'This game has no tokens', 'Shift+B toasts');
+  assertEq(await toasted(), 'No tokens yet: right-click a player › ＋ Give a token…', 'Shift+B says where to make one (HOST-UX-SPEC 2.6)');
   assert(!(await stageBoxIn(page).locator('.cover').count()), 'and the stage isn’t covered');
   await page.keyboard.press('b');
   await stageBoxIn(page).locator('.cover').waitFor();
@@ -290,32 +290,30 @@ try {
   await token('f_mario').click();
   assertEq(await toasted(), 'Mario is one of a kind: pick one player', 'two picked: one of a kind isn’t given');
 
-  section('▾: who has it, ＋ 1 on a holder’s line; ＋ Something new…');
+  section('▾: who has it, ＋ 1 on a holder’s line; ＋ New token…');
   await token('f_tix').click();
   await box().getByRole('button', { name: '🎟 Tickets: who has it' }).click();
   const who = await menuLines(page);
   assert(who.includes('Ann · 1: − 1 · ＋ 1') && who.includes('Bob · 1: − 1 · ＋ 1'), `its holders’ lines (${who})`);
   await openMenu(page).locator('.mrow', { hasText: 'Ann · 1' }).getByRole('menuitem', { name: '＋ 1' }).click();
   assert(await holds('p1', 'f_tix', 2), '＋ 1 on Ann’s line gives her one');
-  await box().getByRole('button', { name: '＋ Something new…' }).click();
-  const naming = box().getByRole('textbox', { name: 'Name of the token' });
+  await box().getByRole('button', { name: '＋ New token…' }).click();
+  const naming = box().getByRole('textbox', { name: 'Name', exact: true });
   await naming.fill('Stic');
   await page.keyboard.press('Escape');
   await naming.waitFor({ state: 'detached' });
   assert(
     (await box().isVisible()) && JSON.stringify(await picked()) === '["Ann","Bob"]',
-    'Esc in its name box cancels the name only: the Bank stays open, its picks kept',
+    'Esc in its New token box cancels the box only: the Bank stays open, its picks kept',
   );
-  await box().getByRole('button', { name: '＋ Something new…' }).click();
+  await box().getByRole('button', { name: '＋ New token…' }).click();
   await naming.fill('Sticker');
   await naming.press('Enter');
-  assertEq(await toasted(), 'Ann and Bob get Sticker', 'made up and given to the two picked');
+  assertEq(await toasted(), 'Ann and Bob get Sticker (new)', 'made for tonight and given to the two picked');
   assert(await until(async () => (await words(box().locator('[data-bank-group="madeUp"]'))) === 'Made up tonight'), 'listed under Made up tonight');
   {
-    // Shown on the plates (its ▾), it's on the plates of those who hold one only, never “Sticker 0” on Cy's (HOST-UX-SPEC
-    // 1.4); its token menu has no “▶ Spend 1”, which only did what − 1 does (1.5).
-    await box().getByRole('button', { name: 'Sticker: who has it' }).click();
-    await openMenu(page).getByRole('menuitem', { name: '👁 Show on the plates' }).click();
+    // On the plates (the New token box's tick, from a bare name: HOST-UX-SPEC 2.2), it's on the plates of those who hold
+    // one only, never “Sticker 0” on Cy's (1.4); its token menu has no “▶ Spend 1”, which only did what − 1 does (1.5).
     const sticker = (/** @type {number} */ i) => plates().nth(i).locator('[data-plate-chip="token"][data-token="mu_1"]');
     await sticker(0).waitFor();
     assert(
@@ -336,7 +334,7 @@ try {
   // The name line opens above the tokens, moving them down where the box can't grow: the rest of the double-click that
   // opened it, landing on another token, gives nothing (as here, on 🧪 Potion, wherever it lies now).
   const potionWas = await chipWords('f_potion');
-  await box().getByRole('button', { name: '＋ Something new…' }).click();
+  await box().getByRole('button', { name: '＋ New token…' }).click();
   await naming.waitFor();
   const potion = await token('f_potion').boundingBox();
   if (!potion) throw new Error('🧪 Potion has no box');
@@ -362,19 +360,19 @@ try {
   await page.keyboard.press('Shift+B');
   await box().waitFor();
   {
-    const nameBox = box().getByRole('textbox', { name: 'Name of the token' });
+    const nameBox = box().getByRole('textbox', { name: 'Name', exact: true });
     const wait = box().locator('[data-bank-wait]');
-    await box().getByRole('button', { name: '＋ Something new…' }).click();
+    await box().getByRole('button', { name: '＋ New token…' }).click();
     await nameBox.fill('Mushroom');
     await nameBox.press('Enter');
     await wait.waitFor();
     assertEq(await words(wait), '“Mushroom” is ready: click who gets it (1–9) ✕', 'nobody picked: the name waits in a line of its own');
     await page.keyboard.press('2');
-    assertEq(await toasted(), 'Bob gets Mushroom', '2 picks Bob: he gets it, one step');
+    assertEq(await toasted(), 'Bob gets Mushroom (new)', '2 picks Bob: he gets it, one step');
     await wait.waitFor({ state: 'detached' });
     assert(await holds('p2', 'mu_1', 1), 'Bob has a Mushroom');
     await page.keyboard.press('2'); // (Bob let go in the panel again: the Bank's names never changed.)
-    await box().getByRole('button', { name: '＋ Something new…' }).click();
+    await box().getByRole('button', { name: '＋ New token…' }).click();
     await nameBox.fill('Pebble');
     await nameBox.press('Enter');
     await wait.waitFor();
@@ -382,7 +380,7 @@ try {
     await wait.waitFor({ state: 'detached' });
     assert((await box().isVisible()) && !(await words(box())).includes('Pebble'), 'Esc drops the waiting name only: the Bank stays open, nothing made');
     // A name the game has (any case), waiting, then a name clicked in the Bank: that token, no second one.
-    await box().getByRole('button', { name: '＋ Something new…' }).click();
+    await box().getByRole('button', { name: '＋ New token…' }).click();
     await nameBox.fill('tickets');
     await nameBox.press('Enter');
     await wait.waitFor();
@@ -472,15 +470,20 @@ try {
   await box().waitFor();
   assert(!(await all()).includes('Ring') && !(await page.locator('[data-peek-warn]').count()), 'closing the Bank turned 🫣 Peek off');
   {
-    // ＋ Something new… with a 🔒 token's name, or the prize's: neither given nor made, and only “Pick another name”
-    // (HOST-UX-SPEC 1.7); the name box stays for another.
-    await box().getByRole('button', { name: '＋ Something new…' }).click();
-    const nameBox = box().getByRole('textbox', { name: 'Name of the token' });
+    // ＋ New token… with a 🔒 token's name, or the prize's: neither given nor made, and only “Pick another name”
+    // (HOST-UX-SPEC 1.7, 2.2); the name box stays for another.
+    await box().getByRole('button', { name: '＋ New token…' }).click();
+    const nameBox = box().getByRole('textbox', { name: 'Name', exact: true });
+    const make = box().locator('[data-bank-make]').getByRole('button', { name: '＋ Make token' });
     for (const typed of ['doom', 'Star']) {
       await nameBox.fill(typed);
       await nameBox.press('Enter');
-      assertEq(await toasted(), 'Pick another name', `one window: “${typed}” (a 🔒 token, or a prize not out) is refused, unnamed`);
-      await toastsIn(page).last().waitFor({ state: 'detached', timeout: 8000 });
+      assertEq(
+        await words(box().locator('[data-token-said]')),
+        'Pick another name',
+        `one window: “${typed}” (a 🔒 token, or a prize not out) is refused, unnamed, under the name`,
+      );
+      assert(await make.isDisabled(), `and its ＋ Make token is off (“${typed}”)`);
     }
     assert(
       (await nameBox.isVisible()) && !(await box().locator('[data-bank-group="madeUp"]').count()) && !(await all()).includes('Doom'),
@@ -669,16 +672,16 @@ try {
   section('Drag a one of a kind: onto a name held by another asks in the Bank; Shift held at the drop moves it at once');
   await dragBy(page, token('f_mario'), name('p1'));
   assertEq(await toasted(), 'Ann: Mario +1', 'Mario dropped on Ann’s name: hers');
-  await box().getByRole('button', { name: '＋ Something new…' }).click();
-  const newName = box().getByRole('textbox', { name: 'Name of the token', exact: true });
+  await box().getByRole('button', { name: '＋ New token…' }).click();
+  const newName = box().getByRole('textbox', { name: 'Name', exact: true });
   await newName.fill('Half typed');
   await dragBy(page, token('f_mario'), plates().nth(1));
   const dropAsk = box().locator('[data-bank-ask]');
   await until(async () => (await words(dropAsk)).startsWith('Ann has Mario: move to Bob?'), { what: 'the move asked' });
-  assert(true, 'dropped on Bob’s plate, ＋ Something new…’s name open: the move asked in the Bank');
+  assert(true, 'dropped on Bob’s plate, ＋ New token…’s box open: the move asked in the Bank');
   await dropAsk.getByRole('button', { name: 'Cancel' }).click();
   await dropAsk.waitFor({ state: 'detached' });
-  assert(!(await newName.count()), 'Cancel: the name box from before doesn’t come back (the question closed it)');
+  assert(!(await newName.count()), 'Cancel: the New token box from before doesn’t come back (the question closed it)');
   {
     const a = await token('f_mario').boundingBox();
     const b = await name('p2').boundingBox();
@@ -715,7 +718,7 @@ try {
   await inPlayers.waitFor();
   assertEq(
     await words(inPlayers),
-    'Give to: Ann Bob Cy One of a kind Mario · not held ▾ Counts 🎟 Tickets ▾ Things 🧪 Potion ▾ ＋ Something new…',
+    'Give to: Ann Bob Cy One of a kind Mario · not held ▾ Counts 🎟 Tickets ▾ Things 🧪 Potion ▾ ＋ New token…',
     'opened: the same list, its names started from the selection, without The game, a title or ✕',
   );
   await inPlayers.locator('[data-bank-token="f_tix"] button').first().click();
@@ -737,11 +740,12 @@ try {
   await cardAsk.waitFor({ state: 'detached' });
   assertEq(await toasted(), 'Ann gives Mario to Bob', 'Move on the card: the move is toasted, as in the Bank');
   assert(await holds('p2', 'f_mario', 1), 'Bob has Mario');
-  // A token made up on a card is toasted too, as the Bank's ＋ Something new… is (HOST-UX-SPEC 1.5).
-  await card('Ann').getByLabel('Give Ann a token').selectOption({ label: 'Something new (this show only)…' });
-  await card('Ann').getByRole('textbox', { name: 'Name of the token (this show only)' }).fill('Mushroom');
-  await card('Ann').getByRole('textbox', { name: 'Name of the token (this show only)' }).press('Enter');
-  assertEq(await toasted(), 'Ann gets Mushroom', 'a token made up on Ann’s card: its step, toasted');
+  // A token made up on a card is toasted too, as the Bank's ＋ New token… is (HOST-UX-SPEC 1.5, 2.6).
+  await card('Ann').getByLabel('Give Ann a token').selectOption({ label: '＋ New token…' });
+  assertEq(await words(card('Ann').locator('[data-token-for]')), 'For Ann', 'its box says who gets it');
+  await card('Ann').getByRole('textbox', { name: 'Name', exact: true }).fill('Mushroom');
+  await card('Ann').getByRole('textbox', { name: 'Name', exact: true }).press('Enter');
+  assertEq(await toasted(), 'Ann gets Mushroom (new)', 'a token made up on Ann’s card: its step, toasted');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await dlg.waitFor({ state: 'detached' });

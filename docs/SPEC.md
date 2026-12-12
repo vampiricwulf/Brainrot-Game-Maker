@@ -2797,7 +2797,10 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   A click, or Shift+B, opens **the 🏦 Bank** (`host/Bank.svelte`, docs/TOKEN-BANK-SPEC.md Part C), its box over the
   tools row (in one window inside the panel): 🏦 The game's line (`host/GameTokens.svelte`, − value ＋ and 👁 Show on the
   plates), then every token the players can hold, by group (lib `bankList`: One of a kind, saying who has it or "not
-  held"; Counts and Things, saying how many are held; Made up tonight; ＋ Something new…). Its own row of names, started
+  held"; Counts and Things, saying how many are held; Made up tonight; ＋ New token…, the 💠 New token box,
+  docs/HOST-UX-SPEC.md 2.6: in one window it's typed on stream, so its name never starts as a file's, it has no 🔒 tick
+  (🔒 Host only is on the token's menu after: ✎ This token…), and a 🔒 token's name answers "Pick another name"; a
+  player's menu's ＋ Give a token… opens it, "For Bob", in a game with no token yet). Its own row of names, started
   from who is selected as it opens, says who gets a token: a click on one gives it to them, several as one step
   (hostops `bankGive`); a one of a kind someone else has asks in the box before it moves (Shift+click: at once). A
   token's face also drags, with a mouse (`itemDrag.now` from `null`, carrying the Bank's own give): onto a name there,

@@ -16,7 +16,7 @@ import { partnerChoiceLabel, sideMoveLabel, sidesOn } from '../lib/partner';
 import { nextInTurn, turnOrderOf } from '../lib/picker';
 import { awardOpen, playerName, typedAnswer, wagerTile } from '../lib/session';
 import { logged, setPicker, shopSells } from '../lib/toolset';
-import { chipShown, heldTokens, liveGame, maskedTokenLabel, spendLabel, tokenCount, tokenHeading } from '../lib/tokens';
+import { chipShown, heldTokens, liveGame, maskedTokenLabel, spendLabel, tokenCount, tokenFields, tokenHeading } from '../lib/tokens';
 import { panelViewer, statSeenBy } from '../lib/visibility';
 import { buzzerOn } from '../lib/remote.svelte';
 import { boardNow, sendNow, setTurn } from './boardgame/bgops';
@@ -47,6 +47,11 @@ export interface PlayerMenuHost {
    * strip (left out: no ✎ Set… lines, and no token's name opens its menu).
    */
   askToken?: (a: TokenAskReq) => void;
+  /**
+   * ＋ Give a token… (docs/HOST-UX-SPEC.md 2.6, in every game): the 🏦 Bank opened with them picked, or in a game with no
+   * token yet its 💠 New token box, "For Bob" (left out: no such line).
+   */
+  giveToken?: (id: string) => void;
   /**
    * This moment's verbs for them, first in the menu: the boxes' own actions (✔ Right, ★ Ann picked it (PARTNER UP!, a Daily Double),
    * 📤 Send to Bob only…), the same list for every player in a moment (one that doesn't fit them greyed).
@@ -103,6 +108,7 @@ export function playerMenu(h: PlayerMenuHost, id: string): MenuEntry[] {
       ? [{ label: '📺 Show their sheet', keys: sheetKey, onclick: () => (app.live.overlay = { kind: 'sheet', nonce: newId(), playerId: id }) }]
       : []),
     ...counterItems(h, id),
+    ...giveItems(h, id, p.name),
     ...useItems(h, id),
     ...shopItems(h, id, p.name),
     ...(phase === 'rpg' ? rpgItems(h, id, p.name) : phase === 'boardgame' ? boardItems(h, id, key) : []),
@@ -381,6 +387,8 @@ export function revealVerbs(
 
 /** The player menu's item that opens 👥 Players at their card (I does the same). */
 export const THEIR_TOKENS = '👥 Their sheet';
+/** A player's menu's line that gives them a token (the 🏦 Bank, or a new one's box), in every game. */
+export const GIVE_A_TOKEN = '＋ Give a token…';
 /** A player's menu's line into their row in 👥 Players, in a game with no tokens or stats (their sheet's line, else). */
 export const THEIR_ROW = '👥 Their row in Players';
 
@@ -420,6 +428,23 @@ function counterItems(h: PlayerMenuHost, id: string): MenuEntry[] {
         ...(ask ? { onrow: () => menu(f), rowHint: 'Its token menu: ▶ Spend, Wear, Give to…, 👁 Show on the plates' } : {}),
       };
     });
+}
+
+/**
+ * ＋ Give a token…, after their token lines, in every game: with tokens in the game (tonight's too) the 🏦 Bank with them
+ * picked, any token of the game or a new one; with none yet, the 💠 New token box, "For Bob" (HOST-UX-SPEC 2.6).
+ */
+function giveItems(h: PlayerMenuHost, id: string, name: string): MenuEntry[] {
+  const give = h.giveToken;
+  if (!give) return [];
+  const any = tokenFields(h.game, h.session).length > 0;
+  return [
+    {
+      label: GIVE_A_TOKEN,
+      hint: any ? 'Any token of the game, or a new one' : `Make a token and give it to ${name}`,
+      onclick: () => give(id),
+    },
+  ];
 }
 
 /** 🛒 Shop for Ann (a game with shops): the shop on the stage, with them buying (one line each with several shops). */

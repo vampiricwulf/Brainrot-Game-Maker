@@ -87,7 +87,8 @@
   const chips = $derived(counterChips(game, session, !dual));
   /**
    * The 🏦 chip, the Bank's (Shift+B): in any game with a token of any kind (the game's, the players', one made up
-   * tonight). It reads "🏦 Bank" when it has no game token to name.
+   * tonight), and while its box is open in one with none yet (a player's ＋ Give a token… opens its New token box there).
+   * It reads "🏦 Bank" when it has no game token to name.
    */
   const anyToken = $derived(tokenFields(game, session).length > 0);
   /** The shops with something to sell. */
@@ -115,8 +116,8 @@
     const m = menu;
     untrack(() => {
       if ((m === 'bank') !== bank.open) {
-        bank.open = m === 'bank';
-        if (!bank.open) bank.ask = null;
+        if (m === 'bank') bank.open = true;
+        else closeBank();
       }
     });
   });
@@ -320,6 +321,13 @@
       // or a 🔒 game token's reveal: their Cancel / Not yet, an InlineAsk's first button.)
       if (menu === 'bank') {
         if (bank.ask) return void (bank.ask = null);
+        // (Its 💠 New token box: Cancel. In a game with no token yet, the Bank was only that box: it closes too.)
+        if (bank.make) {
+          bank.make = null;
+          if (anyToken) return;
+          menu = null;
+          return void opener?.focus();
+        }
         const cancel = document.querySelector<HTMLButtonElement>('[data-bank="tools"] [data-ask] button');
         if (cancel) return void cancel.click();
       }
@@ -608,7 +616,8 @@
       }}>🛒 <span class="word">Shop…</span> ▾</button
     >
   {/if}
-  {#if anyToken}
+  <!-- (In a game with no token yet, only while its box is open: a player's ＋ Give a token… opened its New token box.) -->
+  {#if anyToken || menu === 'bank'}
     {@const f = chips[0]}
     {@const said = chips.map((c) => `${counterName(c)} ${statValue(liveGame(game, session), session, GAME_OWNER, c)}`).join(', ')}
     <div class="pop" onfocusout={(e) => leave(e, 'bank')}>

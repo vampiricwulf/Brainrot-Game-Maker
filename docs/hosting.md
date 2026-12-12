@@ -504,8 +504,8 @@ The tools row works at any time, in any round:
   does, as the author set it, at once: it never asks, `Ctrl+Z` takes it back; worn gear that isn't used up says
   **▶ Use**), **Wear** / **Take off**, **Give to Bob** (one for each other player), **⬇ Drop here** (in an RPG round: it
   becomes a pile on the screen) and **👁 Show on the plates** / **Hide from the plates**. **＋ Token…** gives one from the game's list, or makes one up
-  for this show only (in one window its list leaves out a prize viewers haven't seen yet, until someone holds one: 💠
-  Give hands it over once it's in sight). A token made up for the show is toasted as it's given ("Ann gets Mushroom"),
+  for tonight with **＋ New token…** (the same 💠 New token box as the Bank's, "For Ann"; in one window its list leaves
+  out a prize viewers haven't seen yet, until someone holds one: 💠 Give hands it over once it's in sight). A token made up for the show is toasted as it's given ("Ann gets Mushroom"),
   has no ▶ Spend line unless it does something, and, shown on the plates, is on a player's plate only while they hold
   some (never "Mushroom 0"). Its menu has **✎ This token…**: the 💠 New token box again ("✎ Mushroom"), in the 🏦 Bank's
   box or under the chip, to change its name, its emoji (a picture made from one stays its picture), **One of a kind**,
@@ -517,7 +517,10 @@ The tools row works at any time, in any round:
   (points, tokens, sounds, wheels, dice) and says when a move or a reveal needs an RPG round, and the token is kept.
 - A player's right-click menu has, in every round of such a game, **📺 Show their sheet** (`Shift+I`), each of their
   tokens with **− 1**, **＋ 1** and **✎ Set…** (click the token's name for its whole token menu, as its chip's: ▶ Spend
-  1, Wear, Give to…, 👁), **🛒 Shop for them** (a game with shops), and **👥 Their sheet** (`I`). In one window a 🔒
+  1, Wear, Give to…, 👁), **＋ Give a token…**, **🛒 Shop for them** (a game with shops), and **👥 Their sheet** (`I`).
+  **＋ Give a token…** is on every player's menu, in every game: it opens the 🏦 Bank with them picked, or, in a game
+  with no token yet, its 💠 New token box ("For Bob"). Once a token exists the 🏦 chip, the cards and the plates work as
+  in any game with tokens; before then `Shift+B` says "No tokens yet: right-click a player › ＋ Give a token…". In one window a 🔒
   token has no line there, only "▶ Spend or use 🔒 Token 1"; no line gives a value.
 - **Revealing a token mid-show**: **👁 Show on the plates** (in a token chip's menu, a game plate's right-click menu or
   a token's ▾ in the 🏦 Bank) puts that token on the plates for every player who has it, for this show only: under the score on a
@@ -551,15 +554,19 @@ The tools row works at any time, in any round:
   and 👥 Players show it as "🔒 Token 3 •••".
 - **🏦 Bank** (the 🏦 chip on the tools row, or `Shift+B`; in any game with tokens): every token in one box. At its top
   the game's own tokens, then the players' by kind: **One of a kind** (with who has it, or "not held"), **Counts** and
-  **Things** (with how many are held), **Made up tonight** with **＋ Something new…**. Its own row of names says who
+  **Things** (with how many are held), **Made up tonight** with **＋ New token…**. Its own row of names says who
   gets one: it starts as whoever is selected when it opens (during a clue, whoever is answering), and clicking a name
   there changes nothing on stream; the number keys keep their usual jobs. Then click a token: each player picked gets
   **Give [1]** of it, several as one step (`Ctrl+Z` takes it all back), anyone at their max left out and named. A
   one-of-a-kind token goes to one player; one someone else has asks "Bob has Mario: move to Ann?" in the box
   (Shift+click: it moves at once). Or drag a token onto a name there, or onto a score plate while the box is open (Shift
   held at the drop moves a one-of-a-kind token at once). A token's ▾ lists who has it, with − 1 and ＋ 1 on each line;
-  a player taken out of the game is greyed there and never given to. **＋ Something new…** with nobody picked keeps the
-  name in a line of its own ("“Mushroom” is ready: click who gets it (1–9)"): the next name you click there, or the
+  a player taken out of the game is greyed there and never given to. **＋ New token…** opens the 💠 New token box: its
+  **Name**, an **Emoji** (or none), **One of a kind**, **On the plates** (ticked) and, with an audience window, **🔒 Host
+  only** (in one window it's typed on stream: set 🔒 from the token's menu after, ✎ This token…). Its line says who
+  gets it ("For Ann"; a click on another name, or 1–9, changes it); `Enter` makes it ("Ann gets 🍄 Mushroom (new)"),
+  `Esc` cancels. A token for tonight is never written to the game, unless you keep it. With nobody picked it waits
+  in a line of its own ("“Mushroom” is ready: click who gets it (1–9)"): the next name you click there, or the
   number key of a player, gets it in one step; ✕ or `Esc` drops it, and so does closing the Bank. A name the game
   already has (any case: "crown" for its Crown) gives that token rather than making a second one ("“Crown” is a token
   already: Ann gets it"), one of a kind asking before it moves as a click does; the same on a player's card. In one

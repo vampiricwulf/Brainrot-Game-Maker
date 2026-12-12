@@ -76,6 +76,7 @@ import {
   giveMany,
   giveToken,
   liveGame,
+  madeTonight,
   makeUpToken,
   moveToken,
   pileFits,
@@ -97,6 +98,7 @@ import {
   wornCount,
 } from '../../lib/tokens';
 import { addMediaFile } from '../../lib/media.svelte';
+import { tokenFrom, type TokenDraft } from '../../lib/newtoken';
 import { app, toast } from '../../lib/app.svelte';
 import {
   describeAction,
@@ -1474,39 +1476,70 @@ export function newNameRefused(game: Game, session: Session, name: string, how: 
 }
 
 /**
- * The 🏦 Bank's ＋ Something new… (and a player card's Something new…): `name` for each of `to`, as one step. A name the
- * game has (any case: tokenNamed, a player token) gives that token, as a click on it in the Bank does (bankGive: one of a
- * kind someone else has asks to move it, or with `how.move` moves at once): "“Crown” is a token already: Ann gets it".
- * Else a token made up for this show (makeUpToken: never saved to the game; the one made up tonight with that name, if
- * any): "Ann and Bob get Sticker". In one window a name the panel mustn't name is refused (newNameRefused). Nobody
- * picked: "Click who gets it first". Null for no name.
+ * A New token box's ＋ Make token in a show (the 🏦 Bank's ＋ New token…, a player card's, a player's ＋ Give a token…, the
+ * stage's 💠 Make it a token…: docs/HOST-UX-SPEC.md 2.6): `draft` for each of `to`, as one step. A name the game has (any
+ * case: tokenNamed, a player token, one made tonight included) gives that token, as a click on it in the Bank does
+ * (bankGive: one of a kind someone else has asks to move it, or with `how.move` moves at once): "“Crown” is a token
+ * already: Ann gets it" (one made tonight: given again, said as before, "Cy gets Sticker"). Else a token for tonight
+ * (tokens.ts makeUpToken: its look and ticks; never saved to the game until 💾 Keep for next time): "Ann gets 🍄 Mushroom
+ * (new)", or from a thing on the stage "Ann gets Mario (new, from a picture on the stage)", that thing changed in the same
+ * step (`from.apply`); a 🔒 one's quiet words "Ann gets a token (new)". One of a kind goes to one player only. In one window
+ * a name the panel mustn't name is refused (newNameRefused). Nobody picked: "Click who gets it first". Null for no name.
  */
-export function bankNew(game: Game, session: Session, name: string, to: readonly string[], how: BankHow): BankResult | null {
-  const typed = name.trim();
+export function bankMake(
+  game: Game,
+  session: Session,
+  draft: TokenDraft,
+  to: readonly string[],
+  how: BankHow,
+  from?: { words: string; apply: (session: Session, f: StatField, to: string) => void; slide?: string },
+): BankResult | null {
+  const typed = draft.name.trim();
   if (!typed) return null;
   const refused = newNameRefused(game, session, typed, how);
   if (refused) return { say: refused };
   // (In the players' order, as their plates and the names row have them.)
   const ids = session.players.filter((p) => to.includes(p.id)).map((p) => p.id);
   if (!ids.length) return { say: 'Click who gets it first' };
+  const names = andList(ids.map((id) => holderName(session, id)));
+  const get = ids.length > 1 ? 'get' : 'gets';
   const had = tokenNamed(liveGame(game, session), typed);
-  // (One made up tonight already: given again under its own name, as before.)
-  const mine = had && session.madeUp?.some((m) => m.id === had.id);
-  if (had && !mine) {
+  // (One made up tonight already, not one of a kind: given again under its own name, as before.)
+  if (had && madeTonight(session, had.id) && !had.unique) {
+    const text = `${names} ${get} ${had.name}`;
+    logged(session, text, () => {
+      const live = liveGame(game, session);
+      for (const id of ids) addStat(live, session, id, had, 1);
+    });
+    return { say: text };
+  }
+  if (had) {
     const before = lastAction(session)?.id;
     const res = bankGive(game, session, had.id, ids, 1, how);
     const step = lastAction(session);
     if (res.ask || !step || step.id === before) return res;
-    return { say: `“${had.name}” is a token already: ${andList(ids.map((id) => holderName(session, id)))} ${ids.length > 1 ? 'get' : 'gets'} it` };
+    return { say: `“${had.name}” is a token already: ${names} ${get} it` };
   }
-  const named = mine ? had.name : typed;
-  const text = `${andList(ids.map((id) => holderName(session, id)))} ${ids.length > 1 ? 'get' : 'gets'} ${named}`;
-  logged(session, text, () => {
-    const f = makeUpToken(session, named);
-    const live = liveGame(game, session);
-    for (const id of ids) addStat(live, session, id, f, 1);
-  });
-  return { say: text };
+  if (draft.unique && ids.length > 1) return { say: `${typed} is one of a kind: pick one ${how.teams ? 'team' : 'player'}` };
+  const head = tokenHeading(tokenFrom({ ...draft, name: typed }, game));
+  const text = `${names} ${get} ${head} (new${from ? `, ${from.words}` : ''})`;
+  const quiet = draft.hidden ? `${names} ${get} a token (new)` : undefined;
+  // (The slide it changes, kept with the step from now on, as stageops.ts touchSlide does: Undo puts it back.)
+  const slide = from?.slide;
+  if (slide && !session.liveSlides?.includes(slide)) session.liveSlides = [...(session.liveSlides ?? []), slide];
+  logged(
+    session,
+    text,
+    () => {
+      const f = makeUpToken(session, { ...draft, name: typed }, game);
+      const live = liveGame(game, session);
+      for (const id of ids) addStat(live, session, id, f, 1);
+      from?.apply(session, f, ids[0]);
+    },
+    from?.slide ? game : undefined,
+    quiet,
+  );
+  return { say: how.oneWindow && quiet ? quiet : text };
 }
 
 /** A token as its menus and chips head it: its symbol (an emoji, not a "$"), then its name ("🎟 Tickets", "The Boss: HP"). Never its value. */

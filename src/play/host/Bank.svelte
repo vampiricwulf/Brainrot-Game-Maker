@@ -27,12 +27,15 @@
   import { gameFields, lastAction, stepText } from '../../lib/toolset';
   import { touchScreen } from '../../lib/touch.svelte';
   import { PANEL_VIEWER, panelViewer, statSeenBy } from '../../lib/visibility';
-  import { bankGive, bankNew, bumpStat, newNameRefused, showItems, tokenMenu } from '../rpg/hostops';
+  import { bankGive, bankMake, bumpStat, showItems, tokenMenu } from '../rpg/hostops';
+  import TokenBox from '../../lib/TokenBox.svelte';
+  import { tokenDraft, type TokenDraft } from '../../lib/newtoken';
+  import { prizeHeldBack } from '../../lib/prizes';
+  import type { StatField } from '../../lib/model';
   import { dragDone, dropHover, itemDrag } from '../dragdrop.svelte';
   import type { BankResult, TokenAskReq } from '../rpg/hostops';
-  import { bank, closeBank } from './bankbox.svelte';
+  import { bank, closeBank, type BankMake } from './bankbox.svelte';
   import GameTokens from './GameTokens.svelte';
-  import InlineAsk from './InlineAsk.svelte';
   import Peek from './Peek.svelte';
   import TokenAsk from './TokenAsk.svelte';
 
@@ -76,14 +79,20 @@
   let find = $state('');
   /** 🫣 Peek on (one window): the 🔒 tokens and the prizes not out shown here, viewers seeing them too. */
   let peek = $state(false);
-  /** ＋ Something new… asks for its name. */
-  let naming = $state(false);
+  /** 👥 Players' Bank: its 💠 New token box, its own (the tools row's is the shared `bank.make`, for Esc and the doors). */
+  let ownMake = $state<BankMake | null>(null);
+  /** The 💠 New token box, open (＋ New token…, a player's ＋ Give a token…, the stage's 💠 Make it a token…). */
+  const making = $derived(inTools ? bank.make : ownMake);
+  function setMake(m: BankMake | null): void {
+    if (inTools) bank.make = m;
+    else ownMake = m;
+  }
   /**
-   * A new token's name typed with nobody picked: it waits in a line of its own for who gets it (the next name clicked
-   * here, or in the tools row's Bank a number key that selects a player). ✕ or Esc drops it; nothing is saved, and
-   * closing the Bank drops it too.
+   * A new token made with nobody picked: it waits in a line of its own for who gets it (the next name clicked here, or in
+   * the tools row's Bank a number key that selects a player). ✕ or Esc drops it; nothing is saved, and closing the Bank
+   * drops it too.
    */
-  let waiting = $state<string | null>(null);
+  let waiting = $state<{ draft: TokenDraft; make: BankMake } | null>(null);
 
   /** What the list is made by: the panel's eyes (on stream in one window). */
   const listViewer = $derived(panelViewer(!dual));
@@ -135,9 +144,22 @@
   }
 
   // Whatever the Bank's line asks (a click, a drop on a name, the ▾ menu, or a drop on a plate, which ToolLauncher puts
-  // in `bank.ask`) takes the line from ＋ Something new…'s name: closed, it never comes back once the question goes.
+  // in `bank.ask`) takes the line from the New token box: closed, it never comes back once the question goes.
   $effect(() => {
-    if (asked) untrack(() => (naming = false));
+    if (asked) untrack(() => setMake(null));
+  });
+  // Opened for someone (a player's ＋ Give a token…, the stage's 💠 Make it a token…): they're the ones picked, and the
+  // New token box opens when it's asked for.
+  $effect(() => {
+    const f = inTools ? bank.for : null;
+    if (!f) return;
+    untrack(() => {
+      bank.for = null;
+      picks = f.to.filter(inGame);
+      waiting = null;
+      setAsk(null);
+      if (f.make) setMake(f.make);
+    });
   });
 
   // The question / name line comes and goes above the tokens: where the box can't grow, the list moves a row under the
@@ -147,7 +169,7 @@
   const lineAt = { at: 0 };
   $effect(() => {
     void asked;
-    void naming;
+    void making;
     lineAt.at = Date.now();
   });
   function restOfLine(e: MouseEvent): void {
@@ -159,23 +181,42 @@
   /** How a give from here goes: the Bank's eyes, one window, teams. */
   const how = $derived({ viewer, oneWindow: !dual, teams });
 
-  /** ＋ Something new…'s name, typed: refused (one window), given to the players picked, or waiting for who gets it. */
-  function named(v: string): void {
-    const refused = newNameRefused(game, session, v, how);
-    // (The name box stays, for another name.)
-    if (refused) return void say(refused);
-    naming = false;
-    if (!v.trim()) return;
-    if (!here.length) return void (waiting = v.trim());
-    const res = bankNew(game, session, v, here, how);
-    if (res) show(res);
+  /** The game's tokens, tonight's with them: the names the New token box checks. */
+  const liveNames = $derived(liveGame(game, session));
+  /** A prize viewers haven't seen (one window, 🫣 Peek off): the New token box refuses its name, as a 🔒 one's. */
+  const heldBack = (f: StatField) => prizeHeldBack(game, session, f, viewer);
+
+  /**
+   * The New token box's ＋ Make token: given to the players picked (a name the game has gives that token: hostops
+   * bankMake), or with nobody picked, waiting for who gets it. One of a kind with several picked says so, the box staying.
+   */
+  function made(draft: TokenDraft): void {
+    const m = making;
+    if (!m) return;
+    if (!here.length) {
+      setMake(null);
+      return void (waiting = { draft, make: m });
+    }
+    const before = lastAction(session)?.id;
+    const res = bankMake(game, session, draft, here, how, m.from);
+    if (!res) return;
+    // (Not made, and not a question: the box stays, for another name or fewer names picked.)
+    if (!res.ask && lastAction(session)?.id === before) return void say(res.say);
+    setMake(null);
+    show(res);
   }
 
-  /** The waiting name, to player `id` (one step), and the line goes. */
+  /** The New token box's Cancel (Esc): it closes; the tools row's Bank, in a game with no tokens yet, with it. */
+  function cancelMake(): void {
+    setMake(null);
+    if (inTools && !list.count && !gameTokens.length) closeBank();
+  }
+
+  /** The waiting token, to player `id` (one step), and the line goes. */
   function giveWaiting(id: string): void {
-    const v = waiting;
+    const w = waiting;
     waiting = null;
-    const res = v ? bankNew(game, session, v, [id], how) : null;
+    const res = w ? bankMake(game, session, w.draft, [id], how, w.make.from) : null;
     if (res) show(res);
   }
 
@@ -186,12 +227,14 @@
     const added = now.filter((id) => !selectedWas.includes(id));
     selectedWas = [...now];
     if (inTools && added.length && untrack(() => waiting)) untrack(() => giveWaiting(added[0]));
+    // (The New token box open: the number key picks who gets it, in the box's line and the names row.)
+    else if (inTools && added.length && untrack(() => making)) untrack(() => (picks = [added[0]]));
   });
 
   /** What a give comes to, here: its question in the Bank's line, else its words toasted. */
   function show(res: BankResult): void {
     if (res.ask) {
-      naming = false;
+      setMake(null);
       setAsk(res.ask);
     } else say(res.say);
   }
@@ -250,7 +293,7 @@
       oneWindow: !dual,
       home: 'card' as const,
       selected: here,
-      ask: (a: TokenAskReq | null) => ((naming = false), setAsk(a)),
+      ask: (a: TokenAskReq | null) => (setMake(null), setAsk(a)),
       say: (t: string) => say(t),
     };
     const lines: MenuEntry[] = [{ heading: r.label }];
@@ -341,7 +384,7 @@
   {#if waiting}
     <!-- (data-ask: Esc in the tools row's Bank presses its ✕, as an InlineAsk's Cancel.) -->
     <div class="wait" data-bank-wait data-ask>
-      <span>“{waiting}” is ready: {touchScreen.on ? 'tap who gets it' : `click who gets it${inTools ? ' (1–9)' : ''}`}</span><button
+      <span>“{waiting.draft.name.trim()}” is ready: {touchScreen.on ? 'tap who gets it' : `click who gets it${inTools ? ' (1–9)' : ''}`}</span><button
         class="ghost x"
         title="Don’t make it"
         aria-label="Don’t make it"
@@ -363,9 +406,18 @@
         onstep={(step) => say(stepText(step, !dual && !peek))}
       />
     </div>
-  {:else if naming}
-    <div class="ask" data-bank-ask>
-      <InlineAsk text="Name of the token (this show only)" field="Name of the token" ok="Give" onok={named} oncancel={() => (naming = false)} />
+  {:else if making}
+    {@const m = making}
+    <div class="ask" data-bank-ask data-bank-make>
+      {#key m}
+        <TokenBox draft={m.draft} game={liveNames} {viewer} {heldBack} oneWindow={!dual} onmake={made} oncancel={cancelMake}>
+          {#snippet who()}
+            <p class="for" data-token-for>
+              {#if here.length}For {andList(here.map(nameOf))}{:else if touchScreen.on}For: tap who{:else}For: pick who{inTools ? ' (1–9)' : ''}{/if}
+            </p>
+          {/snippet}
+        </TokenBox>
+      {/key}
     </div>
   {/if}
   {#if gameTokens.length}
@@ -417,12 +469,12 @@
   <div>
     <button
       class="tiny new"
-      title="A token made up for this show only (never saved to the game)"
+      title="A token for tonight (💾 Keep for next time is on its menu)"
       onclick={() => {
         setAsk(null);
         waiting = null;
-        naming = true;
-      }}>＋ Something new…</button
+        setMake({ draft: tokenDraft() });
+      }}>＋ New token…</button
     >
   </div>
 </div>
@@ -536,6 +588,10 @@
   .prizes,
   .none {
     font-style: italic;
+  }
+  .for {
+    margin: 0;
+    font-weight: 600;
   }
   /* A touch screen (no mouse): the chips and the names at least 32px to tap. */
   @media (hover: none) {

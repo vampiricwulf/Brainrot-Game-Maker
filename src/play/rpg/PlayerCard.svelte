@@ -34,14 +34,16 @@
     type World,
     type WorldState,
   } from '../../lib/model';
-  import { chipAtZero, logged, playerFields, statValue, stepText } from '../../lib/toolset';
+  import { chipAtZero, lastAction, logged, playerFields, statValue, stepText } from '../../lib/toolset';
   import { chipFacts, chipShown, liveGame, tokenCount, tokenHeading, uniqueOffer, wornCount } from '../../lib/tokens';
   import { prizeHeldBack } from '../../lib/prizes';
   import InlineAsk from '../host/InlineAsk.svelte';
   import TokenAsk from '../host/TokenAsk.svelte';
   import Peek from '../host/Peek.svelte';
   import { dragDone, dropHover, itemDrag } from '../dragdrop.svelte';
-  import { bankNew, bumpStat, giveTo, newNameRefused, revealAsk, setStatNow, showNow, tokenMenu as oneTokenMenu, type TokenAskReq } from './hostops';
+  import { bankMake, bumpStat, giveTo, revealAsk, setStatNow, showNow, tokenMenu as oneTokenMenu, type TokenAskReq } from './hostops';
+  import TokenBox from '../../lib/TokenBox.svelte';
+  import { tokenDraft, type TokenDraft } from '../../lib/newtoken';
 
   let {
     game,
@@ -198,7 +200,7 @@
     say(setStatNow(game, session, p.id, f, v, viewer));
   }
 
-  /** A token picked in ＋ Token…: one more of it (or "Something new…": made up for this show). */
+  /** A token picked in ＋ Token…: one more of it (or ＋ New token…: the 💠 New token box, for tonight). */
   function addNew(id: string): void {
     if (!id) return;
     if (id === '*') return void (ask = { what: 'new' });
@@ -207,19 +209,19 @@
   }
 
   /**
-   * Something new…'s name: a token the game has by that name (any case) is given as the Bank gives it (one of a kind
-   * someone else has: the move asked here), else one made up for this show (never written to the game), as one step,
-   * said as the Bank says it (hostops bankNew). In one window a name it mustn't name: "Pick another name", the box
-   * staying for another.
+   * ＋ New token…'s box made one: a token the game has by that name (any case) is given as the Bank gives it (one of a
+   * kind someone else has: the move asked here), else a token for tonight with its look and ticks (never written to the
+   * game until 💾 Keep for next time), as one step, said as the Bank says it (hostops bankMake). Not given (a name it
+   * mustn't name in one window: "Pick another name"): said, the box staying for another.
    */
-  function giveMadeUp(typed: string): void {
-    const how = { viewer, oneWindow: hide };
-    const refused = newNameRefused(game, session, typed, how);
-    if (refused) return void say(refused);
+  function giveMadeUp(draft: TokenDraft): void {
+    const before = lastAction(session)?.id;
+    const res = bankMake(game, session, draft, [p.id], { viewer, oneWindow: hide });
+    if (!res) return;
+    if (!res.ask && lastAction(session)?.id === before) return void say(res.say);
     ask = null;
-    const res = bankNew(game, session, typed, [p.id], how);
-    if (res?.ask) ask = { what: 'token', req: res.ask };
-    else if (res) say(res.say);
+    if (res.ask) ask = { what: 'token', req: res.ask };
+    else say(res.say);
   }
 
   /**
@@ -397,7 +399,7 @@
     >
       <option value="">＋ Token…</option>
       {#each offered as f (f.id)}<option value={f.id}>{label(f)}</option>{/each}
-      <option value="*">Something new (this show only)…</option>
+      <option value="*" title="A token for tonight (💾 Keep for next time is on its menu)">＋ New token…</option>
     </select>
     <span class="end">
       {#if pos && st}
@@ -445,7 +447,17 @@
     <!-- (Each time it asks, it comes into view in 👥 Players, which scrolls: the last card's would open below its edge.) -->
     <div class="ask" {@attach (el) => (void ask, el.scrollIntoView({ block: 'nearest' }))}>
       {#if a.what === 'new'}
-        <InlineAsk field="Name of the token (this show only)" ok="Give" onok={giveMadeUp} oncancel={() => (ask = null)} />
+        <TokenBox
+          draft={tokenDraft()}
+          game={live}
+          {viewer}
+          heldBack={(f) => prizeHeldBack(game, session, f, viewer, p.id)}
+          oneWindow={hide}
+          onmake={giveMadeUp}
+          oncancel={() => (ask = null)}
+        >
+          {#snippet who()}<p class="for" data-token-for>For {name}</p>{/snippet}
+        </TokenBox>
       {:else if a.what === 'reveal'}
         {@const rf = tokenOf(a.id)}
         {@const rv = rf && reveal(rf)}
@@ -614,5 +626,9 @@
     display: inline-flex;
     gap: 4px;
     margin-left: auto;
+  }
+  .for {
+    margin: 0;
+    font-weight: 600;
   }
 </style>

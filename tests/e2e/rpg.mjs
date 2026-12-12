@@ -3473,12 +3473,12 @@ try {
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/rpg-hat-stage.png` });
   assert(true, 'a worn hat shows on the avatar on stage');
   // A token made up on the spot, for this show: the card asks for its name.
-  await firstCard.getByLabel('Give Player 1 a token').selectOption({ label: 'Something new (this show only)…' });
-  await firstCard.getByRole('textbox', { name: 'Name of the token (this show only)' }).fill('Rubber duck');
+  await firstCard.getByLabel('Give Player 1 a token').selectOption({ label: '＋ New token…' });
+  await firstCard.getByRole('textbox', { name: 'Name', exact: true }).fill('Rubber duck');
   await page.keyboard.press('Enter');
   assert(
-    (await firstCard.locator('[data-token]').allInnerTexts()).join().includes('Rubber duck'),
-    'Something new (this show only)… asks for a name in the card, then gives one',
+    await until(async () => (await firstCard.locator('[data-token]').allInnerTexts()).join().includes('Rubber duck')),
+    '＋ New token… opens the New token box in the card, then gives one',
   );
   await closeCards();
 

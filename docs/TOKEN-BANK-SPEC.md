@@ -421,7 +421,8 @@ click never gives 5 by accident. A one of a kind takes no notice of it.
 
 **＋ Something new…** asks for a name in the box ("Name of the token (this show only)", Give), makes the token
 (`makeUpToken`, never saved to the game) and gives it to everyone picked, as one step ("Ann and Bob get Sticker").
-It is ＋ Token…'s "Something new (this show only)…", for several players.
+It is ＋ Token…'s "Something new (this show only)…", for several players. (Since docs/HOST-UX-SPEC.md 2.6 both are
+**＋ New token…**, the 💠 New token box with a look and ticks, and a token made tonight can be kept: see there.)
 
 **Drag.** A token's face drags, with a mouse.
 
