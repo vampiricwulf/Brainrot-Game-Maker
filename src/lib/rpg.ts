@@ -853,19 +853,22 @@ export interface PileFollow {
   words?: string;
 }
 
-/** What comes before `key` in `said` when it says it: nothing, or an emoji or a symbol ("🪙 ", "📦 "); else undefined. */
+/**
+ * What comes before `key` in `said` when it says it: nothing, or an emoji or a symbol, with or without a count, as the app
+ * writes a pile ("🪙 ", "📦 ", "2 🧪 ", "📦 2 🧪 "); else undefined.
+ */
 function saysName(said: string | undefined, key: string): string | undefined {
   const words = (said ?? '').trim();
   const at = words.length - key.length;
   if (at < 0 || words.slice(at).toLowerCase() !== key) return undefined;
   const before = words.slice(0, at);
-  return before === '' || /^[^\p{L}\p{N}]+\s$/u.test(before) ? before : undefined;
+  return before === '' || (/^[^\p{L}\p{N}]*(?:\d+\s+[^\p{L}\p{N}]*)?$/u.test(before) && /\s$/u.test(before)) ? before : undefined;
 }
 
 /**
  * The piles of token `f` (every RPG screen and look) that say its name now and have no name of their own
  * (`role.ownWords`): their Name is the token's name (any case), or a text pile's words are, each alone or after an emoji
- * or a symbol ("🪙 Gold", "📦 Gold", as the app writes a pile). An older save has no `ownWords`: a pile named as its
+ * or a symbol, with or without a count ("🪙 Gold", "📦 Gold", "2 🧪 Potion", "📦 2 🧪 Potion", as the app writes a pile). An older save has no `ownWords`: a pile named as its
  * token follows, any other keeps its words.
  */
 export function pilesFollowing(game: Pick<Game, 'worlds'>, f: Pick<StatField, 'id' | 'name'>): PileFollow[] {
@@ -912,6 +915,17 @@ export function setPileName(el: SlideElement, name: string): void {
   if (el.role?.class !== 'item') return;
   if (name.trim()) el.role.ownWords = true;
   else delete el.role.ownWords;
+}
+
+/**
+ * A text pile's words typed: words of its own (`role.ownWords`), which a rename of its token leaves as they are; emptied,
+ * with no Name of its own either, it follows its token again.
+ */
+export function setPileWords(el: SlideElement, text: string): void {
+  if (el.kind === 'text') el.text = text;
+  if (el.role?.class !== 'item') return;
+  if (text.trim()) el.role.ownWords = true;
+  else if (!el.name?.trim()) delete el.role.ownWords;
 }
 
 /**

@@ -28,6 +28,7 @@
   import { rewardsOffered } from '../../lib/rewards';
   import { playerTokens } from '../../lib/toolset';
   import { tokenHeading } from '../../lib/visibility';
+  import { setPileWords } from '../../lib/rpg';
   import type { TokenDraft } from '../../lib/newtoken';
   import { thingDraft } from '../tokenitem';
   import TokenBox from '../../lib/TokenBox.svelte';
@@ -316,7 +317,8 @@
       <h4>Text box</h4>
       <label class="field">
         Text
-        <textarea bind:this={textArea} bind:value={el.text} rows="4" placeholder="Type here…" dir="auto"></textarea>
+        <textarea bind:this={textArea} value={el.text} oninput={(e) => setPileWords(el, e.currentTarget.value)} rows="4" placeholder="Type here…" dir="auto"
+        ></textarea>
       </label>
       <label class="field">
         Font

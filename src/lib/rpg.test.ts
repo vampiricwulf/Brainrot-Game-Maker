@@ -70,6 +70,7 @@ import {
   renameToken,
   renameWords,
   setPileName,
+  setPileWords,
 } from './rpg';
 import { newSession, rebaseSession } from './session';
 import { liveGame, makeUpToken } from './tokens';
@@ -1159,6 +1160,41 @@ describe('a pile follows its token’s name (HOST-UX-SPEC 2.5)', () => {
     const npc = { ...newTextEl('🧙'), role: { class: 'npc' as const } };
     setPileName(npc, 'Old Man');
     expect([npc.name, 'ownWords' in npc.role]).toEqual(['Old Man', false]);
+  });
+
+  it('a text pile’s words typed are its own; emptied (with no Name of its own), it follows again; text alone on a thing that isn’t a pile', () => {
+    const p = piles();
+    setPileWords(p.words, '💰 Coin');
+    expect([(p.words as TextEl).text, p.words.role?.ownWords]).toEqual(['💰 Coin', true]);
+    expect(renameToken(p.game, p.coin, 'Gold')).toBe(2);
+    expect([p.words.name, (p.words as TextEl).text]).toEqual(['🪙 Coin', '💰 Coin']);
+    setPileWords(p.words, '');
+    expect(p.words.role?.ownWords).toBe(true);
+    p.words.name = '';
+    setPileWords(p.words, ' ');
+    expect(p.words.role?.ownWords).toBeUndefined();
+    const sign = newTextEl('Shop');
+    setPileWords(sign, 'Inn');
+    expect([sign.text, sign.role]).toEqual(['Inn', undefined]);
+  });
+
+  it('a pile the app wrote with a count ("2 🧪 Potion", "📦 2 🧪 Potion": ⬇ Drop, 💾 Keep) follows, the count kept; letters before the name still stop it', () => {
+    const p = piles();
+    const potion = { ...newStatField('Potion'), id: 'potion', symbol: '🧪' } as StatField;
+    p.game.statFields!.push(potion);
+    const sc = p.game.worlds![0].maps[0].screens[0];
+    const kept = { ...pileElement(potion, 2), role: { class: 'item' as const, item: 'potion', qty: 2 } };
+    const bare = { ...newImageEl('m'), name: '3 Potion', role: { class: 'item' as const, item: 'potion', qty: 3 } };
+    const not = ['2x Potion', 'A 2 Potion', 'Big Potion'].map((name) => ({
+      ...newImageEl('m'),
+      name,
+      role: { class: 'item' as const, item: 'potion', qty: 1 },
+    }));
+    sc.slide.elements.push(kept, bare, ...not);
+    expect([kept.name, (kept as TextEl).text]).toEqual(['2 🧪 Potion', '📦 2 🧪 Potion']);
+    expect(renameToken(p.game, potion, 'Elixir')).toBe(2);
+    expect([kept.name, (kept as TextEl).text, bare.name]).toEqual(['2 🧪 Elixir', '📦 2 🧪 Elixir', '3 Elixir']);
+    expect(not.map((e) => e.name)).toEqual(['2x Potion', 'A 2 Potion', 'Big Potion']);
   });
 
   it('ownWords is read back as saved: only true is kept', () => {
