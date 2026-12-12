@@ -108,7 +108,9 @@ export function makeUpToken(session: Session, from: string | TokenDraft, more?: 
   const named = (typeof from === 'string' ? from : from.name).trim() || 'Something';
   const had = session.madeUp?.find((f) => f.name === named);
   if (had) return had;
-  const ids = new Set((session.madeUp ?? []).map((f) => f.id));
+  // (Never an id an Undo left behind in what tonight's tokens were made from or kept as: a new token would take over that
+  // picture, or write over that kept copy in the game.)
+  const ids = new Set([...(session.madeUp ?? []).map((f) => f.id), ...Object.keys(session.madeFrom ?? {}), ...Object.keys(session.keptTokens ?? {})]);
   let n = 1;
   while (ids.has(`mu_${n}`)) n++;
   const symbol = typeof more === 'string' ? more : undefined;

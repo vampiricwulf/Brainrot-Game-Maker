@@ -74,6 +74,29 @@ describe('keeping a token made tonight', () => {
     expect(els.find((e) => e.id === door.id)?.role).toEqual({ class: 'doorway' });
   });
 
+  it('a token undone after it was made from a picture and kept: the next one made gets another id, and keeping it leaves the first alone', () => {
+    const { game, session, clue, dud } = prizeShow();
+    const editing: Game = clone(game);
+    const boss = makeUpToken(session, { ...tokenDraft(), name: 'Boss', look: 'picture', icon: 'm3', unique: true }, game);
+    session.madeFrom = { [boss.id]: { slide: `q:${clue.id}:0`, el: dud.id } };
+    const kept = keepToken(game, session, editing, boss.id)!;
+    // (Undo of the make takes tonight's token back; what it was made from and kept as stay.)
+    session.madeUp = [];
+    const coin = makeUpToken(session, 'Coin');
+    expect(coin.id).not.toBe(boss.id);
+    keepToken(game, session, editing, coin.id);
+    expect(editing.statFields!.find((x) => x.id === kept.id)?.name).toBe('Boss');
+    const there = editing.rounds
+      .flatMap((r) => ('categories' in r ? r.categories : []))
+      .flatMap((c) => c.clues)
+      .find((c) => c.id === clue.id)!;
+    expect(there.questionSlide.elements.find((e) => e.id === dud.id)?.gives).toEqual({ token: kept.id });
+    // (Only made from: not taken either.)
+    const other = prizeShow();
+    other.session.madeFrom = { mu_1: { slide: `q:${other.clue.id}:0`, el: other.dud.id } };
+    expect(makeUpToken(other.session, 'Coin').id).toBe('mu_2');
+  });
+
   it('an older or broken save: what it came from and what it was kept as, for tonight’s tokens only', () => {
     const game = newGame();
     const session = newSession(game);

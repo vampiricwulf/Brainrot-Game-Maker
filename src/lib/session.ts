@@ -2742,7 +2742,12 @@ function tokensFromItems(session: Session, game: Game): void {
   // were: spent one at a time, and on the plates as they showed then (unless the plates show nothing but the score).
   const madeUp = session.madeUp ?? [];
   const byName = new Map(madeUp.map((f) => [f.name, f.id]));
-  const ids = new Set([...fields.map((f) => f.id), ...madeUp.map((f) => f.id)]);
+  const ids = new Set([
+    ...fields.map((f) => f.id),
+    ...madeUp.map((f) => f.id),
+    ...Object.keys(session.madeFrom ?? {}),
+    ...Object.keys(session.keptTokens ?? {}),
+  ]);
   let next = 1;
   const madeUpId = (name: string): Id => {
     let id = byName.get(name);
