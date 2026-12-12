@@ -4,12 +4,13 @@
   another page. The name starts empty unless the host typed it (a text box's words, an object's Name, a space's name):
   never a file's, which would reach the plates on stream. Enter makes it, Esc cancels. A name the game has gives that
   token, said under the name, its ticks the token's own (grey). Where it's drawn is its home's (a box under a button, the
-  💠 Prize section, a pop-up).
+  💠 Prize section, a pop-up). Opened on a token to change it (`self`: a token made in a show, its ✎ This token…), its
+  button is `ok` (Save) and another token's name is refused.
 -->
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
   import { mediaUrls } from './media.svelte';
-  import type { Game, StatField } from './model';
+  import type { Game, Id, StatField } from './model';
   import { draftProblem, type TokenDraft } from './newtoken';
   import { HOST_VIEWER, type Viewer } from './visibility';
 
@@ -21,6 +22,9 @@
     oneWindow = false,
     heading = '💠 New token',
     who,
+    self,
+    ok = '＋ Make token',
+    more,
     onmake,
     oncancel,
   }: {
@@ -37,6 +41,12 @@
     heading?: string;
     /** A line of its home's, under the ticks (in a show: who gets it). */
     who?: Snippet;
+    /** The token it changes (its name is its own; another's is refused). */
+    self?: Id;
+    /** Its button's words. */
+    ok?: string;
+    /** Its home's buttons after Cancel (💾 Keep for next time). */
+    more?: Snippet;
     /** Made: the draft as it stands, or `use`, the token of that name the game has. */
     onmake: (draft: TokenDraft, use?: StatField) => void;
     oncancel: () => void;
@@ -56,7 +66,7 @@
   let input = $state<HTMLInputElement>();
 
   const draft = $derived<TokenDraft>({ ...start, name, ...(start.look === 'emoji' ? { symbol } : {}), unique, onPlates, hidden: !oneWindow && hidden });
-  const problem = $derived(draftProblem(game, draft, viewer, heldBack));
+  const problem = $derived(draftProblem(game, draft, viewer, heldBack, self));
   const used = $derived(problem?.kind === 'use' ? problem.f : undefined);
   const off = $derived(!!problem && problem.kind !== 'use');
   const thumb = $derived(start.look === 'picture' && start.icon ? mediaUrls[start.icon] : undefined);
@@ -130,8 +140,9 @@
   </div>
   {@render who?.()}
   <div class="row">
-    <button class="small primary" disabled={off} title={off ? problem?.say : 'Enter'} onclick={make}>{used ? `Use ${used.name}` : '＋ Make token'}</button>
+    <button class="small primary" disabled={off} title={off ? problem?.say : 'Enter'} onclick={make}>{used ? `Use ${used.name}` : ok}</button>
     <button class="small" onclick={oncancel} title="Esc">Cancel</button>
+    {@render more?.()}
   </div>
 </div>
 
@@ -177,6 +188,7 @@
   }
   .row {
     display: flex;
+    flex-wrap: wrap;
     gap: 6px;
   }
   /* A finger's size on a touch screen. */

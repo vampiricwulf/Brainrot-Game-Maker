@@ -62,6 +62,15 @@ export function tokenDraft(from?: TokenSource): TokenDraft {
 }
 
 /**
+ * The box as it opens on token `f` to change it (a token made in a show: its ✎ This token…): its name, its picture (or
+ * its emoji, which may be changed) and its ticks as they are.
+ */
+export function draftOf(f: StatField): TokenDraft {
+  const ticks = { unique: !!f.unique, onPlates: !!f.onPlates, hidden: f.audience === 'hidden' };
+  return f.icon ? { name: f.name, look: 'picture', icon: f.icon, ...ticks } : { name: f.name, look: 'emoji', symbol: f.symbol ?? '', ...ticks };
+}
+
+/**
  * The player token called `name` in this game (any case), or else the one whose words the app writes for it, its emoji
  * (💠 without one) before its name ("🪙 Gold", "💠 Peach": a pile's or a prize's words, made a token again).
  */
@@ -102,6 +111,8 @@ export function addToken(game: Game, draft: TokenDraft): StatField {
  * What stands in a draft's way: no name yet ('empty': nothing can be made), a name the game has ('use': the box gives that
  * token instead, its own ticks kept), or, for `viewer` (the panel in one window), a name of a token it may not say
  * ('refused': a 🔒 one masked to it, or one `heldBack` says viewers haven't seen, a prize not out yet). Null: it can be made.
+ * `self`: the token the box changes (its ✎ This token…): its own name is no problem, and another's is refused, as a
+ * rename can't become another token ("“Crown” is a token already").
  */
 export type DraftProblem = { kind: 'empty'; say: string } | { kind: 'use'; f: StatField; say: string } | { kind: 'refused'; say: string };
 
@@ -110,11 +121,13 @@ export function draftProblem(
   draft: Pick<TokenDraft, 'name'>,
   viewer: Viewer = HOST_VIEWER,
   heldBack?: (f: StatField) => boolean,
+  self?: Id,
 ): DraftProblem | null {
   const name = draft.name.trim();
   if (!name) return { kind: 'empty', say: 'Type its name first' };
   const f = tokenNamed(game, name);
-  if (!f) return null;
+  if (!f || f.id === self) return null;
   if (!statSeenBy(f, viewer) || heldBack?.(f)) return { kind: 'refused', say: 'Pick another name' };
+  if (self) return { kind: 'refused', say: `“${f.name}” is a token already` };
   return { kind: 'use', f, say: `“${f.name}” is a token already: this uses it` };
 }

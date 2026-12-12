@@ -1574,7 +1574,9 @@ export type TokenAskReq =
   | { what: 'set'; field: string; player: string }
   | { what: 'give'; field: string; player: string; to: string }
   | { what: 'drop'; field: string; player: string }
-  | { what: 'move'; field: string; player: string; prize?: PrizeAsk };
+  | { what: 'move'; field: string; player: string; prize?: PrizeAsk }
+  /** ✎ This token… on a token made tonight: the New token box again, to change it (TokenAsk draws it, never a question). */
+  | { what: 'edit'; field: string; player: string };
 
 /** Where a token's menu was opened, and how it asks. */
 export interface TokenMenuCtx {
@@ -1685,7 +1687,12 @@ export function tokenMenu(game: Game, session: Session, field: StatField, who: s
         ]
       : []),
   ];
-  return menuOf({ heading: hid ? label : `${label} · ${name}`, now: counts, verbs: now, move, extras: showItems(game, session, f.id) });
+  // (A token made tonight: its box again, to change it. Not a masked one: the box names it.)
+  const mine: MenuItem[] =
+    madeUp && !hid
+      ? [{ label: '✎ This token…', hint: `${f.name}’s name, look and ticks, here`, onclick: () => ctx.ask({ what: 'edit', field: f.id, player: who }) }]
+      : [];
+  return menuOf({ heading: hid ? label : `${label} · ${name}`, now: counts, verbs: now, move, extras: [...showItems(game, session, f.id), ...mine] });
 }
 
 /**
@@ -1758,6 +1765,9 @@ export function tokenQuestion(game: Game, session: Session, a: TokenAskReq, ctx:
         ok: '⬇ Drop',
         onok: (v) => dropHere(game, session, a.player, f.id, howMany(v), undefined, ctx.oneWindow),
       };
+    case 'edit':
+      // (Its box, not a question: TokenAsk draws it.)
+      return null;
     case 'move': {
       // (Whoever holds it now. Nobody else any more: nothing to ask.)
       const offer = uniqueOffer(game, session, f, a.player, ctx.viewer);

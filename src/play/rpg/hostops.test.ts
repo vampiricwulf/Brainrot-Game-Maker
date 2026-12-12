@@ -1402,6 +1402,20 @@ describe('one token menu: the same lines in the same order from every home', () 
     expect(lines(tokenMenu(game, session, mush, 'p0', ctx())).some((l) => l.startsWith('▶ '))).toBe(true);
   });
 
+  it('a token made up during the show has ✎ This token…, which asks its home for its box; not when it’s masked, nor a game’s token', () => {
+    const { game, session, f, asked, ctx } = stocked();
+    const mush = makeUpToken(session, 'Mushroom');
+    setStat(session, 'p0', mush, 1);
+    const menu = tokenMenu(game, session, mush, 'p0', ctx());
+    expect(lines(menu).at(-1)).toBe('✎ This token…');
+    press(menu, '✎ This token…');
+    expect(asked.at(-1)).toEqual({ what: 'edit', field: mush.id, player: 'p0' });
+    expect(lines(tokenMenu(game, session, f.tix, 'p0', ctx()))).not.toContain('✎ This token…');
+    mush.audience = 'hidden';
+    expect(lines(tokenMenu(game, session, mush, 'p0', ctx(true)))).not.toContain('✎ This token…');
+    expect(lines(tokenMenu(game, session, mush, 'p0', ctx()))).toContain('✎ This token…');
+  });
+
   it('each line is one step or asks its home: − 1 / ＋ 1 at once, ✎ Set… and Give to… (more than one) ask, ▶ Spend never asks', () => {
     const { game, session, f, asked, ctx } = stocked();
     press(tokenMenu(game, session, f.tix, 'p0', ctx()), '＋ 1');

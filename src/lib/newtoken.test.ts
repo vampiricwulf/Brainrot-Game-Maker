@@ -2,7 +2,7 @@
 // what stands in its way. (The box itself: src/editor/prize.test.ts; pressed in the page: tests/e2e/tokenbox.mjs.)
 import { describe, expect, it } from 'vitest';
 import { newGame, type StatField } from './model';
-import { addToken, draftProblem, tokenDraft, tokenFrom, tokenNamed, wordsName } from './newtoken';
+import { addToken, draftOf, draftProblem, tokenDraft, tokenFrom, tokenNamed, wordsName } from './newtoken';
 import { newStatField } from './toolset';
 import { HOST_VIEWER, PANEL_VIEWER } from './visibility';
 
@@ -101,5 +101,18 @@ describe('draftProblem: what stands in its way', () => {
     expect(draftProblem(game, { name: 'crown' }, HOST_VIEWER)?.kind).toBe('use');
     expect(draftProblem(game, { name: 'Star' }, PANEL_VIEWER)?.kind).toBe('use');
     expect(draftProblem(game, { name: 'Star' }, PANEL_VIEWER, (f) => f.id === 'star')?.kind).toBe('refused');
+  });
+});
+
+describe('draftOf: the box opened on a token to change it', () => {
+  it('has its name, picture or emoji and ticks; its own name is no problem, another token’s is refused', () => {
+    const game = newGame();
+    const crown: StatField = { ...newStatField('Crown'), id: 'crown', icon: 'c.png', unique: true, onPlates: true };
+    const shroom: StatField = { ...newStatField('Mushroom'), id: 'mu_1', symbol: '🍄', audience: 'hidden' };
+    game.statFields = [crown, shroom];
+    expect(draftOf(crown)).toEqual({ name: 'Crown', look: 'picture', icon: 'c.png', unique: true, onPlates: true, hidden: false });
+    expect(draftOf(shroom)).toEqual({ name: 'Mushroom', look: 'emoji', symbol: '🍄', unique: false, onPlates: false, hidden: true });
+    expect(draftProblem(game, { name: 'mushroom' }, undefined, undefined, 'mu_1')).toBeNull();
+    expect(draftProblem(game, { name: 'crown' }, undefined, undefined, 'mu_1')).toEqual({ kind: 'refused', say: '“Crown” is a token already' });
   });
 });

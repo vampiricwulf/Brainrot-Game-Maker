@@ -7,6 +7,7 @@ import { type Id, type Game, type Session, type StatField } from './model';
 import { blip, type Live } from './live';
 import { describeAction, holdScores, runAction, screenTargetWords, type CardOffer, type RunContext, type ScoreOffer } from './actions';
 import { spaceSeen } from './hidden';
+import { tokenFrom, type TokenDraft } from './newtoken';
 import { hurts } from './rules';
 import {
   addStat,
@@ -92,20 +93,99 @@ export function tokenRoom(game: Game, session: Session, playerId: string, f: Sta
 export const shownLabel = (game: Game, session: Session, id: Id): string => (onPlatesNow(game, session, id) ? 'Hide from the plates' : '👁 Show on the plates');
 
 /**
- * A token made up during the show (＋ Token…, "something new"): the one already made up with that name, else a new one
- * (id `mu_…`, a player's token everyone sees on the player sheet, not on the plates). Only for this show: never written
- * to the game. (Run inside the step that gives it.)
+ * A token made up during the show, as one step's part (run inside the step that gives it), kept in Session.madeUp, never
+ * written to the game (💾 Keep for next time copies it there: keepToken). From a bare `name` (a pile with no token picked,
+ * named after the object: the one made up tonight with that name, if any; else a count everyone sees on the player sheet,
+ * not on the plates); from a New token box's `draft` (TokenBox, HOST-UX-SPEC 2.6), a whole token as the editor's box makes
+ * one (newtoken.ts tokenFrom: its picture or emoji, one of a kind, on the plates, 🔒 host only, the next color free in
+ * `game`). Its id is `mu_…`.
  */
-export function makeUpToken(session: Session, name: string, symbol?: string): StatField {
-  const named = name.trim() || 'Something';
+export function makeUpToken(session: Session, name: string, symbol?: string): StatField;
+export function makeUpToken(session: Session, draft: TokenDraft, game: Game): StatField;
+export function makeUpToken(session: Session, from: string | TokenDraft, more?: string | Game): StatField {
+  const named = (typeof from === 'string' ? from : from.name).trim() || 'Something';
   const had = session.madeUp?.find((f) => f.name === named);
   if (had) return had;
   const ids = new Set((session.madeUp ?? []).map((f) => f.id));
   let n = 1;
   while (ids.has(`mu_${n}`)) n++;
-  const f: StatField = { id: `mu_${n}`, name: named, type: 'number', start: 0, min: 0, audience: 'sheet', display: 'counter', ...(symbol ? { symbol } : {}) };
+  const symbol = typeof more === 'string' ? more : undefined;
+  const f: StatField =
+    typeof from === 'string'
+      ? { id: `mu_${n}`, name: named, type: 'number', start: 0, min: 0, audience: 'sheet', display: 'counter', ...(symbol ? { symbol } : {}) }
+      : { ...tokenFrom({ ...from, name: named }, liveGame(more as Game, session)), id: `mu_${n}` };
   session.madeUp = [...(session.madeUp ?? []), f];
   return session.madeUp.at(-1)!;
+}
+
+/** A token made up during this show (Session.madeUp): its menu has ✎ This token… and 💾 Keep for next time. */
+export const madeTonight = (session: Pick<Session, 'madeUp'>, id: Id): boolean => !!session.madeUp?.some((f) => f.id === id);
+
+/**
+ * Why tonight's token `f` can't be one of a kind now: some of it with two players or more ("2 players hold it: bring it down
+ * to one first"), or more than one with one player ("Ann holds 3: bring it down to one first"); null when it can.
+ */
+function uniqueRefused(game: Game, session: Session, f: StatField): string | null {
+  const live = liveGame(game, session);
+  const held = [...session.players, ...(session.removedPlayers ?? [])].map((p) => ({ p, n: statNumber(live, session, p.id, f) })).filter((h) => h.n > 0);
+  if (held.length > 1) return `${held.length} players hold it: bring it down to one first`;
+  if (held[0] && held[0].n > 1) return `${held[0].p.name} holds ${held[0].n}: bring it down to one first`;
+  return null;
+}
+
+/**
+ * ✎ This token…'s Save on tonight's token `id` (HOST-UX-SPEC 2.6): each change one step, in this order: its name ("Rename
+ * tonight’s “Mushroom” to “Shroom”"), its emoji, one of a kind ("“Shroom”: one of a kind"), on the plates ("“Shroom”: on the
+ * plates", or off), 🔒 host only ("“Shroom”: 🔒 host only"). A step of a 🔒 one (before or after) says only "A token
+ * changed" in one window. One of a kind is refused while two players hold some (uniqueRefused): nothing changes then, and
+ * that's returned; else null. (A name the game has is the box's to refuse: newtoken.ts draftProblem's `self`.)
+ */
+export function changeTonight(game: Game, session: Session, id: Id, draft: TokenDraft): string | null {
+  const f = session.madeUp?.find((x) => x.id === id);
+  if (!f) return null;
+  if (draft.unique && !f.unique) {
+    const why = uniqueRefused(game, session, f);
+    if (why) return why;
+  }
+  const quiet = (hidden: boolean) => (hidden || f.audience === 'hidden' ? 'A token changed' : undefined);
+  const step = (text: string, change: (t: StatField) => void, hidden = draft.hidden) =>
+    logged(session, text, () => change(session.madeUp!.find((x) => x.id === id)!), undefined, quiet(hidden));
+  const name = draft.name.trim();
+  if (name && name !== f.name) step(`Rename tonight’s “${f.name}” to “${name}”`, (t) => (t.name = name));
+  const now = () => session.madeUp!.find((x) => x.id === id)!;
+  const was = now().name;
+  if (draft.look === 'emoji') {
+    const symbol = (draft.symbol ?? '').trim();
+    if (symbol !== (now().symbol ?? ''))
+      step(symbol ? `“${was}”: its emoji ${symbol}` : `“${was}”: no emoji`, (t) => {
+        if (symbol) t.symbol = symbol;
+        else delete t.symbol;
+      });
+  }
+  if (draft.unique !== !!now().unique)
+    step(draft.unique ? `“${was}”: one of a kind` : `“${was}”: not one of a kind`, (t) => {
+      if (draft.unique) t.unique = true;
+      else delete t.unique;
+    });
+  const hidden = now().audience === 'hidden';
+  // (Never a 🔒 one on the plates: they're on stream. Its tick waits while it's 🔒.)
+  const plates = draft.onPlates && !draft.hidden;
+  if (draft.hidden === hidden && plates !== !!now().onPlates && !hidden)
+    step(plates ? `“${was}”: on the plates` : `“${was}”: off the plates`, (t) => {
+      if (plates) t.onPlates = true;
+      else delete t.onPlates;
+    });
+  if (draft.hidden !== hidden)
+    step(
+      draft.hidden ? `“${was}”: 🔒 host only` : `“${was}”: viewers see it`,
+      (t) => {
+        t.audience = draft.hidden ? 'hidden' : 'sheet';
+        if (plates) t.onPlates = true;
+        else delete t.onPlates;
+      },
+      true,
+    );
+  return null;
 }
 
 // (A holder taken out of the game too: they keep what they hold, see uniqueHolder.)

@@ -13,6 +13,8 @@ import {
   dropToken,
   giveMany,
   giveToken,
+  changeTonight,
+  madeTonight,
   makeUpToken,
   moveToken,
   pileFits,
@@ -32,6 +34,7 @@ import {
 } from './tokens';
 import { HOST_VIEWER, liveGame as tokenGame, PANEL_VIEWER } from './visibility';
 import { jeopardyGame } from './testgame';
+import { draftOf, tokenDraft } from './newtoken';
 import { prizeShow } from './prizes.fixtures';
 import { givePrize } from './prizes';
 import { addScreenBeside, ensureWorld, newRpgRound } from './rpg';
@@ -538,6 +541,64 @@ describe('the host’s verbs', () => {
     expect(n(game, session, 'a', made!)).toBe(1);
     undoAction(session, game);
     expect(session.madeUp ?? []).toEqual([]);
+  });
+});
+
+describe('a token made tonight from the New token box (HOST-UX-SPEC 2.6)', () => {
+  it('has its look and ticks: a picture, one of a kind, on the plates, in a color the game has free', () => {
+    const { game, session, mario } = setup();
+    let made: StatField | undefined;
+    logged(session, 'Ann gets Peach (new)', () => {
+      made = makeUpToken(session, { ...tokenDraft({ kind: 'image', media: 'peach.png' }), name: ' Peach ' }, game);
+      addStat(tokenGame(game, session), session, 'a', made, 1);
+    });
+    expect(made).toMatchObject({ id: 'mu_1', name: 'Peach', icon: 'peach.png', unique: true, onPlates: true, audience: 'sheet', min: 0 });
+    expect(made!.color).toBeTruthy();
+    expect(game.statFields!.some((f) => f.id === 'mu_1')).toBe(false);
+    // One of a kind, as the game's Mario is: Bob can't get a second.
+    expect(tokenRoom(game, session, 'b', made!)).toBe(0);
+    expect(mario.unique).toBe(true);
+    // From a bare name: a count, with its emoji; 🔒 host only is never on the plates.
+    const shroom = makeUpToken(session, { ...tokenDraft(), name: 'Mushroom', symbol: '🍄', hidden: true }, game);
+    expect(shroom).toMatchObject({ id: 'mu_2', symbol: '🍄', audience: 'hidden' });
+    expect(shroom.unique).toBeUndefined();
+    expect(shroom.onPlates).toBeUndefined();
+    expect(madeTonight(session, 'mu_2')).toBe(true);
+    expect(madeTonight(session, 'mario')).toBe(false);
+  });
+
+  it('✎ This token…: each change one step, a 🔒 one’s quiet; one of a kind refused while two players hold some', () => {
+    const { game, session } = setup();
+    const f = makeUpToken(session, { ...tokenDraft(), name: 'Mushroom' }, game);
+    const live = tokenGame(game, session);
+    addStat(live, session, 'a', f, 1);
+    addStat(live, session, 'b', f, 1);
+    const before = session.actionLog?.length ?? 0;
+    expect(changeTonight(game, session, f.id, { ...draftOf(f), name: 'Shroom', symbol: '🍄', unique: true })).toBe(
+      '2 players hold it: bring it down to one first',
+    );
+    expect(session.actionLog?.length ?? 0).toBe(before);
+    expect(changeTonight(game, session, f.id, { ...draftOf(f), name: 'Shroom', symbol: '🍄', onPlates: false })).toBeNull();
+    expect(session.actionLog!.slice(before).map((e) => e.text)).toEqual([
+      'Rename tonight’s “Mushroom” to “Shroom”',
+      '“Shroom”: its emoji 🍄',
+      '“Shroom”: off the plates',
+    ]);
+    expect(tokenOf(game, session, f.id)).toMatchObject({ name: 'Shroom', symbol: '🍄' });
+    expect(tokenOf(game, session, f.id)!.onPlates).toBeUndefined();
+    // Bob gives his back: one holder, one of a kind it can be.
+    addStat(tokenGame(game, session), session, 'b', f, -1);
+    expect(changeTonight(game, session, f.id, { ...draftOf(tokenOf(game, session, f.id)!), unique: true })).toBeNull();
+    expect(session.actionLog!.at(-1)!.text).toBe('“Shroom”: one of a kind');
+    expect(changeTonight(game, session, f.id, { ...draftOf(tokenOf(game, session, f.id)!), hidden: true })).toBeNull();
+    expect(session.actionLog!.at(-1)).toMatchObject({ text: '“Shroom”: 🔒 host only', quiet: 'A token changed' });
+    expect(tokenOf(game, session, f.id)!.audience).toBe('hidden');
+    undoAction(session, game);
+    expect(tokenOf(game, session, f.id)!.audience).toBe('sheet');
+    // One player holding more than one: refused too.
+    const g = makeUpToken(session, { ...tokenDraft(), name: 'Coin' }, game);
+    addStat(tokenGame(game, session), session, 'a', g, 3);
+    expect(changeTonight(game, session, g.id, { ...draftOf(g), unique: true })).toBe('Ann holds 3: bring it down to one first');
   });
 });
 

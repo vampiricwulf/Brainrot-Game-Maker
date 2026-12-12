@@ -5186,6 +5186,13 @@
   let tokenAsk = $state<TokenAskReq | null>(null);
   function askToken(req: TokenAskReq): void {
     hideControls = false;
+    // (✎ This token… on a token made tonight: its box, in the 🏦 Bank's on the tools row, not a question in the strip.)
+    if (req.what === 'edit') {
+      plateMore.now = null;
+      bank.open = true;
+      bank.ask = req;
+      return;
+    }
     kickAsk = null;
     scoreAsk = null;
     tokenAsk = req;

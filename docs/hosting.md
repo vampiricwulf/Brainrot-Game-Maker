@@ -507,7 +507,11 @@ The tools row works at any time, in any round:
   for this show only (in one window its list leaves out a prize viewers haven't seen yet, until someone holds one: 💠
   Give hands it over once it's in sight). A token made up for the show is toasted as it's given ("Ann gets Mushroom"),
   has no ▶ Spend line unless it does something, and, shown on the plates, is on a player's plate only while they hold
-  some (never "Mushroom 0"). Two of the same worn gear make one chip, "⛑ Helmet ×2 (1 worn)". A one-of-a-kind token (one in
+  some (never "Mushroom 0"). Its menu has **✎ This token…**: the 💠 New token box again ("✎ Mushroom"), in the 🏦 Bank's
+  box or under the chip, to change its name, its emoji (a picture made from one stays its picture), **One of a kind**,
+  **On the plates** and **🔒 Host only**, then **Save**: each change is one step ("Rename tonight's “Mushroom” to
+  “Shroom”", "“Shroom”: one of a kind"). One of a kind waits while two players hold some ("2 players hold it: bring it
+  down to one first"). Made 🔒 in one window, it's masked from then on as any 🔒 token is. Two of the same worn gear make one chip, "⛑ Helmet ×2 (1 worn)". A one-of-a-kind token (one in
   the whole game) shows ✔ or —; ＋ or a drag to someone else asks "Bob has Mario: move to Ann?". Spending one that turns
   out to do nothing gives it back ("did nothing, so Ann keeps it"). Outside an RPG round spending does what it can
   (points, tokens, sounds, wheels, dice) and says when a move or a reveal needs an RPG round, and the token is kept.
