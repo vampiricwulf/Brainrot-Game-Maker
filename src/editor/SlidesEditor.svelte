@@ -4,11 +4,12 @@
   import { app } from '../lib/app.svelte';
   import { take } from '../lib/nav.svelte';
   import { textStyleTargets } from '../lib/ops';
-  import { questionSlides, roundName, setSlideText, slideText, type SlidesRound, type TextEl } from '../lib/model';
+  import { questionSlides, roundName, setSlideText, slideText, type SlideElement, type SlidesRound, type TextEl } from '../lib/model';
   import { followClueText } from '../lib/cluetext';
   import SlideEditor from './slide/SlideEditor.svelte';
   import SlideTabs, { slideKeyOf } from './SlideTabs.svelte';
   import RoundRulesFields from './RoundRulesFields.svelte';
+  import PrizeAdd from './PrizeAdd.svelte';
 
   let { round }: { round: SlidesRound } = $props();
   // (SlideTabs' Answer side never opens here.)
@@ -69,9 +70,23 @@
       oninput={(e) => setSlideText(slide, e.currentTarget.value) && followClueText(app.game, [slide])}></textarea>
   </label>
   {#key `${round.id}-${slideKeyOf(slide)}`}
-    <SlideEditor {slide} coverable styletargets={styleTargets} styleslides quickfield="q" placeholder="Click to type on the slide" tabbed fitheight />
+    <!-- (Its pictures and words can be 💠 Prizes, handed out in play as a tile's: docs/HOST-UX-SPEC.md 2.4.) -->
+    <SlideEditor
+      {slide}
+      coverable
+      gives
+      tools={prizeTools}
+      styletargets={styleTargets}
+      styleslides
+      quickfield="q"
+      placeholder="Click to type on the slide"
+      tabbed
+      fitheight
+    />
   {/key}
 </div>
+<!-- (💠 Tokens ▾: a token's picture onto the slide, already set to give it.) -->
+{#snippet prizeTools(add: (el: SlideElement) => void)}<PrizeAdd {slide} {add} />{/snippet}
 
 <style>
   /* The fields stay at the readable width of a page of settings; the slide under them fills the screen, as a board does. */

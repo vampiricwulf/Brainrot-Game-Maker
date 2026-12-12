@@ -128,7 +128,10 @@
      * box, and its cards have nothing of the answer it keeps.
      */
     plain?: boolean;
-    /** The pictures and words on its question slides can be 💠 Prizes, handed out in play (a tile's, not a 💰 wager one's). */
+    /**
+     * The pictures and words on its question slides and its answer can be 💠 Prizes, handed out in play (a tile's, not a
+     * 💰 wager one's; a Final's).
+     */
     gives?: boolean;
     /**
      * The tab open (`side`, or with `onCard` a card's), the question slide and the card open (0: the first), kept while
@@ -159,8 +162,8 @@
   const card = $derived<ClueCard | undefined>(hide ? undefined : cards[cardAt]);
   /** The tab shown: a card's when there's one to show (deleted, undone, shut: the question or the answer). */
   const shown = $derived<ClueSide>(onCard && card ? 'card' : under === 'a' && !plain && !hide ? 'a' : 'q');
-  /** A question slide is open whose pictures and words can be 💠 Prizes. */
-  const prizes = $derived(gives && shown === 'q');
+  /** A question slide or the answer is open, whose pictures and words can be 💠 Prizes (never a 🤫 card's). */
+  const prizes = $derived(gives && shown !== 'card');
   const slideKey = $derived(slideKeyOf(shown === 'card' ? card : shown === 'q' ? qslide : undefined));
   /** 📺 On stream › Show the question above the answer: its ▶ Preview draws the question's band, as the stage does. */
   const recap = $derived(shown === 'a' && editedGame().settings.stream?.questionOnAnswer ? questionText(qslides.at(-1)) : '');
@@ -350,7 +353,7 @@
 <!-- (No clue but a tile's: elsewhere a card has no role or hint line, and is its players' own, as sessionCards sends it.) -->
 {#snippet phone()}{#if phoneCard}<PhoneCardPreview game={editedGame()} {clue} card={phoneCard} />{/if}{/snippet}
 <!-- (💠 Tokens ▾: a token's picture onto the slide, already set to give it.) -->
-{#snippet prizeTools(add: (el: SlideElement) => void)}<PrizeAdd slide={qslide} {add} />{/snippet}
+{#snippet prizeTools(add: (el: SlideElement) => void)}<PrizeAdd slide={shown === 'a' ? holder.answerSlide : qslide} {add} />{/snippet}
 {#if recap}<RecapNote whose={recapwhose} />{/if}
 
 <style>

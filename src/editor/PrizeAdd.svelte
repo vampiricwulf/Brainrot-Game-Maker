@@ -1,6 +1,7 @@
 <!--
-  💠 Tokens ▾ above a tile's question slide: a token put on it as a 💠 Prize, its picture (or its words) already set to give
-  it. ＋ Add new token… opens the New token box (TokenBox) under the button, as the Prize section's line does.
+  💠 Tokens ▾ above a slide whose items can be prizes (a tile's, a Final's, a Slides round's, a zone's screen): a token put
+  on it as a 💠 Prize, its picture (or its words) already set to give it. ＋ Add new token… opens the New token box
+  (TokenBox) under the button, as the Prize section's line does.
 -->
 <script lang="ts">
   import { tick } from 'svelte';

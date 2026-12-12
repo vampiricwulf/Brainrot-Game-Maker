@@ -113,6 +113,7 @@
     stylescope="round-qa"
     layout="page"
     home="final"
+    gives
   />
 </div>
 

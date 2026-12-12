@@ -1,16 +1,30 @@
-// 💠 Prizes (docs/JUST-SLIDES-SPEC.md, area G): a picture or a text box on a tile's question slide that gives a player a
-// token (SlideElement.gives). It's the RPG screen's token pile on a tile: the same two facts (which token, how many), the
+// 💠 Prizes (docs/JUST-SLIDES-SPEC.md, area G): a picture or a text box on a slide that gives a player a token
+// (SlideElement.gives): a tile's question slides and its answer, a Slides round's slides, a Final's question and answer, a
+// board game zone's screen (docs/HOST-UX-SPEC.md 2.4). It's the RPG screen's token pile on a tile: the same two facts (which token, how many), the
 // same give (as many as fit, one undo step, quiet words for a 🔒 token: tokens.ts pileFits, pileStep). The host panel's
 // Give group lists a prize only once viewers can see it (prizesHere): the panel is on stream in one window, so one named a
-// moment early is a secret told. What was handed out is the show's (Session.prizes), by the item's id; a prize taken stays
-// taken however its tile comes back.
+// moment early is a secret told. What was handed out is the show's (Session.prizes), by the item's id, under the tile's id
+// or, off a tile, the moment's key (prizeHome); a prize taken stays taken however its tile or slide comes back.
 import { seenAtOnce } from './buzz';
 import { hiddenNow } from './hidden';
 import { blip, tileToolUp, type Live } from './live';
-import { getClue, questionSlides, type Game, type Gives, type Id, type PrizeGiven, type Session, type Slide, type SlideElement, type StatField } from './model';
-import { whoPickedTile } from './picker';
-import { askedUp, clueMarks, clueSlideIndex } from './session';
-import { coverLabel, roundSlideOnStage } from './stageitems';
+import {
+  getClue,
+  isBoardGame,
+  questionSlides,
+  type Clue,
+  type Game,
+  type Gives,
+  type Id,
+  type PrizeGiven,
+  type Session,
+  type Slide,
+  type SlideElement,
+  type StatField,
+} from './model';
+import { whoPickedTile, whosUp } from './picker';
+import { askedUp, clueMarks, clueSlideIndex, wagerTile } from './session';
+import { coverLabel, roundSlideOnStage, stageMoment } from './stageitems';
 import { moveToken, pileFits, pileStep, tokenCount, tokenOf, uniqueOffer } from './tokens';
 import { addToken, tokenDraft, tokenNamed } from './newtoken';
 import { addStat, chipAtZero, holderName, logged, statNumber, statRoom } from './toolset';
@@ -111,18 +125,42 @@ export interface Prize {
 }
 
 /**
- * The open tile's question slide, while the stage draws it (its answer not up, its own wheel or dice away). Something may
- * be over it: a pop-up, another tool, the Be right back card.
+ * Where prizes are handed out now, and what their gives are noted under (PrizeGiven.clue): the open tile, by its id (its
+ * question slides, and its answer once it's up); a Slides round's slide or a Final's question or answer, by the moment's
+ * key (stageitems.ts stageMoment: no tile's id is one); a board game zone's screen while it's on (`zone:<id>`). `slide`:
+ * the slide the round has on stage there (none at a Daily Double's splash, a partner clue's pick or a title card); `clue`:
+ * the tile's. Never a 💰 Everyone wagers tile's nor the tiebreaker's, where nothing is handed out.
  */
-function slideDrawn(game: Game, session: Session, live: Live): Slide | undefined {
-  const clue = session.phase === 'clue' && !session.revealed && session.currentClue ? getClue(game, session.currentClue)?.clue : undefined;
-  return clue && !tileToolUp(live, clue) ? roundSlideOnStage(session, game) : undefined;
+export function prizeHome(game: Game, session: Session): { key: string; slide?: Slide; clue?: Clue } | undefined {
+  if (session.phase === 'clue') {
+    const clue = session.currentClue ? getClue(game, session.currentClue)?.clue : undefined;
+    return clue && { key: clue.id, slide: roundSlideOnStage(session, game), clue };
+  }
+  if (session.phase === 'boardgame') {
+    const round = game.rounds[session.currentRound];
+    if (!isBoardGame(round) || session.intro) return undefined;
+    const id = session.boardgames?.[round.id]?.zoneShown;
+    const zone = id ? round.zones.find((z) => z.id === id) : undefined;
+    return zone && { key: `zone:${zone.id}`, slide: zone.slide };
+  }
+  if ((session.phase !== 'slides' && session.phase !== 'final') || wagerTile(session, game)) return undefined;
+  const slide = roundSlideOnStage(session, game);
+  const key = slide && stageMoment(session, game);
+  return key ? { key, slide } : undefined;
 }
 
 /**
- * The prizes on the question slide on stage that viewers see, or will once their entrance is over (`prizeArrived`), in
- * the slide's order: none off a tile, at its answer, at a Daily Double's splash or a partner clue's pick, or while
- * anything is over the stage, as viewers see none of the slide then (a question pop-up, any wheel or dice, the scores, a
+ * The slide prizes are handed out from, while the stage draws it (a tile's own wheel or dice away). Something may be over
+ * it: a pop-up, another tool, the Be right back card.
+ */
+function slideDrawn(game: Game, session: Session, live: Live): Slide | undefined {
+  const home = prizeHome(game, session);
+  return home?.slide && !(home.clue && tileToolUp(live, home.clue)) ? home.slide : undefined;
+}
+
+/**
+ * The prizes on the slide on stage (prizeHome) that viewers see, or will once their entrance is over (`prizeArrived`), in
+ * the slide's order: none at a Daily Double's splash or a partner clue's pick, nor while anything is over the stage, as viewers see none of the slide then (a question pop-up, any wheel or dice, the scores, a
  * shop, a slide pop-up, the Be right back card). Never one still under its cover, a secret item or a see-through one, nor
  * one whose token is gone or isn't each player's own.
  */
@@ -156,10 +194,15 @@ export interface PrizeClock {
   at: Record<Id, number>;
 }
 
-/** Which showing of a tile's question slide the stage is on: another tile, visit or slide is another one ('': none is drawn). */
+/**
+ * Which showing of a slide prizes are on the stage is on: another tile, visit, slide, its answer, another moment is another
+ * one ('': none is drawn).
+ */
 export function prizeShowing(game: Game, session: Session, live: Live): string {
-  const clue = slideDrawn(game, session, live) && session.currentClue && getClue(game, session.currentClue)?.clue;
-  return clue ? `${JSON.stringify(session.currentClue)} ${session.clueAt ?? 0} ${clueSlideIndex(session, clue)}` : '';
+  const home = slideDrawn(game, session, live) && prizeHome(game, session);
+  if (!home) return '';
+  const clue = home.clue;
+  return clue ? `${JSON.stringify(session.currentClue)} ${session.clueAt ?? 0} ${session.revealed ? 'a' : clueSlideIndex(session, clue)}` : home.key;
 }
 
 /**
@@ -187,16 +230,19 @@ export function prizeClock(was: PrizeClock, on: string, ids: readonly Id[], now:
 export const shownSecs = (clock: PrizeClock, on: string, id: Id, now: number): number => (clock.on === on && id in clock.at ? (now - clock.at[id]) / 1000 : 0);
 
 /**
- * Who a prize goes to: the first player selected; else the one player marked right on this visit to the tile (every ✔
- * lets go of the selection, so the group goes on naming them); else whoever picked the tile (a Daily Double's player, a
- * partner clue's picker); else nobody. Only a player still in the game.
+ * Who a prize goes to: the first player selected; else, on a tile, the one player marked right on this visit to it (every
+ * ✔ lets go of the selection, so the group goes on naming them), else whoever picked the tile (a Daily Double's player, a
+ * partner clue's picker); off a tile, in a board game, whose turn it is; else nobody (the group asks). Only a player still
+ * in the game.
  */
 export function prizeReceiver(game: Game, session: Session, selected: readonly Id[]): Id | undefined {
   const here = (id: Id | null | undefined): id is Id => !!id && session.players.some((p) => p.id === id);
   const first = selected.find(here);
   if (first) return first;
-  const clue = session.currentClue && getClue(game, session.currentClue)?.clue;
-  const right = clue ? Object.entries(clueMarks(session, clue.id, session.clueAt ?? 0)).flatMap(([id, m]) => (m.right && here(id) ? [id] : [])) : [];
+  if (session.phase === 'boardgame') return whosUp(game, session);
+  const clue = session.phase === 'clue' && session.currentClue ? getClue(game, session.currentClue)?.clue : undefined;
+  if (!clue) return undefined;
+  const right = Object.entries(clueMarks(session, clue.id, session.clueAt ?? 0)).flatMap(([id, m]) => (m.right && here(id) ? [id] : []));
   if (right.length === 1) return right[0];
   const picker = whoPickedTile(session);
   return here(picker) ? picker : undefined;
@@ -229,7 +275,7 @@ const quietly = (f: StatField, n: number, to: Id, say: (what: string) => string)
 
 // ---------- One press ----------
 
-/** Write down that `n` of `token` went from prize `item` of tile `clue` to player `to` (inside the give's step). */
+/** Write down that `n` of `token` went from prize `item` (of the tile or moment `clue`: prizeHome) to player `to` (inside the give's step). */
 function note(session: Session, item: Id, g: Omit<PrizeGiven, 'at'>): void {
   // (Each its own moment: what tells one give of a prize from the next.)
   const at = Math.max(Date.now(), (prizeGiven(session, item).at(-1)?.at ?? 0) + 1);
@@ -242,7 +288,7 @@ function note(session: Session, item: Id, g: Omit<PrizeGiven, 'at'>): void {
 export type PrizePress = { did: 'given' } | { did: 'ask'; from: Id; text: string } | { did: 'none'; why?: string };
 
 /**
- * A prize on the open tile handed to player `to`, as one step: as many of it as they can carry, as an RPG pile is. A
+ * A prize on the slide on stage (prizeHome) handed to player `to`, as one step: as many of it as they can carry, as an RPG pile is. A
  * one-of-a-kind token another player holds isn't moved here: it says who to ask about (tokens.ts uniqueOffer), and a yes
  * is movePrize; with `move` (a Shift+click), it is moved at once, as that yes.
  */
@@ -253,14 +299,14 @@ export function givePrize(
   to: Id,
   { viewer, live, move }: { viewer: Viewer; live?: Live; move?: boolean },
 ): PrizePress {
-  const clue = session.currentClue && getClue(game, session.currentClue)?.clue;
+  const home = prizeHome(game, session);
   const f = el.gives ? tokenOf(game, session, el.gives.token) : undefined;
-  if (!clue || !f || f.owner || !session.players.some((p) => p.id === to)) return { did: 'none' };
+  if (!home || !f || f.owner || !session.players.some((p) => p.id === to)) return { did: 'none' };
   const left = prizeLeft(session, el, f);
   if (!left) return { did: 'none' };
   const offer = uniqueOffer(game, session, f, to, viewer);
   if (offer && move) {
-    const why = movePrize(game, session, { item: el.id, clue: clue.id }, offer.from, to, f, viewer, live);
+    const why = movePrize(game, session, { item: el.id, clue: home.key }, offer.from, to, f, viewer, live);
     return why === null ? { did: 'given' } : { did: 'none', why };
   }
   if (offer) return { did: 'ask', ...offer };
@@ -270,23 +316,22 @@ export function givePrize(
   const who = holderName(session, to);
   const text = `${tokenWords(f, fits, HOST_VIEWER)} to ${who}${fits < left ? ` (the most they can carry): ${left - fits} left` : ''}`;
   const quiet = quietly(f, fits, to, (what) => `${what} to ${who}`);
-  pileStep(game, session, to, f, fits, [text, quiet], () => note(session, el.id, { clue: clue.id, to, token: f.id, n: fits }), live);
+  pileStep(game, session, to, f, fits, [text, quiet], () => note(session, el.id, { clue: home.key, to, token: f.id, n: fits }), live);
   return { did: 'given' };
 }
 
-/** A prize still to give, by its item and its tile: what the strip's move question hands over on a yes. */
+/** A prize still to give, by its item and its tile (or moment: prizeHome's key): what the strip's move question hands over on a yes. */
 export type PrizeAsk = { item: Id; clue: Id };
 
 /**
- * Prize `p` is still there to give: its tile is open, and it has some left (a question left up in the strip while the tile
- * closed, or the prize went another way, asks nothing any more).
+ * Prize `p` is still there to give: its tile is open (or its slide is on), and it has some left (a question left up in the
+ * strip while the tile closed, or the prize went another way, asks nothing any more).
  */
 export function prizeStands(game: Game, session: Session, p: PrizeAsk): boolean {
-  const clue = session.phase === 'clue' && session.currentClue ? getClue(game, session.currentClue)?.clue : undefined;
-  if (clue?.id !== p.clue) return false;
-  const el = questionSlides(clue)
-    .flatMap((s) => s.elements)
-    .find((e) => e.id === p.item);
+  const home = prizeHome(game, session);
+  if (home?.key !== p.clue) return false;
+  const slides = home.clue ? [...questionSlides(home.clue), home.clue.answerSlide] : home.slide ? [home.slide] : [];
+  const el = slides.flatMap((s) => s.elements).find((e) => e.id === p.item);
   const f = el?.gives && tokenOf(game, session, el.gives.token);
   return !!el && !!f && prizeLeft(session, el, f) > 0;
 }

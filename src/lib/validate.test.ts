@@ -450,7 +450,7 @@ describe('✍ multiple choice', () => {
     expect(said[0].text).not.toContain('Memes');
   });
 
-  it('nothing about a prize where none is handed out: an ⬚ Empty or 💰 wager tile, an answer, a card, a Final', () => {
+  it('nothing about a prize where none is handed out: an ⬚ Empty or 💰 wager tile, a card; an answer’s and a Final’s are said (HOST-UX-SPEC 2.4)', () => {
     const { game, round, clue } = prizeShow(false);
     const lost = () => ({ ...newImageEl('m'), gives: { token: 'gone' } });
     const about = () => validate(game).filter((p) => p.text.includes('💠 Prize'));
@@ -463,11 +463,27 @@ describe('✍ multiple choice', () => {
     expect(about()).toEqual([]);
     delete clue.wager;
     clue.questionSlide.elements.pop();
-    clue.answerSlide.elements.push(lost());
     clue.cards = [{ id: 'c1', to: 'nobody', background: {}, elements: [lost()] }];
-    (game.rounds.find((r) => r.mode === 'final') as FinalRound).questionSlide.elements.push(lost());
     expect(about()).toEqual([]);
     expect(prizeProblems(game, round, 'Round 1', 0)).toEqual([]);
+    // Since prizes are handed out on an answer slide and the Final, theirs are said, each by its round.
+    clue.answerSlide.elements.push(lost());
+    const fin = game.rounds.find((r) => r.mode === 'final') as FinalRound;
+    fin.questionSlide.elements.push(lost());
+    expect(about().map((p) => p.text.split(':')[0])).toEqual(['Jeopardy!', 'Final Jeopardy!']);
+    expect(prizeProblems(game, round, 'Round 1', 0)[0].place).toMatchObject({ part: { kind: 'clue', clue: clue.id, side: 'a' } });
+    expect(prizeProblems(game, fin, 'Final', 1)[0].place).toMatchObject({ part: { kind: 'final', side: 'q' } });
+    // A Slides round's later slide, and a board game zone's screen.
+    const intro = newSlidesRound();
+    intro.extraSlides = [{ id: 's2', background: {}, elements: [lost()] }];
+    expect(prizeProblems(game, intro, 'Intro', 2)[0].place).toEqual({
+      tab: 'round',
+      round: intro.id,
+      part: { kind: 'slides', slide: 's2', element: expect.any(String) },
+    });
+    const race = newBoardGameRound('Race');
+    race.zones = [{ id: 'z', name: 'Jail', slide: { background: {}, elements: [lost()] } }];
+    expect(prizeProblems(game, race, 'Race', 3)[0].place).toMatchObject({ part: { kind: 'zone', zone: 'z', inSlide: true } });
   });
 
   it('a Final’s too, while its players type their answers on their phones', () => {

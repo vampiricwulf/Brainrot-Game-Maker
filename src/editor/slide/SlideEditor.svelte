@@ -187,7 +187,8 @@
     coverable?: boolean | 'screen';
     /**
      * Its pictures and text boxes can be 💠 Prizes (Inspector's 💠 Prize), each with a badge that says what it gives: a
-     * tile's question slides, but for a 💰 Everyone wagers tile's.
+     * tile's question slides and answer (not a 💰 Everyone wagers tile's), a Slides round's slides, a Final's question and
+     * answer, a board game zone's screen.
      */
     gives?: boolean;
     /**
@@ -398,7 +399,7 @@
   /** The items as the History names a step done to them: shape “Ellipse”, 3 shapes, 3 items. */
   const named = (els: SlideElement[]) => itemsNamed(els, game, onCard, nouns.things, quiet);
 
-  // ---------- 💠 Make this a token… (a tile's slide: its 💠 Prize section's New token box) ----------
+  // ---------- 💠 Make this a token… (a slide whose items can be prizes: its 💠 Prize section's New token box) ----------
   /** The picture or text box the Inspector's New token box is open for. */
   let tokenFor = $state<string | null>(null);
   /** The line on a picture's or a text box's menu where its items can be 💠 Prizes: it opens its 💠 Prize section's box. */

@@ -119,10 +119,12 @@ video, audio or YouTube, arranged freely.
   a numbered card** (its own words and color if you like), **Blurred** or **Gone** until you show it in play. On an RPG
   screen each object has the same select in its panel (and **🙈 Hidden in play ▸** in its right-click menu), and a
   hidden object under a card or a blur shows as that to viewers, with no name.
-- **💠 Prize** (a picture or a text box on a tile's question slides): a token you hand out yourself in play. Pick the token,
-  or **💠 Make this a token…** (see [Making a token](#making-a-token)). It wears a 💠 badge here, and none in play.
-- **💠 Tokens ▾** (above a tile's question slides) puts a token's picture on the slide, already set to give it, or makes a
-  new token (**＋ New token…**) and puts that there.
+- **💠 Prize** (a picture or a text box on a tile's question slides or its answer, a Slides round's slides, a Final's
+  question or answer, or a board game zone's screen; not a 💰 Everyone wagers tile's, a 🤫 card's or the tiebreaker's): a
+  token you hand out yourself in play. Pick the token, or **💠 Make this a token…** (see
+  [Making a token](#making-a-token)). It wears a 💠 badge here, and none in play.
+- **💠 Tokens ▾** (above those slides) puts a token's picture on the slide, already set to give it, or makes a new token
+  (**＋ New token…**) and puts that there.
 
 ### Prizes: pictures that give tokens
 
@@ -131,6 +133,9 @@ For a wall of cards to choose from: put the pictures on a tile's slide (📽️ 
 In play you turn a card, and the host panel gets a button that gives its token to the player you picked, or to whoever
 picked the tile. You give any of them, or none. Nothing names a prize before viewers see it; the 🖨 Answer key says what
 every card holds. (For tokens that come with a ✔ Right, all of them at once, use the tile's 🎁 Gives… instead.)
+Prizes work the same on a tile's answer slide, a Slides round's slides, the Final's question and answer, and a board
+game zone's screen (its **✎ Edit its screen…**): there the button gives to the player you picked, or in a board game to
+whose turn it is.
 A new token named as one the game has already gives that one, and says so; a picture given the name of a token with
 no picture of its own becomes its picture too, in the same step.
 
@@ -171,8 +176,9 @@ has to be finished on another page.
 - A name the game already has uses that token, and says so (its button reads **Use Crown**). Given a picture, a token
   with none of its own takes it as its picture.
 
-**From a thing:** right-click a picture or a text box › **💠 Make this a token…**, on a tile's question slide (it
-becomes a 💠 Prize of the new token, as the 💠 Prize list's line does) or on an RPG screen (it becomes a pile of it; the
+**From a thing:** right-click a picture or a text box › **💠 Make this a token…**, on a slide that can hold prizes (a
+tile's, a Slides round's, a Final's, a zone's screen: it becomes a 💠 Prize of the new token, as the 💠 Prize list's line
+does) or on an RPG screen (it becomes a pile of it; the
 object's panel has the same button). An RPG thing's Class set to **💠 Tokens** opens the box too (Cancel leaves the
 class as it was). **💠 Tokens ▾ › ＋ New token…** on a screen makes the selected picture or text box a pile of the new
 token, or, with nothing selected, adds a pile of its emoji and name.

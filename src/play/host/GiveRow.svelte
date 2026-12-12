@@ -1,7 +1,8 @@
 <!--
-  💠 Give (docs/JUST-SLIDES-SPEC.md, area G): the tokens the open tile's slide hands out, beside 🙈 Hidden here: one press
-  gives one to the player named (who's selected, else who was marked right, else who picked the tile), as one undoable
-  step. Only prizes viewers can see now (prizes.ts prizesHere): the panel is on stream in one window, so one
+  💠 Give (docs/JUST-SLIDES-SPEC.md, area G): the tokens the slide on stage hands out (a tile's, a Slides round's, a Final's,
+  beside 🙈 Hidden here; a board game zone's screen, on the board game's tools row: docs/HOST-UX-SPEC.md 2.4): one press
+  gives one to the player named (who's selected, else on a tile who was marked right, else who picked the tile; in a
+  board game whose turn it is), as one undoable step. Only prizes viewers can see now (prizes.ts prizesHere): the panel is on stream in one window, so one
   named before its card is turned would give it away, and a 🔒 token is "a token" there. A given one stays as its ✓: press
   it to take it back.
 -->
@@ -14,6 +15,7 @@
     prizeClock,
     prizeGiven,
     prizeGoesBackTo,
+    prizeHome,
     prizeReceiver,
     prizesDue,
     prizesEntering,
@@ -24,8 +26,6 @@
     type Prize,
     type PrizeClock,
   } from '../../lib/prizes';
-  import { currentClueInfo } from '../../lib/session';
-  import { roundSlideOnStage } from '../../lib/stageitems';
   import { tokenOf } from '../../lib/tokens';
   import { holderName, stepText } from '../../lib/toolset';
   import { touchScreen } from '../../lib/touch.svelte';
@@ -52,7 +52,7 @@
   } = $props();
 
   const viewer = $derived(panelViewer(!dual));
-  const slide = $derived(roundSlideOnStage(session, game));
+  const slide = $derived(prizeHome(game, session)?.slide);
   const due = $derived(prizesDue(game, session, app.live));
 
   // When each one's entrance began on the stage, since its slide last came up: one that comes in late is listed once it's in.
@@ -88,13 +88,13 @@
     if (a) announce(stepText(a, !dual));
   };
   function give(p: Prize, e: MouseEvent): void {
-    const clue = currentClueInfo(session, game)?.clue;
-    if (!to || !clue) return;
+    const home = prizeHome(game, session);
+    if (!to || !home) return;
     // (Shift+click moves a one of a kind without asking: the browser's Shift+click would select text too.)
     if (e.shiftKey && e.detail >= 1 && !isTextField(document.activeElement)) getSelection()?.removeAllRanges();
     const got = givePress(guard, e, game, session, p.el, to, { viewer, live: app.live });
     if (got?.did === 'given') sayStep();
-    else if (got?.did === 'ask') onasktoken?.({ what: 'move', field: p.f.id, player: to, prize: { item: p.el.id, clue: clue.id } });
+    else if (got?.did === 'ask') onasktoken?.({ what: 'move', field: p.f.id, player: to, prize: { item: p.el.id, clue: home.key } });
     else if (got?.why) toast(got.why, 3000);
   }
   function take(item: string, g: PrizeGiven, e: MouseEvent): void {

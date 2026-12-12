@@ -18,6 +18,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 - Editor: 💠 Make this a token… on any picture or text box of a tile or an adventure screen makes a token from it in one small box (its name, its look, one of a kind, on the plates, 🔒 host only), and the thing gives it: a prize on a tile, a pile on a screen. A text box's words start its name; a file's name never does. Words as a token's pile or prize reads ("🪙 Gold", "💠 Peach") are that token's name, so the box uses it rather than making a second. On a tile, the box opens scrolled into sight. (36db934, 3a46d1d, fc156e4)
 - Editor: every list of tokens ends with ＋ New token… (a button's 💠 Give or take tokens, a 🎁 reward's, a pile's token, a shop's ＋ Add token to sell ▾), made in place and picked; 💠 Tokens & stats' ＋ Add a token is ＋ New token…, the same box. A board space has ＋ Token on this space…, which makes the token from the space's look and name and a landing button that gives it to whoever lands there. A shop's ＋ New token… given a name the shop sells already or charges says so, and adds nothing. (e5e7e16, 5339251)
+- Prizes work on a Slides round's slides, the Final's question and answer, a tile's answer slide and a board game zone's screen: their pictures and words can be 💠 Prizes (💠 Make this a token…, 💠 Prize, 💠 Tokens ▾), and in a show the 💠 Give row hands them out while that slide is on stage (a zone's on the board game's tools row), to the player picked, or in a board game to whose turn it is. The checklist and the 🖨 Answer key cover them too.
 
 ### Changed
 

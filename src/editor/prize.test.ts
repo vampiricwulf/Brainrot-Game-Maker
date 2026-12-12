@@ -5,6 +5,7 @@ import { render } from 'svelte/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ClueEditor from './ClueEditor.svelte';
 import FinalEditor from './FinalEditor.svelte';
+import SlidesEditor from './SlidesEditor.svelte';
 import { lostPrize, makeToken, prizeBadge } from './prizetoken';
 import QuestionBody from './question/QuestionBody.svelte';
 import Inspector from './slide/Inspector.svelte';
@@ -15,6 +16,7 @@ import {
   newImageEl,
   newRound,
   newShapeEl,
+  newSlidesRound,
   newTextEl,
   textSlide,
   type BoardRound,
@@ -67,17 +69,20 @@ describe('which slides offer 💠 Prize', () => {
     return mounted.slide.gives;
   };
 
-  it('a tile’s question slide, whatever its Type, but not an Everyone wagers tile’s nor a Final’s', () => {
+  it('a tile’s question slide, whatever its Type, but not an Everyone wagers tile’s; a Final’s and a Slides round’s (HOST-UX-SPEC 2.4)', () => {
     expect(offered()).toBe(true);
     expect(offered({ noAnswer: true })).toBe(true);
     expect(offered({ noAnswer: undefined, type: 'dailyDouble' })).toBe(true);
     expect(offered({ type: 'standard', wager: true })).toBe(false);
     mounted.slide = {};
     void render(FinalEditor, { props: { round: app.game.rounds[1] as FinalRound } }).body;
-    expect([mounted.slide.coverable, mounted.slide.gives]).toEqual([true, false]);
+    expect([mounted.slide.coverable, mounted.slide.gives]).toEqual([true, true]);
+    mounted.slide = {};
+    void render(SlidesEditor, { props: { round: newSlidesRound() } }).body;
+    expect([mounted.slide.coverable, mounted.slide.gives, typeof mounted.slide.tools]).toEqual([true, true, 'function']);
   });
 
-  it('not a tile’s answer slide nor its cards; every slide of a 📽️ Just slides tile', () => {
+  it('a tile’s answer slide too (HOST-UX-SPEC 2.4), never its cards; every slide of a 📽️ Just slides tile', () => {
     const clue = (app.game.rounds[0] as BoardRound).categories[0].clues[0];
     clue.cards = [{ ...textSlide(), id: 'card', to: 'picker' } as ClueCard];
     clue.extraSlides = [{ ...textSlide(), id: 'x1' }];
@@ -99,7 +104,7 @@ describe('which slides offer 💠 Prize', () => {
       }).body;
       return mounted.slide.gives;
     };
-    expect([at({}), at({ qi: 1 }), at({ side: 'a' }), at({ onCard: true })]).toEqual([true, true, false, false]);
+    expect([at({}), at({ qi: 1 }), at({ side: 'a' }), at({ onCard: true })]).toEqual([true, true, true, false]);
     expect([at({ plain: true, qi: 1 }), at({ plain: true, side: 'a' })]).toEqual([true, true]);
   });
 });

@@ -10,10 +10,12 @@ import {
   newId,
   newImageEl,
   newShapeEl,
+  newSlidesRound,
   newTextEl,
   repairGives,
   textSlide,
   type BoardRound,
+  type FinalRound,
   type StatField,
   type SlideElement,
 } from './model';
@@ -28,6 +30,7 @@ import {
   prizeGivenHere,
   prizeGivenTo,
   prizeGoesBackTo,
+  prizeHome,
   prizeLeft,
   prizeHeldBack,
   prizeNotOut,
@@ -49,6 +52,7 @@ import { closeClue, newStatField, redoAction, reopenClue, setShown, setStat, ste
 import { tokenCount } from './tokens';
 import { HOST_VIEWER, PANEL_VIEWER } from './visibility';
 import { clone } from './ops';
+import { ensureBoard, newBoardGameRound } from './boardgame';
 
 type Show = ReturnType<typeof prizeShow>;
 const host = { viewer: HOST_VIEWER };
@@ -780,5 +784,110 @@ describe('the record in a kept show', () => {
     s.session.actionLog!.push({ id: 'old', ts: 1, text: 'Old', round: 0, before: JSON.stringify({ stock: {} }) });
     undoAction(s.session, s.game);
     expect(prizeGiven(s.session, 'p-peach')).toEqual(was);
+  });
+});
+
+describe('the other slides: a Slides round, the Final, a tile’s answer, a board game zone’s screen (HOST-UX-SPEC 2.4)', () => {
+  /** A show of prizeShow's game with a Slides round and a board game added after its board, and the Final last. */
+  function others() {
+    const s = prizeShow(false);
+    const sr = newSlidesRound('Intro');
+    sr.questionSlide = { background: {}, elements: [{ ...newImageEl('s1'), id: 's-peach', gives: { token: 'peach' } }] };
+    sr.extraSlides = [{ id: 'sr2', background: {}, elements: [{ ...newImageEl('s2'), id: 's-mario', cover: { look: 'card' }, gives: { token: 'mario' } }] }];
+    const bg = newBoardGameRound('Race');
+    bg.zones = [{ id: 'z1', name: 'Jail', slide: { background: {}, elements: [{ ...newTextEl('Tickets'), id: 'z-tix', gives: { token: 'tix' } }] } }];
+    const fin = s.game.rounds.find((r) => r.mode === 'final') as FinalRound;
+    fin.questionSlide.elements.push({ ...newImageEl('f1'), id: 'f-q', gives: { token: 'mario' } });
+    fin.answerSlide.elements.push({ ...newImageEl('f2'), id: 'f-a', gives: { token: 'peach' } });
+    s.game.rounds.splice(1, 0, sr, bg);
+    return { ...s, sr, bg, fin };
+  }
+
+  it('a Slides round’s slide while it’s on, a covered one once it’s shown; noted under the moment’s key, not a tile’s', () => {
+    const s = others();
+    s.session.phase = 'slides';
+    s.session.currentRound = 1;
+    s.session.slide = 0;
+    expect(here(s)).toEqual(['s-peach']);
+    expect(prizeHome(s.game, s.session)?.key).toBe(`s:${s.sr.id}:0`);
+    s.session.slide = 1;
+    expect(here(s)).toEqual([]);
+    putItemShown(s.session, 's-mario', true);
+    expect(here(s)).toEqual(['s-mario']);
+    // (Nobody selected and no tile: the group asks; the first selected gets it.)
+    expect(prizeReceiver(s.game, s.session, [])).toBeUndefined();
+    expect(prizeReceiver(s.game, s.session, ['b'])).toBe('b');
+    expect(givePrize(s.game, s.session, s.sr.extraSlides![0].elements[0], 'b', host)).toEqual({ did: 'given' });
+    expect(prizeGiven(s.session, 's-mario')).toEqual([{ clue: `s:${s.sr.id}:sr2`, to: 'b', token: 'mario', n: 1, at: expect.any(Number) }]);
+    expect(prizeGivenHere(s.session, s.clue.id)).toBe(false);
+    expect(prizeStands(s.game, s.session, { item: 's-mario', clue: `s:${s.sr.id}:sr2` })).toBe(false);
+    expect(prizeStands(s.game, s.session, { item: 's-peach', clue: `s:${s.sr.id}:sr2` })).toBe(false);
+    s.session.slide = 0;
+    expect(prizeStands(s.game, s.session, { item: 's-peach', clue: `s:${s.sr.id}:0` })).toBe(true);
+    // (Its title card: nothing.)
+    s.session.intro = { stage: 'title' } as never;
+    expect(here(s)).toEqual([]);
+  });
+
+  it('the Final’s question and its answer, nothing at its wagers; the showing changes with the step', () => {
+    const s = others();
+    s.session.phase = 'final';
+    s.session.currentRound = 3;
+    s.session.finalStep = 'wagers';
+    expect(here(s)).toEqual([]);
+    s.session.finalStep = 'question';
+    expect(here(s)).toEqual(['f-q']);
+    const q = prizeShowing(s.game, s.session, newLive());
+    s.session.finalStep = 'answer';
+    expect(here(s)).toEqual(['f-a']);
+    expect(prizeShowing(s.game, s.session, newLive())).not.toBe(q);
+    expect(givePrize(s.game, s.session, s.fin.answerSlide.elements.at(-1)!, 'c', host)).toEqual({ did: 'given' });
+    expect(prizeGiven(s.session, 'f-a')[0].clue).toBe(`fa:${s.fin.id}`);
+  });
+
+  it('a tile’s answer slide once it’s up, noted under the tile', () => {
+    const s = prizeShow();
+    s.clue.answerSlide.elements.push({ ...newImageEl('a1'), id: 'a-mario', gives: { token: 'mario' } });
+    expect(here(s)).toEqual(['p-peach']);
+    s.session.revealed = true;
+    expect(here(s)).toEqual(['a-mario']);
+    givePrize(s.game, s.session, s.clue.answerSlide.elements.at(-1)!, 'a', host);
+    expect(prizeGiven(s.session, 'a-mario')[0].clue).toBe(s.clue.id);
+    expect(prizesSaid(s.game, s.session, s.clue.id, HOST_VIEWER)).toBe('Mario to Ann');
+    expect(prizeStands(s.game, s.session, { item: 'a-mario', clue: s.clue.id })).toBe(false);
+  });
+
+  it('a zone’s screen while it’s on screen, given to whose turn it is; never the board’s backdrop', () => {
+    const s = others();
+    s.session.phase = 'boardgame';
+    s.session.currentRound = 2;
+    const bs = ensureBoard(s.session, s.game, s.bg);
+    expect(here(s)).toEqual([]);
+    bs.zoneShown = 'z1';
+    expect(here(s)).toEqual(['z-tix']);
+    expect(prizeHome(s.game, s.session)?.key).toBe('zone:z1');
+    bs.turn = bs.order.indexOf('b');
+    expect(prizeReceiver(s.game, s.session, [])).toBe('b');
+    expect(prizeReceiver(s.game, s.session, ['c'])).toBe('c');
+    givePrize(s.game, s.session, s.bg.zones[0].slide.elements[0], 'b', host);
+    expect(prizeGiven(s.session, 'z-tix')[0]).toMatchObject({ clue: 'zone:z1', to: 'b', token: 'tix', n: 1 });
+    bs.zoneShown = null;
+    expect(here(s)).toEqual([]);
+  });
+
+  it('nothing on a 💰 Everyone wagers tile played as a Final, nor the tiebreaker', () => {
+    const s = prizeShow(false);
+    s.clue.wager = true;
+    s.session.phase = 'final';
+    s.session.final = { roundId: s.clue.id } as never;
+    s.session.finalStep = 'question';
+    expect(prizeHome(s.game, s.session)).toBeUndefined();
+    s.session.phase = 'tiebreaker';
+    s.game.tiebreaker = {
+      questionSlide: { background: {}, elements: [{ ...newImageEl('t'), id: 't-1', gives: { token: 'peach' } }] },
+      answerSlide: textSlide(''),
+    } as never;
+    expect(here(s)).toEqual([]);
+    expect(prizeHome(s.game, s.session)).toBeUndefined();
   });
 });

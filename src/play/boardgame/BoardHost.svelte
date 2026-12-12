@@ -51,7 +51,7 @@
     winLine,
   } from './bgops';
   import SpaceCard from './SpaceCard.svelte';
-  import { START_FIRST } from '../rpg/hostops';
+  import { START_FIRST, type TokenAskReq } from '../rpg/hostops';
   import { offerMenu, step as nextStep, type NextAction } from '../host/slots.svelte';
   import { stepItem, type StageItem } from '../host/stagemenu';
   import StepButton from '../host/StepButton.svelte';
@@ -63,6 +63,7 @@
   import { RememberedFold } from '../../lib/fold.svelte';
   import { oneShot } from '../../lib/oneshot';
   import Peek from '../host/Peek.svelte';
+  import GiveRow from '../host/GiveRow.svelte';
 
   let {
     game,
@@ -76,6 +77,7 @@
     mover,
     onhistory,
     onwhofirst,
+    onasktoken,
   }: {
     game: Game;
     session: Session;
@@ -98,6 +100,8 @@
     onhistory?: () => void;
     /** 🏁 Roll-off: who goes first (O): everyone rolls, the highest's turn. */
     onwhofirst?: () => void;
+    /** A zone's screen's 💠 Give: a one-of-a-kind token someone else holds, the panel's strip asks to move it. */
+    onasktoken?: (a: TokenAskReq) => void;
   } = $props();
 
   const now_ = $derived(boardNow(game, session));
@@ -567,6 +571,8 @@
           <option value="">📺 The board</option>
           {#each round.zones as z (z.id)}<option value={z.id}>📺 {z.name}</option>{/each}
         </select>
+        <!-- (A zone's screen on: the prizes on it, given as a tile's are.) -->
+        {#if bs.zoneShown}<GiveRow {game} {session} {selected} {dual} {onasktoken} />{/if}
       {/if}
       <span class="spacer"></span>
       {#if recent}<button class="muted small last" onclick={onhistory} title="Ctrl+Z undoes it · click for the whole history"

@@ -1496,6 +1496,12 @@ export interface AskedQuestion {
  * token was moved from, so taking it back gives it back to them.
  */
 export interface PrizeGiven {
+  /**
+   * The tile's id (its question slides and its answer); for a prize given off a tile, the moment's key instead (a Slides
+   * round's slide, a Final's question or answer: stageitems.ts stageMoment; a board game zone's screen: `zone:<id>`). No
+   * tile's id is such a key, so what reads prizes by tile reads only a tile's. An older app reads such a give as one of a
+   * tile it doesn't find.
+   */
   clue: Id;
   to: Id;
   token: Id;

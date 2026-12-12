@@ -7,9 +7,10 @@
 -->
 <script lang="ts">
   import { modal } from '../../lib/modal';
-  import type { Game, Slide } from '../../lib/model';
+  import type { Game, Slide, SlideElement } from '../../lib/model';
   import SlideEditor from '../slide/SlideEditor.svelte';
   import PhoneCardPreview from '../PhoneCardPreview.svelte';
+  import PrizeAdd from '../PrizeAdd.svelte';
 
   let {
     slide,
@@ -17,6 +18,7 @@
     onclose,
     fallbackBg,
     phone,
+    gives = false,
   }: {
     slide: Slide;
     title: string;
@@ -25,6 +27,8 @@
     fallbackBg?: string;
     /** A 🤫 card's: the game it's in (its files), for 📱 On their phone. */
     phone?: Game;
+    /** Its pictures and words can be 💠 Prizes, handed out in play (a board game zone's screen), with 💠 Tokens ▾. */
+    gives?: boolean;
   } = $props();
   let box = $state<HTMLDivElement>();
   let phoneView = $state(false);
@@ -65,10 +69,19 @@
     <!-- (📱 On their phone sits beside the slide editor, or above its inspector, as in 🤫 Cards, never over its toolbar
          or inspector.) -->
     <div class="body" bind:clientWidth={bodyWidth}>
-      <SlideEditor {slide} fill placeholder="Click to type" {fallbackBg} sidetop={phone && phoneView && !beside ? preview : undefined} />
+      <SlideEditor
+        {slide}
+        fill
+        placeholder="Click to type"
+        {fallbackBg}
+        {gives}
+        tools={gives ? prizeTools : undefined}
+        sidetop={phone && phoneView && !beside ? preview : undefined}
+      />
       {#if phone && phoneView && beside}{@render preview()}{/if}
     </div>
     {#snippet preview()}<PhoneCardPreview game={phone!} card={slide} />{/snippet}
+    {#snippet prizeTools(add: (el: SlideElement) => void)}<PrizeAdd {slide} {add} />{/snippet}
   </div>
 </div>
 

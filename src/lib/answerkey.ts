@@ -76,8 +76,8 @@ function givesWords(el: SlideElement, game: Game): string {
 
 /**
  * What a slide's covered items hold, a line each by what viewers see of them ("Card 3: gives Mario", "Card 4: cat.png",
- * "Card 5 (blurred): …"), and the prizes in plain sight ("In plain sight: luigi.png gives Luigi"). `gives`: the slide is
- * a tile's question, the one place a picture's 💠 Prize counts.
+ * "Card 5 (blurred): …"), and the prizes in plain sight ("In plain sight: luigi.png gives Luigi"). `gives`: the slide's
+ * pictures' 💠 Prizes count (a tile's question or answer, not a 💰 Everyone wagers one's; a Final's).
  */
 function cardLines(s: Slide, game: Game, gives: boolean): string[] {
   return s.elements.flatMap((el) => {
@@ -91,7 +91,7 @@ function cardLines(s: Slide, game: Game, gives: boolean): string[] {
 
 /**
  * A clue's question (all its question slides, each with what its cards hold: cardLines), with its multiple choices under
- * it. `gives`: it's a tile's, whose pictures may be 💠 Prizes (not a 💰 Everyone wagers one).
+ * it. `gives`: its pictures may be 💠 Prizes (a tile's, not a 💰 Everyone wagers one; a Final's).
  */
 function question(c: Pick<Clue, 'questionSlide' | 'extraSlides'> & { choices?: Choice[] }, game: Game, gives = false): string {
   const q = questionSlides(c)
@@ -100,6 +100,11 @@ function question(c: Pick<Clue, 'questionSlide' | 'extraSlides'> & { choices?: C
     .join('\n— next slide —\n');
   const ch = choicesText(c.choices);
   return [q, ch].filter(Boolean).join('\n');
+}
+
+/** An answer slide's words, with what its 💠 Prizes give when it has some (`gives`: as question's). */
+function answer(s: Slide, game: Game, gives: boolean): string {
+  return [slideWords(s), ...(gives && s.elements.some((el) => el.gives) ? cardLines(s, game, true) : [])].filter(Boolean).join('\n');
 }
 
 /** What kind of tile it is, when it's more than a plain one. */
@@ -178,7 +183,7 @@ export function answerKeyHtml(game: Game, { used = {}, beforeStart = false }: { 
             return (
               `<tr${used[c.id] ? ' class="used"' : ''}><td class="val">${esc(formatPoints(clueValue(r, row, c), sym))}` +
               `${tags.length ? `<div class="tags">${esc(tags.join(' · '))}</div>` : ''}</td>` +
-              `<td>${cell(question(played, game, !isWagerTile(c)))}</td><td class="ans">${cell(playsNoAnswer(c) ? '' : slideWords(c.answerSlide))}</td><td>${cell(notesText(c))}</td></tr>`
+              `<td>${cell(question(played, game, !isWagerTile(c)))}</td><td class="ans">${cell(playsNoAnswer(c) ? '' : answer(c.answerSlide, game, !isWagerTile(c)))}</td><td>${cell(notesText(c))}</td></tr>`
             );
           })
           .join('');
@@ -190,8 +195,8 @@ export function answerKeyHtml(game: Game, { used = {}, beforeStart = false }: { 
       parts.push(
         `<h2>${esc(finalName(r))}</h2>` +
           `<table class="one"><tbody><tr><th>Category</th><td>${cell(r.category.trim())}</td></tr>` +
-          `<tr><th>Question</th><td>${cell(question(r, game))}</td></tr>` +
-          `<tr><th>Answer</th><td class="ans">${cell(slideWords(r.answerSlide))}</td></tr>` +
+          `<tr><th>Question</th><td>${cell(question(r, game, true))}</td></tr>` +
+          `<tr><th>Answer</th><td class="ans">${cell(answer(r.answerSlide, game, true))}</td></tr>` +
           `<tr><th>Notes</th><td>${cell(notesText(r))}</td></tr></tbody></table>`,
       );
     } else if (isBoardGame(r)) {

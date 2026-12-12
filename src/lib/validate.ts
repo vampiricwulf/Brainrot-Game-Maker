@@ -12,6 +12,7 @@ import {
   clueValue,
   dailyDoublesPlaced,
   formatPoints,
+  isBoard,
   isBoardGame,
   isFinal,
   isRpg,
@@ -37,6 +38,7 @@ import {
   type Id,
   type MediaRef,
   type QuestionPlace,
+  type Round,
   ROUND_RULES,
   type RoundRules,
   type ScoreAction,
@@ -51,7 +53,7 @@ import { boardGameProblems } from './boardgame';
 import { placeButtons } from './boardlists';
 import { buttonLists, mediaPath, mediaUsage, onlineCount, slideHasContent, slideMediaIds, type QuestionAction } from './usage';
 import { toolChosen } from './tools';
-import { placeAt, type Place } from './historylabel';
+import { placeAt, type Place, type RoundPart } from './historylabel';
 import { categoryTooLong } from './boardfit';
 import { playerFields, statsProblems, tokenCheckWords } from './toolset';
 import { STAGE_VIEWER, statSeenBy } from './visibility';
@@ -385,6 +387,7 @@ export function validate(game: Game, room: Checking = {}): Problem[] {
       const onCard = (card: ClueCard): Place => ({ tab: 'round', round: round.id, part: { kind: 'final', side: 'card', slide: card.id } });
       out.push(...questionCardProblems(game, round, name, 'a Final', i, onCard, room));
       out.push(...finalChoiceProblems(round, name, i));
+      out.push(...prizeProblems(game, round, name, i));
       return;
     }
     if (isRpg(round)) {
@@ -431,6 +434,7 @@ export function validate(game: Game, room: Checking = {}): Problem[] {
           ...on('a question', (says) => askedProblems(game, asksIn(p.actions), says, i, place, room, faults)),
         );
       }
+      out.push(...prizeProblems(game, round, name, i));
       return;
     }
     if (isSlides(round)) {
@@ -443,6 +447,7 @@ export function validate(game: Game, room: Checking = {}): Problem[] {
           level: 'warn',
           place: { tab: 'round', round: round.id, part: { kind: 'slides', ...(blank[0] > 1 ? { slide: round.extraSlides![blank[0] - 2].id } : {}) } },
         });
+      out.push(...prizeProblems(game, round, name, i));
       return;
     }
     const r = { ...round, name };
@@ -917,32 +922,46 @@ export function rewardProblems(game: Game, round: BoardRound, name: string, tab:
 }
 
 /**
- * 💠 A board's prizes (pictures and words on its tiles' question slides that give a token) that give nothing (the token
- * deleted, made a stat, or not each player's own), or that give a 🔒 token viewers don't see (only a note). Each said
- * once, at the first such item, by the round alone: the checklist may be on stream. (Not on a 💰 Everyone wagers tile,
- * where nothing is handed out.)
+ * 💠 A round's prizes (pictures and words that give a token: on its tiles' question slides and answers, a Final's question
+ * and answer, a Slides round's slides, a board game zone's screen) that give nothing (the token deleted, made a stat, or
+ * not each player's own), or that give a 🔒 token viewers don't see (only a note). Each said once, at the first such
+ * item, by the round alone: the checklist may be on stream. (Not on a 💰 Everyone wagers tile, where nothing is handed
+ * out, nor a 🤫 card.)
  */
-export function prizeProblems(game: Game, round: BoardRound, name: string, tab: number): Problem[] {
+export function prizeProblems(game: Game, round: Round, name: string, tab: number): Problem[] {
   const bad: { place: Place; why: string }[] = [];
   const hidden: Place[] = [];
-  for (const c of round.categories)
-    for (const cl of c.clues) {
-      if (cl.empty || isWagerTile(cl)) continue;
-      for (const s of questionSlides(cl)) {
-        for (const el of s.elements) {
-          if (!el.gives) continue;
-          const more = cl.extraSlides?.find((x) => x === s);
-          const place: Place = {
-            tab: 'round',
-            round: round.id,
-            part: { kind: 'clue', category: c.id, clue: cl.id, side: 'q', ...(more ? { slide: more.id } : {}), element: el.id },
-          };
-          const why = prizeProblem(game, el.gives);
-          const f = game.statFields?.find((x) => x.id === el.gives!.token);
-          if (why) bad.push({ place, why });
-          else if (f && !statSeenBy(f, STAGE_VIEWER)) hidden.push(place);
-        }
+  const slides: { slide: Slide; part: (element: string) => RoundPart }[] = [];
+  /** A question's slides, then its answer (`part`: where one of them is, by its side and, for a later slide, its id). */
+  const question = (
+    q: Pick<Clue, 'questionSlide' | 'extraSlides' | 'answerSlide'>,
+    part: (side: 'q' | 'a', slide?: string) => (element: string) => RoundPart,
+  ) => {
+    slides.push({ slide: q.questionSlide, part: part('q') });
+    for (const x of q.extraSlides ?? []) slides.push({ slide: x, part: part('q', x.id) });
+    slides.push({ slide: q.answerSlide, part: part('a') });
+  };
+  if (isBoard(round))
+    for (const c of round.categories)
+      for (const cl of c.clues) {
+        if (cl.empty || isWagerTile(cl)) continue;
+        question(cl, (side, slide) => (element) => ({ kind: 'clue', category: c.id, clue: cl.id, side, ...(slide ? { slide } : {}), element }));
       }
+  else if (isFinal(round)) question(round, (side, slide) => (element) => ({ kind: 'final', side, ...(slide ? { slide } : {}), element }));
+  else if (isSlides(round))
+    questionSlides(round).forEach((x, j) =>
+      slides.push({ slide: x, part: (element) => ({ kind: 'slides', ...(j ? { slide: round.extraSlides![j - 1].id } : {}), element }) }),
+    );
+  else if (isBoardGame(round))
+    for (const z of round.zones) slides.push({ slide: z.slide, part: (element) => ({ kind: 'zone', zone: z.id, inSlide: true, element }) });
+  for (const { slide, part } of slides)
+    for (const el of slide.elements) {
+      if (!el.gives) continue;
+      const place: Place = { tab: 'round', round: round.id, part: part(el.id) };
+      const why = prizeProblem(game, el.gives);
+      const f = game.statFields?.find((x) => x.id === el.gives!.token);
+      if (why) bad.push({ place, why });
+      else if (f && !statSeenBy(f, STAGE_VIEWER)) hidden.push(place);
     }
   const out: Problem[] = [];
   if (bad.length)

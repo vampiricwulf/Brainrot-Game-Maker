@@ -76,7 +76,10 @@
     objectsection?: Snippet<[SlideElement]>;
     /** 🙈 Hidden in play is offered: a clue's, a Final's, a slides round's or the tiebreaker's slide, or the stage's items. */
     coverable?: boolean;
-    /** 💠 Prize is offered for a picture or a text box: a tile's question slides (not on a 💰 Everyone wagers tile). */
+    /**
+     * 💠 Prize is offered for a picture or a text box: where SlideEditor's `gives` is on (a tile's slides, a Final's, a
+     * Slides round's, a zone's screen).
+     */
     gives?: boolean;
     /** Move it to the slide's edges or middle: shown with X and Y. */
     aligns?: Snippet;

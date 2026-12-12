@@ -485,7 +485,7 @@ describe('what the cards hold (🙈 covered items), and 💠 Prizes', () => {
     ]);
   });
 
-  it('a Final’s, the tiebreaker’s and a button’s question list their cards too, never what one gives', () => {
+  it('a Final’s, the tiebreaker’s and a button’s question list their cards too; only the Final’s say what one gives (prizes are handed out there)', () => {
     const g = game();
     const hidden = () => ({ ...newTextEl('Under it'), cover: { look: 'card' as const }, gives: { token: 't' } });
     g.statFields = [{ ...newStatField('Ticket'), id: 't', min: 0, onUse: [{ id: 'q', do: 'question', question: textSlide('Asked'), answer: textSlide('!') }] }];
@@ -494,7 +494,10 @@ describe('what the cards hold (🙈 covered items), and 💠 Prizes', () => {
     const ask = g.statFields[0].onUse![0];
     if (ask.do === 'question') ask.question.elements.push(hidden());
     const html = answerKeyHtml(g);
-    expect(html.match(/Card 1: Under it/g)).toHaveLength(3);
-    expect(html).not.toContain('gives');
+    expect(html.match(/Card 1: Under it/g)).toHaveLength(2);
+    expect(html.match(/Card 1: gives /g)).toHaveLength(1);
+    // (Its answer too, once a prize is on it.)
+    (g.rounds[1] as FinalRound).answerSlide.elements.push({ ...newTextEl('Yours'), gives: { token: 't' } });
+    expect(answerKeyHtml(g)).toMatch(/In plain sight: .+ gives /);
   });
 });

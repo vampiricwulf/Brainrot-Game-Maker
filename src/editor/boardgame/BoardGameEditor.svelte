@@ -1390,7 +1390,8 @@
 {/snippet}
 {#if tool}<ToolPopup kind={tool.kind} id={tool.id} onclose={() => (tool = null)} />{/if}
 {#if zone}
-  <SlideModal slide={zone.slide} title={zone.name} onclose={() => (zoneSlide = null)} fallbackBg="#2a0845" />
+  <!-- (Its pictures and words can be 💠 Prizes, handed out in play while it's on screen.) -->
+  <SlideModal slide={zone.slide} title={zone.name} onclose={() => (zoneSlide = null)} fallbackBg="#2a0845" gives />
 {/if}
 
 <style>

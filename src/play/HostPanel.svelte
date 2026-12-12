@@ -1972,10 +1972,11 @@
 
   <SoundWarnings {dual} onhelp={onsound} />
   <MediaControls {dual} {game} {session} />
-  <!-- (One wrapping line: 💠 Give beside 🙈 Hidden here when both fit, else on a line of its own.) -->
+  <!-- (One wrapping line: 💠 Give beside 🙈 Hidden here when both fit, else on a line of its own. A board game zone's screen
+       has its 💠 Give on the board game's tools row, by 📺 On screen: BoardHost.) -->
   <div class="here">
     <CoverRow {game} {session} {dual} />
-    <GiveRow {game} {session} {selected} {dual} {onasktoken} />
+    {#if session.phase !== 'boardgame'}<GiveRow {game} {session} {selected} {dual} {onasktoken} />{/if}
   </div>
 
   {#if showPlayers}
@@ -2403,6 +2404,7 @@
             mover={moverUp ? toolBox : undefined}
             onhistory={() => onlog({ all: true })}
             {onwhofirst}
+            {onasktoken}
           />
         </div>
       {/if}

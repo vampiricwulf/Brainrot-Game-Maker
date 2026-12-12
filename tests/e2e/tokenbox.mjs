@@ -10,6 +10,9 @@
 // 2. A board space: ＋ Token on this space… makes the token, named after it, and a landing button that gives one.
 // 3. A tile's slide: right-click a picture › 💠 Make this a token… opens its 💠 Prize section's box, scrolled into
 //    sight with the keys in it; a text box's words start its name.
+// 4. A Slides round's slide: a picture made a token is a prize there, and in a show the 💠 Give group hands it to the
+//    player picked (nobody picked: it asks); a board game zone's screen has 💠 Tokens ▾ and the line too, and while it's
+//    on screen in a show its 💠 Give group, on the board game's tools row, names whose turn it is (2.4).
 import { pathToFileURL } from 'node:url';
 import {
   addClassicRounds,
@@ -20,9 +23,13 @@ import {
   failureShots,
   inspectorIn,
   launchChromium,
+  hostPanelIn,
   openMenu,
+  playWithPlayers,
   roundTabsIn,
   section,
+  startNewGame,
+  stored,
   toastsIn,
   untilWith,
 } from './helpers.mjs';
@@ -376,6 +383,100 @@ try {
   await tName.press('Enter');
   await dlg.locator('.gives-badge', { hasText: '💠 Golden Mushroom' }).waitFor();
   assertEq(await undoSays(dlg), 'New token “Golden Mushroom” from these words: a prize here', 'Enter: a prize of the new token');
+
+  // ===================================================================================================================
+  section('A Slides round’s picture: a prize there, given in a show');
+  const sl = await editor('slides');
+  await sl.getByRole('button', { name: '＋ Add round' }).click();
+  await sl.getByRole('menuitem', { name: '📽️ Slides', exact: true }).click();
+  const sCanvas = sl.locator('main .canvas');
+  const sStage = await sCanvas.locator('.stage').boundingBox();
+  if (!sStage) throw new Error('no stage');
+  const sItems = sCanvas.locator('.slide .el');
+  const sn = await sItems.count();
+  await sCanvas.dispatchEvent('drop', {
+    dataTransfer: await picture(sl, 'bowser-final.png'),
+    clientX: sStage.x + sStage.width / 4,
+    clientY: sStage.y + sStage.height / 3,
+  });
+  await until(async () => (await sItems.count()) === sn + 1, { what: 'the dropped picture on the slide' });
+  await rightClick(sl, sItems.last());
+  await sl.getByRole('menu').getByRole('menuitem', { name: '💠 Make this a token…' }).click();
+  const sPrize = sl.locator('[data-prize-settings]');
+  const sName = sPrize.getByRole('textbox', { name: 'Name', exact: true });
+  await sName.waitFor();
+  assertEq([await sName.inputValue(), await ticks(sPrize)], ['', [true, true, false]], 'its 💠 Prize section has the box, the name empty, as on a tile');
+  await sName.fill('Bowser');
+  await sName.press('Enter');
+  await sCanvas.locator('.gives-badge', { hasText: '💠 Bowser' }).waitFor();
+  assertEq(await undoSays(sl), 'New token “Bowser” from this picture: a prize here', 'a prize of the new token, one step');
+  assert(await sl.getByRole('button', { name: '💠 Tokens ▾' }).isVisible(), 'and 💠 Tokens ▾ is over the slide');
+
+  await playWithPlayers(sl, 2);
+  await startNewGame(sl);
+  const sGroup = hostPanelIn(sl).locator('[data-give-row]');
+  await sGroup.waitFor();
+  assertEq(
+    [await line(sGroup.locator('.nm')), await line(sGroup.locator('.hint')), await sGroup.locator('[data-give]').isDisabled()],
+    ['Give:', 'pick who gets it (1–2)', true],
+    'on its slide in a show: the 💠 Give group, asking who gets it (no tile, so nobody is named)',
+  );
+  await sl.keyboard.press('2');
+  await until(async () => (await line(sGroup.locator('.nm'))).startsWith('Give ') && (await line(sGroup.locator('.nm'))) !== 'Give:', {
+    what: 'player 2 named',
+  });
+  const sWho = (await line(sGroup.locator('.nm'))).replace(/^Give\s+|\s*:$/g, '');
+  await sGroup.locator('[data-give]').click();
+  const sGiven = sGroup.locator('[data-given]');
+  await sGiven.waitFor();
+  assertEq(await line(sGiven), `✓ Bowser to ${sWho}`, 'pressed: given to the player picked, its ✓ in place of its button');
+  /** @type {any} */
+  const kept = await until(async () => Object.values((await stored(sl))?.session?.prizes ?? {}).flat()[0], { what: 'the give saved' });
+  assert(String(kept.clue).startsWith('s:') && kept.n === 1, `noted under the slide's moment, not a tile (${kept.clue})`);
+  await sl.keyboard.press('Control+z');
+  await sGroup.locator('[data-give]').waitFor();
+  assert(true, 'Ctrl+Z puts it back on offer');
+
+  // ===================================================================================================================
+  section('A board game zone’s screen: 💠 Tokens ▾, the line, and its 💠 Give in a show');
+  // (A space clicked, then Esc: nothing selected, the zone list shows beside the board.)
+  await bg.locator('.canvas [data-space]').nth(3).click();
+  await bg.keyboard.press('Escape');
+  await bg.locator('[data-zone-list]').getByRole('button', { name: '＋ Add zone' }).click();
+  await bg.locator('[data-zone-panel]').getByRole('button', { name: '✎ Edit its screen…' }).click();
+  const zDlg = bg.locator('.slide-modal');
+  await zDlg.waitFor();
+  assert(await zDlg.getByRole('button', { name: '💠 Tokens ▾' }).isVisible(), 'its screen has 💠 Tokens ▾');
+  await rightClick(bg, zDlg.locator('.canvas .slide .el').first());
+  assert(
+    (await bg.getByRole('menu').getByRole('menuitem').allInnerTexts()).some((l) => l.trim() === '💠 Make this a token…'),
+    'and its words have 💠 Make this a token…',
+  );
+  await bg.getByRole('menu').getByRole('menuitem', { name: '💠 Make this a token…' }).click();
+  const zName = zDlg.locator('[data-prize-settings]').getByRole('textbox', { name: 'Name', exact: true });
+  await zName.waitFor();
+  await zName.fill('Jailbird');
+  await zName.press('Enter');
+  await zDlg.locator('.gives-badge', { hasText: '💠 Jailbird' }).waitFor();
+  await zDlg.getByRole('button', { name: 'Done', exact: true }).click();
+  await zDlg.waitFor({ state: 'detached' });
+  // In a show, with the zone's screen on: its 💠 Give group is on the board game's tools row, for whose turn it is.
+  await playWithPlayers(bg, 2);
+  await startNewGame(bg);
+  // (Its title card first: nothing of a zone shows under it.)
+  await bg.getByRole('button', { name: 'Skip intro' }).click();
+  await bg.getByRole('button', { name: 'Skip intro' }).waitFor({ state: 'detached' });
+  await bg.getByLabel('On screen', { exact: true }).selectOption({ label: '📺 Shadow Realm' });
+  const zGroup = hostPanelIn(bg).locator('.bgame [data-give-row]');
+  await zGroup.waitFor();
+  assertEq(await hostPanelIn(bg).locator('[data-give-row]').count(), 1, 'one 💠 Give group, on the board game’s tools row');
+  assertEq((await line(zGroup)).replace(/\s+:/g, ':'), 'Give Player 1: Jailbird', 'it names whose turn it is');
+  await zGroup.locator('[data-give]').click();
+  await zGroup.locator('[data-given]', { hasText: '✓ Jailbird to Player 1' }).waitFor();
+  assert(true, 'pressed: given to them');
+  await bg.getByLabel('On screen', { exact: true }).selectOption({ label: '📺 The board' });
+  await zGroup.waitFor({ state: 'detached' });
+  assert(true, 'the board back on screen: no group');
 
   assert(errors.length === 0, `no page errors (${errors.join(' | ')})`);
   console.log('\nAll New token box checks passed.');

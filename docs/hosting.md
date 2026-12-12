@@ -332,6 +332,10 @@ see it, beside 🙈 Hidden here: **Give Ann: [Mario] [Peach]**.
 - A 🔒 token says only "a token" in a single window, with its card's number.
 - After a prize, `Esc` uses the tile up. **↩ Put back** (`Shift+Esc`) keeps the tile on the board with that prize
   taken, for a wall of prizes you come back to.
+- Prizes on a tile's answer slide, a Slides round's slide and the Final's question or answer get the same buttons while
+  that slide is on stage, and a board game zone's screen gets them on the board game's tools row (by 📺 On screen)
+  while it's on. Off a tile they go to the player you picked, or in a board game to whose turn it is; with neither, the
+  row says **Give: pick who gets it (1–9)**. A prize given stays given when you come back to its slide.
 
 ### Questions that give tokens
 
