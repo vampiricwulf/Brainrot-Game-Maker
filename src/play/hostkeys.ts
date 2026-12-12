@@ -189,7 +189,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ['S', '📊 Standings on screen, or off it again'],
       [
         'I',
-        '👥 Players: each player’s score (✎ to set) and sheet (their tokens, a line each, and stats) under their name, at the selected player’s (the sheet in a game that has some, and RPG and board game rounds); there ✎ Edit players opens renaming, recoloring, reordering and each player’s phone (a game with no sheets has them open). In one window its 🔒 ones are masked: hold a card’s 🫣 Peek to see them (viewers see them too while you hold it). A player’s menu: 👥 Their sheet, and their tokens a line each (▶ Spend on it, ＋ Give a token… at the end)',
+        '👥 Players: each player’s score (✎ to set) and sheet (their tokens, a line each, and stats) under their name, at the selected player’s (the sheet in a game that has some, and RPG and board game rounds); there ✎ Edit players brings up renaming, recoloring, reordering and each player’s phone (always there in a game with no sheets). In one window its 🔒 ones are masked: hold a card’s 🫣 Peek to see them (viewers see them too while you hold it). A player’s menu: 👥 Their sheet, and their tokens a line each (▶ Spend on it, ＋ Give a token… at the end)',
       ],
       ['Shift+I', '📺 The selected player’s sheet on screen (again: the next selected, then off). A player’s menu: 📺 Show their sheet'],
       [
