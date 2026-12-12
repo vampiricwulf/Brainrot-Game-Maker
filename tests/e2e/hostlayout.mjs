@@ -40,6 +40,9 @@
 // row is drawn over another or past its row, the stage its size, and a panel scrolled down stays so as a row changes.
 // An RPG and a board-game round's box keeps one width from its title card to play, clear of the main button's cell.
 // Beside the stage at 1280×720, a zone's buttons in the turn box (the turn of a player in it) are each in sight.
+// Four players' chips in a board game and an adventure (1280×800, 1920×1080, one window and two): the stage the board's
+// size, every chip whole, the pad whole, and a number pressed moves neither the chips, the turn box (or the pad) nor the
+// blue button; at 1280×720 they're whole.
 // One window at 1280×720: Playing now's rows (the intro's music, a clue's sounds, an RPG round's music and a button's
 // long sound) leave the stage its size and place, and the fixed bar in sight.
 // On a phone (430 to 320px wide), in one window and with
@@ -3296,6 +3299,164 @@ try {
     await roster.getByRole('button', { name: 'Close', exact: true }).click();
     await roster.waitFor({ state: 'detached' });
     await ctx.close();
+  }
+  // The players' chips in a board game and an adventure (HOST-UX-SPEC 4.2, 4.8), four players: at 1280×800 and 1920×1080,
+  // one window and with the audience window, the stage's box is the Jeopardy board's, every chip whole and in sight, the
+  // adventure's pad whole; a player's number pressed (the Amount row opens) moves neither the chips, the turn box (or the
+  // pad) nor the blue button, and covers none of them. At 1280×720 in one window the chips, the pad and the blue button
+  // are whole.
+  section('The players’ chips in a board game and an adventure, four players');
+  {
+    const four = JSON.parse(JSON.stringify(game));
+    four.players = ['Ann', 'Bob', 'Cy', 'Dee'].map((name, i) => ({ id: `p${i + 1}`, name, color: ['#e6194b', '#3cb44b', '#4363d8', '#f58231'][i] }));
+    // (A Chest on the adventure's first screen, for its card.)
+    four.worlds[0].maps[0].screens[0].slide.elements.push({
+      id: 'o_chest',
+      name: 'Chest',
+      kind: 'shape',
+      shape: 'rect',
+      x: 100,
+      y: 500,
+      w: 160,
+      h: 160,
+      rotation: 0,
+      opacity: 1,
+      zIndex: 1,
+      fill: '#887755',
+      stroke: '#000',
+      strokeWidth: 0,
+      radius: 0,
+      role: { class: 'interactable', actions: [{ id: 'a_c', do: 'score', amount: 50, who: 'all' }] },
+    });
+    const fourFile = resultsPath('hostlayout-four.json');
+    writeFileSync(fourFile, JSON.stringify(four));
+    /** Where a part is, and whether a click at its middle reaches it (nothing over it). @param {import('playwright-core').Page} pg @param {string} sel */
+    const spot = (pg, sel) =>
+      pg.evaluate((sel) => {
+        const e = document.querySelector(sel);
+        if (!e) return null;
+        const r = e.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.x + r.width / 2, r.y + Math.min(r.height / 2, 12));
+        return {
+          x: Math.round(r.x),
+          y: Math.round(r.y),
+          w: Math.round(r.width),
+          h: Math.round(r.height),
+          whole: r.top >= 0 && r.bottom <= innerHeight + 0.5,
+          free: !!hit && e.contains(hit),
+        };
+      }, sel);
+    /** Every chip whole, inside its box and the window. @param {import('playwright-core').Page} pg */
+    const chipsCut = (pg) =>
+      pg.evaluate(() => {
+        const b = document.querySelector('[data-host-panel] [data-host-players]')?.getBoundingClientRect();
+        if (!b) return 'no chips';
+        return [...document.querySelectorAll('[data-host-panel] [data-host-players] [data-player-row]')]
+          .filter((c) => {
+            const r = c.getBoundingClientRect();
+            return r.top < b.top - 3 || r.bottom > b.bottom + 3 || r.bottom > innerHeight;
+          })
+          .map((c) => c.getAttribute('aria-label'))
+          .join(', ');
+      });
+    for (const [w, h, dual] of /** @type {[number, number, boolean][]} */ ([
+      [1280, 800, false],
+      [1280, 800, true],
+      [1920, 1080, false],
+      [1920, 1080, true],
+      [1280, 720, false],
+    ])) {
+      const at = `${w}×${h}${dual ? ', audience window' : ', one window'}`;
+      const c4 = await browser.newContext({ viewport: { width: w, height: h } });
+      const pg = await c4.newPage();
+      pg.on('pageerror', (e) => errors.push(e.message));
+      await pg.goto(pathToFileURL(file).href);
+      await openGameFile(pg, fourFile);
+      await pg.getByText(/^Opened “/).waitFor();
+      await pg.getByRole('button', { name: '▶ Play' }).click();
+      if (dual) await Promise.all([pg.waitForEvent('popup'), pg.locator('.mode', { hasText: 'Separate audience window' }).click()]);
+      else await pg.locator('.mode', { hasText: 'Single window' }).click();
+      await pg.getByRole('button', { name: 'Start game ▶' }).click();
+      await hostPanelIn(pg).waitFor();
+      await pg.waitForTimeout(500);
+      const stageOnBoard = JSON.stringify(await stageBoxIn(pg).boundingBox());
+      let stageRef = '';
+      for (const name of ['Adventure', 'Board game']) {
+        await pg.waitForTimeout(450);
+        await roundNavIn(pg).locator('button', { hasText: '▶' }).click();
+        await pg.waitForTimeout(450);
+        await leaveAnswer(pg).click();
+        await statusLineIn(pg, { hasText: name }).waitFor();
+        await pg.waitForTimeout(500);
+        const rpg = name === 'Adventure';
+        const chips = await spot(pg, '[data-host-panel] [data-host-players]');
+        const part = await spot(pg, rpg ? '.rh .pad' : '.bh [data-turn-part]');
+        const main = rpg ? null : await spot(pg, '[data-host-panel] [data-next]');
+        if (w === 1280 && h === 720) {
+          assert(
+            (await chipsCut(pg)) === '' && !!part?.whole && (rpg || !!main?.whole),
+            `${at}, ${name}: the chips, ${rpg ? 'the pad' : 'the turn box and the blue button'} whole (${JSON.stringify({ chips: await chipsCut(pg), part, main })})`,
+          );
+          continue;
+        }
+        // (With the audience window the stage's preview is beside the panel in both rounds: one size in both.)
+        if (dual && !stageRef) stageRef = JSON.stringify(await stageBoxIn(pg).boundingBox());
+        assert(
+          JSON.stringify(await stageBoxIn(pg).boundingBox()) === (dual ? stageRef : stageOnBoard),
+          `${at}, ${name}: the stage's box is ${dual ? 'one size in both rounds' : 'the board’s'}`,
+        );
+        assert((await chipsCut(pg)) === '', `${at}, ${name}: every chip whole and in sight (${await chipsCut(pg)})`);
+        if (rpg) assert(!!part?.whole && part.h >= 110, `${at}, ${name}: the pad whole (${JSON.stringify(part)})`);
+        await pg.locator('body').press('2');
+        await pg.waitForTimeout(400);
+        const chips2 = await spot(pg, '[data-host-panel] [data-host-players]');
+        const part2 = await spot(pg, rpg ? '.rh .pad' : '.bh [data-turn-part]');
+        const main2 = rpg ? null : await spot(pg, '[data-host-panel] [data-next]');
+        const same = (/** @type {any} */ a, /** @type {any} */ b) => !!a && !!b && a.x === b.x && a.y === b.y && a.h === b.h && b.free;
+        assert(
+          (await awardRowIn(pg).count()) === 1 &&
+            JSON.stringify(await stageBoxIn(pg).boundingBox()) === (dual ? stageRef : stageOnBoard) &&
+            same(chips, chips2) &&
+            same(part, part2) &&
+            (rpg || same(main, main2)),
+          `${at}, ${name}: 2 pressed (the Amount row open), the chips, ${rpg ? 'the pad' : 'the turn box and the blue button'} haven't moved and nothing covers them (${JSON.stringify({ chips, chips2, part, part2, main, main2 })})`,
+        );
+        await pg.keyboard.press('Escape');
+        await pg.keyboard.press('Escape');
+        // One window at 1280×800: an object's card opens under the chips, over the Objects line and the tools row; a zone's
+        // card above the blue button (in its column), under the chips. Neither moves the chips or the box's parts, nor goes
+        // over the stage or the chips, nor past the window's foot.
+        if (w === 1280 && h === 800 && !dual) {
+          await pg.waitForTimeout(300);
+          if (rpg) await hostPanelIn(pg).locator('[data-objects-line] button', { hasText: 'Chest' }).click();
+          else await hostPanelIn(pg).getByRole('combobox', { name: "Open a space's card" }).selectOption({ label: '🌀 Shadow Realm' });
+          await pg.waitForTimeout(400);
+          const card = await spot(pg, rpg ? '[data-over-tools]' : '[data-over-cell]');
+          const main3 = await spot(pg, '[data-host-panel] [data-next]');
+          const tools3 = await spot(pg, '[data-tools-row]');
+          const stageAt = await stageBoxIn(pg).boundingBox();
+          const chips3 = await spot(pg, '[data-host-panel] [data-host-players]');
+          const part3 = await spot(pg, rpg ? '.rh .pad' : '.bh [data-turn-part]');
+          assert(
+            !!card &&
+              !!stageAt &&
+              !!chips3 &&
+              !!part3 &&
+              card.whole &&
+              card.y >= stageAt.y + stageAt.height - 0.5 &&
+              card.y >= chips3.y + chips3.h - 0.5 &&
+              (rpg ? !!tools3 && card.y < tools3.y && card.y + card.h > tools3.y : !!main3 && card.y + card.h <= main3.y + 0.5) &&
+              chips3.y === chips?.y &&
+              chips3.free &&
+              part3.y === part?.y &&
+              part3.free,
+            `${at}, ${name}: ${rpg ? 'an object’s card opens under the chips, over the tools row' : 'a zone’s card opens above the blue button, under the chips'}, the chips and ${rpg ? 'the pad' : 'the turn box'} where they were and in reach (${JSON.stringify({ card, tools3, main3, chips3, part3 })})`,
+          );
+          await pg.keyboard.press('Escape');
+        }
+      }
+      await c4.close();
+    }
   }
   assert(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   console.log('Host layout e2e passed');

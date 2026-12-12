@@ -9,6 +9,7 @@
 <script lang="ts">
   import { announce, announceChanges } from '../lib/announce';
   import { scrollMore } from '../lib/scrollmore';
+  import { anchored } from '../lib/anchored';
   import { textOn } from '../lib/colors';
   import { pickerPolicy, pickerSays, rpgTurns, whosUp } from '../lib/picker';
   import PlayerChips from './host/PlayerChips.svelte';
@@ -1239,6 +1240,10 @@
    * the minimap keep the room.
    */
   const roundFold = $derived(!dual && (session.phase === 'rpg' || session.phase === 'boardgame'));
+  /** A board game in one window: a tool's box (a side die, a wheel, a shop) opens over the blue button's column. */
+  const overCell = $derived(!dual && !side && session.phase === 'boardgame');
+  /** The blue button (what that box is anchored above). */
+  let nextBtn = $state<HTMLElement | null>(null);
   /** ✕ Close: the Amount row folded back (there, its points let go too: they'd hold it open). */
   function foldAmount(): void {
     adjust = false;
@@ -2239,7 +2244,17 @@
     <!-- (data-more while its rows scroll on below its foot: see .action's cue.) -->
     <div class="action" data-host-action use:scrollMore>
       {#if (app.live.overlay || askedUp(session)) && !moverUp && session.phase !== 'rpg'}
-        <div class="mode-host tools">{@render toolBox()}</div>
+        {#if overCell}
+          <div
+            class="mode-host tools overcell"
+            data-over-cell
+            use:anchored={{ anchor: nextBtn, side: 'above', align: 'end', within: '.act', gap: 8, minHeight: 48 }}
+          >
+            {@render toolBox()}
+          </div>
+        {:else}
+          <div class="mode-host tools">{@render toolBox()}</div>
+        {/if}
       {/if}
 
       <!-- 🤫 Cards an action's button offered: each goes only when you press its 📤 Send. Under what offered it (a board
@@ -2682,6 +2697,7 @@
             </span>
           {/if}
           <button
+            bind:this={nextBtn}
             class:primary={!ask}
             class:ring={goon?.ring === 'main'}
             data-next
@@ -2954,6 +2970,27 @@
   }
   .panel.rounds:not(.dual):not(.side) > .act > .action {
     align-self: stretch;
+  }
+  /* Every control of these two rounds at least 28px tall (32 on a touch screen), the box, its cards, the owed list and
+     the Amount row (HOST-UX-SPEC 4.2, Sizes). (The tools row and the fixed bar keep their own sizes.) */
+  .panel.rounds > .act :global(:is(button, select, input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']))) {
+    min-height: 28px;
+  }
+  @media (hover: none) {
+    .panel.rounds > .act :global(:is(button, select, input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']))) {
+      min-height: 32px;
+    }
+  }
+  /* A side die's, a wheel's or a shop's box in a board game, one window: over the blue button's column, above the button
+     (anchored there), never over the chips nor pushing the round's box down (HOST-UX-SPEC 4.2). */
+  .mode-host.tools.overcell {
+    width: min(380px, 30vw);
+    max-height: 60vh;
+    padding: 8px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
   }
   /* (A narrow window, a phone held upright, whose panel takes the screen's height left: the action part stays under the
      chips there, in the thumb's reach and with no tall gap above it, the room to spare above the tools row. The check
@@ -3687,6 +3724,14 @@
   }
   .clear .x {
     display: none;
+  }
+  /* A board game's or an adventure's Amount row, with the audience window too (HOST-UX-SPEC 4.2): Clear selection is ✕, as
+     in one window, so a player picked never wraps the row (32px, not 72). */
+  .panel.rounds .clear .word {
+    display: none;
+  }
+  .panel.rounds .clear .x {
+    display: inline;
   }
   /* Up to 1280px wide under the stage: ＋ Award and − Deduct without their keys (they're in their tooltips) and Clear
      selection as ✕, so a picked player's name has the room on the Amount row. */

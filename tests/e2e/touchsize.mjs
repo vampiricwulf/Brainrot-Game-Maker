@@ -369,14 +369,65 @@ try {
         await sel.waitFor();
         const b = await sel.boundingBox();
         const hh = Math.round(b?.height ?? 0);
-        if (o.hasTouch) assert(hh >= 28, `${say(o)}: the ${round}’s “${n}” menu at least 28px tall (${hh}px)`);
-        else assert(hh < 28, `${say(o)}: the ${round}’s “${n}” menu as it was (${hh}px)`);
+        // (Every control of these rounds at least 28px, 32 on a touch screen: HOST-UX-SPEC 4.2, Sizes.)
+        if (o.hasTouch) assert(hh >= 32, `${say(o)}: the ${round}’s “${n}” menu at least 32px tall (${hh}px)`);
+        else assert(hh >= 28, `${say(o)}: the ${round}’s “${n}” menu at least 28px tall (${hh}px)`);
       }
       // (On a tablet on its side 600px tall the panel's at its shortest: the tools row stays one line, so the round's
       // box keeps its 60px.)
       await settle(page);
       const tight = await roomless(page);
       assert(tight.length === 0, `${say(o)}: the ${round}’s box has room (60px, or all it needs)${tight.length ? ` (not: ${tight.join(', ')})` : ''}`);
+    }
+    await ctx.close();
+  }
+
+  section('The RPG and the board game with the audience window: no control under 28px (32 on a touch screen)');
+  for (const o of [mouse(1280, 800), touch(1280, 800)]) {
+    const { ctx, page } = await newPage(o);
+    await openGameFile(page, roundsFile);
+    await page.getByText(/^Opened “/).waitFor();
+    await page.getByRole('button', { name: '▶ Play' }).click();
+    await Promise.all([page.waitForEvent('popup'), page.locator('.mode', { hasText: 'Separate audience window' }).click()]);
+    await page.getByRole('button', { name: 'Start game ▶' }).click();
+    await hostPanelIn(page).waitFor();
+    const least = o.hasTouch ? 32 : 28;
+    for (const round of ['RPG', 'board game']) {
+      if (round === 'board game') {
+        await sleep(450);
+        await toolsRowIn(page)
+          .getByRole('button', { name: /^Next: .+ ▶$/ })
+          .click();
+        await sleep(450);
+        const yes = leaveAnswer(page);
+        if (await yes.isVisible()) await yes.click();
+        await statusLineIn(page, { hasText: 'Board game' }).waitFor();
+      }
+      const start = hostPanelIn(page).getByRole('button', { name: /^Start the round ▶/ });
+      if (await start.count()) await start.click();
+      // A player picked too (the Amount row's ✕, the box's selection line).
+      await page.locator('body').press('2');
+      await settle(page);
+      // (The round's box, its cards, the owed list, the Amount row and the chips: the tools row and the fixed bar keep their
+      // own sizes, checked above.)
+      const small = await hostPanelIn(page).evaluate((panel, least) => {
+        const sel =
+          ':scope > .act :is(button, select, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"])), :scope > [data-host-players] button';
+        return [...panel.querySelectorAll(sel)]
+          .filter((b) => {
+            const r = b.getBoundingClientRect();
+            return (
+              r.width > 0 &&
+              r.height > 0 &&
+              getComputedStyle(b).visibility !== 'hidden' &&
+              !b.closest('[inert], [aria-hidden="true"]') &&
+              r.height < least - 0.5
+            );
+          })
+          .map((b) => `${(b.getAttribute('aria-label') || b.textContent || '').trim().slice(0, 24)} ${Math.round(b.getBoundingClientRect().height)}`);
+      }, least);
+      assert(small.length === 0, `${say(o)}, audience window: no control of the ${round} under ${least}px${small.length ? ` (not: ${small.join(', ')})` : ''}`);
+      await page.keyboard.press('Escape');
     }
     await ctx.close();
   }

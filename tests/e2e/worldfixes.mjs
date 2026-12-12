@@ -206,9 +206,13 @@ try {
     const inSight = await until(
       page,
       () => {
-        const b = [...document.querySelectorAll('.mode-host button')].find((x) => x.textContent.trim() === 'Sell anyway')?.getBoundingClientRect();
-        const m = [...document.querySelectorAll('.mode-host')].at(-1).getBoundingClientRect();
-        return b && b.bottom <= m.bottom + 1 && b.top >= m.top;
+        // (In one window the shop's box rides at the top of the Shopkeeper's card, which opens over the tools row,
+        // HOST-UX-SPEC 4.2: in sight there, and that card in the window; with the audience window, in the round's box.)
+        const btn = [...document.querySelectorAll('.mode-host button')].find((x) => x.textContent.trim() === 'Sell anyway');
+        const b = btn?.getBoundingClientRect();
+        const card = btn?.closest('[data-over-tools]');
+        const m = (card ?? [...document.querySelectorAll('.mode-host')].at(-1)).getBoundingClientRect();
+        return b && b.bottom <= m.bottom + 1 && b.top >= m.top && m.bottom <= innerHeight + 0.5;
       },
       undefined,
     );

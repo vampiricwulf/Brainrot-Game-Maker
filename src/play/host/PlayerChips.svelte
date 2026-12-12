@@ -229,6 +229,13 @@
       max-height: 46px;
     }
   }
+  /* (A touch screen: a board game's chips' buttons 32px to tap, as every control of the round: HOST-UX-SPEC 4.2. An
+     adventure's get it from its box.) */
+  @media (hover: none) {
+    :global(.panel.rounds) > .players button {
+      min-height: 32px;
+    }
+  }
   /* An adventure's chips, the first thing in its box's right half: two rows in sight (four in the audience window's
      column), the rest scroll. */
   .players.inround {

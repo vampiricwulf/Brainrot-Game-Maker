@@ -31,6 +31,7 @@
   import { spaceSeen } from '../../lib/hidden';
   import { DragOrder } from '../../lib/dragorder.svelte';
   import { type Action, type BoardZone, type Game, type Session } from '../../lib/model';
+  import { anchored } from '../../lib/anchored';
   import { liveGame } from '../../lib/tokens';
   import { lastAction, logged, stepText } from '../../lib/toolset';
   import { overlayDoneAt, toolOverlay } from '../../lib/live';
@@ -381,6 +382,8 @@
     space = id;
     tick().then(() => cardEl?.querySelector<HTMLElement>('button')?.focus());
   }
+  /** The blue button: a zone's card opens above it in one window. */
+  let nextEl = $state<HTMLElement | null>(null);
 </script>
 
 {#if round && bs}
@@ -402,13 +405,30 @@
         <CardOffers {game} {session} {dual} at="space:{card.id}" />
       </div>
     {:else if zoneCard && !boardEdit.on}
-      <div bind:this={cardEl} {@attach (el) => el.scrollIntoView({ block: 'nearest' })}>
-        {#key zoneCard.id}
-          <SpaceCard {game} {session} zone={zoneCard} {round} {bs} {selected} {turnId} {dual} onclose={() => (space = null)} />
+      {#snippet zoneBody(z: BoardZone)}
+        {#key z.id}
+          <SpaceCard {game} {session} zone={z} {round} {bs} {selected} {turnId} {dual} onclose={() => (space = null)} />
         {/key}
         <!-- (A 🤫 card its buttons offer shows here, under it: the turn row's go under the turn, 'zone-turn'.) -->
-        <CardOffers {game} {session} {dual} at="zone:{zoneCard.id}" />
-      </div>
+        <CardOffers {game} {session} {dual} at="zone:{z.id}" />
+      {/snippet}
+      {#if !dual && !side}
+        <!-- One window: over the blue button's column, above the button, never over the chips nor pushing the box down
+             (HOST-UX-SPEC 4.2). -->
+        <div
+          bind:this={cardEl}
+          class="overcell"
+          data-over-cell
+          {@attach (el) => void (nextEl = el.closest('[data-host-panel]')?.querySelector<HTMLElement>('[data-next]') ?? null)}
+          use:anchored={{ anchor: nextEl, side: 'above', align: 'end', within: '.act', gap: 8, minHeight: 48 }}
+        >
+          {@render zoneBody(zoneCard)}
+        </div>
+      {:else}
+        <div bind:this={cardEl} {@attach (el) => el.scrollIntoView({ block: 'nearest' })}>
+          {@render zoneBody(zoneCard)}
+        </div>
+      {/if}
     {/if}
 
     <!-- One small row (HOST-UX-SPEC 4.2): the turn order and ✎ Change, then ✎ Edit board, 📍 Spaces…, 📺 The board and Last:
@@ -916,5 +936,14 @@
   /* Whose turn: their color, as the player's chips are. */
   .nm {
     border-color: var(--control-border);
+  }
+  /* A zone's card in one window (see its place above): the blue button's column wide, scrolling when it's tall. */
+  .overcell {
+    width: min(380px, 30vw);
+    max-height: 60vh;
+    overflow: auto;
+    background: var(--panel);
+    border-radius: 8px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
   }
 </style>

@@ -863,7 +863,9 @@ names (**🛒 Shop…** is on the tools row).
   step and what it tells you: no name, no number; so does converting score to or from a 🔒 token, and picking up a pile
   of one ("Ann can't take more of that" when they're at its max). The plates (and the cards), the player sheet and the
   avatars never show a 🔒 token or stat.
-- **Objects**: click one on the stage for its card, or right-click for its menu. Both hold the same actions, such as
+- **Objects**: click one on the stage for its card, or right-click for its menu (in one window the card opens under the
+  players' chips, over the Objects here line and the tools row, so nothing in the round's box moves and the pad, the map
+  and the chips stay in reach). Both hold the same actions, such as
   picking up, going through a door, talking or shopping. ▶ Run all runs the rest, not 💬 Talk or 🛒 Shop (nor a door's
   🚪 Go through). A "Host picks who" button that gives a one-of-a-kind token (a Crown) while several players would get
   it asks first ("Pick who gets Crown first"): pick one on its card (a click, or 1–9) and press it again. The same on a
@@ -966,7 +968,9 @@ one space a turn. You can also:
   it was (still **🎲 Roll ▶** before the move, **Next turn ▶** after it), so a correction is one more click and never a
   rule run twice. While another player's move this turn still owes something, its list stays instead.
 - An off-board zone (a Shadow Realm) has a card of its own: its line at the end of **📍 Spaces…**, a click on its label
-  on the stage while someone is in it, or (in one window) its entry on the notes row opens it. The card shows its notes,
+  on the stage while someone is in it, or (in one window) its entry on the notes row opens it. In one window it opens
+  over the blue button's column, above the button, as a dice, wheel or shop box opened from the tools row does then, so
+  the chips and the round's box stay where they are. The card shows its notes,
   who is in it, its buttons (an "Escape: roll dice", a shop, a wheel…), **📍 Send … here** and **📺 Show its screen**.
   Its buttons run for the players you picked, else whoever's turn it is, each one step for `Ctrl+Z` named with the
   zone ("Shadow Realm: Roll d6"); they never count as the turn's landing. In one window a button that sends to a secret

@@ -7,6 +7,7 @@
 <script lang="ts">
   import { onDestroy, tick, untrack, type Snippet } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
+  import { anchored } from '../../lib/anchored';
   import { menuItem, menuOf, showMenu } from '../../lib/menustate.svelte';
   import { app, hint, toast } from '../../lib/app.svelte';
   import { announce } from '../../lib/announce';
@@ -220,6 +221,17 @@
    * in two under the selection line read as broken.
    */
   let cardEl = $state<HTMLElement>();
+  /**
+   * One window: what an object's card opens from: under the players' chips (the box's right half, its width), over the
+   * Objects line and the tools row; with no chips, above the tools row.
+   */
+  let cardFrom = $state<{ el: HTMLElement; chips: boolean; width: number } | null>(null);
+  function cardAnchor(card: HTMLElement): void {
+    const panel = card.closest('[data-host-panel]');
+    const chips = card.closest('.side')?.querySelector<HTMLElement>(':scope > [data-host-players]');
+    const tools = panel?.querySelector<HTMLElement>('[data-tools-row]');
+    cardFrom = chips ? { el: chips, chips: true, width: chips.getBoundingClientRect().width } : tools ? { el: tools, chips: false, width: 0 } : null;
+  }
   let mainEl = $state<HTMLElement>();
   let selEl = $state<HTMLElement>();
   /**
@@ -235,7 +247,8 @@
   let topH = $state(24);
   let selH = $state(24);
   $effect(() => {
-    if (!obj?.el.id) return;
+    // (In one window the card opens over the tools row: nothing to scroll to.)
+    if (!obj?.el.id || !dual) return;
     tick().then(() => {
       const card = cardEl;
       const main = mainEl;
@@ -602,8 +615,8 @@
     {/if}
 
     <div class="main" bind:this={mainEl}>
-      <!-- With a card open, the pad and the map stay in sight (pinned at the top) while the panel scrolls to the card's foot. -->
-      <div class="nav" class:pinned={!!obj}>
+      <!-- With the audience window, a card open: the pad and the map stay in sight (pinned at the top) while the panel scrolls to the card's foot. (In one window the card opens over the tools row instead.) -->
+      <div class="nav" class:pinned={!!obj && dual}>
         <div class="pad" role="group" aria-label="Move the party">
           {#each PAD as d, i (i)}
             {#if d && here}
@@ -683,25 +696,47 @@
         <!-- The players' chips first (HOST-UX-SPEC 4.2): a click selects, a right-click or a long press opens their menu,
              whose turn it is wears the ★; one can be dragged onto a party to join it. -->
         {@render chips?.()}
-        <!-- The tool on the stage (a shop, a wheel, a question): beside the pad, over the object's card it came from. -->
-        {@render tools?.()}
-        {#if obj}
+        <!-- The tool on the stage (a shop, a wheel, a question): beside the pad, over the object's card it came from (in one
+             window, at the top of that card's box over the tools row). -->
+        {#if !obj || dual}{@render tools?.()}{/if}
+        {#snippet objBody(o: NonNullable<typeof obj>)}
+          <ObjectCard
+            el={o.el}
+            screen={o.screen}
+            {world}
+            {st}
+            {ctx}
+            {dual}
+            alias={dual ? undefined : hiddenNames(st, o.screen, seen).get(o.el.id)}
+            onclose={() => (object = null)}
+            onedit={() => editObject(o.screen)}
+            onkeep={app.playerOnly ? undefined : () => keep({ map: o.map.id, screen: o.screen.id })}
+          />
+          <!-- (A 🤫 card its buttons offer shows here, under it.) -->
+          <CardOffers {game} {session} {dual} at="object:{o.el.id}" />
+        {/snippet}
+        {#if obj && !dual}
+          <!-- One window: an object's card opens over the tools row, as the 🏦 Bank's box opens over the panel, and pushes
+               nothing down (HOST-UX-SPEC 4.2): under the players' chips, over the Objects here line, the pad, the map and
+               the chips left in sight. -->
+          {#key obj.el.id}
+            <div
+              bind:this={cardEl}
+              class="overtools"
+              data-over-tools
+              style:width={cardFrom?.chips && cardFrom.width >= 360 ? `${Math.round(cardFrom.width)}px` : undefined}
+              {@attach (el) => cardAnchor(el)}
+              use:anchored={{ anchor: cardFrom?.el, side: cardFrom?.chips ? 'below' : 'above', align: 'end', within: '.panel', gap: 6, minHeight: 100 }}
+            >
+              {@render tools?.()}
+              {@render objBody(obj)}
+            </div>
+          {/key}
+        {/if}
+        {#if obj && dual}
           {#key obj.el.id}
             <div bind:this={cardEl}>
-              <ObjectCard
-                el={obj.el}
-                screen={obj.screen}
-                {world}
-                {st}
-                {ctx}
-                {dual}
-                alias={dual ? undefined : hiddenNames(st, obj.screen, seen).get(obj.el.id)}
-                onclose={() => (object = null)}
-                onedit={() => editObject(obj.screen)}
-                onkeep={app.playerOnly ? undefined : () => keep({ map: obj.map.id, screen: obj.screen.id })}
-              />
-              <!-- (A 🤫 card its buttons offer shows here, under it.) -->
-              <CardOffers {game} {session} {dual} at="object:{obj.el.id}" />
+              {@render objBody(obj)}
             </div>
           {/key}
         {:else}
@@ -768,7 +803,7 @@
             {@render improvFold()}
           </div>
         {/if}
-        {#if obj}<div class="objs">
+        {#if obj && dual}<div class="objs">
             <span class="spacer"></span>
             {@render improvFold()}
           </div>{/if}
@@ -1089,7 +1124,7 @@
     font-size: inherit;
     text-decoration: underline;
   }
-  /* One line whatever it says (a long selection is cut short; its tooltip has it all), one height with or without ✕.
+  /* One line whatever it says (a long selection is cut short; its tooltip has it all), one height with or without ✕ (its 28px).
      In sight as the panel scrolls (to an object's card, say), above the pinned pad and map. */
   .sel {
     position: sticky;
@@ -1097,7 +1132,7 @@
     z-index: 3;
     background: var(--panel);
     flex-wrap: nowrap;
-    height: 24px;
+    height: 28px;
     font-size: 12px;
     white-space: nowrap;
   }
@@ -1188,5 +1223,18 @@
   }
   .small {
     font-size: 12px;
+  }
+  /* An object's card in one window (see its place above): over the Objects line and the tools row, the box's right half
+     wide, scrolling when it's tall. */
+  .overtools {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: min(620px, calc(100vw - 32px));
+    max-height: 70vh;
+    overflow: auto;
+    background: var(--panel);
+    border-radius: 8px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
   }
 </style>
