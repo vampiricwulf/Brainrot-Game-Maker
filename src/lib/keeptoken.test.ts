@@ -5,8 +5,8 @@ import { newImageEl, newGame, newShapeEl, type Game } from './model';
 import { clone } from './ops';
 import { prizeShow } from './prizes.fixtures';
 import { ensureWorld, newRpgRound } from './rpg';
-import { goToRound, migrateSession, newSession } from './session';
-import { changeTonight, makeUpToken } from './tokens';
+import { goToRound, migrateSession, newSession, rebaseSession } from './session';
+import { changeTonight, liveGame, makeUpToken } from './tokens';
 import { draftOf, tokenDraft } from './newtoken';
 
 describe('keeping a token made tonight', () => {
@@ -109,6 +109,30 @@ describe('keeping a token made tonight', () => {
     const other = prizeShow();
     other.session.madeFrom = { mu_1: { slide: `q:${other.clue.id}:0`, el: other.dud.id } };
     expect(makeUpToken(other.session, 'Coin').id).toBe('mu_2');
+  });
+
+  it('Resume with my edits after a keep: one token of that name in the show, tonight’s, which the kept picture gives', () => {
+    const { game, session, clue, dud } = prizeShow();
+    const editing: Game = clone(game);
+    const boss = makeUpToken(session, { ...tokenDraft(), name: 'Boss', look: 'picture', icon: 'm3', unique: true }, game);
+    session.stats = { b: { [boss.id]: 1 } };
+    session.madeFrom = { [boss.id]: { slide: `q:${clue.id}:0`, el: dud.id } };
+    const kept = keepToken(game, session, editing, boss.id)!;
+    const resumed = clone(editing);
+    rebaseSession(session, game, resumed);
+    expect(
+      liveGame(resumed, session)
+        .statFields!.filter((f) => f.name === 'Boss')
+        .map((f) => f.id),
+    ).toEqual([boss.id]);
+    const there = resumed.rounds
+      .flatMap((r) => ('categories' in r ? r.categories : []))
+      .flatMap((c) => c.clues)
+      .find((c) => c.id === clue.id)!;
+    expect(there.questionSlide.elements.find((e) => e.id === dud.id)?.gives).toEqual({ token: boss.id });
+    // (The editor's game keeps it as kept, so the 💾 line still knows it's kept.)
+    expect(editing.statFields!.some((f) => f.id === kept.id)).toBe(true);
+    expect(keptNow(session, editing, boss.id)).toBe(true);
   });
 
   it('an older or broken save: what it came from and what it was kept as, for tonight’s tokens only', () => {

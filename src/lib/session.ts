@@ -37,6 +37,7 @@ import { isRevealKey, valueHidden } from './hidden';
 import { clip } from './buzzproto';
 import { scatter, type PlacedKind, type Spot } from './placement';
 import { dealForViewers, repairDeal } from './deals';
+import { allSlides } from './usage';
 import {
   categoryLabel,
   clueOnRight,
@@ -2341,10 +2342,29 @@ export function usedTiles(session: Session, game: Game, round = session.currentR
  */
 export function rebaseSession(session: Session, from: Game, to: Game): void {
   rebase(session, from, to);
+  foldKeptTokens(session, to);
   // The cards sent with 🤫 Send a card… or from a tile's panel: a card made in the editor (a tile's or a 🤫 Card)
   // deleted there is taken back (one edited is off the phones until ↻ Send again: sessionCards), and so is one whose
   // round or tile is gone.
   dropOverCards(to, session);
+}
+
+/**
+ * A token made tonight and 💾 kept for next time (Session.keptTokens) is in the edited game under the id it was kept as:
+ * in the show it stays tonight's (the players hold that one), so the kept copy is taken out of `to` (the show's own copy
+ * of the game: the editor's keeps it) and what gives it there gives tonight's instead, a slide's prize or an adventure's
+ * pile. Never two of one token, one held and one handed out.
+ */
+function foldKeptTokens(session: Session, to: Game): void {
+  for (const [mu, kept] of Object.entries(session.keptTokens ?? {})) {
+    if (!session.madeUp?.some((f) => f.id === mu) || !to.statFields?.some((f) => f.id === kept)) continue;
+    to.statFields = to.statFields.filter((f) => f.id !== kept);
+    for (const { slide } of allSlides(to, { empty: true }))
+      for (const el of slide.elements) {
+        if (el.gives?.token === kept) el.gives = { ...el.gives, token: mu };
+        if (el.role?.item === kept) el.role = { ...el.role, item: mu };
+      }
+  }
 }
 
 /** The holder of question slides a stage key names (`q:<clue>:`, `fq:<round>:` (a wager tile's: `fq:<clue>:`), `s:<round>:`, `tb:`), in a game. */
