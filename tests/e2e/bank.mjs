@@ -14,7 +14,10 @@ import {
   confirmStrip,
   dragBy,
   failureShots,
+  giveButtonIn,
   launchChromium,
+  logIn,
+  logRowsIn,
   menuLines,
   openGameFile,
   openMenu,
@@ -342,6 +345,14 @@ try {
   await box().waitFor({ state: 'detached' });
   assert(true, 'the strip asks: the Bank is gone');
   await confirmStrip(page).getByRole('button', { name: 'Cancel' }).click();
+  await page.keyboard.press('l');
+  await logRowsIn(logIn(page)).first().waitFor();
+  const steps = await logRowsIn(logIn(page)).locator('.words').allInnerTexts();
+  assert(
+    steps.includes('Ann’s tokens changed') && steps.includes('Bob’s tokens changed') && !steps.some((t) => /Doom|Ring|Star|Mood/.test(t)),
+    `the 📜 Log says “tokens changed” for the 🔒 gives, never naming one (${steps.join(' | ')})`,
+  );
+  await page.keyboard.press('l');
 
   section('14 tokens: Find a token shows, narrows the list, and Enter with one left gives it');
   await play((game) => {
@@ -362,6 +373,70 @@ try {
   assertEq(await toasted(), 'Ann: Extra 7 +1', 'Enter with one left gives it');
   await page.keyboard.type('zzz');
   assert((await words(box())).includes('No token called “extra 7zzz”'), 'nothing left: it says so');
+
+  section('During a clue: it starts with who is answering, its names change nothing on stream; ✔ with it open only closes it');
+  await play(tokens);
+  await boardIn(stageBoxIn(page)).locator('.tile').first().click();
+  await until(async () => !(await boardIn(stageBoxIn(page)).isVisible()), { what: 'the clue open' });
+  await page.keyboard.press('2');
+  const answering = stageBoxIn(page).locator('.plate:has(.mic)');
+  await until(async () => (await answering.count()) && (await words(answering)).includes('Bob'), { what: 'Bob answering on the stage' });
+  await page.keyboard.press('Shift+B');
+  await box().waitFor();
+  assertEq(JSON.stringify(await picked()), '["Bob"]', 'opened during a clue: its names start with who is answering');
+  await name('p1').click();
+  await name('p2').click();
+  assertEq(JSON.stringify(await picked()), '["Ann"]', 'Ann picked in the Bank, Bob let go');
+  assert(
+    (await words(answering)).includes('Bob') && JSON.stringify(await rowsOn()) === '["Bob"]',
+    'viewers still see Bob answering, and he is still the one selected in the panel',
+  );
+  const scoresNow = async () => (await playerRowsIn(page).locator('.score').allInnerTexts()).map((t) => t.trim());
+  const before = JSON.stringify(await scoresNow());
+  // (The tools row's backdrop lies over it: the click lands there, as a host's would.)
+  await giveButtonIn(page).click({ force: true });
+  await box().waitFor({ state: 'detached' });
+  assertEq(JSON.stringify(await scoresNow()), before, 'a click on ✔ with the Bank open closed it and judged nobody');
+  await giveButtonIn(page).click();
+  assert(await until(async () => (await scoresNow())[1] !== '$0'), `the next click judges Bob right (${await scoresNow()})`);
+
+  section('A player taken out of the game: a greyed line under ▾, not counted, not among the names, never given to');
+  await page.keyboard.press('Escape');
+  await boardIn(stageBoxIn(page)).waitFor();
+  await page.keyboard.press('3');
+  await page.keyboard.press('Shift+B');
+  await box().waitFor();
+  await token('f_mario').click();
+  assertEq(await toasted(), 'Cy: Mario +1', 'Mario to Cy');
+  await box().getByLabel('How many to give').fill('2');
+  await token('f_tix').click();
+  assert(await holds('p3', 'f_tix', 2), 'Cy has 2 Tickets');
+  await page.keyboard.press('Escape');
+  await box().waitFor({ state: 'detached' });
+  await page.keyboard.press('i');
+  const roster = page.getByRole('dialog', { name: 'Players' });
+  await roster.waitFor();
+  await roster.getByRole('button', { name: 'Remove Cy' }).click();
+  await roster.locator('.ask').getByRole('button', { name: 'Remove', exact: true }).click();
+  await until(async () => (await playerRowsIn(page).count()) === 2, { what: 'Cy out of the game' });
+  await roster.getByRole('button', { name: 'Done', exact: true }).click();
+  await roster.waitFor({ state: 'detached' });
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('1');
+  await page.keyboard.press('Shift+B');
+  await box().waitFor();
+  assert(!(await name('p3').count()), 'Cy isn’t among the names');
+  assertEq(await chipWords('f_tix'), '🎟 Tickets ▾', 'his Tickets aren’t counted as held');
+  assertEq(await chipWords('f_mario'), 'Mario · Cy (out) ▾', 'Mario: “Cy (out)”');
+  await box().getByRole('button', { name: '🎟 Tickets: who has it' }).click();
+  const outLines = await menuLines(page);
+  assert(outLines.includes('Cy (out) · 2 (off)') && !outLines.includes('Nobody has any (off)'), `▾: Cy a greyed line (${outLines})`);
+  await page.keyboard.press('Escape');
+  await openMenu(page).waitFor({ state: 'detached' });
+  assert(await box().isVisible(), 'Esc closes the ▾ menu only');
+  await token('f_mario').click({ modifiers: ['Shift'] });
+  assertEq(await toasted(), 'Cy has Mario: not given', 'Mario isn’t given to Ann, Shift held or not');
+  assert(await holds('p3', 'f_mario', 1), 'Cy keeps it');
 
   section('One group of tokens only: no heading; H hides the controls, Shift+B shows them with the Bank open');
   await play((game) => {
