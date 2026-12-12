@@ -100,6 +100,7 @@ import {
 import { addMediaFile } from '../../lib/media.svelte';
 import { tokenFrom, type TokenDraft } from '../../lib/newtoken';
 import { app, toast } from '../../lib/app.svelte';
+import { keepItem } from '../host/keeptonight';
 import {
   describeAction,
   givesUnique,
@@ -1726,10 +1727,13 @@ export function tokenMenu(game: Game, session: Session, field: StatField, who: s
         ]
       : []),
   ];
-  // (A token made tonight: its box again, to change it. Not a masked one: the box names it.)
+  // (A token made tonight: its box again, to change it, and 💾 Keep for next time. Not a masked one: the box names it.)
   const mine: MenuItem[] =
     madeUp && !hid
-      ? [{ label: '✎ This token…', hint: `${f.name}’s name, look and ticks, here`, onclick: () => ctx.ask({ what: 'edit', field: f.id, player: who }) }]
+      ? [
+          { label: '✎ This token…', hint: `${f.name}’s name, look and ticks, here`, onclick: () => ctx.ask({ what: 'edit', field: f.id, player: who }) },
+          keepItem(game, session, f.id, ctx.oneWindow, say),
+        ]
       : [];
   return menuOf({ heading: hid ? label : `${label} · ${name}`, now: counts, verbs: now, move, extras: [...showItems(game, session, f.id), ...mine] });
 }

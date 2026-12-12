@@ -58,6 +58,8 @@ export function placedToken(game: Game, session: Session, live: Live, selected: 
       apply: (s, f, to) => {
         const now = placedAt(game, key, id)?.el;
         if (now) notePrizeMade(game, s, now, f, to);
+        // (What 💾 Keep for next time makes give it in the game: keeptoken.ts.)
+        s.madeFrom = { ...(s.madeFrom ?? {}), [f.id]: { slide: key, el: id } };
       },
     }),
   );
@@ -80,9 +82,11 @@ export function objectToken(game: Game, session: Session, live: Live, selected: 
       selected,
       el,
       {
-        apply: () => {
-          const now = objectAt(game, session, elId);
-          if (now) override(now.st, elId).taken = true;
+        apply: (s, f) => {
+          const now = objectAt(game, s, elId);
+          if (!now) return;
+          override(now.st, elId).taken = true;
+          s.madeFrom = { ...(s.madeFrom ?? {}), [f.id]: { world: now.world.id, el: elId } };
         },
       },
       true,

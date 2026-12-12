@@ -19,8 +19,8 @@ import {
 import { addScreenBeside, ensureWorld, mapState, newRpgRound, splitParty } from '../../lib/rpg';
 import { prizeShow } from '../../lib/prizes.fixtures';
 import { backToBoard, goToRound, newSession, removePlayer, score } from '../../lib/session';
-import { liveGame, makeUpToken } from '../../lib/tokens';
-import { tokenDraft } from '../../lib/newtoken';
+import { changeTonight, liveGame, makeUpToken } from '../../lib/tokens';
+import { draftOf, tokenDraft } from '../../lib/newtoken';
 import { HOST_VIEWER as HOST_VIEWER_, panelViewer } from '../../lib/visibility';
 import { newStatField, setShown, setStat, statNumber, undoAction } from '../../lib/toolset';
 import {
@@ -91,6 +91,7 @@ import { PANEL_VIEWER, STAGE_VIEWER } from '../../lib/visibility';
 import { scoreWaits } from '../host/offered.svelte';
 import { objectToken } from '../host/tokenfly';
 import { bank, closeBank } from '../host/bankbox.svelte';
+import { clone } from '../../lib/ops';
 
 // (What screen readers are told.)
 vi.mock('../../lib/announce', async (real) => ({ ...(await real<typeof import('../../lib/announce')>()), announce: vi.fn() }));
@@ -1440,13 +1441,36 @@ describe('one token menu: the same lines in the same order from every home', () 
     const mush = makeUpToken(session, 'Mushroom');
     setStat(session, 'p0', mush, 1);
     const menu = tokenMenu(game, session, mush, 'p0', ctx());
-    expect(lines(menu).at(-1)).toBe('✎ This token…');
+    expect(lines(menu).slice(-2)).toEqual(['✎ This token…', '💾 Keep for next time']);
     press(menu, '✎ This token…');
     expect(asked.at(-1)).toEqual({ what: 'edit', field: mush.id, player: 'p0' });
     expect(lines(tokenMenu(game, session, f.tix, 'p0', ctx()))).not.toContain('✎ This token…');
     mush.audience = 'hidden';
     expect(lines(tokenMenu(game, session, mush, 'p0', ctx(true)))).not.toContain('✎ This token…');
     expect(lines(tokenMenu(game, session, mush, 'p0', ctx()))).toContain('✎ This token…');
+  });
+
+  it('💾 Keep for next time writes tonight’s token into the editor’s game; then ✓ Kept, until it changes; another game open: nowhere', () => {
+    const { game, session, ctx } = stocked();
+    const was = app.game;
+    try {
+      app.game = clone(game);
+      const mush = makeUpToken(session, 'Mushroom');
+      const said: string[] = [];
+      const c = { ...ctx(), say: (t: string) => said.push(t) };
+      press(tokenMenu(game, session, mush, 'p0', c), '💾 Keep for next time');
+      expect(said).toEqual(['Kept: “Mushroom” is in the game from now on']);
+      expect(app.game.statFields!.filter((x) => x.name === 'Mushroom')).toHaveLength(1);
+      expect(lines(tokenMenu(game, session, mush, 'p0', c))).toContain('✓ Kept for next time');
+      changeTonight(game, session, mush.id, { ...draftOf(mush), name: 'Shroom' });
+      press(tokenMenu(game, session, mush, 'p0', c), '💾 Keep for next time');
+      expect(app.game.statFields!.filter((x) => x.name === 'Mushroom' || x.name === 'Shroom').map((x) => x.name)).toEqual(['Shroom']);
+      app.game = { ...clone(game), id: 'another' };
+      press(tokenMenu(game, session, mush, 'p0', c), '💾 Keep for next time');
+      expect(said.at(-1)).toBe('The editor has a different game open, so there’s nowhere to keep it');
+    } finally {
+      app.game = was;
+    }
   });
 
   it('each line is one step or asks its home: − 1 / ＋ 1 at once, ✎ Set… and Give to… (more than one) ask, ▶ Spend never asks', () => {

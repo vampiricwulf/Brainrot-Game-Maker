@@ -1638,6 +1638,14 @@ export interface Session {
    */
   madeUp?: StatField[];
   /**
+   * What a token made tonight was made from (💠 Make it a token… on the stage), by its id, when that thing is the game's:
+   * an item placed in the editor on a slide or the board (`slide`, its moment's key), or an adventure's object (`world`).
+   * 💾 Keep for next time makes that thing give it in the game (docs/HOST-UX-SPEC.md 2.6). Nothing for one dropped tonight.
+   */
+  madeFrom?: Record<Id, { slide: string; el: Id } | { world: Id; el: Id }>;
+  /** A token made tonight that was kept for next time: its id in the game being edited, by its id here (keeptoken.ts). */
+  keptTokens?: Record<Id, Id>;
+  /**
    * The host's reveal or hide of a token for this show, by token: true, shown on the plates (a host-only or holder-only
    * one is seen on the sheet too); false, off the plates. Left out: as the game says.
    */

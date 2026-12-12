@@ -5,7 +5,8 @@
 // token made tonight has ✎ This token… on its menu (its box again: a rename, 🔒 Host only), and in one window a 🔒
 // token's name answers "Pick another name". A tile's picture or words on the stage › 💠 Make it a token… (never on a
 // covered one until it's shown): the box, its name empty for a picture whose file is "secret-boss.png", the picker gets
-// it, it's on their plate, and the tile's 💠 Give row lists it as given.
+// it, it's on their plate, and the tile's 💠 Give row lists it as given; 💾 Keep for next time on its menu writes it
+// into the editor's game, the picture giving it there.
 import { pathToFileURL } from 'node:url';
 import {
   addClassicRounds,
@@ -219,6 +220,30 @@ try {
   await plate(picker).locator('[data-plate-chip="token"][data-token="mu_1"]').waitFor();
   assert(true, 'back on the board: on Bob’s plate (one of a kind, on the plates)');
 
+  section('💾 Keep for next time: the token is in the editor’s game, and the picture gives it there');
+  const bossChip = plate(picker).locator('[data-plate-chip="token"][data-token="mu_1"]');
+  const keepMenu = await menuOn(bossChip);
+  assert(keepMenu.includes('💾 Keep for next time'), `tonight’s token’s menu has 💾 Keep for next time (${keepMenu.join(' | ')})`);
+  const keepLine = openMenu(page).getByRole('menuitem', { name: '💾 Keep for next time' });
+  assertEq(await keepLine.getAttribute('title'), 'Write it into the game, as it is now', 'its hint');
+  await keepLine.click();
+  assertEq(await toasted(), 'Kept: “Boss” is in the game from now on', 'kept, said so');
+  const keptGame = await until(
+    async () => {
+      const g = await stored(page, 'editorDraft');
+      return g?.statFields?.some((/** @type {any} */ f) => f.name === 'Boss') ? g : null;
+    },
+    { what: 'Boss in the editor’s game' },
+  );
+  const boss = keptGame.statFields.find((/** @type {any} */ f) => f.name === 'Boss');
+  assertEq([boss.icon, !!boss.unique], ['m_boss', true], 'as it is now: its picture, one of a kind');
+  const keptEl = keptGame.rounds[0].categories[0].clues[0].questionSlide.elements.find((/** @type {any} */ e) => e.id === 'el_boss');
+  assertEq(keptEl?.gives?.token, boss.id, 'the boss picture on its slide gives it next time');
+  assert(!JSON.stringify(keptGame).includes('"mu_1"'), 'nobody holds it in the game (tonight’s id is nowhere in it)');
+  const keptMenu = await menuOn(bossChip);
+  assert(keptMenu.includes('✓ Kept for next time (off)'), `its line now reads ✓ Kept for next time, off (${keptMenu.join(' | ')})`);
+  await page.keyboard.press('Escape');
+
   section('A game with no tokens: no 🏦 chip; Shift+B says where to go; a player’s menu has ＋ Give a token…');
   await play();
   assert(!(await chip().count()), 'no 🏦 chip');
@@ -280,6 +305,7 @@ try {
   assert((await words(tokenBox())).startsWith('✎ Mushroom'), 'its box, headed with its name');
   assertEq(await nameBox().inputValue(), 'Mushroom', 'its name in it');
   assertEq(await tokenBox().getByRole('textbox', { name: 'Emoji' }).inputValue(), '🍄', 'and its emoji');
+  assertEq(await words(tokenBox().locator('[data-keep-token]')), '💾 Keep for next time', 'its box has 💾 Keep for next time too');
   await nameBox().fill('Shroom');
   await tokenBox().getByRole('button', { name: 'Save' }).click();
   assertEq(await toasted(), 'Rename tonight’s “Mushroom” to “Shroom”', 'Save: the rename, one step');

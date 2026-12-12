@@ -522,7 +522,12 @@ The tools row works at any time, in any round:
   box or under the chip, to change its name, its emoji (a picture made from one stays its picture), **One of a kind**,
   **On the plates** and **🔒 Host only**, then **Save**: each change is one step ("Rename tonight's “Mushroom” to
   “Shroom”", "“Shroom”: one of a kind"). One of a kind waits while two players hold some ("2 players hold it: bring it
-  down to one first"). Made 🔒 in one window, it's masked from then on as any 🔒 token is. Two of the same worn gear make one chip, "⛑ Helmet ×2 (1 worn)". A one-of-a-kind token (one in
+  down to one first"). Made 🔒 in one window, it's masked from then on as any 🔒 token is. **💾 Keep for next time**
+  (on its menu and in that box) writes it into the game in the editor as it is now, its picture with it, and the
+  picture or object it was made from (one placed in the editor, not one dropped tonight) gives it next time: "Kept:
+  “Shroom” is in the game from now on". Who holds it tonight isn't saved. Then the line reads **✓ Kept for next time**,
+  until you change it again (press it again to keep the change). With another game open in the editor there's nowhere
+  to keep it, and it says so. Two of the same worn gear make one chip, "⛑ Helmet ×2 (1 worn)". A one-of-a-kind token (one in
   the whole game) shows ✔ or —; ＋ or a drag to someone else asks "Bob has Mario: move to Ann?". Spending one that turns
   out to do nothing gives it back ("did nothing, so Ann keeps it"). Outside an RPG round spending does what it can
   (points, tokens, sounds, wheels, dice) and says when a move or a reveal needs an RPG round, and the token is kept.

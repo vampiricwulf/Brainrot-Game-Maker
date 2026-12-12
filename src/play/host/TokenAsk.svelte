@@ -3,7 +3,8 @@
   value (✎ Set…), how many to give or drop, or moving a one-of-a-kind token from whoever holds it. Under the chip in
   👥 Players (home 'card'); the host panel's strip asks the same questions through Play's tokenAsk. ▶ Spend never asks.
   ✎ This token… on a token made tonight is its New token box again (TokenBox: name, emoji or picture, ticks, Save), each
-  change one step (tokens.ts changeTonight); the strip opens it in the 🏦 Bank's box.
+  change one step (tokens.ts changeTonight), with 💾 Keep for next time (keeptonight.ts); the strip opens it in the 🏦
+  Bank's box.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
@@ -15,6 +16,7 @@
   import { statSeenBy, type Viewer } from '../../lib/visibility';
   import { tokenQuestion, type TokenAskReq } from '../rpg/hostops';
   import InlineAsk from './InlineAsk.svelte';
+  import { keepItem } from './keeptonight';
 
   let {
     game,
@@ -72,7 +74,13 @@
 {#if edited}
   {@const f = edited}
   {#key f.id}
-    <TokenBox draft={draftOf(f)} game={liveGame(game, session)} {viewer} self={f.id} heading="✎ {f.name}" ok="Save" onmake={save} oncancel={onclose} />
+    <TokenBox draft={draftOf(f)} game={liveGame(game, session)} {viewer} self={f.id} heading="✎ {f.name}" ok="Save" onmake={save} oncancel={onclose}>
+      {#snippet more()}
+        <!-- (💾 Keep for next time: the token as it is now, saved; Save first to keep a change.) -->
+        {@const k = keepItem(game, session, f.id, oneWindow, onsay)}
+        <button type="button" class="small" data-keep-token disabled={k.disabled} title={k.hint} onclick={k.onclick}>{k.label}</button>
+      {/snippet}
+    </TokenBox>
   {/key}
 {:else if q}
   {@const asked = q}

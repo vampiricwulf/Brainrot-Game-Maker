@@ -324,6 +324,8 @@ Session {
                                     //   a game or opponent token's one value
   worn?: Record<playerId, Record<tokenId, number>>  // how many of a token a player wears (read as min(worn, count))
   madeUp?: StatField[]              // tokens made up during this show (ids mu_…), never written to the game
+  madeFrom?: Record<mu_id, { slide, el } | { world, el }>  // the game's thing a token made tonight came from (💠 Make it a token…)
+  keptTokens?: Record<mu_id, statFieldId>  // 💾 Keep for next time: what it's called in the editor's game (keeptoken.ts)
   shown?: Record<tokenId, boolean>  // 👁 Show on the plates / Hide from the plates for this show (§6.2, "Revealing a token")
   keptGains?: Record<scoreEventId, { player, stats }>  // a 🎁 reward that stopped counting after the player had spent
                                     //   some: what was written into their stored value then, so a Redo takes back exactly that

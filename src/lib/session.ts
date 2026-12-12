@@ -2967,6 +2967,19 @@ function repairTokenParts(session: Session): void {
     if (list.length) session.madeUp = list;
     else delete session.madeUp;
   }
+  // (What a token made tonight came from, and what it's called in the game once kept: by tonight's tokens only.)
+  const mine = new Set((session.madeUp ?? []).map((f) => f.id));
+  const from: unknown = session.madeFrom;
+  if (from !== undefined) {
+    const ok = (v: unknown) => isRecord(v) && typeof v.el === 'string' && (typeof v.slide === 'string' || typeof v.world === 'string');
+    if (isRecord(from)) for (const [id, v] of Object.entries(from)) if (!mine.has(id) || !ok(v)) delete from[id];
+    if (!isRecord(from) || !Object.keys(from).length) delete session.madeFrom;
+  }
+  const keptTokens: unknown = session.keptTokens;
+  if (keptTokens !== undefined) {
+    if (isRecord(keptTokens)) for (const [id, v] of Object.entries(keptTokens)) if (!mine.has(id) || typeof v !== 'string' || !v) delete keptTokens[id];
+    if (!isRecord(keptTokens) || !Object.keys(keptTokens).length) delete session.keptTokens;
+  }
   const kept: unknown = session.keptGains;
   if (kept !== undefined) {
     if (isRecord(kept))
