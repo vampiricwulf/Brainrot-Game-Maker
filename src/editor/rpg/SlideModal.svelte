@@ -3,7 +3,8 @@
   own card (`phone`: its game) gets 📱 On their phone in its head, off at first as in the editor's 🤫 Cards: the card as
   a phone gets it, laid out as 🤫 Cards lay it out: beside the slide editor when the window has room for the slide, its
   inspector and a phone's width, else above the inspector so the slide keeps its size (MERGES-2-SPEC §K.5, K3). In one
-  window its Edit card… is off, so this never opens there.
+  window its Edit card… is off, so this never opens there. `quiet`: viewers see this window (one window: a live ✎ Edit
+  screen's dialogue or pop-up slide, a board game's ⚙ Buttons… pop-up), so its layers and pickers name no file.
 -->
 <script lang="ts">
   import { modal } from '../../lib/modal';
@@ -19,6 +20,7 @@
     fallbackBg,
     phone,
     gives = false,
+    quiet = false,
   }: {
     slide: Slide;
     title: string;
@@ -29,6 +31,8 @@
     phone?: Game;
     /** Its pictures and words can be 💠 Prizes, handed out in play (a board game zone's screen), with 💠 Tokens ▾. */
     gives?: boolean;
+    /** Viewers see this window: no file named (its layers, pickers and toasts), as the slide editor's `quiet`. */
+    quiet?: boolean;
   } = $props();
   let box = $state<HTMLDivElement>();
   let phoneView = $state(false);
@@ -75,6 +79,7 @@
         placeholder="Click to type"
         {fallbackBg}
         {gives}
+        {quiet}
         tools={gives ? prizeTools : undefined}
         sidetop={phone && phoneView && !beside ? preview : undefined}
       />

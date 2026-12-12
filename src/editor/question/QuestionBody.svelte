@@ -323,9 +323,11 @@
      inspector.) -->
 <div class:card-edit={page} class:body={win} class:tile-edit={tile} bind:clientWidth={editWidth}>
   {#key `${clue?.id ?? ''}-${slideKey}`}
-    <!-- (Its pictures can be 🙈 Hidden in play, as a clue's: never on its 🤫 cards.) -->
+    <!-- (Its pictures can be 🙈 Hidden in play, as a clue's: never on its 🤫 cards. Masked, viewers see this window:
+         `quiet`, no file named.) -->
     <SlideEditor
       coverable
+      quiet={masked}
       gives={prizes}
       rewardhint={tile}
       tools={prizes ? prizeTools : undefined}

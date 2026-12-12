@@ -370,7 +370,7 @@
 </section>
 
 {#if dialogueOpen && talk}
-  <SlideModal slide={talk.slide} title="Dialogue slide for {el.name || 'this character'}" onclose={() => (dialogueOpen = false)} />
+  <SlideModal slide={talk.slide} title="Dialogue slide for {el.name || 'this character'}" quiet={oneWindow} onclose={() => (dialogueOpen = false)} />
 {/if}
 
 <style>

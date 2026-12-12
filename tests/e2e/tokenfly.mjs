@@ -518,7 +518,7 @@ try {
   await liveEditor.getByRole('button', { name: 'Done' }).click();
   await liveEditor.waitFor({ state: 'detached' });
 
-  section('One window, an adventure: ✎ Edit screen’s 🖼️ Picture stays unnamed scenery (a name would make it an object)');
+  section('One window, an adventure: ✎ Edit screen’s 🖼️ Picture stays unnamed scenery; a dialogue slide’s dialog names no file');
   const thingIds = async () =>
     stageBoxIn(page)
       .locator('[data-thing]')
@@ -539,6 +539,29 @@ try {
   await until(async () => (await layerRows().count()) === rowsBefore + 1, { what: 'the picture added' });
   assertEq(await pictureRows(), picturesBefore + 1, '🖼️ Picture: one from this computer, its layer reading Picture');
   assert(!/secret-boss|hidden-thing|secret-scenery/.test((await liveEditor.innerHTML()).replace(/src="[^"]*"/g, '')), 'the live editor names no file');
+  await liveEditor.getByRole('button', { name: '🧙 Character' }).click();
+  await liveEditor.getByRole('button', { name: '＋ Add dialogue slide' }).click();
+  const dialogue = page.getByRole('dialog', { name: /^Dialogue slide for/ });
+  await dialogue.waitFor();
+  const dialoguePicture = dialogue.getByRole('button', { name: '🖼️ Picture' });
+  assertEq(
+    await dialoguePicture.getAttribute('title'),
+    'Add a picture from this computer',
+    'the dialogue slide’s 🖼️ Picture: from this computer, no picker listing the game’s files',
+  );
+  const dialogueRows = await dialogue.locator('.layers [data-layer]').count();
+  const [dialogueChooser] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), dialoguePicture.click()]);
+  await dialogueChooser.setFiles({ name: 'secret-dialogue.png', mimeType: 'image/png', buffer: PICS.m_hid });
+  await until(async () => (await dialogue.locator('.layers [data-layer]').count()) === dialogueRows + 1, { what: 'the dialogue’s picture added' });
+  const fileNamed = /secret-boss|hidden-thing|secret-scenery|secret-dialogue/;
+  const dialogueText = await dialogue.innerText();
+  assert(
+    !fileNamed.test(dialogueText) && !fileNamed.test((await dialogue.innerHTML()).replace(/src="[^"]*"/g, '')),
+    `the dialogue slide’s dialog names no file (${dialogueText.replace(/\s+/g, ' ').slice(0, 300)})`,
+  );
+  await dialogue.getByRole('button', { name: 'Done' }).click();
+  await dialogue.waitFor({ state: 'detached' });
+  assert(!fileNamed.test((await liveEditor.innerHTML()).replace(/src="[^"]*"/g, '')), 'nor does the live editor, the dialogue’s picture added');
   await liveEditor.getByRole('button', { name: 'Done' }).click();
   await liveEditor.waitFor({ state: 'detached' });
   await until(async () => (await thingIds()).length === thingsBefore.length + 1, { what: 'the new picture’s target' });

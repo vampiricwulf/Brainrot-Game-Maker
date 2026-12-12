@@ -1266,6 +1266,7 @@
       slide={e.action.slide}
       title={e.action.do === 'card' ? '🤫 Card (on the phones of whoever gets it)' : 'Pop-up slide'}
       phone={e.action.do === 'card' ? game : undefined}
+      quiet={masked}
       onclose={() => (editing = null)}
     />
   {:else if e.action.do === 'question'}
