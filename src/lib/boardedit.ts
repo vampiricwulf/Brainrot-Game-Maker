@@ -147,9 +147,10 @@ export function deleteLiveSpace(
 
 /**
  * 💾 Keep for next time: the board as it is now in the game being played (its spaces, their links and buttons, Start) goes
- * into the same round of another copy of the game (the editor's). Returns what it did.
+ * into the same round of another copy of the game (the editor's). `bring`, given the kept spaces, brings along what they
+ * use that the other copy hasn't (a token made in ✎ Edit board: roundcopy.ts bringAlong) and says what. Returns what it did.
  */
-export function keepBoard(from: Game, to: Game, roundId: Id): string {
+export function keepBoard(from: Game, to: Game, roundId: Id, bring?: (kept: BoardSpace[]) => string): string {
   const src = from.rounds.find((r) => r.id === roundId);
   const dst = to.rounds.find((r) => r.id === roundId);
   if (!src || src.mode !== 'boardgame') return 'That board is gone';
@@ -157,7 +158,7 @@ export function keepBoard(from: Game, to: Game, roundId: Id): string {
   const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
   dst.spaces = clone(src.spaces);
   dst.start = src.start;
-  return `Kept the board of “${src.name}” in the game`;
+  return `Kept the board of “${src.name}” in the game${bring?.(dst.spaces) ?? ''}`;
 }
 
 /** The distance from a point to the segment a–b (for picking a link on the board). */

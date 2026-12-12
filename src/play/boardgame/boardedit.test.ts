@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { newGame, type BoardGameRound, type Game } from '../../lib/model';
+import { newGame, type Action, type BoardGameRound, type Game } from '../../lib/model';
+import { app } from '../../lib/app.svelte';
 import { newBoardGameRound } from '../../lib/boardgame';
 import { addLiveSpace, connectSpaces, deleteLiveSpace, disconnectSpaces, keepBoard, linkAt, refuge, reverseLink, toggleBothWays } from '../../lib/boardedit';
 import { goToRound, newSession } from '../../lib/session';
@@ -15,6 +16,7 @@ import {
   editDisconnect,
   editDrag,
   editFocus,
+  editKeep,
   editPicked,
   editShowName,
   editSpace,
@@ -172,6 +174,23 @@ describe('editing a board during play: the operations', () => {
     expect(savedRound.spaces[0].name).toBe('Start');
     saved.rounds = [];
     expect(keepBoard(game, saved, round.id)).toBe('“Board” isn’t in the game in the editor any more');
+  });
+
+  it('💾 Keep for next time brings along a token made in the show that a kept space’s button gives', () => {
+    const { game, round, session } = setup();
+    const saved: Game = JSON.parse(JSON.stringify(game));
+    // (＋ New token… in ✎ Edit board › ⚙ Buttons…: added straight to the game being played.)
+    game.statFields = [...(game.statFields ?? []), { id: 'key', name: 'Key', type: 'number', unique: true }];
+    round.spaces[3].onLand = [{ id: 'give', do: 'item', item: 'key', qty: 1, op: 'give' }] as Action[];
+    const was = app.game;
+    app.game = saved;
+    try {
+      editKeep(game, session);
+      expect(saved.statFields?.map((f) => f.name)).toContain('Key');
+      expect((saved.rounds[0] as BoardGameRound).spaces[3].onLand?.[0]).toMatchObject({ item: 'key' });
+    } finally {
+      app.game = was;
+    }
   });
 });
 

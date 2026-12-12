@@ -8,6 +8,7 @@ import { connectSpaces, deleteLiveSpace, disconnectSpaces, keepBoard, reverseLin
 import { allNamesLabel, nameShownLabel, nextSpaceName, setAllNamesShown, setNameShown, spaceById, spaceSaid } from '../../lib/boardgame';
 import { step } from '../../lib/history.svelte';
 import type { BoardSpace, Game, Session } from '../../lib/model';
+import { bringAlong } from '../../lib/roundcopy';
 import { logged, startStep } from '../../lib/toolset';
 import { boardNow } from './bgops';
 
@@ -325,7 +326,9 @@ export function editKeep(game: Game, session: Session): void {
   if (!round) return;
   if (app.game.id !== game.id) return void toast('The editor has a different game open, so there’s nowhere to keep it');
   toast(
-    step(`Kept the board of “${round.name}” from the show`, () => keepBoard(game, app.game, round.id), { during: 'play' }),
+    step(`Kept the board of “${round.name}” from the show`, () => keepBoard(game, app.game, round.id, (kept) => bringAlong(game, app.game, kept)), {
+      during: 'play',
+    }),
     4000,
   );
 }
