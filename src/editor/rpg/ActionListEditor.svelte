@@ -184,6 +184,8 @@
   const game = $derived(editedGame());
   // (A reward goes to a player: the tokens each player holds their own of only.)
   const numbers = $derived(reward ? playerTokens(game) : statFields(game).filter((f) => f.type === 'number'));
+  // (What a button needs is a player's token: the game's and opponents' are one count for everyone, so everyone would hold it.)
+  const needTokens = $derived(playerTokens(game));
   /** The slide being edited, or a question's ✎ Question… dialog (`thenAnswer`: it opens peeking, its row's 🫣 Peek on). */
   let editing = $state<{ action: Action; which: 'slide' | 'question'; thenAnswer?: boolean } | null>(null);
   /**
@@ -1187,14 +1189,14 @@
             <span class="small">Needs</span>
             <TokenSelect
               value={need?.token ?? ''}
-              tokens={numbers}
+              tokens={needTokens}
               label="Token it needs"
               onpick={(id) => (a.needs = { ...(a.needs ?? {}), token: id })}
               labelOf={(f) => maskedTokenLabel(game, f, viewer, tokenHeading(f))}
               canMake={!masked}
             >
               {#snippet head()}
-                {#if !numbers.some((f) => f.id === need?.token)}
+                {#if !needTokens.some((f) => f.id === need?.token)}
                   <option value={need?.token ?? ''}
                     >{need?.token && !game.statFields?.some((f) => f.id === need.token) ? '⚠ Deleted token — pick another' : '— choose —'}</option
                   >

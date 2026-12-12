@@ -85,3 +85,14 @@ describe('✎ Edit screen in a show in one window (the panel on stream: docs/HOS
     expect(pop(false)).toContain('“Doom” is a token already: this uses it');
   });
 });
+
+describe('a button’s ▸ Needs a token (docs/HOST-UX-SPEC.md 4.5)', () => {
+  it('lists the players’ tokens only: the game’s and opponents’ are one count, so everyone would hold them', () => {
+    app.game.statFields = [gold(), { ...newStatField('Pot'), id: 'pot', owner: 'game' }, { ...newStatField('Doom'), id: 'doom', owner: 'opponent' }];
+    const needs: Action[] = [{ id: 'b', do: 'score', amount: 50, needs: { token: 'gold' } }];
+    expect(options(render(ActionListEditor, { props: { actions: needs } }).body, 'Token it needs')).toEqual(['🪙 Gold', '＋ New token…']);
+    // (One saved needing the game's: “— choose —”, so it's seen.)
+    needs[0].needs = { token: 'pot' };
+    expect(options(render(ActionListEditor, { props: { actions: needs } }).body, 'Token it needs')).toEqual(['— choose —', '🪙 Gold', '＋ New token…']);
+  });
+});
