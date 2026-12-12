@@ -107,6 +107,7 @@ screen):
 | `J` (RPG) | Full map |
 | `V` (RPG) | Map on screen |
 | `G` (RPG) | 🚩 Regroup everyone here |
+| `N` / `Shift+N` (RPG with Players take turns) | Next turn ▶ / ◀ Previous turn (`N` never leaves the round: its way on is a click) |
 | `N` or `Enter` (board game) | The blue button, whatever it says: 🎲 Roll ▶, ▶ Move Ann: 5, what the space does (▶ Coin: Coins +2 ▶ next turn), Next turn ▶. Pressed within a second of the step before, when that step changed what it says, it only says what it is now: press again. `N` never skips: Skip is the small button beside it. Once the race is won, the first press only says to click the way out (Next: … ▶ or 🏆 Results ▶, ringed); pressed again, it plays on. With a player selected and an amount typed, `Enter` gives them the points |
 | `D`, then `Enter` (board game) | Roll, then move (with side dice up, `D` rolls those: the move waits until they're put away; ▶ Move, or ⤺ Move back for a minus count; a wrong count, `Ctrl+Z` puts it back). The turn of a player in a zone with a roll of its own: `D` is that roll, once a turn |
 | `P` then `1`–`9`, `Shift+P` (board game) | 🎲 Make it their turn; Next turn ▶ (as `N`) while the blue button says it, else it says where `N` goes |

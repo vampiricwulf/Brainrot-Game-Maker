@@ -49,6 +49,7 @@
   import SlideView from '../../lib/slide/SlideView.svelte';
   import { addMediaFile } from '../../lib/media.svelte';
   import { nameList } from '../../lib/session';
+  import { rpgTurns, whosUp } from '../../lib/picker';
   import { lastAction, logged, stepText, wornTokens } from '../../lib/toolset';
   import { bringAlong } from '../../lib/roundcopy';
   import MapView from './MapView.svelte';
@@ -146,6 +147,8 @@
   const st = $derived(now.st);
   const here = $derived(st && world ? findIn(world, focusRef(st) ?? { map: '', screen: '' }) : null);
   const party = $derived(st ? activeParty(st) : undefined);
+  /** Whose turn it is, in an adventure that takes turns (HOST-UX-SPEC 3.4): their chip wears the picker's ★. */
+  const turnId = $derived(rpgTurns(game, session) ? whosUp(game, session) : undefined);
   const ctx = $derived<RunContext>({
     game,
     session,
@@ -842,7 +845,8 @@
             draggable="true"
             ondragstart={(e) => e.dataTransfer?.setData('text/x-player', pl.id)}
             onclick={() => (selected = on ? selected.filter((x) => x !== pl.id) : [...selected, pl.id])}
-            title="Key {i + 1} · right-click for their menu · drag onto a party to join it">{pl.name}</button
+            title="Key {i + 1} · right-click for their menu · drag onto a party to join it"
+            >{#if turnId === pl.id}<span data-turn-star title="Their turn">★{' '}</span>{/if}{pl.name}</button
           ><button
             class="ghost small card"
             aria-label="{pl.name}’s sheet"

@@ -838,6 +838,12 @@ names (**🛒 Shop…** is on the tools row).
   ⏸ pauses it, its slider turns it down, ■ silences it until the party goes where another track plays. What you set
   stays when the audience window is closed and opened again, and a paused track stays paused after ⬛ Be right back.
 - **Split and regroup** parties (`G` regroups everyone here).
+- **Players take turns** (the round's tick, in the editor beside its rules): the stage shows whose turn it is at its top
+  ("Cat's turn", in their colour), their chip wears ★, and the blue button is **Next turn ▶** (`N`), with **◀ Previous
+  turn** (`Shift+N`) beside it; each is one step for `Ctrl+Z`. It starts on the first player when the round is first
+  entered, and coming back to it keeps whose turn it was. An object's "Host picks who" buttons, with nobody picked on its
+  card, go to whose turn it is when they're on that screen ("For whose turn it is"), and a shop or a score card with
+  nobody chosen starts on them. Leaving the round stays its own click.
 - **Player cards** (`I`, or 👥 by a name: in 👥 Players, under each row) show tokens and stats. In one window a 🔒
   token's or stat's name and value wait for the card's **🫣 Peek**, held (viewers see them then too: until then it
   reads "🔒 Token 1" or "🔒 Stat 1" with its value as •••, numbered the same in its **＋ Token…** list; a token's 🔒

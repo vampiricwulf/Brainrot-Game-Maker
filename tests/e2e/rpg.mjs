@@ -2,7 +2,8 @@
 // pick the token up, change a stat, undo and redo, show the map, and check viewers never see secret objects. The editor
 // shows a screen with its background reset in the color viewers see. A box drawn on the stage selects players and
 // the things that move in play, in two windows, one, and on a touch screen. Objects under a numbered card or blurred show
-// viewers neither their names nor their stats, and a dice face can show the next one.
+// viewers neither their names nor their stats, and a dice face can show the next one. With Players take turns, the
+// stage says whose turn it is, N is Next turn ▶, and a “Host picks who” button goes to them.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
@@ -454,6 +455,144 @@ async function scoreCards() {
     assert(
       trapWords.includes('A hidden object: Halve score') && !trapWords.includes('Trap'),
       `one window: a hidden object's card is headed “A hidden object”, never its name (${trapWords})`,
+    );
+    await p.close();
+  } finally {
+    await ctx.close();
+  }
+}
+
+/**
+ * An adventure with the round's rule Players take turns (HOST-UX-SPEC 3.4), one window: the stage says “Ann’s turn” at
+ * its top and her chip wears ★; the blue button is Next turn ▶ (N), Shift+N the turn before; a “Host picks who” button
+ * on an object's card goes to whose turn it is.
+ */
+async function turnsTaken() {
+  section('Players take turns in an adventure: the banner, N, and a “Host picks who” button');
+  const game = {
+    id: 'g_rpg_turns',
+    version: 2,
+    title: 'RPG turns',
+    settings: {
+      allowNegativeScores: true,
+      deductOnWrong: true,
+      defaultTimerSeconds: null,
+      finalTimerSeconds: 30,
+      currencySymbol: '$',
+      rollOffDie: 20,
+      pickerFollowsAward: true,
+      timerAutoStart: true,
+      roundIntro: { titleCard: false, tileFill: false, categoryReveal: 'click' },
+      maxPlayers: 8,
+    },
+    players: ['Ann', 'Bob', 'Cat'].map((name, i) => ({ id: `p${i + 1}`, name, color: ['#e6194b', '#3cb44b', '#4363d8'][i] })),
+    rounds: [{ id: 'r_rpg', name: 'Adventure', mode: 'rpg', world: 'w1', turns: true }],
+    media: [],
+    audio: {},
+    wheels: [],
+    dice: [],
+    theme: {},
+    worlds: [
+      {
+        id: 'w1',
+        name: 'World',
+        maps: [
+          {
+            id: 'm1',
+            name: 'Overworld',
+            cols: 1,
+            rows: 1,
+            screens: [
+              {
+                id: 's_start',
+                name: 'Start',
+                col: 0,
+                row: 0,
+                slide: {
+                  background: { color: '#2f6b3a' },
+                  elements: [
+                    {
+                      id: 'el_chest',
+                      name: 'Old chest',
+                      kind: 'shape',
+                      shape: 'rect',
+                      x: 300,
+                      y: 300,
+                      w: 160,
+                      h: 160,
+                      rotation: 0,
+                      opacity: 1,
+                      zIndex: 1,
+                      fill: '#887755',
+                      stroke: '#000',
+                      strokeWidth: 0,
+                      radius: 0,
+                      role: { class: 'interactable', actions: [{ id: 'a_give', do: 'score', amount: 400, who: 'ask' }] },
+                    },
+                  ],
+                },
+              },
+            ],
+            visibility: 'discovered',
+            showExits: true,
+            revealNeighbors: false,
+            diagonals: false,
+            wrap: false,
+            transition: 'cut',
+          },
+        ],
+      },
+    ],
+  };
+  const gameFile = resultsPath('rpg-turns.json');
+  writeFileSync(gameFile, JSON.stringify(game));
+  const ctx = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
+  try {
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errors.push(`[turns] ${e.message}`));
+    await p.goto(pathToFileURL(file).href);
+    await openGameFile(p, gameFile);
+    await p.getByText(/^Opened “/).waitFor();
+    await editorReady(p);
+    await roundTabsIn(p, { hasText: 'Adventure' }).click();
+    const tick = p.locator('[data-rpg-turns]');
+    await tick.waitFor();
+    assert(
+      (await tick.isChecked()) && /Next turn ▶/.test((await tick.locator('xpath=..').getAttribute('title')) ?? ''),
+      'the editor: the round’s tick “Players take turns” is on, its hint naming Next turn ▶',
+    );
+    await p.getByRole('button', { name: '▶ Play' }).click();
+    await p.getByRole('button', { name: 'Start game ▶' }).waitFor();
+    await p.locator('.mode', { hasText: 'Single window' }).click();
+    await p.getByRole('button', { name: 'Start game ▶' }).click();
+    await p.locator('.rh').waitFor();
+    const banner = stageBoxIn(p).locator('[data-rpg-turn]');
+    const star = () => p.locator('[data-rpg-players] [data-player-id]:has([data-turn-star])').innerText();
+    await banner.waitFor();
+    assert(
+      (await banner.innerText()).trim() === 'Ann’s turn' && (await flowIs(p, 'Next turn ▶')) && (await star()).includes('Ann'),
+      `the stage says “Ann’s turn” at its top, her chip wears ★, the blue button is Next turn ▶ (${await banner.innerText()}, ${await mainLabel(p)})`,
+    );
+    await p.locator('body').click({ position: { x: 5, y: 5 } });
+    await p.keyboard.press('n');
+    await until(async () => (await banner.innerText()).trim() === 'Bob’s turn', { what: 'Bob’s turn after N' });
+    assert((await star()).includes('Bob'), 'N: Bob’s turn, on the stage and his chip’s ★');
+    await p.keyboard.press('Shift+N');
+    await until(async () => (await banner.innerText()).trim() === 'Ann’s turn', { what: 'Ann’s turn after Shift+N' });
+    assert(true, 'Shift+N: back to Ann’s turn');
+    await p.keyboard.press('n');
+    await until(async () => (await banner.innerText()).trim() === 'Bob’s turn');
+    // The chest's +$400 (Host picks who), nobody picked: Bob's, whose turn it is.
+    await p.locator('.rh .objs button', { hasText: 'Old chest' }).click();
+    const chest = p.getByRole('dialog', { name: 'Object: Old chest' });
+    await chest.waitFor();
+    const forWords = await chest.locator('.row.who').innerText();
+    await chest.getByRole('button', { name: '+$400', exact: true }).click();
+    const plate = (name) => stageBoxIn(p).locator('.strip .card', { hasText: name }).locator('.score');
+    await until(async () => (await plate('Bob').innerText()).includes('400'), { what: 'Bob’s $400' });
+    assert(
+      forWords.includes('For whose turn it is') && !(await plate('Ann').innerText()).includes('400') && !(await plate('Cat').innerText()).includes('400'),
+      `a “Host picks who” button, nobody picked: for whose turn it is, Bob only (${forWords.replace(/\s+/g, ' ')})`,
     );
     await p.close();
   } finally {
@@ -3824,6 +3963,7 @@ try {
   await screenButton();
   await doorWays();
   await scoreCards();
+  await turnsTaken();
   await handGives();
   assert(!errors.length, 'no page errors with hidden objects' + (errors.length ? `: ${errors.join('; ')}` : ''));
   assert(!/Pot pile|points nowhere/.test(bigWorldChecklist), `the big world's checklist doesn't flag the pile of the game's own token (${bigWorldChecklist})`);

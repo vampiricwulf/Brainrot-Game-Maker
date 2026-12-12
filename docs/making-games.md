@@ -205,6 +205,8 @@ lands there.
 
 ## The RPG map
 
+- The round's tick **Players take turns**: in play the stage shows whose turn it is, the blue button is Next turn ▶, and
+  dice, shops and "Host picks who" buttons start on that player. Off, an adventure has no turns, as before.
 - Click a ＋ to add a screen. The ＋ column past the map's right edge and the ＋ row under it grow the map (up to 16×16).
 - Drag a screen to move or swap it; dropping past the edge grows the map.
 - Pictures dropped on the map become screens.

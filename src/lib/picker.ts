@@ -1,7 +1,7 @@
 // Who picks the next tile (Forge Phase 1): a board round's picker policy, the seat order, and who picks once a clue
 // closes. Pure functions over Game and Session, unit-tested in picker.test.ts; play asks here (nothing else decides).
 import type { MenuEntry } from './menustate.svelte';
-import { isBoardGame, type Game, type Id, type PickerPolicy, type Session } from './model';
+import { isBoardGame, isRpg, type Game, type Id, type PickerPolicy, type Session } from './model';
 
 /** What "up" means in the round being played: the board's pick (the picker), or a board game's turn. */
 export type UpKind = 'pick' | 'turn';
@@ -54,6 +54,31 @@ export function nextInTurn(order: readonly Id[], current: Id | null | undefined)
   if (!order.length) return undefined;
   const i = current ? order.indexOf(current) : -1;
   return order[(i + 1) % order.length];
+}
+
+/** The seat before `current` in `order`, wrapping round; the last seat when `current` isn't one (or there's none). */
+export function prevInTurn(order: readonly Id[], current: Id | null | undefined): Id | undefined {
+  if (!order.length) return undefined;
+  const i = current ? order.indexOf(current) : -1;
+  return order[i < 0 ? order.length - 1 : (i - 1 + order.length) % order.length];
+}
+
+/** An adventure that takes turns (RpgRound.turns, HOST-UX-SPEC 3.4) is being played: whose turn it is is the picker. */
+export function rpgTurns(game: Game, session: Pick<Session, 'phase' | 'currentRound'>): boolean {
+  const r = game.rounds[session.currentRound];
+  return session.phase === 'rpg' && isRpg(r) && !!r.turns;
+}
+
+/**
+ * Such an adventure's next turn (with -1, the turn before): the next seat's, from whoever's it is (the first seat when
+ * it's nobody's, or theirs who left). Returns whose it is now (undefined: no players).
+ */
+export function rpgTurn(session: Pick<Session, 'players' | 'currentPickerId'>, delta: 1 | -1 = 1): Id | undefined {
+  const order = turnOrderOf(session);
+  const now = session.currentPickerId && order.includes(session.currentPickerId) ? session.currentPickerId : null;
+  const id = now ? (delta > 0 ? nextInTurn(order, now) : prevInTurn(order, now)) : order[0];
+  if (id) session.currentPickerId = id;
+  return id;
 }
 
 /**

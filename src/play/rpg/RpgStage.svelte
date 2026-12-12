@@ -49,6 +49,8 @@
   import MusicPlayer from './MusicPlayer.svelte';
   import StatsStrip from './StatsStrip.svelte';
   import { aboveStrip } from '../stagefit';
+  import { textOn } from '../../lib/colors';
+  import { rpgTurns, whosUp } from '../../lib/picker';
 
   let {
     game,
@@ -128,6 +130,8 @@
   const stripPlayers = $derived(session.players.length > 12 && party ? session.players.filter((p) => party.members.includes(p.id)) : session.players);
   const bar = $derived(game.theme?.scoreBar ?? 'bottom');
   const placeCaption = $derived(!!game.settings.stream?.placeCaption);
+  /** Whose turn it is, in an adventure that takes turns (HOST-UX-SPEC 3.4): “Cat’s turn” at the stage's top. */
+  const turn = $derived(rpgTurns(game, session) ? session.players.find((p) => p.id === whosUp(game, session)) : undefined);
   /** The track playing now (the first pane's screen's, else its map's): the host works it out the same way. */
   const music = $derived(musicAt(game, session));
 
@@ -692,6 +696,13 @@
         ><StatsStrip {game} {session} players={stripPlayers} host={!!onavatar} draggable={!!onavatar} /></div
       >
     {/if}
+    {#if turn}
+      <!-- (At the top in the middle, over the screen and clear of a pane's name at the top left; at the bottom when the strip is
+           at the top.) -->
+      <div class="turn-banner" class:low={bar === 'top'} data-rpg-turn style:background={turn.color} style:color={textOn(turn.color)}>
+        {turn.name}’s turn
+      </div>
+    {/if}
     {#if st.mapShown}
       <div class="map-ov bar-{bar}" style:--strip="{stripH}px" transition:fade={{ duration: 200 }}>
         <MapView {world} {st} reveals={session.reveals} players={session.players} audience fit focus={panes[0]} />
@@ -753,6 +764,26 @@
       48px 'Anton',
       'Oswald',
       sans-serif;
+  }
+  .turn-banner {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    top: 20px;
+    z-index: 20;
+    padding: 4px 20px;
+    border-radius: 12px;
+    border: 4px solid #000;
+    font:
+      38px 'Anton',
+      'Oswald',
+      sans-serif;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .turn-banner.low {
+    top: auto;
+    bottom: 20px;
   }
   .pane-label.place {
     z-index: 20;

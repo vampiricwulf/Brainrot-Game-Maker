@@ -2129,6 +2129,12 @@ export interface RpgRound extends RoundRules {
   /** Where the party starts, if the world hasn't been played yet (default: the primary map's first screen). */
   start?: ScreenRef;
   hostNotes?: string;
+  /**
+   * Players take turns (HOST-UX-SPEC 3.4): whose turn it is is who's up (picker.ts whosUp, kept in
+   * `session.currentPickerId`, in seat order from the first player); the stage shows “Cat’s turn”, the blue button is
+   * Next turn ▶, and dice, shops and “Host picks who” start on them. Left out: no turns, as before.
+   */
+  turns?: true;
 }
 
 /** A player's avatar on a screen. */
@@ -3480,6 +3486,8 @@ function repairGame(g: Game): void {
         if (z.actions !== undefined) z.actions = ownIds<Action>(z.actions);
         if (z.leaveEndsTurn !== undefined && z.leaveEndsTurn !== true) delete z.leaveEndsTurn;
       }
+    } else if (isRpg(r)) {
+      if (r.turns !== undefined && r.turns !== true) delete r.turns;
     }
     repairRoundRules(r);
   }

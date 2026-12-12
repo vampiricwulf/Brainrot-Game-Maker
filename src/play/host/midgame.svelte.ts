@@ -12,7 +12,8 @@ import { sidesOn } from '../../lib/partner';
 import { startStep } from '../../lib/toolset';
 import { step } from '../../lib/history.svelte';
 import { fixedPlayers, playerFixes, type RosterRow } from '../roster';
-import { regroupAll, rpgNow } from '../rpg/hostops';
+import { regroupAll, rpgNow, rpgTurnNow } from '../rpg/hostops';
+import { rpgTurns } from '../../lib/picker';
 import { currentPlayer, HOP_MS, turnPlayed, wayToward, waysNow, waysOn, type ArrowWay } from '../../lib/boardgame';
 import { spaceSeen } from '../../lib/hidden';
 import {
@@ -379,6 +380,8 @@ export function createMidgame(host: MidgameHost) {
 
   /** Next turn ▶ (◀ Previous turn: -1): a skip or a Roll again is said, it isn't simply the next player's turn. */
   function boardTurn(delta: 1 | -1): void {
+    // (An adventure that takes turns, HOST-UX-SPEC 3.4: the next seat's turn, one step.)
+    if (rpgTurns(game, session)) return rpgTurnNow(session, delta);
     const t = turnNow(game, session, delta);
     if (t) toast(t, 4000);
   }

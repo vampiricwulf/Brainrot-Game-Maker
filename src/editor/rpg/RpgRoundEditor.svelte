@@ -13,6 +13,7 @@
   import RoundRulesFields from '../RoundRulesFields.svelte';
 
   let { round }: { round: RpgRound } = $props();
+  const TURNS_HINT = 'The stage shows whose turn it is, the blue button is Next turn ▶, and dice, shops and “Host picks who” start on that player';
   const game = $derived(app.game);
   const world = $derived(worldById(game, round.world));
   const sharing = $derived(rpgRounds(game).filter((r) => r.world === round.world && r.id !== round.id).length);
@@ -106,6 +107,21 @@
       </label>
     </div>
     <p class="muted small">An adventure is a map of screens (places) the players walk between.</p>
+    <!-- The round's rule (HOST-UX-SPEC 3.4): off, as before. -->
+    <label class="check small" title={TURNS_HINT}
+      ><input
+        type="checkbox"
+        checked={!!round.turns}
+        data-rpg-turns
+        onchange={(e) => {
+          const on = e.currentTarget.checked;
+          step(`Players take turns: ${on ? 'on' : 'off'}`, () => {
+            if (on) round.turns = true;
+            else delete round.turns;
+          });
+        }}
+      /> Players take turns</label
+    >
     <RoundRulesFields {round} />
     {#if sharing}
       <p class="muted small" data-world-shared>

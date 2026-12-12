@@ -1347,6 +1347,8 @@ function enterRound(session: Session, game: Game, index: number): void {
   if (isRpg(round)) {
     session.phase = 'rpg';
     ensureWorld(session, game, round);
+    // (Players take turns, HOST-UX-SPEC 3.4: the first seat's turn as it's first entered; coming back keeps whose it was.)
+    if (round.turns && !shown(target) && session.players[0]) session.currentPickerId = session.players[0].id;
     return;
   }
   if (isBoardGame(round)) {

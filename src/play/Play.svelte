@@ -7561,6 +7561,10 @@
     } else if (session.phase === 'board' && !e.shiftKey && mainNow?.clickOnly) {
       // A played-out board goes on only from its button (N mashed after the last clue mustn't jump on stream).
       hint(clickToGoOn(mainNow.verb.label));
+    } else if (session.phase === 'rpg' && mainNow?.id === 'turn') {
+      // An adventure that takes turns (HOST-UX-SPEC 3.4): N is Next turn ▶, through the check; Shift+N the turn before.
+      if (e.shiftKey) boardTurn(-1);
+      else goOn('n', mainNow);
     } else if (session.phase === 'rpg' && !e.shiftKey) {
       // An RPG round has no blue button: N never leaves it, it says where the way on is.
       const here = game.rounds[session.currentRound];

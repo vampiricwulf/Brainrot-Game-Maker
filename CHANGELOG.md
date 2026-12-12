@@ -29,6 +29,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Board game: a round rule "Spaces act by themselves", on for every new board game and in the built-in templates: after a roll the piece moves, and points, tokens, moves, skipped turns and "roll again" happen as it passes or lands, each one step Ctrl+Z takes back. Games you already have keep confirming.
 - Board game: the stage says what a space did, in a line under the turn banner ("Ann: Coins +2", "Bob skips a turn"; "?" for a secret space not shown yet, "a token" for a 🔒 one), and the move's die sits small in the board's corner so the board and the pieces stay in sight.
 - A roll can carry its results ("5 or more: escape"), on a space, a zone or an object. A zone's turn is its roll, with a tick "Leaving ends the turn".
+- Adventure: a round rule "Players take turns": the stage shows whose turn it is, the blue button is Next turn ▶ (N, Shift+N the turn before), and an object's "Host picks who" buttons go to them.
 
 ### Changed
 

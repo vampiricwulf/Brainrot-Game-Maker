@@ -59,6 +59,7 @@ import {
 import { isRespin, needsSource, sliceLabel } from '../../lib/tools';
 import { boardNow, decidingAction, isMover, landingRan, moverDiceName, moverResult, passOwed, passRan, selfRuns, zoneOf, zoneRollOf } from '../boardgame/bgops';
 import { resultHead, resultWords, rollRow } from './rollresult';
+import { rpgTurns, whosUp } from '../../lib/picker';
 import { awardJob } from '../flow';
 import { CHECK_GUARD_MS, KEY_GUARD_MS } from './guard';
 import type { FlowPlace } from './slots.svelte';
@@ -608,6 +609,7 @@ export function mainStep(c: GoCtx): Step | null {
     return { id: 'nextround', verb: onVerb(c.game, s.currentRound), run: c.act.nextRound, clickOnly: true };
   }
   if (s.phase === 'boardgame') return turnStep(c);
+  if (s.phase === 'rpg') return rpgTurnStep(c);
   // A board played out goes on only from a click (N mashed after the last clue mustn't jump on stream).
   if (s.phase === 'board')
     return roundComplete(s, c.game) ? { id: 'nextround', verb: onVerb(c.game, s.currentRound), run: c.act.nextRound, clickOnly: true } : null;
@@ -2150,6 +2152,20 @@ export const boardKeyAsks = (was: BoardPress | null, now: number, step: Pick<Ste
   !step.busy && !checkOpen && !!was && now - was.at < KEY_GUARD_MS && was.label !== step.verb.label;
 
 export const PICK_WAY = 'Pick the way: an arrow key, its button, or its space on the stage';
+
+/**
+ * An adventure that takes turns (HOST-UX-SPEC 3.4): Next turn ▶ (N), ◀ Previous turn (Shift+N) beside it. None without
+ * the round's rule: an adventure's way on is its own click. Leaving it stays that click.
+ */
+function rpgTurnStep(c: GoCtx): Step | null {
+  if (!rpgTurns(c.game, c.session) || !c.session.players.length) return null;
+  const up = whosUp(c.game, c.session);
+  const who = up ? name(c, up) : null;
+  return n(FLOW.nextTurn, 'turn', c.act.nextTurn, {
+    also: [{ verb: VERBS.prevTurn, run: c.act.prevTurn }],
+    ...(who ? { nothing: `✓ ${who}’s turn is played` } : {}),
+  });
+}
 
 /**
  * A board game's turn (HOST-UX-SPEC 3.2): the blue button walks it. 🎲 Roll ▶ (🎡 Spin ▶), 🎲 Rolling…, ▶ Move Ann: 5,

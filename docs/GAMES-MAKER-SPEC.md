@@ -362,7 +362,7 @@ beside a rule the round being played sets otherwise) are `rulesgist.ts`'s. `repa
 | Term | Meaning |
 |---|---|
 | **World** | A self-contained adventure: maps, screens and their objects (the tokens, stats and shops it uses are the game's). Stored at game level (`game.worlds`), so several rounds can share one world. Example: an RPG round, then a Jeopardy break, then back to the adventure, with everything where it was left. |
-| **RPG round** | A round in `rpg` mode. It points at a world and says where the party starts (or continues from). |
+| **RPG round** | A round in `rpg` mode. It points at a world and says where the party starts (or continues from). Its rule **Players take turns** (`turns`) gives it turns, as a board game has: whose turn it is (the picker, in seat order) is on the stage, the blue button is Next turn ▶, and dice, shops and "Host picks who" start on them. |
 | **Map** | A grid of screens. Each world has one **primary map** and any number of **other maps** (dungeons, shops, interiors, the Shadow Realm). They are usually unconnected, and doorways link them. A map can be one screen (a shop interior). |
 | **Screen** | One cell of a map: a slide (background plus elements) with classes on its objects. It is what the audience sees when the party is there. |
 | **Object** | A slide element with an optional **class** (doorway, a pile of tokens, NPC…) and class data. Plain elements are scenery. |
@@ -1061,6 +1061,7 @@ Everything the host can do without prep:
 |---|---|
 | Numpad 1–9 / Q W E A D Z X C (with the pad focused, or holding Alt) | Move the party in 8 directions |
 | G | Regroup everyone to the focused screen |
+| N / Shift+N | With Players take turns: Next turn ▶ / ◀ Previous turn |
 | M | Show/hide the audience map |
 | Tab / Shift+Tab | Next/previous party (focus) |
 | I | Open the selected player's sheet |

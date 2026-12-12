@@ -1183,7 +1183,11 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
 
    **Who's up** is the one player whose go it is now: on a board (and in every round that isn't a board game) the
    picker (`Session.currentPickerId`, which can be nobody); in a board game whose turn it is (its round's
-   `BoardGameState.order[turn]`). It is a read (`src/lib/picker.ts` `upKind` / `whosUp`) and one set of verbs
+   `BoardGameState.order[turn]`). An adventure with the round's rule Players take turns (`RpgRound.turns`, HOST-UX-SPEC
+   3.4) keeps its turn as the picker, in seat order (`rpgTurns` / `rpgTurn`), the first seat's as the round is first
+   entered: the stage's banner "Cat's turn" (`data-rpg-turn`), ★ on their chip, the blue button Next turn ▶ (`N`, id
+   `turn`) with ◀ Previous turn (`Shift+N`), each one step (`rpgTurnNow`); an object's "Host picks who" buttons with
+   nobody picked on its card go to them when they're on its screen (`objectActs`). It is a read (`src/lib/picker.ts` `upKind` / `whosUp`) and one set of verbs
    (`src/play/whosup.ts` `makeUp` / `passUp` / `rollUp`), never a third field: the two stores stay apart. `P` then a
    number makes that player up (★ the picker; 🎲 their turn, under a board game's title card it waits as ▶ Move does);
    `Shift+P` passes it on (★ Next seat picks; in a board game Next turn ▶ through its check, only while the blue button

@@ -16,6 +16,7 @@
   import InlineAsk from '../host/InlineAsk.svelte';
   import Peek from '../host/Peek.svelte';
   import { nameSecret, objectActs, objectName, objectSay, removeObject, setObjectShown, type ObjectAct } from './hostops';
+  import { rpgTurns, whosUp } from '../../lib/picker';
 
   let {
     el,
@@ -60,7 +61,10 @@
   const here = $derived(session.players.filter((p) => st.positions[p.id]?.screen === screen.id).map((p) => p.id));
   /** Picked by the host (on this card, or selected): null means nobody was, so it's for everyone here. */
   const picked = $derived(chosen ?? (ctx.selected.length ? ctx.selected : null));
-  const who = $derived(picked ?? here);
+  /** In an adventure that takes turns (HOST-UX-SPEC 3.4), nobody picked: whose turn it is, when they're here. */
+  const up = $derived(rpgTurns(game, session) ? whosUp(game, session) : undefined);
+  const auto = $derived(up && here.includes(up) ? [up] : here);
+  const who = $derived(picked ?? auto);
   const title = $derived(objectName(el));
   /** 🫣 Peek on: its name and buttons here (in one window viewers see them too); off when the card closes. */
   let unmasked = $state(false);
@@ -202,13 +206,13 @@
         >{/if}
     </div>
     <div class="row who">
-      <span class="muted small">For{picked ? '' : ' everyone here'}:</span>
+      <span class="muted small">For{picked ? '' : auto === here ? ' everyone here' : ' whose turn it is'}:</span>
       {#each session.players as p (p.id)}
         {@const on = !!picked?.includes(p.id)}
         <!-- Everyone here (nobody picked) is outlined, not filled: clicking one picks just them. -->
         <button
           class="chip"
-          class:auto={!picked && here.includes(p.id)}
+          class:auto={!picked && auto.includes(p.id)}
           style:border-color={p.color}
           style:background={on ? p.color : undefined}
           style:color={on ? textOn(p.color) : undefined}

@@ -50,7 +50,8 @@ import {
   worldById,
 } from '../../lib/rpg';
 import { bounds, catchable, type Box } from '../../lib/layers';
-import { applyScore, nameList, score } from '../../lib/session';
+import { applyScore, nameList, playerName, score } from '../../lib/session';
+import { rpgTurn, rpgTurns, whosUp } from '../../lib/picker';
 import {
   addStat,
   barSaysNothing,
@@ -716,7 +717,10 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
   const secret = nameSecret(found.seen, st, screen, el);
   const title = objectName(el);
   const here = session.players.filter((p) => st.positions[p.id]?.screen === screen.id).map((p) => p.id);
-  const who = picked ?? here;
+  // (An adventure that takes turns, HOST-UX-SPEC 3.4: with nobody picked on the card, its buttons start on whose turn it
+  // is, when they're here.)
+  const up = rpgTurns(game, session) ? whosUp(game, session) : undefined;
+  const who = picked ?? (up && here.includes(up) ? [up] : here);
   const whoNames = names(session, who) || 'nobody';
   const teams = !!run.teams;
   const ctx: RunContext = {
@@ -1902,4 +1906,18 @@ export function useToken(game: Game, session: Session, playerId: string, tokenId
     viewer: w.viewer,
     ...offersIn(session),
   });
+}
+
+/**
+ * An adventure that takes turns (HOST-UX-SPEC 3.4): Next turn ▶ (◀ Previous turn: -1), the next seat's turn as one
+ * step (“Cat’s turn”), said to screen readers.
+ */
+export function rpgTurnNow(session: Session, delta: 1 | -1 = 1): void {
+  if (!session.players.length) return;
+  const after = { players: session.players, currentPickerId: session.currentPickerId };
+  const id = rpgTurn(after, delta);
+  if (!id) return;
+  const text = `${playerName(session, id)}’s turn`;
+  logged(session, text, () => rpgTurn(session, delta));
+  announce(text);
 }
