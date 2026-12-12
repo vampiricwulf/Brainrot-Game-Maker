@@ -1,13 +1,15 @@
 <!--
   One player's tokens and stats, under their row in 👥 Players (in every round): their stats (text, Yes/no, tags; a
-  game's or an opponent's token is on 👥 Players' 🏦 The game line instead), one row of token chips (− n ＋, a one-of-a-kind
-  one by its picture and name; right-click or ▾ for the one token menu, hostops.ts tokenMenu: − 1 · ＋ 1 · ✎ Set…,
-  ▶ Spend, Wear, Give to…, ⬇ Drop here and 👁 Show on the plates, its questions asked under the chip in TokenAsk;
-  drag a chip onto another player's card or plate to give it, or onto the stage to drop it in an RPG round), ＋ Token…,
-  their sheet on screen, and in an RPG round knocked out and hidden. In one window a 🔒 stat, masked, has a ✎ Set… that
-  asks its new value (never showing the one it has). A 🔒 token's 🔒 is a button where 👁 Show on the plates is offered:
-  it asks "Reveal 💍 Cursed ring to viewers?" under the card (in one window "Reveal 🔒 Token 2 to viewers?", never its
-  name), 👁 Reveal or Not yet. Every change is one undoable step.
+  game's or an opponent's token is on 👥 Players' 🏦 The game line instead), their tokens one line a token (hostops.ts
+  tokenLines, the same lines as their right-click menu's and the 🏦 Bank's "What Ann holds": docs/HOST-UX-SPEC.md 4.4):
+  "🧪 Potion ×2", a press or a right-click opening the one token menu (hostops.ts tokenMenu: − 1 · ＋ 1 · ✎ Set…,
+  ▶ Spend, Wear, Give to…, ⬇ Drop here and 👁 Show on the plates, its questions asked under the card in TokenAsk), its
+  ▶ Spend on the line when spending it does something; drag a line onto another player's card or plate to give one, or
+  onto the stage to drop it in an RPG round), ＋ Give a token… (any token of the game, or ＋ New token…), their sheet on
+  screen, and in an RPG round knocked out and hidden. In one window a 🔒 token is a masked chip as before ("🔒 Token 2"
+  − ••• ＋ ▾), and a 🔒 stat, masked, has a ✎ Set… that asks its new value (never showing the one it has). A 🔒 token's
+  🔒 is a button where 👁 Show on the plates is offered: it asks "Reveal 💍 Cursed ring to viewers?" under the card (in
+  one window "Reveal 🔒 Token 2 to viewers?", never its name), 👁 Reveal or Not yet. Every change is one undoable step.
 -->
 <script module lang="ts">
   /**
@@ -41,7 +43,19 @@
   import TokenAsk from '../host/TokenAsk.svelte';
   import Peek from '../host/Peek.svelte';
   import { dragDone, dropHover, itemDrag } from '../dragdrop.svelte';
-  import { bankMake, bumpStat, giveTo, revealAsk, setStatNow, showNow, tokenMenu as oneTokenMenu, type TokenAskReq } from './hostops';
+  import {
+    bankMake,
+    bumpStat,
+    giveTo,
+    revealAsk,
+    setStatNow,
+    showNow,
+    TOKEN_LINE_HINT,
+    tokenLines,
+    tokenMenu as oneTokenMenu,
+    type TokenAskReq,
+  } from './hostops';
+  import { GIVE_A_TOKEN } from '../playermenu';
   import TokenBox from '../../lib/TokenBox.svelte';
   import { tokenDraft, type TokenDraft } from '../../lib/newtoken';
 
@@ -162,12 +176,12 @@
   });
   /**
    * 👁 Reveal: on the plates (and the sheets) for every holder, for this show, as one step (Ctrl+Z hides it again). The
-   * 🔒 that asked goes with the ask, so the keys go to the chip's ▾ (else they'd fall to the page, Tab starting over).
+   * 🔒 that asked goes with the ask, so the keys go to its line (a masked chip's ▾; else they'd fall to the page, Tab starting over).
    */
   function revealNow(id: string): void {
     ask = null;
     showNow(game, session, id, true);
-    void tick().then(() => cardEl?.querySelector<HTMLElement>(`[data-token="${CSS.escape(id)}"] .more`)?.focus({ preventScroll: true }));
+    void tick().then(() => cardEl?.querySelector<HTMLElement>(`[data-token="${CSS.escape(id)}"] :is(.more, .ln)`)?.focus({ preventScroll: true }));
   }
   /** A token or a stat (a masked stat's ✎ Set… asks too). */
   const fieldOf = (id: string) => playerFields(live).find((f) => f.id === id);
@@ -186,6 +200,24 @@
     set(f, typeof v === 'boolean' ? v : f.type === 'tags' ? tagsOf(v) : v);
   }
   const say = (text: string | null) => text && toast(text, 3000);
+
+  /**
+   * Their token lines (hostops.ts tokenLines, the same as their menu's and the Bank's "What Ann holds"), by token: one
+   * a token viewers may see as the card shows it now (🫣 Peek held: the host's eyes), its questions asked under it.
+   */
+  const lineOf = $derived(
+    new Map(
+      tokenLines(game, session, p.id, {
+        viewer,
+        oneWindow: hide,
+        home: 'card',
+        pos: !!pos,
+        selected,
+        say: (t) => say(t),
+        ask: (req) => (ask = { what: 'token', req }),
+      }).map((l) => [l.id, l]),
+    ),
+  );
 
   /** ± on a token: one step (hostops.ts bumpStat), "Ann’s tokens changed" for a 🔒 one in one window. */
   function bump(f: StatField, delta: number): void {
@@ -244,6 +276,13 @@
       }),
       from,
     );
+  }
+
+  /** A token's line (or a masked chip's face) dragged: one of it goes where it's dropped. */
+  function dragLine(ev: DragEvent, f: StatField): void {
+    itemDrag.now = { from: p.id, entryId: f.id, n: 1 };
+    ev.dataTransfer?.setData('text/x-token', f.id);
+    if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'move';
   }
 
   /** A token from another player's card or plate, or from the 🏦 Bank, dragged over this one: it would go to them. */
@@ -319,72 +358,65 @@
       </span>
     {/each}
     {#each tokens as f (f.id)}
-      {@const n = count(f)}
-      {@const w = worn(f)}
-      {@const nm = label(f)}
       {@const masked1 = hid(f)}
-      {@const fc = face(f)}
-      {@const drags = chipFacts(n, w, masked1, !!f.unique).drags}
-      {@const about = masked1 ? undefined : (f.hostNotes ?? f.description)}
+      {@const l = lineOf.get(f.id)}
+      {@const nm = label(f)}
       {@const rv = reveal(f)}
-      <!-- A chip: its face (picture, emoji or name), − n ＋, how many are worn; right-click or ▾ for the rest. Only the
-           face drags (a press on − ＋ or the box that moves a little is still a press). -->
-      <span class="tk" class:held={!chipAtZero(f)} data-stat={f.id} data-token={f.id} role="group" aria-label={nm} oncontextmenu={(ev) => tokenMenu(ev, f)}>
-        <!-- (Masked, "🔒 Token 2": its 🔒 first, as a button where it can be revealed, then the face "Token 2" (the space
-             between them kept, so its words still read "🔒 Token 2"); else after its name. Outside the face, which drags
-             and is cut short with "…".) -->
-        {#if rv && masked1}{@render lock(f.id, rv.label)}{/if}
-        <span
-          class="k"
-          draggable={drags ? 'true' : undefined}
-          ondragstart={(ev) => {
-            itemDrag.now = { from: p.id, entryId: f.id, n: 1 };
-            ev.dataTransfer?.setData('text/x-token', f.id);
-            if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'move';
-          }}
-          ondragend={dragDone}
-          role="presentation"
-          title="{nm}{about ? `: ${about}` : ''} ({masked1 ? 'kept off stream here: 🫣 Peek shows it, viewers see it too' : whereWords(f)}){drags
-            ? ` · drag onto another player’s card or plate to give one${pos ? ' (onto the stage: ⬇ drops it here)' : ''}`
-            : ''}"
-        >
-          {#if masked1}{rv ? nm.replace(/^🔒 /, '') : nm}{:else}{#if fc.pic}<img src={fc.pic} alt="" draggable="false" />{/if}{#if fc.emoji}<span class="em"
-                >{fc.emoji}</span
-              >{/if}{#if fc.name}{fc.name}{/if}{hostOnly(f) && !rv ? ' 🔒' : ''}{/if}
-        </span>
-        {#if rv && !masked1}{@render lock(f.id, rv.label)}{/if}
-        <button class="tiny" onclick={() => bump(f, -1)} aria-label="{p.name} {nm} minus 1">−</button>
-        {#if masked1}
-          <!-- One window: its count stays off stream (± still work, unseen) but while 🫣 Peek is held. -->
+      {#if masked1}
+        {@const n = count(f)}
+        {@const w = worn(f)}
+        {@const drags = chipFacts(n, w, masked1, !!f.unique).drags}
+        <!-- One window, a 🔒 one: a chip, "🔒 Token 2" then − ••• ＋ and ▾ (its count stays off stream; ± still work,
+             unseen), right-click or ▾ for the rest. Only the face drags. -->
+        <span class="tk" class:held={!chipAtZero(f)} data-stat={f.id} data-token={f.id} role="group" aria-label={nm} oncontextmenu={(ev) => tokenMenu(ev, f)}>
+          <!-- (Its 🔒 first, as a button where it can be revealed, then the face "Token 2" (the space between them kept, so
+               its words still read "🔒 Token 2"). Outside the face, which drags and is cut short with "…".) -->
+          {#if rv}{@render lock(f.id, rv.label)}{/if}
+          <span
+            class="k"
+            draggable={drags ? 'true' : undefined}
+            ondragstart={(ev) => dragLine(ev, f)}
+            ondragend={dragDone}
+            role="presentation"
+            title="{nm} (kept off stream here: 🫣 Peek shows it, viewers see it too){drags
+              ? ` · drag onto another player’s card or plate to give one${pos ? ' (onto the stage: ⬇ drops it here)' : ''}`
+              : ''}">{rv ? nm.replace(/^🔒 /, '') : nm}</span
+          >
+          <button class="tiny" onclick={() => bump(f, -1)} aria-label="{p.name} {nm} minus 1">−</button>
           <span class="hid" title="Kept off stream here: 🫣 Peek shows it (viewers see it too)">•••</span>
-        {:else if !f.unique}
-          <!-- Its max is in the tooltip (the stats strip's bar shows it too). -->
-          <input
-            class="sn"
-            type="number"
-            value={n}
-            aria-label="{p.name} {nm}"
-            title={f.max === undefined ? undefined : `Up to ${f.max}`}
-            onchange={(e) => {
-              // Emptied (to type another): the token stays as it was.
-              if (e.currentTarget.value.trim()) set(f, e.currentTarget.value);
-              // Kept within min and max: the box shows what it became (even when that's what it was).
-              e.currentTarget.value = String(count(f));
-            }}
-            onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-          />
-        {:else}
-          <span class="held-n" title={n ? `${p.name} holds it` : `${p.name} doesn’t hold it`}>{n ? '✔' : '—'}</span>
-        {/if}
-        <button class="tiny" onclick={() => bump(f, 1)} aria-label="{p.name} {nm} plus 1">＋</button>
-        {#if w && !masked1}<span class="worn" title="How many they wear">({w} worn)</span>{/if}
-        <button
-          class="tiny more"
-          aria-label="{nm}: more"
-          title="Spend, wear, give, drop, set, show on the plates (or right-click it)"
-          onclick={(ev) => tokenMenu(ev, f, ev.currentTarget)}>▾</button
-        >
-      </span>
+          <button class="tiny" onclick={() => bump(f, 1)} aria-label="{p.name} {nm} plus 1">＋</button>
+          <button
+            class="tiny more"
+            aria-label="{nm}: more"
+            title="Spend, wear, give, drop, set, show on the plates (or right-click it)"
+            onclick={(ev) => tokenMenu(ev, f, ev.currentTarget)}>▾</button
+          >
+        </span>
+      {:else if l}
+        {@const fc = face(f)}
+        {@const about = f.hostNotes ?? f.description}
+        <!-- A line (hostops.ts tokenLines, the same as their menu's and the Bank's): "🧪 Potion ×2", a press (or a
+             right-click) opening its token menu, then its ▶ Spend when spending it does something. It drags while they
+             hold some: onto another player's card or plate to give one. -->
+        <span class="tk line1" data-stat={f.id} data-token={f.id} data-token-line role="group" aria-label={nm} oncontextmenu={(ev) => tokenMenu(ev, f)}>
+          <button
+            class="ln"
+            draggable={l.n > 0 ? 'true' : undefined}
+            ondragstart={(ev) => dragLine(ev, f)}
+            ondragend={dragDone}
+            title="{TOKEN_LINE_HINT}{about ? ` · ${about}` : ''} ({whereWords(f)}){l.n > 0
+              ? ` · drag onto another player’s card or plate to give one${pos ? ' (onto the stage: ⬇ drops it here)' : ''}`
+              : ''}"
+            onclick={(ev) => tokenMenu(ev, f, ev.currentTarget)}
+            >{#if fc.pic}<img src={fc.pic} alt="" draggable="false" />{/if}{l.label}{hostOnly(f) && !rv ? ' 🔒' : ''}</button
+          >
+          {#if rv}{@render lock(f.id, rv.label)}{/if}
+          {#if l.spend}
+            {@const sp = l.spend}
+            <button class="ln spend" title={sp.hint} disabled={sp.disabled} onclick={sp.onclick}>{sp.label}</button>
+          {/if}
+        </span>
+      {/if}
     {/each}
     <select
       class="tiny add"
@@ -397,7 +429,7 @@
         addNew(v);
       }}
     >
-      <option value="">＋ Token…</option>
+      <option value="">{GIVE_A_TOKEN}</option>
       {#each offered as f (f.id)}<option value={f.id}>{label(f)}</option>{/each}
       <option value="*" title="A token for tonight (💾 Keep for next time is on its menu)">＋ New token…</option>
     </select>
@@ -554,15 +586,6 @@
     text-align: center;
     opacity: 0.7;
   }
-  /* A stat's number: − and ＋ do what the box's spinners would, so they're hidden (they'd cover the number). */
-  .sn {
-    width: 52px;
-    padding: 1px 3px;
-    appearance: textfield;
-  }
-  .sn::-webkit-inner-spin-button {
-    display: none;
-  }
   .tk .tiny {
     padding: 1px 4px;
   }
@@ -587,23 +610,33 @@
   .tk .k[draggable='true'] {
     cursor: grab;
   }
-  .tk img {
+  /* A token's line (docs/HOST-UX-SPEC.md 4.4): its words a button opening its menu, then ▶ Spend; 28px tall (32 on a
+     touch screen). No chip border: each button is one. */
+  .tk.line1 {
+    padding: 0;
+    border: none;
+    gap: 4px;
+  }
+  .ln {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 28px;
+    padding: 2px 10px;
+    font-size: 12px;
+    border-radius: 999px;
+    white-space: nowrap;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ln[draggable='true'] {
+    cursor: grab;
+  }
+  .ln img {
     height: 18px;
     width: 18px;
     object-fit: contain;
-    vertical-align: middle;
-    margin-right: 2px;
-  }
-  .tk .em {
-    margin-right: 2px;
-  }
-  .worn {
-    opacity: 0.8;
-  }
-  .held-n {
-    min-width: 18px;
-    text-align: center;
-    opacity: 0.85;
   }
   .more {
     padding: 1px 3px;
@@ -615,6 +648,9 @@
   @media (hover: none) {
     .tk .lock {
       min-width: 32px;
+      min-height: 32px;
+    }
+    .ln {
       min-height: 32px;
     }
   }

@@ -27,7 +27,7 @@
   import { gameFields, lastAction, stepText } from '../../lib/toolset';
   import { touchScreen } from '../../lib/touch.svelte';
   import { PANEL_VIEWER, panelViewer, statSeenBy } from '../../lib/visibility';
-  import { bankGive, bankMake, bumpStat, showItems, tokenMenu } from '../rpg/hostops';
+  import { bankGive, bankMake, bumpStat, showItems, TOKEN_LINE_HINT, tokenLines, tokenMenu } from '../rpg/hostops';
   import TokenBox from '../../lib/TokenBox.svelte';
   import { tokenDraft, type TokenDraft } from '../../lib/newtoken';
   import { prizeHeldBack } from '../../lib/prizes';
@@ -318,6 +318,25 @@
     dropMenu(e, lines);
   }
 
+  /**
+   * "What Ann holds" (the tools row's Bank, one player picked): her token lines (hostops.ts tokenLines, the same as her
+   * menu's and her card's in 👥 Players: docs/HOST-UX-SPEC.md 4.4), a press opening that token's menu, its ▶ Spend
+   * beside it. As the Bank sees them: in one window no 🔒 one (but while 🫣 Peek is on).
+   */
+  const holder = $derived(inTools && here.length === 1 ? session.players.find((p) => p.id === here[0]) : undefined);
+  const holds = $derived(
+    holder
+      ? tokenLines(game, session, holder.id, {
+          viewer,
+          oneWindow: !dual,
+          home: 'card',
+          selected: here,
+          ask: (a) => (setMake(null), setAsk(a)),
+          say: (t) => say(t),
+        })
+      : [],
+  );
+
   /** Find a token's Enter: with one token left, it's pressed. */
   function findKey(e: KeyboardEvent): void {
     if (e.key !== 'Enter') return;
@@ -418,6 +437,20 @@
           {/snippet}
         </TokenBox>
       {/key}
+    </div>
+  {/if}
+  {#if holder}
+    <div class="holds" data-bank-holds>
+      <span class="muted">{holds.length ? `What ${holder.name} holds:` : `${holder.name} holds no tokens`}</span>
+      {#each holds as l (l.id)}
+        <span class="chip" data-holds-token={l.id}>
+          <button class="tok line" title={TOKEN_LINE_HINT} onclick={(e) => dropMenu(e, l.menu())}>{l.label}</button>
+          {#if l.spend}
+            {@const sp = l.spend}
+            <button class="tok line" title={sp.hint} disabled={sp.disabled} onclick={sp.onclick}>{sp.label}</button>
+          {/if}
+        </span>
+      {/each}
     </div>
   {/if}
   {#if gameTokens.length}
@@ -584,6 +617,19 @@
   .nm {
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  /* "What Ann holds": her token lines, a row that wraps. */
+  .holds {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+  }
+  .holds .chip {
+    gap: 4px;
+  }
+  .tok.line {
+    min-height: 28px;
   }
   .prizes,
   .none {

@@ -595,8 +595,11 @@ try {
       await host.keyboard.press('i');
       const players = host.getByRole('dialog', { name: 'Players' });
       await players.waitFor();
-      await players.getByRole('group', { name: "Ann's card" }).getByRole('button', { name: 'Orb: more' }).click();
-      await host.locator('.cm[role="menu"]').getByRole('menuitem', { name: '▶ Spend 1' }).click();
+      await players
+        .getByRole('group', { name: "Ann's card" })
+        .locator('[data-token-line]', { hasText: 'Orb' })
+        .getByRole('button', { name: '▶ Spend', exact: true })
+        .click();
       await stageBoxIn(host).locator('[data-asked]').getByText('Riddle-orb question').waitFor();
       // (👥 Players closed once the question is up, if it's still open: its own Esc, never the pop-up's.)
       await sleep(300);

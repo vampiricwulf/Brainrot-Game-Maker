@@ -34,7 +34,9 @@ function playing(make: (game: Game) => Game['rounds'][number], selected: string[
   return { game, session, host, asked };
 }
 const labels = (items: MenuEntry[]) =>
-  items.map((i) => ('label' in i ? i.label : 'heading' in i ? i.heading : 'row' in i ? `${i.row}: ${i.items.map((x) => x.label).join(' · ')}` : '—'));
+  items.map((i) =>
+    'label' in i ? i.label : 'heading' in i ? i.heading : 'row' in i ? (i.items.length ? `${i.row}: ${i.items.map((x) => x.label).join(' · ')}` : i.row) : '—',
+  );
 const click = (items: MenuEntry[], label: string | RegExp) => {
   const i = items
     .flatMap((x): { label?: string; onclick?: () => void }[] => ('row' in x ? x.items : 'label' in x ? [x] : []))
@@ -206,9 +208,10 @@ describe('a player’s menu in every round (💠 tokens)', () => {
     expect(asked).toEqual(['rename a', 'card a']);
   });
 
-  it('their sheet, each of their tokens’ − 1 · ＋ 1 · ✎ Set… on one line after its name (a thing only while held), after its ▶ Spend when spending it does something, and their card', () => {
+  it('their sheet, one line a token they hold (a count at 0 too), “🧪 Potion ×2” with its ▶ Spend when spending it does something, ＋ Give a token…, and their card (HOST-UX-SPEC 4.4)', () => {
     const { host, asked } = stocked();
     host.askToken = (a) => asked.push(`${a.what} ${a.player} ${a.field}`);
+    host.giveToken = (id) => asked.push(`give ${id}`);
     const items = playerMenu(host, 'a');
     expect(labels(items)).toEqual([
       'Ann',
@@ -217,18 +220,20 @@ describe('a player’s menu in every round (💠 tokens)', () => {
       '✎ Set the score…',
       '—',
       '📺 Show their sheet',
-      '🎟 Tickets: − 1 · ＋ 1 · ✎ Set…',
-      'Doom: − 1 · ＋ 1 · ✎ Set…',
-      'Lives: − 1 · ＋ 1 · ✎ Set…',
-      'Stars: − 1 · ＋ 1 · ✎ Set…',
-      // (HOST-UX-SPEC 3.4: a token whose spending does something has its ▶ Spend first.)
-      'Wand: ▶ Spend 1 · − 1 · ＋ 1 · ✎ Set…',
-      'Map: ▶ Spend 1 · − 1 · ＋ 1 · ✎ Set…',
-      'Cursed ring: ▶ Spend 1 · − 1 · ＋ 1 · ✎ Set…',
+      '🎟 Tickets ×2',
+      'Doom ×7',
+      'Lives ×3',
+      'Stars ×0',
+      'Wand ×1: ▶ Spend',
+      'Map ×1: ▶ Spend',
+      'Cursed ring ×1: ▶ Spend',
+      '＋ Give a token…',
       '👥 Their sheet',
     ]);
+    // (About ten lines with three tokens: who they are, their sheet, a line a token, ＋ Give a token…, their card.)
+    expect(items.filter((i) => !('sep' in i)).length).toBe(14);
     // (Never a game's token: the Pot is on its plate, the tools row's 🏦 chip and 👥 Players' 🏦 The game.)
-    expect(labels(items)).not.toContain('Pot');
+    expect(labels(items).join(' ')).not.toContain('Pot');
     // The keys that do the same: I opens 👥 Players; Shift+I puts the selected (else the first) player's sheet up.
     const keyOf = (l: string, list = items) => {
       const i = list.find((x) => 'label' in x && x.label === l);
@@ -236,19 +241,45 @@ describe('a player’s menu in every round (💠 tokens)', () => {
     };
     expect([keyOf('👥 Their sheet'), keyOf('📺 Show their sheet')]).toEqual(['I', 'Shift+I']);
     expect(keyOf('📺 Show their sheet', playerMenu(host, 'b'))).toBeUndefined();
-    const set = items.flatMap((i) => ('row' in i ? i.items : [])).filter((i) => i.label === '✎ Set…');
-    (set[2] as { onclick: () => void }).onclick();
+    // (Each line's tooltip says what its menu has; ▶ Spend's says whose it spends.)
+    const wand = items.find((i) => 'row' in i && i.row === 'Wand ×1');
+    expect(wand).toMatchObject({ rowHint: 'Its menu: − 1, ＋ 1, Give to…, ⬇ Drop' });
+    expect(wand && 'row' in wand ? wand.items[0].hint : '').toBe('Spend one of Ann’s Wand');
+    // (✎ Set… is in the line's menu, asked in the strip.)
+    const lives = items.find((i) => 'row' in i && i.row === 'Lives ×3');
+    click(lives && 'row' in lives && lives.onrow ? lives.onrow() : [], '✎ Set…');
     expect(asked).toEqual(['set a lives']);
   });
 
-  it('a token’s name opens its token menu in the menu’s place: ▶ Spend, Give to…, 👁, the same lines as its chip’s', () => {
+  it('a line says how many, how many are worn, and a one of a kind by its name alone', () => {
+    const { host, game, session } = stocked();
+    host.askToken = () => {};
+    const crown = {
+      ...newStatField('Crown'),
+      id: 'crown',
+      symbol: '👑',
+      min: 0,
+      unique: true as const,
+      wearable: { slot: 'head' as const },
+      audience: 'sheet' as const,
+    };
+    const helm = { ...newStatField('Helm'), id: 'helm', min: 0, wearable: { slot: 'head' as const }, audience: 'sheet' as const };
+    game.statFields!.push(crown, helm);
+    setStat(session, 'a', crown, 1);
+    setStat(session, 'a', helm, 2);
+    expect(labels(playerMenu(host, 'a')).filter((l) => /Crown|Helm/.test(l))).toEqual(['👑 Crown', 'Helm ×2']);
+    session.worn = { a: { crown: 1, helm: 1 } };
+    expect(labels(playerMenu(host, 'a')).filter((l) => /Crown|Helm/.test(l))).toEqual(['👑 Crown (worn)', 'Helm ×2 (1 worn)']);
+  });
+
+  it('a token’s line opens its token menu in the menu’s place: − 1, ＋ 1, ✎ Set…, ▶ Spend, Give to…, 👁, the same lines as its chip’s', () => {
     const { host, game, session, asked } = stocked();
     host.askToken = (a) => asked.push(`${a.what} ${a.player} ${a.field}${'to' in a ? ` to ${a.to}` : ''}`);
-    const wand = playerMenu(host, 'a').find((i) => 'row' in i && i.row === 'Wand');
+    const wand = playerMenu(host, 'a').find((i) => 'row' in i && i.row === 'Wand ×1');
     const more = wand && 'row' in wand ? wand.onrow : undefined;
     expect(more).toBeTypeOf('function');
     const menu = more!();
-    // (Its row is the token's name; its menu's heading says whose it is too.)
+    // (Its menu's heading says whose it is too.)
     expect(labels(menu)).toEqual(['Wand · Ann', '− 1', '＋ 1', '✎ Set…', '—', '▶ Spend 1', '—', 'Give to Bob', 'Give to Cat', '—', '👁 Show on the plates']);
     // (▶ Spend never asks: the wheel is up at once, one less Wand.)
     app.live = newLive();
@@ -263,17 +294,18 @@ describe('a player’s menu in every round (💠 tokens)', () => {
       ),
     ).toBe(0);
     expect(asked).toEqual([]);
-    // (Left out without a way to ask in the strip: no ✎ Set…, and the name is only a name.)
+    // (Left out without a way to ask in the strip: the line keeps − 1 · ＋ 1, and its words are only words.)
     delete host.askToken;
-    const bare = playerMenu(host, 'a').find((i) => 'row' in i && i.row === 'Map');
-    expect(bare && 'row' in bare ? [bare.onrow, bare.items.map((x) => x.label)] : null).toEqual([undefined, ['▶ Spend 1', '− 1', '＋ 1']]);
+    const bare = playerMenu(host, 'a').find((i) => 'row' in i && i.row === 'Map ×1');
+    expect(bare && 'row' in bare ? [bare.onrow, bare.items.map((x) => x.label)] : null).toEqual([undefined, ['▶ Spend', '− 1', '＋ 1']]);
   });
 
-  it('a token’s ▶ Spend on the first menu spends it there (HOST-UX-SPEC 3.4)', () => {
+  it('a token’s ▶ Spend on the first menu spends it there (HOST-UX-SPEC 3.4), and is greyed with none left', () => {
     const { host, game, session } = stocked();
     app.live = newLive();
-    const wand = playerMenu(host, 'a').find((i) => 'row' in i && i.row === 'Wand');
-    const spend = wand && 'row' in wand ? wand.items.find((x) => x.label === '▶ Spend 1') : undefined;
+    const wandLine = () => playerMenu(host, 'a').find((i) => 'row' in i && i.row.startsWith('Wand'));
+    const wand = wandLine();
+    const spend = wand && 'row' in wand ? wand.items.find((x) => x.label === '▶ Spend') : undefined;
     (spend as { onclick: () => void }).onclick();
     expect(app.live.overlay?.kind).toBe('wheel');
     expect(
@@ -284,6 +316,8 @@ describe('a player’s menu in every round (💠 tokens)', () => {
         game.statFields!.find((f) => f.id === 'wand')!,
       ),
     ).toBe(0);
+    // (A thing held no more has no line.)
+    expect(wandLine()).toBeUndefined();
   });
 
   it('a token made up during the show has a line only while they hold some (not a 0 line for everyone)', () => {
@@ -308,16 +342,23 @@ describe('a player’s menu in every round (💠 tokens)', () => {
     expect(labels(playerMenu(host, 'b')).filter((l) => l.startsWith('🛒'))).toEqual(['🛒 Shop for Bob: Market', '🛒 Shop for Bob: Tavern']);
   });
 
-  it('one window: no 🔒 token’s line, a 🔒 one spent as “🔒 Token 2”, and never a value', () => {
+  it('one window: no 🔒 token’s line, a 🔒 one spent as “🔒 Token 2”, and a value only on a line viewers may see', () => {
     const { host, game, session, asked } = stocked(true);
     const said = labels(playerMenu(host, 'a'));
     expect(said.join(' ')).not.toMatch(/Doom/);
+    // (The lines viewers may see say how many, as the plates do (HOST-UX-SPEC 4.4); no 🔒 one has a line.)
+    expect(said.filter((l) => l.includes('×')).map((l) => l.split(':')[0])).toEqual(['🎟 Tickets ×2', 'Lives ×3', 'Stars ×0', 'Wand ×1', 'Map ×1']);
     // (Neither what kind it is (▶ Use, or what one costs) nor whether they hold any: listed held or not. Every 🔒 one,
     // whatever it does (Doom does nothing when spent); Ann's Wand and Map have theirs in the menus their names open.)
     expect(said.filter((l) => l.startsWith('▶'))).toEqual(['▶ Spend or use 🔒 Token 1', '▶ Spend or use 🔒 Token 2']);
     expect(labels(playerMenu(host, 'b')).filter((l) => l.startsWith('▶'))).toEqual(['▶ Spend or use 🔒 Token 1', '▶ Spend or use 🔒 Token 2']);
-    // (− 1 and ＋ 1 say what a press does, not a value.)
-    expect(said.map((l) => l.replace(/− 1|＋ 1|Spend 1|Token \d/g, '')).join(' ')).not.toMatch(/Cursed|\d/);
+    // (The rest say what a press does, never a value.)
+    expect(
+      said
+        .filter((l) => !l.includes('×'))
+        .map((l) => l.replace(/− 1|＋ 1|Spend 1|Token \d/g, ''))
+        .join(' '),
+    ).not.toMatch(/Cursed|\d/);
     // (Clicked, it spends at once, never asking (Ctrl+Z is the way back): one less, as one step in masked words.)
     const doom = game.statFields!.find((f) => f.id === 'doom')!;
     app.live = newLive();
@@ -354,11 +395,12 @@ describe('a player’s menu in every round (💠 tokens)', () => {
     host.askToken = () => {};
     /** ▶ Spend from the menu a token's name opens. */
     const spend = (name: string) => {
-      const row = playerMenu(host, 'a').find((i) => 'row' in i && i.row === name);
+      const row = playerMenu(host, 'a').find((i) => 'row' in i && i.row.startsWith(`${name} ×`));
       click(row && 'row' in row && row.onrow ? row.onrow() : [], /^▶ Spend/);
     };
     app.live = newLive();
-    click(playerMenu(host, 'a'), '＋ 1');
+    const tix = playerMenu(host, 'a').find((i) => 'row' in i && i.row === '🎟 Tickets ×2');
+    click(tix && 'row' in tix && tix.onrow ? tix.onrow() : [], '＋ 1');
     expect(statNumber(game, session, 'a', game.statFields![0])).toBe(3);
     expect(session.actionLog?.at(-1)?.text).toBe('Ann: Tickets +1');
     const held = (id: string) =>

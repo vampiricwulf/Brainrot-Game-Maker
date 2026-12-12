@@ -225,8 +225,15 @@ try {
     for (let i = 0; i < 3 && (await dlg.count()); i++) await page.keyboard.press('Escape');
     await dlg.waitFor({ state: 'detached' });
   };
-  /** A line of the open menu for 🎟 Tickets (a player's menu has a line per token they hold: Mario's too). */
-  const tixItem = (/** @type {string} */ name) => openMenu(page).locator('.mrow', { hasText: '🎟 Tickets' }).getByRole('menuitem', { name });
+  /**
+   * An item of the menu 🎟 Tickets' line opens (a player's menu has a line per token they hold, Mario's too, each opening
+   * that token's menu in its place: HOST-UX-SPEC 4.4).
+   * @param {string} name
+   */
+  const tixItem = async (name) => {
+    await openMenu(page).locator('.mrow', { hasText: '🎟 Tickets' }).locator('.rname').click();
+    return openMenu(page).getByRole('menuitem', { name, exact: true });
+  };
   section('The players’ cards (I) and menu in a board round: give tokens, ± Tickets; secrets stay off the stage');
   await play(counters);
   const panelBox = await box(hostPanelIn(page));
@@ -252,8 +259,8 @@ try {
   const giveAnn = win.getByLabel('Give Ann a token');
   const offered = (await giveAnn.locator('option').allInnerTexts()).map((t) => t.trim());
   assert(
-    offered.join(' | ') === '＋ Token… | 🎟 Tickets | 🔒 Token 1 | Mario | 🔒 Token 2 | ＋ New token…',
-    `one window: ＋ Token… offers every token, the counters first, the 🔒 ones as “🔒 Token N” (${offered.join(' | ')})`,
+    offered.join(' | ') === '＋ Give a token… | 🎟 Tickets | 🔒 Token 1 | Mario | 🔒 Token 2 | ＋ New token…',
+    `one window: ＋ Give a token… offers every token, the counters first, the 🔒 ones as “🔒 Token N” (${offered.join(' | ')})`,
   );
   await giveAnn.selectOption({ label: 'Mario' });
   await giveAnn.selectOption({ label: '🔒 Token 2' });
@@ -268,22 +275,23 @@ try {
   await plates().first().click({ button: 'right' });
   const annMenu = await menuLines(page);
   assert(
-    annMenu.includes('🎟 Tickets: − 1 · ＋ 1 · ✎ Set…') &&
+    annMenu.includes('🎟 Tickets ×2') &&
+      annMenu.some((l) => l.startsWith('Mario')) &&
+      annMenu.includes('＋ Give a token…') &&
       annMenu.includes('👥 Their sheet · I') &&
       annMenu.includes('📺 Show their sheet · Shift+I') &&
       !/Doom|Cursed/.test(annMenu.join('|')) &&
-      annMenu.filter((l) => l.includes('🔒')).every((l) => /^▶ Spend or use 🔒 Token \d$/.test(l)) &&
-      !annMenu.some((l) => /Tickets/.test(l) && /\d/.test(l.replace(/[−＋] 1\b/g, ''))),
-    `one window: Ann’s menu has 🎟 Tickets with − 1 · ＋ 1 · ✎ Set… on one line, 👥 Their sheet (I), a 🔒 token only as “▶ Spend or use 🔒 Token N” (every one, whatever it does), never by name nor a number (${annMenu})`,
+      annMenu.filter((l) => l.includes('🔒')).every((l) => /^▶ Spend or use 🔒 Token \d$/.test(l)),
+    `one window: Ann’s menu has a line a token, “🎟 Tickets ×2” (its count, as her plate shows it; HOST-UX-SPEC 4.4) and Mario, then ＋ Give a token…, 👥 Their sheet (I), a 🔒 token only as “▶ Spend or use 🔒 Token N” (every one, whatever it does), never by name nor a number (${annMenu})`,
   );
-  await tixItem('＋ 1').click();
+  await (await tixItem('＋ 1')).click();
   await until(async () => (await rows().first().locator('[data-plate-chip]').first().innerText()).includes('3'));
   assert(true, '＋ Tickets from her menu: 🎟 3');
   await page.keyboard.press('Control+z');
   await until(async () => (await rows().first().locator('[data-plate-chip]').first().innerText()).includes('2'));
   assert(true, 'Ctrl+Z: 🎟 2');
   await plates().first().click({ button: 'right' });
-  await tixItem('✎ Set…').click();
+  await (await tixItem('✎ Set…')).click();
   const tixBox = page.getByRole('textbox', { name: 'Ann’s 🎟 Tickets' });
   await tixBox.waitFor();
   assert((await tixBox.inputValue()) === '', 'her ✎ Set… asks in the panel’s strip, without the value it has');
@@ -327,9 +335,9 @@ try {
   );
   await confirmStrip(page).getByRole('button', { name: 'Cancel' }).click();
   await confirmStrip(page).waitFor({ state: 'detached' });
-  // Her menu's 🎟 Tickets (the name on its line) opens the same token menu in its place.
+  // Her menu's 🎟 Tickets line (“🎟 Tickets ×2”) opens the same token menu in its place.
   await plates().first().click({ button: 'right' });
-  await openMenu(page).getByRole('menuitem', { name: '🎟 Tickets', exact: true }).click();
+  await openMenu(page).getByRole('menuitem', { name: '🎟 Tickets ×2', exact: true }).click();
   await until(async () => (await menuLines(page))[0] === '# 🎟 Tickets · Ann', { what: 'the 🎟 Tickets · Ann token menu in place of hers' });
   const nameLines = await menuLines(page);
   assert(nameLines.join('|') === chipLines.join('|'), `her menu’s 🎟 Tickets opens the token menu her plate’s chip has, the same lines (${nameLines})`);
@@ -374,7 +382,7 @@ try {
   const annPop = plates().first().locator('[data-plate-pop]');
   await annPop.waitFor();
   await plates().first().click({ button: 'right' });
-  await tixItem('＋ 1').click();
+  await (await tixItem('＋ 1')).click();
   await annPop.locator('[data-plate-blip]').waitFor();
   const merged = (await annPop.innerText()).replace(/\s+/g, ' ').trim();
   assert(
@@ -392,7 +400,7 @@ try {
   await boardIn(stageBoxIn(page)).locator('.tile').first().click();
   await stageBoxIn(page).locator('.slide-area').first().waitFor();
   await playerRowsIn(page).first().locator('.sel').click({ button: 'right' });
-  await tixItem('＋ 1').click();
+  await (await tixItem('＋ 1')).click();
   const footPop = stageBoxIn(page).locator('.pops [data-plate-blip]:not([inert])');
   await footPop.waitFor();
   const footText = (await footPop.innerText()).replace(/\s+/g, ' ').trim();
@@ -715,9 +723,12 @@ try {
       await strip.locator('[data-ask]').evaluate((el) => el.setAttribute('data-first-asked', ''));
     };
     const same = async () => (await strip.locator('[data-ask][data-first-asked][data-ready]').count()) === 1;
+    /** An item of Ann's menu (a token's line by its name: "Doom ×7", one of a kind "Crown"). */
     const annMenu = async (/** @type {string} */ item) => {
       await plates().first().click({ button: 'right', force: true });
-      await openMenu(page).getByRole('menuitem', { name: item, exact: true }).click();
+      await openMenu(page)
+        .getByRole('menuitem', { name: new RegExp(`^${item}( ×-?\\d+)?$`) })
+        .click();
     };
     const annScore = async () => (await plates().first().locator('.score').innerText()).replace(/[^\d-]/g, '');
     const undo = hostPanelIn(page).locator('button[title^="Undo:"]').first();
@@ -819,10 +830,13 @@ try {
     await cards.getByLabel('Give Ann a token').selectOption({ label: 'Crown' });
     const cardAsk = cards.getByRole('group', { name: "Ann's card" }).locator('[data-ask]');
     await cardAsk.getByText('Bob has Crown: move to Ann?').waitFor();
-    await cards.getByRole('button', { name: 'Bob Crown minus 1' }).click();
+    // (Bob's Crown is a line on his card: its menu has − 1. HOST-UX-SPEC 4.4.)
+    const bobCrown = cards.getByRole('group', { name: "Bob's card" }).locator('[data-token="f_crown"] .ln');
+    await bobCrown.click();
+    await openMenu(page).getByRole('menuitem', { name: '− 1', exact: true }).click();
     await cardAsk.waitFor({ state: 'detached' });
     await cards.getByLabel('Give Bob a token').selectOption({ label: 'Crown' });
-    await cards.getByRole('button', { name: 'Bob Crown minus 1' }).waitFor();
+    await bobCrown.waitFor();
     await sleep(300);
     assert((await cardAsk.count()) === 0, 'nor on her card, the same way');
     await cards.getByLabel('Give Ann a token').selectOption({ label: 'Crown' });
@@ -1741,8 +1755,9 @@ try {
     const annCard = players.getByRole('group', { name: "Ann's card" });
     await players.getByLabel('Give Ann a token').selectOption({ label: 'Potion' });
     await until(async () => (await plateChip(0, 'i_potion')) === 'Potion 1', { what: 'a Potion on Ann’s plate' });
-    assert(true, 'given one from ＋ Token…: “Potion 1” on Ann’s plate (a former item on the plates, as before)');
-    await annCard.getByRole('button', { name: 'Potion: more' }).click();
+    assert(true, 'given one from ＋ Give a token…: “Potion 1” on Ann’s plate (a former item on the plates, as before)');
+    // (Her Potion is a line on her card, “Potion ×1” then ▶ Spend: the line opens its token menu. HOST-UX-SPEC 4.4.)
+    await annCard.locator('[data-token="i_potion"] .ln:not(.spend)').click();
     const potMenu = await menuLines(page);
     assert(
       potMenu.slice(0, 4).join('|') === '# Potion · Ann|− 1|＋ 1|✎ Set…' && potMenu.includes('▶ Spend 1') && potMenu.includes('Give to Bob'),
@@ -1762,18 +1777,18 @@ try {
     await plates().first().click({ button: 'right' });
     const annLines = await menuLines(page);
     assert(
-      annLines.includes('Potion: ▶ Spend 1 · − 1 · ＋ 1 · ✎ Set…') && annLines.some((l) => l.startsWith('🎟 Tickets: − 1')),
-      `her own menu: the Potion's line starts with ▶ Spend 1 (🎟 Tickets, which does nothing spent, has none) (${annLines})`,
+      annLines.includes('Potion ×1: ▶ Spend') && annLines.includes('🎟 Tickets ×2'),
+      `her own menu: the Potion's line has its ▶ Spend (🎟 Tickets, which does nothing spent, has none) (${annLines})`,
     );
-    await openMenu(page).getByRole('menuitem', { name: '▶ Spend 1' }).click();
+    await openMenu(page).getByRole('menuitem', { name: 'Potion ×1: ▶ Spend', exact: true }).click();
     const spentHere = await until(async () => (await plateChip(0, 'i_potion')) === '' && (await plateChip(0, 'f_tix')) === '🎟 4', 5000);
-    assert(spentHere, `▶ Spend 1 there spends it: 🎟 4 (${await chipsOf(0)})`);
+    assert(spentHere, `▶ Spend there spends it: 🎟 4 (${await chipsOf(0)})`);
     await page.keyboard.press('Control+z');
     await until(async () => (await plateChip(0, 'i_potion')) === 'Potion 1' && (await plateChip(0, 'f_tix')) === '🎟 2', 5000);
     // ✎ Set… from its chip's menu: asked on her card, then it's that many.
     const again = await openPlayers();
     const card = again.getByRole('group', { name: "Ann's card" });
-    await card.getByRole('button', { name: 'Potion: more' }).click();
+    await card.locator('[data-token="i_potion"] .ln:not(.spend)').click();
     await openMenu(page).getByRole('menuitem', { name: '✎ Set…', exact: true }).click();
     await card.locator('[data-ask] input').fill('3');
     const errorsBefore = errors.length;
@@ -1785,7 +1800,7 @@ try {
       `✎ Set… 3 from the chip’s menu: “Potion 3” on her plate, the box gone, no page error (${await chipsOf(0)}; page errors: ${errors.join('; ') || 'none'})`,
     );
     // (Its menu's ＋ 1 is the chip's ＋: one more, as one step.)
-    await card.getByRole('button', { name: 'Potion: more' }).click();
+    await card.locator('[data-token="i_potion"] .ln:not(.spend)').click();
     await openMenu(page).getByRole('menuitem', { name: '＋ 1', exact: true }).click();
     assert(await until(async () => (await plateChip(0, 'i_potion')) === 'Potion 4', 5000), `＋ 1 from the chip’s menu: “Potion 4” (${await chipsOf(0)})`);
     await closePlayers();
@@ -1823,7 +1838,7 @@ try {
       (await ringCard.innerText()).replace(/\s+/g, ' ').includes('🔒 Token 2 − ••• ＋'),
       `Ann’s card: “🔒 Token 2” with its count as ••• (${await ringCard.innerText()})`,
     );
-    assert(!(await named()), 'one window: nothing names the ring (the panel, ＋ Token…, the tooltips, the toasts)');
+    assert(!(await named()), 'one window: nothing names the ring (the panel, ＋ Give a token…, the tooltips, the toasts)');
     // 🫣 Peek, held on her card: the ring's name and count show, and its own ⚠ Viewers see this beside it (👥 Players
     // covers the status line's chip); let go, masked again.
     const annPeek = annCard.getByRole('button', { name: /🫣 Peek/ });
@@ -1871,18 +1886,16 @@ try {
     assert(await noPop(), 'Ctrl+Y shows it again, with no pop either');
     // (A change to it now does pop: the plates watch it, only the reveal itself was quiet.)
     await plates().first().click({ button: 'right' });
-    await openMenu(page).locator('.mrow', { hasText: 'Cursed ring' }).getByRole('menuitem', { name: '＋ 1' }).click();
+    // (Her menu's line for it opens its token menu, with ＋ 1: HOST-UX-SPEC 4.4.)
+    await openMenu(page).locator('.mrow', { hasText: 'Cursed ring' }).locator('.rname').click();
+    await openMenu(page).getByRole('menuitem', { name: '＋ 1', exact: true }).click();
     await plates().first().locator('[data-plate-blip]').waitFor({ timeout: 3000 });
     assert(/ 2$/.test(await plateChip(0, 'i_ring')), `shown, ＋ 1 on it pops on her plate as any token does (${await plateChip(0, 'i_ring')})`);
     await page.keyboard.press('Control+z');
     await until(async () => / 1$/.test(await plateChip(0, 'i_ring')), { what: 'the ring back to 1' });
-    // Hide from the plates, in its chip's menu: off them, masked again.
+    // Hide from the plates, in the menu its line opens (shown, it's a line: HOST-UX-SPEC 4.4): off them, masked again.
     players = await openPlayers();
-    await players
-      .getByRole('group', { name: "Ann's card" })
-      .locator('[data-token="i_ring"]')
-      .getByRole('button', { name: /: more$/ })
-      .click();
+    await players.getByRole('group', { name: "Ann's card" }).locator('[data-token="i_ring"] .ln:not(.spend)').click();
     await openMenu(page).getByRole('menuitem', { name: 'Hide from the plates' }).click();
     await until(async () => (await plateChip(0, 'i_ring')) === '', { what: 'the ring off Ann’s plate' });
     assert(true, 'Hide from the plates: it’s off her plate');
@@ -1973,14 +1986,18 @@ try {
     assert(onReveal === '👁 Reveal', `Tab from Not yet reaches 👁 Reveal (${onReveal})`);
     await page.keyboard.press('Enter');
     await until(async () => (await plateChip(0, 'i_ring')) !== '', { what: 'the ring on Ann’s plate' });
-    // The 🔒 went with the ask: the keys stay on her ring's chip, on its ▾, never falling to the page.
+    // The 🔒 went with the ask: the keys stay on her ring, now a line (shown, viewers see it: HOST-UX-SPEC 4.4), on its
+    // words that open its menu, never falling to the page.
     const keysAfter = await until(async () =>
       ringCard.evaluate((c) => {
         const a = document.activeElement;
-        return a && c.contains(a) ? (a.getAttribute('aria-label') ?? '') : null;
+        return a && c.contains(a) ? (a.classList.contains('ln') ? `line: ${a.textContent?.trim()}` : (a.getAttribute('aria-label') ?? '')) : null;
       }),
     );
-    assert(typeof keysAfter === 'string' && keysAfter.endsWith(': more'), `👁 Reveal with the keys: they stay on the ring’s chip, on its ▾ (${keysAfter})`);
+    assert(
+      typeof keysAfter === 'string' && /^line: Cursed ring ×1/.test(keysAfter),
+      `👁 Reveal with the keys: they stay on the ring, on its line's words (${keysAfter})`,
+    );
     assert(/^Cursed rin.* 1$/.test(await plateChip(0, 'i_ring')), `👁 Reveal: Ann’s plate has the ring and its count (${await plateChip(0, 'i_ring')})`);
     assert(
       !(await ringCard.getByRole('button', { name: /reveal to viewers/ }).count()) && !(await ask.count()),

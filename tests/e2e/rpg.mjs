@@ -177,21 +177,21 @@ async function secretCard() {
       await cardsWin.waitFor({ state: 'detached' });
     };
     await openAnn();
-    // (The ＋ Token… list doesn't name a 🔒 token either while it's open: it numbers them in the game's order, Doom
+    // (The ＋ Give a token… list doesn't name a 🔒 token either while it's open: it numbers them in the game's order, Doom
     // "🔒 Token 1", the ring 2, the gem 3.)
     const choices = async () => (await ann.getByLabel('Give Ann a token').locator('option').allTextContents()).join(' | ');
     const listed = await choices();
     assert(
       !['Doom', 'Cursed ring', 'Dragon gem'].some((n) => listed.includes(n)) &&
         ['🔒 Token 1', '🔒 Token 2', '🔒 Token 3', 'Sword'].every((n) => listed.includes(n)),
-      `one window: the ＋ Token… list numbers the 🔒 tokens, never naming them (${listed})`,
+      `one window: the ＋ Give a token… list numbers the 🔒 tokens, never naming them (${listed})`,
     );
     await ann.getByLabel('Give Ann a token').selectOption('i_ring');
     await ann.getByLabel('Give Ann a token').selectOption('i_sword');
     await ann.getByRole('button', { name: 'Ann 🔒 Token 1 plus 1' }).click();
     await p.waitForTimeout(200);
     // (What viewers can read on the card: its words, its tooltips and its boxes' values. Not its lists' choices, unseen
-    // until one is opened: the ＋ Token… list names every token there is.)
+    // until one is opened: the ＋ Give a token… list names every token there is.)
     const shown = () =>
       ann.evaluate((el) => {
         const copy = /** @type {HTMLElement} */ (el.cloneNode(true));
@@ -251,8 +251,8 @@ async function secretCard() {
     await p.mouse.down();
     const open = await shown();
     assert(
-      open.includes('Cursed ring') && (await ann.getByLabel('Ann Doom', { exact: true }).inputValue()) === '8' && (await choices()).includes('Dragon gem'),
-      `🫣 Peek held shows them on the card and in its ＋ Token… list (${open.replace(/\s+/g, ' ')})`,
+      open.includes('Cursed ring') && open.includes('Doom ×8') && (await choices()).includes('Dragon gem'),
+      `🫣 Peek held shows them on the card (lines: HOST-UX-SPEC 4.4) and in its ＋ Give a token… list (${open.replace(/\s+/g, ' ')})`,
     );
     await p.mouse.up();
     assert(!(await shown()).includes('Cursed ring'), 'let go, they’re hidden again');
@@ -1329,7 +1329,8 @@ async function bigWorld() {
   for (let i = 0; i < 2; i++) await annCard.getByLabel('Give Ann a token').selectOption('i_helmet');
   const helmet = annCard.locator('[data-token="i_helmet"]');
   const wear = async () => {
-    await annCard.getByRole('button', { name: '⛑ Helmet: more' }).click();
+    // (Her Helmets are one line on her card, opening its token menu: HOST-UX-SPEC 4.4.)
+    await helmet.locator('.ln:not(.spend)').click();
     await host.getByRole('menu').getByRole('menuitem', { name: 'Wear', exact: true }).click();
   };
   await wear();
@@ -1337,9 +1338,9 @@ async function bigWorld() {
   await aud.locator('.avatar[data-player-id="p1"] .gear').first().waitFor();
   assert(
     (await helmet.count()) === 1 &&
-      (await annCard.getByLabel('Ann ⛑ Helmet', { exact: true }).inputValue()) === '2' &&
+      (await helmet.innerText()).includes('⛑ Helmet ×2 (1 worn)') &&
       (await aud.locator('.avatar[data-player-id="p1"] .gear').count()) === 1,
-    `two Helmets are one chip, 2 of them, "(1 worn)", and one helmet on the avatar (${(await helmet.innerText()).replace(/\s+/g, ' ')})`,
+    `two Helmets are one line, “⛑ Helmet ×2 (1 worn)”, and one helmet on the avatar (${(await helmet.innerText()).replace(/\s+/g, ' ')})`,
   );
   // On her sheet on screen: "⛑ Helmet ×2 (1 worn)".
   await annCard.getByRole('button', { name: '📺 Show sheet' }).click();
@@ -1365,7 +1366,7 @@ async function bigWorld() {
   // (🪙5, at most 15) picks up only what fits, and the rest stays there; one Ctrl+Z takes back each step.
   const goldOf = async (i) => /🪙(\d+)/.exec(await host.locator('.rpg .strip .card').nth(i).innerText())?.[1];
   await openSheet(host, 'Ann');
-  await annCard.getByRole('button', { name: '🪙 Gold: more' }).click();
+  await annCard.locator('[data-token-line]', { hasText: '🪙 Gold' }).locator('.ln:not(.spend)').click();
   await host
     .getByRole('menu')
     .getByRole('menuitem', { name: /^⬇ Drop here/ })
@@ -3625,9 +3626,9 @@ try {
     await closeCards();
     return t;
   };
-  /** A token's chip menu (its ▾), then one of its items. */
+  /** The menu a token's line opens (HOST-UX-SPEC 4.4), then one of its items. */
   const chipMenu = async (/** @type {import('playwright-core').Locator} */ card, token, item) => {
-    await card.getByRole('button', { name: `${token}: more`, exact: true }).click();
+    await card.locator('[data-token-line]', { hasText: token }).locator('.ln:not(.spend)').click();
     await page.getByRole('menu').getByRole('menuitem', { name: item }).click();
   };
   // Give Player 1 the hat and wear it (its chip's ▾ › Wear): it shows on their avatar.
@@ -3688,15 +3689,15 @@ try {
 
   // Stats: HP down one.
   await openCards();
-  await firstCard.getByRole('button', { name: /HP minus 1/ }).click();
-  assert((await firstCard.getByLabel(/ HP$/).inputValue()) === '9', 'HP − takes one off');
+  await chipMenu(firstCard, 'HP', '− 1');
+  assert(await until(async () => (await firstCard.locator('[data-token-line]', { hasText: 'HP' }).innerText()).includes('HP ×9')), 'HP − takes one off');
   assert((await page.locator('.rpg .strip').first().innerText()).includes('HP 9'), 'the stats strip shows the new HP');
   // Score and actions share Ctrl+Z, newest first: an award, then undo takes the award back, then the HP.
   await closeCards();
   await page.keyboard.press('Control+z');
   await page.waitForTimeout(200);
   await openCards();
-  assert((await firstCard.getByLabel(/ HP$/).inputValue()) === '10', 'undo puts the HP back');
+  assert((await firstCard.locator('[data-token-line]', { hasText: 'HP' }).innerText()).includes('HP ×10'), 'undo puts the HP back');
   await closeCards();
 
   // Map and cover.
@@ -3776,12 +3777,12 @@ try {
   await shopTc.getByRole('spinbutton', { name: 'Stock left' }).waitFor();
   await answerAsk(shopTc.getByRole('group', { name: /How many .+ left\?/ }).getByRole('button', { name: 'Cancel' }));
   await shopTc.getByRole('spinbutton', { name: 'Stock left' }).waitFor({ state: 'detached' });
-  /** How many Potions Player 1 holds (its chip's count; no chip: none). */
+  /** How many Potions Player 1 holds (its line's count, "Potion ×2"; no line: none). */
   const potions = async () => {
     const open = !!(await cardsDlg.count());
     await openCards();
-    const box = firstCard.getByLabel('Player 1 Potion', { exact: true });
-    const n = (await box.count()) ? Number(await box.inputValue()) : 0;
+    const line = firstCard.locator('[data-token-line]', { hasText: 'Potion' });
+    const n = (await line.count()) ? Number(/×(\d+)/.exec(await line.innerText())?.[1] ?? 0) : 0;
     if (!open) await closeCards();
     return n;
   };
@@ -3790,7 +3791,7 @@ try {
   assert(true, 'short of gold, the host is asked');
   // The row follows the buyer's gold: with enough it goes, and Ctrl+Z (taking the gold back) brings it back.
   await openCards();
-  await firstCard.getByRole('button', { name: 'Player 1 🪙 Gold plus 1' }).click();
+  await chipMenu(firstCard, 'Gold', '＋ 1');
   await closeCards();
   await shopTc.getByText(/^Short by/).waitFor({ state: 'detached' });
   assert(true, 'with the gold to pay, the host is no longer told they are short');
@@ -3845,15 +3846,15 @@ try {
   await firstCard.locator('.ia').getByRole('button', { name: 'Give', exact: true }).click();
   const p2Potion = secondCard.locator('[data-token]', { hasText: 'Potion' });
   assert((await potions()) === 1 && (await p2Potion.count()) === 1, 'Give to… gives one');
-  // − on their only Potion: its chip goes from their card, and the keys aren't left on "＋ Token…" (an arrow key there
+  // − on their only Potion: its line goes from their card, and the keys aren't left on "＋ Give a token…" (an arrow key there
   // would give them a token); Ctrl+Z (👥 Players closed) brings it back.
-  await secondCard.getByRole('button', { name: 'Player 2 Potion minus 1' }).click();
+  await chipMenu(secondCard, 'Potion', '− 1');
   await p2Potion.waitFor({ state: 'detached' });
   assert(!(await page.evaluate(() => !!document.activeElement?.matches('select'))), 'after − on a player’s last Potion, no list has the keys');
   const p2Chips = await secondCard.locator('[data-token]').count();
   await page.keyboard.press('ArrowUp');
   await page.waitForTimeout(200);
-  assert((await secondCard.locator('[data-token]').count()) === p2Chips, '…so ↑ gives them nothing from ＋ Token…');
+  assert((await secondCard.locator('[data-token]').count()) === p2Chips, '…so ↑ gives them nothing from ＋ Give a token…');
   await closeCards();
   await page.keyboard.press('Control+z');
   assert((await tokensOf(secondCard)).includes('Potion'), '− on a player’s only Potion takes it, and Ctrl+Z gives it back');
@@ -3868,9 +3869,10 @@ try {
 
   // ▶ Spend 1 (its chip's ▾): it does what spending one does at once, never asking (Ctrl+Z is the way back).
   await openCards();
-  const hp = await firstCard.getByLabel(/ HP$/).inputValue();
+  const hpOf = async () => /HP ×(-?\d+)/.exec(await firstCard.locator('[data-token-line]', { hasText: 'HP' }).innerText())?.[1];
+  const hp = await hpOf();
   await chipMenu(firstCard, 'Potion', '▶ Spend 1');
-  await until(async () => (await firstCard.getByLabel(/ HP$/).inputValue()) === String(+hp - 1) && (await potions()) === 0, { what: 'the Potion spent' });
+  await until(async () => (await hpOf()) === String(Number(hp) - 1) && (await potions()) === 0, { what: 'the Potion spent' });
   assert(!(await firstCard.locator('.ia').count()), '▶ Spend never asks: it does what spending one does and takes the Potion');
   await closeCards();
 
@@ -3897,18 +3899,18 @@ try {
   // scrolls).
   await openCards();
   await secondCard.scrollIntoViewIfNeeded();
-  await dragBy(page, firstCard.locator('[data-token]', { hasText: 'Rubber duck' }).locator('.k'), secondCard.locator('.line .end'));
-  // (A token made up for the show has a chip only while held: Player 1's goes once their one is given away, and Player
-  // 2's comes. No chip: 0.)
-  /** A card's Rubber duck count, as its chip says it (no chip: none). */
-  const duck = async (/** @type {import('playwright-core').Locator} */ card, /** @type {string} */ who) => {
-    const box = card.getByLabel(`${who} Rubber duck`, { exact: true });
-    return (await box.count()) ? box.inputValue() : '0';
+  await dragBy(page, firstCard.locator('[data-token]', { hasText: 'Rubber duck' }).locator('.ln:not(.spend)'), secondCard.locator('.line .end'));
+  // (A token made up for the show has a line only while held: Player 1's goes once their one is given away, and Player
+  // 2's comes. No line: 0.)
+  /** A card's Rubber duck count, as its line says it ("Rubber duck ×1"; no line: none). */
+  const duck = async (/** @type {import('playwright-core').Locator} */ card) => {
+    const line = card.locator('[data-token-line]', { hasText: 'Rubber duck' });
+    return (await line.count()) ? (/×(\d+)/.exec(await line.innerText())?.[1] ?? '?') : '0';
   };
-  const ducks = async () => [await duck(firstCard, 'Player 1'), await duck(secondCard, 'Player 2')];
+  const ducks = async () => [await duck(firstCard), await duck(secondCard)];
   assert(
     await until(async () => (await ducks()).join() === '0,1'),
-    `a token’s chip dragged onto another player’s card gives them one (${(await ducks()).join(' → ')})`,
+    `a token’s line dragged onto another player’s card gives them one (${(await ducks()).join(' → ')})`,
   );
 
   await closeCards();

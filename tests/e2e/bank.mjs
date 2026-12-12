@@ -786,7 +786,7 @@ try {
   const offers = (await card2('Bob').getByRole('combobox', { name: 'Give Bob a token' }).locator('option').allInnerTexts()).map((o) => o.trim());
   assert(
     !offers.some((o) => /Star/.test(o)) && offers.includes('Mario') && offers.includes('🔒 Token 2'),
-    `a card’s ＋ Token… doesn’t name the prize viewers haven’t seen either (${offers.join(' | ')})`,
+    `a card’s ＋ Give a token… doesn’t name the prize viewers haven’t seen either (${offers.join(' | ')})`,
   );
   const convert = dlg2.getByRole('group', { name: 'Convert score' });
   const converts = await convert.evaluate((b) =>

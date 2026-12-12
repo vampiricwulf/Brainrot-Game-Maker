@@ -520,11 +520,15 @@ The tools row works at any time, in any round:
   ("▸ 🏦 Bank: give a token"; open or closed as you last left it on this computer), and **Convert** turns score into any
   token the players hold (or back) for the players you pick, as one step.
 - **Tokens** are anything a player has a count of: 🎟 Tickets, ❤ Lives, 🪙 Gold, a 🧪 Potion, a ⛑ Helmet, 🍄 Mario.
-  Each player's card has a row of token chips, each with − and ＋. A chip's menu (right-click it, or its ▾) is the one
-  token menu: **− 1**, **＋ 1** and **✎ Set…** (its new value, asked under the chip), **▶ Spend 1** (what spending one
-  does, as the author set it, at once: it never asks, `Ctrl+Z` takes it back; worn gear that isn't used up says
-  **▶ Use**), **Wear** / **Take off**, **Give to Bob** (one for each other player), **⬇ Drop here** (in an RPG round: it
-  becomes a pile on the screen) and **👁 Show on the plates** / **Hide from the plates**. **＋ Token…** gives one from the game's list, or makes one up
+  A player's tokens are one list, the same in three places: their right-click menu, their card in 👥 Players and the
+  🏦 Bank's "What Ann holds" (with one player picked there). One line a token they hold (a plain count always, at 0
+  too, as its plate has it): "🧪 Potion ×2" ("⛑ Helmet ×2 (1 worn)"; a one of a kind by its name, "👑 Crown"), with
+  **▶ Spend** on the line when spending it does something (▶ Use for worn gear that isn't used up, ▶ Spend 2 when one
+  costs 2). The line (click it, or right-click it on the card) opens the one token menu: **− 1**, **＋ 1** and
+  **✎ Set…** (its new value, asked under the card), **▶ Spend 1** (what spending one does, as the author set it, at
+  once: it never asks, `Ctrl+Z` takes it back), **Wear** / **Take off**, **Give to Bob** (one for each other player),
+  **⬇ Drop here** (in an RPG round: it becomes a pile on the screen) and **👁 Show on the plates** / **Hide from the
+  plates**. Drag a line onto another player's card or plate to give one. **＋ Give a token…** after the lines gives one from the game's list, or makes one up
   for tonight with **＋ New token…** (the same 💠 New token box as the Bank's, "For Ann"; in one window its list leaves
   out a prize viewers haven't seen yet, until someone holds one: 💠 Give hands it over once it's in sight). A token made up for the show is toasted as it's given ("Ann gets Mushroom"),
   has no ▶ Spend line unless it does something, and, shown on the plates, is on a player's plate only while they hold
@@ -537,17 +541,18 @@ The tools row works at any time, in any round:
   picture or object it was made from (one placed in the editor, not one dropped tonight) gives it next time: "Kept:
   “Shroom” is in the game from now on". Who holds it tonight isn't saved. Then the line reads **✓ Kept for next time**,
   until you change it again (press it again to keep the change). With another game open in the editor there's nowhere
-  to keep it, and it says so. Two of the same worn gear make one chip, "⛑ Helmet ×2 (1 worn)". A one-of-a-kind token (one in
-  the whole game) shows ✔ or —; ＋ or a drag to someone else asks "Bob has Mario: move to Ann?". Spending one that turns
+  to keep it, and it says so. Two of the same worn gear make one line, "⛑ Helmet ×2 (1 worn)". A one-of-a-kind token (one in
+  the whole game) has a line while they hold it; ＋ or a drag to someone else asks "Bob has Mario: move to Ann?". Spending one that turns
   out to do nothing gives it back ("did nothing, so Ann keeps it"). Outside an RPG round spending does what it can
   (points, tokens, sounds, wheels, dice) and says when a move or a reveal needs an RPG round, and the token is kept.
-- A player's right-click menu has, in every round of such a game, **📺 Show their sheet** (`Shift+I`), each of their
-  tokens with **− 1**, **＋ 1** and **✎ Set…**, after **▶ Spend** (or ▶ Use) when spending it does something (click
-  the token's name for its whole token menu, as its chip's: ▶ Spend 1, Wear, Give to…, 👁), **＋ Give a token…**, **🛒 Shop for them** (a game with shops), and **👥 Their sheet** (`I`).
+- A player's right-click menu has, in every round of such a game, **📺 Show their sheet** (`Shift+I`), their token
+  lines ("🧪 Potion ×2 · ▶ Spend": click the line for its whole token menu, − 1, ＋ 1, ✎ Set…, Wear, Give to…, 👁),
+  **＋ Give a token…**, **🛒 Shop for them** (a game with shops), and **👥 Their sheet** (`I`): about ten lines with three tokens.
   **＋ Give a token…** is on every player's menu, in every game: it opens the 🏦 Bank with them picked, or, in a game
   with no token yet, its 💠 New token box ("For Bob"). Once a token exists the 🏦 chip, the cards and the plates work as
   in any game with tokens; before then `Shift+B` says "No tokens yet: right-click a player › ＋ Give a token…". In one window a 🔒
-  token has no line there, only "▶ Spend or use 🔒 Token 1"; no line gives a value.
+  token has no line there, only "▶ Spend or use 🔒 Token 1" (and on the card a masked chip, "🔒 Token 1 − ••• ＋");
+  the lines of the tokens viewers see say how many, as the plates do.
 - **Revealing a token mid-show**: **👁 Show on the plates** (in a token chip's menu, a game plate's right-click menu or
   a token's ▾ in the 🏦 Bank) puts that token on the plates for every player who has it, for this show only: under the score on a
   board, on each player's card in RPG and board game rounds (also in a round whose ⚖ This round's rules picked **Only
@@ -858,7 +863,7 @@ names (**🛒 Shop…** is on the tools row).
 - **Player cards** (`I`, or **👥 Their sheet** on a player's chip's menu: in 👥 Players, under each row) show tokens and
   stats. Drag a player's chip onto a party's button to have them join it. In one window a 🔒
   token's or stat's name and value wait for the card's **🫣 Peek**, held (viewers see them then too: until then it
-  reads "🔒 Token 1" or "🔒 Stat 1" with its value as •••, numbered the same in its **＋ Token…** list; a token's 🔒
+  reads "🔒 Token 1" or "🔒 Stat 1" with its value as •••, numbered the same in its **＋ Give a token…** list; a token's 🔒
   asks to reveal it to viewers, by that number). Its steps say
   "a token" or "some tokens" (giving one to Bob says "Bob's tokens changed"), as do the points it gives in the 📜 log, picking one up,
   dropping one (on the stage it's "📦 🔒 a token") and the buttons of an object, a space or a wheel slice that give or

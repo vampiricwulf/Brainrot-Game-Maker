@@ -44,6 +44,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - 💠 Tokens & stats: One of a kind is on the token's row, no longer in ▸ More. (1d76ed3)
 - Board game: ✎ Edit board's 💾 Keep for next time brings along what the kept spaces' buttons use that the game in the editor hasn't (a token made there with ＋ New token…), as an adventure's Keep does, and says so. (12425dc)
 - A player's right-click menu has a token's ▶ Spend (or ▶ Use) first on its line, when spending it does something. (627cd89)
+- A player's tokens are one list on their chip's menu, on their card in 👥 Players and in the 🏦 Bank ("What Ann holds", with one player picked there): a line a token, "🧪 Potion ×2" ("⛑ Helmet ×2 (1 worn)", a one of a kind by its name), with ▶ Spend on it when spending it does something; the line opens that token's menu (− 1, ＋ 1, ✎ Set…, Give to…, ⬇ Drop), and ＋ Give a token… comes at the end (on a card, where ＋ Token… was). A card's line drags onto another player as its chip did. In one window a 🔒 token keeps its masked lines and chip.
 
 ### Fixed
 

@@ -70,6 +70,7 @@ import {
   showNow,
   showItems,
   shortList,
+  tokenLines,
   tokenMenu,
   tokenQuestion,
   type TokenAskReq,
@@ -1397,6 +1398,74 @@ describe('± on a token (the card, the plates’ chips, the stage’s menu, a pl
     expect(counterChips(game, session, true).map((x) => x.id)).toEqual(['pot', 'boss']);
     game.settings.plates = 'none';
     expect(counterChips(game, session, true).map((x) => x.id)).toEqual(['pot', 'boss']);
+  });
+});
+
+describe('a player’s tokens, one line a token (HOST-UX-SPEC 4.4: their menu, their card, the Bank’s What Ann holds)', () => {
+  function stocked() {
+    const game = newGame();
+    game.players = ['Ann', 'Bob'].map((name, i) => ({ id: `p${i}`, name, color: '#e6194b' }));
+    game.statFields = [
+      { ...newStatField('Tickets'), id: 'tix', symbol: '🎟', start: 2 },
+      { ...newStatField('Potion'), id: 'pot', symbol: '🧪', min: 0, audience: 'sheet', onUse: [{ id: 'u1', do: 'score', amount: 5 }] },
+      { ...newStatField('Elixir'), id: 'elx', min: 0, audience: 'sheet', spendCost: 2, onUse: [{ id: 'u2', do: 'score', amount: 5 }] },
+      { ...newStatField('Helmet'), id: 'helmet', symbol: '⛑', min: 0, audience: 'sheet', spendCost: 0, wearable: { slot: 'head' } },
+      { ...newStatField('Cursed ring'), id: 'ring', min: 0, audience: 'hidden', onUse: [{ id: 'u3', do: 'note', text: 'Boo' }] },
+      { ...newStatField('Crown'), id: 'crown', symbol: '👑', min: 0, unique: true, audience: 'sheet' },
+      { ...newStatField('Pot'), id: 'gpot', owner: 'game', start: 100 },
+    ];
+    const session = newSession(game);
+    const f = Object.fromEntries(game.statFields.map((x) => [x.id, x])) as Record<string, StatField>;
+    setStat(session, 'p0', f.pot, 2);
+    setStat(session, 'p0', f.elx, 3);
+    setStat(session, 'p0', f.helmet, 2);
+    setStat(session, 'p0', f.ring, 1);
+    setStat(session, 'p0', f.crown, 1);
+    const said: string[] = [];
+    const ctx = (oneWindow = false): TokenMenuCtx => ({
+      viewer: panelViewer(oneWindow),
+      oneWindow,
+      home: 'card',
+      selected: [],
+      ask: () => {},
+      say: (t) => said.push(t),
+    });
+    return { game, session, f, said, ctx };
+  }
+  const words = (ls: ReturnType<typeof tokenLines>) => ls.map((l) => `${l.label}${l.spend ? ` · ${l.spend.label}` : ''}`);
+
+  it('one line a token they hold (a plain count at 0 too), its count, worn, a one of a kind by name; ▶ Spend where spending does something', () => {
+    const { game, session, ctx } = stocked();
+    session.worn = { p0: { helmet: 1, crown: 1 } };
+    expect(words(tokenLines(game, session, 'p0', ctx()))).toEqual([
+      '🎟 Tickets ×2',
+      '🧪 Potion ×2 · ▶ Spend',
+      'Elixir ×3 · ▶ Spend 2',
+      '⛑ Helmet ×2 (1 worn)',
+      'Cursed ring ×1 · ▶ Spend',
+      '👑 Crown (worn)',
+    ]);
+    // (Bob holds none of them but his Tickets; never the game's Pot.)
+    expect(words(tokenLines(game, session, 'p1', ctx()))).toEqual(['🎟 Tickets ×2']);
+    expect(tokenLines(game, session, 'nobody', ctx())).toEqual([]);
+  });
+
+  it('▶ Spend on the line spends one, its words told; its tooltip says whose; the line’s menu is the token menu', () => {
+    const { game, session, f, said, ctx } = stocked();
+    const pot = tokenLines(game, session, 'p0', ctx()).find((l) => l.id === 'pot')!;
+    expect(pot.spend).toMatchObject({ hint: 'Spend one of Ann’s 🧪 Potion', disabled: false });
+    expect(pot.menu()[0]).toEqual({ heading: '🧪 Potion · Ann' });
+    pot.spend!.onclick();
+    expect([statNumber(game, session, 'p0', f.pot), score(session, 'p0')]).toEqual([1, 5]);
+    expect(said).toHaveLength(1);
+    expect(tokenLines(game, session, 'p0', ctx()).find((l) => l.id === 'pot')!.label).toBe('🧪 Potion ×1');
+  });
+
+  it('one window: no 🔒 token’s line (the menu’s masked lines and the card’s chips stand for it)', () => {
+    const { game, session, ctx } = stocked();
+    const lines = tokenLines(game, session, 'p0', ctx(true));
+    expect(lines.map((l) => l.id)).toEqual(['tix', 'pot', 'elx', 'helmet', 'crown']);
+    expect(JSON.stringify(words(lines))).not.toMatch(/Cursed/);
   });
 });
 

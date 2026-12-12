@@ -816,11 +816,13 @@ export async function menuLines(page) {
     return [...el.children].map((c) => {
       if (c.classList.contains('sep')) return '—';
       if (c.classList.contains('heading')) return `# ${c.textContent.trim()}`;
-      // (A counter's line: "🎟 Tickets: − 1 · ＋ 1 · ✎ Set…". A pair with no name: "↶ Undo · Ctrl+Z / ↷ Redo · Ctrl+Y (off)".)
+      // (A line with items: "🧪 Potion ×2: ▶ Spend". A pair with no name: "↶ Undo · Ctrl+Z / ↷ Redo · Ctrl+Y (off)".)
       if (c.classList.contains('mrow')) {
         const name = c.querySelector('.rname')?.textContent.trim();
         if (!name) return [...c.querySelectorAll('button')].map(item).join(' / ');
-        return `${name}: ${[...c.querySelectorAll('button .label')].map((b) => b.textContent.trim()).join(' · ')}`;
+        const items = [...c.querySelectorAll('button .label')].map((b) => b.textContent.trim());
+        // (A token's line with nothing on it but its name: "🎟 Tickets ×2".)
+        return items.length ? `${name}: ${items.join(' · ')}` : name;
       }
       return item(c);
     });

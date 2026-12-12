@@ -20,7 +20,7 @@ import { chipShown, heldTokens, liveGame, maskedTokenLabel, spendLabel, tokenCou
 import { panelViewer, statSeenBy } from '../lib/visibility';
 import { buzzerOn } from '../lib/remote.svelte';
 import { boardNow, sendNow, setTurn } from './boardgame/bgops';
-import { joinPartyNow, rpgNow, spendNow, splitOff, tokenMenu, type TokenAskReq } from './rpg/hostops';
+import { joinPartyNow, rpgNow, spendNow, splitOff, TOKEN_LINE_HINT, tokenLines, type TokenAskReq } from './rpg/hostops';
 import { openShop } from './host/shopops';
 
 /** What the menu needs from the host's screen. */
@@ -396,43 +396,33 @@ export const THEIR_ROW = '👥 Their row in Players';
 const USE_LINES = 3;
 
 /**
- * Each of their tokens, as the show has them (their own; in one window never a 🔒 one), one line each: its name, then
- * − 1 · ＋ 1 · ✎ Set…, the first lines of its token menu (hostops.ts tokenMenu, whose questions are asked in the panel's
- * strip), after its ▶ Spend when spending it does something. The name opens the whole token menu in this one's place: ▶ Spend 1, Wear, Give to…, 👁. A token held like a
- * thing (a Potion, a Helmet, Mario) only while they hold some: ＋ Token… on their card gives one. One step each ("Ann’s
- * tokens changed" for a 🔒 one in one window); the lines never give a value. (One line each, so the menu fits a
- * laptop's window.)
+ * Each of their tokens, one line a token (hostops.ts tokenLines, the same lines as their card in 👥 Players and the 🏦
+ * Bank's "What Ann holds": docs/HOST-UX-SPEC.md 4.4): "🧪 Potion ×2", its ▶ Spend on the line when spending it does
+ * something, the line opening its whole token menu in this one's place (− 1, ＋ 1, ✎ Set…, Wear, Give to…, ⬇ Drop
+ * here, 👁, whose questions are asked in the panel's strip). A token held like a thing (a Potion, a Helmet, Mario) only
+ * while they hold some; a plain count always, as its plate has it. In one window never a 🔒 one (useItems, below, stand
+ * for those). Without a way to ask (no `askToken`) the line keeps − 1 · ＋ 1 instead of its menu.
  */
 function counterItems(h: PlayerMenuHost, id: string): MenuEntry[] {
   const { game, session } = h;
   const viewer = panelViewer(!!h.oneWindow);
   const ask = h.askToken;
-  const menu = (f: StatField) =>
-    tokenMenu(game, session, f, id, {
-      viewer,
-      oneWindow: !!h.oneWindow,
-      home: 'strip',
-      pos: !!rpgNow(game, session).st?.positions[id],
-      selected: h.selected,
-      ask: (a) => ask?.(a),
-    });
-  return heldTokens(game, session)
-    .filter((f) => statSeenBy(f, viewer, id) && chipShown(game, session, id, f))
-    .map((f): MenuEntry => {
-      const all = menu(f);
-      // (A token whose spending does something: its ▶ Spend first, HOST-UX-SPEC 3.4.)
-      const spend = f.onUse?.length ? all.find((e): e is MenuItem => 'label' in e && e.label === spendLabel(f)) : undefined;
-      const items = [
-        ...(spend ? [spend] : []),
-        ...all.filter((e): e is MenuItem => 'label' in e && ['− 1', '＋ 1', ...(ask ? ['✎ Set…'] : [])].includes(e.label)),
-      ];
-      // (Its name, not the menu's heading, which says whose it is: only tokens they see are here.)
-      return {
-        row: tokenHeading(f),
-        items,
-        ...(ask ? { onrow: () => menu(f), rowHint: 'Its token menu: ▶ Spend, Wear, Give to…, 👁 Show on the plates' } : {}),
-      };
-    });
+  const lines = tokenLines(game, session, id, {
+    viewer,
+    oneWindow: !!h.oneWindow,
+    home: 'strip',
+    pos: !!rpgNow(game, session).st?.positions[id],
+    selected: h.selected,
+    ask: (a) => ask?.(a),
+  });
+  return lines.map((l): MenuEntry => {
+    const counts = ask ? [] : l.menu().filter((e): e is MenuItem => 'label' in e && (e.label === '− 1' || e.label === '＋ 1'));
+    return {
+      row: l.label,
+      items: [...(l.spend ? [l.spend] : []), ...counts],
+      ...(ask ? { onrow: l.menu, rowHint: TOKEN_LINE_HINT } : {}),
+    };
+  });
 }
 
 /**

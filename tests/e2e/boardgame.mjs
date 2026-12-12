@@ -1775,8 +1775,11 @@ try {
   // ▶ Spend on Ann's “Get out of jail”: one on, from Trap Door to Space 4.
   await five.keyboard.press('i');
   const players = five.getByRole('dialog', { name: 'Players' });
-  await players.getByRole('group', { name: "Ann's card" }).getByRole('button', { name: 'Get out of jail: more' }).click();
-  await openMenu(five).getByRole('menuitem', { name: '▶ Spend 1' }).click();
+  await players
+    .getByRole('group', { name: "Ann's card" })
+    .locator('[data-token-line]', { hasText: 'Get out of jail' })
+    .getByRole('button', { name: '▶ Spend', exact: true })
+    .click();
   const jail = toastsIn(five, { hasText: 'Get out of jail' });
   await jail.waitFor({ timeout: 5000 });
   assert(

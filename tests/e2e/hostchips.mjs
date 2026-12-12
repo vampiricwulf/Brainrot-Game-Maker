@@ -8,6 +8,9 @@
 // 2. One rule for "who" (4.3): an adventure that doesn't take turns, nobody selected: the Chest's "Host picks who"
 //    button reads → ? and asks on its card (2: Bob alone; 0: everyone here); with Bob selected it reads → Bob; a board
 //    game's space card reads whose turn it is; 🛒 Shop… with nobody selected and no turn asks who's buying.
+// 3. A player's tokens, one list (4.4): a Potion Bob doesn't hold given in three clicks from his chip (its menu's
+//    ＋ Give a token…, the 🏦 Bank with him picked, the Potion), with no window over the panel; his menu then has the line
+//    “🧪 Potion ×1 · ▶ Spend”, and the Bank “What Bob holds” the same; spent in two clicks from his chip.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
@@ -95,7 +98,19 @@ function game(n, turns = true) {
     theme: {},
     wheels: [],
     dice: [{ id: 'dp1', name: 'Move die', dice: [{ id: 'd1', sides: 6, count: 1 }], showTotal: true }],
-    statFields: [{ id: 'potion', name: 'Potion', type: 'number', start: 0, min: 0, audience: 'sheet', symbol: '🧪' }],
+    statFields: [
+      {
+        id: 'potion',
+        name: 'Potion',
+        type: 'number',
+        start: 0,
+        min: 0,
+        audience: 'sheet',
+        symbol: '🧪',
+        spendCost: 1,
+        onUse: [{ id: 'u_pot', do: 'score', amount: 5 }],
+      },
+    ],
     shops: [{ id: 'sh_market', name: 'Market', currency: 'score', stock: [{ item: 'potion', price: 10, qty: null }] }],
     items: [],
     worlds: [
@@ -382,6 +397,46 @@ try {
     const mid = page.getByRole('button', { name: /^\+\$20/ }).first();
     await mid.waitFor();
     assert((await mid.innerText()).trim() === '+$20 → Ann', `a board game: the space's button reads whose turn it is, “+$20 → Ann” (${await mid.innerText()})`);
+    await ctx.close();
+  }
+
+  section('3. A player’s tokens: one list on the chip’s menu, in the Bank too; given in three clicks, spent in two');
+  {
+    const { ctx, page } = await start(4, 1280, 800, false, false);
+    await nextRound(page, 'Adventure');
+    const rpgChips = hostPanelIn(page).locator('.rh .side > [data-host-players]');
+    await rpgChips.waitFor();
+    const bob = rpgChips.getByRole('group', { name: 'Bob', exact: true });
+    const bobScore = async () => ((await bob.textContent())?.match(/\$-?\d+/) ?? [''])[0];
+    // Given in three: his chip's menu, ＋ Give a token…, the Potion in the Bank (opened with him picked).
+    await bob.click({ button: 'right' });
+    await openMenu(page).getByRole('menuitem', { name: '＋ Give a token…', exact: true }).click();
+    const bank = page.locator('[data-bank="tools"]');
+    await bank.waitFor();
+    assert(
+      (await bank.locator('[data-bank-name="p2"]').getAttribute('aria-pressed')) === 'true' &&
+        (await page.getByRole('dialog', { name: 'Players' }).count()) === 0,
+      'his menu’s ＋ Give a token… opens the 🏦 Bank’s box on the tools row with Bob picked, no window (👥 Players) over the panel',
+    );
+    await bank.locator('[data-bank-token="potion"] .tok').first().click();
+    const holds = bank.locator('[data-bank-holds]');
+    await until(async () => (await holds.innerText()).replace(/\s+/g, ' ').includes('What Bob holds: 🧪 Potion ×1 ▶ Spend'), {
+      what: 'the Bank’s “What Bob holds” has his Potion line, with its ▶ Spend',
+    });
+    await page.keyboard.press('Escape');
+    await bank.waitFor({ state: 'detached' });
+    // His menu: one line a token, “🧪 Potion ×1” with its ▶ Spend, then ＋ Give a token….
+    await bob.click({ button: 'right' });
+    const lines = await menuLines(page);
+    const at = lines.indexOf('🧪 Potion ×1: ▶ Spend');
+    assert(at > 0 && lines[at + 1] === '＋ Give a token…', `Bob’s menu: “🧪 Potion ×1: ▶ Spend”, then ＋ Give a token… (${lines.join(' | ')})`);
+    // Spent in two: the right-click above, then ▶ Spend on its line (+$5, the Potion gone from his menu).
+    const before = await bobScore();
+    await openMenu(page).getByRole('menuitem', { name: '🧪 Potion ×1: ▶ Spend', exact: true }).click();
+    await until(async () => (await bobScore()) === '$5', { what: `▶ Spend on his line: Bob +$5 (was ${before})` });
+    await bob.click({ button: 'right' });
+    assert(!(await menuLines(page)).some((l) => l.startsWith('🧪 Potion')), 'spent, Bob holds no Potion: no line for it');
+    await page.keyboard.press('Escape');
     await ctx.close();
   }
 

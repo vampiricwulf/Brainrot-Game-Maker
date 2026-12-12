@@ -72,10 +72,12 @@ import {
 import {
   andList,
   chipFacts,
+  chipShown,
   dropToken,
   fullWords,
   giveMany,
   giveToken,
+  heldTokens,
   liveGame,
   madeTonight,
   makeUpToken,
@@ -1820,6 +1822,65 @@ export function tokenMenu(game: Game, session: Session, field: StatField, who: s
         ]
       : [];
   return menuOf({ heading: hid ? label : `${label} · ${name}`, now: counts, verbs: now, move, extras: [...showItems(game, session, f.id), ...mine] });
+}
+
+/**
+ * One of a player's tokens as its line says it (tokenLines): its words, its ▶ Spend when spending it does something,
+ * and its token menu.
+ */
+export interface TokenLine {
+  /** The token's id. */
+  id: Id;
+  /** "🧪 Potion ×2", "🧪 Potion ×2 (1 worn)"; one of a kind "👑 Crown" ("👑 Crown (worn)"). */
+  label: string;
+  /** Its name alone ("🧪 Potion"), for a door that draws its own face. */
+  name: string;
+  /** How many they hold, and wear. */
+  n: number;
+  worn: number;
+  /** ▶ Spend (▶ Use for kept gear; ▶ Spend 2 at 2 a go), for a token whose spending does something; else left out. */
+  spend?: MenuItem;
+  /** Its token menu (tokenMenu): − 1, ＋ 1, ✎ Set…, Wear, Give to…, ⬇ Drop here, 👁, and tonight's token's own lines. */
+  menu: () => MenuEntry[];
+}
+
+/** The tooltip of a token's line: what its menu has (HOST-UX-SPEC 4.4). */
+export const TOKEN_LINE_HINT = 'Its menu: − 1, ＋ 1, Give to…, ⬇ Drop';
+
+/**
+ * A player's tokens, one line a token, the same in every door (docs/HOST-UX-SPEC.md 4.4): their right-click menu, their
+ * card in 👥 Players and "What Ann holds" in the 🏦 Bank. A line for each token they hold (a plain count, as its plate
+ * has it, at 0 too: chipShown), in the game's order: "🧪 Potion ×2" with its ▶ Spend on the line when spending it does
+ * something, the line opening its token menu. `ctx.viewer` reads them: in one window never a 🔒 one (the menu's masked
+ * ▶ Spend or use lines and the card's masked chips stand for those), nor a prize viewers haven't seen. ＋ Give a token…
+ * after them is each door's own (GIVE_A_TOKEN).
+ */
+export function tokenLines(game: Game, session: Session, id: string, ctx: TokenMenuCtx): TokenLine[] {
+  const p = session.players.find((x) => x.id === id);
+  if (!p) return [];
+  const live = liveGame(game, session);
+  const { viewer } = ctx;
+  return heldTokens(game, session)
+    .filter((f) => statSeenBy(f, viewer, id) && !prizeHeldBack(game, session, f, viewer, id) && chipShown(game, session, id, f))
+    .map((f): TokenLine => {
+      const n = tokenCount(game, session, id, f);
+      const worn = wornCount(live, session, id, f);
+      const name = tokenHeading(f);
+      const label = f.unique ? `${name}${worn ? ' (worn)' : ''}` : `${name} ×${n.toLocaleString()}${worn ? ` (${worn} worn)` : ''}`;
+      const cost = f.spendCost ?? 1;
+      const spend: MenuItem | undefined = f.onUse?.length
+        ? {
+            label: cost === 0 ? '▶ Use' : cost === 1 ? '▶ Spend' : `▶ Spend ${cost}`,
+            hint: cost === 0 ? `Use ${p.name}’s ${name}` : cost === 1 ? `Spend one of ${p.name}’s ${name}` : `Spend ${cost} of ${p.name}’s ${name}`,
+            disabled: n < 1,
+            onclick: () => {
+              const said = spendNow(game, session, id, f.id, ctx);
+              if (said) (ctx.say ?? ((t: string) => toast(t, 3000)))(said);
+            },
+          }
+        : undefined;
+      return { id: f.id, label, name, n, worn, ...(spend ? { spend } : {}), menu: () => tokenMenu(game, session, f, id, ctx) };
+    });
 }
 
 /**
