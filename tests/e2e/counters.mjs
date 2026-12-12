@@ -997,6 +997,29 @@ try {
     await list().waitFor({ state: 'detached' });
     assert(true, '“+N” clicked again closes it');
 
+    // A key that opens a window over the list (I: 👥 Players): Esc closes that window first, not the list unseen under it.
+    await more(0).click();
+    await list().waitFor();
+    await page.keyboard.press('i');
+    const players = page.getByRole('dialog', { name: 'Players' });
+    await players.waitFor();
+    await page.keyboard.press('Escape');
+    await players.waitFor({ state: 'detached', timeout: 3000 });
+    assert(true, 'with the list open, I then Esc: Esc closes 👥 Players');
+    await page.keyboard.press('Escape');
+    await list().waitFor({ state: 'detached' });
+
+    // Shift+B, a key (no press outside it), opens the 🏦 Bank: the list closes, one box at a time.
+    await more(0).click();
+    await list().waitFor();
+    await page.keyboard.press('Shift+B');
+    const bankBox = toolsRowIn(page).getByRole('dialog', { name: 'Bank' });
+    await bankBox.waitFor();
+    await list().waitFor({ state: 'detached', timeout: 3000 });
+    assert(true, 'Shift+B with the list open: the Bank opens and the list closes');
+    await page.keyboard.press('Shift+B');
+    await bankBox.waitFor({ state: 'detached' });
+
     // ✎ Set… from a line asks in the strip: the list closes first.
     await more(0).click();
     await lines().first().click();

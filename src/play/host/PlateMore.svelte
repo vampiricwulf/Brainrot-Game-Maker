@@ -16,6 +16,7 @@
   import { tokenOf } from '../../lib/tokens';
   import type { PlateThing } from '../../lib/toolset';
   import { touchScreen } from '../../lib/touch.svelte';
+  import { modalOpen } from '../../lib/modal';
   import { isTextField } from '../../lib/undokeys';
   import { dragDone, itemDrag, plateMore } from '../dragdrop.svelte';
   import { plateWord } from '../flow';
@@ -63,9 +64,12 @@
     if (t && (box?.contains(t) || t.closest('.cm, [data-plate-more]'))) return;
     close();
   }
-  /** Esc closes it and nothing else (a menu open from it closes first; a box being typed in keeps its Esc). */
+  /**
+   * Esc closes it and nothing else (a menu open from it closes first; a box being typed in keeps its Esc; a window
+   * opened over it, by a key, takes the Esc).
+   */
   function key(e: KeyboardEvent): void {
-    if (e.key !== 'Escape' || !plateMore.now || contextMenu.open || isTextField(e.target)) return;
+    if (e.key !== 'Escape' || !plateMore.now || contextMenu.open || modalOpen() || isTextField(e.target)) return;
     e.preventDefault();
     e.stopImmediatePropagation();
     close();

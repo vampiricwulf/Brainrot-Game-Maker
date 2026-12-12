@@ -428,7 +428,12 @@ try {
     steps.includes('Ann’s tokens changed') && steps.includes('Bob’s tokens changed') && !steps.some((t) => /Doom|Ring|Star|Mood/.test(t)),
     `the 📜 Log says “tokens changed” for the 🔒 gives, never naming one (${steps.join(' | ')})`,
   );
+  // (The Log lies over the panel in one window: Shift+B would open the Bank unseen under it.)
+  await page.keyboard.press('Shift+B');
   await page.keyboard.press('l');
+  await logIn(page).waitFor({ state: 'detached' });
+  await sleep(200);
+  assert(!(await box().count()), 'Shift+B with the 📜 Log open does nothing: no Bank standing open once the Log closes');
 
   section('14 tokens: Find a token shows, narrows the list, and Enter with one left gives it');
   await play((game) => {

@@ -6744,11 +6744,18 @@
     hint(say ?? (mainNow.key ? `Press ${mainNow.key} for ${mainNow.verb.label}` : `Click ${mainNow.verb.label} to go on`));
   }
 
-  /** Shift+B: the 🏦 Bank's box on the tools row, opened (the controls shown first) or closed; a game with no token says so. */
+  /**
+   * Shift+B: the 🏦 Bank's box on the tools row, opened (the controls shown first, a plate's "+N" list closed: one box at
+   * a time) or closed; a game with no token says so. Not while a window covers the panel in one window (the 📜 Log): it
+   * would open unseen under it.
+   */
   function bankKey(): void {
-    if (check) return;
+    if (check || panelWindow) return;
     if (!bank.open && !tokenFields(game, session).length) return void hint('This game has no tokens');
-    if (!bank.open) hideControls = false;
+    if (!bank.open) {
+      hideControls = false;
+      plateMore.now = null;
+    }
     toggleBank();
   }
 
