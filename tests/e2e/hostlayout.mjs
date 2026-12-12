@@ -770,6 +770,9 @@ try {
   // stage and the fixed bar, nothing of it on the blue button, the cell its width, the stage its size.
   await page.keyboard.press('Escape');
   await hostPanelIn(page).locator('[data-tool-controls]').waitFor({ state: 'detached' });
+  // (At 1280×800, the size HOST-UX-SPEC 3.7 names for it.)
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.waitForTimeout(300);
   const bgStage = Math.round((await stageBoxIn(page).boundingBox()).height);
   const cellWas = Math.round((await hostPanelIn(page).locator('.act > .next').boundingBox()).width);
   await page.waitForTimeout(1100);
@@ -798,13 +801,14 @@ try {
       !bgOwed.onMain &&
       bgOwed.cell === cellWas &&
       Math.round((await stageBoxIn(page).boundingBox()).height) === bgStage,
-    `a board-game move's owed list: above the blue button in its cell (${cellWas} px wide before), off the stage and the fixed bar, the stage its size (${JSON.stringify(bgOwed)})`,
+    `at 1280×800, a board-game move's owed list: above the blue button in its cell (${cellWas} px wide before), off the stage and the fixed bar, the stage its size (${JSON.stringify(bgOwed)})`,
   );
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/hostlayout-owed.png` });
   // (Ctrl+Z takes the move back: a roll that reached Finish would have won the race, and the way out goes at once then.)
   await page.evaluate(() => /** @type {HTMLElement | null} */ (document.activeElement)?.blur?.());
   await page.keyboard.press('Control+z');
   await owed.waitFor({ state: 'detached' });
+  await page.setViewportSize({ width: 1280, height: 900 });
   // Leaving an RPG or board-game round always asks (nothing to count there), quietly.
   await page.waitForTimeout(450);
   const leave = roundNavIn(page).locator('button', { hasText: '▶' });

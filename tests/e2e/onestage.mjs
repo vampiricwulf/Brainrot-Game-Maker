@@ -1,11 +1,12 @@
 // @ts-check
-// One window: the stage viewers see is one box the whole game. At 1280×720, 1366×768 and 1920×1080 it keeps one size
+// One window: the stage viewers see is one box the whole game. At 1280×720, 1280×800, 1366×768 and 1920×1080 it keeps one size
 // and place (the 16:9 stage, measured on screen) from the board to a clue and its answer, a Daily Double's splash and
 // question, a 🤝 partner clue (PARTNER UP!, its wheel, the cards handed out, ✔ Got it), an RPG round, a board-game
 // round, the Final's wagers, question and reveals, the results and the tiebreaker clue: the host panel under it is one
 // height all along (its rows scroll), and the RPG and board-game rounds keep it under the stage too. 👥 Players,
 // ⚖ Rules and the keys (?) open in that panel: their title and Done stay in sight as the middle scrolls, and the rows
-// fade over Done while there's more below (gone at the foot). ⚖ Rules and 🔊 Test the sound take the panel's width
+// fade over Done while there's more below (gone at the foot). A board-game move's owed list sits beside the blue button
+// (HOST-UX-SPEC 3.7). ⚖ Rules and 🔊 Test the sound take the panel's width
 // there, and 🎭 Deal… is 600px wide, two parts side by side, still off the stage.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -115,7 +116,12 @@ const game = {
       name: 'Board game',
       mode: 'boardgame',
       slide: { background: { color: '#1d5e3a' }, elements: [] },
-      spaces: [sp('b0', 'Start', 300, 300, ['b1']), sp('b1', 'Middle', 900, 300, ['b2']), sp('b2', 'Finish', 1500, 300, [])],
+      // (Middle owes something on landing: the owed list beside the blue button, no "Spaces act by themselves".)
+      spaces: [
+        sp('b0', 'Start', 300, 300, ['b1']),
+        { ...sp('b1', 'Middle', 900, 300, ['b2']), onLand: [{ id: 'c1', do: 'score', amount: 100 }] },
+        sp('b2', 'Finish', 1500, 300, []),
+      ],
       mover: { kind: 'dice', dice: 'dp1' },
       zones: [],
     },
@@ -228,6 +234,7 @@ async function panelWindow(page, w, h, name, open, wide = false) {
 try {
   for (const [w, h] of [
     [1280, 720],
+    [1280, 800],
     [1366, 768],
     [1920, 1080],
   ]) {
@@ -426,6 +433,16 @@ try {
     );
     await nextRound('Board game');
     await measure('board-game round');
+    // A move onto Middle: what it owes is listed beside the blue button, in its cell, the stage its size.
+    await page.getByLabel('Steps').fill('1');
+    await page.getByLabel('Steps').press('Enter');
+    const owed = hostPanelIn(page).locator('[data-landing]');
+    await owed.waitFor();
+    assert(await owed.evaluate((l) => !!l.closest('.act > .next')), `${w}×${h}: a board-game move's owed list sits beside the blue button, in its cell`);
+    await measure('board-game owed list');
+    await page.evaluate(() => /** @type {HTMLElement | null} */ (document.activeElement)?.blur?.());
+    await page.keyboard.press('Control+z');
+    await owed.waitFor({ state: 'detached' });
 
     await nextRound();
     await finalControlsIn(page).locator('.wagers input[data-wager]').first().waitFor();
