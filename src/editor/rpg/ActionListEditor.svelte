@@ -863,7 +863,7 @@
                     {viewer}
                     {inPlay}
                     {spaceNames}
-                    {object}
+                    object={false}
                     {spend}
                     {owner}
                     inResult

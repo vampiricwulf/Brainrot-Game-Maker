@@ -700,6 +700,26 @@ try {
   await page.keyboard.press('Control+z');
   await until(async () => (await rowNames()) === '💬 Talk', 'Ctrl+Z took the class change and its 🛒 Open a shop back');
   assert((await page.getByLabel('Object class').inputValue()) === 'npc', 'one Ctrl+Z takes back the class change to 🛒 Shop with its button');
+  // A 🎲 Roll dice button's result is a list of its own, not the object's: its ＋ Add button has no 💬 Talk (only an
+  // object's own pop-up is one: loaded again, one there would be a plain pop-up).
+  const objectList = buttonList.first();
+  await objectList.locator('[data-add-action]').last().click();
+  await page
+    .getByRole('menu')
+    .getByRole('menuitem', { name: /^🎲 Roll dice/ })
+    .click();
+  const diceRow = objectList.locator(':scope > [data-action]').nth(1);
+  await diceRow.locator('[data-add-result]').click();
+  await diceRow.locator('[data-result="0"] [data-add-action]').click();
+  const resultKinds = (await page.getByRole('menu').getByRole('menuitem').allInnerTexts()).map((t) => t.split('\n')[0].trim());
+  assert(
+    resultKinds.includes('🪧 Show a slide') && !resultKinds.includes('💬 Talk'),
+    `a roll’s result row on an RPG object offers 🪧 Show a slide but no 💬 Talk (${resultKinds.join(', ')})`,
+  );
+  await page.keyboard.press('Escape');
+  await page.getByRole('menu').waitFor({ state: 'detached' });
+  await diceRow.getByRole('button', { name: /^Delete button 2:/ }).click();
+  await until(async () => (await rowNames()) === '💬 Talk', 'the roll deleted, its list is 💬 Talk again');
   await page.getByRole('button', { name: '◀ Back to the map' }).click();
   // (MERGES-3-SPEC §D, D3) A screen's 🚪 badge and its Doorways list count every way to another screen. Start's doorway
   // is its one line (its pile and character lead nowhere); B1 has none until a character's 🚪 Go to a screen gives it
