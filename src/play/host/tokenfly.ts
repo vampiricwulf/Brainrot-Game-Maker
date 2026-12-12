@@ -7,13 +7,22 @@
 import { thingDraft } from '../../editor/tokenitem';
 import type { Live } from '../../lib/live';
 import type { MenuItem } from '../../lib/menustate.svelte';
-import type { Game, Id, Session, SlideElement } from '../../lib/model';
+import type { Game, Id, Session, SlideElement, StatField } from '../../lib/model';
 import { notePrizeMade, stageClear, thingInSight, whoGets } from '../../lib/prizes';
 import { audienceSees, override } from '../../lib/rpg';
+import { madeTonight } from '../../lib/tokens';
 import { placedAt } from './stageops';
 import { objectAt } from '../rpg/hostops';
 import { plateMore } from '../dragdrop.svelte';
 import { openBankFor, type MadeFrom } from './bankbox.svelte';
+
+/**
+ * What tonight's token `f` was made from (Session.madeFrom), for 💾 Keep for next time: the first thing only (a name used
+ * again on another thing doesn't move it), and never for a game's own token (a name the game has, given).
+ */
+function noteMadeFrom(s: Session, f: StatField, from: NonNullable<Session['madeFrom']>[Id]): void {
+  if (madeTonight(s, f.id) && !s.madeFrom?.[f.id]) s.madeFrom = { ...(s.madeFrom ?? {}), [f.id]: from };
+}
 
 /** The stage's line's words for a thing: what the step says it was made from. */
 export const madeFromWords = (el: Pick<SlideElement, 'kind'>): string => (el.kind === 'text' ? 'from words on the stage' : 'from a picture on the stage');
@@ -60,7 +69,7 @@ export function placedToken(game: Game, session: Session, live: Live, selected: 
         const now = placedAt(game, key, id)?.el;
         if (now) notePrizeMade(game, s, now, f, to);
         // (What 💾 Keep for next time makes give it in the game: keeptoken.ts.)
-        s.madeFrom = { ...(s.madeFrom ?? {}), [f.id]: { slide: key, el: id } };
+        noteMadeFrom(s, f, { slide: key, el: id });
       },
     }),
   );
@@ -87,7 +96,7 @@ export function objectToken(game: Game, session: Session, live: Live, selected: 
           const now = objectAt(game, s, elId);
           if (!now) return;
           override(now.st, elId).taken = true;
-          s.madeFrom = { ...(s.madeFrom ?? {}), [f.id]: { world: now.world.id, el: elId } };
+          noteMadeFrom(s, f, { world: now.world.id, el: elId });
         },
       },
       true,

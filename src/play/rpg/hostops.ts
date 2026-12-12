@@ -1487,7 +1487,9 @@ export function newNameRefused(game: Game, session: Session, name: string, how: 
  * stage's 💠 Make it a token…: docs/HOST-UX-SPEC.md 2.6): `draft` for each of `to`, as one step. A name the game has (any
  * case: tokenNamed, a player token, one made tonight included) gives that token, as a click on it in the Bank does
  * (bankGive: one of a kind someone else has asks to move it, or with `how.move` moves at once): "“Crown” is a token
- * already: Ann gets it" (one made tonight: given again, said as before, "Cy gets Sticker"). Else a token for tonight
+ * already: Ann gets it" (one made tonight: given again, said as before, "Cy gets Sticker"); from a thing on the stage, that
+ * thing changes in the same step once it's given (`from.apply`), and one made tonight with no picture gets its picture.
+ * Else a token for tonight
  * (tokens.ts makeUpToken: its look and ticks; never saved to the game until 💾 Keep for next time): "Ann gets 🍄 Mushroom
  * (new)", or from a thing on the stage "Ann gets Mario (new, from a picture on the stage)", that thing changed in the same
  * step (`from.apply`); a 🔒 one's quiet words "Ann gets a token (new)". One of a kind goes to one player only. In one window
@@ -1510,30 +1512,62 @@ export function bankMake(
   if (!ids.length) return { say: 'Click who gets it first' };
   const names = andList(ids.map((id) => holderName(session, id)));
   const get = ids.length > 1 ? 'get' : 'gets';
+  // (The slide `from` changes, kept with the step from now on, as stageops.ts touchSlide does: Undo puts it back.)
+  const slide = from?.slide;
+  if (slide && !session.liveSlides?.includes(slide)) session.liveSlides = [...(session.liveSlides ?? []), slide];
   const had = tokenNamed(liveGame(game, session), typed);
+  // Made from a thing, a name the game has: what making it does to the thing happens in the same step (an adventure's
+  // object leaves the map, a slide's picture is noted as given), and a token made tonight with no picture gets its picture
+  // (1.8; a game's own token isn't changed in a show).
+  const madeFrom = (f: StatField) => {
+    const t = from && draft.icon && session.madeUp?.find((x) => x.id === f.id);
+    if (t && !t.icon) t.icon = draft.icon;
+    from?.apply(session, f, ids[0]);
+  };
+  // (A 🔒 one's step, in one window: as the Bank's give to several says it.)
+  const quietHad = had && ids.some((id) => !statSeenBy(authored(had), PANEL_VIEWER, id)) ? `Tokens changed: ${names}` : undefined;
   // (One made up tonight already, not one of a kind: given again under its own name, as before.)
   if (had && madeTonight(session, had.id) && !had.unique) {
     const text = `${names} ${get} ${had.name}`;
-    logged(session, text, () => {
-      const live = liveGame(game, session);
-      for (const id of ids) addStat(live, session, id, had, 1);
-    });
-    return { say: text };
+    logged(
+      session,
+      text,
+      () => {
+        const live = liveGame(game, session);
+        for (const id of ids) addStat(live, session, id, had, 1);
+        madeFrom(had);
+      },
+      slide ? game : undefined,
+      quietHad,
+    );
+    return { say: how.oneWindow && quietHad ? quietHad : text };
   }
   if (had) {
     const before = lastAction(session)?.id;
-    const res = bankGive(game, session, had.id, ids, 1, how);
+    const text = `“${had.name}” is a token already: ${names} ${get} it`;
+    let res!: BankResult;
+    if (!from) res = bankGive(game, session, had.id, ids, 1, how);
+    // (One step for the give and the thing: bankGive's own steps run inside it, and nothing is logged if it gave nothing.)
+    else
+      logged(
+        session,
+        text,
+        () => {
+          const n = tokenCount(game, session, ids[0], had);
+          res = bankGive(game, session, had.id, ids, 1, how);
+          if (!res.ask && tokenCount(game, session, ids[0], had) > n) madeFrom(had);
+        },
+        slide ? game : undefined,
+        quietHad,
+      );
     const step = lastAction(session);
     if (res.ask || !step || step.id === before) return res;
-    return { say: `“${had.name}” is a token already: ${names} ${get} it` };
+    return { say: from && how.oneWindow && quietHad ? quietHad : text };
   }
   if (draft.unique && ids.length > 1) return { say: `${typed} is one of a kind: pick one ${how.teams ? 'team' : 'player'}` };
   const head = tokenHeading(tokenFrom({ ...draft, name: typed }, game));
   const text = `${names} ${get} ${head} (new${from ? `, ${from.words}` : ''})`;
   const quiet = draft.hidden ? `${names} ${get} a token (new)` : undefined;
-  // (The slide it changes, kept with the step from now on, as stageops.ts touchSlide does: Undo puts it back.)
-  const slide = from?.slide;
-  if (slide && !session.liveSlides?.includes(slide)) session.liveSlides = [...(session.liveSlides ?? []), slide];
   logged(
     session,
     text,

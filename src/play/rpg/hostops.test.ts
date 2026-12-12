@@ -22,7 +22,7 @@ import { backToBoard, goToRound, newSession, removePlayer, score } from '../../l
 import { changeTonight, liveGame, makeUpToken } from '../../lib/tokens';
 import { draftOf, tokenDraft } from '../../lib/newtoken';
 import { HOST_VIEWER as HOST_VIEWER_, panelViewer } from '../../lib/visibility';
-import { newStatField, setShown, setStat, statNumber, undoAction } from '../../lib/toolset';
+import { newStatField, redoAction, setShown, setStat, statNumber, undoAction } from '../../lib/toolset';
 import {
   addLive,
   hiddenObjectsHere,
@@ -355,6 +355,21 @@ describe('objects and token piles on the RPG stage', () => {
     expect(st.objects[statue.id]?.taken).toBe(true);
     undoAction(session, game);
     expect(Object.values(session.worlds!)[0].objects[statue.id]?.taken).toBeUndefined();
+    closeBank();
+    // Named as a token the game has ("Use Gold"): Ann gets Gold, and the object leaves the map in that step all the same.
+    const coin = { ...newImageEl('m_statue'), name: 'Gold coin' };
+    screen.slide.elements.push(coin);
+    objectToken(game, session, newLive(), [], coin.id)!.onclick();
+    const from = bank.for!.make!.from;
+    const steps = session.actionLog?.length ?? 0;
+    expect(bankMake(game, session, { ...bank.for!.make!.draft, name: 'gold' }, ['p0'], { viewer: HOST_VIEWER_, oneWindow: false }, from)).toEqual({
+      say: `“Gold” is a token already: ${session.players[0].name} gets it`,
+    });
+    const world = () => Object.values(session.worlds!)[0];
+    expect([world().objects[coin.id]?.taken, statNumber(game, session, 'p0', game.statFields![0]), session.actionLog!.length - steps]).toEqual([true, 1, 1]);
+    expect(session.madeFrom?.gold).toBeUndefined();
+    undoAction(session, game);
+    expect([world().objects[coin.id]?.taken, statNumber(game, session, 'p0', game.statFields![0])]).toEqual([undefined, 0]);
     closeBank();
     // Hidden from viewers, or a shape: no line.
     statue.secret = true;
@@ -2055,6 +2070,40 @@ describe('🏦 the Bank’s gives (TOKEN-BANK-SPEC C.5, C.8)', () => {
     expect(bankMake(game, session, nb('Mario'), ['b'], two)).toEqual({ say: 'Bob already has Mario' });
     // (A game's own token is no player's token: a name like it is made up.)
     expect(bankMake(game, session, nb('Pot'), ['c'], two)).toEqual({ say: 'Cy gets Pot (new)' });
+  });
+
+  it('made from a thing, a name the game has: the thing changes in the same step as the give, one Undo for both (HOST-UX-SPEC 2.6)', () => {
+    const { game, session, count, steps } = bank();
+    const took: string[] = [];
+    // (What making it does to the thing, as a part of the session a step keeps.)
+    const from = {
+      words: 'from a picture on the stage',
+      apply: (s: Session, f: StatField, to: string) => {
+        took.push(`${f.name} ${to}`);
+        s.shown = { ...(s.shown ?? {}), tix: true };
+      },
+    };
+    const pic = (name: string) => ({ ...tokenDraft({ kind: 'image', media: 'pic.png' }), name });
+    // A game's token.
+    expect(bankMake(game, session, pic('mario'), ['a'], two, from)).toEqual({ say: '“Mario” is a token already: Ann gets it' });
+    expect([took, steps(), count('a', 'mario'), session.shown?.tix]).toEqual([['Mario a'], 1, 1, true]);
+    expect(game.statFields!.find((f) => f.id === 'mario')!.icon).toBeUndefined();
+    undoAction(session, game);
+    expect([steps(), count('a', 'mario'), session.shown?.tix]).toEqual([0, 0, undefined]);
+    // Not given (held by another: the Bank's question; or they have it already): the thing stays as it is.
+    redoAction(session, game);
+    took.length = 0;
+    expect(bankMake(game, session, pic('Mario'), ['b'], two, from)).toEqual({ ask: { what: 'move', field: 'mario', player: 'b' } });
+    expect(bankMake(game, session, pic('Mario'), ['a'], two, from)).toEqual({ say: 'Ann already has Mario' });
+    expect([took, steps()]).toEqual([[], 1]);
+    undoAction(session, game);
+    // One made tonight, given again: the thing changes in the step too, and the token gets the picture it hadn't.
+    bankMake(game, session, nb('Sticker'), ['a'], two);
+    expect(bankMake(game, session, pic('sticker'), ['b'], two, from)).toEqual({ say: 'Bob gets Sticker' });
+    const sticker = session.madeUp![0];
+    expect([took, steps(), sticker.icon, session.shown?.tix]).toEqual([['Sticker b'], 2, 'pic.png', true]);
+    undoAction(session, game);
+    expect([statNumber(liveGame(game, session), session, 'b', sticker), session.madeUp![0].icon, session.shown?.tix]).toEqual([0, undefined, undefined]);
   });
 
   it('one window: a new name that is a 🔒 token, or a prize viewers haven’t seen, is refused without naming it', () => {
