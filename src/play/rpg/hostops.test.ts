@@ -1,4 +1,4 @@
-import { objectSeen } from '../../lib/hidden';
+import { objectSeen, type Hideable } from '../../lib/hidden';
 import { hideAllAgain, hereRow, showAll, showNext } from '../host/stageops';
 import { describe, expect, it, vi } from 'vitest';
 import { announce } from '../../lib/announce';
@@ -27,6 +27,7 @@ import {
   addLive,
   hiddenObjectsHere,
   objectRowLabel,
+  onObjectsLine,
   avatarRange,
   bankGive,
   bankMake,
@@ -2227,5 +2228,35 @@ describe('who an object’s button is for: its card asks only when a pick there 
     expect([go.label, go.asks]).toEqual(['Go to Cave', undefined]);
     go.run();
     expect(['p0', 'p1', 'p2'].map((p) => st.positions[p].screen)).toEqual([cave.id, cave.id, cave.id]);
+  });
+});
+
+describe('the Objects here line’s ✨ Show all and 🙈 Hidden here’s each act only on what they list (HOST-UX-SPEC 4.2)', () => {
+  it('split view: the line’s shows only its screen’s hidden objects; the row’s only the other screen’s', () => {
+    const { game, session, st, beach } = withBeach();
+    const chest = { ...newShapeEl('rect'), id: 'chest', name: 'Chest', secret: true };
+    game.worlds![0].maps[0].screens[0].slide.elements.push(chest);
+    const gem = { ...newShapeEl('rect'), id: 'gem', name: 'Gem', secret: true };
+    game.worlds![0].maps[0].screens.find((x) => x.id === beach.screen)!.slide.elements.push(gem);
+    st.positions.p2 = { ...beach, x: 900, y: 500 };
+    splitParty(st, ['p2']);
+    st.split = true;
+    const line = onObjectsLine(game, session);
+    const id = (h: Hideable) => (h.kind === 'object' ? h.el.id : '');
+    const lineIds = hereRow(game, session, undefined, []).filter(line).map(id);
+    const rowIds = hereRow(game, session, undefined, [])
+      .filter((h) => !line(h))
+      .map(id);
+    // (The line follows the screen viewers follow; the row keeps the other party's.)
+    expect([...lineIds, ...rowIds].sort()).toEqual(['chest', 'gem']);
+    expect(lineIds).toHaveLength(1);
+    // The line's ✨ Show all: its own only; the other screen's stays hidden.
+    expect(showAll(game, session, undefined, [], line)).toBe(1);
+    expect(showAll(game, session, undefined, [], (h) => id(h) === lineIds[0])).toBe(0);
+    // 🙈 Hidden here's ✨ Show all, then 🙈 Hide them all again: the other screen's only, the line's left shown.
+    expect(showAll(game, session, undefined, [], (h) => !line(h))).toBe(1);
+    expect(hideAllAgain(game, session, undefined, [], (h) => !line(h))).toBe(1);
+    expect(showAll(game, session, undefined, [])).toBe(1);
+    expect(hideAllAgain(game, session, undefined, [])).toBe(2);
   });
 });

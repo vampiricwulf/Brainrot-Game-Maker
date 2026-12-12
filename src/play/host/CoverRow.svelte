@@ -8,11 +8,11 @@
 -->
 <script lang="ts">
   import type { Game, Session } from '../../lib/model';
-  import { hiddenNow } from '../../lib/hidden';
+  import { hiddenNow, type Hideable } from '../../lib/hidden';
   import { itemsOnStage, slideOnStage, stageMoment } from '../../lib/stageitems';
   import { clickWord } from '../../lib/touch.svelte';
   import { hereLabel, hereRow, hideAllAgain, showAll, showHere } from './stageops';
-  import { objectsLine } from '../rpg/hostops';
+  import { onObjectsLine } from '../rpg/hostops';
 
   let { game, session, dual = true }: { game: Game; session: Session; dual?: boolean } = $props();
 
@@ -20,8 +20,10 @@
   const items = $derived(itemsOnStage(session, stageMoment(session, game)));
   // (An adventure's objects on its box's Objects here line have their own 👁 there: HOST-UX-SPEC 4.2. Those of another
   // party's screen in split view stay here.)
-  const line = $derived(new Set(objectsLine(game, session).map((e) => e.id)));
-  const all = $derived(hereRow(game, session, slide, items).filter((h) => h.kind !== 'object' || !line.has(h.el.id)));
+  const line = $derived(onObjectsLine(game, session));
+  /** What this row lists (and its ✨ Show all and 🙈 Hide them all again act on): all but the Objects here line's. */
+  const keep = (h: Hideable) => !line(h);
+  const all = $derived(hereRow(game, session, slide, items).filter(keep));
   const left = $derived(all.filter((h) => hiddenNow(session, h)).length);
 </script>
 
@@ -45,9 +47,9 @@
       >
     {/each}
     {#if left}
-      <button class="small" onclick={() => showAll(game, session, slide, items)}>✨ Show all</button>
+      <button class="small" onclick={() => showAll(game, session, slide, items, keep)}>✨ Show all</button>
     {:else}
-      <button class="small ghost" onclick={() => hideAllAgain(game, session, slide, items)}>🙈 Hide them all again</button>
+      <button class="small ghost" onclick={() => hideAllAgain(game, session, slide, items, keep)}>🙈 Hide them all again</button>
     {/if}
   </div>
 {/if}

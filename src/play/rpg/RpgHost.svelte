@@ -69,6 +69,7 @@
     objectMenu,
     objectRowLabel,
     objectsLine,
+    onObjectsLine,
     regroupAll,
     setObjectShown,
     rpgNow,
@@ -176,8 +177,10 @@
    * here line each has its own 👁 (or 🙈 once shown), and ✨ Show all shows them, as the row's did (HOST-UX-SPEC 4.2).
    */
   const hiddenHere = $derived(new Map(hiddenObjectsHere(game, session).map((h) => [h.el.id, h])));
+  /** The line's own hidden objects (never another party's screen's in split view, nor the stage's covered items): its ✨ Show all's. */
+  const lineHidden = $derived(objects.flatMap((e) => hiddenHere.get(e.id) ?? []));
   function showAllHere(): void {
-    showAll(game, session, slideOnStage(session, game), itemsOnStage(session, stageMoment(session, game)));
+    showAll(game, session, slideOnStage(session, game), itemsOnStage(session, stageMoment(session, game)), onObjectsLine(game, session));
   }
   /** A screen picked on the host map, waiting for "Move here". */
   let picked = $state<ScreenRef | null>(null);
@@ -796,7 +799,7 @@
             {:else}
               <span class="muted small">None on this screen.</span>
             {/each}
-            {#if [...hiddenHere.values()].filter((h) => hiddenNow(session, h)).length > 1}
+            {#if lineHidden.filter((h) => hiddenNow(session, h)).length > 1}
               <button class="small" onclick={showAllHere}>✨ Show all</button>
             {/if}
             <span class="spacer"></span>

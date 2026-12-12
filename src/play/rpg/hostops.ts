@@ -684,6 +684,16 @@ export function objectsLine(game: Game, session: Session): SlideElement[] {
   return st && screen && seen ? screenElements(st, screen, false, seen).filter((e) => e.role || e.name) : [];
 }
 
+/**
+ * Whether a thing of the 🙈 Hidden here row is one of the Objects here line's (objectsLine), which have their own 👁 there:
+ * its ✨ Show all shows only those, and 🙈 Hidden here lists (and shows, and hides again) all but those. Never another
+ * party's screen's objects in split view, nor a covered item (HOST-UX-SPEC 4.2).
+ */
+export function onObjectsLine(game: Game, session: Session): (h: Hideable) => boolean {
+  const line = new Set(objectsLine(game, session).map((e) => e.id));
+  return (h) => h.kind === 'object' && line.has(h.el.id);
+}
+
 /** An RPG object as the hidden record knows it (hidden.ts). */
 export type ObjectHideable = Extract<Hideable, { kind: 'object' }>;
 

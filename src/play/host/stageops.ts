@@ -203,9 +203,12 @@ function hereNoun(things: Hideable[]): string {
   return things.length === 1 ? `an ${kind === 'thing' ? 'item' : kind}` : `${things.length} ${kind}s`;
 }
 
-/** ✨ Show all: every hidden thing of the row, as one step (never 🏅 Rank). Returns how many. */
-export function showAll(game: Game, session: Session, slide: Slide | undefined, items: SlideElement[]): number {
-  const left = hiddenLeft(session, hereRow(game, session, slide, items));
+/**
+ * ✨ Show all: every hidden thing of the row, as one step (never 🏅 Rank). Returns how many. `only`: the part of the row a
+ * button lists (🙈 Hidden here's, the adventure's Objects here line's), so it shows nothing it doesn't list.
+ */
+export function showAll(game: Game, session: Session, slide: Slide | undefined, items: SlideElement[], only: (h: Hideable) => boolean = () => true): number {
+  const left = hiddenLeft(session, hereRow(game, session, slide, items).filter(only));
   if (!left.length) return 0;
   logged(session, `Show ${hereNoun(left)}`, () => left.forEach((h) => putShown(session, h, true)));
   announce(left.length === 1 ? 'Shown the last hidden one' : `Shown all ${left.length}`);
@@ -223,9 +226,15 @@ export function showNext(game: Game, session: Session, slide: Slide | undefined,
   return left.length - 1;
 }
 
-/** 🙈 Hide them all again: what of the row viewers see now, as one step. Returns how many. */
-export function hideAllAgain(game: Game, session: Session, slide: Slide | undefined, items: SlideElement[]): number {
-  const open = hereRow(game, session, slide, items).filter((h) => !hiddenNow(session, h));
+/** 🙈 Hide them all again: what of the row viewers see now, as one step. Returns how many. `only`: as showAll's. */
+export function hideAllAgain(
+  game: Game,
+  session: Session,
+  slide: Slide | undefined,
+  items: SlideElement[],
+  only: (h: Hideable) => boolean = () => true,
+): number {
+  const open = hereRow(game, session, slide, items).filter((h) => only(h) && !hiddenNow(session, h));
   if (!open.length) return 0;
   logged(session, `Hide ${hereNoun(open)} again`, () => open.forEach((h) => putShown(session, h, false)));
   announce(open.length === 1 ? 'Hidden 1 again' : `Hidden all ${open.length} again`);
