@@ -117,10 +117,11 @@ export function sendNow(game: Game, session: Session, who: string[], to: { space
   if (!bs || !seen || !(zone || space) || !moving.length) return null;
   // (Its step says it both ways: one window shows the quiet one, whichever window sent them.)
   const [text, quiet] = [false, true].map((h) => `${nameList(moving.map((w) => playerName(session, w)))} → ${zone ?? spaceSaid(seen, space, h)}`);
-  // One piece put on a space by hand: its space's buttons are listed, never run (HOST-UX-SPEC 3.2). Not while another
-  // player's move this turn still owes something: that list stays (the piece's space has its card).
+  // One piece put on a space by hand: its space's buttons are listed, never run (HOST-UX-SPEC 3.2). Not while a move
+  // this turn still owes something, the mover's own included (a correction of where they stand): that list and the blue
+  // button stay as they were (the piece's space has its card).
   const last = bs.last;
-  const owing = !!last && !last.byHand && last.playerId !== moving[0] && (last.turn ?? 0) === (bs.turns ?? 0) && !!round && moveOwes(session, round, last);
+  const owing = !!last && !last.byHand && (last.turn ?? 0) === (bs.turns ?? 0) && !!round && moveOwes(session, round, last);
   const byHand = space && moving.length === 1 && !owing ? space.id : null;
   logged(
     session,

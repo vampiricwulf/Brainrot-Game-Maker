@@ -297,7 +297,7 @@ describe('board game: the host’s moves on the stage', () => {
     expect([passOwed(round, bs()), landingRan(session, bs().last), session.scoreLog]).toEqual([[], false, []]);
     undoAction(session, game);
     expect(bs().last).toBeUndefined();
-    // Ann's move this turn owes Coin's landing: Bob put somewhere by hand leaves her list as it is; Ann put back, hers goes.
+    // Ann's move this turn owes Coin's landing: Bob put somewhere by hand leaves her list as it is; Ann put back, hers stays too.
     sendNow(game, session, ['a'], { space: round.spaces[2].id });
     moveNow(game, session, 2);
     expect(bs().last).toMatchObject({ playerId: 'a', landed: coin.id });
@@ -305,10 +305,15 @@ describe('board game: the host’s moves on the stage', () => {
     sendNow(game, session, ['b'], { space: round.spaces[7].id });
     expect([bs().last?.playerId, bs().last?.landed, bs().positions.b]).toEqual(['a', coin.id, { space: round.spaces[7].id }]);
     sendNow(game, session, ['a'], { space: round.spaces[6].id });
-    expect(bs().last).toMatchObject({ playerId: 'a', landed: round.spaces[6].id, byHand: true, played: true });
+    expect(bs().last).toMatchObject({ playerId: 'a', landed: coin.id });
+    expect([bs().last?.byHand, bs().positions.a]).toEqual([undefined, { space: round.spaces[6].id }]);
+    // Once her move owes nothing, a piece put somewhere by hand lists its space's buttons, the turn still played.
+    Object.assign(bs().last!, { ran: true, ranPass: [coin.id] });
+    sendNow(game, session, ['a'], { space: round.spaces[5].id });
+    expect(bs().last).toMatchObject({ playerId: 'a', landed: round.spaces[5].id, byHand: true, played: true });
     // Several at once: nobody's buttons listed for it.
     sendNow(game, session, ['b', 'c'], { space: round.spaces[9].id });
-    expect(bs().last?.landed).toBe(round.spaces[6].id);
+    expect(bs().last?.landed).toBe(round.spaces[5].id);
   });
 
   it('a kept show’s hand-move marks that aren’t true are dropped', () => {

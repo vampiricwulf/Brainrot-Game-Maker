@@ -853,18 +853,18 @@ try {
   await page.waitForTimeout(300);
 
   // The blue button walks a turn (HOST-UX-SPEC 3.2): N rolls, N moves, N is Next turn ▶, never a check. Player 2 was
-  // put on Space 12 by hand after the fork's stop: a hand move owes nothing (the stop's passing Start isn't listed any
-  // more), and the turn was played, so it's Next turn ▶ with no Skip; N goes on to Player 1.
-  await mainButton(page, 'Next turn ▶').waitFor();
+  // put on Space 12 by hand after the fork's stop, which had passed Start: a correction leaves the blue button as it
+  // was (the stop's passing Start still owed, Skip Start beside it); Skip goes on to Player 1, saying it didn't run.
+  await mainButton(page, '▶ Start: +$100 ▶ next turn').waitFor();
+  const skipStart = hostPanelIn(page).locator('[data-next-also]', { hasText: /^Skip Start$/ });
   assert(
-    !(await hostPanelIn(page)
-      .locator('[data-next-also]', { hasText: /^Skip / })
-      .count()),
-    'put on Space 12 by hand after the move: nothing owed, no Skip, the blue button Next turn ▶',
+    await skipStart.isVisible(),
+    'put on Space 12 by hand after the stop: what it passed is still owed (▶ Start: +$100 ▶ next turn), Skip Start beside it',
   );
-  await page.keyboard.press('n');
+  await skipStart.click();
   await page.locator('.stage .turn-banner', { hasText: 'Player 1' }).waitFor();
-  assert(!(await goOnCheck(page).count()), 'N goes on, to Player 1, without asking');
+  await toastsIn(page, { hasText: 'Start’s actions didn’t run' }).waitFor();
+  assert(!(await goOnCheck(page).count()), 'Skip Start goes on, to Player 1, without asking, and says Start’s actions didn’t run');
   // (Player 1 off the fork, on a straight run with no buttons: Space 5 on. Whatever the roll, they land past Space 5,
   // where their piece is dragged back to below.)
   await page.getByLabel('Send to').selectOption({ label: 'Space 5' });

@@ -23,7 +23,7 @@ import {
   type ScoreOffer,
   holdScores,
 } from './actions';
-import { ensureBoard, movePlayer, newBoardGameRound, nextTurn } from './boardgame';
+import { ensureBoard, markByHand, movePlayer, newBoardGameRound, nextTurn, turnPlayed } from './boardgame';
 import { newLive } from './live';
 import {
   GAME_OWNER,
@@ -357,6 +357,36 @@ describe('who “the party” is', () => {
     nextTurn(bs);
     runAction({ ...ctx, chosen: ['a'] }, { id: 'b3', do: 'steps', steps: -3, who: 'party' });
     expect(bs.last?.passed).toEqual([]);
+  });
+
+  it('a piece put on a space by hand isn’t a move: a button’s move after it keeps its landing and the turn played, and its space isn’t passed', () => {
+    const back3: Action = { id: 'b3', do: 'steps', steps: -3, who: 'party' };
+    // (a) Ann moved and her landing ran; Bob dragged by hand; then her space's Back 3: her new landing is the last move.
+    let { round, bs, ctx } = board();
+    movePlayer(round, bs, 'a', 3);
+    bs.last!.ran = true;
+    bs.positions.b = { space: round.spaces[7].id };
+    markByHand(bs, 'b', round.spaces[7].id);
+    expect(bs.last).toMatchObject({ playerId: 'b', byHand: true, played: true });
+    runAction({ ...ctx, chosen: ['a'] }, back3);
+    expect(bs.last).toMatchObject({ playerId: 'a', landed: round.spaces[0].id });
+    expect([bs.last?.byHand, turnPlayed(bs)]).toEqual([undefined, true]);
+    // (b, c) Bob's Put on Space 8 line's Forward 2, then a Back 3: Ann's turn stays played, and Space 8 wasn't passed.
+    ({ round, bs, ctx } = board());
+    movePlayer(round, bs, 'a', 3);
+    bs.positions.b = { space: round.spaces[7].id };
+    markByHand(bs, 'b', round.spaces[7].id);
+    runAction({ ...ctx, chosen: ['b'] }, { id: 'f2', do: 'steps', steps: 2, who: 'party' });
+    expect(bs.last).toMatchObject({ playerId: 'b', landed: round.spaces[9].id, played: true });
+    expect([bs.last?.passed.includes(round.spaces[7].id), turnPlayed(bs)]).toEqual([false, true]);
+    runAction({ ...ctx, chosen: ['b'] }, back3);
+    expect([bs.last?.landed, turnPlayed(bs)]).toEqual([round.spaces[6].id, true]);
+    // A hand move alone, before the turn's move: the turn isn't played, after a button's move either.
+    ({ round, bs, ctx } = board());
+    bs.positions.b = { space: round.spaces[7].id };
+    markByHand(bs, 'b', round.spaces[7].id);
+    runAction({ ...ctx, chosen: ['b'] }, { id: 'f2', do: 'steps', steps: 2, who: 'party' });
+    expect([bs.last?.played, turnPlayed(bs)]).toEqual([undefined, false]);
   });
 
   it('in an RPG, is the party standing where the object is (not the one viewers follow)', () => {

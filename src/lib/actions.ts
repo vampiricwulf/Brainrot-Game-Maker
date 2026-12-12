@@ -864,7 +864,11 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
 function moveEach(board: BoardGameRound, bs: BoardGameState, who: string[], steps: number, hide: boolean, seen: SpaceSeen): string {
   // (What's left of the last move of a player removed from the show, kept only for the turn's earlier landings, is
   // nobody's (syncPlayers), so not one to keep: the move made now is the last.)
-  const before = bs.last && bs.order.includes(bs.last.playerId) ? bs.last : undefined;
+  const prior = bs.last && bs.order.includes(bs.last.playerId) ? bs.last : undefined;
+  // (A piece put on its space by hand isn't anyone's move: its space wasn't passed, and the move made now is the last.
+  // The turn stays played if it was, HOST-UX-SPEC 3.2.)
+  const before = prior?.byHand ? undefined : prior;
+  const played = !!prior?.played;
   // The mover's buttons from this turn (the spaces passed, and the one landed on: landing counts as passing) stay offered
   // after a "Back 3" from there, so a Start bonus passed on the way isn't lost by pressing that first.
   const kept = before && (before.turn ?? 0) === (bs.turns ?? 0) ? [...before.passed, ...(before.landed ? [before.landed] : [])] : [];
@@ -895,5 +899,6 @@ function moveEach(board: BoardGameRound, bs: BoardGameState, who: string[], step
   });
   bs.fork = fork;
   bs.last = before ? (lastOf[before.playerId] ?? before) : bs.last;
+  if (played && bs.last && !bs.last.byHand && !bs.last.played) bs.last = { ...bs.last, played: true };
   return said.join(' · ');
 }

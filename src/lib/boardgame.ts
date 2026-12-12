@@ -316,13 +316,14 @@ export function currentPlayer(bs: BoardGameState): Id | undefined {
 }
 
 /**
- * The turn's own move is made (this turn's last move is theirs), or was before a piece was put on a space by hand
- * (`played`). A hand move alone never plays the turn (HOST-UX-SPEC 3.2).
+ * The turn's own move is made (this turn's last move is theirs), or was before a piece was put on a space by hand, or
+ * before another player was moved by a button after that (`played`). A hand move alone never plays the turn
+ * (HOST-UX-SPEC 3.2).
  */
 export function turnPlayed(bs: BoardGameState): boolean {
   const id = currentPlayer(bs);
   const l = bs.last;
-  return !!id && !!l && (l.turn ?? 0) === (bs.turns ?? 0) && (l.byHand ? !!l.played : l.playerId === id);
+  return !!id && !!l && (l.turn ?? 0) === (bs.turns ?? 0) && (l.byHand ? !!l.played : l.playerId === id || !!l.played);
 }
 
 /**

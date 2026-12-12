@@ -39,7 +39,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
-- Board game: a piece moved by hand (dragged, 📍 Send … to…, a player's menu) shows its space's buttons by the blue button without running them, and the blue button stays what it was. (0eb5c10)
+- Board game: a piece moved by hand (dragged, 📍 Send … to…, a player's menu) shows its space's buttons by the blue button without running them, and the blue button stays what it was. While the turn's move still owes something (a Start bonus passed, a landing), putting even the mover's own piece right leaves that list and the blue button as they were (the piece's space has its card). A space's button that moves someone after a hand move lists their new landing, and the turn stays played (no second roll). (0eb5c10)
 - Adventure screens: ✎ Edit screen in a show in one window (viewers see it) keeps an object's buttons as the host panel does: a 🔒 token's name, a ❓ question's answer and a 🤫 card's words are masked there. Its 💠 New token box has no 🔒 tick and answers "Pick another name" to a 🔒 token's name, and its lists of tokens offer no ＋ New token…. (40e6cd9)
 - Board game: the check before Next turn ▶ now names what a piece passed as well as where it landed, and its button runs both. A passing bonus was never asked about. (5392777)
 - Board game: after picking the way at a fork inside the check, Enter runs what the button says. (1b398ee)
