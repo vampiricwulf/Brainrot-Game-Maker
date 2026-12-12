@@ -23,7 +23,7 @@
   import { dropMenu, type MenuEntry } from '../../lib/menustate.svelte';
   import { GAME_OWNER, type Game, type Session } from '../../lib/model';
   import { andList, liveGame, tokenOf } from '../../lib/tokens';
-  import { restOfPress } from '../../lib/oneshot';
+  import { dropRest } from '../../lib/oneshot';
   import { gameFields, lastAction, stepText } from '../../lib/toolset';
   import { touchScreen } from '../../lib/touch.svelte';
   import { PANEL_VIEWER, panelViewer, statSeenBy } from '../../lib/visibility';
@@ -136,15 +136,16 @@
 
   // The question / name line comes and goes above the tokens: where the box can't grow, the list moves a row under the
   // pointer, so the rest of the double-click that opened or answered it is dropped (it would give another token). Only
-  // that: quick clicks on a count still each give. (Its press too: the name box keeps the focus.)
-  let lineAt = 0;
+  // that: quick clicks on a count still each give. (Its press too: the name box keeps the focus. Each part dropped moves
+  // `lineAt` on, so a slow triple-click's third is dropped too.)
+  const lineAt = { at: 0 };
   $effect(() => {
     void asked;
     void naming;
-    lineAt = Date.now();
+    lineAt.at = Date.now();
   });
   function restOfLine(e: MouseEvent): void {
-    if (!restOfPress(lineAt, Date.now(), e.detail)) return;
+    if (!dropRest(lineAt, Date.now(), e.detail)) return;
     e.preventDefault();
     e.stopPropagation();
   }

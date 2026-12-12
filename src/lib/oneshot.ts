@@ -15,6 +15,16 @@ export function restOfPress(before: number, at: number, detail: number, ms = ONE
   return detail >= 2 && at - before < ms;
 }
 
+/**
+ * Drop a click at `at` that's the rest of the press after `last.at`? When it is, `last.at` moves on to it (as `use:oneShot`
+ * does), so a slow triple-click's third, which comes over half a second after the first, is still dropped.
+ */
+export function dropRest(last: { at: number }, at: number, detail: number): boolean {
+  if (!restOfPress(last.at, at, detail)) return false;
+  last.at = at;
+  return true;
+}
+
 /** A double-click's second click (or a triple-click's third): a click that toggles does it once. */
 export const secondClick = (e: MouseEvent): boolean => e.detail >= 2;
 

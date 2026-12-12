@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { judgePart, ONE_SHOT_MS, restOfPress } from './oneshot';
+import { dropRest, judgePart, ONE_SHOT_MS, restOfPress } from './oneshot';
 
 describe('a double-click counts once (oneshot)', () => {
   it('takes a double-click’s second click (or a triple-click’s third) as the rest of the press, about half a second on', () => {
@@ -9,6 +9,16 @@ describe('a double-click counts once (oneshot)', () => {
     expect(restOfPress(1000, 1500, 2)).toBe(false);
     // The host panel's timings stay its own.
     expect(restOfPress(1000, 1550, 2, 600)).toBe(true);
+  });
+
+  it('moves on with each part it drops, so a slow triple-click’s third is dropped too (dropRest)', () => {
+    const last = { at: 1000 };
+    expect(dropRest(last, 1400, 2)).toBe(true);
+    expect(last.at).toBe(1400);
+    expect(dropRest(last, 1800, 3)).toBe(true);
+    expect(dropRest(last, 1810, 1)).toBe(false);
+    expect(dropRest(last, 2400, 2)).toBe(false);
+    expect(last.at).toBe(1800);
   });
 
   it('never takes a first click for one', () => {
