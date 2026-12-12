@@ -12,7 +12,7 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
-## Unreleased
+## 2026-12-11
 
 ### Added
 
@@ -21,23 +21,6 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - 🏦 Bank (the 🏦 on the tools row, or Shift+B): every token in the game in one list, with who has each one-of-a-kind token and how many of the others are held. Click who gets one, then click it; with several players picked, each gets it as one step. A one-of-a-kind token someone else has asks before it moves (Shift+click: at once), and ＋ Something new… makes up a token for the show. In one window a 🔒 token shows as “🔒 Token 2” and a prize viewers haven’t seen isn’t named, until 🫣 Peek. (48b103ba, 6eb76dca, 68fb44b4, 81f46b77, 50595f70, 6fdf83d5, a1ace6ee, 8ed0bd32, efe9bb0f, 1b960e52, e7b67b45)
 - 🏦 Bank: drag a token onto a name in it, or onto a score plate while it’s open, and that player gets it (How many of it), as a click would give it. Hold Shift as you drop to move a one-of-a-kind token someone else has without the question. Something on the stage over a plate takes no drop. (902f9dc9, b84f2207)
 - 👥 Players: the 🏦 Bank is at its top too, folded (“▸ 🏦 Bank: give a token”): pick who gets a token there and click it, or drag it onto a player’s card. It stays open or closed as you last left it on this computer. (74674e08, 4217301b, 8715c871)
-
-### Changed
-
-- The 🏦 chip opens the Bank in place of its menu: the game’s own tokens are at its top, with − and ＋ and a box to type a value in. It now shows in any game with tokens. (68fb44b4)
-- Shift+B opens the Bank and no longer covers the stage (B and K still do). (68fb44b4, a1ace6ee, efe9bb0f)
-
-### Fixed
-
-- Tokens: in one window, a 🔒 token that can’t be moved (a drag, Give to…, or a prize’s Give) says “That token can’t move” instead of naming who holds it. (f285eacf)
-- 👥 Players: in one window, a player’s ＋ Token… list no longer names a token that a tile’s picture or words give, before viewers have seen it (until someone holds one, or it’s been given as a prize). 💠 Give hands it over once it’s in sight. (ea2cf10a)
-- 👥 Players: in one window, Convert no longer names a token that a tile’s picture or words give, in its list or on its buttons, before viewers have seen it (until someone holds one, or it’s been given as a prize). (a9185c9f)
-- Object card: in one window, an NPC’s Compare no longer lists a token that a tile’s picture or words give, before viewers have seen it (until someone holds one, or it’s been given as a prize). (a9c848a7)
-
-## 2026-12-11
-
-### Added
-
 - Board: a tile can be 💰 Everyone wagers (its Type, or Make it a… in its right-click menu): everyone wagers in private, the question shows, each answer and wager is revealed as in a Final, and the board comes back. Its 🎁 reward goes to every player judged right. An older app plays it as a plain tile. (c01832da, 2ca27fa3, 4dcee02f, ed549aea, a5093c80)
 - Editor: 📋 Question ▾ by the slide tabs of a tile’s, a Final’s and the tiebreaker’s editor has 📋 Copy question and 📋 Paste question, which move a whole question (its slides, answer, notes, choices and 🤫 cards) between them, in this game or another. Each keeps its own clock and its own typed-answers tick, and a tile its Type and Value (but a Just slides tile becomes Standard when the question has an answer); pasted on an ⬚ Empty tile, the question brings the tile back into play. A Final’s or the tiebreaker’s question copied this way pastes on the board as a clue too. (e275f8e9, d3c67731, e20deca8, 0a646bf1)
 - Board: a tile’s menu has “Use as the Final’s question”, which puts the tile’s question on the game’s Final in one step (with several Finals, a line for each). (8514ace9)
@@ -49,6 +32,8 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Changed
 
+- The 🏦 chip opens the Bank in place of its menu: the game’s own tokens are at its top, with − and ＋ and a box to type a value in. It now shows in any game with tokens. (68fb44b4)
+- Shift+B opens the Bank and no longer covers the stage (B and K still do). (68fb44b4, a1ace6ee, efe9bb0f)
 - ✍ Everyone answers is greyed on a Just slides tile, in its editor and in its right-click menu, as there’s no answer to judge the typed ones against (its tooltip says so). A tile that had both plays without typed answers now: with phone buzzers, its players buzz once you press U. Its tick and its multiple choices are kept, and are back when you make it a Standard tile. (90d4a5e1, 86ce42b8)
 - Theme: a new ❓ Ask a question button's question and answer start in the game's clue text, as a new tile does. Buttons already made keep their look (c50ae2ce).
 - Ask a question: its window has the slide and card tools a tile's editor has (duplicate, copy and paste, reorder, the keys and the right-click menu on the tabs; a card can be duplicated and moved), and an undo shows the tab it changed (791123ba).
@@ -58,6 +43,10 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
+- Tokens: in one window, a 🔒 token that can’t be moved (a drag, Give to…, or a prize’s Give) says “That token can’t move” instead of naming who holds it. (f285eacf)
+- 👥 Players: in one window, a player’s ＋ Token… list no longer names a token that a tile’s picture or words give, before viewers have seen it (until someone holds one, or it’s been given as a prize). 💠 Give hands it over once it’s in sight. (ea2cf10a)
+- 👥 Players: in one window, Convert no longer names a token that a tile’s picture or words give, in its list or on its buttons, before viewers have seen it (until someone holds one, or it’s been given as a prize). (a9185c9f)
+- Object card: in one window, an NPC’s Compare no longer lists a token that a tile’s picture or words give, before viewers have seen it (until someone holds one, or it’s been given as a prize). (a9c848a7)
 - A wheel, dice or partner tile that was a ✍ Everyone answers tile before: where its players buzz, their phones offer Pass and say ✔ Right or ✘ Wrong, as on any such tile, and the 🖨 Answer key no longer tags it ✍ Everyone answers. (90d4a5e1)
 - 🖨 Answer key: a tile’s multiple choices are listed only while its players type their answers. Choices kept from before on a Daily Double, a wheel, dice or partner tile, or one with ✍ unticked, which the show never plays, are left out. (a5468520)
 - Hosting: on a narrow window or a phone, 👁 Show value and 🙈 Hide value no longer make the line above the players wrap onto a second row, which moved the buttons under it. (082a8c47)
