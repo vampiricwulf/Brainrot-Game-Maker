@@ -22,6 +22,7 @@ import { mkdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   appFile,
+  openMenu,
   addPlayers,
   editorReady,
   hostPanelIn,
@@ -236,9 +237,11 @@ try {
     await ask.waitFor({ state: 'detached' });
     await page.keyboard.press('Escape');
 
-    // The players' line in the box: 👥 by the first name opens 👥 Players with that player's tokens and stats in sight.
+    // The players' chips in the box (HOST-UX-SPEC 4.2): 👥 Their sheet on the first one's menu opens 👥 Players with that
+    // player's tokens and stats in sight.
     await page.locator('.mode-host:not(.tools)').evaluate((e) => (e.scrollTop = 0));
-    await rh.locator('[data-rpg-players] button.card').first().click();
+    await rh.locator('[data-host-players] [data-player-row]').first().click({ button: 'right' });
+    await openMenu(page).getByRole('menuitem', { name: '👥 Their sheet' }).click();
     const dlg = page.getByRole('dialog', { name: /^(Players|Teams)$/ });
     const sheet = dlg.locator('.pc').first();
     await sheet.waitFor();
@@ -300,7 +303,8 @@ try {
       const act = host.closest('.act').getBoundingClientRect();
       const action = host.closest('.action').getBoundingClientRect();
       const nav = r.querySelector('.nav.pinned').getBoundingClientRect();
-      const card = r.querySelector('.main .side').getBoundingClientRect();
+      // (The card itself: the players' chips lead the box's right half, above it.)
+      const card = (r.querySelector('.main .side [aria-label^="Object: "]') ?? r.querySelector('.main .side')).getBoundingClientRect();
       return {
         over: host.scrollHeight > host.clientHeight,
         act: Math.round(act.bottom),

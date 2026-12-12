@@ -12,7 +12,6 @@
   import { announce } from '../../lib/announce';
   import { clickWord, touchScreen } from '../../lib/touch.svelte';
   import { step } from '../../lib/history.svelte';
-  import { textOn } from '../../lib/colors';
   import type { RunContext } from '../../lib/actions';
   import { teamsOn } from '../../lib/buzz';
   import { buzzerOn } from '../../lib/remote.svelte';
@@ -49,12 +48,10 @@
   import SlideView from '../../lib/slide/SlideView.svelte';
   import { addMediaFile } from '../../lib/media.svelte';
   import { nameList } from '../../lib/session';
-  import { rpgTurns, whosUp } from '../../lib/picker';
   import { lastAction, logged, stepText, wornTokens } from '../../lib/toolset';
   import { bringAlong } from '../../lib/roundcopy';
   import MapView from './MapView.svelte';
   import ObjectCard from './ObjectCard.svelte';
-  import { playerCards } from './PlayerCard.svelte';
   import InlineAsk from '../host/InlineAsk.svelte';
   import CardOffers from '../host/CardOffers.svelte';
   import {
@@ -62,13 +59,17 @@
     centredOn,
     focusParty,
     hiddenNames,
+    hiddenObjectsHere,
     joinPartyNow,
     liveText,
     moveChoices,
     screenShownItem,
     objectAt,
     objectMenu,
+    objectRowLabel,
+    objectsLine,
     regroupAll,
+    setObjectShown,
     rpgNow,
     selectionWords,
     sendPartiesOn,
@@ -83,7 +84,9 @@
   import { dropHover } from '../dragdrop.svelte';
   import { editScreen, screenEdit } from './screenedit.svelte';
   import { RememberedFold } from '../../lib/fold.svelte';
-  import { carryShown, objectSeen } from '../../lib/hidden';
+  import { carryShown, hiddenNow, objectSeen } from '../../lib/hidden';
+  import { showAll } from '../host/stageops';
+  import { itemsOnStage, slideOnStage, stageMoment } from '../../lib/stageitems';
 
   let {
     game,
@@ -98,6 +101,7 @@
     ask = $bindable(null),
     dual,
     tools,
+    chips,
     onhistory,
   }: {
     game: Game;
@@ -118,6 +122,8 @@
     dual: boolean;
     /** The box of the tool on the stage (a shop, a wheel or dice, a question): it goes beside the pad, with the object's card. */
     tools?: Snippet;
+    /** The players' chips (HostPanel's PlayerChips): the first thing in the box's right half (HOST-UX-SPEC 4.2). */
+    chips?: Snippet;
     /** Open the 📜 Log's history. */
     onhistory?: () => void;
   } = $props();
@@ -147,8 +153,6 @@
   const st = $derived(now.st);
   const here = $derived(st && world ? findIn(world, focusRef(st) ?? { map: '', screen: '' }) : null);
   const party = $derived(st ? activeParty(st) : undefined);
-  /** Whose turn it is, in an adventure that takes turns (HOST-UX-SPEC 3.4): their chip wears the picker's ★. */
-  const turnId = $derived(rpgTurns(game, session) ? whosUp(game, session) : undefined);
   const ctx = $derived<RunContext>({
     game,
     session,
@@ -162,10 +166,18 @@
   const obj = $derived(object ? objectAt(game, session, object) : null);
   /** How the world's objects are seen now (what the host showed: Session.reveals, hidden.ts). */
   const seen = $derived(objectSeen(session, world?.id ?? ''));
-  const objects = $derived(here && st ? screenElements(st, here.screen, false, seen).filter((e) => e.role || e.name) : []);
+  const objects = $derived(objectsLine(game, session));
   /** One window (viewers see this panel): what it calls the secret objects here, never their names ("🙈 Hidden object 1"). */
   const aliases = $derived(here && st && !dual ? hiddenNames(st, here.screen, seen) : new Map<string, string>());
   const last = $derived(lastAction(session, session.currentRound));
+  /**
+   * The screen's objects that were made hidden or are hidden now (what 🙈 Hidden here listed for them): on the Objects
+   * here line each has its own 👁 (or 🙈 once shown), and ✨ Show all shows them, as the row's did (HOST-UX-SPEC 4.2).
+   */
+  const hiddenHere = $derived(new Map(hiddenObjectsHere(game, session).map((h) => [h.el.id, h])));
+  function showAllHere(): void {
+    showAll(game, session, slideOnStage(session, game), itemsOnStage(session, stageMoment(session, game)));
+  }
   /** A screen picked on the host map, waiting for "Move here". */
   let picked = $state<ScreenRef | null>(null);
   const pickedFound = $derived(picked && world ? findIn(world, picked) : null);
@@ -494,6 +506,20 @@
   {/if}
 {/snippet}
 
+<!-- ✎ Improvise's fold button, at the end of the Objects here line (or under an object's card): its tools open under it. -->
+{#snippet improvFold()}
+  <button
+    class="ghost small fold"
+    data-improvise-fold
+    aria-expanded={improvise.open}
+    onclick={() => improvise.set(!improvise.open)}
+    title={improvise.open
+      ? 'Fold the improvising tools away (this computer remembers)'
+      : 'Change this screen while the game runs: edit it, add a screen or a look, text, a drawing'}
+    >{improvise.open ? '▾' : '▸'} ✎ Improvise{#if !improvise.open && variantName}<span class="muted">{' '}· 🎭 {variantName}</span>{/if}</button
+  >
+{/snippet}
+
 {#if world && st}
   <div class="rh" style:--pin="{selOnTop ? topH : selH}px">
     <!-- (One window wider than 600px: the selection line is on it, so it stays in sight at the box's top as the box scrolls,
@@ -654,6 +680,9 @@
       </div>
 
       <div class="side">
+        <!-- The players' chips first (HOST-UX-SPEC 4.2): a click selects, a right-click or a long press opens their menu,
+             whose turn it is wears the ★; one can be dragged onto a party to join it. -->
+        {@render chips?.()}
         <!-- The tool on the stage (a shop, a wheel, a question): beside the pad, over the object's card it came from. -->
         {@render tools?.()}
         {#if obj}
@@ -676,8 +705,10 @@
             </div>
           {/key}
         {:else}
-          <div class="muted small">Objects here (or {clickWord()} one on the stage):</div>
-          <div class="objs">
+          <!-- The Objects here line: each object (a click for its card), a hidden one dashed with its own 👁 (it was 🙈
+               Hidden here's: HOST-UX-SPEC 4.2), then ✎ Improvise's fold button at its end. -->
+          <div class="objs" data-objects-line>
+            <span class="muted small">Objects here (or {clickWord()} one on the stage):</span>
             {#each objects as el (el.id)}
               {@const on = selectedObjects.includes(el.id)}
               <button
@@ -715,146 +746,127 @@
                     ? ` · ${classLabel(el.role.class)}`
                     : ''}{/if}
               </button>
+              {@const h = hiddenHere.get(el.id)}
+              {#if h}
+                {@const shut = hiddenNow(session, h)}
+                {@const label = objectRowLabel(game, session, el.id, !dual)}
+                <button
+                  class="small eye"
+                  data-hidden-object={el.id}
+                  aria-label={shut ? `Show ${label} to viewers` : `Hide ${label} again`}
+                  title={shut ? 'Show it to viewers (Q shows the next one, in order)' : 'Hide it from viewers again'}
+                  onclick={() => setObjectShown(game, session, el.id, shut)}>{shut ? '👁' : '🙈'}</button
+                >
+              {/if}
             {:else}
               <span class="muted small">None on this screen.</span>
             {/each}
+            {#if [...hiddenHere.values()].filter((h) => hiddenNow(session, h)).length > 1}
+              <button class="small" onclick={showAllHere}>✨ Show all</button>
+            {/if}
+            <span class="spacer"></span>
+            {@render improvFold()}
           </div>
-          {#if last}<button class="muted small last" onclick={onhistory} title="Ctrl+Z undoes it · click for the whole history"
-              >Last: {stepText(last, !dual)}</button
-            >{/if}
         {/if}
+        {#if obj}<div class="objs">
+            <span class="spacer"></span>
+            {@render improvFold()}
+          </div>{/if}
+        <!-- ✎ Improvise's tools, under the Objects line once its button opens them (this computer remembers); its questions
+             show here either way. -->
+        {#if improvise.open || (ask && here && ask.what !== 'party')}<div class="improv-box" data-improvise>
+            {#if improvise.open}<div class="row improv">
+                <button class="small" onclick={editLive} title="Change this screen while the game runs">✎ Edit screen</button>
+                <select
+                  class="small"
+                  aria-label="Add a screen"
+                  disabled={!freeDirs.length}
+                  title={freeDirs.length ? 'An empty screen next to this one' : 'No open side here without a screen'}
+                  onchange={(e) => {
+                    const d = e.currentTarget.value as Dir8;
+                    e.currentTarget.value = '';
+                    e.currentTarget.blur();
+                    if (d) ask = { what: 'screen', dir: d };
+                  }}
+                >
+                  <option value="">＋ Screen…</option>
+                  {#each freeDirs as d (d)}<option value={d}>{DIR_ARROW[d]} {DIR_NAME[d]}</option>{/each}
+                </select>
+                <select
+                  class="small"
+                  aria-label="Look"
+                  value={variantId ?? ''}
+                  onchange={(e) => {
+                    const v = e.currentTarget.value;
+                    e.currentTarget.value = variantId ?? '';
+                    e.currentTarget.blur();
+                    setLook(v);
+                  }}
+                  title="Other looks for this screen (the village, on fire): a new one starts as a copy of this one"
+                >
+                  <option value="">🎭 Original look</option>
+                  {#each here?.screen.variants ?? [] as v (v.id)}<option value={v.id}>🎭 {v.name}</option>{/each}
+                  <option value="+">＋ New look…</option>
+                </select>
+                <button class="small" onclick={() => (ask = { what: 'text' })} title="Type text onto the screen">＋ Text</button>
+                <button
+                  class="small"
+                  onclick={() => (drawpad = true)}
+                  title="Draw an object over this screen (as many strokes as it takes), then insert it: make it an item, a zone, a hazard… (or drop a picture on the stage)"
+                >
+                  ✏️ Draw
+                </button>
+                <span class="muted small drop-hint">or drop a picture on the stage</span>
+                <span class="spacer"></span>
+                <!-- (An exported player-only file has no editor to keep it in.) -->
+                {#if !app.playerOnly}
+                  <button
+                    class="small"
+                    onclick={() => keep()}
+                    title="Copy this screen as it is now (its looks and added objects) into the game in the editor, so it's there next time"
+                  >
+                    💾 Keep for next time
+                  </button>
+                {/if}
+              </div>{/if}
+            {#if ask && here && ask.what !== 'party'}
+              {@const a = ask}
+              <!-- Fresh for every question, so a new one starts with its own text. -->
+              {#key a}
+                {#if a.what === 'screen'}
+                  <InlineAsk
+                    text="Name of the new screen {DIR_ARROW[a.dir]} (viewers see it on the map once visited):"
+                    field="Screen name"
+                    value="New {DIR_NAME[a.dir].toLowerCase()} of {here.screen.name}"
+                    ok="＋ Add screen"
+                    onok={(name) => addScreen(a.dir, name)}
+                    oncancel={() => (ask = null)}
+                  />
+                {:else if a.what === 'look'}
+                  <InlineAsk
+                    text="Name of the new look (a copy of this one to change, e.g. On fire):"
+                    field="Look name"
+                    value="New look"
+                    ok="＋ Add look"
+                    onok={newLook}
+                    oncancel={() => (ask = null)}
+                  />
+                {:else}
+                  <InlineAsk
+                    text="Text to put {a.at ? 'here' : 'on the screen'} (hidden until you reveal it):"
+                    field="Text"
+                    ok="＋ Add text"
+                    onok={(text) => addText(text, a.at)}
+                    oncancel={() => (ask = null)}
+                  />
+                {/if}
+              {/key}
+            {/if}
+          </div>{/if}
+        {#if last && !obj}<button class="muted small last" onclick={onhistory} title="Ctrl+Z undoes it · click for the whole history"
+            >Last: {stepText(last, !dual)}</button
+          >{/if}
       </div>
-    </div>
-
-    <!-- ✎ Improvise, after the pad and the map (they're what moves the party): one line folded, its toggle in one place. -->
-    <div class="improv-box" data-improvise>
-      <div class="row improv">
-        <button
-          class="ghost small fold"
-          aria-expanded={improvise.open}
-          onclick={() => improvise.set(!improvise.open)}
-          title={improvise.open
-            ? 'Fold the improvising tools away (this computer remembers)'
-            : 'Change this screen while the game runs: edit it, add a screen or a look, text, a drawing'}
-          >{improvise.open ? '▾' : '▸'} ✎ Improvise{#if !improvise.open && variantName}<span class="muted">{' '}· 🎭 {variantName}</span>{/if}</button
-        >
-        {#if improvise.open}
-          <button class="small" onclick={editLive} title="Change this screen while the game runs">✎ Edit screen</button>
-          <select
-            class="small"
-            aria-label="Add a screen"
-            disabled={!freeDirs.length}
-            title={freeDirs.length ? 'An empty screen next to this one' : 'No open side here without a screen'}
-            onchange={(e) => {
-              const d = e.currentTarget.value as Dir8;
-              e.currentTarget.value = '';
-              e.currentTarget.blur();
-              if (d) ask = { what: 'screen', dir: d };
-            }}
-          >
-            <option value="">＋ Screen…</option>
-            {#each freeDirs as d (d)}<option value={d}>{DIR_ARROW[d]} {DIR_NAME[d]}</option>{/each}
-          </select>
-          <select
-            class="small"
-            aria-label="Look"
-            value={variantId ?? ''}
-            onchange={(e) => {
-              const v = e.currentTarget.value;
-              e.currentTarget.value = variantId ?? '';
-              e.currentTarget.blur();
-              setLook(v);
-            }}
-            title="Other looks for this screen (the village, on fire): a new one starts as a copy of this one"
-          >
-            <option value="">🎭 Original look</option>
-            {#each here?.screen.variants ?? [] as v (v.id)}<option value={v.id}>🎭 {v.name}</option>{/each}
-            <option value="+">＋ New look…</option>
-          </select>
-          <button class="small" onclick={() => (ask = { what: 'text' })} title="Type text onto the screen">＋ Text</button>
-          <button
-            class="small"
-            onclick={() => (drawpad = true)}
-            title="Draw an object over this screen (as many strokes as it takes), then insert it: make it an item, a zone, a hazard… (or drop a picture on the stage)"
-          >
-            ✏️ Draw
-          </button>
-          <span class="muted small drop-hint">or drop a picture on the stage</span>
-          <span class="spacer"></span>
-          <!-- (An exported player-only file has no editor to keep it in.) -->
-          {#if !app.playerOnly}
-            <button
-              class="small"
-              onclick={() => keep()}
-              title="Copy this screen as it is now (its looks and added objects) into the game in the editor, so it's there next time"
-            >
-              💾 Keep for next time
-            </button>
-          {/if}
-        {/if}
-      </div>
-      {#if ask && here && ask.what !== 'party'}
-        {@const a = ask}
-        <!-- Fresh for every question, so a new one starts with its own text. -->
-        {#key a}
-          {#if a.what === 'screen'}
-            <InlineAsk
-              text="Name of the new screen {DIR_ARROW[a.dir]} (viewers see it on the map once visited):"
-              field="Screen name"
-              value="New {DIR_NAME[a.dir].toLowerCase()} of {here.screen.name}"
-              ok="＋ Add screen"
-              onok={(name) => addScreen(a.dir, name)}
-              oncancel={() => (ask = null)}
-            />
-          {:else if a.what === 'look'}
-            <InlineAsk
-              text="Name of the new look (a copy of this one to change, e.g. On fire):"
-              field="Look name"
-              value="New look"
-              ok="＋ Add look"
-              onok={newLook}
-              oncancel={() => (ask = null)}
-            />
-          {:else}
-            <InlineAsk
-              text="Text to put {a.at ? 'here' : 'on the screen'} (hidden until you reveal it):"
-              field="Text"
-              ok="＋ Add text"
-              onok={(text) => addText(text, a.at)}
-              oncancel={() => (ask = null)}
-            />
-          {/if}
-        {/key}
-      {/if}
-    </div>
-
-    <!-- The players, one compact line: a click selects, 👥 opens 👥 Players at their tokens and stats (I: the selected
-         player's). -->
-    <div class="row who" data-rpg-players>
-      <span class="muted small">{ctx.teams ? 'Teams' : 'Players'}:</span>
-      {#each session.players as pl, i (pl.id)}
-        {@const on = selected.includes(pl.id)}
-        <span class="pl">
-          <button
-            class="chip"
-            style:border-color={pl.color}
-            style:background={on ? pl.color : undefined}
-            style:color={on ? textOn(pl.color) : undefined}
-            data-player-id={pl.id}
-            aria-pressed={on}
-            draggable="true"
-            ondragstart={(e) => e.dataTransfer?.setData('text/x-player', pl.id)}
-            onclick={() => (selected = on ? selected.filter((x) => x !== pl.id) : [...selected, pl.id])}
-            title="Key {i + 1} · right-click for their menu · drag onto a party to join it"
-            >{#if turnId === pl.id}<span data-turn-star title="Their turn">★{' '}</span>{/if}{pl.name}</button
-          ><button
-            class="ghost small card"
-            aria-label="{pl.name}’s sheet"
-            title="{pl.name}’s sheet, in 👥 Players (I)"
-            onclick={() => (playerCards.ask = pl.id)}>👥</button
-          >
-        </span>
-      {/each}
     </div>
   </div>
   {#if drawpad && here}
@@ -1055,6 +1067,7 @@
   .objs {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 4px;
   }
   .obj.secret {
@@ -1168,19 +1181,10 @@
   .last:hover {
     text-decoration: underline;
   }
-  .chip {
-    border-width: 2px;
-    padding: 1px 8px;
-    font-size: 12px;
-  }
-  /* A name and its 👥, kept together. */
-  .pl {
-    display: inline-flex;
-    align-items: center;
-    white-space: nowrap;
-  }
-  .card {
-    padding: 1px 3px;
+  /* A hidden object's own 👁 (or 🙈 once shown), right after it. */
+  .eye {
+    margin-left: -2px;
+    padding-inline: 6px;
   }
   .small {
     font-size: 12px;

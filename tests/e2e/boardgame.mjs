@@ -532,16 +532,16 @@ try {
   assert((await page.locator('.stage .turn-banner').innerText()).includes('Player 1'), 'Player 1 goes first');
   assert((await page.locator('.stage .turn-banner').innerText()).trim() === '🎲 Player 1’s turn', 'the turn banner’s sign is the round’s mover: 🎲 for dice');
   assert((await page.locator('.stage .on-board').count()) === 2, 'both pieces are on the board');
-  // The round's box, the turn first: the turn box, then the turn order folded to one line (“Turn order: Player 1 → Player
-  // 2 ✎ Change”), then ✎ Edit board, 📍 Spaces… and 📺 The board on a line of their own. Beside the stage (this window is
-  // 3:2) the turn's part is at the column's foot instead, by the blue button.
+  // The round's box, the turn first: the turn box, then one small row (HOST-UX-SPEC 4.2): the turn order folded to one
+  // line (“Turn order: Player 1 → Player 2 ✎ Change”), then ✎ Edit board, 📍 Spaces… and 📺 The board. Beside the stage
+  // (this window is 3:2) the turn's part is at the column's foot instead, by the blue button.
   const besideStage = (await page.locator('.play.side').count()) > 0;
   const boxParts = await page
     .locator('.bh')
     .evaluate((b) =>
-      [...b.children].flatMap((c) =>
-        'turnPart' in c.dataset ? ['turn'] : 'turnOrder' in c.dataset ? ['order'] : c.classList.contains('more') ? ['more'] : [],
-      ),
+      [...b.children]
+        .flatMap((c) => ('boardRow' in c.dataset ? [...c.children] : [c]))
+        .flatMap((c) => ('turnPart' in c.dataset ? ['turn'] : 'turnOrder' in c.dataset ? ['order'] : c.classList.contains('more') ? ['more'] : [])),
     );
   const orderRow = page.locator('.bh [data-turn-order]');
   const orderSays = async () => (await orderRow.innerText()).replace(/\s+/g, ' ').trim();
@@ -920,18 +920,20 @@ try {
     { polling: 500, timeout: 5000 },
   );
   await piece1.click();
-  assert((await page.locator('.bh [data-board-players] .chip[aria-pressed="true"]').count()) === 1, 'clicking a piece selects that player');
-  // Their tokens and stats are in 👥 Players: I opens it at the selected player's card, 👥 by a name at theirs (Esc
-  // closes it); Shift+I puts the selected player's sheet on screen.
+  // (The players' chips are the panel's, above the box: HOST-UX-SPEC 4.2.)
+  assert((await page.locator('[data-host-players] .sel[aria-pressed="true"]').count()) === 1, 'clicking a piece selects that player');
+  // Their tokens and stats are in 👥 Players: I opens it at the selected player's card, 👥 Their sheet on a chip's menu
+  // at theirs (Esc closes it); Shift+I puts the selected player's sheet on screen.
   const playersWin = page.getByRole('dialog', { name: 'Players' });
   await page.keyboard.press('i');
   await playersWin.getByRole('group', { name: "Player 1's card" }).waitFor();
   assert(true, 'a board game round: I opens 👥 Players at the selected player’s card');
   await page.keyboard.press('Escape');
   await playersWin.waitFor({ state: 'detached' });
-  await page.locator('.bh [data-board-players]').getByRole('button', { name: 'Player 2’s sheet' }).click();
+  await page.locator('[data-host-players] [data-player-id]').nth(1).click({ button: 'right' });
+  await openMenu(page).getByRole('menuitem', { name: '👥 Their sheet' }).click();
   await playersWin.getByRole('group', { name: "Player 2's card" }).waitFor();
-  assert(true, '…and 👥 by a name in the box opens it at theirs');
+  assert(true, '…and 👥 Their sheet on a chip’s menu opens it at theirs');
   await page.keyboard.press('Escape');
   await playersWin.waitFor({ state: 'detached' });
   await page.keyboard.press('Shift+I');
@@ -2211,7 +2213,7 @@ try {
   await qp.locator('.bh').waitFor();
   if (await stageBoxIn(qp).locator('.title-card').count()) await stageBoxIn(qp).locator('.title-card').click();
   const blurQ = () => qp.evaluate(() => /** @type {HTMLElement | null} */ (document.activeElement)?.blur?.());
-  const chipQ = (id) => qp.locator(`.bh [data-board-players] [data-player-id="${id}"]`);
+  const chipQ = (id) => qp.locator(`[data-host-players] [data-player-id="${id}"] .sel`);
   await qp.getByLabel('Steps').fill('1');
   await qp.getByLabel('Steps').press('Enter');
   const landingQ = qp.locator('[data-host-panel] [data-landing]');
@@ -2296,7 +2298,7 @@ try {
   await cp.locator('.bh').waitFor();
   if (await stageBoxIn(cp).locator('.title-card').count()) await stageBoxIn(cp).locator('.title-card').click();
   const blurC = () => cp.evaluate(() => /** @type {HTMLElement | null} */ (document.activeElement)?.blur?.());
-  const chipC = (id) => cp.locator(`.bh [data-board-players] [data-player-id="${id}"]`);
+  const chipC = (id) => cp.locator(`[data-host-players] [data-player-id="${id}"] .sel`);
   const toastC = () => toastsIn(cp).innerText();
   await cp.getByLabel('Steps').fill('1');
   await cp.getByLabel('Steps').press('Enter');

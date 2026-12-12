@@ -1,6 +1,7 @@
 <!--
-  🙈 Hidden here: what's hidden on stage now, or was (the slide's covered items, the hidden objects of the RPG screen
-  viewers follow, those the host put on the stage), by what viewers see of it (a card's 1, 2, 3… or its label, never
+  🙈 Hidden here: what's hidden on stage now, or was (the slide's covered items, the hidden objects of the RPG screens
+  viewers follow but the one on the RPG box's Objects here line, whose objects have their own 👁 there, those the host
+  put on the stage), by what viewers see of it (a card's 1, 2, 3… or its label, never
   what's under it; an object's name, or in one window its “🙈 Hidden object 1”): one press shows one, another hides it
   again; ✨ Show all (Q shows the next one, in this order). The same as a click on one on the stage, or an object's
   card's button, as undoable steps. One 🏅 Ranked when uncovered opens 🏅 Rank on it.
@@ -11,12 +12,16 @@
   import { itemsOnStage, slideOnStage, stageMoment } from '../../lib/stageitems';
   import { clickWord } from '../../lib/touch.svelte';
   import { hereLabel, hereRow, hideAllAgain, showAll, showHere } from './stageops';
+  import { objectsLine } from '../rpg/hostops';
 
   let { game, session, dual = true }: { game: Game; session: Session; dual?: boolean } = $props();
 
   const slide = $derived(slideOnStage(session, game));
   const items = $derived(itemsOnStage(session, stageMoment(session, game)));
-  const all = $derived(hereRow(game, session, slide, items));
+  // (An adventure's objects on its box's Objects here line have their own 👁 there: HOST-UX-SPEC 4.2. Those of another
+  // party's screen in split view stay here.)
+  const line = $derived(new Set(objectsLine(game, session).map((e) => e.id)));
+  const all = $derived(hereRow(game, session, slide, items).filter((h) => h.kind !== 'object' || !line.has(h.el.id)));
   const left = $derived(all.filter((h) => hiddenNow(session, h)).length);
 </script>
 

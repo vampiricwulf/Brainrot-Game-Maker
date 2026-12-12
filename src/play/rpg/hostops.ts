@@ -660,6 +660,17 @@ export function hiddenObjectsHere(game: Game, session: Session): ObjectHideable[
   return out;
 }
 
+/**
+ * The objects on the host box's Objects here line: the followed party's screen's, as viewers would see them, each with a
+ * name or a kind (RpgHost lists them; a hidden one carries its own 👁 there, so 🙈 Hidden here leaves it out).
+ */
+export function objectsLine(game: Game, session: Session): SlideElement[] {
+  const { world, st, seen } = rpgNow(game, session);
+  const ref = st && focusRef(st);
+  const screen = world && ref ? findIn(world, ref)?.screen : undefined;
+  return st && screen && seen ? screenElements(st, screen, false, seen).filter((e) => e.role || e.name) : [];
+}
+
 /** An RPG object as the hidden record knows it (hidden.ts). */
 export type ObjectHideable = Extract<Hideable, { kind: 'object' }>;
 

@@ -735,28 +735,25 @@ try {
     });
   const reachUnder = await turnReach(page);
   console.log(`    (under the stage at 1280×900: the turn box's slot is ${reachUnder} px above the blue button)`);
-  const underParts = await page
-    .locator('.bh')
-    .evaluate((b) =>
-      [...b.children].flatMap((c) =>
-        'turnPart' in c.dataset
-          ? ['turn']
-          : 'turnOrder' in c.dataset
-            ? ['order']
-            : c.classList.contains('more')
-              ? ['more']
-              : 'boardPlayers' in c.dataset
-                ? ['players']
-                : [],
-      ),
-    );
+  const underParts = await page.locator('.bh').evaluate((b) =>
+    // (The turn order and ✎ Edit board's line share one row, HOST-UX-SPEC 4.2: its parts count as the box's.)
+    [...b.children]
+      .flatMap((c) => ('boardRow' in c.dataset ? [...c.children] : [c]))
+      .flatMap((c) => ('turnPart' in c.dataset ? ['turn'] : 'turnOrder' in c.dataset ? ['order'] : c.classList.contains('more') ? ['more'] : [])),
+  );
+  // The players' names are the panel's chips now, right above the box (the Players line is gone).
+  const chipsAbove = await page.evaluate(() => {
+    const chips = document.querySelector('[data-host-players]')?.getBoundingClientRect();
+    const box = document.querySelector('.bh')?.getBoundingClientRect();
+    return !!chips && !!box && !document.querySelector('[data-board-players]') && chips.bottom <= box.top + 1;
+  });
   const slotInSight = await turnSlot.evaluate((b) => {
     const r = b.getBoundingClientRect();
     return r.bottom <= innerHeight && b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
   });
   assert(
-    underParts.join() === 'turn,order,more,players' && slotInSight,
-    `under the stage the round's box starts with the turn, its slot in sight, the players' names after ✎ Edit board's line (${underParts.join()})`,
+    underParts.join() === 'turn,order,more' && slotInSight && chipsAbove,
+    `under the stage the round's box starts with the turn, its slot in sight, the players' chips above it (${underParts.join()}, ${chipsAbove})`,
   );
   // Its own roll (D) is the round's: the slot reads ▶ Move (Enter) in its place, and the blue button ▶ Move Ann: 3.
   await page.keyboard.press('d');

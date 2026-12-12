@@ -39,6 +39,17 @@ import {
   toolsRowIn,
 } from './helpers.mjs';
 
+/**
+ * 👥 Their sheet on a player's chip's menu (the players' chips are the first thing in the RPG box's right half:
+ * HOST-UX-SPEC 4.2), which opens 👥 Players at their card.
+ * @param {import('playwright-core').Page} page
+ * @param {string} name
+ */
+async function openSheet(page, name) {
+  await page.locator('.rh [data-host-players]').getByRole('group', { name, exact: true }).click({ button: 'right' });
+  await openMenu(page).getByRole('menuitem', { name: '👥 Their sheet' }).click();
+}
+
 const file = appFile();
 const browser = await launchChromium();
 const context = await browser.newContext({ viewport: { width: 1500, height: 1000 } });
@@ -154,11 +165,11 @@ async function secretCard() {
     await p.locator('.mode', { hasText: 'Single window' }).click();
     await p.getByRole('button', { name: 'Start game ▶' }).click();
     await stageBoxIn(p).locator('.rpg .avatar[data-player-id="p2"]').waitFor();
-    // Ann's tokens and stats: under her row in 👥 Players, opened by 👥 by her name in the RPG box (Esc closes it).
+    // Ann's tokens and stats: under her row in 👥 Players, opened by 👥 Their sheet on her chip's menu (Esc closes it).
     const cardsWin = p.getByRole('dialog', { name: 'Players' });
     const ann = cardsWin.getByRole('group', { name: "Ann's card" });
     const openAnn = async () => {
-      await p.locator('.rh [data-rpg-players]').getByRole('button', { name: 'Ann’s sheet' }).click();
+      await openSheet(p, 'Ann');
       await ann.waitFor();
     };
     const closeCards = async () => {
@@ -567,7 +578,7 @@ async function turnsTaken() {
     await p.getByRole('button', { name: 'Start game ▶' }).click();
     await p.locator('.rh').waitFor();
     const banner = stageBoxIn(p).locator('[data-rpg-turn]');
-    const star = () => p.locator('[data-rpg-players] [data-player-id]:has([data-turn-star])').innerText();
+    const star = () => p.locator('.rh [data-host-players] [data-turn]').innerText();
     await banner.waitFor();
     assert(
       (await banner.innerText()).trim() === 'Ann’s turn' && (await flowIs(p, 'Next turn ▶')) && (await star()).includes('Ann'),
@@ -1054,28 +1065,23 @@ async function bigWorld() {
   await host.keyboard.press('ArrowUp');
   await host.waitForTimeout(800);
   assert(!southOf.includes('Village') && (await there()).includes('Village'), `the arrow keys move the party (↓ to ${southOf}, ↑ back)`);
-  // The RPG box, the pad first: the selection line, the pad and the minimap (with the object's card), then ✎ Improvise
-  // (open until the host folds it, so its ✎ Edit screen is in sight), then the players.
+  // The RPG box, the pad first: the selection line, then the pad and the minimap with the box's right half beside them:
+  // the players' chips first, then the Objects here line with ✎ Improvise's button at its end, then its tools (open until
+  // the host folds them, so ✎ Edit screen is in sight) (HOST-UX-SPEC 4.2).
   const rhParts = await host
     .locator('.rh')
+    .evaluate((r) => [...r.children].flatMap((c) => ('rpgSel' in c.dataset ? ['sel'] : c.classList.contains('main') ? ['pad'] : [])));
+  const sideParts = await host
+    .locator('.rh .side')
     .evaluate((r) =>
       [...r.children].flatMap((c) =>
-        'rpgSel' in c.dataset
-          ? ['sel']
-          : c.classList.contains('main')
-            ? ['pad']
-            : 'improvise' in c.dataset
-              ? ['improvise']
-              : c.classList.contains('who')
-                ? ['players']
-                : [],
+        'hostPlayers' in c.dataset ? ['chips'] : 'objectsLine' in c.dataset ? ['objects'] : 'improvise' in c.dataset ? ['improvise'] : [],
       ),
     );
-  const improv = host.locator('.rh [data-improvise]');
-  const improvToggle = improv.getByRole('button', { name: /✎ Improvise/ });
+  const improvToggle = host.locator('.rh [data-objects-line]').getByRole('button', { name: /✎ Improvise/ });
   assert(
-    rhParts.join() === 'sel,pad,improvise,players' && (await improvToggle.getAttribute('aria-expanded')) === 'true',
-    `the RPG box: the pad first, then ✎ Improvise, open (${rhParts.join()})`,
+    rhParts.join() === 'sel,pad' && sideParts.join() === 'chips,objects,improvise' && (await improvToggle.getAttribute('aria-expanded')) === 'true',
+    `the RPG box: the pad first, the chips, Objects here with ✎ Improvise at its end, its tools open (${rhParts.join()} · ${sideParts.join()})`,
   );
   // Folded, one line (its ✎ Edit screen gone); a click opens it again, in the same place.
   const toggleAt = await improvToggle.boundingBox();
@@ -1294,10 +1300,10 @@ async function bigWorld() {
   await host.getByRole('dialog', { name: 'Object: Riddle cat' }).waitFor({ state: 'detached' });
 
   // Two Helmets make one chip, "⛑ Helmet" with 2 and "(1 worn)" once one is worn: one helmet on Ann's avatar, and the
-  // panel keeps up. (Her tokens and stats are in 👥 Players: 👥 by her name in the RPG box opens it at hers; Esc closes
+  // panel keeps up. (Her tokens and stats are in 👥 Players: 👥 Their sheet on her chip's menu opens it at hers; Esc closes
   // it.)
   const cardsWin = host.getByRole('dialog', { name: 'Players' });
-  await host.locator('.rh [data-rpg-players]').getByRole('button', { name: 'Ann’s sheet' }).click();
+  await openSheet(host, 'Ann');
   const annCard = cardsWin.getByRole('group', { name: "Ann's card" });
   await annCard.waitFor();
   // Convert offers every token the players hold, its list showing the one its buttons convert (not a blank).
@@ -1349,7 +1355,7 @@ async function bigWorld() {
   // Ann (🪙15) drops all her Gold (her chip's ⬇ Drop here, asking how many): a pile by her that anyone can pick up. Bob
   // (🪙5, at most 15) picks up only what fits, and the rest stays there; one Ctrl+Z takes back each step.
   const goldOf = async (i) => /🪙(\d+)/.exec(await host.locator('.rpg .strip .card').nth(i).innerText())?.[1];
-  await host.locator('.rh [data-rpg-players]').getByRole('button', { name: 'Ann’s sheet' }).click();
+  await openSheet(host, 'Ann');
   await annCard.getByRole('button', { name: '🪙 Gold: more' }).click();
   await host
     .getByRole('menu')
@@ -1391,7 +1397,7 @@ async function bigWorld() {
   assert((await potPick.innerText()).endsWith(' picks up 50 🏦 Pot'), `a pile of the game's token can be picked up (${await potPick.innerText()})`);
   await potPick.click();
   await host.locator('.rh .objs button', { hasText: 'Pot pile' }).waitFor({ state: 'detached' });
-  await host.locator('.rh [data-rpg-players]').getByRole('button', { name: 'Ann’s sheet' }).click();
+  await openSheet(host, 'Ann');
   const potNow = await cardsWin.locator('[data-game-counter="f_pot"] input').inputValue();
   assert(potNow === '50', `…and it goes into the Pot (🏦 ${potNow})`);
   // A game token on the plates gets a card of its own on the stats strip, after the players' (none while it's off
@@ -1436,7 +1442,7 @@ async function bigWorld() {
   );
   await host.keyboard.press('Escape');
   await openMenu(host).waitFor({ state: 'detached' });
-  await host.locator('.rh [data-rpg-players]').getByRole('button', { name: 'Ann’s sheet' }).click();
+  await openSheet(host, 'Ann');
   await cardsWin.waitFor();
   // A player's 🔒 token shown on the plates mid-show (👁) is on every player's card on the strip too; Ctrl+Z takes it
   // off again.
@@ -2135,13 +2141,18 @@ async function hiddenLooks() {
     );
     await p.keyboard.press('Escape');
     await openMenu(p).waitFor({ state: 'detached' });
-    // 🙈 Hidden here lists both by number; a dice face's 👁 Show the next hidden thing shows the first, as Q does.
-    const hereRow = hostPanelIn(p).locator('[data-cover-row]');
+    // The Objects here line lists both by number, each with its own 👁 (🙈 Hidden here's, HOST-UX-SPEC 4.2); a dice face's
+    // 👁 Show the next hidden thing shows the first, as Q does.
+    const hereRow = hostPanelIn(p).locator('.rh [data-objects-line]');
     const hereSays = async () => (await hereRow.innerText()).replace(/\s+/g, ' ');
+    const eyes = async () => (await hereRow.locator('[data-hidden-object]').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')))).join(' | ');
     await hereRow.waitFor();
     assert(
-      (await hereSays()).includes('🙈 Hidden object 1') && (await hereSays()).includes('🙈 Hidden object 2') && !/assassin|mist/i.test(await hereSays()),
-      `the row lists both by number (${await hereSays()})`,
+      (await hereSays()).includes('🙈 Hidden object 1') &&
+        (await hereSays()).includes('🙈 Hidden object 2') &&
+        !/assassin|mist/i.test(await hereSays()) &&
+        (await eyes()) === 'Show 🙈 Hidden object 1 to viewers | Show 🙈 Hidden object 2 to viewers',
+      `the line lists both by number, each with its 👁 (${await hereSays()} · ${await eyes()})`,
     );
     await toolsRowIn(p).getByRole('button', { name: '🎲 Dice', exact: true }).click();
     await p.getByRole('dialog', { name: 'Dice' }).getByRole('button', { name: 'Show die', exact: true }).click();
@@ -2151,8 +2162,11 @@ async function hiddenLooks() {
     await showNext.click();
     await p.keyboard.press('Escape');
     await diceBox.waitFor({ state: 'detached' });
-    await until(async () => (await hereSays()).includes('👁 Secret Assassin'), 'a dice face’s Show the next hidden thing showed card 1');
-    assert((await hereSays()).includes('🙈 Hidden object 2'), `and only card 1 (${await hereSays()})`);
+    await until(
+      async () => (await eyes()).includes('Hide Secret Assassin again'),
+      'a dice face’s Show the next hidden thing showed card 1: its 🙈 hides it again',
+    );
+    assert((await eyes()).includes('Show 🙈 Hidden object 2 to viewers'), `and only card 1 (${await eyes()})`);
     await until(async () => (await rpg.locator('.cover-card').count()) === 0, 'viewers see it, not its card');
     // 💬 Talk on the hidden Mist chest (🫣 Peek on its card): the pop-up's box and the moment's heading (the stage's
     // menu) call it “🙈 Hidden object 2”, never its name; 👁 Shown, both name it.
@@ -3524,7 +3538,7 @@ try {
     await av.nth(1).click();
     await hit.click({ modifiers: ['Shift'] });
     assert(!(await page.getByRole('dialog', { name: 'Object: Lava' }).count()), 'Shift+click on an object selects it (no card)');
-    const inList = page.locator('.rh .objs').getByRole('button', { name: /Lava/ });
+    const inList = page.locator('.rh .objs').getByRole('button', { name: /^Lava/ });
     const selLine = page.locator('.rh [data-rpg-sel]');
     assert(
       (await inList.getAttribute('aria-pressed')) === 'true' && (await selLine.innerText()).includes('Selected: Player 1, Player 2 · Lava'),
@@ -3585,7 +3599,7 @@ try {
   const firstCard = cardsDlg.getByRole('group', { name: "Player 1's card" });
   const secondCard = cardsDlg.getByRole('group', { name: "Player 2's card" });
   const openCards = async () => {
-    if (!(await cardsDlg.count())) await page.locator('.rh [data-rpg-players]').getByRole('button', { name: 'Player 1’s sheet' }).click();
+    if (!(await cardsDlg.count())) await openSheet(page, 'Player 1');
     await firstCard.waitFor();
   };
   const closeCards = async () => {
@@ -3621,19 +3635,20 @@ try {
   );
   await closeCards();
 
-  // 🙈 Hidden here lists it too, by its number in one window (never its name); Q (👁 Show next) shows it, Ctrl+Z hides
-  // it again.
-  const hereRow = hostPanelIn(page).locator('[data-cover-row]');
+  // The Objects here line lists it by its number in one window (never its name), with its own 👁 (🙈 Hidden here's,
+  // HOST-UX-SPEC 4.2); Q (👁 Show next) shows it, Ctrl+Z hides it again.
+  const hereRow = hostPanelIn(page).locator('.rh [data-objects-line]');
   await hereRow.waitFor();
   const hereSays = async () => (await hereRow.innerText()).replace(/\s+/g, ' ');
+  const eyes = async () => (await hereRow.locator('[data-hidden-object]').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')))).join(' | ');
   assert(
-    (await hereSays()).includes('🙈 Hidden here') && (await hereSays()).includes('🙈 Hidden object 1') && !/potion/i.test(await hereSays()),
-    `the row lists the screen's hidden object by its number (${await hereSays()})`,
+    (await hereSays()).includes('🙈 Hidden object 1') && !/potion/i.test(await hereSays()) && (await eyes()).includes('Show 🙈 Hidden object 1 to viewers'),
+    `the line lists the screen's hidden object by its number, with its 👁 (${await hereSays()} · ${await eyes()})`,
   );
   await page.locator('body').press('q');
-  await until(async () => (await hereSays()).includes('👁 Potion'), 'Q showed it: the row names it now, faded with 👁');
+  await until(async () => (await eyes()).includes('Hide Potion again'), 'Q showed it: the line names it now, its 🙈 hides it again');
   await page.keyboard.press('Control+z');
-  await until(async () => (await hereSays()).includes('🙈 Hidden object 1'), 'Ctrl+Z hid it again');
+  await until(async () => (await eyes()).includes('Show 🙈 Hidden object 1 to viewers') && !(await eyes()).includes('Potion'), 'Ctrl+Z hid it again');
   // The secret Potion is in the host's list (numbered, in one window): reveal it, then pick it up.
   await page.locator('.rh .objs').getByRole('button', { name: '🙈 Hidden object 1', exact: true }).click();
   await page.getByRole('dialog', { name: 'Object: 🙈 Hidden object 1' }).getByRole('button', { name: '👁 Show to viewers' }).click();
@@ -3698,7 +3713,7 @@ try {
   await page.keyboard.press('Escape');
   await page
     .locator('.rh .objs')
-    .getByRole('button', { name: /Beware of the goose/ })
+    .getByRole('button', { name: /^Beware of the goose/ })
     .waitFor();
   await page.getByLabel('Look').selectOption('+');
   assert((await page.getByRole('textbox', { name: 'Look name' }).inputValue()) === 'New look', 'a new look asks for its name (New look to start with)');
@@ -3883,7 +3898,7 @@ try {
 
   await closeCards();
   // Delete takes off the object whose card is open (Ctrl+Z brings it back); the host panel's list has their menu too.
-  await page.locator('.rh .objs').getByRole('button', { name: /Lava/ }).click();
+  await page.locator('.rh .objs').getByRole('button', { name: /^Lava/ }).click();
   await page.getByRole('dialog', { name: 'Object: Lava' }).waitFor();
   await page.keyboard.press('Delete');
   assert(
@@ -3891,7 +3906,7 @@ try {
     'Delete takes the object whose card is open off the screen',
   );
   await page.keyboard.press('Control+z');
-  await page.locator('.rh .objs').getByRole('button', { name: /Lava/ }).click({ button: 'right' });
+  await page.locator('.rh .objs').getByRole('button', { name: /^Lava/ }).click({ button: 'right' });
   await page.getByRole('menu').getByRole('menuitem', { name: '🗂 Open its card' }).click();
   await page.getByRole('dialog', { name: 'Object: Lava' }).waitFor();
   assert(true, 'Ctrl+Z brings it back, and its right-click menu in the list opens its card');

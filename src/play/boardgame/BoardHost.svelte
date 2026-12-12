@@ -34,7 +34,6 @@
   import { liveGame } from '../../lib/tokens';
   import { lastAction, logged, stepText } from '../../lib/toolset';
   import { overlayDoneAt, toolOverlay } from '../../lib/live';
-  import { playerCards } from '../rpg/PlayerCard.svelte';
   import {
     boardNow,
     busyZones,
@@ -412,143 +411,146 @@
       </div>
     {/if}
 
-    <!-- The turn order, one line: ✎ Change opens its chips (drag, Alt+←/→ or ◀ ▶ to reorder, a click for their turn)
+    <!-- One small row (HOST-UX-SPEC 4.2): the turn order and ✎ Change, then ✎ Edit board, 📍 Spaces…, 📺 The board and Last:
+         (they wrap when Last: is long). The players' chips are the panel's, above the box. -->
+    <div class="row oneline" data-board-row>
+      <!-- The turn order, one line: ✎ Change opens its chips (drag, Alt+←/→ or ◀ ▶ to reorder, a click for their turn)
          and 🔀 Shuffle, remembered. ✎ Change stays at the line's end on its first row, so a second click never lands on
          a chip. -->
-    <div class="row order-row" data-turn-order>
-      <span class="muted small">Turn order:</span>
-      {#if orderFold.open}
-        <span class="body">
-          <span class="order" role="list" aria-label="Turn order" bind:this={orderEl}>
-            {#each bs.order as id, i (id)}
-              {@const p = session.players.find((x) => x.id === id)}
-              {#if p}
-                {@const line = turnDrag.lineAt(id)}
-                <span
-                  class="ord"
-                  class:cur={id === turnId}
-                  class:drop-before={line === 'before'}
-                  class:drop-after={line === 'after'}
-                  class:dragging={turnDrag.dragging === id}
-                  style:border-color={p.color}
-                  data-player-id={id}
-                  role="listitem"
-                  draggable="true"
-                  ondragstart={(e) => turnDrag.start(e, id)}
-                  ondragover={(e) => turnDrag.over(e, id)}
-                  ondrop={(e) => {
-                    const m = turnDrag.drop(e, bs.order);
-                    if (m) reorderTurns(game, session, m.from, m.to);
-                  }}
-                  ondragend={() => turnDrag.end()}
-                >
-                  <span class="grip" aria-hidden="true">⋮⋮</span>
-                  <button
-                    class="ghost tiny earlier"
-                    onclick={() => reorder(i, -1, '.earlier')}
-                    disabled={i === 0}
-                    aria-label="{p.name} earlier in the turn order">◀</button
-                  >
-                  <button
-                    class="nm"
-                    style:background={id === turnId ? p.color : undefined}
-                    style:color={id === turnId ? textOn(p.color) : undefined}
-                    aria-current={id === turnId ? 'true' : undefined}
-                    onclick={() => setTurn(game, session, id)}
-                    onkeydown={(e) => {
-                      // Alt+←/→ moves them in the order.
-                      if (!e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
-                      e.preventDefault();
-                      e.stopPropagation();
-                      reorder(i, e.key === 'ArrowLeft' ? -1 : 1);
+      <div class="row order-row" class:open={orderFold.open} data-turn-order>
+        <span class="muted small">Turn order:</span>
+        {#if orderFold.open}
+          <span class="body">
+            <span class="order" role="list" aria-label="Turn order" bind:this={orderEl}>
+              {#each bs.order as id, i (id)}
+                {@const p = session.players.find((x) => x.id === id)}
+                {#if p}
+                  {@const line = turnDrag.lineAt(id)}
+                  <span
+                    class="ord"
+                    class:cur={id === turnId}
+                    class:drop-before={line === 'before'}
+                    class:drop-after={line === 'after'}
+                    class:dragging={turnDrag.dragging === id}
+                    style:border-color={p.color}
+                    data-player-id={id}
+                    role="listitem"
+                    draggable="true"
+                    ondragstart={(e) => turnDrag.start(e, id)}
+                    ondragover={(e) => turnDrag.over(e, id)}
+                    ondrop={(e) => {
+                      const m = turnDrag.drop(e, bs.order);
+                      if (m) reorderTurns(game, session, m.from, m.to);
                     }}
-                    title={id === turnId
-                      ? `${p.name}’s turn · drag (or Alt+←/→) to move them in the order`
-                      : `Click: ${p.name}’s turn · drag (or Alt+←/→) to move them in the order`}>{p.name}</button
+                    ondragend={() => turnDrag.end()}
                   >
-                  {#if bs.skips?.[id]}<span
-                      class="mark"
-                      role="img"
-                      aria-label="Misses {bs.skips[id] === 1 ? 'their next turn' : `${bs.skips[id]} turns`}"
-                      title="Misses {bs.skips[id] === 1 ? 'their next turn' : `${bs.skips[id]} turns`}">⏭{bs.skips[id] > 1 ? bs.skips[id] : ''}</span
-                    >{/if}
-                  {#if bs.again === id}<span class="mark" role="img" aria-label="Rolls again" title="Rolls again: Next turn comes back to them">🔁</span>{/if}
-                  <button
-                    class="ghost tiny later"
-                    onclick={() => reorder(i, 1, '.later')}
-                    disabled={i === bs.order.length - 1}
-                    aria-label="{p.name} later in the turn order">▶</button
-                  >
-                </span>
-              {/if}
-            {/each}
+                    <span class="grip" aria-hidden="true">⋮⋮</span>
+                    <button
+                      class="ghost tiny earlier"
+                      onclick={() => reorder(i, -1, '.earlier')}
+                      disabled={i === 0}
+                      aria-label="{p.name} earlier in the turn order">◀</button
+                    >
+                    <button
+                      class="nm"
+                      style:background={id === turnId ? p.color : undefined}
+                      style:color={id === turnId ? textOn(p.color) : undefined}
+                      aria-current={id === turnId ? 'true' : undefined}
+                      onclick={() => setTurn(game, session, id)}
+                      onkeydown={(e) => {
+                        // Alt+←/→ moves them in the order.
+                        if (!e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+                        e.preventDefault();
+                        e.stopPropagation();
+                        reorder(i, e.key === 'ArrowLeft' ? -1 : 1);
+                      }}
+                      title={id === turnId
+                        ? `${p.name}’s turn · drag (or Alt+←/→) to move them in the order`
+                        : `Click: ${p.name}’s turn · drag (or Alt+←/→) to move them in the order`}>{p.name}</button
+                    >
+                    {#if bs.skips?.[id]}<span
+                        class="mark"
+                        role="img"
+                        aria-label="Misses {bs.skips[id] === 1 ? 'their next turn' : `${bs.skips[id]} turns`}"
+                        title="Misses {bs.skips[id] === 1 ? 'their next turn' : `${bs.skips[id]} turns`}">⏭{bs.skips[id] > 1 ? bs.skips[id] : ''}</span
+                      >{/if}
+                    {#if bs.again === id}<span class="mark" role="img" aria-label="Rolls again" title="Rolls again: Next turn comes back to them">🔁</span>{/if}
+                    <button
+                      class="ghost tiny later"
+                      onclick={() => reorder(i, 1, '.later')}
+                      disabled={i === bs.order.length - 1}
+                      aria-label="{p.name} later in the turn order">▶</button
+                    >
+                  </span>
+                {/if}
+              {/each}
+            </span>
+            <button class="ghost small" onclick={shuffle} title="The turn order, shuffled (whose turn it is stays theirs)">🔀 Shuffle</button>
           </span>
-          <button class="ghost small" onclick={shuffle} title="The turn order, shuffled (whose turn it is stays theirs)">🔀 Shuffle</button>
-        </span>
-      {:else}
-        {@const said = orderLine.map((o) => `${o.name}${o.marks ? ` ${o.marks}` : ''}`).join(' → ')}
-        <!-- (Cut short where narrow: its tooltip has it whole. Whose turn it is, in bold.) -->
-        <span class="seq" title={said}
-          >{#each orderLine as o, i (o.id)}{i ? ' → ' : ''}{#if o.id === turnId}<b>{o.name}</b>{:else}{o.name}{/if}{o.marks ? ` ${o.marks}` : ''}{/each}</span
+        {:else}
+          {@const said = orderLine.map((o) => `${o.name}${o.marks ? ` ${o.marks}` : ''}`).join(' → ')}
+          <!-- (Cut short where narrow: its tooltip has it whole. Whose turn it is, in bold.) -->
+          <span class="seq" title={said}
+            >{#each orderLine as o, i (o.id)}{i ? ' → ' : ''}{#if o.id === turnId}<b>{o.name}</b>{:else}{o.name}{/if}{o.marks ? ` ${o.marks}` : ''}{/each}</span
+          >
+        {/if}
+        <button
+          class="ghost small change"
+          class:on={orderFold.open}
+          aria-expanded={orderFold.open}
+          use:oneShot
+          onclick={() => orderFold.set(!orderFold.open)}
+          title={orderFold.open ? 'Fold the turn order back to one line' : 'Change the turn order: drag a name, or 🔀 Shuffle; click a name for their turn'}
+          >✎ Change</button
         >
-      {/if}
-      <button
-        class="ghost small change"
-        class:on={orderFold.open}
-        aria-expanded={orderFold.open}
-        use:oneShot
-        onclick={() => orderFold.set(!orderFold.open)}
-        title={orderFold.open ? 'Fold the turn order back to one line' : 'Change the turn order: drag a name, or 🔀 Shuffle; click a name for their turn'}
-        >✎ Change</button
-      >
-    </div>
+      </div>
 
-    <!-- The rest: ✎ Edit board, the spaces' cards, what's on screen and the shops; then the last step and the players. -->
-    <div class="row more">
-      <button
-        class="small"
-        class:on={boardEdit.on}
-        aria-pressed={boardEdit.on}
-        onclick={() => setEditing(!boardEdit.on)}
-        title={boardEdit.on ? 'E or Esc: back to playing' : 'E: add, move, delete and connect spaces while you play (this game only, unless you keep it)'}
-        >✎ Edit board <kbd aria-hidden="true">E</kbd></button
-      >
-      {#if !boardEdit.on}
-        <!-- A space's card (its actions, Put … here, Reveal) without the mouse: the same as clicking it on the stage. -->
-        <select
+      <!-- The rest: ✎ Edit board, the spaces' cards, what's on screen and the shops; then the last step. -->
+      <div class="row more">
+        <button
           class="small"
-          aria-label="Open a space's card"
-          onchange={(e) => {
-            const v = e.currentTarget.value;
-            e.currentTarget.value = '';
-            if (v) openCard(v);
-          }}
+          class:on={boardEdit.on}
+          aria-pressed={boardEdit.on}
+          onclick={() => setEditing(!boardEdit.on)}
+          title={boardEdit.on ? 'E or Esc: back to playing' : 'E: add, move, delete and connect spaces while you play (this game only, unless you keep it)'}
+          >✎ Edit board <kbd aria-hidden="true">E</kbd></button
         >
-          <option value="">📍 Spaces…</option>
-          {#each round.spaces as s (s.id)}<option value={s.id}>{listNames.get(s.id)}{dual && unrevealed(seen, s) ? ' (secret)' : ''}</option>{/each}
-          <!-- (Then the off-board zones: each opens its card.) -->
-          {#each round.zones as z (z.id)}<option value="zone:{z.id}">🌀 {z.name}</option>{/each}
-        </select>
-        <select
-          class="small"
-          aria-label="On screen"
-          value={bs.zoneShown ?? ''}
-          onchange={(e) => {
-            const v = e.currentTarget.value;
-            e.currentTarget.blur();
-            bs.zoneShown = v || null;
-          }}
-        >
-          <option value="">📺 The board</option>
-          {#each round.zones as z (z.id)}<option value={z.id}>📺 {z.name}</option>{/each}
-        </select>
-        <!-- (A zone's screen on: the prizes on it, given as a tile's are.) -->
-        {#if bs.zoneShown}<GiveRow {game} {session} {selected} {dual} {onasktoken} />{/if}
-      {/if}
-      <span class="spacer"></span>
-      {#if recent}<button class="muted small last" onclick={onhistory} title="Ctrl+Z undoes it · click for the whole history"
-          >Last: {stepText(recent, !dual)}</button
-        >{/if}
+        {#if !boardEdit.on}
+          <!-- A space's card (its actions, Put … here, Reveal) without the mouse: the same as clicking it on the stage. -->
+          <select
+            class="small"
+            aria-label="Open a space's card"
+            onchange={(e) => {
+              const v = e.currentTarget.value;
+              e.currentTarget.value = '';
+              if (v) openCard(v);
+            }}
+          >
+            <option value="">📍 Spaces…</option>
+            {#each round.spaces as s (s.id)}<option value={s.id}>{listNames.get(s.id)}{dual && unrevealed(seen, s) ? ' (secret)' : ''}</option>{/each}
+            <!-- (Then the off-board zones: each opens its card.) -->
+            {#each round.zones as z (z.id)}<option value="zone:{z.id}">🌀 {z.name}</option>{/each}
+          </select>
+          <select
+            class="small"
+            aria-label="On screen"
+            value={bs.zoneShown ?? ''}
+            onchange={(e) => {
+              const v = e.currentTarget.value;
+              e.currentTarget.blur();
+              bs.zoneShown = v || null;
+            }}
+          >
+            <option value="">📺 The board</option>
+            {#each round.zones as z (z.id)}<option value={z.id}>📺 {z.name}</option>{/each}
+          </select>
+          <!-- (A zone's screen on: the prizes on it, given as a tile's are.) -->
+          {#if bs.zoneShown}<GiveRow {game} {session} {selected} {dual} {onasktoken} />{/if}
+        {/if}
+        {#if recent}<button class="muted small last" onclick={onhistory} title="Ctrl+Z undoes it · click for the whole history"
+            >Last: {stepText(recent, !dual)}</button
+          >{/if}
+      </div>
     </div>
 
     {#if win || (round.hostNotes && !dual) || (!dual && zones.some((z) => z.hostNotes))}
@@ -581,32 +583,6 @@
         {/if}
       </div>
     {/if}
-    <!-- The players, one compact line: a click selects, 👥 opens 👥 Players at their tokens and stats (I: the selected
-         player's). -->
-    <div class="row who" data-board-players>
-      <span class="muted small">{ctx.teams ? 'Teams' : 'Players'}:</span>
-      {#each session.players as pl, i (pl.id)}
-        {@const on = selected.includes(pl.id)}
-        <span class="pl">
-          <button
-            class="chip small"
-            style:border-color={pl.color}
-            style:background={on ? pl.color : undefined}
-            style:color={on ? textOn(pl.color) : undefined}
-            data-player-id={pl.id}
-            aria-pressed={on}
-            onclick={() => (selected = on ? selected.filter((x) => x !== pl.id) : [...selected, pl.id])}
-            title="Key {i + 1} · right-click for their menu">{pl.name}</button
-          ><button
-            class="ghost small card"
-            aria-label="{pl.name}’s sheet"
-            title="{pl.name}’s sheet, in 👥 Players (I)"
-            onclick={() => (playerCards.ask = pl.id)}>👥</button
-          >
-        </span>
-      {/each}
-    </div>
-
     <!-- Beside the stage: the turn's part at the column's foot, by the blue button (it stays in sight as the rest scrolls). -->
     {#if side && !boardEdit.on}
       {@render turnPart()}
@@ -741,6 +717,22 @@
     padding-top: 6px;
     background: var(--panel);
     box-shadow: 0 -6px 6px -6px rgba(0, 0, 0, 0.6);
+  }
+  /* The box's one small row: the turn order takes the room the rest leaves (opened, a line of its own), then the rest. */
+  .oneline {
+    align-items: flex-start;
+    column-gap: 12px;
+  }
+  .oneline > .order-row {
+    flex: 1 1 220px;
+    min-width: 0;
+  }
+  .oneline > .order-row.open {
+    flex-basis: 100%;
+  }
+  .oneline > .more {
+    flex: 0 1 auto;
+    min-width: 0;
   }
   /* The turn order: one line, ✎ Change at its end on the first row whatever the chips do. */
   .order-row {
@@ -902,19 +894,6 @@
   }
   .small {
     font-size: 12px;
-  }
-  /* The players' line: a name and its 👥, kept together. */
-  .chip {
-    border-width: 2px;
-    padding: 1px 8px;
-  }
-  .pl {
-    display: inline-flex;
-    align-items: center;
-    white-space: nowrap;
-  }
-  .card {
-    padding: 1px 3px;
   }
   .tiny {
     font-size: 12px;

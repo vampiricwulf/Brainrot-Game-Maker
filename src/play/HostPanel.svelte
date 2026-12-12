@@ -10,7 +10,8 @@
   import { announce, announceChanges } from '../lib/announce';
   import { scrollMore } from '../lib/scrollmore';
   import { textOn } from '../lib/colors';
-  import { pickerPolicy, pickerSays } from '../lib/picker';
+  import { pickerPolicy, pickerSays, rpgTurns, whosUp } from '../lib/picker';
+  import PlayerChips from './host/PlayerChips.svelte';
   import { hostSlots, offerMenu, panelGuard, type HostAsk, type NextAction, type PlayerVerb, type PlayerVerbs } from './host/slots.svelte';
   import { verdictVerbs } from './playermenu';
   import type { StageItem } from './host/stagemenu';
@@ -42,6 +43,7 @@
     wholePoints,
     type AskedQuestion,
     type Game,
+    type Player,
     type Session,
   } from '../lib/model';
   import {
@@ -686,7 +688,18 @@
       .join(', '),
   );
   // At the end the chips stay (scores can still be fixed) but there's nothing to award.
-  const showPlayers = $derived((scoring || session.phase === 'end') && session.phase !== 'rpg' && session.phase !== 'boardgame');
+  // (A board game's too, under the status line; an adventure's are the first thing in its box's right half: RpgHost.)
+  const showPlayers = $derived((scoring || session.phase === 'end') && session.phase !== 'rpg');
+  /** Who wears the chips' ★: a board game's turn, an adventure's that takes turns, else who picks next. */
+  const starId = $derived(
+    session.phase === 'boardgame'
+      ? whosUp(game, session)
+      : session.phase === 'rpg'
+        ? rpgTurns(game, session)
+          ? whosUp(game, session)
+          : undefined
+        : (session.currentPickerId ?? undefined),
+  );
   // (A clue's own time from an older game can be anything typed: only whole seconds of at least 1 count.)
   // (A question pop-up's or the tiebreaker's own, when one is up.)
   const clueSecs = $derived(Math.round((askedUp(session)?.q ?? (session.phase === 'tiebreaker' ? game.tiebreaker : info?.clue))?.timerSeconds ?? 0));
@@ -1651,6 +1664,7 @@
   aria-label="Host controls"
   class:dual
   class:side
+  class:rounds={session.phase === 'boardgame' || session.phase === 'rpg'}
   class:final={session.phase === 'final' && !side}
   class:partnerclue={!!partner && !side}
   class:held
@@ -1987,169 +2001,105 @@
     {#if session.phase !== 'boardgame'}<GiveRow {game} {session} {selected} {dual} {onasktoken} />{/if}
   </div>
 
-  {#if showPlayers}
-    <div
-      class="players"
-      data-host-players
-      class:marking={chipSlots}
-      bind:this={playersEl}
-      style:min-height={foldedH ? `${foldedH}px` : undefined}
-      use:scrollMore
-    >
-      {#each session.players as p, i (p.id)}
-        {@const on = selected.includes(p.id)}
-        <div
-          class="p"
-          data-player-row
-          class:on
-          class:picker={session.phase !== 'end' && session.currentPickerId === p.id}
-          class:passed={passedIds.includes(p.id)}
-          style:--c={p.color}
-          role="group"
-          aria-label={p.name}
-          data-player-id={p.id}
-        >
-          {#if scoring}
-            <button
-              class="sel"
-              onclick={() => toggle(p.id)}
-              style:background={on ? p.color : undefined}
-              style:color={on ? textOn(p.color) : undefined}
-              aria-pressed={on}
-              title="Toggle (key {i + 1})"
-            >
-              <!-- (Its number key: none on a touch screen, and the chip's room is better spent there, a 320px phone's
-                   chips on one line.) -->
-              <span class="key not-touch" class:gone={amountKeys}>{i + 1}</span>
-              <span class="who" dir="auto" title={p.name}>{p.name}</span>{@render away(p.id, p.name)}
-            </button>
-          {:else}
-            <span class="sel name"><span class="who" dir="auto" title={p.name}>{p.name}</span>{@render away(p.id, p.name)}</span>
-          {/if}
-          {#if editingScore === p.id}
-            <!-- svelte-ignore a11y_autofocus -->
-            <!-- (As wide as the score button it stands in for: opening it moves no other chip.) -->
-            <input
-              class="score-edit"
-              style:width={scoreBox(p.id)}
-              type="text"
-              inputmode="text"
-              autocomplete="off"
-              spellcheck="false"
-              autofocus
-              aria-label="{p.name}’s score"
-              value={score(session, p.id)}
-              onfocus={(e) => e.currentTarget.select()}
-              onkeydown={(e) => {
-                if (e.key === 'Enter') commitScore(p.id, e.currentTarget.value);
-                // Cancel: stop editing first, so the blur that follows doesn't commit the typed value.
-                if (e.key === 'Escape') editingScore = null;
-              }}
-              onblur={(e) => {
-                if (editingScore !== p.id) return;
-                commitScore(p.id, e.currentTarget.value);
-                // (Clicked away from something that isn't a number: commitScore said so, and the box closes rather than
-                // staying open, unfocused, over the score.)
-                if (editingScore === p.id) editingScore = null;
-              }}
-            />
-          {:else}
-            <!-- (Named for whose it is: on its own, a screen reader would say only "$0".) -->
-            <button
-              class="score ghost"
-              onclick={() => (editingScore = p.id)}
-              title="Set this score"
-              aria-label="{p.name}’s score: {formatPoints(score(session, p.id), sym)}"
-              style:min-width={scoreBox(p.id)}
-            >
-              {formatPoints(score(session, p.id), sym)}
-            </button>
-          {/if}
-          {#if head}
-            {@const v = formatStat(head, statValue(game, session, p.id, head))}
-            {@const words = head.symbol ? v : `${head.name} ${v}`}
-            <!-- (A digit's room more than it needs: 9 to 10 mid-clue doesn't widen the chip and wrap the row.) -->
-            <span class="headnum" data-headline style:min-width="{words.length + 1}ch" title="{head.name}: the plates' big number this round">{words}</span>
-          {/if}
-          <!-- On the board and during a clue, the mark's place is kept (empty until they're marked), and ✔ / ✘'s where they
-               aren't offered (the board, a wheel tile, another player's Daily Double): the chips keep one width, so
-               opening a clue never wraps the row and shrinks the stage, and ✔ / ✘ never move under the host's cursor. The
-               mark and ✔ / ✘ are one group: on a window too narrow for the whole chip (a 320px phone) they fold under the
-               name and score together, inside the panel, never split or past its edge. -->
-          {#if chipSlots || quickFor(p.id) || (popQ && marks[p.id]) || tbChip(p.id)}<span class="judge">
-              <!-- (A question pop-up's ✔ / ✘ too, once marked, in any round; a tied player's in the tiebreaker.) -->
-              {#if chipSlots || popQ || tbChip(p.id)}
-                {@const m = marks[p.id]}
-                {@const gone = !m && !popQ && passedIds.includes(p.id)}
-                <!-- (Passed from their phone: "passed" in the mark's own place, so the chip keeps its width.) -->
-                <span class="mark" class:right={m?.right} class:wrong={m && !m.right} class:gone class:empty={!m && !gone} style:min-width="{markCh}ch">
-                  {#if m}{m.right ? '✔' : '✘'}{m.delta ? ` ${m.delta > 0 ? '+' : ''}${formatPoints(m.delta, sym)}` : ''}{:else if gone}passed{/if}
-                </span>
-              {/if}
-              {#if quickFor(p.id)}
-                <!-- Pressed once on this clue, the same one is off (＋ Award / − Deduct still give or take more on purpose); the
-                 other one switches the verdict, a slip fixed (the mark taken back, the new one given: Play's award). -->
-                {@const was = marks[p.id]?.right}
-                <!-- (A partner clue: each of the two's own share, a ✘ often 0 for the partner.) -->
-                {@const prize = rewardNow(p.id)}
-                {@const gets = `${quickShare(p.id, true) ?? quickGets}${prize ? ` · ${prize}` : ''}`}
-                {@const loses = missLoses(p.id)}
-                <button
-                  class="small quick right"
-                  onclick={() => (onright(p.id), judged())}
-                  disabled={was === true}
-                  aria-label="Right: {p.name} {gets}"
-                  title={was === true
-                    ? `${p.name} is marked right on this clue (＋ Give adds more)`
-                    : was === false
-                      ? `Change to right: ${p.name} ${gets} (the ✘ taken back)`
-                      : partner && !steal
-                        ? `Got it: ${p.name} only, ${gets} (their share)`
-                        : steal
-                          ? `Stole it: ${p.name} ${gets}`
-                          : `Right: ${p.name} ${gets}`}>✔</button
-                >
-                <button
-                  class="small quick wrong"
-                  onclick={() => (onwrong(p.id), judged())}
-                  disabled={was === false}
-                  aria-label="Wrong: {p.name} {loses}"
-                  title={was === false
-                    ? `${p.name} is marked wrong on this clue (${missFree ? '✎ Set the score… takes points' : '− Take takes more'})`
-                    : was === true
-                      ? `Change to wrong: ${p.name} ${loses} (the ✔ taken back)`
-                      : partner && !steal
-                        ? `Missed: ${p.name} only, ${loses} (their share)`
-                        : `Wrong: ${p.name} ${loses}`}>✘</button
-                >
-              {:else if tbChip(p.id)}
-                <!-- (The tiebreaker: ✘ only, a wrong answer with no points; who won is the Who won? row's 🏆.) -->
-                {@const won = tbWinner?.id === p.id}
-                <!-- (Marked wrong already: not again, unless they buzzed in again once U opened the buzzers for the tied.) -->
-                {@const missed = marks[p.id]?.right === false && !(buzzing && buzzedAgain(buzz, p.id))}
-                <button
-                  class="small quick wrong"
-                  onclick={() => (onwrong(p.id), judged())}
-                  disabled={missed || won}
-                  aria-label="Wrong: {p.name} (no points)"
-                  title={won
-                    ? `${p.name} won the tiebreaker (another player’s 🏆 changes it)`
-                    : missed
-                      ? `${p.name} is marked wrong on the tiebreaker (Ctrl+Z takes it back)`
-                      : `Wrong: ${p.name}, no points (Shift+Enter)`}>✘</button
-                >
-              {:else if chipSlots && game.settings.deductOnWrong}
-                <!-- (Hidden copies with the same classes: exactly as wide as the real ones.) -->
-                <span class="quick-slot" aria-hidden="true" inert>
-                  <button class="small quick" tabindex="-1" disabled aria-label="Right">✔</button>
-                  <button class="small quick" tabindex="-1" disabled aria-label="Wrong">✘</button>
-                </span>
-              {/if}
-            </span>{/if}
-        </div>
-      {/each}
-    </div>
-  {/if}
+  <!-- The players' chips (PlayerChips, HOST-UX-SPEC 4.2): here under the status line in every round but an adventure,
+       whose box has them first in its right half (RpgHost's chips). -->
+  {#snippet judgeCell(p: Player, _i: number)}
+    {#if chipSlots || quickFor(p.id) || (popQ && marks[p.id]) || tbChip(p.id)}<span class="judge">
+        <!-- (A question pop-up's ✔ / ✘ too, once marked, in any round; a tied player's in the tiebreaker.) -->
+        {#if chipSlots || popQ || tbChip(p.id)}
+          {@const m = marks[p.id]}
+          {@const gone = !m && !popQ && passedIds.includes(p.id)}
+          <!-- (Passed from their phone: "passed" in the mark's own place, so the chip keeps its width.) -->
+          <span class="mark" class:right={m?.right} class:wrong={m && !m.right} class:gone class:empty={!m && !gone} style:min-width="{markCh}ch">
+            {#if m}{m.right ? '✔' : '✘'}{m.delta ? ` ${m.delta > 0 ? '+' : ''}${formatPoints(m.delta, sym)}` : ''}{:else if gone}passed{/if}
+          </span>
+        {/if}
+        {#if quickFor(p.id)}
+          <!-- Pressed once on this clue, the same one is off (＋ Award / − Deduct still give or take more on purpose); the
+           other one switches the verdict, a slip fixed (the mark taken back, the new one given: Play's award). -->
+          {@const was = marks[p.id]?.right}
+          <!-- (A partner clue: each of the two's own share, a ✘ often 0 for the partner.) -->
+          {@const prize = rewardNow(p.id)}
+          {@const gets = `${quickShare(p.id, true) ?? quickGets}${prize ? ` · ${prize}` : ''}`}
+          {@const loses = missLoses(p.id)}
+          <button
+            class="small quick right"
+            onclick={() => (onright(p.id), judged())}
+            disabled={was === true}
+            aria-label="Right: {p.name} {gets}"
+            title={was === true
+              ? `${p.name} is marked right on this clue (＋ Give adds more)`
+              : was === false
+                ? `Change to right: ${p.name} ${gets} (the ✘ taken back)`
+                : partner && !steal
+                  ? `Got it: ${p.name} only, ${gets} (their share)`
+                  : steal
+                    ? `Stole it: ${p.name} ${gets}`
+                    : `Right: ${p.name} ${gets}`}>✔</button
+          >
+          <button
+            class="small quick wrong"
+            onclick={() => (onwrong(p.id), judged())}
+            disabled={was === false}
+            aria-label="Wrong: {p.name} {loses}"
+            title={was === false
+              ? `${p.name} is marked wrong on this clue (${missFree ? '✎ Set the score… takes points' : '− Take takes more'})`
+              : was === true
+                ? `Change to wrong: ${p.name} ${loses} (the ✔ taken back)`
+                : partner && !steal
+                  ? `Missed: ${p.name} only, ${loses} (their share)`
+                  : `Wrong: ${p.name} ${loses}`}>✘</button
+          >
+        {:else if tbChip(p.id)}
+          <!-- (The tiebreaker: ✘ only, a wrong answer with no points; who won is the Who won? row's 🏆.) -->
+          {@const won = tbWinner?.id === p.id}
+          <!-- (Marked wrong already: not again, unless they buzzed in again once U opened the buzzers for the tied.) -->
+          {@const missed = marks[p.id]?.right === false && !(buzzing && buzzedAgain(buzz, p.id))}
+          <button
+            class="small quick wrong"
+            onclick={() => (onwrong(p.id), judged())}
+            disabled={missed || won}
+            aria-label="Wrong: {p.name} (no points)"
+            title={won
+              ? `${p.name} won the tiebreaker (another player’s 🏆 changes it)`
+              : missed
+                ? `${p.name} is marked wrong on the tiebreaker (Ctrl+Z takes it back)`
+                : `Wrong: ${p.name}, no points (Shift+Enter)`}>✘</button
+          >
+        {:else if chipSlots && game.settings.deductOnWrong}
+          <!-- (Hidden copies with the same classes: exactly as wide as the real ones.) -->
+          <span class="quick-slot" aria-hidden="true" inert>
+            <button class="small quick" tabindex="-1" disabled aria-label="Right">✔</button>
+            <button class="small quick" tabindex="-1" disabled aria-label="Wrong">✘</button>
+          </span>
+        {/if}
+      </span>{/if}
+  {/snippet}
+  {#snippet chips(inRound: boolean)}
+    <PlayerChips
+      {game}
+      {session}
+      {selected}
+      ontoggle={toggle}
+      oncommit={commitScore}
+      {scoring}
+      star={starId}
+      turns={session.phase === 'boardgame' || session.phase === 'rpg'}
+      marking={chipSlots}
+      passed={passedIds}
+      keysGone={amountKeys}
+      bind:editingScore
+      {scoreBox}
+      {away}
+      judge={judgeCell}
+      draggable={session.phase === 'rpg'}
+      {inRound}
+      minHeight={inRound ? 0 : foldedH}
+      bind:el={playersEl}
+    />
+  {/snippet}
+  {#snippet rpgChips()}{@render chips(true)}{/snippet}
+  {#if showPlayers}{@render chips(false)}{/if}
 
   <!-- ↩ Put back (keep tile): at the far left of a clue's flow row (the row level with the blue button), quiet, the row's
        width away from ▦ Done ▶ board at its other end. As the row runs out of room its words go, "(keep tile)" first,
@@ -2432,6 +2382,7 @@
             bind:ask={rpgAsk}
             {dual}
             tools={app.live.overlay || askedUp(session) ? toolBox : undefined}
+            chips={rpgChips}
             onhistory={() => onlog({ all: true })}
           />
         </div>
@@ -2993,6 +2944,16 @@
      .foldtools: the part goes down onto the fixed bar then, once, and stays.) */
   .panel:not(.dual) > .act {
     margin-top: auto;
+  }
+  /* A board game or an adventure in one window (HOST-UX-SPEC 4.2): its box sits at the top, right under a board game's
+     chips, the room to spare at the box's foot (so a box that grows or shrinks from one screen to the next moves
+     nothing), and the blue button stays at the foot of its cell, on the tools row, as ever. */
+  .panel.rounds:not(.dual):not(.side) > .act {
+    flex: 1 1 auto;
+    margin-top: 0;
+  }
+  .panel.rounds:not(.dual):not(.side) > .act > .action {
+    align-self: stretch;
   }
   /* (A narrow window, a phone held upright, whose panel takes the screen's height left: the action part stays under the
      chips there, in the thumb's reach and with no tall gap above it, the room to spare above the tools row. The check
@@ -4215,10 +4176,6 @@
     font-weight: 400;
     color: var(--muted);
   }
-  /* Passed from their phone: faded, still clickable (a host can still pick them). */
-  .p.passed {
-    opacity: 0.55;
-  }
   .pending {
     background: var(--warn);
     color: #000;
@@ -4226,38 +4183,6 @@
     padding: 1px 8px;
     font-weight: 700;
     font-size: 12px;
-  }
-  .players {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  /* Under the stage on a short window, many players' chips scroll in their own box (a row stays in sight): the buttons
-     under them stay in the window, and the page never scrolls the stage away. (The same in a phone on its side's
-     column, the one window's panel beside the stage.) */
-  .panel:not(.side) > .players,
-  .panel.side:not(.dual) > .players {
-    flex-shrink: 1000;
-    min-height: 48px;
-    overflow: auto;
-    /* (Room for a selected chip's ring.) */
-    padding: 2px;
-    margin: -2px;
-  }
-  /* While more chips are below what shows (a short window, a laptop at 200% zoom: one chip a row, one row in sight), the
-     cut row fades out at the box's foot, as the round's box does (data-more: see scrollmore.ts), so it reads as more
-     players below. A mask: it takes no room (no row of its own in the wrapping chips) and never takes a click. Scrolled
-     to the end, it goes, and the last chip shows whole. */
-  .panel:not(.side) > .players:global([data-more]) {
-    mask-image: linear-gradient(#000 calc(100% - 18px), transparent);
-  }
-  /* A 🤝 partner clue's panel keeps one height (see .partnerclue), so there it's the action part that gives up height
-     first (it scrolls, ✔ Got it / ✘ Missed or the steal's row kept at its foot), down to room for that row and the main
-     button: the chips stay whole, quick buttons and all, while there's room. Then they scroll, as above. The same at
-     the end and in the tiebreaker (held too), down to one row of buttons: every score in sight to fix, and every
-     player to pick the winner from. */
-  .panel:is(.partnerclue, .keepchips):not(.dual) > .players {
-    flex-shrink: 1;
   }
   .panel:is(.partnerclue, .keepchips):not(.dual) > .act {
     flex-shrink: 1000;
@@ -4273,64 +4198,10 @@
      a strip of it, its ✔ / ✘ out of reach. The chips give way first there as on any clue, down to one whole row, and
      their box says there are more below; the tool's box keeps the room it had over the flow row.) */
   @media (min-height: 680px) {
-    .panel.tilebox:not(.dual) > .players {
-      flex-shrink: 1;
-    }
     .panel.tilebox:not(.dual) > .act {
       flex-shrink: 1000;
       min-height: 76px;
     }
-  }
-  /* (Never wider than the panel: a chip too wide for it, on a 320px phone, folds its mark and ✔ / ✘ under its name and
-     score. Their room is kept either way, so where it folds is set for the round: no ✔ / ✘ refolds it.) */
-  .p {
-    display: flex;
-    flex-wrap: wrap;
-    max-width: 100%;
-    min-width: 0;
-    align-items: center;
-    gap: 4px;
-    border: 2px solid var(--c);
-    border-radius: 8px;
-    padding: 3px;
-  }
-  /* (A 320px window: the chip's parts a little closer, so a short name's chip stays one line. ✔ / ✘ stay as far apart.
-     The same in a phone on its side's column, 300px wide at its narrowest.) */
-  @media (max-width: 340px) {
-    .p {
-      gap: 2px;
-    }
-  }
-  .panel.side:not(.dual) .p {
-    gap: 2px;
-  }
-  .p.on {
-    box-shadow: 0 0 0 2px var(--c);
-  }
-  /* (Read out as words, not "black star"; a browser without alt text for it keeps the plain star.) On the name's corner,
-     taking no room: the chip keeps its width as the pick goes to another player. (Not on Game over: nobody picks next,
-     and a star there reads as the winner's.) */
-  .p.picker .sel::after {
-    content: '★';
-    content: '★' / ', picks next';
-    position: absolute;
-    top: -9px;
-    right: -7px;
-    font-size: 13px;
-    line-height: 1;
-    color: var(--warn);
-    pointer-events: none;
-  }
-  /* (A little narrower than the panel's buttons, as the score is: room for ✔ / ✘ at their size, so a crowded row of chips
-     wraps no sooner.) */
-  .sel {
-    position: relative;
-    font-weight: 700;
-    border: none;
-    padding-inline: 10px;
-  }
-  .sel.name {
-    padding: 6px 10px;
   }
   /* A very long name ends in "…", so its row never runs past the panel. */
   .who {
@@ -4341,42 +4212,9 @@
     white-space: nowrap;
     vertical-align: bottom;
   }
-  .key {
-    font-size: 12px;
-    opacity: 0.7;
-    margin-right: 4px;
-  }
-  /* The keys are in the Amount box: number keys type the points there, not pick (the key's room kept). */
-  .key.gone {
-    visibility: hidden;
-  }
-  /* Their phone dropped. */
-  .away {
-    margin-left: 4px;
-    font-size: 12px;
-  }
-  .score {
-    font-weight: 700;
-    min-width: 70px;
-    border: none;
-    padding-inline: 8px;
-  }
-  /* (Bold as the score button is: its width, set in ch as the button's is, then comes out the same.) */
-  /* The round's headline token beside the score (the plates' big number), bold as the score. */
-  .headnum {
-    font-weight: 700;
-    font-size: 13px;
-    white-space: nowrap;
-    padding-inline: 2px;
-  }
-  .score-edit {
-    font-weight: 700;
-    /* (Its text as wide as the button's: 7px and its 1px edge, the button's 8px.) */
-    padding-inline: 7px;
-  }
   /* ✔ / ✘: the show's most-clicked pair, where a slip costs points, big enough to hit at once and apart (the chip's gap
      and 2px more). (Their signs at the panel's size, not .small's.) */
-  .p .quick {
+  :global(.p) .quick {
     min-width: 36px;
     min-height: 32px;
     padding: 4px 8px;
@@ -4384,14 +4222,6 @@
   }
   .quick + .quick {
     margin-left: 2px;
-  }
-  /* On the board and in a clue the chips are ✔ / ✘'s height with them or without (a game that doesn't take points for a
-     wrong answer keeps no room for them on the board): opening a clue never makes the rows taller. And no taller than
-     the chips were before ✔ / ✘ grew (thinner above and below them): a crowded 🤝 partner clue still has every chip in
-     sight. */
-  .players.marking > .p {
-    padding-block: 1px;
-    min-height: 38px;
   }
   /* The mark and ✔ / ✘, one group: folded, they go to the chip's second line together, at its right. */
   .judge {

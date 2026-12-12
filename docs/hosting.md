@@ -136,7 +136,12 @@ The panel keeps the same layout in every round:
    **🎵 Screen music** / **🎵 Map music**. A game sound's or the music's row has ⏸, volume and ■: ■ ends a sound, and
    silences the music until the party goes where another track plays. Short sounds (right, wrong, the buzz, dice, the
    wheel's ticks) get no row. `Space`, `←` `→`, `M` and `Y` reach only the slide's clips, never these rows.
-2. **Score chips** for each player.
+2. **Score chips** for each player, in every round: the player's number key and name (a click selects them, another
+   lets them go), their score (a click sets it), and in a clue ✔ / ✘. A right-click (a long press on a touch screen)
+   opens the player's menu. Who picks next, or in a board game or an adventure that takes turns whose turn it is,
+   wears a ★. In a board game they're right under the status line, with the round's box under them; in an RPG round
+   they're the first thing in its box's right half, beside the pad and the map. With many players they scroll in their
+   own box, two rows in sight (four in the audience window's column, one when the window is short).
 3. **The action row** for this moment, with the **blue button** at its right.
 4. **Tools**: 🎲 Dice, 🎡 Wheel, 🏁 Roll-off, 🤫 Cards, 🎭 Deal…, 🏅 Rank, 🛒 Shop… (a game with shops) and the
    🏦 chip (the 🏦 Bank: every token, see below), and **🔇 Stop sounds** (`Shift+M`) whenever something in Playing now is playing: it
@@ -316,8 +321,10 @@ words and color), or on the stage from a picture's menu (**🙈 Hide it under a 
 - **`Q`** (**👁 Show next** in the stage's menu) shows the next one still hidden, in the order of their cards (1, then
   2, then 3…): one key a reveal.
 - **✨ Show all**, in that row or the stage's menu, shows the rest at once; **🙈 Hide them all again** puts them back.
-- In an RPG round the row lists the hidden objects on the screen viewers follow (every party's in split view), by
-  name, or "🙈 Hidden object 1" in one window: `Q` and ✨ Show all work on them too.
+- In an RPG round the hidden objects of the screen you follow are on the box's **Objects here** line, dashed, each
+  with its own **👁** (**🙈** once shown, to hide it again) and **✨ Show all** at the line's end: by name, or
+  "🙈 Hidden object 1" in one window. In split view the other parties' screens' hidden objects stay in this row. `Q`
+  works on them all.
 - **🏅 Ranked when uncovered** (a covered item's tick in the editor, for a debate's scenarios or a task's entries):
   uncovering one opens **🏅 Rank** headed with its card's words ("Scenario 3", or "Card 2" for a numbered card), never
   what's under it. Going on (the next slide, the next round, ▦ Done ▶ board, a board game's Next turn ▶) with one shown
@@ -325,7 +332,8 @@ words and color), or on the stage from a picture's menu (**🙈 Hide it under a 
   round from ◀ ▶ says so too, and in an RPG round the status line notes it while it's pending. ✨ Show all doesn't open
   it: the check asks about each instead. Hiding it again closes its Rank row. (RPG screens and board spaces have no 🏅.)
 - With the audience window open, your copy of the stage shows the covered ones faded, with a 🙈 label. In a single
-  window you see what viewers see (a hidden one isn't there to click: use the 🙈 Hidden here row), and you can't edit a
+  window you see what viewers see (a hidden one isn't there to click: use the 🙈 Hidden here row, or in an RPG round the
+  Objects here line), and you can't edit a
   covered one until you uncover it.
 
 **A reveal board**: make a tile whose slide holds covered pictures (cards 1, 2, 3…), and make its **Type** 📽️ **Just
@@ -844,7 +852,8 @@ names (**🛒 Shop…** is on the tools row).
   entered, and coming back to it keeps whose turn it was. An object's "Host picks who" buttons, with nobody picked on its
   card, go to whose turn it is when they're on that screen ("For whose turn it is"), and a shop or a score card with
   nobody chosen starts on them. Leaving the round stays its own click.
-- **Player cards** (`I`, or 👥 by a name: in 👥 Players, under each row) show tokens and stats. In one window a 🔒
+- **Player cards** (`I`, or **👥 Their sheet** on a player's chip's menu: in 👥 Players, under each row) show tokens and
+  stats. Drag a player's chip onto a party's button to have them join it. In one window a 🔒
   token's or stat's name and value wait for the card's **🫣 Peek**, held (viewers see them then too: until then it
   reads "🔒 Token 1" or "🔒 Stat 1" with its value as •••, numbered the same in its **＋ Token…** list; a token's 🔒
   asks to reveal it to viewers, by that number). Its steps say
@@ -876,8 +885,9 @@ names (**🛒 Shop…** is on the tools row).
   bridge collapses). Each is one step for `Ctrl+Z`. Its card says which: **👁 Viewers see it** or **🙈 Hidden from
   viewers**. In one window a hidden object goes by "🙈 Hidden object 1", numbered as it was made, so showing one never
   renumbers the others.
-- **✎ Improvise** lets you edit the screen live: add screens, text and drawn objects, and keep them in the game with
-  💾 Keep for next time. Drop a picture on the stage to add it.
+- **✎ Improvise** (its button at the end of the Objects here line; its tools open under the line) lets you edit the
+  screen live: add screens, text and drawn objects, and keep them in the game with 💾 Keep for next time. Drop a
+  picture on the stage to add it.
 
 **Selecting several things:** drag a box on an empty part of the stage, or `Shift`+click. Then drag them together; one
 drag is one undo step. `Esc` clears the selection.
@@ -995,7 +1005,7 @@ one space a turn. You can also:
   colour, while she stands there), and **Next: … ▶** (or **🏆 Results ▶**) wears the ring and goes on without asking.
   It stays a click: the blue button's first press after the win (`N`, `Enter` or a click) runs nothing and says "Ann has
   won: click 🏆 Results ▶"; pressed again, it plays on (a race for second place is yours to call).
-- Change the turn order with **✎ Change** on the turn order line.
+- Change the turn order with **✎ Change** on the box's one small row (the turn order, then ✎ Edit board, 📍 Spaces…, 📺 The board and Last:).
 - Edit the board while you play with **✎ Edit board** (`E`; a space's right-click menu has **✎ Edit this space**, which
   opens it with that space picked), and go back with **✓ Done editing** or `Esc`. Its gestures
   are the editor's: drag a space to move it, Shift+click to select several (drag one to move them all), Alt+drag from
