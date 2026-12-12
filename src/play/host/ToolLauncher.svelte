@@ -31,7 +31,7 @@
   import DealDialog from './DealDialog.svelte';
   import Bank from './Bank.svelte';
   import { bank, closeBank } from './bankbox.svelte';
-  import { dragDone, dropHover, dropTarget, itemDrag } from '../dragdrop.svelte';
+  import { dragDone, dropHover, itemDrag } from '../dragdrop.svelte';
   import { outRowLine } from './cardrow';
 
   let {
@@ -130,11 +130,13 @@
   /**
    * The player whose score plate (or avatar, piece: anything of theirs on the stage) a 🏦 Bank token dragged over the
    * tools row's backdrop is over: the backdrop lies over the stage while the Bank is open, so it takes the drop and looks
-   * under itself. Only on the stage, and only a player in the game; null for anything else (no drop there).
+   * under itself, at the topmost thing there only (a sheet, Standings or a pop-up over a plate takes nothing, as the
+   * stage's own drops stop there). Only on the stage, and only a player in the game; null for anything else (no drop).
    */
   function bankOver(e: DragEvent): string | null {
     if (itemDrag.now?.from !== null) return null;
-    const id = dropTarget(e.clientX, e.clientY, '[data-stage-box] [data-player-id]')?.dataset.playerId;
+    const top = document.elementsFromPoint(e.clientX, e.clientY).find((el) => el !== e.currentTarget);
+    const id = top?.closest<HTMLElement>('[data-stage-box] [data-player-id]')?.dataset.playerId;
     return id && session.players.some((p) => p.id === id) ? id : null;
   }
   /** A Bank token dropped on a plate: that player gets it, the Bank's way (Shift held: Shift+click); a question goes in the Bank. */

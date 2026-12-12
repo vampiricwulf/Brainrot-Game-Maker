@@ -127,6 +127,12 @@
     return res;
   }
 
+  // Whatever the Bank's line asks (a click, a drop on a name, the ▾ menu, or a drop on a plate, which ToolLauncher puts
+  // in `bank.ask`) takes the line from ＋ Something new…'s name: closed, it never comes back once the question goes.
+  $effect(() => {
+    if (asked) untrack(() => (naming = false));
+  });
+
   /** What a give comes to, here: its question in the Bank's line, else its words toasted. */
   function show(res: BankResult): void {
     if (res.ask) {

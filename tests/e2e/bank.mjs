@@ -396,24 +396,48 @@ try {
   assert(await holds('p3', 'f_tix', 2), 'Cy has 2 Tickets');
   assert(await box().isVisible(), 'the Bank stays open');
   assertEq(await box().getByLabel('How many to give').inputValue(), '1', 'How many is 1 again');
+  /** Nobody holds a Potion, read at once (a drop that gives nothing has nothing to wait for), and no toast is up. */
+  const noPotion = async () => {
+    const stats = (await stored(page))?.session?.stats ?? {};
+    return ['p1', 'p2', 'p3'].every((p) => !Number(stats[p]?.f_potion ?? 0)) && !(await toastsIn(page).count());
+  };
+  await until(async () => !(await toastsIn(page).count()), { what: 'the toasts gone' });
   const stage = await stageBoxIn(page).boundingBox();
-  const toastsBefore = await toastsIn(page).count();
   await dragBy(page, token('f_potion'), { x: (stage?.x ?? 0) + 12, y: (stage?.y ?? 0) + 12 });
-  assert(
-    !(await holds('p1', 'f_potion', 1)) && (await toastsIn(page).count()) <= toastsBefore,
-    'dropped on the stage away from the plates: nothing given, nothing said',
-  );
+  assert(await noPotion(), 'dropped on the stage away from the plates: nobody given anything, nothing said');
   assert(!(await stageBoxIn(page).locator('.plate.drop-on').count()), 'and no plate stays lit');
+  // (Something over Cy's plate, under the tools row's backdrop, as a sheet or a pop-up on the stage would be.)
+  const over = await plates().nth(2).boundingBox();
+  if (!over) throw new Error('no plate for Cy');
+  await page.evaluate((r) => {
+    const d = document.createElement('div');
+    d.id = 'cover';
+    Object.assign(d.style, { position: 'fixed', left: `${r.x}px`, top: `${r.y}px`, width: `${r.width}px`, height: `${r.height}px`, zIndex: '50' });
+    document.body.append(d);
+  }, over);
+  const under = await page.evaluate(
+    (r) => document.elementsFromPoint(r.x + r.width / 2, r.y + r.height / 2).map((e) => (e.id === 'cover' ? 'cover' : e.className)),
+    over,
+  );
+  assert(String(under[0]).includes('backdrop') && under[1] === 'cover', `the cover lies over the plate, under the backdrop (${under.slice(0, 3)})`);
+  await dragBy(page, token('f_potion'), plates().nth(2));
+  assert(await noPotion(), 'dropped on something over Cy’s plate: nothing given, as the stage’s own drops stop there');
+  assert(!(await stageBoxIn(page).locator('.plate.drop-on').count()), 'and his plate isn’t lit');
+  await page.evaluate(() => document.getElementById('cover')?.remove());
 
   section('Drag a one of a kind: onto a name held by another asks in the Bank; Shift held at the drop moves it at once');
   await dragBy(page, token('f_mario'), name('p1'));
   assertEq(await toasted(), 'Ann: Mario +1', 'Mario dropped on Ann’s name: hers');
+  await box().getByRole('button', { name: '＋ Something new…' }).click();
+  const newName = box().getByRole('textbox', { name: 'Name of the token', exact: true });
+  await newName.fill('Half typed');
   await dragBy(page, token('f_mario'), plates().nth(1));
   const dropAsk = box().locator('[data-bank-ask]');
-  await dropAsk.waitFor();
-  assert((await words(dropAsk)).startsWith('Ann has Mario: move to Bob?'), `dropped on Bob’s plate: asked in the Bank (${await words(dropAsk)})`);
+  await until(async () => (await words(dropAsk)).startsWith('Ann has Mario: move to Bob?'), { what: 'the move asked' });
+  assert(true, 'dropped on Bob’s plate, ＋ Something new…’s name open: the move asked in the Bank');
   await dropAsk.getByRole('button', { name: 'Cancel' }).click();
   await dropAsk.waitFor({ state: 'detached' });
+  assert(!(await newName.count()), 'Cancel: the name box from before doesn’t come back (the question closed it)');
   {
     const a = await token('f_mario').boundingBox();
     const b = await name('p2').boundingBox();
