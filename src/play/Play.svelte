@@ -451,7 +451,7 @@
   import { gameSound, keyTarget, localMedia, openMediaPopup, popupFailed, remoteMedia, sounding, stopAll as stopListed } from '../lib/mediactl.svelte';
   import { registerGameFonts } from '../lib/fonts';
   import { prizeClock, prizeGivenHere, prizeShowing, prizesEntering, prizesSaid, shownSecs, type PrizeClock } from '../lib/prizes';
-  import { objectToken, placedToken, stageItemToken } from './host/tokenfly';
+  import { objectToken, placedToken, spaceToken, stageItemToken } from './host/tokenfly';
   import { inTauri, popupBlocked, toggleFullscreen } from '../lib/platform';
   import { onDestroy, onMount, setContext, tick, untrack } from 'svelte';
   import { NEXT_GAME } from './host/nextgame';
@@ -6514,6 +6514,16 @@
           }),
         );
       }
+      // A picture or text box with no name or class that viewers see (its own click target, for this alone): 💠 Make it
+      // a token…, heading the moment's menu (HOST-UX-SPEC 2.6). A hidden one has none.
+      const thingId = t.closest<HTMLElement>('[data-thing]')?.dataset.thing;
+      const thingLine = thingId ? withControls(() => objectToken(game, session, app.live, selected, thingId)) : null;
+      const thing = thingId && thingLine ? objectAt(game, session, thingId)?.el : undefined;
+      if (thing && thingLine)
+        return momentMenuAt(e, byMenuKey ? undefined : stagePoint(e), [
+          { heading: thing.kind === 'text' ? '🔤 Words on the screen' : '🖼️ A picture on the screen' },
+          thingLine,
+        ]);
       return momentMenuAt(e, byMenuKey ? undefined : stagePoint(e));
     }
     if (session.phase === 'boardgame') {
@@ -6525,6 +6535,7 @@
         if (!sp) return;
         const movers = selected.length ? selected : turnId ? [turnId] : [];
         const them = selected.length ? `the selected (${selected.length})` : playerName(session, turnId);
+        const make = withControls(() => spaceToken(game, session, app.live, selected, round, sp));
         // Its own lines first, then the moment's menu (↶ Undo · ↷ Redo, ⬛ Be right back), as a placed picture's do.
         return momentMenuAt(e, byMenuKey ? undefined : stagePoint(e), [
           // (One window: on stream, so a secret space not revealed yet is “? (secret)”, as in its toasts.)
@@ -6551,6 +6562,8 @@
               selected = landerToPick(session, asked, movers.length === 1 ? movers[0] : undefined, selected) ?? selected;
             },
           },
+          // (💠 Make it a token…: only while viewers see it, HOST-UX-SPEC 2.6.)
+          ...(make ? [make] : []),
           {
             label: '👁 Show to viewers',
             disabled: !unrevealed(spaceSeen(session, round.id), sp),
@@ -6564,6 +6577,16 @@
           },
         ]);
       }
+      // A picture or text box on the board viewers see (the board's own, placed in the editor): 💠 Make it a token…,
+      // heading the moment's menu (HOST-UX-SPEC 2.6). It stays where it is. (Not while a zone's screen is up instead.)
+      const elId = !round.zones.some((z) => z.id === bs.zoneShown) ? t.closest<HTMLElement>('[data-el]')?.dataset.el : undefined;
+      const onBoard = elId ? round.slide.elements.find((x) => x.id === elId) : undefined;
+      const boardLine = onBoard ? withControls(() => stageItemToken(game, session, app.live, selected, onBoard)) : null;
+      if (onBoard && boardLine)
+        return momentMenuAt(e, byMenuKey ? undefined : stagePoint(e), [
+          { heading: onBoard.kind === 'text' ? '🔤 Words on the board' : '🖼️ A picture on the board' },
+          boardLine,
+        ]);
     }
     // Anywhere else on the host's stage: the moment's own menu (never the browser's: it may be on stream).
     momentMenuAt(e, byMenuKey ? undefined : stagePoint(e));

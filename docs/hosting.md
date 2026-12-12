@@ -277,14 +277,17 @@ words on the stage, say to show a meme or write who's winning a side bet. Not in
   🔒 Lock where it is, 📌 On every screen (it stays on every screen until you choose 📍 Only on this screen), a cover,
   and 🗑 Delete (`Delete`). While viewers can see it, **💠 Make it a token…** too (see below).
 - **Make it a token**: right-click a picture or words viewers can see (one you put on the stage, one placed in the
-  editor on a slide or the board, an adventure's object) › **💠 Make it a token…**. The 🏦 Bank's New token box opens
+  editor on a slide or the board, an adventure's object or a picture or words on its screen with no name, a picture or
+  words on a board game's board), or a board game's space viewers see › **💠 Make it a token…**. The 🏦 Bank's New token box opens
   over the tools row, with the picture as the token's look (words: its words start its name; a picture's name is never
   its file's), one of a kind, and who gets it: the player selected, on a tile the one you just marked right or else
   whoever picked it, in a board game whose turn it is; with none of those, pick who (`1`–`9`, or tap a name). One step
   makes it and gives it ("Bob gets Boss (new, from a picture on the stage)"). The picture stays where it is; on a slide
-  that gives tokens, it's listed as given in its 💠 Give row too (its ✓ takes it back). An adventure's object leaves
-  the map, as a pile picked up does. Not on anything viewers haven't seen: a covered picture (show it first), a 🙈
-  secret one, one still on its way in, or anything while a pop-up, a tool or Be right back is over the stage.
+  that gives tokens, it's listed as given in its 💠 Give row too (its ✓ takes it back). An adventure's object, or its
+  picture or words, leaves the map, as a pile picked up does. A board game's space starts the box with its picture (or
+  emoji) and its name ("Ann gets Lamp (new, from a space on the board)"); the space stays as it is. Not on anything
+  viewers haven't seen: a covered picture (show it first), a 🙈 secret one, a hidden object or space, one still on its
+  way in, or anything while a pop-up, a tool or Be right back is over the stage.
 - **Copy it to another screen**: pick it and press `Ctrl+C` (or 📋 Copy), go to the other screen (the answer, the next
   clue, the board) and press `Ctrl+V` (or **📋 Paste** in the stage's menu): a copy goes on in the same place.
 - It belongs to the moment you put it on: it goes when the clue goes on to its answer, and comes back if you go back.

@@ -1,13 +1,17 @@
 // 💠 Make it a token… on the stage, in a show (docs/HOST-UX-SPEC.md 2.6): a picture or text box viewers can see (one the
-// host put on the stage, one placed in the editor on a slide or the board, an adventure's object) made a token for
+// host put on the stage, one placed in the editor on a slide or the board, an adventure's object or unnamed picture or
+// words, a board game's picture or words on its board) or a board game's space viewers see, made a token for
 // tonight in the 💠 New token box, drawn in the 🏦 Bank's box on the tools row, given to who whoGets names (else the box
 // asks). Its picture is the token's; the thing's name is never a file's. An adventure's object leaves the map in the
 // same step, as a pile picked up does; a slide's picture stays, and on a slide that hands out prizes it's noted as given
 // there (its ✓ takes it back).
 import { thingDraft } from '../../editor/tokenitem';
+import { tokenDraft } from '../../lib/newtoken';
+import { unrevealed } from '../../lib/boardgame';
+import { spaceSeen } from '../../lib/hidden';
 import type { Live } from '../../lib/live';
 import type { MenuItem } from '../../lib/menustate.svelte';
-import type { Game, Id, Session, SlideElement, StatField } from '../../lib/model';
+import type { BoardGameRound, BoardSpace, Game, Id, Session, SlideElement, StatField } from '../../lib/model';
 import { notePrizeMade, stageClear, thingInSight, whoGets } from '../../lib/prizes';
 import { audienceSees, override } from '../../lib/rpg';
 import { madeTonight } from '../../lib/tokens';
@@ -102,4 +106,21 @@ export function objectToken(game: Game, session: Session, live: Live, selected: 
       true,
     ),
   );
+}
+
+/**
+ * The line for a board game's space viewers see (not a hidden one not shown yet), with nothing over the stage: the box
+ * with the space's picture (or its emoji) and its name, as the editor's ＋ Token on this space… starts it. The space
+ * stays as it is.
+ */
+export function spaceToken(game: Game, session: Session, live: Live, selected: readonly Id[], round: BoardGameRound, sp: BoardSpace): MenuItem | null {
+  if (unrevealed(spaceSeen(session, round.id), sp) || !stageClear(session, live)) return null;
+  return makeTokenItem(game, session, selected, () => {
+    plateMore.now = null;
+    const who = whoGets(game, session, selected);
+    openBankFor(who ? [who] : [], {
+      draft: tokenDraft({ kind: 'space', name: sp.name, icon: sp.icon, mark: sp.mark }),
+      from: { words: 'from a space on the board', apply: () => {} },
+    });
+  });
 }

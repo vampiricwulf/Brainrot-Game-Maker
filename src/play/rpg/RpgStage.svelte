@@ -571,6 +571,22 @@
     {/if}
   {/each}
   {#if onobject}
+    <!-- A picture or text box with no name or class that viewers see: a target for the right-click alone (its menu's
+         💠 Make it a token…, HOST-UX-SPEC 2.6), under the objects' own; a press or click goes on to the screen, as before.
+         None for a hidden one (faded on the host's copy, carded or blurred in one window). -->
+    {#each els.filter((e) => !(e.role || e.name) && (e.kind === 'image' || e.kind === 'text') && !e.secret && !e.cover) as el (el.id)}
+      <div
+        class="thing"
+        style:left="{el.x}px"
+        style:top="{el.y}px"
+        style:width="{el.w}px"
+        style:height="{el.h}px"
+        style:transform="rotate({el.rotation}deg)"
+        style:z-index={Math.min(el.zIndex, 4999)}
+        data-thing={el.id}
+        role="presentation"
+      ></div>
+    {/each}
     <!-- Click targets over objects with a name or class (the host's copy only: viewers never get these). -->
     {#each els.filter((e) => e.role || e.name) as el (el.id)}
       {@const d = drag?.objects.includes(el.id) ? drag : null}
@@ -793,6 +809,9 @@
   .pane-label.place.low {
     top: auto;
     bottom: 20px;
+  }
+  .thing {
+    position: absolute;
   }
   .hit {
     position: absolute;

@@ -492,12 +492,18 @@ and that the token's menu can change them.
   line is on: a picture or text box the host put on the stage, a dropped file included (`itemMenu`, `stageops.ts:327`);
   a picture or text box placed in the editor, on a slide or the board (`placedMenu`, `stageops.ts:425-477`;
   `placedUnder`, `Play.svelte:5633-5655`, finds pictures only today and finds text boxes too for this); an adventure's
-  object (the object's menu in `stageMenu`, `Play.svelte:6300` on, and its card). Its picture becomes the token's.
-  - In an adventure the object leaves the map in the same step, as a pile picked up does (`override(…).taken`).
+  object (the object's menu in `stageMenu`, `Play.svelte:6300` on, and its card); an adventure screen's picture or text
+  box with no name or class (a target of its own on the host's stage, `data-thing` in `RpgStage.svelte`, for the
+  right-click alone: no drag, no click); in a board game, a space viewers see (its picture or emoji and its name start
+  the box, as the editor's ＋ Token on this space… does: `spaceToken`, `tokenfly.ts`) and a picture or text box on the
+  board (`stageItemToken`). Its picture becomes the token's.
+  - In an adventure the object leaves the map in the same step, as a pile picked up does (`override(…).taken`); an
+    unnamed picture or text box too. A board game's space, picture or words stays as it is.
   - On a slide it stays where it is, as a given prize does. An item placed in the editor on a slide that has the
     💠 Give group is noted as given there too (its `✓ Mario to Ann` takes it back).
 - **Not for what viewers haven't seen.** No line on a covered item (the `[data-uncover]` branch,
-  `Play.svelte:6293-6299`, keeps its one line), a hidden object, a 🙈 secret item, one still on its way in
+  `Play.svelte:6293-6299`, keeps its one line), a hidden object (an unnamed one has no target), a board game's hidden
+  space not shown yet, a 🙈 secret item, one still on its way in
   (`prizeArrived`, `prizes.ts:156`), or anything while a pop-up, a tool or the Be right back card is over the stage:
   the new token's picture goes on the plates and into the Bank, so making it early would tell the secret. This is the
   prizes' rule. A typed answer and a 🤫 card are never things to make a token from.
@@ -603,6 +609,9 @@ follow a rename unless `ownWords`; an older save's pile named as its token follo
   name, Enter: the picker has it, it is on their plate, the 🏦 chip is there; right-click Bob › ＋ Give a token…, a
   name, an emoji; no line on a covered picture until it is shown; one window: no 🔒 tick, and a 🔒 token's name answers
   "Pick another name"; ✎ This token… renames it; 💾 Keep for next time, then the editor has it and the picture gives it.
+  In one window, an adventure's unnamed picture and words have the line (the picture leaves the map), a hidden one has
+  none; a board game's space (its picture or emoji and name in the box; a hidden space has none) and the board's
+  picture and words have it.
 - `prizes.mjs`, `bank.mjs`, `rpg.mjs`, `slideeditor.mjs`, `editorfeatures.mjs`: the changed words.
 
 ### 2.10 Docs and changelog
