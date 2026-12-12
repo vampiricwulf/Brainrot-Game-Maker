@@ -28,7 +28,7 @@ afterEach(() => {
 
 const oldMan = (): SlideElement => ({
   ...newTextEl('Old Man'),
-  role: { class: 'character', stats: [{ name: 'HP', value: 10 }], actions: [{ id: 'hi', do: 'score', amount: 5 }] },
+  role: { class: 'npc', stats: [{ name: 'HP', value: 10 }], actions: [{ id: 'hi', do: 'score', amount: 5 }] },
 });
 
 describe('a thing made a pile of a new token', () => {
@@ -41,7 +41,13 @@ describe('a thing made a pile of a new token', () => {
 
   it('a character’s stats go, said with Undo; its buttons stay', () => {
     const el = oldMan();
-    makeToken({ ...tokenDraft({ kind: 'text', text: 'Gem' }) }, 'New token “Gem” from these words: a pile here', (f) => makePile(el, f), undefined, pileDrops(el));
+    makeToken(
+      { ...tokenDraft({ kind: 'text', text: 'Gem' }) },
+      'New token “Gem” from these words: a pile here',
+      (f) => makePile(el, f),
+      undefined,
+      pileDrops(el),
+    );
     expect(el.role).toMatchObject({ class: 'item', qty: 1, actions: [{ id: 'hi' }] });
     expect(el.role?.stats).toBeUndefined();
     expect(notes).toEqual(['New token “Gem” from these words: a pile here (removed its stats)']);
@@ -58,7 +64,13 @@ describe('a thing made a pile of a new token', () => {
 
   it('nothing thrown away: no note, as before', () => {
     const el = newTextEl('Gem');
-    makeToken({ ...tokenDraft({ kind: 'text', text: 'Gem' }) }, 'New token “Gem” from these words: a pile here', (f) => makePile(el, f), undefined, pileDrops(el));
+    makeToken(
+      { ...tokenDraft({ kind: 'text', text: 'Gem' }) },
+      'New token “Gem” from these words: a pile here',
+      (f) => makePile(el, f),
+      undefined,
+      pileDrops(el),
+    );
     expect([notes, history.entries.at(-1)?.label]).toEqual([[], 'New token “Gem” from these words: a pile here']);
   });
 });

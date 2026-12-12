@@ -173,7 +173,13 @@
       hint="A new token, and a pile of it on this screen (a picture or text box selected that has no class yet becomes its pile)"
     />
     {#if making}
-      <TokenPop draft={making.el ? thingDraft(game, making.el, true) : tokenDraft()} anchor={making.anchor} {oneWindow} onmake={made} oncancel={() => (making = null)} />
+      <TokenPop
+        draft={making.el ? thingDraft(game, making.el, true) : tokenDraft()}
+        anchor={making.anchor}
+        {oneWindow}
+        onmake={made}
+        oncancel={() => (making = null)}
+      />
     {/if}
   {/snippet}
 </SlideEditor>

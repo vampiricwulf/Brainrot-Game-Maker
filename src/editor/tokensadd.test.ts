@@ -159,10 +159,22 @@ describe('on an RPG screen', () => {
     const f = app.game.statFields!.at(-1)!;
     expect(f).toMatchObject({ name: 'Boss', icon: 'm1', unique: true, onPlates: true });
     expect([mounted.sel.role, mounted.placed]).toEqual([{ class: 'item', item: f.id, qty: 1 }, []]);
-    mounted.sel = { ...newTextEl('Old Key\nrusty'), role: { class: 'npc', stats: [{ name: 'HP', value: 3 }], actions: [] } };
+    mounted.sel = { ...newTextEl('Old Key\nrusty') };
     button();
     expect(mounted.box?.draft).toMatchObject({ name: 'Old Key', look: 'words' });
     mounted.box!.onmake(mounted.box!.draft);
-    expect(mounted.sel.role).toEqual({ actions: [], class: 'item', item: app.game.statFields!.at(-1)!.id, qty: 1 });
+    expect(mounted.sel.role).toEqual({ class: 'item', item: app.game.statFields!.at(-1)!.id, qty: 1 });
+  });
+
+  it('with a thing that has a class selected (a pile, a character), a bare name’s box, and a new pile goes down', () => {
+    const npc = { ...newTextEl('Old Man'), role: { class: 'npc' as const, stats: [{ name: 'HP', value: 3 }], actions: [] } };
+    for (const sel of [npc, { ...newTextEl('🪙 Gold'), role: { class: 'item' as const, item: 'gold', qty: 2 } }]) {
+      const was = structuredClone(sel.role);
+      Object.assign(mounted, { placed: [], sel, open: true });
+      button();
+      expect(mounted.box?.draft).toEqual(tokenDraft());
+      mounted.box!.onmake({ ...tokenDraft(), name: `Silver ${sel.text}` });
+      expect([sel.role, placed().role?.item]).toEqual([was, app.game.statFields!.at(-1)!.id]);
+    }
   });
 });

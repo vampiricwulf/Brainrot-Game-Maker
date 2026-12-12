@@ -4,7 +4,7 @@ import { app } from '../../lib/app.svelte';
 import { newBoardGameRound } from '../../lib/boardgame';
 import { addLiveSpace, connectSpaces, deleteLiveSpace, disconnectSpaces, keepBoard, linkAt, refuge, reverseLink, toggleBothWays } from '../../lib/boardedit';
 import { goToRound, newSession } from '../../lib/session';
-import { redoAction, stepText, undoAction } from '../../lib/toolset';
+import { newStatField, redoAction, stepText, undoAction } from '../../lib/toolset';
 import {
   boardEdit,
   editAdd,
@@ -180,7 +180,7 @@ describe('editing a board during play: the operations', () => {
     const { game, round, session } = setup();
     const saved: Game = JSON.parse(JSON.stringify(game));
     // (＋ New token… in ✎ Edit board › ⚙ Buttons…: added straight to the game being played.)
-    game.statFields = [...(game.statFields ?? []), { id: 'key', name: 'Key', type: 'number', unique: true }];
+    game.statFields = [...(game.statFields ?? []), { ...newStatField('Key'), id: 'key', unique: true }];
     round.spaces[3].onLand = [{ id: 'give', do: 'item', item: 'key', qty: 1, op: 'give' }] as Action[];
     const was = app.game;
     app.game = saved;
