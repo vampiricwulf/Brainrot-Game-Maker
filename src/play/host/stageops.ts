@@ -6,7 +6,7 @@ import { announce } from '../../lib/announce';
 import { adoptMedia, clipboard, copyElements, elementMediaIds } from '../../lib/clipboard.svelte';
 import { addMediaFile, slideImageSize } from '../../lib/media.svelte';
 import { refusal } from '../../lib/mediadrop';
-import type { MenuEntry } from '../../lib/menustate.svelte';
+import type { MenuEntry, MenuItem } from '../../lib/menustate.svelte';
 import { categoryLabel, getClue, newId, type ClueRef, type CoverLook, type Game, type Session, type Slide, type SlideElement } from '../../lib/model';
 import { clueName, clueSaid, valueWords, wagerTile } from '../../lib/session';
 import {
@@ -328,7 +328,7 @@ export function itemMenu(
   session: Session,
   id: string,
   now: string | null,
-  run: { edit: () => void; advanced: () => void; picked: (id: string | null) => void; copy: () => void },
+  run: { edit: () => void; advanced: () => void; picked: (id: string | null) => void; copy: () => void; make?: MenuItem | null },
 ): MenuEntry[] {
   const f = findItem(session, id);
   if (!f) return [];
@@ -347,6 +347,8 @@ export function itemMenu(
           { label: `⚙ Edit the ${what}… (style, size, layers)`, keys: 'Enter', onclick: run.edit },
     ...(el.kind === 'text' ? textSizeEntries(session, el) : []),
     { label: '⚙ Advanced edit… (style, size, layers)', onclick: run.advanced },
+    // (💠 Make it a token…: only while viewers can see it, HOST-UX-SPEC 2.6.)
+    ...(run.make ? [{ sep: true } as const, run.make] : []),
     { sep: true },
     { label: '📋 Copy', keys: 'Ctrl+C', hint: 'Then Ctrl+V on any screen puts it there', onclick: run.copy },
     { label: '⧉ Duplicate', keys: 'Ctrl+D', onclick: () => run.picked(duplicate(session, id, now)) },
@@ -431,7 +433,7 @@ export function placedMenu(
   game: Game,
   key: string,
   id: string,
-  run: { edit: () => void; advanced?: () => void; picked?: boolean },
+  run: { edit: () => void; advanced?: () => void; picked?: boolean; make?: MenuItem | null },
 ): MenuEntry[] {
   const f = placedAt(game, key, id);
   if (!f) return [];
@@ -455,6 +457,8 @@ export function placedMenu(
         },
     { label: '🎨 Edit the picture… (filters, crop, draw)', onclick: run.edit },
     ...(run.advanced ? [{ label: `⚙ Edit the ${board ? 'board’s pictures' : 'slide'}…`, onclick: run.advanced }] : []),
+    // (💠 Make it a token…: only while viewers can see it, HOST-UX-SPEC 2.6.)
+    ...(run.make ? [run.make] : []),
     { label: '⬆ Bring to front', disabled: list.length < 2, onclick: () => z('front') },
     { label: '⬇ Send to back', disabled: list.length < 2, onclick: () => z('back') },
     // (A board's pictures have no covers: their layer draws none.)

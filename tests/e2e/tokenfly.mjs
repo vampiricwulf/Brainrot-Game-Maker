@@ -3,7 +3,9 @@
 // right-click › ＋ Give a token… opens the 💠 New token box ("For Bob") in the 🏦 Bank's box on the tools row; made, the
 // token is tonight's, on the plates, and the 🏦 chip is there from then on. Shift+B before then says where to go. A
 // token made tonight has ✎ This token… on its menu (its box again: a rename, 🔒 Host only), and in one window a 🔒
-// token's name answers "Pick another name".
+// token's name answers "Pick another name". A tile's picture or words on the stage › 💠 Make it a token… (never on a
+// covered one until it's shown): the box, its name empty for a picture whose file is "secret-boss.png", the picker gets
+// it, it's on their plate, and the tile's 💠 Give row lists it as given.
 import { pathToFileURL } from 'node:url';
 import {
   addClassicRounds,
@@ -14,8 +16,11 @@ import {
   failureShots,
   launchChromium,
   menuLines,
+  hostPanelIn,
   openGameFile,
   openMenu,
+  packGame,
+  png,
   section,
   stageBoxIn,
   stored,
@@ -27,9 +32,15 @@ import {
 const file = appFile();
 const browser = await launchChromium();
 const errors = [];
-const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-const page = await context.newPage();
-page.on('pageerror', (e) => errors.push(e.message));
+/** @type {import('playwright-core').Page} */
+let page = await fresh();
+/** A page in a context of its own (a show left open has nothing to say to the next one). */
+async function fresh() {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const p = await context.newPage();
+  p.on('pageerror', (e) => errors.push(e.message));
+  return p;
+}
 
 const plates = () => stageBoxIn(page).locator('button[data-player-id]');
 const plate = (/** @type {string} */ id) => stageBoxIn(page).locator(`button[data-player-id="${id}"]`);
@@ -46,8 +57,48 @@ const holds = async (/** @type {string} */ p, /** @type {string} */ f, /** @type
 /** Tonight's tokens, as the show has saved them. */
 const madeUp = async () => /** @type {any[]} */ ((await stored(page))?.session?.madeUp ?? []);
 
-/** The classic game, no tokens, three players, then ▶ Play and Start in one window, until its board shows. */
+/** The pictures the first tile's question shows: a boss in plain sight (its file "secret-boss.png") and one covered. */
+const PICS = { m_boss: png(200, 40, 40), m_hid: png(40, 200, 40) };
+/** A picture on a slide, as a game file has it. */
+const picture = (/** @type {string} */ id, /** @type {string} */ media, /** @type {number} */ x, more = {}) => ({
+  id,
+  kind: 'image',
+  media,
+  fit: 'contain',
+  x,
+  y: 300,
+  w: 300,
+  h: 300,
+  rotation: 0,
+  opacity: 1,
+  zIndex: 2,
+  ...more,
+});
+/** Words on a slide, as a game file has it. */
+const words1 = (/** @type {string} */ id, /** @type {string} */ text, /** @type {number} */ x) => ({
+  ...picture(id, '', x),
+  kind: 'text',
+  text,
+  font: 'Georgia, serif',
+  size: 40,
+  weight: 700,
+  italic: false,
+  underline: false,
+  uppercase: false,
+  color: '#ffffff',
+  align: 'center',
+  vAlign: 'middle',
+  lineHeight: 1.2,
+  letterSpacing: 0,
+  autoFit: true,
+});
+
+/**
+ * The classic game, no tokens, three players, the first tile's question showing a boss picture, a covered one and the
+ * words "Golden Banana", then ▶ Play and Start in one window, until its board shows.
+ */
 async function play() {
+  if (page.url().startsWith('file:')) page = await fresh();
   await page.goto(pathToFileURL(file).href);
   await addClassicRounds(page);
   await until(async () => (await stored(page, 'editorDraft'))?.rounds?.length === 2, { timeout: 10_000, every: 100 });
@@ -58,7 +109,21 @@ async function play() {
     { id: 'p3', name: 'Cy', color: '#4363d8' },
   ];
   game.statFields = [];
-  await openGameFile(page, { name: 'Plain.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(game)) });
+  game.media = [
+    ...(game.media ?? []),
+    { id: 'm_boss', name: 'secret-boss.png', mime: 'image/png', size: PICS.m_boss.length, kind: 'image' },
+    { id: 'm_hid', name: 'hidden-thing.png', mime: 'image/png', size: PICS.m_hid.length, kind: 'image' },
+  ];
+  const clue = game.rounds[0].categories[0].clues[0];
+  clue.type = 'standard';
+  delete clue.dailyDouble;
+  clue.questionSlide.elements = [
+    ...clue.questionSlide.elements.map((/** @type {any} */ e) => ({ ...e, y: 40, h: 200 })),
+    picture('el_boss', 'm_boss', 100),
+    picture('el_hid', 'm_hid', 600, { cover: { look: 'card' } }),
+    words1('el_words', 'Golden Banana', 1100),
+  ];
+  await openGameFile(page, { name: 'Plain.brainrot', mimeType: 'application/zip', buffer: await packGame(game, PICS) });
   await page.getByRole('button', { name: 'Open anyway' }).click();
   await page.getByText(/^Opened “/).waitFor();
   await page.getByRole('button', { name: '▶ Play' }).click();
@@ -78,7 +143,82 @@ async function plateMenu(/** @type {string} */ id, /** @type {string} */ label) 
   await openMenu(page).getByRole('menuitem', { name: label, exact: true }).click();
 }
 
+/** The open tile's slide's item `id` on the stage. */
+const onStage = (/** @type {string} */ id) => stageBoxIn(page).locator(`.slide-area [data-el="${id}"]`).first();
+/** The lines of the menu a right-click on `l` opens (then Esc). */
+async function menuOn(/** @type {import('playwright-core').Locator} */ l) {
+  await l.click({ button: 'right' });
+  await openMenu(page).waitFor();
+  return menuLines(page);
+}
+
 try {
+  section('A game with no tokens: a tile’s picture on the stage › 💠 Make it a token…: the picker gets it, on their plate');
+  await play();
+  assert(!(await chip().count()), 'no 🏦 chip');
+  await boardIn(stageBoxIn(page)).locator('.tile').first().click();
+  await onStage('el_boss').waitFor();
+  const coveredMenu = await menuOn(onStage('el_hid'));
+  assert(!coveredMenu.includes('💠 Make it a token…'), `no line on a covered picture (${coveredMenu.join(' | ')})`);
+  await page.keyboard.press('Escape');
+  const bossMenu = await menuOn(onStage('el_boss'));
+  assert(bossMenu.includes('💠 Make it a token…'), `a picture viewers see has it (${bossMenu.join(' | ')})`);
+  const fly = openMenu(page).getByRole('menuitem', { name: '💠 Make it a token…' });
+  assertEq(await fly.getAttribute('title'), 'A new token with this as its look, given to who you pick', 'nobody picked or selected: its hint says so');
+  await fly.click();
+  await tokenBox().waitFor();
+  assertEq(await nameBox().inputValue(), '', 'its name starts empty (never the file’s, secret-boss)');
+  assertEq(await words(box().locator('[data-token-for]')), 'For: pick who (1–9)', 'the box asks who');
+  assert((await words(tokenBox())).includes('Look: this picture'), 'its look: this picture');
+  assert(await tokenBox().getByRole('checkbox', { name: 'One of a kind' }).isChecked(), 'from a thing: one of a kind');
+  // (The keys out of the name box: 2 picks Bob.)
+  await tokenBox().locator('.head').click();
+  await page.keyboard.press('2');
+  await until(async () => (await words(box().locator('[data-token-for]'))) === 'For Bob', { what: 'For Bob' });
+  assert(true, '2 picks Bob: “For Bob”');
+  const picker = 'p2';
+  const pickerName = 'Bob';
+  await nameBox().fill('Boss');
+  await nameBox().press('Enter');
+  assertEq(await toasted(), `${pickerName} gets Boss (new, from a picture on the stage)`, 'Enter: the picker gets it');
+  await chip().waitFor();
+  assert(true, 'the 🏦 chip is there now');
+  assert(await holds(picker, 'mu_1', 1), 'Bob has it');
+  assertEq((await madeUp())[0]?.icon, 'm_boss', 'its picture is the token’s');
+  await hostPanelIn(page)
+    .locator('[data-given]', { hasText: `✓ Boss to ${pickerName}` })
+    .waitFor();
+  assert(true, 'the tile’s 💠 Give row lists it as given (its ✓ takes it back)');
+  assert(await onStage('el_boss').isVisible(), 'the picture stays where it is');
+  await page.keyboard.press('Escape');
+  await box().waitFor({ state: 'detached' });
+
+  section('A covered picture has the line once it’s shown; words on the slide start its name');
+  await menuOn(onStage('el_hid'));
+  await openMenu(page).getByRole('menuitem', { name: '👁 Show to viewers' }).click();
+  await until(
+    async () => {
+      const has = (await menuOn(onStage('el_hid'))).includes('💠 Make it a token…');
+      if (!has) await page.keyboard.press('Escape');
+      return has;
+    },
+    { what: 'the line on the shown picture' },
+  );
+  await page.keyboard.press('Escape');
+  const wordsMenu = await menuOn(onStage('el_words'));
+  assert(wordsMenu.includes('💠 Make it a token…'), `words on the slide have it too (${wordsMenu.join(' | ')})`);
+  await openMenu(page).getByRole('menuitem', { name: '💠 Make it a token…' }).click();
+  await tokenBox().waitFor();
+  assertEq(await nameBox().inputValue(), 'Golden Banana', 'its words start its name');
+  assert((await words(tokenBox())).includes('Look: its words'), 'its look: its words');
+  await page.keyboard.press('Escape');
+  await tokenBox().waitFor({ state: 'detached' });
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await boardIn(stageBoxIn(page)).waitFor();
+  await plate(picker).locator('[data-plate-chip="token"][data-token="mu_1"]').waitFor();
+  assert(true, 'back on the board: on Bob’s plate (one of a kind, on the plates)');
+
   section('A game with no tokens: no 🏦 chip; Shift+B says where to go; a player’s menu has ＋ Give a token…');
   await play();
   assert(!(await chip().count()), 'no 🏦 chip');
@@ -161,7 +301,7 @@ try {
 
   assert(!errors.length, `no page errors (${errors.join(' | ')})`);
 } catch (e) {
-  await failureShots('tokenfly', [page]);
+  await failureShots('tokenfly', browser);
   throw e;
 } finally {
   await browser.close();

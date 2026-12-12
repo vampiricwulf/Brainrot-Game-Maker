@@ -248,6 +248,43 @@ export function prizeReceiver(game: Game, session: Session, selected: readonly I
   return here(picker) ? picker : undefined;
 }
 
+/**
+ * Who a token made in a show goes to (docs/HOST-UX-SPEC.md 2.6: the stage's 💠 Make it a token…), before the box asks: the
+ * first player selected; on a tile, the one player just marked right, else whoever picked it; in a board game, whose turn
+ * it is (prizeReceiver, the prizes' rule). Undefined: the box asks who.
+ */
+export const whoGets = (game: Game, session: Session, selected: readonly Id[]): Id | undefined => prizeReceiver(game, session, selected);
+
+/**
+ * Nothing is over the stage now, so viewers see what's on it: no pop-up question, no tool, scores, shop or slide pop-up
+ * (`live.overlay`), no Be right back card (`live.cover`).
+ */
+export const stageClear = (session: Session, live: Live): boolean => !live.cover && !live.overlay && !askedUp(session);
+
+/**
+ * A picture or text box on the stage that viewers can see now, so the stage's 💠 Make it a token… may be offered on it
+ * (HOST-UX-SPEC 2.6; the prizes' rule, as the new token's picture goes on the plates and into the Bank): nothing over the
+ * stage, not under its cover, not 🙈 secret, not see-through, not still on its way in (`shownFor`: seconds its slide has
+ * been up, prizeArrived). Never a shape, a video, a sound or a link.
+ */
+export function thingInSight(session: Session, live: Live, el: SlideElement, shownFor = Infinity): boolean {
+  if (el.kind !== 'image' && el.kind !== 'text') return false;
+  if (!stageClear(session, live) || el.secret || !(el.opacity > 0)) return false;
+  return !hiddenNow(session, { kind: 'item', el }) && prizeArrived(el, shownFor);
+}
+
+/**
+ * A picture placed in the editor on the slide the 💠 Give group hands out from (prizeHome), made a token in a show: it gives
+ * that token from now on in this show (`el.gives`, on the show's own copy of its slide), noted as given to player `to`, so
+ * the group lists it with its ✓, which takes it back (inside the step that makes it). Not on that slide: nothing.
+ */
+export function notePrizeMade(game: Game, session: Session, el: SlideElement, f: StatField, to: Id): void {
+  const home = prizeHome(game, session);
+  if (!home?.slide?.elements.some((x) => x.id === el.id)) return;
+  el.gives = { token: f.id };
+  note(session, el.id, { clue: home.key, to, token: f.id, n: 1 });
+}
+
 // ---------- The words ----------
 
 /**

@@ -45,6 +45,10 @@ import {
   setGivesQty,
   shownSecs,
   takePrizeBack,
+  notePrizeMade,
+  stageClear,
+  thingInSight,
+  whoGets,
 } from './prizes';
 import { putItemShown } from './hidden';
 import { applyScore, backToBoard, migrateSession, newSession, openClue, removePlayer, undo } from './session';
@@ -410,6 +414,46 @@ describe('who gets it', () => {
     const s = prizeShow();
     applyScore(s.session, s.game, ['b'], -400, 'x', s.clue.id);
     expect(who(s)).toBe('a');
+  });
+});
+
+describe('a token made on the stage in a show (HOST-UX-SPEC 2.6)', () => {
+  it('whoGets: the prizes’ rule, in each round kind: selected, the one marked right, the picker; a board game’s turn; else nobody', () => {
+    const s = prizeShow();
+    expect(whoGets(s.game, s.session, [])).toBe('a');
+    expect(whoGets(s.game, s.session, ['c'])).toBe('c');
+    s.session.phase = 'slides';
+    expect(whoGets(s.game, s.session, [])).toBeUndefined();
+    expect(whoGets(s.game, s.session, ['b'])).toBe('b');
+  });
+
+  it('thingInSight: a picture or text box viewers see, nothing over the stage; not covered, secret, see-through, on its way in, nor a shape', () => {
+    const s = prizeShow();
+    const live = newLive();
+    expect(stageClear(s.session, live)).toBe(true);
+    expect(thingInSight(s.session, live, s.peach)).toBe(true);
+    expect(thingInSight(s.session, live, s.mario)).toBe(false);
+    putItemShown(s.session, s.mario.id, true);
+    expect(thingInSight(s.session, live, s.mario)).toBe(true);
+    expect(thingInSight(s.session, live, { ...s.peach, secret: true })).toBe(false);
+    expect(thingInSight(s.session, live, { ...s.peach, opacity: 0 })).toBe(false);
+    expect(thingInSight(s.session, live, { ...s.peach, kind: 'shape' } as never)).toBe(false);
+    const late = { ...s.peach, entrance: { type: 'fade', delay: 10, duration: 1 } } as typeof s.peach;
+    expect([thingInSight(s.session, live, late, 9), thingInSight(s.session, live, late, 11)]).toEqual([false, true]);
+    live.cover = 'brb' as never;
+    expect(thingInSight(s.session, live, s.peach)).toBe(false);
+  });
+
+  it('notePrizeMade: on the slide the Give group hands out from, it gives the token and is noted as given; elsewhere nothing', () => {
+    const s = prizeShow();
+    const dud = s.dud;
+    notePrizeMade(s.game, s.session, dud, s.f.tix, 'b');
+    expect(dud.gives).toEqual({ token: 'tix' });
+    expect(prizeGiven(s.session, dud.id)).toMatchObject([{ clue: s.clue.id, to: 'b', token: 'tix', n: 1 }]);
+    expect(prizeGivenHere(s.session, s.clue.id)).toBe(true);
+    const loose = { ...s.peach, id: 'elsewhere' };
+    notePrizeMade(s.game, s.session, loose, s.f.tix, 'b');
+    expect(prizeGiven(s.session, 'elsewhere')).toEqual([]);
   });
 });
 

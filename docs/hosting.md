@@ -269,7 +269,16 @@ words on the stage, say to show a meme or write who's winning a side bet. Not in
   box's 🔠 Bigger text and 🔡 Smaller text, ⚙ Advanced edit… (style, size, layers: the slide editor), 📋 Copy
   (`Ctrl+C`), ⧉ Duplicate (`Ctrl+D`), ⬆ Bring to front, ⬇ Send to back,
   🔒 Lock where it is, 📌 On every screen (it stays on every screen until you choose 📍 Only on this screen), a cover,
-  and 🗑 Delete (`Delete`).
+  and 🗑 Delete (`Delete`). While viewers can see it, **💠 Make it a token…** too (see below).
+- **Make it a token**: right-click a picture or words viewers can see (one you put on the stage, one placed in the
+  editor on a slide or the board, an adventure's object) › **💠 Make it a token…**. The 🏦 Bank's New token box opens
+  over the tools row, with the picture as the token's look (words: its words start its name; a picture's name is never
+  its file's), one of a kind, and who gets it: the player selected, on a tile the one you just marked right or else
+  whoever picked it, in a board game whose turn it is; with none of those, pick who (`1`–`9`, or tap a name). One step
+  makes it and gives it ("Bob gets Boss (new, from a picture on the stage)"). The picture stays where it is; on a slide
+  that gives tokens, it's listed as given in its 💠 Give row too (its ✓ takes it back). An adventure's object leaves
+  the map, as a pile picked up does. Not on anything viewers haven't seen: a covered picture (show it first), a 🙈
+  secret one, one still on its way in, or anything while a pop-up, a tool or Be right back is over the stage.
 - **Copy it to another screen**: pick it and press `Ctrl+C` (or 📋 Copy), go to the other screen (the answer, the next
   clue, the board) and press `Ctrl+V` (or **📋 Paste** in the stage's menu): a copy goes on in the same place.
 - It belongs to the moment you put it on: it goes when the clue goes on to its answer, and comes back if you go back.
@@ -289,6 +298,8 @@ picture under a tile too): its own items come first, then the moment's usual one
   the stage. **🔒 Lock it where it is** when it's placed.
 - **🎨 Edit the picture…** (filters, crop, draw), **⚙ Edit the slide…** (with the audience window open), ⬆ / ⬇, a cover
   or 👁 Show to viewers (and **✕ Take its cover off** if you covered it by mistake), and **🗑 Take it off**.
+- **💠 Make it a token…**, while viewers see it (above), on a picture and on words placed on the slide (their menu has
+  only that line, then the moment's).
 - It's for this game only: the game in the editor doesn't change. Each change is one step for `Ctrl+Z`.
 
 ### Covered pictures and reveal boards
@@ -842,7 +853,9 @@ names (**🛒 Shop…** is on the tools row).
   and plays the door sound. A **💠 Tokens** pile (10 🪙 Gold, a 🧪 Potion) is picked up
   up to the token's max; what's left stays on the screen. A pile of the game's own token (an old gold pile that adds
   to the 🏦 Pot) adds to that one value. A one-of-a-kind token given by hand (the 🏦 Bank, ＋ 1 on a card or its
-  menu, one dropped on a card) takes its pile off the map with it; Ctrl+Z puts both back.
+  menu, one dropped on a card) takes its pile off the map with it; Ctrl+Z puts both back. A picture or words object
+  viewers see has **💠 Make it a token…** on its menu and card: the New token box, named as the object is, its picture
+  the token's; made, the token goes to who you pick and the object leaves the map, one step.
 - **Shops**: right-click a ware on the stage to buy it for a player. A shop charges points or whichever token its
   author picked (🪙 Gold, 🎟 Tickets…). A 🔒 token is "🔒 Token 1" on the stage (no picture), and in one window in the
   shop's box, its menu and what buying one says ("Ann buys a token"); a price or balance in a 🔒 token shows as •••.

@@ -386,7 +386,7 @@
     type StagePoint,
     type TokenAskReq,
   } from './rpg/hostops';
-  import { closeMenu, dropMenu, isMenuKey, showMenu, type MenuEntry } from '../lib/menustate.svelte';
+  import { closeMenu, dropMenu, isMenuKey, showMenu, type MenuEntry, type MenuItem } from '../lib/menustate.svelte';
   import { browserMenuFits } from '../lib/nomenu';
   import { longPress } from '../lib/longpress';
   import { currentPlayer, ensureBoard, HOP_MS, spaceSaid, turnKey, unrevealed, waysNow } from '../lib/boardgame';
@@ -445,7 +445,8 @@
   import { mediaUsage, slideMediaIds } from '../lib/usage';
   import { gameSound, keyTarget, localMedia, openMediaPopup, popupFailed, remoteMedia, sounding, stopAll as stopListed } from '../lib/mediactl.svelte';
   import { registerGameFonts } from '../lib/fonts';
-  import { prizeGivenHere, prizesSaid } from '../lib/prizes';
+  import { prizeGivenHere, prizeShowing, prizesSaid } from '../lib/prizes';
+  import { objectToken, placedToken, stageItemToken } from './host/tokenfly';
   import { inTauri, popupBlocked, toggleFullscreen } from '../lib/platform';
   import { onDestroy, onMount, setContext, tick, untrack } from 'svelte';
   import { NEXT_GAME } from './host/nextgame';
@@ -5659,9 +5660,37 @@
         advanced: () => openItemsEdit(id),
         picked: (x) => (stageSel.id = x),
         copy: () => copyFromMenu((d) => copyItem(game, session, id, d)),
+        make: withControls(() => {
+          const el = findItem(session, id)?.el;
+          return el ? stageItemToken(game, session, app.live, selected, el) : null;
+        }),
       }),
     );
   }
+
+  /**
+   * The stage's 💠 Make it a token… (tokenfly.ts: null where viewers can't see the thing), bringing the controls back
+   * first: its box is drawn in the 🏦 Bank's box on the tools row.
+   */
+  function withControls(line: () => MenuItem | null): MenuItem | null {
+    const item = line();
+    return item && { ...item, onclick: () => ((hideControls = false), item.onclick()) };
+  }
+
+  /**
+   * When the slide on stage came up (prizes prizeShowing: another tile, slide or answer is another showing), so a
+   * placed picture still on its way in isn't made a token before viewers see it (prizes prizeArrived).
+   */
+  const showingNow = $derived(prizeShowing(game, session, app.live));
+  let showingAt = { on: '', at: 0 };
+  $effect(() => {
+    const on = showingNow;
+    untrack(() => {
+      if (on !== showingAt.on) showingAt = { on, at: Date.now() };
+    });
+  });
+  /** Seconds the slide on stage has been up (no slide of that kind: as long as can be). */
+  const shownSecsNow = (): number => (!showingNow ? Infinity : showingAt.on === showingNow ? (Date.now() - showingAt.at) / 1000 : 0);
 
   // ---------- Pictures placed in the editor (a slide's, the board's), changed during the game ----------
 
@@ -5676,11 +5705,13 @@
 
   /**
    * The picture placed in the editor under a right-click: its handles (unlocked), its spot on the slide, or on the board
-   * (by where it is: one under the tiles, or that clicks go through, has nothing to click).
+   * (by where it is: one under the tiles, or that clicks go through, has nothing to click). `texts`: a text box placed
+   * there instead (for 💠 Make it a token…, the one line such a box has: HOST-UX-SPEC 2.6).
    */
-  function placedUnder(e: MouseEvent): string | undefined {
+  function placedUnder(e: MouseEvent, texts = false): string | undefined {
     const t = e.target instanceof Element ? e.target : null;
-    const ok = (id: string | undefined) => (id && placedNow.some((x) => x.id === id && placedPicture(x)) ? id : undefined);
+    const kind = (x: SlideElement) => (texts ? x.kind === 'text' : placedPicture(x));
+    const ok = (id: string | undefined) => (id && placedNow.some((x) => x.id === id && kind(x)) ? id : undefined);
     const byHit = ok(t?.closest<HTMLElement>('[data-placed-item]')?.dataset.placedItem);
     if (byHit) return byHit;
     const onSlide = ok(t?.closest<HTMLElement>('.slide-area [data-el]')?.dataset.el);
@@ -5697,7 +5728,7 @@
     const p = boardPoint(e);
     if (!p) return undefined;
     return [...placedNow]
-      .filter(placedPicture)
+      .filter(kind)
       .sort((a, b) => b.zIndex - a.zIndex)
       .find((x) => pointInBox(x, p))?.id;
   }
@@ -5714,6 +5745,7 @@
       edit: () => editPlaced(id),
       // (In one window the full editor's layers would name the slide's files, on stream: the picture editor only.)
       advanced: dual ? () => (itemsEdit = { key, placed: true }) : undefined,
+      make: withControls(() => placedToken(game, session, app.live, selected, key, id, shownSecsNow())),
     });
   }
 
@@ -6340,6 +6372,15 @@
     // Done stay there, however big the picture). Any other covered item: uncover it, likewise.
     const placedId = momentKey ? placedUnder(e) : undefined;
     if (placedId) return momentMenuAt(e, byMenuKey ? undefined : stagePoint(e), placedEntries(placedId));
+    // A text box placed in the editor that viewers see: 💠 Make it a token…, heading the moment's menu (a covered one: its
+    // cover's line, below).
+    const textId = momentKey ? placedUnder(e, true) : undefined;
+    const textLine = textId && momentKey ? withControls(() => placedToken(game, session, app.live, selected, momentKey!, textId, shownSecsNow())) : null;
+    if (textLine)
+      return momentMenuAt(e, byMenuKey ? undefined : stagePoint(e), [
+        { heading: isBoardMoment(momentKey) ? '🔤 Words on the board' : '🔤 Words on the slide' },
+        textLine,
+      ]);
     const coverId = t.closest<HTMLElement>('[data-uncover]')?.dataset.uncover;
     if (coverId && momentKey)
       return momentMenuAt(e, byMenuKey ? undefined : stagePoint(e), [
@@ -6364,6 +6405,7 @@
             edit: found ? () => ((hideControls = false), editScreen(found.st, found.screen)) : undefined,
             closed,
             removed,
+            make: withControls(() => objectToken(game, session, app.live, selected, objId)),
           }),
         );
       }

@@ -1,0 +1,91 @@
+// 💠 Make it a token… on the stage, in a show (docs/HOST-UX-SPEC.md 2.6): a picture or text box viewers can see (one the
+// host put on the stage, one placed in the editor on a slide or the board, an adventure's object) made a token for
+// tonight in the 💠 New token box, drawn in the 🏦 Bank's box on the tools row, given to who whoGets names (else the box
+// asks). Its picture is the token's; the thing's name is never a file's. An adventure's object leaves the map in the
+// same step, as a pile picked up does; a slide's picture stays, and on a slide that hands out prizes it's noted as given
+// there (its ✓ takes it back).
+import { thingDraft } from '../../editor/tokenitem';
+import type { Live } from '../../lib/live';
+import type { MenuItem } from '../../lib/menustate.svelte';
+import type { Game, Id, Session, SlideElement } from '../../lib/model';
+import { notePrizeMade, stageClear, thingInSight, whoGets } from '../../lib/prizes';
+import { audienceSees, override } from '../../lib/rpg';
+import { placedAt } from './stageops';
+import { objectAt } from '../rpg/hostops';
+import { plateMore } from '../dragdrop.svelte';
+import { openBankFor, type MadeFrom } from './bankbox.svelte';
+
+/** The stage's line's words for a thing: what the step says it was made from. */
+export const madeFromWords = (el: Pick<SlideElement, 'kind'>): string => (el.kind === 'text' ? 'from words on the stage' : 'from a picture on the stage');
+
+/**
+ * The 💠 New token box opened for `el` (its look, its name only where the host typed one: `named`, an adventure's
+ * object), in the 🏦 Bank's box, for who whoGets names (nobody: the box asks), carrying what making it does to the thing.
+ */
+export function makeFromStage(game: Game, session: Session, selected: readonly Id[], el: SlideElement, from: Omit<MadeFrom, 'words'>, named = false): void {
+  plateMore.now = null;
+  const who = whoGets(game, session, selected);
+  openBankFor(who ? [who] : [], { draft: thingDraft(game, el, named), from: { words: madeFromWords(el), ...from } });
+}
+
+/** The stage's line, `💠 Make it a token…`, with its hint naming who gets it (or that the box asks). */
+export function makeTokenItem(game: Game, session: Session, selected: readonly Id[], onclick: () => void): MenuItem {
+  const who = whoGets(game, session, selected);
+  const name = who ? session.players.find((p) => p.id === who)?.name : undefined;
+  return { label: '💠 Make it a token…', hint: `A new token with this as its look, given to ${name ?? 'who you pick'}`, onclick };
+}
+
+/**
+ * The line for a picture or text box the host put on the stage tonight (Session.stageItems), or none where viewers
+ * can't see it. It stays where it is; nothing of it is kept for next time (it was dropped tonight).
+ */
+export function stageItemToken(game: Game, session: Session, live: Live, selected: readonly Id[], el: SlideElement, shownFor?: number): MenuItem | null {
+  if (!thingInSight(session, live, el, shownFor)) return null;
+  return makeTokenItem(game, session, selected, () => makeFromStage(game, session, selected, el, { apply: () => {} }));
+}
+
+/**
+ * The line for a picture or text box placed in the editor on the moment `key` (a slide, the board), or none where viewers
+ * can't see it. It stays where it is; on the slide the 💠 Give group hands out from, it gives the token there from now on,
+ * noted as given (prizes notePrizeMade: the step keeps its slide, so Undo puts it back).
+ */
+export function placedToken(game: Game, session: Session, live: Live, selected: readonly Id[], key: string, id: Id, shownFor?: number): MenuItem | null {
+  const el = placedAt(game, key, id)?.el;
+  if (!el || !thingInSight(session, live, el, shownFor)) return null;
+  return makeTokenItem(game, session, selected, () =>
+    makeFromStage(game, session, selected, el, {
+      slide: key,
+      apply: (s, f, to) => {
+        const now = placedAt(game, key, id)?.el;
+        if (now) notePrizeMade(game, s, now, f, to);
+      },
+    }),
+  );
+}
+
+/**
+ * The line for an adventure's object (a picture or a text box) viewers can see, with nothing over the stage; none for a
+ * hidden one. Made a token, it leaves the map in the same step, as a pile picked up does.
+ */
+export function objectToken(game: Game, session: Session, live: Live, selected: readonly Id[], elId: Id): MenuItem | null {
+  const found = objectAt(game, session, elId);
+  if (!found) return null;
+  const { el, st, seen } = found;
+  if (el.kind !== 'image' && el.kind !== 'text') return null;
+  if (!audienceSees(seen, el, st.objects[elId]) || !stageClear(session, live)) return null;
+  return makeTokenItem(game, session, selected, () =>
+    makeFromStage(
+      game,
+      session,
+      selected,
+      el,
+      {
+        apply: () => {
+          const now = objectAt(game, session, elId);
+          if (now) override(now.st, elId).taken = true;
+        },
+      },
+      true,
+    ),
+  );
+}

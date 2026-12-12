@@ -3,7 +3,8 @@
   runs until pressed), who they're for, reveal/hide, and notes. Every change goes in the action log (undoable).
 -->
 <script lang="ts">
-  import { toast } from '../../lib/app.svelte';
+  import { app, toast } from '../../lib/app.svelte';
+  import { objectToken } from '../host/tokenfly';
   import { textOn } from '../../lib/colors';
   import type { RunContext } from '../../lib/actions';
   import type { ObjectClass, Screen, SlideElement, World, WorldState } from '../../lib/model';
@@ -50,6 +51,8 @@
   /** How its world's objects are seen now (what the host showed: Session.reveals, hidden.ts). */
   const from = $derived(objectSeen(session, world.id));
   const seen = $derived(audienceSees(from, el, o));
+  /** 💠 Make it a token… (a picture or text box viewers see): the token made, it leaves the map. */
+  const makeLine = $derived(objectToken(game, session, app.live, ctx.selected, el.id));
   /** Its name is a secret in one window (a step about it says “a hidden object” there: objectSay). */
   const secretName = $derived(nameSecret(from, st, screen, el));
   // Who the buttons apply to: the players picked on this card, else the host's selected players, else everyone here.
@@ -192,6 +195,8 @@
         {#each OBJECT_CLASSES as [v, l, hint] (v)}<option value={v} title={hint}>{l}</option>{/each}
       </select>
       {#if onedit}<button class="small" onclick={onedit} title="Move, resize, restyle, or give it buttons">✎ Edit</button>{/if}
+      <!-- (💠 Make it a token…: only while viewers see it, nothing over the stage: HOST-UX-SPEC 2.6.) -->
+      {#if makeLine}<button class="small" data-make-token onclick={makeLine.onclick} title={makeLine.hint}>{makeLine.label}</button>{/if}
       {#if onkeep}<button class="small" onclick={onkeep} title="Save its screen, with this, in the game in the editor, so it's there next time"
           >💾 Keep for next time</button
         >{/if}

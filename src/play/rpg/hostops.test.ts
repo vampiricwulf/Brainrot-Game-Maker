@@ -89,6 +89,8 @@ import type { MenuEntry } from '../../lib/menustate.svelte';
 import { stepText } from '../../lib/toolset';
 import { PANEL_VIEWER, STAGE_VIEWER } from '../../lib/visibility';
 import { scoreWaits } from '../host/offered.svelte';
+import { objectToken } from '../host/tokenfly';
+import { bank, closeBank } from '../host/bankbox.svelte';
 
 // (What screen readers are told.)
 vi.mock('../../lib/announce', async (real) => ({ ...(await real<typeof import('../../lib/announce')>()), announce: vi.fn() }));
@@ -331,6 +333,33 @@ describe('objects and token piles on the RPG stage', () => {
 
   /** A menu's lines, as the host reads them ("—" for a line between groups). */
   const lines = (items: MenuEntry[]) => items.map((i) => ('label' in i ? i.label : 'heading' in i ? i.heading : '—'));
+
+  it('💠 Make it a token… on an object viewers see (HOST-UX-SPEC 2.6): its name, its picture; made, it leaves the map in that step', () => {
+    const { game, session, st } = withLoot();
+    const screen = game.worlds![0].maps[0].screens[0];
+    game.media.push({ id: 'm_statue', name: 'statue.png', mime: 'image/png', size: 1, kind: 'image' });
+    const statue = { ...newImageEl('m_statue'), name: 'Golden statue' };
+    screen.slide.elements.push(statue);
+    const line = objectToken(game, session, newLive(), [], statue.id);
+    expect(line).toMatchObject({ label: '💠 Make it a token…', hint: 'A new token with this as its look, given to who you pick' });
+    expect(lines(objectMenu(game, session, statue.id, { open: () => {}, removed: () => {}, make: line }))).toContain('💠 Make it a token…');
+    line!.onclick();
+    const asked = bank.for!;
+    expect(asked.to).toEqual([]);
+    expect(asked.make!.draft).toMatchObject({ name: 'Golden statue', look: 'picture', icon: 'm_statue', unique: true });
+    expect(asked.make!.from!.words).toBe('from a picture on the stage');
+    expect(bankMake(game, session, asked.make!.draft, ['p0'], { viewer: HOST_VIEWER_, oneWindow: false }, asked.make!.from)).toEqual({
+      say: `${session.players[0].name} gets Golden statue (new, from a picture on the stage)`,
+    });
+    expect(st.objects[statue.id]?.taken).toBe(true);
+    undoAction(session, game);
+    expect(Object.values(session.worlds!)[0].objects[statue.id]?.taken).toBeUndefined();
+    closeBank();
+    // Hidden from viewers, or a shape: no line.
+    statue.secret = true;
+    expect(objectToken(game, session, newLive(), [], statue.id)).toBeNull();
+    expect(objectToken(game, session, newLive(), [], withLoot().potion.id)).toBeNull();
+  });
 
   it('lists its card’s buttons first in its menu, in the card’s words and order, then its card, ✎ Edit, Hide and Remove', () => {
     const { game, session, st, potion } = withLoot();

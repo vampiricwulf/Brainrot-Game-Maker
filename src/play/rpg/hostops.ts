@@ -969,6 +969,7 @@ export function objectMenu(
     oneWindow = false,
     alias: given,
     cardOpen = false,
+    make,
   }: {
     open: () => void;
     removed: (text: string) => void;
@@ -978,6 +979,8 @@ export function objectMenu(
     oneWindow?: boolean;
     alias?: string;
     cardOpen?: boolean;
+    /** 💠 Make it a token… (tokenfly.ts objectToken: only while viewers see it). */
+    make?: MenuItem | null;
   },
 ): MenuEntry[] {
   const found = objectAt(game, session, elId);
@@ -1009,7 +1012,10 @@ export function objectMenu(
       ...(edit && !masked ? [{ label: '✎ Edit', hint: 'Its screen in the live editor: move, resize, restyle, or give it buttons', onclick: edit }] : []),
     ],
     // (Not for hotspots, arrival points and no-go areas: viewers never see them, so a Reveal would do nothing.)
-    verbs: neverShown(el) ? [] : [{ label: shown ? '🙈 Hide from viewers' : '👁 Show to viewers', onclick: () => setObjectShown(game, session, elId, !shown) }],
+    verbs: [
+      ...(neverShown(el) ? [] : [{ label: shown ? '🙈 Hide from viewers' : '👁 Show to viewers', onclick: () => setObjectShown(game, session, elId, !shown) }]),
+      ...(make && !masked ? [make] : []),
+    ],
     // (Off its screen, for this game: the editor's object stays. The Delete key takes off the object whose card is open.)
     delete: { label: '🗑 Remove', ...(cardOpen ? { keys: 'Delete' } : {}), onclick: () => removed(removeObject(game, session, elId, oneWindow) ?? '') },
   });
