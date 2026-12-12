@@ -34,7 +34,7 @@
     type World,
     type WorldState,
   } from '../../lib/model';
-  import { addStat, chipAtZero, logged, playerFields, statValue } from '../../lib/toolset';
+  import { addStat, chipAtZero, logged, playerFields, statValue, stepText } from '../../lib/toolset';
   import { chipFacts, chipShown, liveGame, makeUpToken, tokenCount, tokenHeading, uniqueOffer, wornCount } from '../../lib/tokens';
   import { prizeHeldBack } from '../../lib/prizes';
   import InlineAsk from '../host/InlineAsk.svelte';
@@ -449,7 +449,16 @@
           <InlineAsk text={rv.text} ok="👁 Reveal" cancel="Not yet" onok={() => revealNow(a.id)} oncancel={() => (ask = null)} />
         {/if}
       {:else if a.what === 'token'}
-        <TokenAsk {game} {session} ask={a.req} {viewer} oneWindow={hide} onclose={() => (ask = null)} onsay={(t) => say(t)} />
+        <TokenAsk
+          {game}
+          {session}
+          ask={a.req}
+          {viewer}
+          oneWindow={hide}
+          onclose={() => (ask = null)}
+          onsay={(t) => say(t)}
+          onstep={(s) => say(stepText(s, hide))}
+        />
       {:else if f && a.what === 'set' && f.type === 'checkbox'}
         <!-- (A masked Yes/no stat: on or off, never saying which it is now.) -->
         <InlineAsk

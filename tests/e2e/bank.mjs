@@ -655,8 +655,11 @@ try {
   await cardAsk.waitFor();
   assert((await words(cardAsk)).includes('Ann has Mario'), `dropped on Bob’s card: the move asked on the card (${await words(cardAsk)})`);
   assert(!(await inPlayers.locator('[data-bank-ask]').count()), 'not in the Bank');
-  await cardAsk.getByRole('button', { name: 'Cancel' }).click();
+  await cardAsk.locator('[data-ready]').waitFor();
+  await cardAsk.getByRole('button', { name: 'Move' }).click();
   await cardAsk.waitFor({ state: 'detached' });
+  assertEq(await toasted(), 'Ann gives Mario to Bob', 'Move on the card: the move is toasted, as in the Bank');
+  assert(await holds('p2', 'f_mario', 1), 'Bob has Mario');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await dlg.waitFor({ state: 'detached' });
