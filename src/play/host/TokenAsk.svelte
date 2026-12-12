@@ -10,6 +10,7 @@
   import { untrack } from 'svelte';
   import type { ActionEvent, Game, Session } from '../../lib/model';
   import { draftOf, type TokenDraft } from '../../lib/newtoken';
+  import { prizeHeldBack } from '../../lib/prizes';
   import TokenBox from '../../lib/TokenBox.svelte';
   import { changeTonight, liveGame, madeTonight, tokenOf } from '../../lib/tokens';
   import { lastAction, stepText } from '../../lib/toolset';
@@ -74,7 +75,18 @@
 {#if edited}
   {@const f = edited}
   {#key f.id}
-    <TokenBox draft={draftOf(f)} game={liveGame(game, session)} {viewer} self={f.id} heading="✎ {f.name}" ok="Save" onmake={save} oncancel={onclose}>
+    <!-- (A prize viewers haven't seen is "Pick another name", as in the New token box: never “Crown” is a token already.) -->
+    <TokenBox
+      draft={draftOf(f)}
+      game={liveGame(game, session)}
+      {viewer}
+      heldBack={(other) => prizeHeldBack(game, session, other, viewer)}
+      self={f.id}
+      heading="✎ {f.name}"
+      ok="Save"
+      onmake={save}
+      oncancel={onclose}
+    >
       {#snippet more()}
         <!-- (💾 Keep for next time: the token as it is now, saved; Save first to keep a change.) -->
         {@const k = keepItem(game, session, f.id, oneWindow, onsay)}

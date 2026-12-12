@@ -3,7 +3,8 @@
 // right-click › ＋ Give a token… opens the 💠 New token box ("For Bob") in the 🏦 Bank's box on the tools row; made, the
 // token is tonight's, on the plates, and the 🏦 chip is there from then on. Shift+B before then says where to go. A
 // token made tonight has ✎ This token… on its menu (its box again: a rename, 🔒 Host only), and in one window a 🔒
-// token's name answers "Pick another name". A tile's picture or words on the stage › 💠 Make it a token… (never on a
+// token's name answers "Pick another name", and so does a prize viewers haven't seen, in the New token box and in ✎ This
+// token… alike. A tile's picture or words on the stage › 💠 Make it a token… (never on a
 // covered one until it's shown): the box, its name empty for a picture whose file is "secret-boss.png", the picker gets
 // it, it's on their plate, and the tile's 💠 Give row lists it as given; 💾 Keep for next time on its menu writes it
 // into the editor's game, the picture giving it there.
@@ -96,9 +97,10 @@ const words1 = (/** @type {string} */ id, /** @type {string} */ text, /** @type 
 
 /**
  * The classic game, no tokens, three players, the first tile's question showing a boss picture, a covered one and the
- * words "Golden Banana", then ▶ Play and Start in one window, until its board shows.
+ * words "Golden Banana", then ▶ Play and Start in one window, until its board shows. `crown`: the game has a token Crown,
+ * a 💠 Prize on the second tile's slide (not shown yet).
  */
-async function play() {
+async function play({ crown = false } = {}) {
   if (page.url().startsWith('file:')) page = await fresh();
   await page.goto(pathToFileURL(file).href);
   await addClassicRounds(page);
@@ -124,6 +126,11 @@ async function play() {
     picture('el_hid', 'm_hid', 600, { cover: { look: 'card' } }),
     words1('el_words', 'Golden Banana', 1100),
   ];
+  if (crown) {
+    game.statFields = [{ id: 'crown', name: 'Crown', type: 'number', start: 0, min: 0, max: 1, audience: 'sheet', unique: true, onPlates: true }];
+    const second = game.rounds[0].categories[0].clues[1];
+    second.questionSlide.elements = [...second.questionSlide.elements, picture('el_crown', 'm_hid', 600, { gives: { token: 'crown' } })];
+  }
   await openGameFile(page, { name: 'Plain.brainrot', mimeType: 'application/zip', buffer: await packGame(game, PICS) });
   await page.getByRole('button', { name: 'Open anyway' }).click();
   await page.getByText(/^Opened “/).waitFor();
@@ -323,6 +330,27 @@ try {
   await nameBox().fill('shroom');
   assertEq(await words(tokenBox().locator('[data-token-said]')), 'Pick another name', 'one window: a 🔒 token’s name answers “Pick another name”');
   assert(await tokenBox().getByRole('button', { name: '＋ Make token' }).isDisabled(), 'its button off');
+  await page.keyboard.press('Escape');
+
+  section('One window: ✎ This token… renamed to a prize viewers haven’t seen answers “Pick another name”, never naming it');
+  await play({ crown: true });
+  await plateMenu('p2', '＋ Give a token…');
+  await box().waitFor();
+  await box().getByRole('button', { name: '＋ New token…' }).click();
+  await nameBox().fill('crown');
+  assertEq(await words(tokenBox().locator('[data-token-said]')), 'Pick another name', 'the New token box: the unseen prize’s name refused');
+  await nameBox().fill('Mushroom');
+  await nameBox().press('Enter');
+  assertEq(await toasted(), 'Bob gets Mushroom (new)', 'Bob gets tonight’s Mushroom');
+  await holds('p2', 'mu_1', 1);
+  if (!(await box().count())) await plateMenu('p2', '＋ Give a token…');
+  await box().getByRole('button', { name: 'Mushroom: who has it' }).click();
+  await openMenu(page).locator('.mrow', { hasText: 'Bob · 1' }).locator('button.rname').click();
+  await openMenu(page).getByRole('menuitem', { name: '✎ This token…' }).click();
+  await tokenBox().waitFor();
+  await nameBox().fill('crown');
+  assertEq(await words(tokenBox().locator('[data-token-said]')), 'Pick another name', '✎ This token…: the same answer, not “Crown” is a token already');
+  assert(await tokenBox().getByRole('button', { name: 'Save' }).isDisabled(), 'its Save off');
   await page.keyboard.press('Escape');
 
   assert(!errors.length, `no page errors (${errors.join(' | ')})`);
