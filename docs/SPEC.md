@@ -721,10 +721,12 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   panel's 🙈 Hidden here row (§6.2), one at a time or all at once.
 - **💠 Prize** (the Inspector's section after it, `ElementBase.gives`, for a picture or a text box on a tile's question
   slides, whatever its Type but 💰 Everyone wagers; never its answer slide or a 🤫 card, nor a Final's, the tiebreaker's or a
-  slides round's): Not a prize · each token players hold · **＋ New token from this picture…** (a picture's; its box for the
-  token's name is always empty to start with, as the name reaches the plates on stream and a file's name must not; the
-  token is one of a kind, on the plates, in the next color, with the picture, as 💠 Tokens ▾ above the slide makes one; a name the game has already links that token,
-  with a toast). A token players can have several of has **How many**. ⧉ Duplicate slide copies it; ＋ Add slide's empty
+  slides round's): Not a prize · each token players hold · **＋ New token from this picture…** (a picture's: the
+  **💠 New token** box, `TokenBox.svelte` with `newtoken.ts`, the same box as everywhere a token is made, docs/HOST-UX-SPEC.md
+  2.2. Its name is always empty to start with, as the name reaches the plates on stream and a file's name must not; its
+  look is the picture; its ticks One of a kind and On the plates start on, 🔒 Host only off; the token is made in the next
+  color. 💠 Tokens ▾ above the slide opens the same box with an emoji box and starting as a count. A name the game has
+  already links that token, said in the box, its button "Use Crown", and a toast). A token players can have several of has **How many**. ⧉ Duplicate slide copies it; ＋ Add slide's empty
   box and one emptied by ⌫ Clear clue or 📥 Import clues have none. What it gives is handed out by hand in play (§6.2, the
   Give group), any of them or none: not the tile's 🎁, which a ✔ Right gives whole and the board tile names (each points at
   the other). In the editor the item wears a badge of it beside its 🙈 one ("💠 Mario", "💠 3 🎟 Tickets", "💠 ⚠" when the token is

@@ -120,10 +120,11 @@ video, audio or YouTube, arranged freely.
   screen each object has the same select in its panel (and **🙈 Hidden in play ▸** in its right-click menu), and a
   hidden object under a card or a blur shows as that to viewers, with no name.
 - **💠 Prize** (a picture or a text box on a tile's question slides): a token you hand out yourself in play. Pick the token,
-  or **＋ New token from this picture…** and type its name (one of a kind, on the plates, with that picture). It wears
-  a 💠 badge here, and none in play.
+  or **＋ New token from this picture…**: the **💠 New token** box asks its name (empty to start: a file's name never
+  fills it), shows its look (this picture) and has three ticks, **One of a kind** and **On the plates** (both on) and
+  **🔒 Host only**. It wears a 💠 badge here, and none in play.
 - **💠 Tokens ▾** (above a tile's question slides) puts a token's picture on the slide, already set to give it, or makes a
-  new token and puts that there.
+  new token in the same box (with an emoji instead of a picture, and starting as a count) and puts that there.
 
 ### Prizes: pictures that give tokens
 

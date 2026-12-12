@@ -6,7 +6,7 @@
   import { playRange, playsAt, playsStep, playsText } from '../../lib/editing';
   import { itemFileMissing, mediaUrls } from '../../lib/media.svelte';
   import { goTo } from '../../lib/nav.svelte';
-  import type { AudioEl, CoverLook, EmbedEl, EntranceType, Fit, Game, SlideElement, SoundShows, TextEl, VideoEl } from '../../lib/model';
+  import type { AudioEl, CoverLook, EmbedEl, EntranceType, Fit, Game, SlideElement, SoundShows, StatField, TextEl, VideoEl } from '../../lib/model';
   import { COVER_LABEL_MAX } from '../../lib/model';
   import { SOUND_SHOWS, soundShows } from '../../lib/soundonly';
   import { DRIVE_SHARE_HINT, embedName, formatWhen, linkHost } from '../../lib/links';
@@ -27,8 +27,9 @@
   import { rewardsOffered } from '../../lib/rewards';
   import { playerTokens } from '../../lib/toolset';
   import { tokenHeading } from '../../lib/visibility';
-  import { canGive, lostPrize, usePrizeToken } from '../prizetoken';
-  import TokenNameBox from '../TokenNameBox.svelte';
+  import { tokenDraft, type TokenDraft } from '../../lib/newtoken';
+  import TokenBox from '../../lib/TokenBox.svelte';
+  import { canGive, lostPrize, makeToken as giveNewToken } from '../prizetoken';
 
   let {
     el,
@@ -229,12 +230,14 @@
     naming = null;
     void tick().then(() => prizeBox?.focus());
   }
-  function makeToken(name: string): void {
-    if (el.kind !== 'image') return;
-    // (A picture whose file is gone gives a token with no picture.)
+  /** What the New token box opens with for this picture (one whose file is gone gives a token with no picture). */
+  function draftHere(): TokenDraft {
+    if (el.kind !== 'image') return tokenDraft();
     const file = el.editedMedia ?? el.media;
-    const pic = game.media.some((m) => m.id === file) ? file : undefined;
-    usePrizeToken(name, `Added token “${name}” from a picture`, (f) => (el.gives = { token: f.id }), pic);
+    return tokenDraft({ kind: 'image', media: game.media.some((m) => m.id === file) ? file : undefined });
+  }
+  function makeToken(draft: TokenDraft, had?: StatField): void {
+    giveNewToken(draft, `Added token “${draft.name.trim()}” from a picture`, (f) => (el.gives = { token: f.id }), had);
     named();
   }
 
@@ -750,7 +753,7 @@
         {#if el.kind === 'image'}<option value={NEW_TOKEN}>＋ New token from this picture…</option>{/if}
       </select>
       {#if naming === el.id}
-        <TokenNameBox hint="One of a kind, on the plates, with this picture. Change that in 💠 Tokens & stats." onmake={makeToken} oncancel={named} />
+        <TokenBox draft={draftHere()} {game} onmake={makeToken} oncancel={named} />
       {:else if el.gives}
         {#if prize && !prize.unique}
           <label class="field">How many<NumField min={1} bind:value={() => el.gives?.qty ?? 1, (n) => setGivesQty(el, n)} fallback={1} /></label>

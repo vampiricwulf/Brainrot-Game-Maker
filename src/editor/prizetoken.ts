@@ -1,11 +1,12 @@
-// 💠 Prizes in a tile's editor (docs/JUST-SLIDES-SPEC.md, area G): what a picture or words that give a token say of it, and
-// the one way a token is made from a tile's slide (the 💠 Prize section's "New token from this picture…", and 💠 Tokens ▾ ›
-// ＋ Add new token… above the slide).
-import { editedGame, toast } from '../lib/app.svelte';
+// 💠 Prizes in a tile's editor (docs/JUST-SLIDES-SPEC.md, area G): what a picture or words that give a token say of it; and
+// the one way the editor makes a token from the New token box (TokenBox.svelte: a tile's prize, a screen's pile, a list's
+// ＋ New token…).
+import { app, editedGame, toast } from '../lib/app.svelte';
 import { freeSpot } from '../lib/editing';
 import { step } from '../lib/history.svelte';
 import type { Game, Id, SlideElement, StatField } from '../lib/model';
-import { newPrizeToken, prizeProblem, prizeQty, tokenNamed } from '../lib/prizes';
+import { addToken, tokenNamed, type TokenDraft } from '../lib/newtoken';
+import { prizeProblem, prizeQty } from '../lib/prizes';
 import { HOST_VIEWER, tokenWords } from '../lib/visibility';
 import { tokenItem } from './tokenitem';
 
@@ -34,21 +35,31 @@ export function prizeItem(f: StatField, on: readonly SlideElement[] = []): Slide
 }
 
 /**
- * The token called `name` given to `use`: a new one (on the plates, one of a kind, with the picture `media`), in one step
- * called `label`; or the one of that name this game has, with a toast that says so. That one with no picture of its own,
- * called with a picture, takes it as its picture in the same step (HOST-UX-SPEC 1.8).
+ * The token a New token box made (`draft`, or `had`, the one of its name the game has: TokenBox's onmake) given to `use`:
+ * a new one added to the game being edited, in one step called `label`; or the one of that name this game has, with a
+ * toast that says so. That one with no picture of its own, given a draft with a picture, takes it as its picture in the
+ * same step (HOST-UX-SPEC 1.8). Live in play (✎ Edit screen) there's no editor history: no step. Returns the token.
  */
-export function usePrizeToken(name: string, label: string, use: (f: StatField) => void, media?: Id): void {
+export function makeToken(draft: TokenDraft, label: string, use: (f: StatField) => void, had?: StatField): StatField {
   const game = editedGame();
-  const was = tokenNamed(game, name);
-  if (!was) return step(label, () => use(newPrizeToken(game, name, media).f));
+  const run = <T>(name: string | null, fn: () => T): T => (app.editGame ? fn() : step(name, fn));
+  const was = had ?? tokenNamed(game, draft.name);
+  if (!was)
+    return run(label, () => {
+      const f = addToken(game, draft);
+      use(f);
+      return f;
+    });
+  const media = draft.look === 'picture' ? draft.icon : undefined;
   if (media && !was.icon) {
-    step(`“${was.name}” gets this picture, which gives it`, () => {
+    run(`“${was.name}” gets this picture, which gives it`, () => {
       was.icon = media;
       use(was);
     });
-    return void toast(`“${was.name}” is a token already: this picture gives it now, and is its picture`);
+    toast(`“${was.name}” is a token already: this picture gives it now, and is its picture`);
+    return was;
   }
-  step(null, () => use(was));
-  toast(`“${was.name}” is a token already: this picture gives it now`);
+  run(null, () => use(was));
+  toast(`“${was.name}” is a token already: this ${draft.look === 'picture' ? 'picture gives' : 'gives'} it now`);
+  return was;
 }

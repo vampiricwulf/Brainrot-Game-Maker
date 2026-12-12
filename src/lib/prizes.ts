@@ -12,7 +12,8 @@ import { whoPickedTile } from './picker';
 import { askedUp, clueMarks, clueSlideIndex } from './session';
 import { coverLabel, roundSlideOnStage } from './stageitems';
 import { moveToken, pileFits, pileStep, tokenCount, tokenOf, uniqueOffer } from './tokens';
-import { addStat, chipAtZero, holderName, logged, newStatField, nextTokenColor, playerTokens, statNumber, statRoom } from './toolset';
+import { addToken, tokenDraft, tokenNamed } from './newtoken';
+import { addStat, chipAtZero, holderName, logged, statNumber, statRoom } from './toolset';
 import { allSlides } from './usage';
 import { authored, baseGame, HOST_VIEWER, liveGame, PANEL_VIEWER, statSeenBy, tokenWords, type Viewer } from './visibility';
 
@@ -33,31 +34,17 @@ export function setGivesQty(el: SlideElement, n: number): void {
   el.gives = gives;
 }
 
-/** The player token called `name` in this game (any case). */
-export function tokenNamed(game: Game, name: string): StatField | undefined {
-  const key = name.trim().toLowerCase();
-  return playerTokens(game).find((f) => f.name.trim().toLowerCase() === key);
-}
+export { tokenNamed };
 
 /**
  * The token a prize made on a tile's slide gives: the player token of that name this game has (any case), else a new one
- * added to it, on the plates, one of a kind, in the next color, with the picture `media` (none: no picture). `had`: it
- * was there already. (No step of its own: inside the editor's.)
+ * made as the New token box makes one from a picture (newtoken.ts: on the plates, one of a kind, in the next color), with
+ * the picture `media` (none: no picture). `had`: it was there already. (No step of its own: inside the editor's.)
  */
 export function newPrizeToken(game: Game, name: string, media?: Id): { f: StatField; had: boolean } {
   const was = tokenNamed(game, name);
   if (was) return { f: was, had: true };
-  const f: StatField = {
-    ...newStatField(name.trim()),
-    min: 0,
-    audience: 'sheet',
-    onPlates: true,
-    unique: true,
-    ...(media ? { icon: media } : {}),
-    color: nextTokenColor(game),
-  };
-  game.statFields = [...(game.statFields ?? []), f];
-  return { f: game.statFields.at(-1)!, had: false };
+  return { f: addToken(game, { ...tokenDraft({ kind: 'image', media }), name }), had: false };
 }
 
 /** Why what an item gives gives nothing (its token deleted, a stat, or not each player's own), or null: it's a prize. */

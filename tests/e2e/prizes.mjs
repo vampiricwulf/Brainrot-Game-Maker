@@ -627,7 +627,7 @@ try {
   const prize = dlg.locator('[data-prize-settings]');
   const prizeBox = prize.getByRole('combobox', { name: 'Prize', exact: true });
   const nameBox = dlg.locator('[data-token-name]');
-  const nameField = nameBox.getByRole('textbox', { name: 'New token’s name' });
+  const nameField = nameBox.getByRole('textbox', { name: 'Name', exact: true });
   const makeIt = nameBox.getByRole('button', { name: '＋ Make token' });
   const badges = dlg.locator('.gives-badge');
   /** Every 💠 badge on the slide reads so, in the slide's order. @param {string[]} want @param {string} msg */
@@ -660,8 +660,15 @@ try {
   await nameField.waitFor();
   assertEq(
     [await nameField.inputValue(), await nameField.getAttribute('placeholder'), await makeIt.isDisabled()],
-    ['', null, true],
-    'its name box is empty, ＋ Make token greyed',
+    ['', 'Its name', true],
+    'its name box is empty (“Its name” its placeholder), ＋ Make token greyed',
+  );
+  /** The New token box's ticks: One of a kind, On the plates, 🔒 Host only. @param {import('playwright-core').Locator} box */
+  const ticks = (box) => Promise.all(['One of a kind', 'On the plates', '🔒 Host only'].map((t) => box.getByRole('checkbox', { name: t }).isChecked()));
+  assertEq(
+    [await line(nameBox.locator('[data-token-look]')), await nameBox.locator('[data-token-look] img').count(), await ticks(nameBox)],
+    ['Look: this picture', 1, [true, true, false]],
+    'its look is this picture (its thumbnail beside it); one of a kind and on the plates, not 🔒',
   );
   await until(() => nameField.evaluate((e) => e === document.activeElement), { what: 'the keys in the name box' });
   await ed.keyboard.press('Enter');
@@ -711,6 +718,18 @@ try {
   await openMenu(ed).getByRole('menuitem', { name: '＋ Add new token…' }).click();
   await nameField.waitFor();
   assertEq([await nameField.inputValue(), await makeIt.isDisabled()], ['', true], '＋ Add new token… asks its name first, in an empty box');
+  assertEq(
+    [await nameBox.getByRole('textbox', { name: 'Emoji' }).getAttribute('placeholder'), await ticks(nameBox)],
+    ['🍄', [false, true, false]],
+    'with nothing to make it from: an emoji box, and a count on the plates',
+  );
+  await nameField.fill('toad');
+  assertEq(
+    [await line(nameBox.locator('[data-token-said]')), await line(nameBox.getByRole('button', { name: /Toad|Make token/ }))],
+    ['“Toad” is a token already: this uses it', 'Use Toad'],
+    'a name the game has says it uses that token',
+  );
+  await nameField.fill('');
   await ed.keyboard.press('Escape');
   await nameBox.waitFor({ state: 'detached' });
   assertEq([await dlg.count(), await badges.count()], [1, 3], 'Esc puts the box away: nothing made, the tile’s window still open');
@@ -755,7 +774,7 @@ try {
   await dlg.locator('[data-layer] button.name', { hasText: WARIO }).first().click();
   const gave = await prizeBox.inputValue();
   await prizeBox.selectOption({ label: '＋ New token from this picture…' });
-  await prize.getByRole('textbox', { name: 'New token’s name' }).fill('Peach');
+  await prize.getByRole('textbox', { name: 'Name', exact: true }).fill('Peach');
   await ed.keyboard.press('Escape');
   await prize.locator('[data-token-name]').waitFor({ state: 'detached' });
   assertEq([await prizeBox.inputValue(), await newToken.count(), await dlg.count()], [gave, 1, 1], 'Esc in the Prize section’s name box puts that one away');
@@ -765,8 +784,10 @@ try {
   await tokensBtn.click();
   await openMenu(ed).getByRole('menuitem', { name: '＋ Add new token…' }).click();
   await nameField.fill(DAISY);
-  await ed.keyboard.press('Enter');
-  await badgesSay(['💠 2 🎟 Tickets', `💠 ${WARIO}`, `💠 ${WARIO}`, `💠 ${DAISY}`], 'named, it’s on the slide as a prize');
+  // (A bare name starts as a count: ticked one of a kind, it's made one.)
+  await nameBox.getByRole('checkbox', { name: 'One of a kind' }).check();
+  await nameField.press('Enter');
+  await badgesSay(['💠 2 🎟 Tickets', `💠 ${WARIO}`, `💠 ${WARIO}`, `💠 ${DAISY}`], 'named and ticked one of a kind, it’s on the slide as a prize');
   await lastStep(`Added token “${DAISY}” and its prize on this slide`);
   // (The slide's own words: the badge over them reads the same.)
   await dlg.locator('.text .inner', { hasText: `💠 ${DAISY}` }).waitFor();

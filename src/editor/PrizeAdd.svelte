@@ -1,15 +1,16 @@
 <!--
   💠 Tokens ▾ above a tile's question slide: a token put on it as a 💠 Prize, its picture (or its words) already set to give
-  it. ＋ Add new token… asks its name first, in a box under the button, as the Prize section's "New token from this picture…"
-  does: both make the same kind of token.
+  it. ＋ Add new token… opens the New token box (TokenBox) under the button, as the Prize section's line does.
 -->
 <script lang="ts">
   import { tick } from 'svelte';
   import { anchored } from '../lib/anchored';
   import { topModal } from '../lib/modal';
-  import type { Slide, SlideElement } from '../lib/model';
-  import { prizeItem, usePrizeToken } from './prizetoken';
-  import TokenNameBox from './TokenNameBox.svelte';
+  import { editedGame } from '../lib/app.svelte';
+  import type { Slide, SlideElement, StatField } from '../lib/model';
+  import { tokenDraft, type TokenDraft } from '../lib/newtoken';
+  import TokenBox from '../lib/TokenBox.svelte';
+  import { makeToken, prizeItem } from './prizetoken';
   import TokensAdd from './TokensAdd.svelte';
 
   let {
@@ -24,9 +25,9 @@
   let root = $state<HTMLElement>();
   let naming = $state(false);
 
-  function make(name: string): void {
+  function make(draft: TokenDraft, had?: StatField): void {
     naming = false;
-    usePrizeToken(name, `Added token “${name}” and its prize on this slide`, (f) => add(prizeItem(f, slide.elements)));
+    makeToken(draft, `Added token “${draft.name.trim()}” and its prize on this slide`, (f) => add(prizeItem(f, slide.elements)), had);
   }
   function cancel(): void {
     naming = false;
@@ -35,7 +36,8 @@
   /**
    * Esc puts the box away wherever the keys are (it stays open as you click around the slide), and goes no further: it
    * would close the tile's window. Not with a menu, or a window over the slide, open: Esc is theirs. Nor from what puts
-   * itself away with it (a name typed in Layers, the Prize section's name box, 🌐 Link's): a rename would be saved.
+   * itself away with it (a name typed in Layers, a New token box, its own or the Prize section's, 🌐 Link's): a rename
+   * would be saved.
    */
   function onesc(e: KeyboardEvent): void {
     if (!naming || e.key !== 'Escape' || document.querySelector('[role="menu"]')) return;
@@ -59,7 +61,7 @@
   />
   {#if naming}
     <div class="box" use:anchored role="dialog" aria-label="New token" data-takes-esc>
-      <TokenNameBox hint="One of a kind, on the plates. Its picture and the rest: 💠 Tokens & stats." onmake={make} oncancel={cancel} />
+      <TokenBox draft={tokenDraft()} game={editedGame()} onmake={make} oncancel={cancel} />
     </div>
   {/if}
 </div>

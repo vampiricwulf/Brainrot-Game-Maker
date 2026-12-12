@@ -14,6 +14,10 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ## Unreleased
 
+### Changed
+
+- Editor: a tile's new token (💠 Tokens ▾ › ＋ Add new token…, or 💠 Prize › ＋ New token from this picture…) is made in one 💠 New token box that shows its look and has ticks for One of a kind, On the plates and 🔒 Host only. Made from a picture it starts one of a kind and on the plates; from a name alone, with an emoji box, it starts as a count. A name the game has says so, and its button uses that token.
+
 ### Fixed
 
 - Board game: the check before Next turn ▶ now names what a piece passed as well as where it landed, and its button runs both. A passing bonus was never asked about. (5392777)

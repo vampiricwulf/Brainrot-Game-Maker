@@ -1,5 +1,5 @@
 // 💠 Tokens ▾ above a tile's question slide (PrizeAdd): what a token becomes there, and how a new one is made. Drawn on the
-// server, the button and the name box it mounts kept, to be pressed by hand. (Pressed in the page: tests/e2e/prizes.mjs.)
+// server, the button and the New token box it mounts kept, to be pressed by hand. (Pressed in the page: tests/e2e/prizes.mjs.)
 import { render } from 'svelte/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ClueEditor from './ClueEditor.svelte';
@@ -7,12 +7,13 @@ import { tokensMenu, type TokensAddProps } from './TokensAdd.svelte';
 import { app } from '../lib/app.svelte';
 import type { MenuEntry } from '../lib/menustate.svelte';
 import { newGame, newRound, type BoardRound, type Clue, type SlideElement, type StatField } from '../lib/model';
+import { tokenDraft, type TokenDraft } from '../lib/newtoken';
 import { newStatField } from '../lib/toolset';
 
 type Draw = (out: unknown, props: Record<string, unknown>) => void;
 const mounted = vi.hoisted(() => ({
   button: null as unknown,
-  box: null as null | { hint: string; onmake: (name: string) => void },
+  box: null as null | { draft: TokenDraft; onmake: (draft: TokenDraft) => void },
   placed: [] as unknown[],
   /** Press ＋ Add new token… as the button is drawn, so that the box it opens is drawn after it. */
   open: false,
@@ -24,7 +25,7 @@ vi.mock('./TokensAdd.svelte', async (orig) => ({
     if (mounted.open) (props.onnew as () => void)();
   }) satisfies Draw,
 }));
-vi.mock('./TokenNameBox.svelte', () => ({ default: ((_, props) => void (mounted.box = props as typeof mounted.box)) satisfies Draw }));
+vi.mock('../lib/TokenBox.svelte', () => ({ default: ((_, props) => void (mounted.box = props as typeof mounted.box)) satisfies Draw }));
 vi.mock('./slide/SlideEditor.svelte', async (orig) => ({
   ...(await orig<typeof import('./slide/SlideEditor.svelte')>()),
   default: ((out, { tools }) => (tools as ((out: unknown, add: unknown) => void) | undefined)?.(out, (el: unknown) => mounted.placed.push(el))) satisfies Draw,
@@ -83,26 +84,34 @@ describe('💠 Tokens ▾ on a tile’s question slide', () => {
 });
 
 describe('＋ Add new token… there', () => {
-  const named = (name: string) => {
+  const named = (name: string, more: Partial<TokenDraft> = {}) => {
     mounted.open = true;
     button();
-    mounted.box!.onmake(name);
+    mounted.box!.onmake({ ...mounted.box!.draft, name, ...more });
   };
 
-  it('asks its name first: nothing is made by opening the box', () => {
+  it('asks its name first, in the New token box of a bare name: nothing is made by opening it', () => {
     mounted.open = true;
     button();
-    expect(mounted.box?.hint).toBe('One of a kind, on the plates. Its picture and the rest: 💠 Tokens & stats.');
+    expect(mounted.box?.draft).toEqual(tokenDraft());
     expect([app.game.statFields ?? [], mounted.placed]).toEqual([[], []]);
   });
 
-  it('makes it one of a kind, on the plates, with a color and no picture, and puts its words down as a prize', () => {
+  it('makes a count on the plates, with a color and no picture, and puts its words down as a prize (HOST-UX-SPEC 2.2)', () => {
     named('Peach');
     const f = app.game.statFields!.at(-1)!;
-    expect(f).toMatchObject({ name: 'Peach', type: 'number', unique: true, onPlates: true });
+    expect(f).toMatchObject({ name: 'Peach', type: 'number', onPlates: true });
+    expect(f.unique).toBeUndefined();
     expect(f.color).toBeTruthy();
     expect(f.icon).toBeUndefined();
     expect(placed()).toMatchObject({ kind: 'text', text: '💠 Peach', gives: { token: f.id } });
+  });
+
+  it('with its ticks and its emoji as the box has them', () => {
+    named('Shroom', { symbol: '🍄', unique: true, hidden: true });
+    const f = app.game.statFields!.at(-1)!;
+    expect(f).toMatchObject({ name: 'Shroom', symbol: '🍄', unique: true, audience: 'hidden' });
+    expect(placed()).toMatchObject({ kind: 'text', text: '🍄 Shroom', gives: { token: f.id } });
   });
 
   it('a name the game has: that token is put down, none made, and a toast says so', () => {

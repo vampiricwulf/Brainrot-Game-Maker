@@ -5,10 +5,9 @@ import { render } from 'svelte/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ClueEditor from './ClueEditor.svelte';
 import FinalEditor from './FinalEditor.svelte';
-import { lostPrize, prizeBadge, usePrizeToken } from './prizetoken';
+import { lostPrize, makeToken, prizeBadge } from './prizetoken';
 import QuestionBody from './question/QuestionBody.svelte';
 import Inspector from './slide/Inspector.svelte';
-import TokenNameBox from './TokenNameBox.svelte';
 import { app } from '../lib/app.svelte';
 import {
   newFinalRound,
@@ -25,7 +24,9 @@ import {
   type SlideElement,
   type StatField,
 } from '../lib/model';
+import { tokenDraft } from '../lib/newtoken';
 import SlideView from '../lib/slide/SlideView.svelte';
+import TokenBox from '../lib/TokenBox.svelte';
 import { newStatField } from '../lib/toolset';
 
 const mounted = vi.hoisted(() => ({ slide: {} as Record<string, unknown> }));
@@ -169,33 +170,58 @@ describe('the 💠 Prize section', () => {
 });
 
 describe('a new token from a picture', () => {
-  it('its name box starts empty, with its button greyed', () => {
-    const html = render(TokenNameBox, { props: { hint: 'One of a kind', onmake: () => {}, oncancel: () => {} } }).body;
-    expect(html).toContain('New token’s name');
-    expect(/<input[^>]*>/.exec(html)?.[0]).not.toMatch(/value="[^"]|placeholder/);
+  const draw = (draft = tokenDraft({ kind: 'image', media: 'm1' })) =>
+    render(TokenBox, { props: { draft, game: app.game, onmake: () => {}, oncancel: () => {} } }).body;
+
+  it('its name box starts empty, with its button greyed, and says its look and ticks', () => {
+    const html = draw();
+    expect(html).toContain('💠 New token');
+    expect(html).toContain('Name');
+    expect(/<input[^>]*placeholder="Its name"[^>]*>/.exec(html)?.[0]).not.toMatch(/value="[^"]/);
     expect(html).toMatch(/<button[^>]*disabled[^>]*>＋ Make token/);
     expect(html).not.toMatch(/<button[^>]*disabled[^>]*>Cancel/);
+    expect(html).toContain('Look: this picture');
+    // (Made from a thing: one of a kind and on the plates; 🔒 Host only off.)
+    expect(html).toMatch(/<input type="checkbox" checked[^>]*> One of a kind/);
+    expect(html).toMatch(/<input type="checkbox" checked[^>]*> On the\s+plates/);
+    expect(html).toMatch(/<input type="checkbox"(?![^>]*checked)[^>]*\/> 🔒\s+Host only/);
+  });
+
+  it('a bare name has an emoji box and starts as a count; one window has no 🔒 tick', () => {
+    const bare = render(TokenBox, { props: { draft: tokenDraft(), game: app.game, oneWindow: true, onmake: () => {}, oncancel: () => {} } }).body;
+    expect(bare).toMatch(/Emoji<input[^>]*placeholder="🍄"/);
+    expect(bare).toMatch(/<input type="checkbox"(?![^>]*checked)[^>]*> One of a kind/);
+    expect(bare).not.toMatch(/\/> 🔒\s+Host only/);
+    expect(bare).toContain('🔒 Host only: from its menu afterwards (what you type here is on stream)');
+  });
+
+  it('a name the game has says so, and its button uses it', () => {
+    app.game.statFields = [mario()];
+    const html = draw({ ...tokenDraft({ kind: 'text', text: 'mario' }) });
+    expect(html).toContain('“Mario” is a token already: this uses it');
+    expect(html).toMatch(/<button[^>]*>Use Mario/);
   });
 
   it('a name this game has gives that token, and says so; one with no picture takes this one (HOST-UX-SPEC 1.8)', () => {
+    const pic = (name: string) => ({ ...tokenDraft({ kind: 'image', media: 'm1' }), name });
     app.game.statFields = [{ ...mario(), icon: 'm0' }];
     const got: string[] = [];
-    usePrizeToken(' mario ', 'Added token “mario” from a picture', (f) => got.push(f.id), 'm1');
+    makeToken(pic(' mario '), 'Added token “mario” from a picture', (f) => got.push(f.id));
     expect([got, app.game.statFields.length, app.game.statFields[0].icon]).toEqual([['mario'], 1, 'm0']);
     expect(app.toast).toBe('“Mario” is a token already: this picture gives it now');
     // (A Mario with no picture: this picture is his now, in the same step.)
     app.game.statFields = [mario()];
-    usePrizeToken('MARIO', 'Added token “MARIO” from a picture', (f) => got.push(f.id), 'm1');
+    makeToken(pic('MARIO'), 'Added token “MARIO” from a picture', (f) => got.push(f.id));
     expect([got, app.game.statFields.length, app.game.statFields[0].icon]).toEqual([['mario', 'mario'], 1, 'm1']);
     expect(app.toast).toBe('“Mario” is a token already: this picture gives it now, and is its picture');
-    // (Words, no picture: none set.)
+    // (A bare name, no picture: none set.)
     app.game.statFields = [mario()];
-    usePrizeToken('Mario', 'Added token “Mario” and its prize on this slide', (f) => got.push(f.id));
-    expect([app.game.statFields[0].icon, app.toast]).toEqual([undefined, '“Mario” is a token already: this picture gives it now']);
+    makeToken({ ...tokenDraft(), name: 'Mario' }, 'Added token “Mario” and its prize on this slide', (f) => got.push(f.id));
+    expect([app.game.statFields[0].icon, app.toast]).toEqual([undefined, '“Mario” is a token already: this gives it now']);
     app.toast = '';
-    usePrizeToken('Peach', 'Added token “Peach” from a picture', (f) => got.push(f.name), 'm1');
+    makeToken(pic('Peach'), 'Added token “Peach” from a picture', (f) => got.push(f.name));
     expect(got.at(-1)).toBe('Peach');
-    expect(app.game.statFields.at(-1)).toMatchObject({ name: 'Peach', icon: 'm1', unique: true, onPlates: true });
+    expect(app.game.statFields.at(-1)).toMatchObject({ name: 'Peach', icon: 'm1', unique: true, onPlates: true, audience: 'sheet' });
     expect(app.toast).toBe('');
   });
 });
