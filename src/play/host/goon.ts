@@ -7,7 +7,8 @@
  * never a box's, so it works with the host panel hidden too.
  *
  * No blue button (null): a board with tiles left, an RPG round, ✎ Edit board, and the end screen (a tie is settled in its
- * box). A board game's turn is Next turn ▶, and one check walks it: the roll, the move, the landing.
+ * box). A board game's blue button walks its turn (HOST-UX-SPEC 3.2): the roll, the move, the way, what the move owes,
+ * then Next turn ▶.
  */
 import { describeAction as actionWords, onCard, scoreWords } from '../../lib/actions';
 import { currentPlayer, HOP_MS, spaceById, spaceShown, waysOn } from '../../lib/boardgame';
@@ -58,7 +59,7 @@ import {
 import { isRespin, needsSource, sliceLabel } from '../../lib/tools';
 import { boardNow, decidingAction, isMover, landingRan, moverDiceName, moverResult, passOwed, passRan } from '../boardgame/bgops';
 import { awardJob } from '../flow';
-import { CHECK_GUARD_MS } from './guard';
+import { CHECK_GUARD_MS, KEY_GUARD_MS } from './guard';
 import type { FlowPlace } from './slots.svelte';
 import { CHECK, FLOW, VERBS, type FlowVerb, type Verb } from './verbs';
 import { keyNote } from '../../lib/touch.svelte';
@@ -66,8 +67,13 @@ import { keyNote } from '../../lib/touch.svelte';
 /** Keys and clicks on the check are ignored this long after it opens (Esc isn't): a fast N, N or a double-click can't skip it. */
 export { CHECK_GUARD_MS };
 
-/** The kinds of item a host can tell the check not to ask about again this game. */
-export type QuietKind = NonNullable<Session['goonQuiet']>[number];
+/**
+ * The kinds of item a host can tell the check not to ask about again this game. (A show kept with a board game's
+ * 'landing' or 'roll' ticked reads them: they mean nothing since its blue button walks the turn, HOST-UX-SPEC 3.2.)
+ */
+export type QuietKind = Exclude<NonNullable<Session['goonQuiet']>[number], 'landing' | 'roll'>;
+/** A kind the check can still be told not to ask about (not a board game's old 'landing' or 'roll'). */
+export const liveQuiet = (k: NonNullable<Session['goonQuiet']>[number]): k is QuietKind => k !== 'landing' && k !== 'roll';
 
 /** A fix in the check: it does a box's action, then goes on (`go`), closes the check (`close`), or stays (`keep`). */
 export type Quick = {
@@ -125,8 +131,6 @@ export type LeftItem = {
   enterSay?: string;
   /** Set by mergeItems once it's done elsewhere: its ticked line. */
   done?: string;
-  /** What's said when its kind is silenced and going on skips it (quietSkips): a landing's “Coin’s actions didn’t run…”. */
-  skipSay?: string;
 };
 
 /**
@@ -134,7 +138,8 @@ export type LeftItem = {
  * or the board); 'popreveal': a question pop-up's answer; 'ddshow': a Daily Double's question. The Final: 'finalshow',
  * its question (from the wagers); 'finalreveal', its answer; 'reveals', the reveals start; 'spot', the spotlit player's
  * answer or wager, or the next player; 'finish', on past the Final. The tiebreaker's 'results': back to them. A board
- * game's 'turn': the next player's.
+ * game's 'turn': the next player's (what the move owes first, when all of it is instant); 'turnstep': the turn's own
+ * steps, which never ask (the roll, the move, the way, what the move owes that waits for the host).
  */
 export type StepId =
   | 'intro'
@@ -153,7 +158,11 @@ export type StepId =
   | 'spot'
   | 'finish'
   | 'results'
-  | 'turn';
+  | 'turn'
+  | 'turnstep';
+
+/** A quiet button beside the blue one: ◀ Previous turn, a board game's Skip. */
+export type Also = { verb: Verb; run: () => void };
 
 /** The blue button's step: its words (FLOW only), what it does, and how its keys go. */
 export type Step = {
@@ -176,8 +185,8 @@ export type Step = {
   tool?: 'spin' | 'roll';
   /** What's over the stage, in words, where the step puts it away ("question" for a pop-up): the teach line's Esc. */
   what?: string;
-  /** Quiet buttons beside it, another flow step and not a copy: ◀ Previous turn beside Next turn ▶. */
-  also?: { verb: Verb; run: () => void }[];
+  /** Quiet buttons beside it, another flow step and not a copy: ◀ Previous turn beside Next turn ▶, a turn's Skip. */
+  also?: Also[];
   /** The check's heading once nothing's left, where it isn't "✓ Nothing left": "✓ Ann’s turn is played". */
   nothing?: string;
   /** A slice's or a face's ↔ Move that puts the tool away, in its button's words ("Back 3 spaces"): its "… without it". */
@@ -270,9 +279,11 @@ export type GoActs = {
   boardMove: (steps: number, way?: Id) => void;
   /**
    * What the turn's move owes, for whoever moved: the passed spaces' "when passed" lists not run yet, each its own step,
-   * then the landing's actions (as its ▶ Run all or ▶ Start does).
+   * then the landing's actions (as its ▶ Run all or ▶ Start does); `next`: then the next turn, once nothing is owed.
    */
-  boardOwed: () => void;
+  boardOwed: (next?: boolean) => void;
+  /** Skip: the next turn, what's owed not run; `said`: the toast that says so (“Coin’s actions didn’t run”). */
+  skipTurn: (said: string | null) => void;
   /** 🏅 Rank opens on this ranked cover (as uncovering it did). */
   rank: (cover: Id) => void;
 };
@@ -628,21 +639,6 @@ function tiebreakerStep(c: GoCtx): Step | null {
   if (pos && !answerShowing(s) && pos.at < pos.of) return n(FLOW.nextSlide(pos.at, pos.of), 'slide', c.act.slide, { flow: 'pager' });
   if (!answerShowing(s)) return n(FLOW.reveal, 'reveal', c.act.reveal, { reveals: true, flow: 'reveal' });
   return n(FLOW.backToResults, 'results', c.act.tbBack, { flow: 'done' });
-}
-
-/**
- * A board game's turn: Next turn ▶ (◀ Previous turn quiet beside it), greyed while its dice roll or its wheel turns. None
- * while ✎ Edit board is open (✓ Done editing is in its panel), nor under the round's title card (its intro's step).
- */
-function turnStep(c: GoCtx): Step | null {
-  const t = turnOf(c);
-  if (!t || c.board?.editing) return null;
-  const who = t.id ? name(c, t.id) : null;
-  return n(FLOW.nextTurn, 'turn', c.act.nextTurn, {
-    also: [{ verb: VERBS.prevTurn, run: c.act.prevTurn }],
-    ...(who ? { nothing: `✓ ${who}’s turn is played` } : {}),
-    ...(t.rolling ? { busy: `Still ${t.wheel ? 'spinning' : 'rolling'}: wait for it to land` } : {}),
-  });
 }
 
 /** An open clue's step: PARTNER UP!'s, its question slides, the answer, then back to the board. */
@@ -2033,233 +2029,166 @@ type Turn = NonNullable<ReturnType<typeof turnOf>>;
 /** A space's name as the panel may say it (one window: a secret one not revealed yet is “?”). */
 const spaceSay = (c: GoCtx, t: Turn, id: Id) => spaceShown(t.round, spaceSeen(c.session, t.round.id), id, !c.dual);
 
-/** Actions that do their all at once, with nobody to choose: they run, and the turn goes on, in one click. */
+/** Actions that do their all at once, with nobody to choose: they run, and the turn goes on, in one press. */
 const INSTANT = new Set<Action['do']>(['score', 'stat', 'item', 'sound', 'note', 'reveal', 'hide', 'skip', 'again']);
-// (A Score that's a card waits for the host to confirm it: never "run and go on in one click", MERGES-3-SPEC §S.5.)
+// (A Score that's a card waits for the host to confirm it: never "run and go on in one press", MERGES-3-SPEC §S.5.)
 const instant = (a: Action): boolean => INSTANT.has(a.do) && !onCard(a) && !('who' in a && a.who === 'selected');
 
-/** What a landing action gives, for its line: “+$100 to Ann”. (Never a 📝 note: host notes stay off the check.) */
-function actSay(c: GoCtx, t: Turn, a: Action, who: string, on: 'land' | 'pass' = 'land'): string {
+/** What an owed action does, for the blue button: “Coins +2” (to everyone or to the picker said; to whoever moved, not). */
+function owedSay(c: GoCtx, t: Turn, a: Action, on: 'land' | 'pass'): string {
   const what = actionWords(c.game, a, on, false, c.dual ? undefined : spaceSeen(c.session, t.round.id));
   if (a.do !== 'score' && a.do !== 'stat' && a.do !== 'item') return what;
-  return a.who === 'all' ? `${what} to everyone` : a.who === 'picker' ? `${what} to the picker` : `${what} to ${who}`;
+  return a.who === 'all' ? `${what} to everyone` : a.who === 'picker' ? `${what} to the picker` : what;
 }
 
-/**
- * A board game's turn, at Next turn ▶ (3.4 L): in the turn's order, the roll, then the move (or the way at a fork), then
- * the landing's actions, then a question nobody got points for. The roll, the move and a way stay in the check (keep):
- * it walks the turn. None for a turn that legitimately ends without a move: off the board or in a zone, a slice with no
- * number (“Lose a turn”), nowhere to go.
- */
-function turnItems(c: GoCtx): LeftItem[] {
-  const t = turnOf(c);
-  if (!t || !t.id) return [];
-  const { round, bs } = t;
-  const who = name(c, t.id);
-  const stops = `${who} stops here`;
-  const fork = bs.fork;
-  if (fork) {
-    const at = name(c, fork.playerId);
-    const ways = waysOn(round, fork.at, fork.came ?? bs.prev?.[fork.playerId], fork.stepsLeft < 0);
-    const left = Math.abs(fork.stepsLeft);
-    return [
-      {
-        id: 'way',
-        kind: 'first',
-        // (With the controls hidden, N doesn't drop the steps left: the way is picked on the stage.)
-        hold: true,
-        text: `${at} has ${left} step${left === 1 ? '' : 's'} left: which way?`,
-        lost: `${at} stops here`,
-        enterSay: 'Which way? Click it (or Tab to it): the numbers still pick players',
-        quick: ways.map((w): Quick => ({
-          label: `→ ${spaceSay(c, t, w)}`,
-          then: 'keep',
-          run: () => c.act.boardMove(fork.stepsLeft, w),
-          aria: `${at} goes on toward ${spaceSay(c, t, w)}`,
-        })),
-      },
-    ];
-  }
-  if (!t.moved) {
-    // (Off the board or in a zone, a count is no move; nowhere to go from here, nothing to do.)
-    if (!t.at || !waysOn(round, t.at, bs.prev?.[t.id]).length) return [];
-    if (round.mover.kind === 'step') {
-      const ways = waysOn(round, t.at, bs.prev?.[t.id]);
-      const one = ways.length === 1;
-      return [
-        {
-          id: 'move',
-          kind: 'first',
-          ...(one ? { box: 'turnslot' } : {}),
-          text: one ? `${who} hasn’t moved: → ${spaceSay(c, t, ways[0])}.` : `${who} hasn’t moved: which way?`,
-          lost: stops,
-          ...(one ? {} : { enterSay: 'Which way? Click it (or Tab to it): the numbers still pick players' }),
-          quick: ways.map((w): Quick => ({
-            label: `→ ${spaceSay(c, t, w)}`,
-            ...(one ? { enter: true } : {}),
-            then: 'keep',
-            run: () => c.act.boardMove(1, w),
-            aria: `${who} moves to ${spaceSay(c, t, w)}`,
-          })),
-        },
-      ];
-    }
-    const rollQ = (why?: string): Quick => ({
-      label: t.wheel ? VERBS.boardSpin.label : `${VERBS.boardRoll.label} ${moverDiceName(c.game, round) ?? ''}`.trim(),
-      key: 'D',
-      enter: true,
-      then: 'keep',
-      run: c.act.boardRoll,
-      ...(why ? { why } : {}),
-      aria: t.wheel ? `Spin the movement wheel for ${who}` : `Roll for ${who}`,
-    });
-    if (t.rolling) {
-      const still = `Still ${t.wheel ? 'spinning' : 'rolling'}`;
-      return [
-        {
-          id: 'roll',
-          kind: 'first',
-          quiet: 'roll',
-          box: 'turnslot',
-          text: t.wheel ? 'Spinning…' : 'Rolling…',
-          lost: stops,
-          enterSay: `${still}: Enter moves them once ${t.wheel ? 'it lands' : 'they land'}`,
-          quick: [rollQ(still)],
-        },
-      ];
-    }
-    const n = t.count;
-    if (n) {
-      const back = n < 0;
-      const text = back
-        ? `${who} goes back ${-n}: ⤺ move them back.`
-        : t.rolled
-          ? `${who} ${t.wheel ? 'spun' : 'rolled'} ${n}: ▶ move them.`
-          : `${who} has ${n} to go: ▶ move them.`;
-      return [
-        {
-          id: 'move',
-          kind: 'first',
-          box: 'turnslot',
-          text,
-          lost: stops,
-          quick: [
-            {
-              label: `${back ? `⤺ Move ${who} back` : `▶ Move ${who}`}: ${Math.abs(n)}`,
-              enter: true,
-              then: 'keep',
-              run: () => c.act.boardMove(n),
-              aria: `Move ${who} ${back ? 'back ' : ''}${Math.abs(n)} space${Math.abs(n) === 1 ? '' : 's'}`,
-            },
-          ],
-        },
-      ];
-    }
-    // (The wheel landed on a slice that names no number: that's their turn.)
-    if (c.board?.noNumber !== null && c.board?.noNumber !== undefined) return [];
-    return [
-      {
-        id: 'roll',
-        kind: 'first',
-        quiet: 'roll',
-        box: 'turnslot',
-        text: `${who}’s turn: ${t.wheel ? '🎡 spin' : '🎲 roll'}, then ▶ move.`,
-        lost: stops,
-        quick: [rollQ()],
-      },
-    ];
-  }
-  return [...landingItems(c, t), ...questionItems(c, t)];
-}
+/** The blue button names what a space owes in at most this many characters (more: “▶ Coin: its 3 actions”). */
+export const OWED_MAX = 40;
 
 /**
- * What the turn's move owes, not run yet: the "when passed" lists of the spaces it passed (in the order passed), then
- * its landing's actions. Every one instant, they run and the turn goes on in one click; the landing deciding (a roll, a
- * spin or a question whose outcome the host presses next), the passing runs and it's started; anything that puts
- * something up or asks who, they're run and left to play out. “Moving…” while the piece is still on its way.
+ * What the turn's move owes, not run yet (HOST-UX-SPEC 3.2): the "when passed" lists of the spaces it passed (in the
+ * order passed), then its landing's actions; whether every one of them is instant; and the words the blue button and
+ * its Skip say. Null when nothing's owed (none, all run, a move by hand, at a fork).
  */
-function landingItems(c: GoCtx, t: Turn): LeftItem[] {
+function owedOf(c: GoCtx, t: Turn) {
   const last = t.last;
-  const sp = last?.landed ? spaceById(t.round, last.landed) : undefined;
-  const landList = sp && last && !landingRan(c.session, last) ? (sp.onLand ?? []) : [];
-  const passes = last ? passOwed(t.round, { last }) : [];
-  if (!last || (!landList.length && !passes.length)) return [];
-  const who = name(c, last.playerId);
+  if (!last || t.bs.fork) return null;
+  const sp = last.landed ? spaceById(t.round, last.landed) : undefined;
+  const landList = sp && !landingRan(c.session, last) ? (sp.onLand ?? []) : [];
+  const passes = passOwed(t.round, { last });
+  if (!landList.length && !passes.length) return null;
   /** A space as the panel may say it: one window, a secret space not shown yet is “?”. */
   const shownOf = (id: string) => spaceSay(c, t, id);
-  const shown = sp ? shownOf(sp.id) : '?';
-  // (One space owes: its name, or “its” while it's a secret. Several: “their”.)
-  const owing = [...passes.map((s) => s.id), ...(landList.length && sp && !passes.some((s) => s.id === sp.id) ? [sp.id] : [])];
-  const one = owing.length === 1 ? shownOf(owing[0]) : null;
-  const whose = one === null ? 'their' : one === '?' ? 'its' : `${one}’s`;
-  const Whose = whose === 'their' ? 'Their' : whose === 'its' ? 'Its' : whose;
   const passLists = passes.map((s) => (s.onPass ?? []).filter((a) => !passRan(last, s, a)));
   const all = [...passLists.flat(), ...landList];
-  const decides = landList.length > 1 ? landList.find(decidingAction) : undefined;
-  const instantAll = !decides && all.every(instant);
-  // (An action for the players picked, with nobody picked: their number first, then Enter.)
-  const pick = all.some((a) => 'who' in a && a.who === 'selected') && !c.selected.length ? 'Pick who it’s for first (1–9)' : undefined;
-  // (Skipped, its kind silenced: “Coin’s actions didn’t run…”, a secret space “A space’s”.)
-  const skipWhose = andList(owing.map((id) => (shownOf(id) === '?' ? 'a space’s' : `${shownOf(id)}’s`)));
-  const base = {
-    id: 'landing',
-    kind: 'first' as const,
-    quiet: 'landing' as const,
-    skipSay: CHECK.skipped(skipWhose.charAt(0).toUpperCase() + skipWhose.slice(1), owing.length === 1),
-    anyway: `${FLOW.nextTurn.anyway}: ${whose} actions don’t run`,
-    ...(pick ? { enterSay: 'Pick who it’s for first: their number, then Enter' } : {}),
+  // (One space owes: its name. Several: whoever moved owes them.)
+  const owing = [...passes.map((s) => s.id), ...(landList.length && sp && !passes.some((s) => s.id === sp.id) ? [sp.id] : [])];
+  const one = owing.length === 1 ? shownOf(owing[0]) : null;
+  const allInstant = all.every(instant);
+  const who = name(c, last.playerId);
+  // (An action for the players picked, with nobody picked: their number first.)
+  const pick = all.some((a) => 'who' in a && a.who === 'selected') && !c.selected.length;
+  const things = [
+    ...passLists.flatMap((l) => l.filter((a) => a.do !== 'note').map((a) => owedSay(c, t, a, 'pass'))),
+    ...landList.filter((a) => a.do !== 'note').map((a) => owedSay(c, t, a, 'land')),
+  ];
+  const count = all.filter((a) => a.do !== 'note').length || all.length;
+  const what = one === null ? null : one === '?' ? '?' : one;
+  // The blue button: “▶ Coin: Coins +2 ▶ next turn”, “▶ ?: its actions ▶ next turn”, “▶ Run what Ann owes (3) ▶ next
+  // turn”; something that waits for the host: “▶ Start Coin”.
+  const head = !allInstant
+    ? what === null
+      ? `▶ Start what ${who} owes (${count})`
+      : `▶ Start ${what === '?' ? 'the space' : what}`
+    : what === null
+      ? `▶ Run what ${who} owes (${count})`
+      : what === '?' || !things.length
+        ? `▶ ${what}: its actions`
+        : `▶ ${what}: ${things.join(', ')}`.length > OWED_MAX
+          ? `▶ ${what}: its ${count} action${count === 1 ? '' : 's'}`
+          : `▶ ${what}: ${things.join(', ')}`;
+  const label = allInstant ? `${head} ▶ next turn` : head;
+  const does = what === null ? `what ${who} owes` : what === '?' ? 'what the space does' : `what ${what} does`;
+  const title = allInstant ? `Run ${does}, then the next player’s turn` : `Run ${does}`;
+  // Skip: “Skip Coin” (a secret space: “Skip the space”; several: “Skip them”), and what its toast says didn't run.
+  const whose = owing.map((id) => (shownOf(id) === '?' ? 'a space’s' : `${shownOf(id)}’s`));
+  const didnt = andList([...new Set(whose)]);
+  return {
+    label,
+    title,
+    instant: allInstant,
+    pick,
+    skip: {
+      label: what === null ? 'Skip them' : what === '?' ? 'Skip the space' : `Skip ${what}`,
+      title: `The next turn without running ${what === null ? 'their' : what === '?' ? 'the space’s' : `${what}’s`} actions`,
+      said: `${didnt.charAt(0).toUpperCase()}${didnt.slice(1)} actions didn’t run`,
+    },
   };
-  const label = decides
-    ? `▶ Start ${shown === '?' ? 'the space' : shown}`
-    : instantAll
-      ? whose === 'their'
-        ? '▶ Run them ▶ next turn'
-        : `▶ Run ${whose} actions ▶ next turn`
-      : whose === 'their'
-        ? '▶ Run them'
-        : `▶ Run ${whose} actions`;
-  const run = c.act.boardOwed;
-  const quick = (why = pick): Quick =>
-    decides
-      ? {
-          label,
-          enter: true,
-          then: 'close',
-          run,
-          after: `${shown === '?' ? 'Its' : `${shown}’s`} ${decideWord(decides)}… press the outcome, then ${FLOW.nextTurn.label}${keyNote('N')}`,
-          ...(why ? { why } : {}),
-          aria: `${passes.length ? 'Run what was passed, then start' : 'Start'} ${shown === '?' ? 'the space' : shown}: its ${decideWord(decides)}`,
-        }
-      : instantAll
-        ? { label, enter: true, then: 'go', run, ...(why ? { why } : {}), aria: `Run ${whose} actions, then the next turn` }
-        : {
-            label,
-            enter: true,
-            then: 'close',
-            run,
-            after: `${Whose} actions are on… then ${FLOW.nextTurn.label}${keyNote('N')} when it’s played out`,
-            ...(why ? { why } : {}),
-            aria: `Run ${whose} actions`,
-          };
-  if (t.moving) return [{ ...base, text: 'Moving…', enterSay: 'Still moving: Enter once the piece is there', quick: [quick('Still moving')] }];
-  const gives = instantAll
-    ? [
-        ...passLists.flatMap((l) => l.filter((a) => a.do !== 'note').map((a) => actSay(c, t, a, who, 'pass'))),
-        ...landList.filter((a) => a.do !== 'note').map((a) => actSay(c, t, a, who)),
-      ]
-    : [];
-  // (Passed, a secret space not shown yet is “a space”; the space landed on is said where it was landed on.)
-  const passedNames = passes.filter((s) => s.id !== last.landed).map((s) => (shownOf(s.id) === '?' ? 'a space' : shownOf(s.id)));
-  const did = [
-    ...(passedNames.length ? [`passed ${andList(passedNames)}`] : []),
-    ...(sp && (landList.length || passes.some((s) => s.id === sp.id)) ? [`landed on ${shown}`] : []),
-  ].join(' and ');
-  const text =
-    decides && !passes.length
-      ? `${who} ${did}: its ${decideWord(decides)} ${decides.do === 'question' ? 'hasn’t been asked' : 'hasn’t happened'}.`
-      : `${who} ${did}: ${whose === 'their' ? 'their' : 'its'} actions haven’t run${gives.length ? ` (${gives.join(', ')})` : ''}.`;
-  return [{ ...base, text, quick: [quick()] }];
 }
+
+/** The blue button's hint at a fork (and on a one-space board with several ways on). */
+/** A press of a board game's blue button that ran its step: when, and what the button said then. */
+export type BoardPress = { at: number; label: string };
+
+/**
+ * N or Enter on a board game's blue button at `now` (HOST-UX-SPEC 3.2): within KEY_GUARD_MS of the press that ran the
+ * step before (`was`), with the button saying something else since, the press only says what it is now (true), so a
+ * key held a moment too long never runs a space's actions unseen. A greyed button, or the check open, never asks.
+ */
+export const boardKeyAsks = (was: BoardPress | null, now: number, step: Pick<Step, 'busy' | 'verb'>, checkOpen: boolean): boolean =>
+  !step.busy && !checkOpen && !!was && now - was.at < KEY_GUARD_MS && was.label !== step.verb.label;
+
+export const PICK_WAY = 'Pick the way: an arrow key, its button, or its space on the stage';
+
+/**
+ * A board game's turn (HOST-UX-SPEC 3.2): the blue button walks it. 🎲 Roll ▶ (🎡 Spin ▶), 🎲 Rolling…, ▶ Move Ann: 5,
+ * Moving…, Pick the way, then what the move owes (“▶ Coin: Coins +2 ▶ next turn”, or “▶ Start Coin” for what waits for
+ * the host), then Next turn ▶. ◀ Previous turn quiet beside it, and Skip (“Skip Coin”, “Skip the turn”) where there's
+ * something to skip. None while ✎ Edit board is open (✓ Done editing is in its panel), nor under the round's title card.
+ */
+function turnStep(c: GoCtx): Step | null {
+  const t = turnOf(c);
+  if (!t || c.board?.editing) return null;
+  const prev = { verb: VERBS.prevTurn, run: c.act.prevTurn };
+  const who = t.id ? name(c, t.id) : null;
+  const next = n(FLOW.nextTurn, 'turn', c.act.nextTurn, { also: [prev], ...(who ? { nothing: `✓ ${who}’s turn is played` } : {}) });
+  if (!t.id || !who) return next;
+  const skipTurn: Also = { verb: VERBS.skipTurn, run: () => c.act.skipTurn(null) };
+  /** A step of the turn: no check, its own words; `busy`: greyed, a press says it; `skip`: Skip beside it (null: none). */
+  const part = (verb: FlowVerb, run: () => void, busy?: string, skip: Also | null = skipTurn): Step =>
+    n(verb, 'turnstep', run, { also: skip ? [prev, skip] : [prev], ...(busy ? { busy } : {}) });
+  const fork = t.bs.fork;
+  if (fork) return part({ label: 'Pick the way' }, () => {}, PICK_WAY);
+  const owed = owedOf(c, t);
+  if (owed) {
+    const skip: Also = { verb: { label: owed.skip.label, title: owed.skip.title }, run: () => c.act.skipTurn(owed.skip.said) };
+    if (t.moving) return part({ label: 'Moving…' }, () => {}, 'Still moving', skip);
+    if (owed.instant && !owed.pick)
+      return n({ label: owed.label, title: owed.title }, 'turn', () => c.act.boardOwed(true), {
+        also: [prev, skip],
+        nothing: `✓ ${who}’s turn is played`,
+      });
+    return part({ label: owed.label, title: owed.title }, () => c.act.boardOwed(), owed.pick ? 'Pick who it’s for first (1–9)' : undefined, skip);
+  }
+  if (t.moving) return part({ label: 'Moving…' }, () => {}, 'Still moving', null);
+  if (t.moved) return next;
+  const { round, bs } = t;
+  // (Off the board or in a zone, a slice with no number (“Lose a turn”), nowhere to go: that's their turn.)
+  if (!t.at) return next;
+  const ways = waysOn(round, t.at, bs.prev?.[t.id]);
+  if (!ways.length) return next;
+  if (round.mover.kind === 'step') {
+    if (ways.length > 1) return part({ label: 'Pick the way' }, () => {}, PICK_WAY);
+    return part({ label: `▶ Move ${who}: 1`, title: `Move ${who} 1 space (Enter)` }, () => c.act.boardMove(1, ways[0]));
+  }
+  if (t.rolling) {
+    const verb = t.wheel ? '🎡 Spinning…' : '🎲 Rolling…';
+    return part({ label: verb }, () => {}, `Still ${t.wheel ? 'spinning' : 'rolling'}: wait for it to land`);
+  }
+  const count = t.count;
+  if (count) {
+    const back = count < 0;
+    const k = Math.abs(count);
+    return part(
+      { label: `${back ? `⤺ Move ${who} back` : `▶ Move ${who}`}: ${k}`, title: `Move ${who} ${back ? 'back ' : ''}${k} space${k === 1 ? '' : 's'} (Enter)` },
+      () => c.act.boardMove(count),
+    );
+  }
+  if (c.board?.noNumber !== null && c.board?.noNumber !== undefined) return next;
+  return part(
+    t.wheel ? { label: '🎡 Spin ▶', title: `Spin for ${who}’s move (D)` } : { label: '🎲 Roll ▶', title: `Roll for ${who}’s move (D)` },
+    c.act.boardRoll,
+  );
+}
+
+/** Spaces in a sentence: “Start”, “Start and Coin”, “Start, Bank and Coin” (never “&”: it reads as one name). */
+const andList = (xs: string[]): string => (xs.length < 2 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
+
+/** A board game's turn at Next turn ▶: a question nobody got points for (the turn's own steps are the blue button's). */
+function turnItems(c: GoCtx): LeftItem[] {
+  const t = turnOf(c);
+  return t?.id ? questionItems(c, t) : [];
+}
+
 /**
  * A landing's score card waiting under the landing box (MERGES-3-SPEC §S.5, the owner's answer (c)): Next turn ▶ asks
  * about it, with its Confirm (once who it's for, and from whom, are chosen) and its Skip; skipped, it's dealt with. Going
@@ -2292,11 +2221,6 @@ function landScoreItems(c: GoCtx): LeftItem[] {
     };
   });
 }
-
-/** Spaces in a sentence: “Start”, “Start and Coin”, “Start, Bank and Coin” (never “&”: it reads as one name). */
-const andList = (xs: string[]): string => (xs.length < 2 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
-
-const decideWord = (a: Action) => (a.do === 'dice' ? 'roll' : a.do === 'wheel' ? 'spin' : 'question');
 
 /** A question worth points that came up this turn and is put away, nobody given any since (as 3.4 A). */
 function questionItems(c: GoCtx, t: Turn): LeftItem[] {
@@ -2378,27 +2302,6 @@ export function doneSay(c: GoCtx, id: string): string | undefined {
     const r = c.round ?? (c.answers ? { ids: c.session.players.map((p) => p.id), seats: c.answers.seats } : null);
     if (r && allIn(c, (p) => !!r.seats[p], r.ids)) return allAnswered(c);
   }
-  const t = turnOf(c);
-  if (!t?.id) return undefined;
-  const who = name(c, t.id);
-  if (id === 'roll') {
-    const n = t.count;
-    if (n) return n < 0 ? `${who} goes back ${-n}` : `${who} ${t.wheel ? 'spun' : 'rolled'} ${n}`;
-    const none = c.board?.noNumber;
-    return none ? `${who}’s spin landed on “${none}”` : undefined;
-  }
-  // (The last mover removed from the show while the check was open: the move left is nobody's.)
-  if (id === 'move' || id === 'way') return `${t.last?.playerId ? name(c, t.last.playerId) : who} moved`;
-  if (id === 'landing') {
-    // (What the move passed ran too: several spaces' are “their”.)
-    const last = t.last;
-    const ran = new Set((Array.isArray(last?.ranPass) ? last.ranPass : []).map((k) => k.split('/')[0]));
-    if (last?.landed && (spaceById(t.round, last.landed)?.onLand?.length || !ran.size)) ran.add(last.landed);
-    if (ran.size > 1) return 'Their actions ran';
-    const sp = [...ran][0];
-    const shown = sp ? spaceSay(c, t, sp) : '?';
-    return shown === '?' ? 'Its actions ran' : `${shown}’s actions ran`;
-  }
   if (id === 'question') return 'Points given';
   return undefined;
 }
@@ -2406,15 +2309,6 @@ export function doneSay(c: GoCtx, id: string): string | undefined {
 /** What going on by `step` would skip or lose now, but the kinds silenced this game. */
 export function leftNow(c: GoCtx, step: Step): LeftItem[] {
   return allLeft(c, step).filter((i) => !quieted(c, i));
-}
-
-/**
- * What going on by `step` now passes over without a word because its kind is silenced this game, said (HOST-UX-SPEC
- * 1.3): a landing's actions (and what the move passed) that won't run, “Coin’s actions didn’t run (landings aren’t asked
- * about). Ctrl+Z, then its buttons in the turn box”.
- */
-export function quietSkips(c: GoCtx, step: Step): string[] {
-  return allLeft(c, step).flatMap((i) => (quieted(c, i) && i.skipSay ? [i.skipSay] : []));
 }
 
 /** What going on by `step` would skip or lose now, the silenced kinds too. */
@@ -2595,8 +2489,6 @@ export function teachLine(check: Pick<Check, 'step' | 'items'> & Partial<Pick<Ch
   // without it". Not with a score effect left: Esc asks about it too.)
   if (check.step.id === 'done') parts.push('Esc on the clue closes it without asking');
   else if (check.step.id === 'tool' && !todo(check.items).some((i) => i.hold)) parts.push(`Esc on the ${check.step.what ?? 'stage'} goes on without asking`);
-  // (Only with a roll or a move left: neither key runs a landing.)
-  if (check.step.id === 'turn' && todo(check.items).some((i) => i.id === 'roll' || i.id === 'move')) parts.push('D rolls and Enter moves at once');
   if (!todo(check.items).every((i) => i.must)) parts.push('Shift+click on the blue button skips this');
   const next = parts.length ? `Next time: ${parts.join(' · ')}` : '';
   if (check.openedBy !== 'esc' || !todo(check.items).length) return next;

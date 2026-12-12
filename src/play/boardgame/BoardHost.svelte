@@ -1,7 +1,7 @@
 <!--
   The host's controls for a board-game round, the turn first: the turn box (its first line says what to do; one slot,
   🎲 Roll then ▶ Move in the same place, beside the Steps box, ⤺ Move back and 📍 Send to…), the round's own dice or wheel
-  under it, a fork's ways, then the landing box (the passed and landed spaces' buttons). Beside the stage that part
+  under it, a fork's ways (the passed and landed spaces' buttons are by the blue button: OwedList). Beside the stage that part
   sits at the column's foot, by the blue button. Then the card of a space clicked on the stage; the turn order in one
   line (✎ Change unfolds it: drag to reorder, click a name for their turn, 🔀 Shuffle); ✎ Edit board, the spaces' cards,
   what's on screen and the shops; and each player's tokens and stats. Next turn ▶ is the panel's blue button (the
@@ -12,41 +12,34 @@
   import { app, hint, toast } from '../../lib/app.svelte';
   import { textOn } from '../../lib/colors';
   import { clickWord, keyNote, touchScreen } from '../../lib/touch.svelte';
-  import { describeAction, needsPlayers, runAction, screenTargetWords, uniqueAsk, type ActionOn, type RunContext } from '../../lib/actions';
+  import { describeAction, screenTargetWords, type ActionOn, type RunContext } from '../../lib/actions';
   import { teamsOn } from '../../lib/buzz';
   import { buzzerOn } from '../../lib/remote.svelte';
   import { clampSteps, currentPlayer, MAX_STEPS, spaceById, spaceListShown, spaceShown, unrevealed, waysOn } from '../../lib/boardgame';
   import { spaceSeen } from '../../lib/hidden';
   import { DragOrder } from '../../lib/dragorder.svelte';
-  import { type Action, type BoardSpace, type BoardZone, type Game, type Session } from '../../lib/model';
+  import { type Action, type BoardZone, type Game, type Session } from '../../lib/model';
   import { liveGame } from '../../lib/tokens';
   import { lastAction, logged, stepText } from '../../lib/toolset';
   import { overlayDoneAt, toolOverlay } from '../../lib/live';
   import { playerCards } from '../rpg/PlayerCard.svelte';
   import {
-    actsShown,
     boardNow,
     busyZones,
     isMover,
-    landerToPick,
     landingRan,
-    markPassRan,
     moveNow,
     moverDiceName,
     offBoard,
     passOwed,
-    passRan,
     playerName,
     reorderTurns,
-    revealSpace,
     rollMover,
-    runLanding,
     runZoneAction,
     sideWaits,
     sendNow,
     setTurn,
     setWinShown,
-    spaceActText,
     turnOrder,
     winLine,
   } from './bgops';
@@ -115,15 +108,6 @@
   const forkWays = $derived(round && bs && fork ? waysOn(round, fork.at, fork.came ?? bs.prev?.[fork.playerId], fork.stepsLeft < 0) : []);
   const last = $derived(bs?.last);
   const landed = $derived(round && last?.landed ? spaceById(round, last.landed) : undefined);
-  // (The space landed on shows its passing buttons with its own, once: not here too after a loop round it.)
-  const passed = $derived(
-    round && last
-      ? last.passed
-          .filter((id) => id !== last.landed)
-          .map((id) => spaceById(round, id))
-          .filter((s): s is BoardSpace => !!s?.onPass?.length)
-      : [],
-  );
   /** One-space boards: where the player whose turn it is can go (not straight back along a two-way link). */
   const turnSpace = $derived(turnId ? bs?.positions[turnId]?.space : undefined);
   const stepWays = $derived(round && bs && turnSpace ? waysOn(round, turnSpace, turnId ? bs.prev?.[turnId] : undefined) : []);
@@ -161,7 +145,6 @@
   const moved = $derived(!!bs && (!!bs.fork || (!!last && last.playerId === turnId && (last.turn ?? 0) === (bs.turns ?? 0))));
   /** A space's name here: in one window (on stream), a secret one not revealed yet is “?”, as on the board. */
   const shown = (id: string | undefined) => (round && bs ? spaceShown(round, seen, id, !dual) : '?');
-  /** A passed or landed space's button (a Send to a secret space says “? (secret)” in one window, as its toast does). */
   /** (A button's words, as the show has its tokens: one shown on the plates mid-show by name. A step's words, kept, go by the game's: `g`.) */
   const liveNow = $derived(liveGame(game, session));
   // (One window: a Show / Hide of a map screen names it only once the party has stood on it.)
@@ -212,9 +195,12 @@
     const off = turnId ? offBoard(session, round, bs, turnId) : null;
     if (off) return `${off}.`;
     if (moved) {
-      // (The landing's actions not run yet: its buttons are below. Next turn ▶ asks first, while they aren't.)
+      // (The landing's actions not run yet: the blue button names them and runs them, their buttons above it.)
       const left = (!!landed?.onLand?.length && !!last && !landingRan(session, last)) || (!!last && passOwed(round, { last }).length > 0);
-      if (left && landed) return `${turnName} landed on ${shown(landed.id)}: its buttons are below, then Next turn ▶${keyNote('N')}.`;
+      if (left)
+        return landed
+          ? `${turnName} landed on ${shown(landed.id)}: the blue button runs what it does${keyNote('N')}.`
+          : `${turnName}’s move owes what a space does: the blue button runs it${keyNote('N')}.`;
       // (A Roll again run: Next turn comes back to them.)
       return bs.again && bs.again === turnId
         ? `${turnName} rolls again: Next turn ▶${keyNote('N')}.`
@@ -302,42 +288,6 @@
     toast(runZoneAction(game, session, app.live, z, a, [turnId], selected, !dual, 'zone-turn'), 3000);
   }
 
-  /** A passed or landed space's button: logged with the space's name, as from its card. */
-  function run(s: BoardSpace, a: Action, who: string, on: 'land' | 'pass'): void {
-    if (needsPlayers(a, game) && !who) return void hint('Pick who it’s for first');
-    // (For the players picked: nobody picked, it does nothing, and the landing isn't run.)
-    if ('who' in a && a.who === 'selected' && !selected.length) return void hint('Pick who it’s for first (1–9)');
-    // (A one of a kind for several players: who gets it is picked first, HOST-UX-SPEC 1.10.)
-    const ask = uniqueAsk({ ...ctx, chosen: [who] }, a);
-    if (ask) return void hint(ask);
-    const words: [string, string?] = bs ? spaceActText(game, seen, s, a, on, !!ctx.teams, session) : [`${s.name}: ${actText(a, on, game)}`];
-    const go = () => runAction({ ...ctx, chosen: [who] }, a, ...words);
-    // (The landing's own: it counts as run, for the check before Next turn ▶. A question it put up, for everyone: the
-    // lander picked, so ✔ marks them.)
-    if (on === 'land') {
-      const asked = session.asked?.id;
-      toast(runLanding(game, session, s, go), 3000);
-      const pick = landerToPick(session, asked, who, selected);
-      if (pick) selected = pick;
-      return;
-    }
-    // (A passing one: one step, with its mark, so the check doesn't ask about it and its button is ticked; an Undo takes
-    // both back.)
-    if (passRan(last, s, a)) return;
-    let said = '';
-    logged(
-      session,
-      words[0],
-      () => {
-        said = go();
-        if (bs) markPassRan(bs, s, a);
-      },
-      undefined,
-      words[1],
-    );
-    toast(said, 3000);
-  }
-
   function send(to: string): void {
     if (!to) return;
     const who = selected.length ? selected : turnId ? [turnId] : [];
@@ -406,10 +356,6 @@
     if (boardEdit.on) return;
     space = id;
     tick().then(() => cardEl?.querySelector<HTMLElement>('button')?.focus());
-  }
-
-  function reveal(s: BoardSpace): void {
-    if (round) revealSpace(session, round, s);
   }
 </script>
 
@@ -731,45 +677,8 @@
         <CardOffers {game} {session} {dual} {selected} at="zone-turn" />
       {/if}
 
-      {#if last && (passed.length || landed)}
-        <!-- The landing box: the spaces passed and landed on, their buttons (in sight after each move: in one window under
-             the stage the panel keeps one height, and this part scrolls). -->
-        <div class="row acts" data-landing {@attach (el) => (void last, el.scrollIntoView({ block: 'nearest' }))}>
-          {#each passed as s (s.id)}
-            <span class="muted small">Passed {shown(s.id)}:</span>
-            {#each actsShown(seen, s, s.onPass, !dual) as a (a.id)}{@const ran = passRan(last, s, a)}<button
-                class="small"
-                disabled={ran}
-                title={ran ? 'Run in this move' : undefined}
-                onclick={() => run(s, a, last.playerId, 'pass')}>{ran ? '✓ ' : ''}{actText(a, 'pass')}</button
-              >{/each}
-          {/each}
-          {#if landed}
-            <!-- Landing on a space counts as passing it too (landing on Start still pays), unless sent back onto it
-                 (passed on the way there this turn, it's still owed). -->
-            {@const passOn = last.back && !last.passed.includes(landed.id) ? [] : actsShown(seen, landed, landed.onPass, !dual)}
-            <!-- (One window: a secret space's 📝 notes wait for 👁 Show to viewers, as its name does: actsShown.) -->
-            {@const landOn = actsShown(seen, landed, landed.onLand, !dual)}
-            <span class="small"
-              >Landed on <b>{shown(landed.id)}</b>{!dual && unrevealed(seen, landed) ? ' (secret)' : ''}{passOn.length
-                ? ' (counts as passing)'
-                : ''}{landOn.length || passOn.length ? ':' : '.'}</span
-            >
-            {#each passOn as a (a.id)}{@const ran = passRan(last, landed, a)}<button
-                class="small"
-                disabled={ran}
-                title={ran ? 'Run in this move' : undefined}
-                onclick={() => run(landed, a, last.playerId, 'pass')}>{ran ? '✓ ' : ''}{actText(a, 'pass')}</button
-              >{/each}
-            {#each landOn as a (a.id)}<button class="small" onclick={() => run(landed, a, last.playerId, 'land')}>{actText(a, 'land')}</button>{/each}
-            {#if unrevealed(seen, landed)}<button class="small ghost" onclick={() => reveal(landed)}>👁 Show to viewers</button>{/if}
-            <!-- (One window: a secret space's note waits for 👁 Show to viewers, as its name does.) -->
-            {#if landed.hostNotes && !dual && !unrevealed(seen, landed)}<span class="notes">📝 {landed.hostNotes}</span>{/if}
-          {/if}
-        </div>
-      {/if}
-      <!-- A 🤫 card the landing's buttons offered (sent only by its 📤 Send), under them; then a wheel's or dice's buttons kept
-           once a slice's ↔ Move put it away. -->
+      <!-- A 🤫 card the landing's buttons (by the blue button, OwedList) offered, sent only by its 📤 Send; then a wheel's or
+           dice's buttons kept once a slice's ↔ Move put it away. -->
       <CardOffers {game} {session} {dual} {selected} at="land" />
     </div>
   {/if}

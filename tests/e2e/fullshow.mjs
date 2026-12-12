@@ -548,18 +548,22 @@ async function show(how) {
   }
 
   // ---------- A board-game turn (roll, move, next turn), then on to the Final ----------
-  // (The roll and the move are the turn box's one slot, 🎲 Roll then ▶ Move in its place; the blue button is Next turn ▶.)
+  // (The roll and the move are the turn box's one slot, 🎲 Roll then ▶ Move in its place; the blue button walks the turn
+  // too, 🎲 Roll ▶, ▶ Move Ann: 3, Next turn ▶, HOST-UX-SPEC 3.2.)
   await begin('A board-game turn, then leaving the round');
   const turnSlot = () => stepButton(host.locator('.bh'));
   const turnSlotSays = async (l) => (await turnSlot().count()) === 1 && (await turnSlot().innerText()).startsWith(l);
-  const toRoll = async () => (await turnSlotSays('🎲 Roll')) && (await mainIs('Next turn ▶')());
-  const rolled = async () => (await turnSlotSays('▶ Move')) && (await mainIs('Next turn ▶')());
-  const moved = async () => (await host.locator('.bh .acts').count()) > 0 && (await toRoll());
+  const toRoll = async () => (await turnSlotSays('🎲 Roll')) && (await mainIs('🎲 Roll ▶')());
+  const rolled = async () => (await turnSlotSays('▶ Move')) && (await label()).startsWith('▶ Move Ann: ');
+  const moved = async () => (await host.locator('[data-host-panel] [data-landing]').count()) > 0 && (await mainIs('Next turn ▶')());
   const bobs = async () => (await host.locator('.stage .turn-banner').innerText()).includes('Bob') && (await toRoll());
   if (byKeys) {
     await key('n', 'the board', toRoll);
     await key('d', 'the dice landing', rolled);
     await key('Enter', 'Ann’s piece moving', moved);
+    // (A press within a second of a step that changed the blue button only says what it is now: a key pressed twice by
+    // habit runs one step.)
+    await sleep(1000);
     await key('n', 'Bob’s turn', bobs);
   } else {
     await stageClick('the board', toRoll);

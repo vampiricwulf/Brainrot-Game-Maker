@@ -4336,6 +4336,7 @@ Every part of it is UI and flow only:
 
 - Esc on a wheel or dice whose score effect wasn't given, and R on a wheel or dice tile whose question isn't up, open **the check**: the same card N and a stage click open, with its fixes.
 - A second Esc (or R) inside a check that Esc (or R) opened is its "… anyway".
+- N again in the check goes on "… anyway" everywhere, the Final included, with one exception (docs/HOST-UX-SPEC.md 3.2): a board game's turn never opens the check. Its blue button walks the turn (🎲 Roll ▶, ▶ Move Ann: 5, what the space does, Next turn ▶), N presses that step, and only the small Skip beside it skips.
 - No more press-again toasts for these two.
 
 #### I.2.5 📜 Log: one list

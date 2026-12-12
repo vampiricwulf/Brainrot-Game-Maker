@@ -107,8 +107,9 @@ screen):
 | `J` (RPG) | Full map |
 | `V` (RPG) | Map on screen |
 | `G` (RPG) | 🚩 Regroup everyone here |
-| `D`, then `Enter` (board game) | Roll, then move (with side dice up, `D` rolls those: the move waits until they're put away; ▶ Move, or ⤺ Move back for a minus count; a wrong count, `Ctrl+Z` puts it back). With a player selected and an amount typed, `Enter` gives them the points |
-| `P` then `1`–`9`, `Shift+P` (board game) | 🎲 Make it their turn; Next turn ▶ (as `N`) |
+| `N` or `Enter` (board game) | The blue button, whatever it says: 🎲 Roll ▶, ▶ Move Ann: 5, what the space does (▶ Coin: Coins +2 ▶ next turn), Next turn ▶. Pressed within a second of the step before, when that step changed what it says, it only says what it is now: press again. `N` never skips: Skip is the small button beside it. With a player selected and an amount typed, `Enter` gives them the points |
+| `D`, then `Enter` (board game) | Roll, then move (with side dice up, `D` rolls those: the move waits until they're put away; ▶ Move, or ⤺ Move back for a minus count; a wrong count, `Ctrl+Z` puts it back) |
+| `P` then `1`–`9`, `Shift+P` (board game) | 🎲 Make it their turn; Next turn ▶ (as `N`) while the blue button says it, else it says where `N` goes |
 | `E` (board game) | ✎ Edit board while you play |
 | Shift+click a space (✎ Edit board, and the editor) | Select several: drag one to move them all, `Delete` deletes them |
 | `Alt`+drag from a space (✎ Edit board, and the editor) | Connect it to the space you let go on (or 🔗 Connect to…) |
@@ -142,7 +143,7 @@ When the blue button finds something left to do, it opens a small card (the chec
 |---|---|
 | `Enter` | The fix marked ⏎ |
 | `Shift+Enter` | The fix marked ⇧⏎ |
-| `N` | Go on anyway (except into an answer: use `R`) |
+| `N` | Go on anyway (except into an answer: use `R`). A board game's turn never opens the check: there `N` is the blue button's step |
 | `Esc` | Not yet (in a check `Esc` opened, on a wheel's or dice's score effect not given: go on without it) |
 | `W` `D` `U` `O` `C` `X` `T` | The fix that shows that key |
 

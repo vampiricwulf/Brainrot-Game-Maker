@@ -350,12 +350,12 @@ export function createMidgame(host: MidgameHost) {
   }
 
   /**
-   * The check's ▶ Run (or ▶ Start): what the turn's move owes, for whoever moved. First the passed spaces' "when passed"
-   * lists not run yet, in the order passed, each its own step; then the landing's actions, as the space's ▶ Run all does.
-   * An action for the players picked goes to those picked, as the landing box's own button does (the check waits for a
-   * pick).
+   * The blue button's ▶ Run (or ▶ Start): what the turn's move owes, for whoever moved. First the passed spaces' "when
+   * passed" lists not run yet, in the order passed, each its own step; then the landing's actions, as the space's ▶ Run
+   * all does. An action for the players picked goes to those picked, as the landing's own button does (the blue button
+   * waits for a pick). `next`: then the next turn, once nothing's owed (a one of a kind asking who gets it keeps the turn).
    */
-  function boardOwed(): void {
+  function boardOwed(next = false): void {
     const { round, bs } = boardNow(game, session);
     const last = bs?.last;
     if (!round || !bs || !last) return;
@@ -363,13 +363,15 @@ export function createMidgame(host: MidgameHost) {
     for (const s of passOwed(round, bs)) said.push(runSpace(game, session, app.live, s, [last.playerId], 'onPass', !dual, selected));
     const sp = last.landed ? round.spaces.find((x) => x.id === last.landed) : undefined;
     const asked = session.asked?.id;
-    // (Not after a passing action moved the piece on: the next check asks about where it is now.)
+    // (Not after a passing action moved the piece on: the blue button names where it is now.)
     if (sp?.onLand?.length && bs.last === last && !landingRan(session, last))
       said.push(runSpace(game, session, app.live, sp, [last.playerId], 'onLand', !dual, selected));
     // (A question it put up, for everyone: the lander picked, so ✔ marks them.)
     const pick = landerToPick(session, asked, last.playerId, selected);
     if (pick) host.selected = pick;
     if (said.length) toast(said.join(' · '), 3000);
+    const owes = bs.last !== last || (!!sp?.onLand?.length && !landingRan(session, last)) || passOwed(round, bs).length > 0;
+    if (next && !owes) boardTurn(1);
   }
 
   /**

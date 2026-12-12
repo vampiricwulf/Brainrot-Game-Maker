@@ -286,12 +286,19 @@ describe('the game’s keys: the blue button and the check', () => {
 
   it('what the check doesn’t ask about this game: each kind once, in its tick’s words, with Ask again', () => {
     expect(silencedRows(undefined)).toEqual([]);
-    expect(silencedRows(['roll', 'landing', 'roll'])).toEqual([
-      { kind: 'roll', words: 'rolling', again: 'Ask again: rolling' },
-      { kind: 'landing', words: 'landings', again: 'Ask again: landings' },
+    expect(silencedRows(['tool', 'buzzers', 'tool'])).toEqual([
+      { kind: 'tool', words: 'a tile’s wheel or dice', again: 'Ask again: a tile’s wheel or dice' },
+      { kind: 'buzzers', words: 'opening the buzzers', again: 'Ask again: opening the buzzers' },
+    ]);
+    // (A show kept with a board game's landings or rolling ticked: they mean nothing since its blue button walks the turn,
+    // HOST-UX-SPEC 3.2, and aren't listed.)
+    expect(silencedRows(['roll', 'landing', 'answers'])).toEqual([
+      { kind: 'answers', words: 'typed answers still coming', again: 'Ask again: typed answers still coming' },
     ]);
     // (The keys window says the tick lists them there.)
-    expect(row('Don’t ask about … again this game')).toMatch(/The check’s tick, for landings, rolling, opening the buzzers.*with Ask again$/);
+    expect(row('Don’t ask about … again this game')).toMatch(
+      /The check’s tick, for opening the buzzers, a tile’s wheel or dice, typed answers still coming.*with Ask again$/,
+    );
   });
   it('knows a join ask’s ✔ Add as a new player and 📺 Show the Starting soon card by their old names', () => {
     expect(Object.fromEntries(RENAMED.map(([now, was]) => [was, now]))['✔ Add']).toBe('✔ Add as a new player');

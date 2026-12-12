@@ -10,7 +10,6 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   appFile,
-  checkItem,
   goOnCheck,
   openRules,
   openThemeShare,
@@ -22,6 +21,7 @@ import {
   launchChromium,
   hostPanelIn,
   inspectorIn,
+  mainButton,
   openGameFileAnyway,
   packGame,
   png,
@@ -879,69 +879,70 @@ try {
   await page.locator('.title-card .round-name').waitFor({ state: 'detached' });
   // Ann: Start + 5 lands on Go back (3 back: Space 3).
   await page.getByLabel('Steps').fill('5');
-  await page.getByRole('button', { name: /^▶ Move Ann/ }).click();
+  await page
+    .locator('.bh')
+    .getByRole('button', { name: /^▶ Move Ann/ })
+    .click();
   assert((await toast()).includes('Landed on Go back'), 'Ann lands on Go back');
-  await page.locator('.bh .acts').getByRole('button', { name: 'Back 3 spaces' }).click();
+  await page.locator('[data-host-panel] [data-landing]').getByRole('button', { name: 'Back 3 spaces' }).click();
   assert((await toast()).includes('Landed on Space 3'), 'its button moves her 3 spaces back');
   await page.keyboard.press('Control+z');
   await page.waitForTimeout(200);
-  assert((await page.locator('.bh .acts').innerText()).includes('Landed on Go back'), 'Ctrl+Z undoes the move back');
-  // Its button undone, Go back's landing is left again: N asks first, and N again (once it takes keys) goes on anyway.
-  await page.keyboard.press('n');
-  // (Ctrl+Z put back her walk onto Go back, its 5 spaces still being stepped: the check's line says Moving… until her
-  // token is there, then what's left.)
-  await checkItem(page, 'landing').filter({ hasText: 'Ann landed on Go back' }).waitFor({ timeout: 3000 });
+  assert((await page.locator('[data-host-panel] [data-landing]').innerText()).includes('Landed on Go back'), 'Ctrl+Z undoes the move back');
+  // Its button undone, Go back's landing is owed again: the blue button names it (HOST-UX-SPEC 3.2: a move waits for the
+  // host, so ▶ Start Go back, not the next turn with it), and Skip Go back beside it goes on without running it.
+  await mainButton(page, '▶ Start Go back').waitFor({ timeout: 3000 });
+  await hostPanelIn(page).locator('[data-next-also]', { hasText: 'Skip Go back' }).click();
+  await page.locator('.stage .turn-banner', { hasText: 'Bob' }).waitFor();
+  await toastsIn(page, { hasText: 'Go back’s actions didn’t run' }).waitFor();
   assert(
-    (await checkItem(page, 'landing').innerText()).includes('Ann landed on Go back: its actions haven’t run.'),
-    `N after its button was undone asks first: Go back’s actions haven’t run (${await checkItem(page, 'landing').innerText()})`,
+    !(await goOnCheck(page).count()),
+    'Ctrl+Z of its button: the blue button is ▶ Start Go back; Skip Go back goes on to Bob, a toast saying its actions didn’t run, no check',
   );
-  await goOnCheck(page, { ready: true }).waitFor();
-  await page.keyboard.press('n');
-  await goOnCheck(page).waitFor({ state: 'detached' });
   // Bob: Start + 8 is Nap time: he misses his next turn.
   await page.getByLabel('Steps').fill('8');
-  await page.getByRole('button', { name: /^▶ Move Bob/ }).click();
-  await page.locator('.bh .acts').getByRole('button', { name: 'Skip next turn' }).click();
+  await page
+    .locator('.bh')
+    .getByRole('button', { name: /^▶ Move Bob/ })
+    .click();
+  await page.locator('[data-host-panel] [data-landing]').getByRole('button', { name: 'Skip next turn' }).click();
   // (The turn order's one line, folded: its marks are there too.)
   assert(
     (await page.locator('.bh [data-turn-order]').innerText()).includes('Bob ⏭'),
     `the turn order shows Bob skips (${await page.locator('.bh [data-turn-order]').innerText()})`,
   );
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/boardgame-skip.png` });
-  // His landing ran: N goes on. Cat hasn't rolled: N asks, and “Don't ask about rolling again this game” turns that off,
-  // leaving nothing to ask; then N goes on, and on again from Ann's turn not rolled, passing over Bob.
+  // His landing ran: N goes on (the blue button is Next turn ▶). Cat's turn: Skip the turn beside 🎲 Roll ▶ goes on, to
+  // Ann, and again, passing over Bob, to Cat; nothing asks (rolling is no kind of the check's any more, HOST-UX-SPEC 3.2).
+  await mainButton(page, 'Next turn ▶').waitFor();
   await page.keyboard.press('n');
   await page.locator('.stage .turn-banner', { hasText: 'Cat' }).waitFor();
-  await page.keyboard.press('n');
-  await goOnCheck(page, { ready: true }).waitFor();
-  // (Ticked, the rolling line goes from the check, and the tick with it: a click, not Playwright's check(), which waits
-  // to see it ticked.)
-  await goOnCheck(page).getByLabel('Don’t ask about rolling again this game').click();
-  await hostPanelIn(page).locator('[data-goon="nothing"]').waitFor();
-  await page.keyboard.press('n');
+  const skipTurn = hostPanelIn(page).locator('[data-next-also]', { hasText: 'Skip the turn' });
+  await mainButton(page, '🎲 Roll ▶').waitFor();
+  await skipTurn.click();
   await page.locator('.stage .turn-banner', { hasText: 'Ann' }).waitFor();
-  await page.keyboard.press('n');
+  await skipTurn.click();
   assert(
-    (await page.locator('.stage .turn-banner').innerText()).includes('Cat') && !(await goOnCheck(page).count()),
-    'Next turn passes over Bob (Ann → Cat), rolling no longer asked about',
+    (await page
+      .locator('.stage .turn-banner', { hasText: 'Cat' })
+      .waitFor()
+      .then(() => true)) && !(await goOnCheck(page).count()),
+    'Skip the turn passes over Bob (Ann → Cat), nothing asked about',
   );
-  // The keys window (?) lists what the check doesn't ask about this game, with Ask again; asked again, it's gone there.
+  // The keys window (?) lists no kinds the check doesn't ask about: none was ticked.
   await page.keyboard.press('?');
   const playKeys = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
-  const quiet = playKeys.locator('[data-quiet]');
-  await quiet.waitFor();
-  assert(
-    (await quiet.locator('li').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()).join() === 'rolling Ask again',
-    `the keys window says rolling isn’t asked about this game (${await quiet.innerText()})`,
-  );
-  await quiet.getByRole('button', { name: 'Ask again: rolling' }).click();
-  await quiet.waitFor({ state: 'detached' });
+  await playKeys.waitFor();
+  assert((await playKeys.locator('[data-quiet]').count()) === 0, 'the keys window lists nothing as not asked about');
   await page.keyboard.press('Escape');
   await playKeys.waitFor({ state: 'detached' });
   // Cat: Start + 10 is Roll again.
   await page.getByLabel('Steps').fill('10');
-  await page.getByRole('button', { name: /^▶ Move Cat/ }).click();
-  await page.locator('.bh .acts').getByRole('button', { name: 'Roll again' }).click();
+  await page
+    .locator('.bh')
+    .getByRole('button', { name: /^▶ Move Cat/ })
+    .click();
+  await page.locator('[data-host-panel] [data-landing]').getByRole('button', { name: 'Roll again' }).click();
   // It says the space's name once, and that Next turn gives Cat another go.
   const ran = await toastsIn(page, { hasText: /^Roll again/ }).innerText();
   assert(ran === 'Roll again: Cat', `the toast says Roll again once (${ran})`);
@@ -951,12 +952,14 @@ try {
     .catch(() => {});
   const first = await page.locator('.bh [data-turn-next]').innerText();
   assert(first === 'Cat rolls again: Next turn ▶ (N).', `the turn box says Cat rolls again (${first})`);
+  // (Once her piece is there: Moving… till then.)
+  await mainButton(page, 'Next turn ▶').waitFor();
   await page.keyboard.press('n');
+  await mainButton(page, 'Next turn ▶').waitFor({ state: 'detached' });
   assert((await page.locator('.stage .turn-banner').innerText()).includes('Cat'), 'Roll again: Next turn stays with Cat');
-  // (Asked again: Cat's new turn not rolled, N asks first.)
-  await page.keyboard.press('n');
-  await checkItem(page, 'roll').waitFor();
-  assert(true, 'after Ask again, Next turn with the roll not done asks first again');
+  // (Cat's new turn: the blue button is her roll again, 🎲 Roll ▶.)
+  const catNew = await until(async () => (await mainButton(page).innerText()).startsWith('🎲 Roll ▶'), 5000);
+  assert(catNew && !(await goOnCheck(page).count()), `Cat’s new turn: the blue button is 🎲 Roll ▶, nothing asked (${await mainButton(page).innerText()})`);
 
   // ---------- A whole question copied between a tile, the Final and the tiebreaker (📋 Question ▾) ----------
   {

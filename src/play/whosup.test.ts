@@ -96,6 +96,8 @@ describe('who’s up: one set of verbs, routed by the round', () => {
       [{ mainId: 'popreveal' }, {}, 'hint A wheel, dice or pop-up is up: N goes on from it'],
       [{ mainId: 'intro' }, { intro: { stage: 'title', revealed: 0 } }, 'hint The round hasn’t started: N starts it'],
       [{ mainId: undefined, editing: true }, {}, 'hint ✎ Edit board is open: Esc to play'],
+      // (The turn not played: the blue button walks it, HOST-UX-SPEC 3.2.)
+      [{ mainId: 'turnstep' }, {}, 'hint The turn isn’t played yet: N presses the blue button, or click Skip beside it'],
     ];
     for (const [over, sess, said] of cases) {
       const t = show(1, over);

@@ -20,7 +20,19 @@
 //    pictures), and ⬤ Spaces over it hides them (remembered).
 import { mkdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { appFile, addPlayers, editorReady, goOnCheck, failureShots, assert, launchChromium, section, inspectorIn, roundTabsIn, toastsIn } from './helpers.mjs';
+import {
+  appFile,
+  addPlayers,
+  editorReady,
+  hostPanelIn,
+  failureShots,
+  assert,
+  launchChromium,
+  section,
+  inspectorIn,
+  roundTabsIn,
+  toastsIn,
+} from './helpers.mjs';
 
 const file = appFile();
 const browser = await launchChromium();
@@ -100,11 +112,11 @@ try {
     const { ctx, page } = await host('Race to the finish', true);
     await page.keyboard.press('n');
     await page.locator('.bh [data-turn-next]', { hasText: 'Roll' }).waitFor();
-    // Start + 9 is Roll again: its landing button not pressed, N asks first.
+    // Start + 9 is Roll again: its landing button not pressed.
     await page.getByLabel('Steps').fill('9');
     await page.getByLabel('Steps').press('Enter');
-    await page.locator('.bh .acts').getByRole('button', { name: 'Roll again' }).waitFor();
-    // Beside the stage the turn box's first line wraps to two lines where it's long, not cut short (its room is there).
+    await page.locator('[data-host-panel] [data-landing]').getByRole('button', { name: 'Roll again' }).waitFor();
+    // Beside the stage the turn box's first line wraps where it's long, not cut short (its room is there).
     const line = await page.locator('.bh [data-turn-next]').evaluate((e) => ({
       side: !!e.closest('.bh.side'),
       text: e.textContent,
@@ -116,24 +128,36 @@ try {
       })(),
     }));
     assert(
-      line.side && line.text.endsWith('then Next turn ▶ (N).') && !line.cut && line.lines === 2,
-      `beside the stage, the turn box's long first line wraps to two lines, whole (${JSON.stringify(line)})`,
+      // (Its words are shorter since the blue button runs the landing, HOST-UX-SPEC 3.2: one line or two, never cut.)
+      line.side && line.text.endsWith('the blue button runs what it does (N).') && !line.cut && line.lines <= 2,
+      `beside the stage, the turn box's first line is whole, wrapping where it's long (${JSON.stringify(line)})`,
     );
     if (shots) await page.screenshot({ path: `${shots}/worldfixes-turnline-side.png` });
-    await page.evaluate(() => document.activeElement?.blur?.());
-    await page.keyboard.press('n');
-    const anyway = goOnCheck(page).locator('[data-anyway]');
-    await anyway.waitFor();
-    const fit = await goOnCheck(page).evaluate((g) => {
-      const b = g.querySelector('[data-anyway]').getBoundingClientRect();
-      const c = g.getBoundingClientRect();
-      return { side: g.classList.contains('side'), card: [Math.round(c.left), Math.round(c.right)], button: [Math.round(b.left), Math.round(b.right)] };
+    // (HOST-UX-SPEC 3.2: a landing is the blue button's, ▶ Roll again: Roll again ▶ next turn, with Skip Roll again beside
+    // it and the owed list above, all inside the column beside the stage; the check no longer asks about it.)
+    const blue = hostPanelIn(page).locator('[data-next]');
+    await blue.filter({ hasText: '▶ Roll again: Roll again ▶ next turn' }).waitFor();
+    const fit = await hostPanelIn(page).evaluate((panel) => {
+      const col = panel.getBoundingClientRect();
+      const box = (sel) => {
+        const r = panel.querySelector(sel).getBoundingClientRect();
+        return [Math.round(r.left), Math.round(r.right)];
+      };
+      return {
+        side: panel.classList.contains('side'),
+        col: [Math.round(col.left), Math.round(col.right)],
+        owed: box('[data-landing]'),
+        blue: box('[data-next]'),
+        skip: box('[data-next-also]:last-of-type'),
+        cut: [...panel.querySelectorAll('[data-next], [data-next-also]')].some((b) => b.scrollWidth > b.clientWidth + 1),
+      };
     });
+    const inside = ([l, r]) => l >= fit.col[0] && r <= fit.col[1];
     assert(
-      fit.side && fit.button[1] <= fit.card[1] && fit.button[0] >= fit.card[0],
-      `beside the stage, the go-on card's “… anyway” button is inside the card (${JSON.stringify(fit)})`,
+      fit.side && inside(fit.owed) && inside(fit.blue) && inside(fit.skip) && !fit.cut,
+      `beside the stage, the owed list, the blue button and Skip are inside the column, whole (${JSON.stringify(fit)})`,
     );
-    assert((await anyway.locator('kbd').evaluate((k) => k.getClientRects().length)) === 1, 'its key stays on one line');
+    assert((await blue.locator('kbd').evaluate((k) => k.getClientRects().length)) === 1, 'its key stays on one line');
     if (shots) await page.screenshot({ path: `${shots}/worldfixes-goon-side.png` });
     await ctx.close();
   }

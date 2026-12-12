@@ -26,8 +26,8 @@ import {
   inspectorIn,
   packGame,
   png,
-  quick,
   stepButton,
+  skipTurn,
   failureShots,
   assert,
   launchChromium,
@@ -180,10 +180,11 @@ async function start(page, dual = false, from = gameFile) {
 }
 
 const box = (l) => l.boundingBox();
-/** ◀ Previous turn and the main cell's buttons: on one row, side by side, as tall as each other. */
+/** ◀ Previous turn, its Skip and the blue button: on one row, side by side, as tall as each other. */
 async function besideMain(page, what) {
   const prev = hostPanelIn(page).locator('[data-next-also]', { hasText: 'Previous turn' });
-  const cell = hostPanelIn(page).locator('.next button');
+  // (Not the owed list's buttons above them in the cell: HOST-UX-SPEC 3.2.)
+  const cell = hostPanelIn(page).locator('.next > button, .next [data-next]');
   const boxes = await cell.evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ x: r.x, y: r.y, w: r.width, h: r.height })));
   const p = await box(prev);
   const m = await box(mainButton(page));
@@ -200,17 +201,6 @@ async function besideMain(page, what) {
 const last = (page) => page.locator('.bh .last').innerText();
 /** The turn box's one slot (🎲 Roll d6, then ▶ Move Ann: 2), waited for while it says `want`. */
 const slot = (page, want) => stepButton(page, want).waitFor({ timeout: 5000 });
-/** Next turn ▶ with the turn not played: N asks first (the check), and N again once it takes keys goes on anyway. */
-async function nextAnyway(page) {
-  await page.keyboard.press('n');
-  await goOnCheck(page, { ready: true }).waitFor();
-  await page.keyboard.press('n');
-  await goOnCheck(page).waitFor({ state: 'detached' });
-}
-/** The check's landing item, once the piece is there: on its way, the item says “Moving…” (and follows it). */
-const landed = (page) => checkItem(page, 'landing').filter({ hasNotText: 'Moving…' }).waitFor({ timeout: 5000 });
-/** Next turn ▶ without asking, whatever's left: Shift+click on the blue button. */
-const skipTurn = (page) => mainButton(page, 'Next turn ▶').click({ modifiers: ['Shift'] });
 const stageSpaces = (page) => stageBoxIn(page).locator('[data-space]');
 /** After a resize: the stage's box stays put for a few frames (it follows the window a moment later). */
 const settled = (page) =>
@@ -238,21 +228,22 @@ try {
   await start(page);
   const toast = () => toastsIn(page).innerText();
   const turn = () => page.locator('.stage .turn-banner').innerText();
+  // (HOST-UX-SPEC 3.2: the blue button walks the turn, 🎲 Roll ▶ first, with Skip the turn beside it.)
   assert(
-    (await mainLabel(page)) === 'Next turn ▶' && (await stepButton(page, '🎲 Roll d6').count()) === 1,
-    `the blue button is Next turn ▶; the turn box's one slot is 🎲 Roll (${await mainLabel(page)})`,
+    (await mainLabel(page)) === '🎲 Roll ▶' && (await stepButton(page, '🎲 Roll d6').count()) === 1,
+    `the blue button is 🎲 Roll ▶; the turn box's one slot is 🎲 Roll (${await mainLabel(page)})`,
   );
   assert(
-    (await hostPanelIn(page).locator('[data-next-also]').allInnerTexts()).map((t) => t.split(' ')[0] + ' ' + t.split(' ')[1]).join() === '◀ Previous',
-    'with ◀ Previous turn quiet beside it',
+    (await hostPanelIn(page).locator('[data-next-also]').allInnerTexts()).map((t) => t.split(' ')[0] + ' ' + t.split(' ')[1]).join() === '◀ Previous,Skip the',
+    'with ◀ Previous turn and Skip the turn quiet beside it',
   );
   await besideMain(page, 'rolling');
   await page.getByLabel('Steps').fill('2');
   await page.getByLabel('Steps').blur();
   await slot(page, '▶ Move Ann: 2');
   assert(
-    (await mainLabel(page)) === 'Next turn ▶' && (await stepButton(page, '🎲 Roll d6').count()) === 0,
-    'steps typed: the slot reads ▶ Move Ann: 2, in 🎲 Roll’s place; the blue button stays Next turn ▶',
+    (await mainLabel(page)) === '▶ Move Ann: 2' && (await stepButton(page, '🎲 Roll d6').count()) === 0,
+    'steps typed: the slot reads ▶ Move Ann: 2, in 🎲 Roll’s place, and the blue button too',
   );
   // (One window, the panel under the stage: it keeps one height through the turns, the landing row coming and going.)
   const stageH = () => stageBoxIn(page).evaluate((e) => Math.round(e.getBoundingClientRect().height));
@@ -266,23 +257,27 @@ try {
   assert((await page.locator('.acts').count()) === 0, 'Ctrl+Z: the move is undone and its count is back in the slot');
   await page.keyboard.press('Control+Shift+z');
   await page.locator('.acts', { hasText: 'Landed on Space 3' }).waitFor();
-  assert((await mainLabel(page)) === 'Next turn ▶', `Ctrl+Shift+Z: moved again (${await mainLabel(page)})`);
-  const { p, m } = await besideMain(page, 'next turn');
-  assert(m.x - (p.x + p.width) < 14, 'Previous turn sits right beside Next turn');
-  if (shots) await page.screenshot({ path: `${shots}/under-stage-next-turn.png` });
-  // Space 3's Back 3 spaces not run: N asks first (it puts something on the move: ▶ Run, which leaves it to play out);
-  // N again once it takes keys goes on anyway.
-  await page.keyboard.press('n');
-  // (Ctrl+Shift+Z steps her piece there again.)
-  await landed(page);
+  // (Space 3's Back 3 spaces waits for the host: the blue button starts it, never the next turn with it.)
+  await mainButton(page, '▶ Start Space 3').waitFor();
+  assert((await mainLabel(page)) === '▶ Start Space 3', `Ctrl+Shift+Z: moved again (${await mainLabel(page)})`);
+  // (The cell keeps its width, the room of ◀ Previous turn, Skip the turn and 🎲 Roll ▶: a longer step wraps under its
+  // quiet buttons, at the cell's right, HOST-UX-SPEC 3.2.)
+  const p = await box(hostPanelIn(page).locator('[data-next-also]', { hasText: 'Previous turn' }));
+  const skipBox = await box(hostPanelIn(page).locator('[data-next-also]', { hasText: 'Skip Space 3' }));
+  const blueBox = await box(mainButton(page));
   assert(
-    (await checkItem(page, 'landing').innerText()).includes('Ann landed on Space 3: its actions haven’t run.'),
-    `N with her landing not run asks first (${await checkItem(page, 'landing').innerText()})`,
+    Math.abs(skipBox.y - p.y) < 2 &&
+      skipBox.x - (p.x + p.width) >= 0 &&
+      skipBox.x - (p.x + p.width) < 14 &&
+      Math.abs(blueBox.x + blueBox.width - (skipBox.x + skipBox.width)) < 2 &&
+      blueBox.y >= skipBox.y,
+    `Previous turn sits right beside Skip Space 3, the blue button at their right, on their row or under it (${[p, skipBox, blueBox].map((b) => `${Math.round(b.x)},${Math.round(b.y)} ${Math.round(b.width)}`).join(' · ')})`,
   );
-  await goOnCheck(page, { ready: true }).waitFor();
-  await page.keyboard.press('n');
-  await goOnCheck(page).waitFor({ state: 'detached' });
-  assert((await turn()).includes('Bob'), 'N again: Bob’s turn');
+  if (shots) await page.screenshot({ path: `${shots}/under-stage-next-turn.png` });
+  // Space 3's Back 3 spaces not run: Skip Space 3 goes on without running it, never asking.
+  await hostPanelIn(page).locator('[data-next-also]', { hasText: 'Skip Space 3' }).click();
+  await page.locator('.stage .turn-banner', { hasText: 'Bob' }).waitFor();
+  assert(!(await goOnCheck(page).count()), 'Skip Space 3: Bob’s turn, nothing asked');
   await page.locator('.acts').waitFor({ state: 'detached' });
   turnSizes.push(await stageH());
   assert(
@@ -292,15 +287,16 @@ try {
   await page.keyboard.press('Shift+N');
   assert((await turn()).includes('Ann'), 'Shift+N: back to Ann');
   await page.locator('.acts', { hasText: 'Landed on Space 3' }).waitFor();
-  assert((await mainLabel(page)) === 'Next turn ▶', 'her turn as it was: her move is made, its landing row back');
+  assert((await mainLabel(page)) === '▶ Start Space 3', 'her turn as it was: her move is made, its landing row back, the blue button starting it');
   await page.keyboard.press('d');
   await page.waitForTimeout(300);
   assert((await toast()).includes('Ann already moved this turn'), `D doesn't roll a second move for her (${await toast()})`);
   // Round to a fresh turn of hers. (That's a hint: going on, as it says, puts it away rather than leaving it up on Bob's
-  // turn.) Her landing and Bob's turn not played: N, then N again, each time.
-  await nextAnyway(page);
+  // turn.) Her landing and Bob's turn not played: Skip beside the blue button, each time.
+  await skipTurn(page);
+  await page.locator('.stage .turn-banner', { hasText: 'Bob' }).waitFor();
   assert((await toastsIn(page, { hasText: 'already moved' }).count()) === 0, 'going on puts D’s “Ann already moved this turn” away');
-  await nextAnyway(page);
+  await skipTurn(page);
   await slot(page, '🎲 Roll d6');
   assert((await turn()).includes('Ann'), 'Ann’s next turn starts with 🎲 Roll in the slot');
   await page.keyboard.press('d');
@@ -321,20 +317,20 @@ try {
   await page.keyboard.press('Control+z');
   await slot(page, rolledMove);
   assert((await page.getByLabel('Steps').inputValue()) === rolledMove.slice(-1), `Ctrl+Z of a move made with Enter puts its count back (${rolledMove})`);
-  // Moved again, then ◀ Previous turn and Next turn ▶ (Bob's turn not played: it asks, N again goes on): her turn as it
-  // was, her move made and its landing row back (the count is spent, not back for a second move).
+  // Moved again, then ◀ Previous turn and Skip the turn (Bob's turn not played): her turn as it was, her move made and
+  // its landing row back (the count is spent, not back for a second move).
   await page.keyboard.press('Enter');
   await page.locator('.acts').waitFor();
   const landedOn = await page.locator('.acts').innerText();
   await page.keyboard.press('Shift+N');
   await page.locator('.acts').waitFor({ state: 'detached' });
-  await nextAnyway(page);
+  await skipTurn(page);
   await page.locator('.acts').waitFor();
   assert(
     (await turn()).includes('Ann') && (await page.getByLabel('Steps').inputValue()) === '' && (await page.locator('.acts').innerText()) === landedOn,
-    `Shift+N then Next turn ▶: her turn as it was, moved (${landedOn}), and her used count isn’t back`,
+    `Shift+N then Skip the turn: her turn as it was, moved (${landedOn}), and her used count isn’t back`,
   );
-  // On to her next turn (whatever her landing was: Shift+click on Next turn ▶ never asks).
+  // On to her next turn (whatever her landing was: Skip beside the blue button never asks).
   await skipTurn(page);
   await page.locator('.stage .turn-banner', { hasText: 'Bob' }).waitFor();
   await skipTurn(page);
@@ -371,10 +367,12 @@ try {
   await page.getByLabel('Steps').fill('-2');
   await page.getByLabel('Steps').blur();
   await slot(page, '⤺ Move Ann back: 2');
+  // (Once Ctrl+Z has walked her piece back: Moving… till then.)
+  await until(async () => (await mainLabel(page)) !== 'Moving…', 5000);
   const stepButtons = await page.locator('.bh .move button').allInnerTexts();
   assert(
-    (await mainLabel(page)) === 'Next turn ▶' && stepButtons.includes('▶ Forward 2'),
-    `-2 steps: the slot reads ⤺ Move Ann back: 2, and the other button goes forward (${stepButtons.join(' | ')})`,
+    (await mainLabel(page)) === '⤺ Move Ann back: 2' && stepButtons.includes('▶ Forward 2'),
+    `-2 steps: the slot reads ⤺ Move Ann back: 2, the blue button too, and the other button goes forward (${stepButtons.join(' | ')} · ${await mainLabel(page)})`,
   );
   await page.getByLabel('Steps').fill('');
   await page.getByLabel('Steps').blur();
@@ -395,8 +393,9 @@ try {
   await page.keyboard.press('h');
   await page.locator('.bh').waitFor();
   assert(
-    (await last(page)).includes('Ann moves') && (await mainLabel(page)) === 'Next turn ▶',
-    `controls hidden: D then Enter moves her (${await last(page)})`,
+    // (Then the blue button is what her landing owes, or Next turn ▶: never a second move.)
+    (await last(page)).includes('Ann moves') && !(await mainLabel(page)).startsWith('▶ Move'),
+    `controls hidden: D then Enter moves her (${await last(page)} · ${await mainLabel(page)})`,
   );
   await page.keyboard.press('d');
   assert((await toast()).includes('Ann already moved this turn'), `and D after it doesn’t roll again on stream (${await toast()})`);
@@ -427,7 +426,7 @@ try {
   await adjPop.waitFor();
   const adjIs = await adjPop.evaluate((p) => [p.innerText, p.matches('.right, .wrong')]);
   assert(adjIs[0] === 'Bob +$200' && !adjIs[1], `with no question up, points given pop without a verdict (${adjIs.join(', ')})`);
-  // (Bob's turn not played: Shift+click on Next turn ▶ goes on without asking.)
+  // (Bob's turn not played: Skip the turn goes on without asking.)
   await skipTurn(page);
   await page.locator('.stage .turn-banner', { hasText: 'Ann' }).waitFor();
   assert((await amountBox.inputValue()) === '', `the next turn starts with an empty Amount box (${await amountBox.inputValue()})`);
@@ -435,6 +434,8 @@ try {
   await page.keyboard.press('1');
   await page.getByLabel('Steps').fill('1');
   await page.getByLabel('Steps').blur();
+  // (Once Send to has walked her piece there: Moving… till then, and Enter waits for it.)
+  await mainButton(page, '▶ Move Ann: 1').waitFor();
   await page.keyboard.press('Enter');
   await page.locator('.acts', { hasText: 'Landed on Space 5' }).waitFor();
   assert(
@@ -474,9 +475,15 @@ try {
   await page.waitForFunction(() => document.querySelector('.panel [data-next]')?.textContent?.trim().startsWith('Next ▶'));
   await page.keyboard.press('n');
   await stageBoxIn(page).locator('[data-asked]').waitFor({ state: 'detached' });
+  // (The blue button Next turn ▶ once her piece is still: Moving… while it's on its way.)
+  await mainButton(page, 'Next turn ▶').waitFor();
   await page.keyboard.press('n');
   await page.getByLabel('Steps').fill('5');
   await page.getByLabel('Steps').blur();
+  // (A key pressed within a second of the step before, which changed the blue button, only says what it is now: a fill
+  // sends no keys of its own between them.)
+  await mainButton(page, '▶ Move Bob: 5').waitFor();
+  await sleep(1000);
   await page.keyboard.press('Enter');
   const acts = page.locator('.acts');
   const moved = await acts
@@ -496,26 +503,30 @@ try {
     `landing on the secret space: “? (secret)” in the toast and the panel, and neither its note nor its 📝 button (${(await acts.innerText()).replace(/\s+/g, ' ')})`,
   );
   await stageBoxIn(page).locator('.ov').waitFor({ state: 'detached' });
-  // N with its button not pressed: the check asks first, saying “?” too, never its name or note (one window: on stream).
-  await page.keyboard.press('n');
-  await landed(page);
-  const asked = await goOnCheck(page).innerText();
+  // Its button not pressed: the blue button names it “?” too, its Skip “the space”, never its name or note (one window:
+  // on stream; HOST-UX-SPEC 3.2).
+  await mainButton(page)
+    .filter({ hasText: /^▶ \?:/ })
+    .waitFor();
+  const asked = `${await mainLabel(page)} · ${(await hostPanelIn(page).locator('[data-next-also]').allInnerTexts()).join(' · ')} · ${await mainButton(page).getAttribute('title')}`;
   assert(
-    asked.includes('Bob landed on ?: its actions haven’t run (+$100 to Bob).') &&
-      asked.includes('▶ Run its actions ▶ next turn') &&
+    asked.startsWith('▶ ?: its actions ▶ next turn · ◀ Previous turn') &&
+      asked.includes('Skip the space') &&
       !asked.includes('Trap Door') &&
       !asked.includes('lava pit') &&
-      !asked.includes('Dungeon'),
-    `one window: the check before Next turn ▶ says “?” for the secret space, never its name or note (${asked.replace(/\s+/g, ' ')})`,
+      !asked.includes('Dungeon') &&
+      !(await page.evaluate(() => document.body.innerText.includes('Trap Door'))),
+    `one window: the blue button says “?” for the secret space, never its name or note (${asked})`,
   );
-  await page.keyboard.press('Escape');
-  await goOnCheck(page).waitFor({ state: 'detached' });
   await acts.getByRole('button', { name: '+$100' }).click();
   assert((await toast()) === '? (secret): +$100: Bob', `its button, still secret: “${await toast()}”`);
   // Sent there by a button (Space 3's Back 3 spaces), the same.
   await page.keyboard.press('n');
   await page.getByLabel('Steps').fill('4');
   await page.getByLabel('Steps').blur();
+  // (Past the guard: a key within a second of the step before, which changed the blue button, only says what it is now.)
+  await mainButton(page, '▶ Move Ann: 4').waitFor();
+  await sleep(1000);
   await page.keyboard.press('Enter');
   await acts.getByRole('button', { name: 'Back 3 spaces' }).click();
   await acts.filter({ hasText: 'Landed on ? (secret)' }).waitFor();
@@ -573,7 +584,10 @@ try {
   await hidMenu.waitFor({ state: 'detached' });
   await page.keyboard.press('Control+z');
   await until(async () => (await stageBoxIn(page).locator('[data-space="b2"] .q').count()) === 0, 'Ctrl+Z: viewers see the space again');
-  // Its landing run (its button): N goes on, asking nothing. Bob's turn not played: Shift+click, back to Ann.
+  // Its landing run (its button): the blue button is Next turn ▶, and N goes on, asking nothing. Bob's turn not played:
+  // Skip the turn, back to Ann.
+  const afterRun = await until(async () => (await mainLabel(page)) === 'Next turn ▶', 5000);
+  assert(afterRun, `its landing run by its button: the blue button is Next turn ▶ (${await mainLabel(page)})`);
   await page.keyboard.press('n');
   await page.locator('.stage .turn-banner', { hasText: 'Bob' }).waitFor();
   assert(!(await goOnCheck(page).count()), 'her landing’s button ran: Next turn ▶ asks nothing');
@@ -1101,7 +1115,10 @@ try {
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await page.locator('[data-board-editing]').waitFor({ state: 'detached' });
-  assert(!(await layer.count()) && (await mainLabel(page)) === 'Next turn ▶', 'Esc (again) ends editing: Next turn ▶ is back');
+  assert(
+    !(await layer.count()) && (await mainLabel(page)) === '🎲 Roll ▶',
+    `Esc (again) ends editing: the blue button is back, Ann’s 🎲 Roll ▶ (${await mainLabel(page)})`,
+  );
   assert((await stageBoxIn(page).locator('.space .label').allInnerTexts()).join() === 'Nap time', 'playing: the stage shows only the name ticked to show');
   if (shots) await page.screenshot({ path: `${shots}/names-playing.png` });
   await page.keyboard.press('Control+z');
@@ -1161,6 +1178,8 @@ try {
   await host.locator('.panel.side').waitFor();
   await host.getByLabel('Steps').fill('1');
   await host.getByLabel('Steps').press('Enter');
+  // (Moving… while her piece is on its way.)
+  await until(async () => (await mainLabel(host)) === 'Next turn ▶', 5000);
   assert((await mainLabel(host)) === 'Next turn ▶', 'side column: moved, Next turn ▶');
   await besideMain(host, 'side column');
   if (shots) await host.screenshot({ path: `${shots}/side-next-turn.png` });
@@ -1474,12 +1493,52 @@ try {
   await ctxG.close();
 
   // ---------- A phone (390×844): the check's lines and its “Don't ask” tick get the card's whole width ----------
+  // (A board game's turn never opens the check now, HOST-UX-SPEC 3.2: a wheel tile not spun does, with its tick.)
   section('The check on a phone');
+  const wheelGame = {
+    ...game,
+    id: 'g_boardedit_wheel',
+    rounds: [
+      {
+        id: 'r_wheel',
+        name: 'Jeopardy!',
+        mode: 'board',
+        values: [200],
+        dailyDoubleCount: 0,
+        categories: [
+          {
+            id: 'wc',
+            title: 'Spin',
+            clues: [{ id: 'wq', value: null, type: 'wheel', wheelId: 'w_ph', questionSlide: words('Spun?'), answerSlide: words('Yes') }],
+          },
+        ],
+      },
+    ],
+    wheels: [
+      {
+        id: 'w_ph',
+        name: 'Bonus wheel',
+        spinDurationMs: 800,
+        removeAfterLanding: false,
+        segments: ['Red', 'Blue'].map((label, i) => ({ id: `s${i}`, label, color: ['#cc0000', '#0000cc'][i], weight: 1 })),
+      },
+    ],
+  };
+  const wheelFile = resultsPath('boardedit-wheel.json');
+  writeFileSync(wheelFile, JSON.stringify(wheelGame));
   const ctxP = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const pp = await ctxP.newPage();
   pp.on('pageerror', (e) => errors.push(`[phone] ${e.message}`));
-  await start(pp);
-  const mainAt = await mainButton(pp, 'Next turn ▶').boundingBox();
+  await pp.goto(pathToFileURL(file).href);
+  await openGameFile(pp, wheelFile);
+  await pp.getByText(/^Opened “/).waitFor();
+  await pp.getByRole('button', { name: '▶ Play' }).click();
+  await pp.getByRole('button', { name: 'Start game ▶' }).click();
+  await pp.getByRole('button', { name: 'Skip intro' }).click();
+  await stageBoxIn(pp).locator('.tile[data-clue]:not([disabled])').first().click();
+  await stageBoxIn(pp).locator('.ov .wheel').waitFor();
+  await pp.waitForTimeout(500); // past the double-click guard
+  const mainAt = await mainButton(pp).boundingBox();
   // (A fast second tap that lands on its “Don't ask” tick, as the check opens: held back, as its buttons are.)
   const fastTick = pp.evaluate(
     () =>
@@ -1494,8 +1553,8 @@ try {
         o.observe(document.body, { childList: true, subtree: true });
       }),
   );
-  await mainButton(pp, 'Next turn ▶').click();
-  await checkItem(pp, 'roll').waitFor();
+  await mainButton(pp).click();
+  await checkItem(pp, 'tool').waitFor();
   assert((await fastTick) === false, 'a phone: a tap on the check’s “Don’t ask” tick as it opens ticks nothing');
   await goOnCheck(pp, { ready: true }).waitFor();
   const fit = await goOnCheck(pp).evaluate((card) => {
@@ -1623,9 +1682,9 @@ try {
   assert((await severalT.getAttribute('aria-pressed')) === 'false', '✓ Done editing turns ☑ Select several off again');
   await ctxT.close();
 
-  // ---------- The check's ▶ Run, for a landing whose action is for the players picked ----------
-  // (Thief takes $100 from the players picked, as the landing box's own −$100 button does: the check waits for a pick,
-  // then gives it to them, not to whoever landed.)
+  // ---------- The blue button's ▶ Start Thief, for a landing whose action is for the players picked ----------
+  // (Thief takes $100 from the players picked, as the owed list's own −$100 button does: the blue button waits for a
+  // pick, then takes it from them, not from whoever landed: HOST-UX-SPEC 3.2.)
   section('A landing for the players picked');
   const thief = {
     ...game,
@@ -1647,18 +1706,14 @@ try {
   await tp.getByLabel('Steps').blur();
   await stepButton(tp, '▶ Move Ann: 1').click();
   await tp.locator('.acts', { hasText: 'Landed on Thief' }).waitFor();
+  // (Once her piece is there: Moving… till then.) Nobody picked: ▶ Start Thief is greyed, and N says to pick first.
+  await mainButton(tp, '▶ Start Thief').waitFor();
+  assert(await mainButton(tp).isDisabled(), 'Thief’s landing for the players picked: the blue button, ▶ Start Thief, waits for a pick');
   await tp.keyboard.press('n');
-  await landed(tp);
-  const runThief = quick(tp, '▶ Run Thief’s actions');
-  assert(await runThief.isDisabled(), `N with Thief's landing not run: its ▶ Run waits for a pick (${await checkItem(tp, 'landing').innerText()})`);
-  // (Past the check's first moment, which keys don't reach: then 2 picks Bob there, as outside.)
-  await goOnCheck(tp, { ready: true }).waitFor();
+  await toastsIn(tp, { hasText: 'Pick who it’s for first (1–9)' }).waitFor();
   await tp.keyboard.press('2');
-  await tp.waitForFunction(() =>
-    [...document.querySelectorAll('.panel [data-goon] [data-quick]')].some((b) => b.textContent.includes('Run Thief') && !b.disabled),
-  );
-  await runThief.click();
-  await goOnCheck(tp).waitFor({ state: 'detached' });
+  await until(async () => !(await mainButton(tp).isDisabled()), 'Bob picked: ▶ Start Thief can run');
+  await tp.keyboard.press('n');
   // (Their points on the stage's stats strip.)
   const owes = async (name) =>
     (await stageBoxIn(tp).locator('.strip .card', { hasText: name }).first().innerText()).split('\n').at(-1).replace('−', '-').trim();
@@ -1668,7 +1723,7 @@ try {
     .waitFor();
   assert(
     (await owes('Bob')) === '-$100' && (await owes('Ann')) === '$0',
-    `Bob picked (2): the check's ▶ Run takes the $100 from Bob, not from Ann who landed (Ann ${await owes('Ann')}, Bob ${await owes('Bob')})`,
+    `Bob picked (2): the blue button's ▶ Start Thief takes the $100 from Bob, not from Ann who landed (Ann ${await owes('Ann')}, Bob ${await owes('Bob')})`,
   );
   await ctx3.close();
 

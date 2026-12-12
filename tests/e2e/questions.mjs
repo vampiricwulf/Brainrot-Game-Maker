@@ -27,6 +27,7 @@ import {
   goOnCheck,
   leaveAnswer,
   mainButton,
+  skipTurn,
   openGameFile,
   revealAnyway,
   startBuzzer,
@@ -451,7 +452,7 @@ try {
 
   // A second landing on the same space: its own round, Ann's box empty again.
   for (const who of ['Bob', 'Cy', 'Ann']) {
-    await mainButton(host, 'Next turn ▶').click({ modifiers: ['Shift'] });
+    await skipTurn(host);
     await host.locator('.stage .turn-banner', { hasText: who }).waitFor();
   }
   await host.getByLabel('Send to').selectOption({ label: 'Start' });

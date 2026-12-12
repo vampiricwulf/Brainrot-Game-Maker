@@ -19,9 +19,9 @@
 //    hide again after;
 // 5. the check's place at 1280×720 in one window: inside the panel, off the stage and the fixed bar, none of its buttons
 //    where the blue button is, the tools row covered whole (no tool cut off beside it), the stage its size;
-// 6. a board game, one window: at a fork, N, the way clicked in the check, Enter runs the landing and the turn goes on
-//    (HOST-UX-SPEC 1.2); with landings not asked about (its tick, which says what it costs), N goes on and a toast says
-//    the landing's actions didn't run (1.3).
+// 6. a board game, one window: the check never asks about the turn (HOST-UX-SPEC 3.2): at a fork the blue button is
+//    Pick the way, greyed, and N says how; the way picked, N runs the landing and the turn goes on; Skip beside it goes
+//    on without running it, and a toast says so.
 // Each step waits for what it should do, never a timer. Needs `npm ci` in buzzer/ (the buzzers never opened, flow 4).
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -1049,7 +1049,7 @@ try {
     await ctx.close();
   }
 
-  section('A board game: a way picked in the check, then Enter; landings not asked about');
+  section('A board game: the check never asks about the turn; N on a landing runs it, Skip skips it (HOST-UX-SPEC 3.2)');
   {
     const { ctx, page } = await host('board game', undefined, boardFile);
     await startNewGame(page);
@@ -1061,42 +1061,30 @@ try {
       await page.locator('.bh .fork').waitFor();
     };
     await banner.filter({ hasText: 'Ann' }).waitFor();
+    const seen = () => page.evaluate(() => window.__goonSeen);
+    const before = await seen();
     await toFork();
+    // At the fork the blue button is Pick the way, greyed; N says how, and opens no check.
+    await mainButton(page, 'Pick the way').waitFor();
+    assert(await mainButton(page).isDisabled(), 'at a fork the blue button is Pick the way, greyed');
     await page.keyboard.press('n');
-    await checkItem(page, 'way').waitFor();
-    await goOnCheck(page, { ready: true }).waitFor();
-    await quick(page, '→ Again').click();
-    await checkItem(page, 'landing').filter({ hasText: 'Ann landed on Again' }).waitFor();
-    assert(
-      await page.evaluate(() => document.activeElement === document.querySelector('.panel [data-goon]')),
-      'the way picked in the check: the keys go back to the check itself, not its tick box',
-    );
-    await page.keyboard.press('Enter');
+    await toastsIn(page, { hasText: 'Pick the way: an arrow key, its button, or its space on the stage' }).waitFor();
+    assert((await goOnCheck(page).count()) === 0, 'N at the fork says how to pick the way, and opens no check');
+    // The way picked: the blue button names what Again does, and N runs it, then Bob's turn.
+    await page.locator('.bh .fork').getByRole('button', { name: '→ Again' }).click();
+    await mainButton(page, '▶ Again: +$50 ▶ next turn').waitFor();
+    await page.keyboard.press('n');
     await banner.filter({ hasText: 'Bob' }).waitFor();
-    assert(
-      (await plate(0).innerText()).includes('$50') && !(await goOnCheck(page).count()),
-      'Enter then runs what its button says: Again’s +$50 for Ann, and Bob’s turn',
-    );
-    // Bob at the fork too: this time the check's tick, which says what it costs; N goes on, and a toast says what didn't run.
+    assert((await plate(0).innerText()).includes('$50'), 'N on the landing runs it (Again’s +$50 for Ann), and it’s Bob’s turn');
+    // Bob at the fork too: Skip Other goes on without running it, and a toast says so.
     await toFork();
     await page.locator('.bh .fork').getByRole('button', { name: '→ Other' }).click();
-    await page.keyboard.press('n');
-    await checkItem(page, 'landing').filter({ hasText: 'Bob landed on Other' }).waitFor();
-    await goOnCheck(page, { ready: true }).waitFor();
-    const tick = goOnCheck(page).locator('.tick-row');
-    assert(
-      (await tick.innerText()).trim() === 'Don’t ask about landings again this game: Next turn ▶ will skip them',
-      `the landings tick says what it does (${(await tick.innerText()).trim()})`,
-    );
-    // (Ticked, the landing leaves the check, and its tick with it.)
-    await tick.locator('input').click();
-    await checkItem(page, 'landing').waitFor({ state: 'detached' });
-    await page.keyboard.press('Escape');
-    await goOnCheck(page).waitFor({ state: 'detached' });
-    await page.keyboard.press('n');
+    await mainButton(page, '▶ Other: +$70 ▶ next turn').waitFor();
+    await hostPanelIn(page).locator('[data-next-also]', { hasText: 'Skip Other' }).click();
     await banner.filter({ hasText: 'Ann' }).waitFor();
-    await toastsIn(page, { hasText: 'Other’s actions didn’t run (landings aren’t asked about). Ctrl+Z, then its buttons in the turn box' }).waitFor();
-    assert((await plate(1).innerText()).includes('$0'), 'ticked, N goes on without asking, and a toast says Other’s actions didn’t run');
+    await toastsIn(page, { hasText: 'Other’s actions didn’t run' }).waitFor();
+    assert((await plate(1).innerText()).includes('$0'), 'Skip Other: Ann’s turn, Other’s +$70 not given, and a toast says its actions didn’t run');
+    assert((await seen()) === before, 'the check never opened in either turn (no landings tick to tick)');
     await ctx.close();
   }
 

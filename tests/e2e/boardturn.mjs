@@ -1,0 +1,201 @@
+// @ts-check
+// A board game's turn on the blue button (docs/HOST-UX-SPEC.md 3.2), one window at 1280×720, in the built app:
+// 1. the turn by three keys: D rolls, Enter moves (the blue button ▶ Move Ann: N), N runs the space's points and goes
+//    on; Enter on 🎲 Roll ▶ rolls, as N would; the check never opens (no landing to tick);
+// 2. N twice at once makes one step (the second press: Still moving); a press within a second of one that changed the
+//    blue button only says what it is now (Now it’s: …. Press again), and the next press goes;
+// 3. passing Start owes its bonus with the landing: one press runs both (▶ Run what Ann owes (2) ▶ next turn);
+// 4. Skip beside the blue button: the next turn without the space's actions, and a toast says they didn't run.
+// Each step waits for what it should do; a pause only where the guard's second is the point.
+import { writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import {
+  appFile,
+  assert,
+  editorReady,
+  failureShots,
+  goOnCheck,
+  hostPanelIn,
+  launchChromium,
+  mainButton,
+  mainLabel,
+  openGameFile,
+  resultsPath,
+  section,
+  sleep,
+  stageBoxIn,
+  startNewGame,
+  toastsIn,
+  until,
+} from './helpers.mjs';
+
+const file = appFile();
+
+// Ann and Bob on $0; a ring of seven spaces: Start (passing it: +$100 for whoever's turn it is), then Space 1 to
+// Space 6, each +$10 for whoever lands there. A six-sided die never reaches Start from Start.
+const space = (id, name, x, y, next, more = {}) => ({ id, name, x, y, color: '#4363d8', next, ...more });
+const ring = Array.from({ length: 6 }, (_, i) =>
+  space(`s${i + 1}`, `Space ${i + 1}`, 300 + 220 * (i % 3), i < 3 ? 250 : 650, [i === 5 ? 's0' : `s${i + 2}`], {
+    onLand: [{ id: `l${i + 1}`, do: 'score', amount: 10, who: 'party' }],
+  }),
+);
+const game = {
+  id: 'g_boardturn',
+  version: 2,
+  title: 'Board Turn',
+  settings: {
+    allowNegativeScores: true,
+    deductOnWrong: true,
+    defaultTimerSeconds: 15,
+    finalTimerSeconds: 30,
+    currencySymbol: '$',
+    rollOffDie: 20,
+    pickerFollowsAward: true,
+    timerAutoStart: false,
+    roundIntro: { titleCard: false, tileFill: false, categoryReveal: 'click' },
+    maxPlayers: 8,
+  },
+  players: ['Ann', 'Bob'].map((name, i) => ({ id: `p${i + 1}`, name, color: ['#e6194b', '#3cb44b'][i], startScore: 0 })),
+  rounds: [
+    {
+      id: 'r_bg',
+      name: 'Board game',
+      mode: 'boardgame',
+      slide: { background: { color: '#1d5e3a' }, elements: [] },
+      spaces: [space('s0', 'Start', 1500, 450, ['s1'], { onPass: [{ id: 'p0', do: 'score', amount: 100, who: 'party' }] }), ...ring],
+      mover: { kind: 'dice', dice: 'dp1' },
+      zones: [],
+    },
+  ],
+  media: [],
+  audio: {},
+  theme: {},
+  wheels: [],
+  dice: [{ id: 'dp1', name: 'Move die', dice: [{ id: 'd1', sides: 6, count: 1 }], showTotal: true }],
+};
+const ringFile = resultsPath('boardturn-ring.json');
+writeFileSync(ringFile, JSON.stringify(game));
+
+const browser = await launchChromium();
+const errors = [];
+
+/**
+ * A window at 1280×720 hosting the game in `from`, its board game started.
+ * @param {string} name
+ * @param {string} from
+ */
+async function host(name, from) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  // (Whether the check was ever on the page.)
+  await ctx.addInitScript(() => {
+    /** @type {any} */ (window).__goonSeen = 0;
+    new MutationObserver(() => {
+      if (document.querySelector('[data-goon]')) /** @type {any} */ (window).__goonSeen++;
+    }).observe(document, { subtree: true, childList: true });
+  });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(`[${name}] ${e.message}`));
+  page.on('dialog', (d) => (errors.push(`[${name}] dialog: ${d.message()}`), d.accept()));
+  await page.goto(pathToFileURL(file).href);
+  await openGameFile(page, from);
+  await page.getByText(/^Opened “/).waitFor();
+  await editorReady(page);
+  await page.getByRole('button', { name: '▶ Play' }).click();
+  await startNewGame(page);
+  return { ctx, page };
+}
+
+try {
+  const { ctx, page } = await host('ring', ringFile);
+  const banner = stageBoxIn(page).locator('.turn-banner');
+  /** @param {number} n */
+  const score = (n) => stageBoxIn(page).locator('.strip .card').nth(n).innerText();
+  const seen = () => page.evaluate(() => /** @type {any} */ (window).__goonSeen);
+  /** @param {string | RegExp} label */
+  const blueIs = async (label) => {
+    await mainButton(page, label).waitFor();
+    return mainLabel(page);
+  };
+  await banner.filter({ hasText: 'Ann' }).waitFor();
+  const before = await seen();
+
+  section('The turn by three keys: D, Enter, N');
+  assert((await blueIs('🎲 Roll ▶')) === '🎲 Roll ▶', 'Ann’s turn: the blue button is 🎲 Roll ▶');
+  await page.keyboard.press('d');
+  const move = await blueIs(/^▶ Move Ann: [1-6]$/);
+  assert(true, `D rolls: the blue button is ${move}`);
+  // (Past the guard's second: the roll changed the blue button, but D isn't the blue button's key.)
+  await page.keyboard.press('Enter');
+  const land = await blueIs(/^▶ Space [1-6]: \+\$10 ▶ next turn$/);
+  assert(land.startsWith(`▶ Space ${move.slice(-1)}:`), `Enter moves her ${move.slice(-1)}: the blue button runs the space (${land})`);
+  await sleep(1100);
+  await page.keyboard.press('n');
+  await banner.filter({ hasText: 'Bob' }).waitFor();
+  assert((await score(0)).includes('$10'), 'N runs Space’s +$10 for Ann and goes on to Bob’s turn');
+  assert((await blueIs('🎲 Roll ▶')) === '🎲 Roll ▶', 'Bob’s turn: 🎲 Roll ▶ again');
+  const annAt = Number(move.slice(-1));
+
+  section('N twice at once makes one step; a press just after one that changed the blue button says what it is now');
+  await page.getByLabel('Steps').fill('1');
+  await page.getByLabel('Steps').blur();
+  await blueIs('▶ Move Bob: 1');
+  // (A second past the N that ended Ann's turn: the steps typed by fill() press no key, which would end the guard.)
+  await sleep(1100);
+  await page.keyboard.press('n');
+  await page.keyboard.press('n');
+  await toastsIn(page, { hasText: 'Still moving' }).waitFor();
+  assert(true, 'N, N at once: the second press, the piece still moving, says so');
+  await blueIs('▶ Space 1: +$10 ▶ next turn');
+  // (The second press ran nothing: the guard counts from the first, which moved him.)
+  await page.keyboard.press('n');
+  const guarded = await until(async () => (await toastsIn(page).allInnerTexts()).find((t) => t.startsWith('Now it’s:')), 3000).catch(() => '');
+  assert(
+    guarded === 'Now it’s: ▶ Space 1: +$10 ▶ next turn. Press again' && (await score(1)).includes('$0') && (await banner.innerText()).includes('Bob'),
+    `N within a second of the move, the blue button changed: it only says what it is now (${guarded})`,
+  );
+  await page.keyboard.press('n');
+  await banner.filter({ hasText: 'Ann' }).waitFor();
+  assert((await score(1)).includes('$10'), 'pressed again, it goes: Bob’s +$10, Ann’s turn');
+
+  section('Passing Start: its bonus and the landing in one press');
+  await page.getByLabel('Steps').fill(String(7 - annAt + 1));
+  await page.getByLabel('Steps').blur();
+  await blueIs(`▶ Move Ann: ${7 - annAt + 1}`);
+  await sleep(1100);
+  await page.keyboard.press('Enter');
+  const owes = await blueIs(/^▶ Run what Ann owes/);
+  assert(owes === '▶ Run what Ann owes (2) ▶ next turn', `past Start onto Space 1: the blue button owes both (${owes})`);
+  await sleep(1100);
+  await page.keyboard.press('n');
+  await banner.filter({ hasText: 'Bob' }).waitFor();
+  assert((await score(0)).includes('$120'), `N runs Start’s +$100 and Space 1’s +$10 for Ann (${(await score(0)).replace(/\s+/g, ' ')})`);
+
+  section('Skip beside the blue button; Enter on 🎲 Roll ▶ rolls');
+  await page.getByLabel('Steps').fill('1');
+  await page.getByLabel('Steps').blur();
+  await blueIs('▶ Move Bob: 1');
+  await sleep(1100);
+  await page.keyboard.press('Enter');
+  await blueIs('▶ Space 2: +$10 ▶ next turn');
+  const skip = hostPanelIn(page).locator('[data-next-also]', { hasText: 'Skip Space 2' });
+  assert(await skip.isVisible(), 'beside the blue button: Skip Space 2');
+  await skip.click();
+  await banner.filter({ hasText: 'Ann' }).waitFor();
+  await toastsIn(page, { hasText: 'Space 2’s actions didn’t run' }).waitFor();
+  assert((await score(1)).includes('$10') && !(await score(1)).includes('$20'), 'Skip Space 2: Ann’s turn, Bob’s +$10 not given, a toast says so');
+  await blueIs('🎲 Roll ▶');
+  await sleep(1100);
+  await page.keyboard.press('Enter');
+  const rolled = await blueIs(/^▶ Move Ann: [1-6]$/);
+  assert(true, `Enter on 🎲 Roll ▶ rolls, as N would (${rolled})`);
+  assert((await seen()) === before && !(await goOnCheck(page).count()), 'the check never opened: a board game’s turn is the blue button');
+
+  await ctx.close();
+  assert(errors.length === 0, `no page errors (${errors.join(' | ')})`);
+  console.log('boardturn: all passed');
+} catch (e) {
+  await failureShots('boardturn', browser);
+  throw e;
+} finally {
+  await browser.close();
+}

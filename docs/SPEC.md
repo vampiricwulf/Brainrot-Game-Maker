@@ -1571,16 +1571,15 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   countdown still running there (“The countdown is still running (27 s left).”: ⏱ Let it run, the `Enter` one, ⏸️ Pause the
   countdown, `T` as outside, and 👁 Reveal anyway; paused or run out, it goes on at once), and the spotlit
   player not judged yet at Next player ▶ or 🏆 Results ▶, a must whose ✔ Right `Enter` / `C` and ✘ Wrong `Shift+Enter` / `X` close the check, so
-  the verdict lands on stream before `N` goes on, with no `Enter` and the likely one ringed; a board game's turn at Next
-  turn ▶, where one check walks it: its roll (🎲 Roll `D`, `Enter`), “Rolling…” while the dice go, its move (▶ Move
-  `Enter`, or at a fork its ways, with no key: the numbers still pick players), “Moving…” while the piece goes, then its
-  landing's actions not run: all instant (points, a token or stat, a sound, a skip, a roll again, with nobody to choose)
-  **▶ Run Lucky's actions ▶ next turn**; a roll, spin or question deciding the rest, **▶ Start Lucky**; anything that
-  puts something up or asks who, **▶ Run Lucky's actions**, which closes the check to let it play out; each line ticked
-  as it's done (“✓ Ann rolled 4”), ending on “✓ Ann's turn is played” with Next turn ▶ (`N` or `Enter`); nothing for a
-  turn that ends without a move: off the board or in a zone, a slice naming no number, nowhere to go. The landing's run
-  is marked (`BoardGameState.last.ran`) by one helper whichever way it runs (its landing row, its space's card and ▶ Run
-  all / ▶ Start, the stage's menu, the check: bgops `runLanding`), and an Undo of what ran it takes the mark back) or “Before you go on” (a
+  the verdict lands on stream before `N` goes on, with no `Enter` and the likely one ringed; never a board game's turn (docs/HOST-UX-SPEC.md 3.2:
+  the blue button walks it, 🎲 Roll ▶ / 🎡 Spin ▶, “Rolling…”, ▶ Move Ann: 5 or ⤺ Move Ann back: 2, “Moving…”, Pick the way
+  greyed at a fork, then what the move owes, **▶ Coin: Coins +2 ▶ next turn** when it's all instant, **▶ Start Coin** when
+  something waits for the host, **▶ Run what Ann owes (3) ▶ next turn** for several spaces, then Next turn ▶; `N` and
+  `Enter` press it, within a second of a press whose step changed its words only saying “Now it’s: …. Press again”;
+  a small Skip beside it, “Skip Coin” / “Skip the turn”, is the only way past a landing, its toast saying what didn't
+  run. The landing's run is marked (`BoardGameState.last.ran`) by one helper whichever way it runs (the blue button,
+  its list's buttons, its space's card and ▶ Run all / ▶ Start, the stage's menu: bgops `runLanding`), and an Undo of
+  what ran it takes the mark back) or “Before you go on” (a
   loss: a player picked or a Daily Double's player with no points, ✍ answers not judged, a partner clue not judged, at ▦
   Done; a wheel's or dice's score card not given, before it goes (one item per card); a question pop-up's player picked with no points, at
   its Next ▶ (✔ Right Ann $100 and close it at its worth); the tiebreaker clue with nobody its winner while they're still tied, at ↩ Back to results or its row's
@@ -1872,8 +1871,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   round's own. `Shift+F10` on a name in the turn order or a player button in the RPG panel opens their menu.
 - **A board game's box** (BoardHost) starts with the turn: the turn box (first line, the one slot, Steps, ⤺ Move back,
   📍 Send … to…), the round's own dice or movement wheel's box under it (HostPanel hands its ToolsControls in as the
-  `mover` snippet: never at the panel's top), a fork's ways, the framed landing box (`.acts`: the spaces passed and
-  landed on, their buttons, 👁 Show to viewers; a space's card and its stage menu have 🙈 Hide from viewers too, on any
+  `mover` snippet: never at the panel's top), a fork's ways. The framed landing box (`.acts`, `OwedList.svelte`: the spaces passed and
+  landed on, their buttons, 👁 Show to viewers) sits above the blue button in its cell (HOST-UX-SPEC 3.2), the cell's
+  width unchanged; a space's card and its stage menu have 🙈 Hide from viewers too, on any
   space: one never secret hides as a "?" tile, `reveals` `false`, and takes a secret space's masks, "? (secret)", from
   then on; the steps "Show X" / "Hide X", quiet "Show ? (secret)" / "Hide ? (secret)"). Beside the stage that part is the column's foot (sticky, the box filling
   the column), so its slot is within 96 px of the blue button there and under the stage; its first line may wrap to

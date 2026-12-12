@@ -158,7 +158,6 @@
     goOnDecision,
     inside,
     leftNow,
-    quietSkips,
     mainStep,
     onVerb,
     revealStep as revealGoStep,
@@ -178,6 +177,9 @@
     type Inside,
     type LeftItem,
     type QuietKind,
+    boardKeyAsks,
+    liveQuiet,
+    type BoardPress,
     type Quick,
     type Step,
   } from './host/goon';
@@ -3494,7 +3496,11 @@
     prevTurn: () => boardTurn(-1),
     boardRoll: () => moveRoll(),
     boardMove: (steps, way) => boardMoveBy(steps, way),
-    boardOwed: () => boardOwed(),
+    boardOwed: (next) => boardOwed(next),
+    skipTurn: (said) => {
+      boardTurn(1);
+      if (said) toast(said, 4000);
+    },
     rank: (id) => openRank({ id, label: coverLabelNow(slideNow, itemsNow, id) ?? '?' }),
   };
 
@@ -3537,12 +3543,22 @@
 
   /** Goes up once a board game's token has stepped to where its move ends: the check's “Moving…” follows. */
   let hopTick = $state(0);
+  /** The hop (by when it started) hopTick last went up for: once each, however often the effect runs again. */
+  let hopDone = 0;
   $effect(() => {
     const h = boardNow(game, session).bs?.hop;
     if (!h) return;
-    const wait = h.at + HOP_MS * (h.path.length - 1) - Date.now();
-    if (wait <= 0) return;
-    const t = setTimeout(() => hopTick++, wait + 20);
+    const at = h.at;
+    const done = () => {
+      if (hopDone === at) return;
+      hopDone = at;
+      hopTick = untrack(() => hopTick) + 1;
+    };
+    const wait = at + HOP_MS * (h.path.length - 1) - Date.now();
+    // (Run again once it's over, its timer cleared before it went off: it goes up now. The blue button says Moving… till
+    // then, and a press is held back.)
+    if (wait <= 0) return done();
+    const t = setTimeout(done, wait + 20);
     return () => clearTimeout(t);
   });
 
@@ -3826,10 +3842,7 @@
     partnerTick++;
     const items = asked(source, leftNow(go, st));
     const d = goOnDecision(source, st, items, hideControls, dual);
-    if (d === 'run') {
-      sayQuietSkips(st);
-      return void st.run();
-    }
+    if (d === 'run') return void st.run();
     // (The strip's question, if one asks, goes as its cancel: the strip and the check never show together.)
     partners.keepAsk = null;
     const a = document.activeElement;
@@ -3928,14 +3941,7 @@
     const ck = check;
     if (!ck) return;
     closeCheck('step');
-    sayQuietSkips(ck.step);
     ck.step.run();
-  }
-
-  /** Going on by `st` passes over what the check doesn't ask about this game (a landing's actions): it's said, 5 s. */
-  function sayQuietSkips(st: Step): void {
-    const said = quietSkips(go, st);
-    if (said.length) toast(said.join(' · '), 5000);
   }
 
   /** "Don't ask about … again this game": that kind goes from the check, and won't ask again until a new game. */
@@ -4070,13 +4076,43 @@
     noteAtPointer(check.items, true);
   }
 
+  /** The blue button is a board game's turn (its steps or Next turn ▶), not a tool's or a pop-up's over it. */
+  const turnStepNow = (): boolean => mainNow?.id === 'turn' || mainNow?.id === 'turnstep';
+  /** A board game's last key press of the blue button: when, and what the button said then (boardPress). */
+  let boardKeyAt: BoardPress | null = null;
+  /** The blue button lit a moment: a key the guard held back (boardPress). */
+  let mainLit = $state(false);
+  let mainLitTimer: ReturnType<typeof setTimeout> | undefined;
+  /**
+   * N or Enter on a board game's turn: the blue button, whatever it says (HOST-UX-SPEC 3.2). A key held down never
+   * presses it; a press within KEY_GUARD_MS of the one before, when that one changed what the button says (▶ Move Ann: 5
+   * after 🎲 Roll ▶), lights it and says what it is now instead of pressing it: a key pressed twice by habit runs one step.
+   * (Another key or a click between the two, the second is meant: the window's capture handlers forget the first.)
+   */
+  function boardPress(source: 'n' | 'enter', repeat: boolean): void {
+    const st = mainNow;
+    if (!st || repeat) return;
+    if (boardKeyAsks(boardKeyAt, Date.now(), st, !!check)) {
+      boardKeyAt = null;
+      mainLit = true;
+      clearTimeout(mainLitTimer);
+      mainLitTimer = setTimeout(() => (mainLit = false), 800);
+      return hint(`Now it’s: ${st.verb.label}. Press again`);
+    }
+    // (A greyed button's press runs no step: only a step that ran is "the step before", so N, N at once then N as it
+    // lands still asks first.)
+    if (!st.busy) boardKeyAt = { at: Date.now(), label: st.verb.label };
+    goOn(source, st);
+  }
+  $effect(() => () => clearTimeout(mainLitTimer));
+
   /** What the host panel gets of all this. */
   const goPanel = $derived<GoPanel>({
     step: mainNow,
     check,
     first: leftMain[0]?.text ?? null,
     // (While the check is open, its strongest button has the ring: one at a time.)
-    ring: check ? null : ringNow(go, mainNow, leftMain),
+    ring: check ? null : mainLit ? 'main' : ringNow(go, mainNow, leftMain),
     lit: checkLit,
     flash: checkFlash,
     main: (src) => goOn(src),
@@ -7125,9 +7161,13 @@
           finalJudgeKey(!e.shiftKey);
           break;
         }
-        // Board games with nobody selected: move (see boardEnter, in host/midgame.svelte.ts).
+        // A board game's turn: Enter presses the blue button, as N does (HOST-UX-SPEC 3.2); with a player selected and an
+        // amount typed, it gives them the points, and with a space's question up it judges, as on a clue.
         if (session.phase === 'boardgame' && session.intro) break;
-        if (session.phase === 'boardgame' && (!selected.length || !amount) && !e.shiftKey && boardEnter()) break;
+        if (session.phase === 'boardgame' && (!selected.length || !amount) && !e.shiftKey && turnStepNow()) {
+          boardPress('enter', e.repeat);
+          break;
+        }
         // A partner clue: its main button, then ✔ Got it / ✘ Missed (with players picked by hand, an award as below).
         if (partnerEnter(e)) break;
         // A Daily Double's question just went up (the Enter that showed it pressed twice, or Enter on the button the keys
@@ -7436,9 +7476,10 @@
         else intro();
       }
     } else if (session.phase === 'boardgame') {
-      // A board game's turn: N is Next turn ▶, asking first while the turn isn't played (not rolled, not moved, a way
-      // to pick at a fork, its landing not run: one check walks it). Shift+N: the turn before, never asking.
+      // A board game's turn: N presses the blue button, whatever it says (🎲 Roll ▶, ▶ Move Ann: 5, what the space owes,
+      // Next turn ▶: HOST-UX-SPEC 3.2). Shift+N: the turn before, never asking.
       if (e.shiftKey) boardTurn(-1);
+      else if (turnStepNow()) boardPress('n', e.repeat);
       else if (mainNow) goOn('n', mainNow);
     } else if (session.phase === 'final' && session.finalStep === 'reveal') {
       // The reveals: N the blue button (the spotlit one's answer or wager, the next player), asking for the spotlit one's
@@ -7520,6 +7561,8 @@
     tabbing = e.key === 'Tab';
     viaKeys = true;
     if (e.key !== 'Escape' && !['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) otherInputAt = Date.now();
+    // (Another key between two presses of the blue button: the second isn't a habit's double press, boardPress.)
+    if (!['n', 'N', 'Enter', 'Shift', 'Control', 'Alt', 'Meta'].includes(e.key) && !e.repeat) boardKeyAt = null;
     if (tabbing || (e.key.startsWith('Arrow') && e.target instanceof Element && e.target.closest('.board, [data-space]'))) ringOff = false;
   }}
   onmousedowncapture={(e) => {
@@ -7543,6 +7586,7 @@
   onpointerdowncapture={(e) => {
     menuShift = e.shiftKey;
     otherInputAt = Date.now();
+    boardKeyAt = null;
     touchDown(e);
     tabbing = false;
     viaKeys = false;
@@ -8516,7 +8560,7 @@
     onanswerkey={() => void answerKey()}
     area={app.pregame ? null : panelBox}
     first={keysFirst}
-    silenced={app.pregame ? [] : (session.goonQuiet ?? [])}
+    silenced={app.pregame ? [] : (session.goonQuiet ?? []).filter(liveQuiet)}
     onaskagain={askAgain}
     onclose={() => (showKeys = false)}
   />

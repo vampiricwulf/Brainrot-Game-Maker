@@ -3,6 +3,7 @@
 import type { KeyGroup } from '../lib/keylist';
 import type { Session } from '../lib/model';
 import { CHECK, VERBS } from './host/verbs';
+import { liveQuiet, type QuietKind } from './host/goon';
 
 /** The pre-game screen's group: listed only there, first. */
 export const BEFORE = 'Before the game';
@@ -11,14 +12,15 @@ export const BEFORE = 'Before the game';
 export const BLUE = 'The blue button and the check';
 
 /** A kind of item the check was told not to ask about again this game ("Don't ask about … again this game"). */
-export type Silenced = NonNullable<Session['goonQuiet']>[number];
+export type Silenced = QuietKind;
 
 /**
  * What the check doesn't ask about this game, for the keys window's list with Ask again: each kind once, in the words
  * of its tick ("landings", "rolling"), with Ask again's name for screen readers.
  */
-export function silencedRows(kinds: readonly Silenced[] | undefined): { kind: Silenced; words: string; again: string }[] {
-  return [...new Set(kinds ?? [])].map((kind) => ({ kind, words: CHECK.quiet[kind], again: `Ask again: ${CHECK.quiet[kind]}` }));
+export function silencedRows(kinds: readonly NonNullable<Session['goonQuiet']>[number][] | undefined): { kind: Silenced; words: string; again: string }[] {
+  // (A board game's old 'landing' and 'roll' mean nothing now: not listed.)
+  return [...new Set(kinds ?? [])].filter(liveQuiet).map((kind) => ({ kind, words: CHECK.quiet[kind], again: `Ask again: ${CHECK.quiet[kind]}` }));
 }
 
 /** The group the list starts with in each kind of round (a Jeopardy board's come right after Everywhere and Tools). */
@@ -397,15 +399,16 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
         'Roll the round’s dice (or spin its wheel; W too): the result fills in the steps. With side dice up (a space’s roll, 🎲 Dice), D rolls those: the move waits until they’re put away',
       ],
       [
-        'Enter',
-        'Move the steps, ▶ Move or ⤺ Move back for a minus count (on a one-space board, the only way on); a wrong count, Ctrl+Z puts it back. With a player selected and an amount typed, it gives them the points; with a space’s question up, it judges whoever answered, as on a clue',
+        'N / Shift+N',
+        'Title card: start the round (N); then the blue button, whatever it says: 🎲 Roll ▶, ▶ Move Ann: 5, what the space owes (“▶ Coin: Coins +2 ▶ next turn” runs it, then the next turn), Next turn ▶ / the previous player’s turn. A key held down presses nothing, and one pressed again within a second of a step that changed the button says what it is now',
       ],
       [
-        'N / Shift+N',
-        'Title card: start the round (N); then Next turn ▶ (asking first while the turn isn’t played: N again goes on) / the previous player’s turn',
+        'Enter',
+        'As N: the blue button. With a player selected and an amount typed, it gives them the points; with a space’s question up, it judges whoever answered, as on a clue; in the Steps box, it moves that many (a wrong count, Ctrl+Z puts it back)',
       ],
+      ['Skip (beside the blue button)', 'Skip Coin: the next turn, what the space owes not run (a toast says so); Skip the turn: the next turn without a move'],
       ['P then 1 – 9', '🎲 Make it their turn (as a click on their name in the turn order, or their menu’s line)'],
-      ['Shift+P', 'Next turn ▶, as N (asking first while the turn isn’t played), while the blue button is Next turn ▶; else it says where N goes'],
+      ['Shift+P', 'Next turn ▶, as N, while the blue button is Next turn ▶; else it says where N goes'],
       ['O', '🏁 Roll-off: who goes first (also in the stage’s right-click menu): everyone rolls, the highest’s turn'],
       ['Alt+← / → on a name', 'Move them earlier / later in the turn order (✎ Change opens it; or drag the chip)'],
       [

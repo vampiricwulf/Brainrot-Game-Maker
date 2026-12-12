@@ -21,6 +21,7 @@ import { newLive } from '../../lib/live';
 import { draftPick, openDice, openWheel, quickDice, scoreCards, spinWheel, toggleScoreboard } from '../../lib/overlay';
 import { newWheel } from '../../lib/tools';
 import { ensureBoard, HOP_MS, movePlayer, newBoardGameRound } from '../../lib/boardgame';
+import { KEY_GUARD_MS } from './guard';
 import { moveNow, rollMover, runLanding, runSpace, sendNow } from '../boardgame/bgops';
 import { newStatField, undoAction } from '../../lib/toolset';
 import { givePrize, prizeGiven, takePrizeBack } from '../../lib/prizes';
@@ -32,6 +33,7 @@ import {
   spotLabel,
   asked,
   beforeToolGoes,
+  boardKeyAsks,
   CHECK_GUARD_MS,
   ddWaits,
   doneSay,
@@ -44,7 +46,6 @@ import {
   headingOf,
   inside,
   leftNow,
-  quietSkips,
   mayAsk,
   likelyVerdict,
   mainQuick,
@@ -72,6 +73,7 @@ import {
   type LeftItem,
   type PartnerNow,
   type Step,
+  PICK_WAY,
 } from './goon';
 import { FLOW } from './verbs';
 import { amountHidden } from './worth';
@@ -132,7 +134,8 @@ const act: GoActs = {
   prevTurn: () => did.push('prevturn'),
   boardRoll: () => did.push('boardroll'),
   boardMove: (steps, way) => did.push(`move ${steps}${way ? ` ${way}` : ''}`),
-  boardOwed: () => did.push('landing'),
+  boardOwed: (next) => did.push(next ? 'landing next' : 'landing'),
+  skipTurn: (said) => did.push(said ? `skipturn ${said}` : 'skipturn'),
   rank: (id) => did.push(`rank ${id}`),
 };
 
@@ -2107,7 +2110,7 @@ describe('the Final, the tiebreaker and the end screen (3.4 I, J, K)', () => {
   });
 });
 
-describe('a board game’s turn (3.4 L)', () => {
+describe('a board game’s turn: the blue button walks it (HOST-UX-SPEC 3.2)', () => {
   /** Ann, Bob and Cat on a looped board of 12 (Start, Space 2…), playing: Ann's turn. */
   function playing(mover: 'dice' | 'step' = 'dice') {
     const { g, s } = setup();
@@ -2130,90 +2133,176 @@ describe('a board game’s turn (3.4 L)', () => {
     const st = mainStep(c)!;
     return { st, items: leftNow(c, st) };
   };
+  /** The blue button as the panel shows it: its words, its step's id, greyed (why), and the quiet ones beside it. */
+  const blue = (st: Step | null) =>
+    st && [st.verb.label, st.id, st.busy ?? '', (st.also ?? []).map((a) => a.verb.label).join(' | ')].filter((x, i) => i < 2 || x).join(' · ');
 
-  it('the blue button is Next turn ▶, ◀ Previous turn quiet beside it, greyed while the dice roll; none while ✎ Edit board is open or under the title card', () => {
-    const { g, s, live, at } = playing();
-    const { st } = turn(at());
-    expect([said(st), st.id, st.also?.map((a) => `${a.verb.label} [${a.verb.key}]`), st.nothing]).toEqual([
-      'Next turn ▶ · N',
-      'turn',
-      ['◀ Previous turn [⇧N]'],
-      '✓ Ann’s turn is played',
-    ]);
+  it('not rolled: 🎲 Roll ▶ (D); rolling: greyed; rolled: ▶ Move Ann: 3; moving: greyed; played: Next turn ▶. None while editing or under the title card', () => {
+    const { g, s, bs, live, at, setSteps } = playing();
+    let { st, items } = turn(at());
+    expect([blue(st), st.verb.title, items]).toEqual(['🎲 Roll ▶ · turnstep · ◀ Previous turn | Skip the turn', 'Roll for Ann’s move (D)', []]);
+    expect(st.key).toBe('N');
     st.run();
+    st.also![1].run();
     st.also![0].run();
-    expect(did).toEqual(['nextturn', 'prevturn']);
-    // The round's own dice rolling: greyed (the dice aren't a tool over the moment: they're the turn's).
+    expect(did).toEqual(['boardroll', 'skipturn', 'prevturn']);
+    // (Its Skip: the next turn without a move, in its words.)
+    expect(st.also![1].verb).toEqual({ label: 'Skip the turn', title: 'The next turn without a move' });
+    // Rolling: greyed, a press says so.
     rollMover(g, s, live);
-    expect(mainStep(at({ now: 0 }))!.busy).toBe('Still rolling: wait for it to land');
-    expect(mainStep(at())!.busy).toBeUndefined();
+    const o = live.overlay!;
+    if (o.kind !== 'dice' || !o.roll) throw new Error('no roll');
+    o.roll.dice[0].value = 3;
+    expect(blue(mainStep(at({ now: 0 })))).toBe('🎲 Rolling… · turnstep · Still rolling: wait for it to land · ◀ Previous turn | Skip the turn');
+    // Landed: ▶ Move Ann: 3 (the Steps box has it), never asking.
+    setSteps(3);
+    ({ st, items } = turn(at()));
+    expect([blue(st), st.verb.title, items]).toEqual(['▶ Move Ann: 3 · turnstep · ◀ Previous turn | Skip the turn', 'Move Ann 3 spaces (Enter)', []]);
+    did = [];
+    st.run();
+    expect(did).toEqual(['move 3']);
+    expect(goOnDecision('n', st, items, false, false)).toBe('run');
+    // A count going back.
+    setSteps(-2);
+    expect(blue(mainStep(at()))).toBe('⤺ Move Ann back: 2 · turnstep · ◀ Previous turn | Skip the turn');
+    // Moved: on its way, greyed; then (a plain space) Next turn ▶, ✓ Ann's turn is played.
+    moveNow(g, s, 3);
+    live.overlay = null;
+    setSteps(null);
+    const hop = bs().hop!;
+    expect(blue(mainStep(at({ now: hop.at })))).toBe('Moving… · turnstep · Still moving · ◀ Previous turn');
+    ({ st } = turn(at()));
+    expect([blue(st), st.nothing]).toEqual(['Next turn ▶ · turn · ◀ Previous turn', '✓ Ann’s turn is played']);
     expect(mainStep(at({}, { editing: true }))).toBeNull();
     s.intro = { stage: 'title', revealed: 0 };
     expect(said(mainStep(at()))).toBe('Start the round ▶ · N · enterIsNext');
   });
 
-  it('one check walks the turn: 🎲 Roll (D ⏎), Rolling…, ▶ Move (⏎), the landing, then ✓ Ann’s turn is played', () => {
-    const { g, s, round, bs, live, at, setSteps } = playing();
-    const lucky = Object.assign(round.spaces[3], { name: 'Lucky' });
-    lucky.onLand = [{ id: 'x', do: 'score', amount: 100, who: 'ask' }];
-    let { st, items } = turn(at());
-    expect(lines(items)).toEqual([['first: Ann’s turn: 🎲 roll, then ▶ move.', '🎲 Roll d6 [D] ⏎ · keep']]);
-    expect([ringOf(items), items[0].quiet, anywayLabel(open(st, items)), teachLine(open(st, items))]).toEqual([
-      'turnslot',
-      'roll',
-      'Next turn anyway: Ann stops here',
-      'Next time: D rolls and Enter moves at once · Shift+click on the blue button skips this',
-    ]);
-    const ck = open(st, items);
-    expect([inside({ key: 'Enter' }, ck, after), inside({ key: 'd' }, ck, after), inside({ key: 'n' }, ck, after)]).toMatchObject([
-      { do: 'quick', quick: { label: '🎲 Roll d6', then: 'keep' } },
-      { do: 'quick', quick: { label: '🎲 Roll d6' } },
-      { do: 'anyway' },
-    ]);
-    // D: rolling. The line says so (never the number before the dice land on stream), its button greyed.
-    rollMover(g, s, live);
-    const o = live.overlay!;
-    if (o.kind !== 'dice' || !o.roll) throw new Error('no roll');
-    o.roll.dice[0].value = 3;
-    let shown = mergeItems(items, leftNow(at({ now: 0 }), st));
-    expect([lines(shown), enterQuick(shown)]).toEqual([[['first: Rolling…', '🎲 Roll d6 [D] ⏎ · keep']], null]);
-    expect(inside({ key: 'Enter' }, open(st, shown), after)).toEqual({ do: 'flash', say: 'Still rolling: Enter moves them once they land' });
-    // Landed (the Steps box filled): that line ticks, saying the roll, and the move joins.
-    setSteps(3);
-    const c = at();
-    shown = mergeItems(shown, leftNow(c, st), (id) => doneSay(c, id));
-    expect(shown.map((i) => `${i.done ?? ''}${i.done ? ' ' : ''}${i.text}`)).toEqual(['✓ Ann rolled 3', 'Ann rolled 3: ▶ move them.']);
-    expect(lines(todo(shown))).toEqual([['first: Ann rolled 3: ▶ move them.', '▶ Move Ann: 3 ⏎ · keep']]);
-    expect(ringOf(todo(shown))).toBe('turnslot');
-    // ▶ Move: the token on its way, the landing waits (“Moving…”), then says what's left.
-    moveNow(g, s, 3);
-    live.overlay = null;
+  it('a wheel: 🎡 Spin ▶; a slice with no number, off the board or in a zone, nowhere to go: Next turn ▶ at once', () => {
+    const { g, s, round, at, setSteps } = playing();
+    const w = newWheel('Move');
+    g.wheels.push(w);
+    round.mover = { kind: 'wheel', wheel: w.id };
+    expect([blue(mainStep(at())), mainStep(at())!.verb.title]).toEqual(['🎡 Spin ▶ · turnstep · ◀ Previous turn | Skip the turn', 'Spin for Ann’s move (D)']);
+    expect(blue(mainStep(at({}, { noNumber: 'Lose a turn' })))).toBe('Next turn ▶ · turn · ◀ Previous turn');
+    round.mover = { kind: 'dice', dice: 'd6' };
+    sendNow(g, s, ['a'], { zone: 'shadow' });
+    setSteps(4);
+    expect(blue(mainStep(at()))).toBe('Next turn ▶ · turn · ◀ Previous turn');
     setSteps(null);
-    const hop = bs().hop!;
-    ({ items } = turn(at({ now: hop.at })));
-    expect(lines(items)).toEqual([['first: Moving…', '▶ Run Lucky’s actions ▶ next turn ⏎ · go']]);
-    expect(items[0].quick[0].why).toBe('Still moving');
-    const later = at({ now: hop.at + HOP_MS * hop.path.length });
-    shown = mergeItems(shown, leftNow(later, st), (id) => doneSay(later, id));
-    expect(shown.map((i) => `${i.done ?? ''}${i.done ? ' ' : ''}${i.text}`)).toEqual([
-      '✓ Ann rolled 3',
-      '✓ Ann moved',
-      'Ann landed on Lucky: its actions haven’t run (+$100 to Ann).',
-    ]);
-    expect([items[0].quiet, anywayLabel(open(st, todo(shown)))]).toEqual(['landing', 'Next turn anyway: Lucky’s actions don’t run']);
-    // (Its teach line says only what applies: D and Enter run no landing.)
-    expect(teachLine(open(st, shown))).toBe('Next time: Shift+click on the blue button skips this');
-    // Run: they ran (one step, the mark with it), so nothing's left: ✓ Ann's turn is played, Next turn ▶ (N or Enter).
-    runSpace(g, s, live, lucky, ['a']);
-    shown = mergeItems(shown, leftNow(at(), st), (id) => doneSay(at(), id));
-    expect([headingOf(shown), shown.at(-1)?.text, st.nothing]).toEqual(['nothing', 'Lucky’s actions ran', '✓ Ann’s turn is played']);
-    expect([inside({ key: 'n' }, open(st, shown), after), inside({ key: 'Enter' }, open(st, shown), after)]).toEqual([{ do: 'step' }, { do: 'step' }]);
-    // An Undo of them: they're left again.
-    undoAction(s, g);
-    expect(turn(at()).items.map((i) => i.id)).toEqual(['landing']);
+    sendNow(g, s, ['a'], { space: round.spaces[0].id });
+    round.spaces[0].next = [];
+    expect(blue(mainStep(at()))).toBe('Next turn ▶ · turn · ◀ Previous turn');
   });
 
-  it('landings: all instant run and go on (▶ next turn); a deciding one starts; one that puts something up or asks who runs and closes', () => {
+  it('a one-space board: ▶ Move Ann: 1 to the one way on; several ways or a fork: Pick the way, greyed, saying how', () => {
+    const { g, s, round, at } = playing('step');
+    let st = mainStep(at())!;
+    expect([blue(st), st.verb.title]).toEqual(['▶ Move Ann: 1 · turnstep · ◀ Previous turn | Skip the turn', 'Move Ann 1 space (Enter)']);
+    st.run();
+    expect(did).toEqual([`move 1 ${round.spaces[1].id}`]);
+    round.spaces[0].next.push(round.spaces[5].id);
+    expect(blue(mainStep(at()))).toBe(`Pick the way · turnstep · ${PICK_WAY} · ◀ Previous turn | Skip the turn`);
+    expect(PICK_WAY).toBe('Pick the way: an arrow key, its button, or its space on the stage');
+    // A dice board's fork: the same.
+    round.mover = { kind: 'dice', dice: 'd6' };
+    round.spaces[2].next.push(round.spaces[7].id);
+    round.spaces[0].next = [round.spaces[1].id];
+    moveNow(g, s, 5);
+    st = mainStep(at())!;
+    expect([blue(st), leftNow(at(), st)]).toEqual([`Pick the way · turnstep · ${PICK_WAY} · ◀ Previous turn | Skip the turn`, []]);
+  });
+
+  it('landed, owing only instant things: ▶ Coin: +$100, Skip next turn ▶ next turn, one press; Skip Coin beside it', () => {
+    const { g, s, round, bs, at, live } = playing();
+    const coin = Object.assign(round.spaces[3], { name: 'Coin' });
+    coin.onLand = [
+      { id: '1', do: 'score', amount: 100, who: 'ask' },
+      { id: '2', do: 'skip', who: 'ask' },
+      { id: '3', do: 'note', text: 'Ask them a riddle' },
+    ];
+    moveNow(g, s, 3);
+    let { st, items } = turn(at());
+    expect([blue(st), st.verb.title, items]).toEqual([
+      '▶ Coin: +$100, Skip next turn ▶ next turn · turn · ◀ Previous turn | Skip Coin',
+      'Run what Coin does, then the next player’s turn',
+      [],
+    ]);
+    st.run();
+    expect(did).toEqual(['landing next']);
+    const skip = st.also![1];
+    expect(skip.verb).toEqual({ label: 'Skip Coin', title: 'The next turn without running Coin’s actions' });
+    did = [];
+    skip.run();
+    expect(did).toEqual(['skipturn Coin’s actions didn’t run']);
+    // Over 40 characters: its count.
+    coin.onLand = [
+      { id: '1', do: 'score', amount: 100, who: 'all' },
+      { id: '2', do: 'skip', who: 'ask' },
+      { id: '4', do: 'again', who: 'ask' },
+    ];
+    expect(mainStep(at())!.verb.label).toBe('▶ Coin: its 3 actions ▶ next turn');
+    // Run (as boardOwed runs it): nothing's owed, Next turn ▶; an Undo brings it back.
+    runSpace(g, s, live, coin, ['a']);
+    expect(blue(mainStep(at()))).toBe('Next turn ▶ · turn · ◀ Previous turn');
+    undoAction(s, g);
+    expect(mainStep(at())!.verb.label).toBe('▶ Coin: its 3 actions ▶ next turn');
+    // One window: a secret space not shown yet is “?”, its actions unnamed; with the audience window, by name.
+    Object.assign(coin, { secret: true });
+    coin.onLand = [{ id: '1', do: 'score', amount: 100, who: 'ask' }];
+    st = mainStep(at())!;
+    expect([blue(st), st.verb.title]).toEqual([
+      '▶ ?: its actions ▶ next turn · turn · ◀ Previous turn | Skip the space',
+      'Run what the space does, then the next player’s turn',
+    ]);
+    did = [];
+    st.also![1].run();
+    expect(did).toEqual(['skipturn A space’s actions didn’t run']);
+    expect(mainStep(at({ dual: true }))!.verb.label).toBe('▶ Coin: +$100 ▶ next turn');
+    expect(bs().last?.landed).toBe(coin.id);
+  });
+
+  it('a 🔒 token is “a token” in one window, on the blue button as everywhere it says', () => {
+    const { g, s, round, at } = playing();
+    g.statFields = [{ ...newStatField('Gold'), id: 'gold', audience: 'hidden' }];
+    const coin = Object.assign(round.spaces[3], { name: 'Coin' });
+    coin.onLand = [{ id: '1', do: 'stat', field: 'gold', op: 'add', amount: 2, who: 'ask' }];
+    moveNow(g, s, 3);
+    expect(mainStep(at())!.verb.label).toBe('▶ Coin: a token changed ▶ next turn');
+    expect(mainStep(at({ dual: true }))!.verb.label).toBe('▶ Coin: Gold +2 ▶ next turn');
+  });
+
+  it('what a move passed is owed too: one space by its name; several, “what Ann owes”; Skip them', () => {
+    const { g, s, round, bs, at, live } = playing();
+    const start = Object.assign(round.spaces[1], { name: 'Bonus' });
+    start.onPass = [{ id: 'p', do: 'score', amount: 200, who: 'ask' }];
+    const coin = Object.assign(round.spaces[3], { name: 'Coin' });
+    moveNow(g, s, 2);
+    expect(blue(mainStep(at()))).toBe('▶ Bonus: +$200 ▶ next turn · turn · ◀ Previous turn | Skip Bonus');
+    runSpace(g, s, live, start, ['a'], 'onPass');
+    expect(mainStep(at())!.verb.label).toBe('Next turn ▶');
+    coin.onLand = [{ id: 'c', do: 'score', amount: 100, who: 'ask' }];
+    bs().positions.a = { space: round.spaces[0].id };
+    bs().last = undefined;
+    moveNow(g, s, 3);
+    let st = mainStep(at())!;
+    expect([blue(st), st.verb.title]).toEqual([
+      '▶ Run what Ann owes (2) ▶ next turn · turn · ◀ Previous turn | Skip them',
+      'Run what Ann owes, then the next player’s turn',
+    ]);
+    st.also![1].run();
+    expect(did).toEqual(['skipturn Bonus’s and Coin’s actions didn’t run']);
+    // Something waiting for the host among them: ▶ Start what Ann owes, never the next turn with it.
+    coin.onLand = [{ id: 'w', do: 'wheel', wheel: 'x' }];
+    st = mainStep(at())!;
+    expect([blue(st), st.verb.title]).toEqual(['▶ Start what Ann owes (2) · turnstep · ◀ Previous turn | Skip them', 'Run what Ann owes']);
+    // A move back passes nothing.
+    bs().last = { ...bs().last!, back: true };
+    coin.onLand = [];
+    expect(mainStep(at())!.verb.label).toBe('Next turn ▶');
+  });
+
+  it('something that waits for the host (a roll, a question, a wheel, a card, a points card, for the players picked): ▶ Start Coin, no next turn', () => {
     const { g, s, round, bs, at } = playing();
     const sp = Object.assign(round.spaces[2], { name: 'Lucky' });
     const land = (onLand: NonNullable<typeof sp.onLand>) => {
@@ -2221,121 +2310,37 @@ describe('a board game’s turn (3.4 L)', () => {
       bs().positions.a = { space: round.spaces[0].id };
       bs().last = undefined;
       moveNow(g, s, 2);
-      return turn(at()).items;
+      return mainStep(at())!;
     };
-    let items = land([
-      { id: '1', do: 'score', amount: 100, who: 'ask' },
-      { id: '2', do: 'skip', who: 'ask' },
-      { id: '3', do: 'note', text: 'Ask them a riddle' },
-    ]);
-    expect(lines(items)).toEqual([
-      ['first: Ann landed on Lucky: its actions haven’t run (+$100 to Ann, Skip next turn).', '▶ Run Lucky’s actions ▶ next turn ⏎ · go'],
-    ]);
-    items[0].quick[0].run();
-    expect(did).toEqual(['landing']);
-    // A roll first, its outcomes after: ▶ Start, closing (the host presses the outcome).
-    items = land([
-      { id: 'd', do: 'dice', dice: '1d6' },
-      { id: 'w', do: 'score', amount: 200, who: 'ask' },
-    ]);
-    expect(lines(items)).toEqual([['first: Ann landed on Lucky: its roll hasn’t happened.', '▶ Start Lucky ⏎ · close']]);
-    expect(items[0].quick[0].after).toBe('Lucky’s roll… press the outcome, then Next turn ▶ (N)');
-    // (A roll of saved dice, linked by id, renamed since: the same.)
-    g.dice = [{ id: 'fate', name: 'Chaos dice', showTotal: true, dice: [{ id: 'fd', sides: 6, count: 4 }] }];
-    items = land([
-      { id: 'd', do: 'dice', dice: 'Fate dice', diceId: 'fate' },
-      { id: 'w', do: 'score', amount: 200, who: 'ask' },
-    ]);
-    expect(lines(items)).toEqual([['first: Ann landed on Lucky: its roll hasn’t happened.', '▶ Start Lucky ⏎ · close']]);
-    // (Its button says the dice by their name now, through the link: what ▶ Start rolls.)
-    expect(describeAction(g, sp.onLand![0])).toBe('Roll Chaos dice');
-    items = land([
-      { id: 'q', do: 'question', question: textSlide('Q'), answer: textSlide('A'), value: 200 },
-      { id: 'w', do: 'score', amount: 200, who: 'ask' },
-    ]);
-    expect(items[0].text).toBe('Ann landed on Lucky: its question hasn’t been asked.');
-    // A wheel on its own, a 🤫 card, a points action for the selected: they put something up or ask who.
-    for (const a of [
-      { id: 'w', do: 'wheel', wheel: 'x' },
-      { id: 'k', do: 'card', slide: textSlide('Tip') },
-      { id: 's', do: 'score', amount: 50, who: 'selected' },
-    ] as const) {
-      items = land([a]);
-      expect(lines(items), a.do).toEqual([['first: Ann landed on Lucky: its actions haven’t run.', '▶ Run Lucky’s actions ⏎ · close']]);
+    for (const list of [
+      [
+        { id: 'd', do: 'dice', dice: '1d6' },
+        { id: 'w', do: 'score', amount: 200, who: 'ask' },
+      ],
+      [{ id: 'q', do: 'question', question: textSlide('Q'), answer: textSlide('A'), value: 200 }],
+      [{ id: 'w', do: 'wheel', wheel: 'x' }],
+      [{ id: 'k', do: 'card', slide: textSlide('Tip') }],
+      [{ id: 's', do: 'score', amount: 0, card: true, effect: { kind: 'steal', amount: 200 } }],
+    ] as NonNullable<typeof sp.onLand>[]) {
+      const st = land(list);
+      expect([blue(st), st.verb.title, leftNow(at(), st)], list[0].do).toEqual([
+        '▶ Start Lucky · turnstep · ◀ Previous turn | Skip Lucky',
+        'Run what Lucky does',
+        [],
+      ]);
+      did = [];
+      st.run();
+      expect(did).toEqual(['landing']);
     }
-    expect(items[0].quick[0].after).toBe('Lucky’s actions are on… then Next turn ▶ (N) when it’s played out');
-    // (For the players picked, with nobody picked: greyed, and Enter says to pick first.)
-    expect([items[0].quick[0].why, items[0].enterSay, turn(at({ selected: ['b'] })).items[0].quick[0].why]).toEqual([
-      'Pick who it’s for first (1–9)',
-      'Pick who it’s for first: their number, then Enter',
-      undefined,
+    // For the players picked, with nobody picked: greyed, saying to pick first; with Bob picked, it runs.
+    const st = land([{ id: 's', do: 'score', amount: 50, who: 'selected' }]);
+    expect([blue(st), blue(mainStep(at({ selected: ['b'] })))]).toEqual([
+      '▶ Start Lucky · turnstep · Pick who it’s for first (1–9) · ◀ Previous turn | Skip Lucky',
+      '▶ Start Lucky · turnstep · ◀ Previous turn | Skip Lucky',
     ]);
-    // One window: a secret space not revealed yet is “?”, its actions said without its name.
+    // (A secret one, one window: ▶ Start the space.)
     Object.assign(sp, { secret: true });
-    items = land([{ id: '1', do: 'score', amount: 100, who: 'ask' }]);
-    expect(lines(items)).toEqual([['first: Ann landed on ?: its actions haven’t run (+$100 to Ann).', '▶ Run its actions ▶ next turn ⏎ · go']]);
-    expect(lines(turn(at({ dual: true })).items)[0][0]).toBe('first: Ann landed on Lucky: its actions haven’t run (+$100 to Ann).');
-    // Silenced for the game: it doesn't ask, and going on says what didn't run (HOST-UX-SPEC 1.3), the secret space unnamed.
-    expect(quietSkips(at(), turn(at()).st)).toEqual([]);
-    s.goonQuiet = ['landing'];
-    expect(turn(at()).items).toEqual([]);
-    expect(quietSkips(at(), turn(at()).st)).toEqual(['A space’s actions didn’t run (landings aren’t asked about). Ctrl+Z, then its buttons in the turn box']);
-    expect(quietSkips(at({ dual: true }), turn(at()).st)).toEqual([
-      'Lucky’s actions didn’t run (landings aren’t asked about). Ctrl+Z, then its buttons in the turn box',
-    ]);
-  });
-
-  it('what a move passed is owed too: passing alone asks; passing and landing are one item naming both; run, it’s gone (HOST-UX-SPEC 1.1)', () => {
-    const { g, s, round, bs, at, live } = playing();
-    const start = Object.assign(round.spaces[1], { name: 'Bonus' });
-    start.onPass = [{ id: 'p', do: 'score', amount: 200, who: 'ask' }];
-    const coin = Object.assign(round.spaces[3], { name: 'Coin' });
-    // Passing owed alone (a plain space landed on): the check still asks, and its button runs it.
-    moveNow(g, s, 2);
-    let items = turn(at()).items;
-    expect(lines(items)).toEqual([['first: Ann passed Bonus: its actions haven’t run (+$200 to Ann).', '▶ Run Bonus’s actions ▶ next turn ⏎ · go']]);
-    expect([items[0].quiet, anywayLabel(open(turn(at()).st, items))]).toEqual(['landing', 'Next turn anyway: Bonus’s actions don’t run']);
-    items[0].quick[0].run();
-    expect(did).toEqual(['landing']);
-    // Run (as boardOwed runs it): nothing's left; an Undo brings it back.
-    runSpace(g, s, live, start, ['a'], 'onPass');
-    expect(turn(at()).items).toEqual([]);
-    undoAction(s, g);
-    expect(turn(at()).items.map((i) => i.id)).toEqual(['landing']);
-    // Both owed: one item, naming both, its button “▶ Run them”.
-    coin.onLand = [{ id: 'c', do: 'score', amount: 100, who: 'ask' }];
-    bs().positions.a = { space: round.spaces[0].id };
-    bs().last = undefined;
-    moveNow(g, s, 3);
-    items = turn(at()).items;
-    expect(lines(items)).toEqual([
-      ['first: Ann passed Bonus and landed on Coin: their actions haven’t run (+$200 to Ann, +$100 to Ann).', '▶ Run them ▶ next turn ⏎ · go'],
-    ]);
-    expect(anywayLabel(open(turn(at()).st, items))).toBe('Next turn anyway: their actions don’t run');
-    // Something waiting for the host: ▶ Run them, closing.
-    coin.onLand = [{ id: 'w', do: 'wheel', wheel: 'x' }];
-    items = turn(at()).items;
-    expect(lines(items)).toEqual([['first: Ann passed Bonus and landed on Coin: their actions haven’t run.', '▶ Run them ⏎ · close']]);
-    expect(items[0].quick[0].after).toBe('Their actions are on… then Next turn ▶ (N) when it’s played out');
-    // The passing ran: the landing alone is left, as before.
-    runSpace(g, s, live, start, ['a'], 'onPass');
-    expect(lines(turn(at()).items)).toEqual([['first: Ann landed on Coin: its actions haven’t run.', '▶ Run Coin’s actions ⏎ · close']]);
-    undoAction(s, g);
-    // One window: a passed secret space not shown yet is “a space”.
-    Object.assign(start, { secret: true });
-    coin.onLand = [{ id: 'c', do: 'score', amount: 100, who: 'ask' }];
-    expect(lines(turn(at()).items)[0][0]).toBe('first: Ann passed a space and landed on Coin: their actions haven’t run (+$200 to Ann, +$100 to Ann).');
-    expect(lines(turn(at({ dual: true })).items)[0][0]).toMatch(/^first: Ann passed Bonus and landed on Coin/);
-    // Silenced: what was passed is said with the landing, as they didn't run.
-    s.goonQuiet = ['landing'];
-    expect(quietSkips(at({ dual: true }), turn(at()).st)).toEqual([
-      'Bonus’s and Coin’s actions didn’t run (landings aren’t asked about). Ctrl+Z, then their buttons in the turn box',
-    ]);
-    s.goonQuiet = [];
-    // A move back passes nothing.
-    bs().last = { ...bs().last!, back: true };
-    coin.onLand = [];
-    expect(turn(at()).items).toEqual([]);
+    expect(land([{ id: 'w', do: 'wheel', wheel: 'x' }]).verb.label).toBe('▶ Start the space');
   });
 
   it('every way of running the landing counts: its row’s button, its card’s, ▶ Run all, the stage’s menu', () => {
@@ -2343,30 +2348,25 @@ describe('a board game’s turn (3.4 L)', () => {
     const sp = round.spaces[2];
     sp.onLand = [{ id: '1', do: 'score', amount: 100, who: 'ask' }];
     moveNow(g, s, 2);
-    expect(turn(at()).items.map((i) => i.id)).toEqual(['landing']);
-    // (Its row's button and its card's: one action, by runLanding; ▶ Run all and the menu's: runSpace.)
+    expect(mainStep(at())!.verb.label).toBe('▶ Space 3: +$100 ▶ next turn');
     runLanding(g, s, sp, () => applyScore(s, g, ['a'], 100, 'Space 3: +$100'));
-    expect(turn(at()).items).toEqual([]);
-    // (Undoing its points: left again.)
+    expect(mainStep(at())!.verb.label).toBe('Next turn ▶');
     undo(s);
-    expect(turn(at()).items.map((i) => i.id)).toEqual(['landing']);
+    expect(mainStep(at())!.verb.label).toBe('▶ Space 3: +$100 ▶ next turn');
     runSpace(g, s, live, sp, ['a']);
-    expect(turn(at()).items).toEqual([]);
+    expect(mainStep(at())!.verb.label).toBe('Next turn ▶');
   });
 
-  it('a landing’s 💯 score card: not one click; while it waits Next turn ▶ asks, with Confirm and Skip; skipped, none (MERGES-3-SPEC §S.5)', () => {
-    const { g, s, round, live, at } = playing();
+  it('the check before Next turn ▶ asks no more about the roll, the move, the way or the landing; a score card, a question and 🏅 Rank still', () => {
+    const { g, s, round, live, at, setQuestion } = playing();
+    // (Nothing at all for the turn's own steps: the button is those steps.)
+    expect(turn(at()).items).toEqual([]);
+    // A landing's 💯 score card waiting under the turn box: Next turn ▶ asks, with Confirm and Skip.
     const thief = Object.assign(round.spaces[2], { name: 'Thief' });
     thief.onLand = [{ id: 'steal', do: 'score', amount: 0, card: true, effect: { kind: 'steal', amount: 200 } }];
     scoreWaits.list = [];
     moveNow(g, s, 2);
-    // A Score with the tick or a kind waits for the host: run and left to play out, never run and go on in one click.
-    expect(lines(turn(at()).items)).toEqual([['first: Ann landed on Thief: its actions haven’t run.', '▶ Run Thief’s actions ⏎ · close']]);
-    thief.onLand = [{ id: 'plain', do: 'score', amount: 100, card: true }];
-    expect(turn(at()).items[0].quick[0].then).toBe('close');
-    thief.onLand = [{ id: 'steal', do: 'score', amount: 0, card: true, effect: { kind: 'steal', amount: 200 } }];
     runSpace(g, s, live, thief, ['a'], 'onLand', true);
-    /** What Play passes (Play.svelte landScores): the cards waiting under the landing box. */
     const waits = (dual = false): GoCtx['landScores'] =>
       scoresAt(s, 'land').map((o) => ({
         key: o.key,
@@ -2377,17 +2377,12 @@ describe('a board game’s turn (3.4 L)', () => {
         confirm: () => void confirmScore(g, s, o.key),
         skip: () => skipScore(o.key),
       }));
-    const [w] = scoreWaits.list;
-    // Nobody to steal from yet: choose on the card (the keys go to it), or skip it and go on.
-    let items = turn(at({ landScores: waits(true) })).items;
-    expect(lines(items)).toEqual([
-      ['loss: “Thief: Steal $200” for Ann isn’t confirmed yet: choose who on its card.', 'Choose on the card ⏎ · close', 'Skip it ▶ next turn · go'],
+    let { st, items } = turn(at({ landScores: waits(true) }));
+    expect([st.verb.label, lines(items)]).toEqual([
+      'Next turn ▶',
+      [['loss: “Thief: Steal $200” for Ann isn’t confirmed yet: choose who on its card.', 'Choose on the card ⏎ · close', 'Skip it ▶ next turn · go']],
     ]);
-    expect([items[0].focus, anywayLabel(open(turn(at()).st, items))]).toEqual([
-      `.play .panel [data-score-card="wait-${w.key}"] button:not(:disabled)`,
-      'Next turn anyway: its card goes',
-    ]);
-    pickScore(w.key, 'b', true);
+    pickScore(scoreWaits.list[0].key, 'b', true);
     items = turn(at({ landScores: waits(true) })).items;
     expect(lines(items)[0].slice(0, 2)).toEqual(['loss: “Thief: Steal $200” for Ann isn’t confirmed yet.', '✔ Give Ann +$200 · Bob −$200 ▶ next turn ⏎ · go']);
     // One window, a secret space not shown yet: its quiet name.
@@ -2396,78 +2391,20 @@ describe('a board game’s turn (3.4 L)', () => {
     runSpace(g, s, live, thief, ['a'], 'onLand', true);
     items = turn(at({ landScores: waits() })).items;
     expect(items[0].text).toBe('“? (secret): Steal $200” for Ann isn’t confirmed yet: choose who on its card.');
-    // Skipped: dealt with, nothing asks.
     items[0].quick[1].run();
     expect(turn(at({ landScores: waits() })).items).toEqual([]);
-    // For Ann and Cat, then Cat removed from the show: the check names only Ann, as the card's chips and its Give do.
-    Object.assign(thief, { secret: false });
-    runSpace(g, s, live, thief, ['a'], 'onLand', true);
-    pickScore(scoreWaits.list[0].key, 'c');
-    expect(turn(at({ landScores: waits(true) })).items[0].text).toBe('“Thief: Steal $200” for Ann & Cat isn’t confirmed yet: choose who on its card.');
-    removePlayer(s, 'c', g);
-    expect(turn(at({ landScores: waits(true) })).items[0].text).toBe('“Thief: Steal $200” for Ann isn’t confirmed yet: choose who on its card.');
-  });
-
-  it('a one-space board: its ways (the only one ⏎, ringed); at a fork the ways, no keys, and it holds with the controls hidden', () => {
-    const { g, s, round, bs, at } = playing('step');
-    let { st, items } = turn(at());
-    expect(lines(items)).toEqual([['first: Ann hasn’t moved: → Space 2.', '→ Space 2 ⏎ · keep']]);
-    expect(ringOf(items)).toBe('turnslot');
-    items[0].quick[0].run();
-    expect(did).toEqual([`move 1 ${round.spaces[1].id}`]);
-    // Two ways on: which way? (no ⏎: click or Tab; the numbers still pick players).
-    round.spaces[0].next.push(round.spaces[5].id);
-    items = turn(at()).items;
-    expect([lines(items), ringOf(items), enterQuick(items)]).toEqual([
-      [['first: Ann hasn’t moved: which way?', '→ Space 2 · keep', '→ Space 6 · keep']],
-      null,
-      null,
-    ]);
-    // A dice board's fork: the steps left.
-    round.mover = { kind: 'dice', dice: 'd6' };
-    round.spaces[2].next.push(round.spaces[7].id);
-    round.spaces[0].next = [round.spaces[1].id];
-    moveNow(g, s, 5);
+    // A question worth points, put away, nobody given any.
+    setQuestion({ value: 200, at: Date.now() });
     ({ st, items } = turn(at()));
-    expect(lines(items)).toEqual([['first: Ann has 3 steps left: which way?', '→ Space 4 · keep', '→ Space 8 · keep']]);
-    expect(inside({ key: 'Enter' }, open(st, items), after)).toEqual({
-      do: 'flash',
-      say: 'Which way? Click it (or Tab to it): the numbers still pick players',
-    });
-    expect([goOnDecision('n', st, items, true, false), goOnDecision('n', st, items, false, false)]).toEqual(['hold', 'open']);
-    // A secret way, in one window: “?”.
-    Object.assign(round.spaces[7], { name: 'Trap', secret: true });
-    expect(lines(turn(at()).items)[0][2]).toBe('→ ? · keep');
-    expect(bs().fork?.stepsLeft).toBe(3);
-  });
-
-  it('no item for a turn that ends without a move: off the board or in a zone, a slice with no number, nowhere to go; nor silenced rolling', () => {
-    const { g, s, round, bs, at, setSteps } = playing();
-    // (A zone's buttons are no landing (MERGES-3-SPEC §Z.5): with none of them pressed, nothing is left either.)
-    round.zones[0].actions = [{ id: 'esc', do: 'dice', dice: 'd6' }];
-    sendNow(g, s, ['a'], { zone: 'shadow' });
-    expect(turn(at()).items).toEqual([]);
-    setSteps(4);
-    expect(turn(at()).items).toEqual([]);
-    setSteps(null);
-    sendNow(g, s, ['a'], { space: round.spaces[0].id });
-    expect(turn(at({}, { noNumber: 'Lose a turn' })).items).toEqual([]);
-    expect(doneSay(at({}, { noNumber: 'Lose a turn' }), 'roll')).toBe('Ann’s spin landed on “Lose a turn”');
-    round.spaces[0].next = [];
-    expect(turn(at()).items).toEqual([]);
-    round.spaces[0].next = [round.spaces[1].id];
-    // A count typed, not rolled; going back.
-    setSteps(-2);
-    expect(lines(turn(at()).items)).toEqual([['first: Ann goes back 2: ⤺ move them back.', '⤺ Move Ann back: 2 ⏎ · keep']]);
-    setSteps(2);
-    expect(turn(at()).items[0].text).toBe('Ann has 2 to go: ▶ move them.');
-    setSteps(null);
-    s.goonQuiet = ['roll'];
-    expect(turn(at()).items).toEqual([]);
-    // Moved, landing on a space with no actions: nothing left.
-    s.goonQuiet = [];
-    moveNow(g, s, 1);
-    expect([bs().last?.landed, turn(at()).items]).toEqual([round.spaces[1].id, []]);
+    expect(lines(items)[0][0]).toBe('loss: The question is worth $200, and nobody got points.');
+    // 🏅 a ranked card shown with no placements given.
+    setQuestion(null);
+    expect(lines(turn(at({ unranked: [{ id: 'c2', label: 'Card 2' }] })).items)).toContainEqual([
+      'loss: Card 2 shown, no placements given',
+      '🏅 Rank Card 2 · close',
+    ]);
+    // (The teach line names no D or Enter: they're the blue button's now.)
+    expect(teachLine(open(st, items))).toBe('Next time: Shift+click on the blue button skips this');
   });
 
   it('a question worth points that came up this turn, nobody given any: ✔ Right Ann $200 ▶ next turn (several picked: a line each)', () => {
@@ -2476,11 +2413,9 @@ describe('a board game’s turn (3.4 L)', () => {
     sp.onLand = [{ id: 'q', do: 'question', question: textSlide('Q'), answer: textSlide('A'), value: 200 }];
     moveNow(g, s, 2);
     runSpace(g, s, newLive(), sp, ['a']);
-    // (It's asked, then put away: up, the question's own check asks instead.)
     expect(s.asked?.value).toBe(200);
     s.asked = null;
-    const t0 = Date.now();
-    setQuestion({ value: 200, at: t0 });
+    setQuestion({ value: 200, at: Date.now() });
     let { st, items } = turn(at());
     expect(lines(items)).toEqual([
       ['loss: The question on Quiz is worth $200, and nobody got points.', '✔ Right Ann $200 ▶ next turn ⏎ · go', '✘ Wrong Ann −$200 ▶ next turn [⇧⏎] · go'],
@@ -2490,52 +2425,53 @@ describe('a board game’s turn (3.4 L)', () => {
     expect(did).toEqual(['+200 a']);
     items = turn(at({ selected: ['b', 'c'] })).items;
     expect(lines(items)[0].slice(1)).toEqual(['Bob: ＋ Give $200 · keep', 'Bob: − Take · keep', 'Cat: ＋ Give $200 · keep', 'Cat: − Take · keep']);
-    // Points given since: nothing left. (Not while the question's still up: its own Next ▶ asks then.)
     applyScore(s, g, ['b'], 200, 'Quiz');
     expect(turn(at()).items).toEqual([]);
     ({ st } = turn(at()));
     expect(st.id).toBe('turn');
   });
 
-  it('a way asked of another player who is then removed from the show: the line is done, naming whoever’s turn it is', () => {
+  it('another player moved by a space (a Back 3 of Ann’s landing): what Bob’s landing owes comes first', () => {
     const { g, s, round, bs, at } = playing();
-    round.spaces[2].next = [round.spaces[3].id, round.spaces[8].id];
+    const far = Object.assign(round.spaces[5], { name: 'Far' });
+    far.onLand = [{ id: 'f', do: 'score', amount: 70, who: 'ask' }];
     moveNow(g, s, 1);
-    // (A Move button of Ann's landing moved Bob to the fork.)
-    movePlayer(round, bs(), 'b', 4);
-    expect(turn(at()).items.map((i) => i.id)).toEqual(['way']);
-    removePlayer(s, 'b', g);
-    ensureBoard(s, g, round);
-    expect([bs().fork, bs().last?.was?.length]).toEqual([undefined, 1]);
-    expect(doneSay(at(), 'way')).toBe('Ann moved');
+    movePlayer(round, bs(), 'b', 5);
+    expect(mainStep(at())!.verb.label).toBe('▶ Far: +$70 ▶ next turn');
   });
 
-  it('🏅 a ranked card shown with no placements given: Next turn ▶ asks first, with 🏅 Rank it', () => {
-    const { at } = playing();
-    const { st, items } = turn(at({ unranked: [{ id: 'c2', label: 'Card 2' }] }));
-    expect(st.id).toBe('turn');
-    expect(lines(items)).toContainEqual(['loss: Card 2 shown, no placements given', '🏅 Rank Card 2 · close']);
-    items.find((i) => i.id === 'rank:c2')!.quick[0].run();
-    expect(did).toEqual(['rank c2']);
-    expect(turn(at()).items.some((i) => i.id.startsWith('rank:'))).toBe(false);
-  });
-
-  it('presses it takes (6.2): D, Enter, N as before; following the blue button N, Enter, Enter, N; N, N skips the turn; Shift+click once', () => {
+  it('presses it takes: D, N, … — a plain turn is N, N, N (roll, move, next turn), never through the check', () => {
     const { g, s, live, at, setSteps } = playing();
-    const { st, items } = turn(at());
-    // D and Enter never go through the check; with the turn played, N goes on (3).
-    expect(goOnDecision('n', st, [], false, false)).toBe('run');
-    // Following the blue button: N opens it, Enter rolls, Enter moves, N (or Enter) takes the step (4).
-    expect(goOnDecision('n', st, items, false, false)).toBe('open');
-    expect(inside({ key: 'Enter' }, open(st, items), after)).toMatchObject({ do: 'quick', quick: { then: 'keep' } });
-    rollMover(g, s, live);
-    setSteps(3);
-    expect(inside({ key: 'Enter' }, open(st, leftNow(at(), st)), after)).toMatchObject({ do: 'quick', quick: { label: '▶ Move Ann: 3' } });
-    // Skipping on purpose: N, N (after the guard), or Shift+click at once, or the tick.
-    expect(inside({ key: 'n' }, open(st, leftNow(at(), st)), after)).toEqual({ do: 'anyway' });
-    expect(goOnDecision('shift', st, leftNow(at(), st), false, false)).toBe('run');
-    // With the controls hidden in one window, a turn not rolled goes on, as N did.
-    expect(goOnDecision('n', st, items, true, false)).toBe('run');
+    for (const step of [
+      () => {},
+      () => {
+        rollMover(g, s, live);
+        setSteps(4);
+      },
+      () => {
+        moveNow(g, s, 4);
+        live.overlay = null;
+        setSteps(null);
+      },
+    ]) {
+      step();
+      const { st, items } = turn(at());
+      expect([items, goOnDecision('n', st, items, false, false)]).toEqual([[], 'run']);
+    }
+    expect(mainStep(at())!.verb.label).toBe('Next turn ▶');
+  });
+
+  it('the guard: a press within a second of the one that ran a step, the button changed since, only says what it is', () => {
+    const step = (label: string, busy?: string) => ({ verb: { label }, busy });
+    const was = { at: 10_000, label: '▶ Move Ann: 5' };
+    // (Its words changed: the move landed on a space that owes.)
+    expect(boardKeyAsks(was, 10_400, step('▶ Coin: Coins +2 ▶ next turn'), false)).toBe(true);
+    expect(boardKeyAsks(was, 10_000 + KEY_GUARD_MS, step('▶ Coin: Coins +2 ▶ next turn'), false)).toBe(false);
+    // The same words (a second press of a button that didn't change), nothing before, the check open, a greyed button.
+    expect(boardKeyAsks(was, 10_400, step('▶ Move Ann: 5'), false)).toBe(false);
+    expect(boardKeyAsks(null, 10_400, step('Next turn ▶'), false)).toBe(false);
+    expect(boardKeyAsks(was, 10_400, step('Next turn ▶'), true)).toBe(false);
+    expect(boardKeyAsks(was, 10_400, step('Moving…', 'Still moving'), false)).toBe(false);
   });
 });
 

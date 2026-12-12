@@ -163,7 +163,8 @@ If something is still left when you press the blue button (no points given, a wh
 small card opens in the panel with a button to fix each one.
 
 - `Enter` does the suggested fix.
-- `N` again goes on anyway (except into an answer: press `R` for that).
+- `N` again goes on anyway (except into an answer: press `R` for that). A board game's turn is the one exception: `N`
+  there presses the blue button's step, and only **Skip** skips.
 - `R` on a wheel or dice tile before its question asks too, about the tool only: spin or roll it, wait for it to
   land, or close it (Show question ▶), with the scores (`S`) over it too. `R` again there shows the answer anyway.
 - `Esc` is **Not yet**.
@@ -173,10 +174,10 @@ small card opens in the panel with a button to fix each one.
   status line instead, and `Esc` again closes it without it.
 - `Shift`+click on the blue button skips the check.
 - "Don't ask about … again this game" turns one kind of check off. The keys window (`?`) lists what's off, with
-  **Ask again**. For a board game's landings it says what it costs ("Next turn ▶ will skip them"): from then on
-  **Next turn ▶** goes on without running a landing's actions (or what the move passed), and a toast says so each time
-  ("Coin’s actions didn’t run (landings aren’t asked about). Ctrl+Z, then its buttons in the turn box"; in one window
-  a secret space is "A space").
+  **Ask again**.
+- A board game's turn is never asked about: its blue button walks the turn (roll, move, what the space does, next
+  turn), with **Skip** beside it (see [Board game rounds](#board-game-rounds)). A score card or a wheel left up still
+  is.
 - After you pick something inside the check (the way at a fork, say) and it stays open, the keys go back to the check
   itself: `Enter` presses its ⏎ button. A tick box or button you reached with `Tab` still takes `Enter` and `Space`.
 
@@ -879,27 +880,39 @@ drag is one undo step. `Esc` clears the selection.
 
 ![A board game round](screenshots/play-boardgame.png)
 
-Each turn:
+The blue button is the turn: it says each step, and `N` (or `Enter`) presses it.
 
-1. **🎲 Roll** (`D`), or spin the movement wheel (`D` or `W`). With side dice up (a space's 🎲 Roll d6, or 🎲 Dice),
-   `D` rolls those, and the move waits until they're put away (`Esc` or **Next ▶**); a side wheel the same, with `W`.
-2. **▶ Move** (`Enter`, or click the landed dice). At a fork, click the way to go.
-3. Run the space's actions from the landing box, and the "when passed" ones of the spaces the move passed ("Passed
-   Start: +$200"). Once a passing button there has run, it's ticked (✓) and can't be pressed twice in that move (the
-   same on the space's card, for the player who moved); the landing's own buttons can be pressed again. A question the
-   landing puts up for everyone starts with the player who landed picked (if nobody else is), so ✔ marks them at once,
-   whether it's run from the landing box, the space's card or its right-click menu; press another number for someone
-   else.
-4. **Next turn ▶** (`N`), the blue button. It asks first if the turn isn't played yet, or if a space passed or landed on
-   still has actions that haven't run ("Ann passed Start and landed on Coin: their actions haven’t run"): its button
-   runs them all, passing first, each one step for `Ctrl+Z`, then goes on.
+1. **🎲 Roll ▶** (**🎡 Spin ▶** for a movement wheel; `D` or `W` too). With side dice up (a space's 🎲 Roll d6, or
+   🎲 Dice), `D` rolls those, and the move waits until they're put away (`Esc` or **Next ▶**); a side wheel the same,
+   with `W`. While they roll it's greyed (**Rolling…**).
+2. **▶ Move Ann: 5** (or click the landed dice). Typed steps in the Steps box make it too; going back,
+   **⤺ Move Ann back: 2**. While the piece moves it's greyed (**Moving…**). At a fork it's **Pick the way**, greyed:
+   click the way to go (its button, or its space on the stage).
+3. What the space does, and the "when passed" actions of the spaces the move passed: **▶ Coin: Coins +2 ▶ next turn**
+   runs them and goes on, one step for `Ctrl+Z`; several spaces read **▶ Run what Ann owes (3) ▶ next turn**, passing
+   first. Something that waits for you (a question, a card to confirm, a wheel) reads **▶ Start Coin**: it runs, then
+   the button is **Next turn ▶**. An action for the players you pick, with nobody picked, greys it until you pick
+   (`1`–`9`). In one window a secret space is "?" here (**▶ ?: its actions ▶ next turn**). Their list sits above the
+   blue button, with each action's own button and **👁 Show to viewers** for a secret space; once a passing button there
+   has run, it's ticked (✓) and can't be pressed twice in that move (the same on the space's card, for the player who
+   moved); the landing's own buttons can be pressed again. A question the landing puts up for everyone starts with the
+   player who landed picked (if nobody else is), so ✔ marks them at once, whether it's run from the blue button, the
+   list, the space's card or its right-click menu; press another number for someone else.
+4. **Next turn ▶**.
+
+Beside the blue button, a small **Skip** goes on to the next turn without what's left: **Skip Coin** (and a toast says
+"Coin’s actions didn’t run"), **Skip the turn** before the move, **Skip them** for several. `N` never skips: on a space's
+actions it runs them. A press of `N` or `Enter` within a second of the one before, when that one changed what the
+button says (**▶ Move Ann: 5** landing on Coin), only lights the button and says "Now it’s: ▶ Coin: Coins +2 ▶ next
+turn. Press again", so a key pressed twice never runs a space unseen; any other key or click in between ends that wait.
+The check before going on never asks about a board game's turn.
 
 `Shift+N` goes back a turn. Who's up is whose turn it is (a board game has no picker): `P` then a number makes it
-that player's turn, `Shift+P` is **Next turn ▶** (as `N`), and `O` (or **🏁 Roll-off: who goes first** in the stage's
+that player's turn, `Shift+P` is **Next turn ▶** (as `N`) once the blue button says it, and otherwise says where `N` goes, and `O` (or **🏁 Roll-off: who goes first** in the stage's
 right-click menu) rolls for it. The turn banner on the stage shows 🎲 for dice, 🎡 for a movement wheel and no sign for
 one space a turn. You can also:
 
-- A secret space is a "?" for viewers until you show it: **👁 Show to viewers** in the landing box, on its card or in
+- A secret space is a "?" for viewers until you show it: **👁 Show to viewers** in the list above the blue button, on its card or in
   its right-click menu (one step for `Ctrl+Z`). **🙈 Hide from viewers** (its card, its right-click menu) hides any
   space again, or one that was never secret: viewers see a "?" in its place, and in one window your panel calls it
   "?" too. Its card says **👁 Viewers see it** or **🙈 Hidden from viewers**.
@@ -924,7 +937,7 @@ one space a turn. You can also:
   away and moves whoever the spin was for (tag them under **Who was it for?**), else whoever's turn it is. A score card
   of that spin you haven't given or skipped is asked about first: `Esc` there is **Not yet** (the wheel and its card
   stay), and `N` again moves without it ("Back 3 spaces without it"). The slice's other buttons aren't lost: they wait
-  in a row under the landing box ("From Chance → Back 3:") until **Next turn ▶**, the next spin or the next round.
+  in a row in the turn box ("From Chance → Back 3:") until **Next turn ▶**, the next spin or the next round.
   **⏭ Skip next turn** and **🔁 Roll again** leave the wheel up, and so does a move with nowhere to go (a dead end).
   On a quiz tile's wheel they say "This works only in board-game rounds".
 - The same score card can come from a space, a zone, an RPG object or a token's **▶ Spend**: a **💯 Change the score**

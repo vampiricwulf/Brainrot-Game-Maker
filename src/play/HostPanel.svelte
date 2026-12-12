@@ -115,6 +115,8 @@
   import RpgHost from './rpg/RpgHost.svelte';
   import type { RpgAsk, TokenAskReq } from './rpg/hostops';
   import BoardHost from './boardgame/BoardHost.svelte';
+  import OwedList from './boardgame/OwedList.svelte';
+  import { boardEdit } from './boardgame/boardedit.svelte';
   import { isMover } from './boardgame/bgops';
   import { raceLine, raceWonNow } from '../lib/boardgame';
   import { app, hint, toast } from '../lib/app.svelte';
@@ -1505,7 +1507,7 @@
 
   /**
    * An RPG or board-game round under the stage: the main button's cell keeps one width from the round's title card to its
-   * play, the widest it takes there (Start the round ▶; a board game's ◀ Previous turn and Next turn ▶), and with no blue
+   * play, the widest it takes there (Start the round ▶; a board game's ◀ Previous turn, Skip the turn and 🎲 Roll ▶), and with no blue
    * button too (an RPG round's walking), so the round's box beside it keeps one width and its buttons never jump.
    */
   const cellRoom = $derived.by((): { label: string; key: string }[][] => {
@@ -1517,6 +1519,12 @@
       [
         { label: VERBS.prevTurn.label, key: VERBS.prevTurn.key },
         { label: FLOW.nextTurn.label, key: 'N' },
+      ],
+      // (The turn's first step and its Skip, side by side: HOST-UX-SPEC 3.2. Longer steps wrap in this room.)
+      [
+        { label: VERBS.prevTurn.label, key: VERBS.prevTurn.key },
+        { label: VERBS.skipTurn.label, key: '' },
+        { label: '🎲 Roll ▶', key: 'N' },
       ],
     ];
   });
@@ -2703,9 +2711,12 @@
 
     {#if next}
       {@const n = next}
-      <div class="next">
-        <!-- Its quiet companions first (◀ Previous turn), then the one main button (quiet while the strip asks). With the
-             check open over it, it says so to screen readers: the check is what it opened. -->
+      <div class="next" class:turn={session.phase === 'boardgame'}>
+        <!-- A board game's turn: what the move owes, a line per space, above the blue button that runs it (HOST-UX-SPEC
+             3.2). -->
+        {#if session.phase === 'boardgame' && !boardEdit.on}<OwedList {game} {session} bind:selected {dual} />{/if}
+        <!-- Its quiet companions first (◀ Previous turn, Skip), then the one main button (quiet while the strip asks). With
+             the check open over it, it says so to screen readers: the check is what it opened. -->
         {#each n.also ?? [] as a (a.label)}
           <button class="also" data-next-also disabled={a.disabled} onclick={() => a.run()} title={a.title ?? a.key}>
             {a.label}{#if a.key}
@@ -2740,7 +2751,10 @@
       <!-- (The cell's room in an RPG or board-game round: see cellRoom. Unseen, no height.) -->
       <span class="cellroom" aria-hidden="true" inert>
         {#each cellRoom as row, i (i)}<span
-            >{#each row as b (b.label)}<button tabindex="-1">{b.label} <kbd aria-hidden="true">{b.key}</kbd></button>{/each}</span
+            >{#each row as b (b.label)}<button tabindex="-1"
+                >{b.label}{#if b.key}
+                  <kbd aria-hidden="true">{b.key}</kbd>{/if}</button
+              >{/each}</span
           >{/each}
       </span>
     {/if}
@@ -3324,6 +3338,19 @@
     flex-wrap: wrap;
     gap: 6px;
   }
+  /* A board game's turn under the stage: the cell keeps the width its room gives it (cellRoom), whatever the blue button
+     and its Skip say; they wrap in it (the button's words onto a second line, the quiet ones above it), and the owed list
+     above them takes its width. */
+  .panel:not(.side) > .act > .next.turn {
+    contain: inline-size;
+  }
+  .next.turn [data-next] {
+    white-space: normal;
+  }
+  /* Beside the stage: the owed list the column's width, right above the button. */
+  .side > .act > .next.turn:has(:global([data-landing])) {
+    justify-self: stretch;
+  }
   /* A phone (the panel under the stage, narrow): the main cell on its own row at the foot, at the right, so the action
      row gets the panel's whole width (the Final's reveal rows with their ½ Halve and 0 Nullify, the check's lines). */
   @media (max-width: 600px) {
@@ -3334,6 +3361,9 @@
       grid-column: 1;
       grid-row: 2;
       justify-self: end;
+    }
+    .panel:not(.side) > .act > .next.turn {
+      justify-self: stretch;
     }
     .panel:not(.side) > .act > .cellroom {
       display: none;

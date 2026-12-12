@@ -126,17 +126,11 @@ describe('the host screen’s words for each step', () => {
   it('the check names what it asks about plainly', () => {
     expect([CHECK.first, CHECK.loss, CHECK.nothing, CHECK.notYet]).toEqual(['First:', 'Before you go on', '✓ Nothing left', 'Not yet']);
     expect(CHECK.dontAsk(CHECK.quiet.buzzers)).toBe('Don’t ask about opening the buzzers again this game');
-    // Landings' tick says what it costs, when ticked and at each skip (HOST-UX-SPEC 1.3); the others as ever.
-    expect([CHECK.tick('landing'), CHECK.ticked('landing'), CHECK.tick('buzzers'), CHECK.ticked('roll')]).toEqual([
-      'Don’t ask about landings again this game: Next turn ▶ will skip them',
-      'Landings won’t be asked about: Next turn ▶ skips their actions',
+    expect([CHECK.tick('buzzers'), CHECK.ticked('answers')]).toEqual([
       'Don’t ask about opening the buzzers again this game',
-      'Won’t ask about rolling again this game',
+      'Won’t ask about typed answers still coming again this game',
     ]);
-    expect([CHECK.skipped('Coin’s', true), CHECK.skipped('A space’s', true), CHECK.skipped('Start’s and Coin’s', false)]).toEqual([
-      'Coin’s actions didn’t run (landings aren’t asked about). Ctrl+Z, then its buttons in the turn box',
-      'A space’s actions didn’t run (landings aren’t asked about). Ctrl+Z, then its buttons in the turn box',
-      'Start’s and Coin’s actions didn’t run (landings aren’t asked about). Ctrl+Z, then their buttons in the turn box',
-    ]);
+    // (A board game's landings and rolling are no kinds any more: its blue button walks the turn, HOST-UX-SPEC 3.2.)
+    expect(Object.keys(CHECK.quiet)).toEqual(['buzzers', 'tool', 'answers']);
   });
 });

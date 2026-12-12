@@ -543,6 +543,21 @@ export const mainButton = (page, name) => {
 };
 
 /**
+ * A board game's next turn without playing this one: Shift+click on Next turn ▶ once the move is made, else the Skip
+ * beside the blue button (Skip the turn, Skip Coin…: HOST-UX-SPEC 3.2). Waits for the blue button to be one or the other.
+ * @param {Page} page
+ */
+export async function skipTurn(page) {
+  const next = mainButton(page, 'Next turn ▶');
+  const skip = hostPanelIn(page)
+    .locator('[data-next-also]')
+    .filter({ hasText: /^Skip / });
+  await next.or(skip).first().waitFor();
+  if (await skip.count()) await skip.click();
+  else await next.click({ modifiers: ['Shift'] });
+}
+
+/**
  * The button in one of a clue's fixed places in the host panel (data-flow): 'pager' (◀ Slide, Next slide ▶), 'reveal'
  * (👁 Reveal answer / 🙈 Hide answer), 'putback' (↩ Put back (keep tile)) or 'done' (▦ Done ▶ board, the tiebreaker's
  * ↩ Back to results); with `name`, the one that says that. The main button carries the mark of the place whose step it

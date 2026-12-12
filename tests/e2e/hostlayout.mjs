@@ -7,9 +7,9 @@
 // Sound with 📺 Audience and ▭ Scores window ●, at 1280×720 and 1093×526). A Daily Double with three question slides keeps Next slide ▶
 // the main button until its last slide (viewers see where it is: ● ● ○) and its flow row keeps its places (↩ Put back
 // (keep tile) first, ▦ Done ▶ board last, 🙈 Hide answer in Done's place once the answer is up), a board game's own
-// roll makes its turn box's slot ▶ Move while the blue button stays Next turn ▶ (the turn first in the box under the
-// stage; beside it the slot within 96 px of it, where the dice's box goes under the turn box; its check sits in the
-// panel), a box
+// roll makes its turn box's slot ▶ Move, and the blue button ▶ Move Ann: 3 (the turn first in the box under the
+// stage; beside it the slot within 96 px of it, where the dice's box goes under the turn box; what the move owes is
+// listed in the blue button's cell), a box
 // drawn on the RPG stage in one window leaves the stage its size, a confirmation leaves one main button (its own), ✔ / ✘
 // hand the focus to the main button, and
 // on a narrow window the fixed bar stays on one line (🚪 Exit at the right; ❔ Help as its sign up to 1040px, its word
@@ -717,9 +717,10 @@ try {
         .join('')
         .trim(),
     );
+  // (HOST-UX-SPEC 3.2: the blue button walks the turn, 🎲 Roll ▶ first; the turn box's slot says the same, for a click.)
   assert(
-    (await mainLabel(page)) === 'Next turn ▶' && (await slotSays()).startsWith('🎲 Roll') && (await turnSlot.evaluate((b) => b.classList.contains('ring'))),
-    `a board-game turn: the blue button is Next turn ▶, the turn box's one slot 🎲 Roll, ringed (${await mainLabel(page)} · ${await slotSays()})`,
+    (await mainLabel(page)) === '🎲 Roll ▶' && (await slotSays()).startsWith('🎲 Roll'),
+    `a board-game turn: the blue button is 🎲 Roll ▶, the turn box's one slot 🎲 Roll (${await mainLabel(page)} · ${await slotSays()})`,
   );
   // The turn first in the round's box, its slot within reach of the blue button (from the slot's foot to the blue
   // button's top: 96 px at most), as the 🤝 foot's and a wheel tile's are: beside the stage, where the turn's part sits at
@@ -757,43 +758,53 @@ try {
     underParts.join() === 'turn,order,more,players' && slotInSight,
     `under the stage the round's box starts with the turn, its slot in sight, the players' names after ✎ Edit board's line (${underParts.join()})`,
   );
-  // Its own roll (D) is the round's: the slot reads ▶ Move (Enter) in its place, and the blue button stays Next turn ▶.
-  // (The rings that say what's next are on buttons: a player's avatar on their card has a ring of their color.)
+  // Its own roll (D) is the round's: the slot reads ▶ Move (Enter) in its place, and the blue button ▶ Move Ann: 3.
   await page.keyboard.press('d');
   await hostPanelIn(page).locator('[data-tool-controls]').waitFor();
   await page.waitForFunction(() => document.querySelector('.bh [data-step]')?.textContent?.trim().startsWith('▶ Move'), null, { timeout: 8000 });
   assert(
-    /^▶ Move .+: \d+$/.test(await slotSays()) &&
-      (await mainLabel(page)) === 'Next turn ▶' &&
-      (await hostPanelIn(page).locator('button.ring:visible').count()) === 1,
-    `the round’s own roll makes the slot ▶ Move (ringed, the one ring), the blue button still Next turn ▶ (${await slotSays()})`,
+    /^▶ Move .+: \d+$/.test(await slotSays()) && /^▶ Move .+: \d+$/.test(await mainLabel(page)),
+    `the round’s own roll makes the slot ▶ Move, and the blue button too (${await slotSays()} · ${await mainLabel(page)})`,
   );
-  // N with the move not made (the dice put away, the count kept): the check walks the turn, in the panel, the stage its
-  // size, none of its buttons on the blue button's spot.
+  // N moves (the dice put away, the count kept): what the move owes is listed above the blue button, in its cell, off the
+  // stage and the fixed bar, nothing of it on the blue button, the cell its width, the stage its size.
   await page.keyboard.press('Escape');
   await hostPanelIn(page).locator('[data-tool-controls]').waitFor({ state: 'detached' });
   const bgStage = Math.round((await stageBoxIn(page).boundingBox()).height);
-  const bgMain = await mainButton(page).boundingBox();
+  const cellWas = Math.round((await hostPanelIn(page).locator('.act > .next').boundingBox()).width);
+  await page.waitForTimeout(1100);
   await page.keyboard.press('n');
-  await goOnCheck(page).locator('[data-goon-item="move"]').waitFor();
-  const bgCheck = await page.evaluate((m) => {
+  const owed = hostPanelIn(page).locator('[data-landing]');
+  await owed.waitFor();
+  await mainButton(page, 'Next turn ▶')
+    .or(mainButton(page).filter({ hasText: /^▶ / }))
+    .waitFor();
+  const bgOwed = await page.evaluate(() => {
     const rect = (el) => el.getBoundingClientRect();
     const meets = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-    const card = rect(document.querySelector('.panel [data-goon]'));
-    const mr = { left: m.x, right: m.x + m.width, top: m.y, bottom: m.y + m.height };
+    const list = document.querySelector('.panel [data-landing]');
     return {
-      offStage: !meets(card, rect(document.querySelector('.stage-box'))),
-      offBar: !meets(card, rect(document.querySelector('.panel .fixed'))),
-      onMain: [...document.querySelectorAll('.panel [data-goon] :is(button, input, label)')].filter((b) => meets(rect(b), mr)).length,
-      rings: [...document.querySelectorAll('.panel button.ring')].filter((b) => b.checkVisibility()).length,
+      inCell: !!list.closest('.act > .next'),
+      offStage: !meets(rect(list), rect(document.querySelector('.stage-box'))),
+      offBar: !meets(rect(list), rect(document.querySelector('.panel .fixed'))),
+      onMain: meets(rect(list), rect(document.querySelector('.panel [data-next]'))),
+      cell: Math.round(rect(document.querySelector('.panel .act > .next')).width),
     };
-  }, bgMain);
+  });
   assert(
-    bgCheck.offStage && bgCheck.offBar && !bgCheck.onMain && bgCheck.rings === 1 && Math.round((await stageBoxIn(page).boundingBox()).height) === bgStage,
-    `a board-game turn's check: off the stage and the fixed bar, nothing of it on the blue button's spot, one ring (its ▶ Move), the stage its size (${JSON.stringify(bgCheck)})`,
+    bgOwed.inCell &&
+      bgOwed.offStage &&
+      bgOwed.offBar &&
+      !bgOwed.onMain &&
+      bgOwed.cell === cellWas &&
+      Math.round((await stageBoxIn(page).boundingBox()).height) === bgStage,
+    `a board-game move's owed list: above the blue button in its cell (${cellWas} px wide before), off the stage and the fixed bar, the stage its size (${JSON.stringify(bgOwed)})`,
   );
-  await page.keyboard.press('Escape');
-  await goOnCheck(page).waitFor({ state: 'detached' });
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/hostlayout-owed.png` });
+  // (Ctrl+Z takes the move back: a roll that reached Finish would have won the race, and the way out goes at once then.)
+  await page.evaluate(() => /** @type {HTMLElement | null} */ (document.activeElement)?.blur?.());
+  await page.keyboard.press('Control+z');
+  await owed.waitFor({ state: 'detached' });
   // Leaving an RPG or board-game round always asks (nothing to count there), quietly.
   await page.waitForTimeout(450);
   const leave = roundNavIn(page).locator('button', { hasText: '▶' });
@@ -1053,8 +1064,9 @@ try {
   await p2.setViewportSize({ width: 1280, height: 720 });
   await Promise.all([scoresWin.waitForEvent('close'), hostPanelIn(p2).locator('button[aria-label="Close the scores window"]').click()]);
   // A toast beside the stage shows under the status line (its 📱 chip and ⏱️ countdown stay in sight), over the panel.
-  await p2.keyboard.press('Enter');
-  const bgToast = toastsIn(p2, { hasText: 'Roll first (D), or type the steps' });
+  // (Shift+P on a turn not played says so: Enter would press the blue button, 🎲 Roll ▶, HOST-UX-SPEC 3.2.)
+  await p2.keyboard.press('Shift+P');
+  const bgToast = toastsIn(p2, { hasText: 'The turn isn’t played yet' });
   await bgToast.waitFor();
   const tb = await bgToast.boundingBox();
   const sideStatus = await p2.locator('.play > .panel > .status').boundingBox();
@@ -1095,12 +1107,13 @@ try {
     await zoneRow.waitFor({ state: 'detached' });
   }
   // A landing's 💯 score card (MERGES-3-SPEC §S.5): at 1280×720 beside the stage, Middle's “Steal $200” pressed puts its
-  // card under the landing box, its Confirm in sight where a click reaches it, the stage its size. Skip, then Ctrl+Z.
+  // card in the turn box (the owed list, its button, is by the blue button now: HOST-UX-SPEC 3.2), its Confirm in sight where
+  // a click reaches it, the stage its size. Skip, then Ctrl+Z.
   {
     const stageWas = await stageBoxIn(p2).boundingBox();
     await p2.getByLabel('Steps').fill('1');
     await p2.getByLabel('Steps').press('Enter');
-    const landing = hostPanelIn(p2).locator('.bh [data-landing]');
+    const landing = hostPanelIn(p2).locator('[data-landing]');
     await landing.getByRole('button', { name: 'Steal $200', exact: true }).click();
     const card = hostPanelIn(p2).locator('.bh [data-score-card^="wait-"]');
     await card.waitFor();
@@ -1112,7 +1125,7 @@ try {
     const stageNow = await stageBoxIn(p2).boundingBox();
     assert(
       confirmSeen && Math.abs(stageNow.width - stageWas.width) < 1 && Math.abs(stageNow.height - stageWas.height) < 1,
-      `beside the stage at 1280×720, a landing's score card waits under the landing box, its Confirm in sight, the stage its size (${confirmSeen})`,
+      `beside the stage at 1280×720, a landing's score card waits in the turn box, its Confirm in sight, the stage its size (${confirmSeen})`,
     );
     if (process.env.SHOTS) await p2.screenshot({ path: `${process.env.SHOTS}/hostlayout-score-card.png` });
     await card.getByRole('button', { name: 'Skip', exact: true }).click();
@@ -2796,8 +2809,8 @@ try {
     await ctx.close();
   }
   // An RPG and a board-game round with title cards, one window at 1280×720: the round's box keeps one width from its
-  // title card (Start the round ▶) to play (an RPG round's walking, no blue button; a board game's ◀ Previous turn and
-  // Next turn ▶), its right edge never under the main button's cell, which keeps its place at the right.
+  // title card (Start the round ▶) to play (an RPG round's walking, no blue button; a board game's ◀ Previous turn, Skip
+  // the turn and 🎲 Roll ▶), its right edge never under the main button's cell, which keeps its place at the right.
   // Playing now's rows in one window at 1280×720 (MERGES-2 §P.7): the round intro's music on the board, a clue's two
   // sounds, then an RPG round's screen music and an object's 10 s sound. The rows are in the host panel, never over the
   // stage: its box keeps its size and place with them and without, and where they'd push the fixed bar out of sight the
@@ -3010,7 +3023,7 @@ try {
       });
     for (const [round, play] of [
       ['Adventure', 'walking'],
-      ['Board game', 'Next turn ▶'],
+      ['Board game', '🎲 Roll ▶'],
     ]) {
       await statusLineIn(pm, { hasText: 'Title card' }).waitFor();
       await pm.waitForTimeout(450);

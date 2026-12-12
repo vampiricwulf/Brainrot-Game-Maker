@@ -59,8 +59,8 @@ export function wheelUp(h: Pick<UpHost, 'game' | 'session' | 'setPicker' | 'setT
 
 /**
  * Shift+P: pass who's up on. On a board, ★ the next seat picks. In a board game, Next turn ▶ through its check, but only
- * while the blue button is Next turn ▶: a wheel, dice or pop-up up, the round's title card and ✎ Edit board each say
- * where N goes instead.
+ * while the blue button is Next turn ▶: a wheel, dice or pop-up up, the round's title card, ✎ Edit board and a turn not
+ * played yet (🎲 Roll ▶, ▶ Move…) each say where N goes instead.
  */
 export function passUp(h: UpHost): void {
   if (upKind(h.game, h.session) === 'pick') return h.nextPicker();
@@ -68,6 +68,8 @@ export function passUp(h: UpHost): void {
   if (h.session.intro) return h.hint('The round hasn’t started: N starts it');
   if (h.editing) return h.hint('✎ Edit board is open: Esc to play');
   if (h.mainId === 'turn') return h.nextTurn();
+  // (The turn not played: the blue button walks it, HOST-UX-SPEC 3.2; Skip beside it passes it.)
+  if (h.mainId === 'turnstep') return h.hint('The turn isn’t played yet: N presses the blue button, or click Skip beside it');
 }
 
 /** O (and the turn menu's 🏁 Roll-off: who goes first): everyone rolls; the highest is up (makeUp, once it lands). */

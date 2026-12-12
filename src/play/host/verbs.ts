@@ -59,10 +59,12 @@ export const FLOW = {
   nextTurn: { label: 'Next turn ▶', title: 'The next player’s turn', anyway: 'Next turn anyway' },
 } as const satisfies Record<string, FlowVerb | ((...args: never[]) => FlowVerb)>;
 
-/** "Don't ask about opening the buzzers again this game", by kind: what each kind is called. */
+/**
+ * "Don't ask about opening the buzzers again this game", by kind: what each kind is called. (A board game's landings and
+ * rolling were kinds too, before its blue button walked the turn: a show kept with them ticked reads them, and they
+ * mean nothing now.)
+ */
 const QUIET = {
-  landing: 'landings',
-  roll: 'rolling',
   buzzers: 'opening the buzzers',
   tool: 'a tile’s wheel or dice',
   answers: 'typed answers still coming',
@@ -85,17 +87,10 @@ export const CHECK = {
   done: '✓ Done',
   quiet: QUIET,
   dontAsk,
-  /** A kind's tick in the check: landings say what it costs (HOST-UX-SPEC 1.3). */
-  tick: (kind: keyof typeof QUIET): string => (kind === 'landing' ? `${dontAsk(QUIET.landing)}: Next turn ▶ will skip them` : dontAsk(QUIET[kind])),
+  /** A kind's tick in the check. */
+  tick: (kind: keyof typeof QUIET): string => dontAsk(QUIET[kind]),
   /** Said (to screen readers) once it's ticked. */
-  ticked: (kind: keyof typeof QUIET): string =>
-    kind === 'landing' ? 'Landings won’t be asked about: Next turn ▶ skips their actions' : `Won’t ask about ${QUIET[kind]} again this game`,
-  /**
-   * The toast at Next turn ▶ when a landing (or what was passed) isn't asked about and its actions didn't run: `whose` is
-   * “Coin’s”, “Start’s and Coin’s”, or (a secret space in one window) “A space’s”; `one`: a single space.
-   */
-  skipped: (whose: string, one: boolean): string =>
-    `${whose} actions didn’t run (landings aren’t asked about). Ctrl+Z, then ${one ? 'its' : 'their'} buttons in the turn box`,
+  ticked: (kind: keyof typeof QUIET): string => `Won’t ask about ${QUIET[kind]} again this game`,
   /** The blue button's tooltip: how to skip asking. */
   shiftClick: 'Shift+click: go on without asking',
   /** A stage click that opened it, in two windows: a note at the pointer. */
@@ -210,6 +205,8 @@ export const VERBS = {
   stepTo: (space: string): Verb => ({ label: `→ ${space}`, key: '⏎' }),
   nextTurn: { label: 'Next turn ▶', key: 'N', title: 'N: the next player’s turn' },
   prevTurn: { label: '◀ Previous turn', key: '⇧N', title: 'Shift+N: back to the turn before' },
+  /** Beside the blue button while the turn has no move yet (HOST-UX-SPEC 3.2; what a space owes has its own: “Skip Coin”). */
+  skipTurn: { label: 'Skip the turn', title: 'The next turn without a move' },
   doneEditing: { label: '✓ Done editing', key: 'Esc', title: 'Esc: back to playing (the changes stay in this game)' },
 } as const satisfies Record<string, Verb | ((...args: never[]) => Verb)>;
 
