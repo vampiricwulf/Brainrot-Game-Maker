@@ -681,7 +681,8 @@ try {
     await page.keyboard.press('n');
     await banner.filter({ hasText: 'Bob' }).waitFor();
     await stageBoxIn(page).locator('.strip .card').nth(1).click({ button: 'right' });
-    await page.getByRole('menuitem', { name: '▶ Spend 1' }).click();
+    // (Its line on his menu, “Boots ×1”, has ▶ Spend on it: HOST-UX-SPEC 4.4.)
+    await page.getByRole('menuitem', { name: 'Boots ×1: ▶ Spend', exact: true }).click();
     await mainButton(page, '🎲 Roll ▶').waitFor();
     await page.keyboard.press('d');
     await mainButton(page, /^▶ Move Bob: 2$/).waitFor();

@@ -626,7 +626,8 @@ try {
   section('A question pop-up over the tile is judged at its own worth');
   await pickAnnOnly(points);
   await ann(points).locator('.sel').click({ button: 'right' });
-  await openMenu(points).getByRole('menuitem', { name: '🔮 Orb', exact: true }).click();
+  // (Her menu's line for it, “🔮 Orb ×1”, opens its token menu: HOST-UX-SPEC 4.4.)
+  await openMenu(points).getByRole('menuitem', { name: '🔮 Orb ×1', exact: true }).click();
   await openMenu(points).getByRole('menuitem', { name: '▶ Spend 1' }).click();
   await stageBoxIn(points).locator('[data-asked]').getByText(ORB_Q).waitFor();
   await until(async () => (await verdicts(points))[0] === '✔ Right Ann +$200', { what: '✔ Right at the pop-up’s worth' });
@@ -644,7 +645,7 @@ try {
   await swept(points, 'the pop-up put away');
   // One worth nothing, a digit typed under it and deleted: the Amount is the tile's all the same once it's gone.
   await ann(points).locator('.sel').click({ button: 'right' });
-  await openMenu(points).getByRole('menuitem', { name: '💎 Gem', exact: true }).click();
+  await openMenu(points).getByRole('menuitem', { name: '💎 Gem ×1', exact: true }).click();
   await openMenu(points).getByRole('menuitem', { name: '▶ Spend 1' }).click();
   await stageBoxIn(points).locator('[data-asked]').getByText(GEM_Q).waitFor();
   await amountBox(points).fill('5');

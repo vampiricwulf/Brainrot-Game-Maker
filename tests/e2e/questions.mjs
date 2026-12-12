@@ -288,7 +288,10 @@ try {
   /** Ann's 🔮 Orb spent from her menu (`at`: what opens it), and its question up. */
   const spendOrb = async (at) => {
     await at.click({ button: 'right' });
-    await openMenu(host).getByRole('menuitem', { name: '🔮 Orb', exact: true }).click();
+    // (Her menu's line for it, “🔮 Orb ×2”, opens its token menu: HOST-UX-SPEC 4.4.)
+    await openMenu(host)
+      .getByRole('menuitem', { name: /^🔮 Orb ×\d+$/ })
+      .click();
     await openMenu(host).getByRole('menuitem', { name: '▶ Spend 1' }).click();
     await askedLayer.getByText(ORB_Q).waitFor();
   };

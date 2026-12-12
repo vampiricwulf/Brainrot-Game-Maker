@@ -840,9 +840,9 @@ try {
   const sheetLine = (p) => p.locator('#sheet-line');
   for (const p of [ann, mal, bea]) await sheetLine(p).getByText('🎟 2', { exact: true }).waitFor();
   await stageBoxIn(host).locator('button[data-player-id]').first().click({ button: 'right' });
-  await openMenu(host)
-    .getByRole('menuitem', { name: /Tickets: ＋ 1$/ })
-    .click();
+  // (The plate's menu has a line a token, “🎟 Tickets ×2”: its token menu has ＋ 1. HOST-UX-SPEC 4.4.)
+  await openMenu(host).getByRole('menuitem', { name: '🎟 Tickets ×2', exact: true }).click();
+  await openMenu(host).getByRole('menuitem', { name: '＋ 1', exact: true }).click();
   for (const p of [ann, mal]) await sheetLine(p).getByText('🎟 3', { exact: true }).waitFor();
   assert((await sheetLine(bea).innerText()) === '🎟 2', 'a team’s tokens on its phones; ＋ 1 🎟 for Player 1 reaches both its members, not Player 2');
   /** The phone's Your sheet list, opened and shut again: its title and rows. */
