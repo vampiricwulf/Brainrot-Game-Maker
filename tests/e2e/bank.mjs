@@ -25,6 +25,7 @@ import {
   playerRowsIn,
   png,
   section,
+  sleep,
   stageBoxIn,
   stored,
   toastsIn,
@@ -262,11 +263,30 @@ try {
   await ask.getByRole('button', { name: 'Cancel' }).click();
   await ask.waitFor({ state: 'detached' });
   assertEq(await chipWords('f_mario'), 'Mario · Ann ▾', 'Cancel changes nothing');
-  await token('f_mario').click({ modifiers: ['Shift'] });
-  assertEq(await toasted(), 'Ann gives Mario to Bob', 'Shift+click moves it, no question');
+  await token('f_mario').click();
+  await ask.locator('[data-ready]').waitFor();
+  await ask.getByRole('button', { name: 'Move' }).click();
+  await ask.waitFor({ state: 'detached' });
+  assertEq(await toasted(), 'Ann gives Mario to Bob', 'Move moves it, and the move is toasted as every give is');
   assert(await until(async () => (await chipWords('f_mario')) === 'Mario · Bob ▾'), 'Bob has it now');
-  assert(!(await ask.count()), 'nothing asked');
+  await name('p2').click();
   await name('p1').click();
+  // (Reached with Tab, as Space presses only a button the keys went to.)
+  for (let i = 0; i < 12 && !(await page.evaluate(() => !!document.activeElement?.closest('[data-bank-token="f_mario"]'))); i++)
+    await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Space');
+  await ask.waitFor();
+  assert(
+    (await words(ask)).startsWith('Bob has Mario: move to Ann?') && (await chipWords('f_mario')) === 'Mario · Bob ▾',
+    `Shift with Space (no mouse) asks, as a plain press does (${await words(ask)})`,
+  );
+  await ask.getByRole('button', { name: 'Cancel' }).click();
+  await ask.waitFor({ state: 'detached' });
+  await token('f_mario').click({ modifiers: ['Shift'] });
+  assertEq(await toasted(), 'Bob gives Mario to Ann', 'Shift+click moves it, no question');
+  assert(await until(async () => (await chipWords('f_mario')) === 'Mario · Ann ▾'), 'Ann has it now');
+  assert(!(await ask.count()), 'nothing asked');
+  await name('p2').click();
   await token('f_mario').click();
   assertEq(await toasted(), 'Mario is one of a kind: pick one player', 'two picked: one of a kind isn’t given');
 
@@ -291,6 +311,28 @@ try {
   await naming.press('Enter');
   assertEq(await toasted(), 'Ann and Bob get Sticker', 'made up and given to the two picked');
   assert(await until(async () => (await words(box().locator('[data-bank-group="madeUp"]'))) === 'Made up tonight'), 'listed under Made up tonight');
+  // The name line opens above the tokens, moving them down where the box can't grow: the rest of the double-click that
+  // opened it, landing on another token, gives nothing (as here, on 🧪 Potion, wherever it lies now).
+  const potionWas = await chipWords('f_potion');
+  await box().getByRole('button', { name: '＋ Something new…' }).click();
+  await naming.waitFor();
+  const potion = await token('f_potion').boundingBox();
+  if (!potion) throw new Error('🧪 Potion has no box');
+  // (Only the second press of the double-click: its click's detail is 2.)
+  await page.mouse.move(potion.x + potion.width / 2, potion.y + potion.height / 2);
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.up({ clickCount: 2 });
+  await sleep(400);
+  assert(
+    (await chipWords('f_potion')) === potionWas && (await naming.evaluate((el) => el === document.activeElement)),
+    `the rest of the double-click that opened the name line gives nothing, and the name box keeps the focus (${await chipWords('f_potion')})`,
+  );
+  await page.keyboard.press('Escape');
+  await naming.waitFor({ state: 'detached' });
+  await sleep(600);
+  const bobTix = Number((await stored(page))?.session?.stats?.p2?.f_tix ?? 0);
+  await token('f_tix').dblclick();
+  assert(await holds('p2', 'f_tix', bobTix + 2), 'a double-click on 🎟 Tickets with no line opening still gives two');
 
   section('With the Bank open, a click on a score plate closes it and does nothing else; Shift+B, Tab, Enter gives');
   const pickerBefore = await playerRowsIn(page).evaluateAll((rs) => rs.findIndex((r) => r.classList.contains('picker')));

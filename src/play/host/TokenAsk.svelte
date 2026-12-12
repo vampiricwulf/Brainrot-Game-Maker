@@ -5,7 +5,8 @@
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import type { Game, Session } from '../../lib/model';
+  import type { ActionEvent, Game, Session } from '../../lib/model';
+  import { lastAction } from '../../lib/toolset';
   import type { Viewer } from '../../lib/visibility';
   import { tokenQuestion, type TokenAskReq } from '../rpg/hostops';
   import InlineAsk from './InlineAsk.svelte';
@@ -19,6 +20,7 @@
     home = 'card',
     onclose,
     onsay,
+    onstep,
   }: {
     game: Game;
     session: Session;
@@ -32,6 +34,8 @@
     onclose: () => void;
     /** What the step said, for the host. */
     onsay: (text: string) => void;
+    /** Answered with a step that said nothing of itself (a move: moveToken's null when it worked): that step. */
+    onstep?: (step: ActionEvent) => void;
   } = $props();
 
   const q = $derived(tokenQuestion(game, session, ask, { viewer, oneWindow, home }));
@@ -54,9 +58,12 @@
       ok={asked.ok}
       onok={(v) => {
         // (Answered before closing: the question is worked out from the ask, which closing clears.)
+        const before = lastAction(session)?.id;
         const said = asked.onok(v);
         onclose();
+        const step = lastAction(session);
         if (said) onsay(said);
+        else if (step && step.id !== before) onstep?.(step);
       }}
       oncancel={onclose}
     />

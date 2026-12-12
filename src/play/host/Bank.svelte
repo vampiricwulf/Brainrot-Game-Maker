@@ -23,7 +23,8 @@
   import { dropMenu, type MenuEntry } from '../../lib/menustate.svelte';
   import { GAME_OWNER, type Game, type Session } from '../../lib/model';
   import { andList, liveGame, tokenOf } from '../../lib/tokens';
-  import { gameFields, lastAction } from '../../lib/toolset';
+  import { restOfPress } from '../../lib/oneshot';
+  import { gameFields, lastAction, stepText } from '../../lib/toolset';
   import { touchScreen } from '../../lib/touch.svelte';
   import { PANEL_VIEWER, panelViewer, statSeenBy } from '../../lib/visibility';
   import { bankGive, bankNew, bumpStat, showItems, tokenMenu } from '../rpg/hostops';
@@ -133,6 +134,21 @@
     if (asked) untrack(() => (naming = false));
   });
 
+  // The question / name line comes and goes above the tokens: where the box can't grow, the list moves a row under the
+  // pointer, so the rest of the double-click that opened or answered it is dropped (it would give another token). Only
+  // that: quick clicks on a count still each give. (Its press too: the name box keeps the focus.)
+  let lineAt = 0;
+  $effect(() => {
+    void asked;
+    void naming;
+    lineAt = Date.now();
+  });
+  function restOfLine(e: MouseEvent): void {
+    if (!restOfPress(lineAt, Date.now(), e.detail)) return;
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
   /** What a give comes to, here: its question in the Bank's line, else its words toasted. */
   function show(res: BankResult): void {
     if (res.ask) {
@@ -228,7 +244,7 @@
   }
 </script>
 
-<div class="bank" data-bank={home}>
+<div class="bank" data-bank={home} role="presentation" onmousedowncapture={restOfLine} onclickcapture={restOfLine}>
   {#if inTools || findShown || (!dual && (list.hides || gameHides))}
     <div class="title">
       {#if inTools}<strong>🏦 Bank</strong>{/if}
@@ -277,7 +293,17 @@
   </div>
   {#if asked}
     <div class="ask" data-bank-ask>
-      <TokenAsk {game} {session} ask={asked} {viewer} oneWindow={!dual} home="card" onclose={() => setAsk(null)} onsay={(t) => say(t)} />
+      <TokenAsk
+        {game}
+        {session}
+        ask={asked}
+        {viewer}
+        oneWindow={!dual}
+        home="card"
+        onclose={() => setAsk(null)}
+        onsay={(t) => say(t)}
+        onstep={(step) => say(stepText(step, !dual && !peek))}
+      />
     </div>
   {:else if naming}
     <div class="ask" data-bank-ask>
@@ -310,7 +336,7 @@
               draggable={touchScreen.on ? undefined : 'true'}
               ondragstart={(e) => dragStart(e, r)}
               ondragend={dragDone}
-              onclick={(e) => give(r, e.shiftKey)}><span class="nm">{r.label}</span></button
+              onclick={(e) => give(r, e.shiftKey && e.detail >= 1)}><span class="nm">{r.label}</span></button
             >
           {:else}
             {@const pic = r.icon ? mediaUrls[r.icon] : undefined}
@@ -323,7 +349,7 @@
               draggable={touchScreen.on ? undefined : 'true'}
               ondragstart={(e) => dragStart(e, r)}
               ondragend={dragDone}
-              onclick={(e) => give(r, e.shiftKey)}
+              onclick={(e) => give(r, e.shiftKey && e.detail >= 1)}
               >{#if pic}<img src={pic} alt="" draggable="false" />{:else if emoji}<span class="sym">{emoji}</span>{/if}<span class="nm"
                 >{cut(words, 16)}{r.locked ? ' 🔒' : ''}</span
               >{#if bankAfter(r)}<span class="muted">{bankAfter(r)}</span>{/if}</button
