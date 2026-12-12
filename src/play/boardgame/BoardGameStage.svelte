@@ -244,6 +244,8 @@
   }
 
   const lit = $derived(dropHover.at?.startsWith('space:') ? dropHover.at.slice(6) : null);
+  /** What the last space did, for the line under the banner (bgops spaceLine: viewers' words, set with its step). */
+  const said = $derived(typeof bs?.last?.said === 'string' ? bs.last.said.trim() : '');
 </script>
 
 <svelte:window onkeydowncapture={keyed ? keyDownAnywhere : undefined} onpointerdowncapture={keyed ? pointerDownAnywhere : undefined} />
@@ -305,16 +307,20 @@
     </div>
     <!-- Whose turn, how to win, who's in a zone: one thin row along the top (the bottom when the stats strip is at the top). -->
     <div class="labels" class:low={bar === 'top'} bind:clientHeight={labelsH}>
-      {#if winner}
-        <!-- The race is won (HOST-UX-SPEC 3.2): in the turn banner's place, the winner's colour, while they stand on the
-             finish (once their piece is there on screen). -->
-        <div class="turn-banner" data-race-won style:background={winner.color} style:color={textOn(winner.color)}>🏁 {winner.name} wins the race</div>
-      {:else if turn}
-        <!-- (Its sign is how the round moves: 🎲 dice, 🎡 a wheel, none for one space a turn.) -->
-        <div class="turn-banner" style:background={turn.color} style:color={textOn(turn.color)}>
-          {round.mover.kind === 'dice' ? '🎲 ' : round.mover.kind === 'wheel' ? '🎡 ' : ''}{turn.name}’s turn
-        </div>
-      {/if}
+      <!-- The banner, and under it what the last space did (HOST-UX-SPEC 3.3): the step's words viewers may read. -->
+      <div class="turn-col">
+        {#if winner}
+          <!-- The race is won (HOST-UX-SPEC 3.2): in the turn banner's place, the winner's colour, while they stand on the
+               finish (once their piece is there on screen). -->
+          <div class="turn-banner" data-race-won style:background={winner.color} style:color={textOn(winner.color)}>🏁 {winner.name} wins the race</div>
+        {:else if turn}
+          <!-- (Its sign is how the round moves: 🎲 dice, 🎡 a wheel, none for one space a turn.) -->
+          <div class="turn-banner" style:background={turn.color} style:color={textOn(turn.color)}>
+            {round.mover.kind === 'dice' ? '🎲 ' : round.mover.kind === 'wheel' ? '🎡 ' : ''}{turn.name}’s turn
+          </div>
+        {/if}
+        {#if said && !editing}<div class="said" data-stage-said>{said}</div>{/if}
+      </div>
       <!-- (How to win: shown as the editor's tick says, or the host showed or hid it tonight: hidden.ts.) -->
       {#if round.winNotes?.trim() && !winHidden(session, round)}<div class="win" data-win>🏆 {round.winNotes}</div>{/if}
       <span class="spacer"></span>
@@ -453,6 +459,34 @@
     top: auto;
     bottom: 20px;
     align-items: flex-end;
+  }
+  /* (The line under the banner takes no room in the row: the row's height places the pieces, which mustn't jump.) */
+  .turn-col {
+    position: relative;
+    flex: none;
+  }
+  /* What the last space did: one short line under the banner (60 characters at most, bgops cutSaid); over it when the
+     labels are along the bottom. */
+  .said {
+    position: absolute;
+    left: 0;
+    top: calc(100% + 8px);
+    max-width: 1100px;
+    padding: 4px 16px;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.78);
+    color: #fff;
+    font:
+      30px 'Anton',
+      'Oswald',
+      sans-serif;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .labels.low .said {
+    top: auto;
+    bottom: calc(100% + 8px);
   }
   .turn-banner {
     padding: 4px 20px;

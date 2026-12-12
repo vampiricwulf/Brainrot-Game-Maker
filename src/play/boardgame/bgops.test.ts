@@ -35,6 +35,9 @@ import {
   runLanding,
   runSpace,
   runZoneAction,
+  SAID_MAX,
+  cutSaid,
+  spaceLine,
   SELF_RUN_MOVES,
   SELF_RUN_STOP,
   selfRunDue,
@@ -1326,5 +1329,60 @@ describe('board game: spaces act by themselves (HOST-UX-SPEC 3.3)', () => {
   it('stops after five moves in a row in one turn: SELF_RUN_MOVES', () => {
     expect(SELF_RUN_MOVES).toBe(5);
     expect(SELF_RUN_STOP).toBe('Stopped after 5 moves in a row: the rest is on the blue button');
+  });
+});
+
+describe('board game: the stage says what a space did (HOST-UX-SPEC 3.3)', () => {
+  function board() {
+    const game = newGame();
+    game.players = ['Ann', 'Bob'].map((name, i) => ({ id: 'ab'[i], name, color: '#e6194b' }));
+    const round = newBoardGameRound('Board');
+    game.rounds.push(round);
+    const session = newSession(game);
+    goToRound(session, game, 0);
+    const bs = () => session.boardgames![round.id];
+    return { game, session, round, bs };
+  }
+
+  it('in viewers’ words: points, passing, a skip, a roll again, a move back; "?" for a secret space; a 🔒 token is "a token"', () => {
+    const { game, session, round } = board();
+    const seen = spaceSeen(session, round.id);
+    const [start, s1] = round.spaces;
+    const line = (run: Action[], on: 'land' | 'pass' = 'land', who = ['a'], sp = s1) => spaceLine(game, session, seen, sp, run, who, on, false);
+    expect(line([{ id: '1', do: 'score', amount: 200, who: 'party' }])).toBe('Ann: +$200');
+    expect(line([{ id: '1', do: 'score', amount: 200, who: 'party' }], 'pass', ['a'], start)).toBe('Ann passed Start: +$200');
+    expect(line([{ id: '1', do: 'skip' }], 'land', ['b'])).toBe('Bob skips a turn');
+    expect(line([{ id: '1', do: 'again' }])).toBe('Roll again');
+    expect(line([{ id: '1', do: 'steps', steps: -3 }])).toBe('Ann goes back 3');
+    expect(line([{ id: '1', do: 'note', text: 'secret plan' }])).toBe('');
+    const coins = { ...newStatField('Coins', 'number'), audience: 'hidden' as const };
+    game.statFields = [coins];
+    expect(line([{ id: '1', do: 'stat', field: coins.id, op: 'add', amount: 2, who: 'party' }])).toBe('Ann: a token');
+    s1.secret = true;
+    expect(line([{ id: '1', do: 'score', amount: 200, who: 'party' }])).toBe('?');
+    expect(cutSaid('x'.repeat(SAID_MAX + 5))).toHaveLength(SAID_MAX);
+    expect(cutSaid('x'.repeat(SAID_MAX + 5)).endsWith('…')).toBe(true);
+  });
+
+  it('runSpace sets it with its step: Undo takes it away, a new move has none', () => {
+    const { game, session, round, bs } = board();
+    round.spaces[2].onLand = [{ id: 'x', do: 'score', amount: 100, who: 'party' }];
+    moveNow(game, session, 2);
+    expect(bs().last?.said).toBeUndefined();
+    runSpace(game, session, newLive(), round.spaces[2], ['a']);
+    expect(bs().last?.said).toBe('Ann: +$100');
+    undoAction(session, game);
+    expect(bs().last?.said).toBeUndefined();
+    redoAction(session, game);
+    expect(bs().last?.said).toBe('Ann: +$100');
+    moveNow(game, session, 1, undefined, 'b');
+    expect(bs().last?.said).toBeUndefined();
+  });
+
+  it('a kept show’s line that isn’t words is dropped', () => {
+    const { game, session, round, bs } = board();
+    bs().last = { playerId: 'a', passed: [], landed: round.spaces[1].id, said: 5 as unknown as string };
+    migrateSession(session, game);
+    expect(bs().last?.said).toBeUndefined();
   });
 });

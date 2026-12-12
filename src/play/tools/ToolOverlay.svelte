@@ -25,6 +25,7 @@
     onshopbuy,
     passthrough = false,
     band = null,
+    corner = false,
   }: {
     o: Overlay;
     game: Game;
@@ -37,6 +38,8 @@
     passthrough?: boolean;
     /** The score bar's band on the stage (1080 high), left uncovered (the shop on a board); null: the whole stage. */
     band?: { top: number; height: number } | null;
+    /** A board game's own move dice (HOST-UX-SPEC 3.3): drawn small at the board's top right, a fifth of its height. */
+    corner?: boolean;
   } = $props();
 </script>
 
@@ -44,6 +47,8 @@
   class="ov"
   class:clickable={!!onclick}
   class:passthrough
+  class:corner
+  data-corner-die={corner ? '' : undefined}
   style:top={band ? `${band.top === 0 ? band.height : 0}px` : undefined}
   style:bottom={band ? `${band.top === 0 ? 0 : 1080 - band.top}px` : undefined}
   transition:fade={{ duration: 200 }}
@@ -96,6 +101,20 @@
   }
   .clickable {
     cursor: pointer;
+  }
+  /* The move's dice in the corner: the whole stage's drawing, a fifth of its size, on a dark card at the top right. */
+  .ov.corner {
+    inset: auto;
+    top: 96px;
+    right: 24px;
+    width: 1920px;
+    height: 1080px;
+    transform: scale(0.2);
+    transform-origin: top right;
+    border-radius: 60px;
+    background: rgba(0, 0, 20, 0.82);
+    backdrop-filter: none;
+    box-shadow: 0 0 0 10px rgba(255, 255, 255, 0.25);
   }
   .passthrough,
   .passthrough :global(*) {

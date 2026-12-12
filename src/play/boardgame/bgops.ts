@@ -351,6 +351,9 @@ export function runSpace(
           const r = runAction(ctx, a, ...spaceActText(game, seen, space, a, on, !!ctx.teams, session));
           return shown.includes(a) ? [r] : [];
         });
+        // (The stage's line, in viewers' words, HOST-UX-SPEC 3.3: with the step, so its Undo takes it away.)
+        const line = spaceLine(game, session, spaceSeen(session, round.id), space, run, who, on, !!ctx.teams);
+        if (line && bs.last) bs.last.said = line;
         // (Passed in the last move: its passing ran, so the check before Next turn ▶ no longer asks, and the turn box's
         // buttons for it are ticked. In the step: an Undo takes the mark back with what ran.)
         if (which === 'onPass' && bs.last && (bs.last.passed.includes(space.id) || bs.last.landed === space.id)) markPassRan(bs, space);
@@ -365,6 +368,45 @@ export function runSpace(
     else go();
   });
   return decides ? `${said.join(' · ')}: then press the outcome` : said.join(' · ');
+}
+
+/** The stage's line is cut to this many characters, with "…" (HOST-UX-SPEC 3.3). */
+export const SAID_MAX = 60;
+
+/** A line for the stage, cut to SAID_MAX with "…". */
+export const cutSaid = (t: string): string => (t.length > SAID_MAX ? `${t.slice(0, SAID_MAX - 1).trimEnd()}…` : t);
+
+/**
+ * What a space did, as the stage says it under the turn banner (HOST-UX-SPEC 3.3), in words viewers may read (the step's
+ * quiet words): "Ann: Coins +2", "Ann passed Start: +$200", "Bob skips a turn", "Roll again", "Ann goes back 3"; a
+ * secret space not shown yet "?", a 🔒 token "a token". Only what happened at once is said: a 📝 note, a sound, a score
+ * card, a roll, a question, a shop or a pop-up says nothing ("": the line stays as it was, and no step is made for it).
+ */
+export function spaceLine(
+  game: Game,
+  session: Session,
+  seen: SpaceSeen,
+  space: BoardSpace,
+  run: Action[],
+  who: string[],
+  on: 'land' | 'pass',
+  teams: boolean,
+): string {
+  // (What happened at once: a score card waits for the host, and a roll, a question, a shop or a pop-up shows itself.)
+  const acts = run.filter((a) => SELF_RUN.has(a.do) && a.do !== 'note' && a.do !== 'sound' && !onCard(a));
+  if (!acts.length) return '';
+  if (unrevealed(seen, space)) return '?';
+  const names = nameList(who.map((id) => playerName(session, id)));
+  const one = who.length === 1;
+  const a = acts.length === 1 ? acts[0] : null;
+  if (a?.do === 'skip') return cutSaid(`${names} ${one ? 'skips' : 'skip'} ${(a.turns ?? 1) > 1 ? `${a.turns} turns` : 'a turn'}`);
+  if (a?.do === 'again') return 'Roll again';
+  if (a?.do === 'steps') return cutSaid(`${names} ${one ? 'goes' : 'go'} ${a.steps < 0 ? 'back' : 'forward'} ${Math.abs(a.steps)}`);
+  const words = acts
+    .map((x) => stepWords(game, x, on, teams, seen, session))
+    .join(', ')
+    .replace(/\ba (token|stat) changed\b/g, 'a $1');
+  return cutSaid(on === 'pass' ? `${names} passed ${space.name}: ${words}` : `${names}: ${words}`);
 }
 
 /**

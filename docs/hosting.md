@@ -916,6 +916,13 @@ on a space by hand, anything while a question, a tool, a pop-up or the scores ar
 anything in a turn you took back with ◀ Previous turn, and anything `Ctrl+Z` took back (it waits on the blue button). A
 plain turn is two keys: `D`, then `N`.
 
+The stage says what a space did, in one short line under the turn banner, whether it ran by itself or from the blue
+button: "Ann: Coins +2", "Ann passed Start: +$200", "Bob skips a turn", "Roll again", "Ann goes back 3". It's in the
+words viewers may read: a secret space not shown yet is "?", a 🔒 token is "a token", and a 📝 note is never said. It
+stays until the next move or the next turn, and `Ctrl+Z` takes it away with its step. The round's own move dice sit small
+in the board's top right while they roll (a fifth of the stage's height, with their total), so the board and the pieces
+stay in sight; the 🎲 Dice tool's dice, a space's own roll and every wheel stay big.
+
 Beside the blue button, a small **Skip** goes on to the next turn without what's left: **Skip Coin** (and a toast says
 "Coin’s actions didn’t run"), **Skip the turn** before the move, **Skip them** for several. `N` never skips: on a space's
 actions it runs them. A press of `N` or `Enter` within a second of the one before, when that one changed what the

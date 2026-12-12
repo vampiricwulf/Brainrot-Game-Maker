@@ -4145,7 +4145,9 @@ export interface BoardGameState {
    * nothing passed counts as run, as before. `byHand`: a piece put on its space by hand (a drag, 📍 Send … to…, a
    * player's menu: bgops sendNow), its buttons listed but owed nothing (the blue button never runs them, HOST-UX-SPEC
    * 3.2); `played`: the turn's own move was made before it (before a hand move, or before one, then another player moved
-   * by a button: actions moveEach), so the turn stays played. Older saves have neither.
+   * by a button: actions moveEach), so the turn stays played. Older saves have neither. `said`: the stage's line for this
+   * move (HOST-UX-SPEC 3.3), what a space did in words viewers may read ("Ann: Coins +2", "?" for a secret space), set by
+   * the step that ran it (bgops runSpace), so Ctrl+Z takes it away with that step; a new move or turn has none.
    */
   last?: {
     playerId: Id;
@@ -4159,6 +4161,7 @@ export interface BoardGameState {
     was?: Id[];
     byHand?: true;
     played?: true;
+    said?: string;
   };
   /** How many times the turn has changed (Next turn, Previous turn): a move counts for the turn it was made in. */
   turns?: number;

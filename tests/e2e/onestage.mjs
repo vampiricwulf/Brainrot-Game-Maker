@@ -440,7 +440,24 @@ try {
     await owed.waitFor();
     assert(await owed.evaluate((l) => !!l.closest('.act > .next')), `${w}×${h}: a board-game move's owed list sits beside the blue button, in its cell`);
     await measure('board-game owed list');
+    // N runs Middle's +$100 and goes on to Bob's turn (whose banner has no line); Ctrl+Z takes the turn back, and the
+    // stage says what Middle did under the turn banner (HOST-UX-SPEC 3.3), the stage its size.
     await page.evaluate(() => /** @type {HTMLElement | null} */ (document.activeElement)?.blur?.());
+    // (Once the piece is at rest: the blue button reads Moving… till then, and N is held back.)
+    await mainButton(page, '▶ Middle: +$100 ▶ next turn').waitFor();
+    await page.keyboard.press('n');
+    const banner = stageBoxIn(page).locator('.turn-banner');
+    const said = stageBoxIn(page).locator('[data-stage-said]');
+    await banner.filter({ hasText: 'Bob' }).waitFor();
+    assert(!(await said.count()), `${w}×${h}: a new turn's banner has no line under it`);
+    await page.keyboard.press('Control+z');
+    await banner.filter({ hasText: 'Ann' }).waitFor();
+    await said.waitFor();
+    assert((await said.innerText()) === 'Ann: +$100', `${w}×${h}: the stage says what Middle did (${await said.innerText()})`);
+    await measure('board-game stage line');
+    await page.keyboard.press('Control+z');
+    await said.waitFor({ state: 'detached' });
+    await owed.waitFor();
     await page.keyboard.press('Control+z');
     await owed.waitFor({ state: 'detached' });
 

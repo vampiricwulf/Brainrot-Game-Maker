@@ -17,7 +17,9 @@
 // 8. Spaces act by themselves (HOST-UX-SPEC 3.3), a board game with the rule, its die always 2: D is a whole move, a
 //    "+$200" space runs by itself and the blue button is Next turn ▶ (D, N a whole turn); a question space waits on
 //    the blue button; Steps typed wait for Enter; "Back 3" onto the "+$200" space runs both; Ctrl+Z takes each step
-//    back, and what it took back stays owed (never runs again by itself).
+//    back, and what it took back stays owed (never runs again by itself). The stage says what a space did ("Ann:
+//    +$200", "Bob goes back 3"; a secret space "?"), Ctrl+Z takes the line away with its step, and the move's die sits
+//    small in the board's top right while it rolls, the spaces beside it in sight.
 // Each step waits for what it should do; a pause only where the guard's second is the point.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -167,7 +169,7 @@ writeFileSync(
             onLand: [{ id: 'el4', do: 'question', question: { background: {}, elements: [] }, answer: { background: {}, elements: [] }, value: 100 }],
           }),
           space('e5', 'Back', 1200, 650, ['e6'], { onLand: [{ id: 'el5', do: 'steps', steps: -3 }] }),
-          space('e6', 'Space 6', 900, 650, ['e7']),
+          space('e6', 'Space 6', 900, 650, ['e7'], { secret: true, onLand: [{ id: 'el6', do: 'score', amount: 10, who: 'party' }] }),
           space('e7', 'Space 7', 600, 650, ['e0']),
         ],
       },
@@ -410,11 +412,32 @@ try {
     const banner = stageBoxIn(page).locator('.turn-banner');
     /** @param {number} n */
     const score = async (n) => (await stageBoxIn(page).locator('.strip .card').nth(n).innerText()).replace(/\s+/g, ' ');
+    const said = stageBoxIn(page).locator('[data-stage-said]');
     await banner.filter({ hasText: 'Ann' }).waitFor();
     await mainButton(page, '🎲 Roll ▶').waitFor();
     await page.keyboard.press('d');
+    await stageBoxIn(page).locator('[data-corner-die]').waitFor();
+    const corner = await page.evaluate(() => {
+      const stage = /** @type {HTMLElement} */ (document.querySelector('.stage-box'));
+      const die = /** @type {HTMLElement} */ (stage.querySelector('[data-corner-die]')).getBoundingClientRect();
+      // (The board's own frame: the stage box may be wider than the 16:9 stage.)
+      const box = /** @type {HTMLElement} */ (stage.querySelector('.bg')).getBoundingClientRect();
+      const quiz = /** @type {HTMLElement} */ (stage.querySelector('[data-space="e4"]')).getBoundingClientRect();
+      const hit = document.elementFromPoint(quiz.x + quiz.width / 2, quiz.y + quiz.height / 2);
+      return {
+        h: Math.round((die.height / box.height) * 100),
+        right: Math.round(box.right - die.right),
+        top: Math.round(die.top - box.top),
+        quiz: /** @type {HTMLElement | null} */ (hit?.closest('[data-space]'))?.dataset.space ?? null,
+      };
+    });
+    assert(
+      corner.h >= 18 && corner.h <= 22 && corner.right < 30 && corner.top < 60 && corner.quiz === 'e4',
+      `the move's die sits in the board's top right, a fifth of its height, and Quiz beside it isn't covered (${JSON.stringify(corner)})`,
+    );
     await mainButton(page, 'Next turn ▶').waitFor();
     assert((await score(0)).includes('$200'), `D: the die says 2, Ann moves onto Coin by herself and its +$200 runs (${await score(0)})`);
+    assert((await said.innerText()) === 'Ann: +$200', `the stage says what Coin did (${await said.innerText()})`);
     await sleep(1100);
     await page.keyboard.press('n');
     await banner.filter({ hasText: 'Bob' }).waitFor();
@@ -440,14 +463,32 @@ try {
     await until(async () => (await score(1)).includes('$400'), 'Bob onto Back: it takes him back 3, onto Coin, whose +$200 runs too');
     assert(true, 'Steps 3, Enter: Bob onto Back, back 3 onto Coin, +$200: both by themselves');
     await mainButton(page, 'Next turn ▶').waitFor();
+    assert((await said.innerText()) === 'Bob: +$200', `the stage says what the last space did (${await said.innerText()})`);
     await page.keyboard.press('Control+z');
     await mainButton(page, '▶ Coin: +$200 ▶ next turn').waitFor();
     assert((await score(1)).includes('$200') && !(await score(1)).includes('$400'), 'Ctrl+Z takes Coin’s +$200 back: it’s owed on the blue button');
+    assert((await said.innerText()) === 'Bob goes back 3', `and the stage's line goes back with it: what Back did (${await said.innerText()})`);
     await sleep(1500);
     assert((await mainLabel(page)) === '▶ Coin: +$200 ▶ next turn', 'and it doesn’t run again by itself');
     await page.keyboard.press('Control+z');
     await mainButton(page, '▶ Back: Back 3 spaces ▶ next turn').waitFor();
-    assert(true, 'Ctrl+Z again takes the move back: Bob is on Back, its move owed');
+    assert(!(await said.count()), 'Ctrl+Z again takes the move back: Bob is on Back, its move owed, and the stage says nothing');
+    // N runs Back: its move lands on Coin, whose +$200 runs by itself.
+    await sleep(1100);
+    await page.keyboard.press('n');
+    await until(async () => (await score(1)).includes('$400'), 'N runs Back: onto Coin, whose +$200 runs by itself');
+    await mainButton(page, 'Next turn ▶').waitFor();
+    await sleep(1100);
+    await page.keyboard.press('n');
+    await banner.filter({ hasText: 'Ann' }).waitFor();
+    // Ann (on Quiz) onto Space 6, secret: one window, the stage's line is "?".
+    await page.getByLabel('Steps').fill('2');
+    await page.getByLabel('Steps').press('Enter');
+    await mainButton(page, 'Next turn ▶').waitFor();
+    assert(
+      (await said.innerText()) === '?' && (await score(0)).includes('$210'),
+      `a secret space runs by itself and the stage's line is "?" (${await said.innerText()} · ${await score(0)})`,
+    );
     assert(errors.length === 0, `no page errors (${errors.join(' | ')})`);
     await ctx.close();
   }

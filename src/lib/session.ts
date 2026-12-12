@@ -2704,6 +2704,8 @@ export function migrateSession(session: Session, game: Game): Session {
       // (A hand move's marks are true or absent: anything else is dropped, a move as any other.)
       if (last && last.byHand !== undefined && last.byHand !== true) delete last.byHand;
       if (last && last.played !== undefined && last.played !== true) delete last.played;
+      // (The stage's line is words: anything else goes, and the stage says nothing.)
+      if (last && last.said !== undefined && typeof last.said !== 'string') delete last.said;
     }
   const finalIndex = game.rounds.findIndex((r) => r.id === FINAL_V1_ROUND_ID);
   if (finalIndex < 0) return seedIntroduced(session, game);

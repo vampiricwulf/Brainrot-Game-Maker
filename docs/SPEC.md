@@ -1587,7 +1587,12 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   `selfRunNow`); a landing runs by itself only the first time the panel sees it (by `last.id`), so `Ctrl+Z`, Redo,
   ◀ Previous turn or a resumed show never run one, nor a hand move, nor anything while an overlay, a question or ✎ Edit
   board is up (it runs once that's away); a space's move lands and runs too, up to five in a row (`SELF_RUN_MOVES`, then
-  “Stopped after 5 moves in a row: the rest is on the blue button”). One piece put on a space by hand (a drag, 📍 Send … to…, a player's menu: bgops `sendNow`) lists its space's
+  “Stopped after 5 moves in a row: the rest is on the blue button”). The stage says what a space did in a line under the
+  turn banner (`BoardGameState.last.said`, set inside `runSpace`'s step from its quiet words, bgops `spaceLine`: “Ann:
+  Coins +2”, “?” for a secret space, “a token” for a 🔒 one, cut to 60 characters; only what happened at once, so a score
+  card, a roll or a question makes no line and no step), on every copy of the stage; a new move or turn has none. The
+  round's own move dice are drawn small at the board's top right (ToolOverlay `corner`, a fifth of the stage's height),
+  the board and pieces in sight; other dice and every wheel stay full size. One piece put on a space by hand (a drag, 📍 Send … to…, a player's menu: bgops `sendNow`) lists its space's
   buttons as the last move's, “Put on Coin:”, owing nothing (`last.byHand`; `last.played` keeps a turn already played
   played), unless another player's move this turn still owes something. The landing's run is marked (`BoardGameState.last.ran`) by one helper whichever way it runs (the blue button,
   its list's buttons, its space's card and ▶ Run all / ▶ Start, the stage's menu: bgops `runLanding`), and an Undo of

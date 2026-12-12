@@ -73,7 +73,7 @@
   import { dealReveal } from '../lib/deals';
   import RpgStage from './rpg/RpgStage.svelte';
   import BoardGameStage from './boardgame/BoardGameStage.svelte';
-  import { askedTurn } from './boardgame/bgops';
+  import { askedTurn, boardNow, isMover } from './boardgame/bgops';
   import DecorLayer from './DecorLayer.svelte';
   import type { AvatarDrop, BandPick } from './rpg/hostops';
   import { boardLayout, presetTheme, rightFill, splashColors, STAGE_KEYS, themeStyle } from '../lib/theme';
@@ -1487,7 +1487,10 @@
   {/if}
   {#if live.overlay}
     {@const editing = !!onact && boardEdit.on && session.phase === 'boardgame'}
+    {@const bgRound = boardNow(game, session).round}
+    <!-- (A board game's own move dice sit small in the board's corner, HOST-UX-SPEC 3.3: the board stays in sight.) -->
     <ToolOverlay
+      corner={!!bgRound && live.overlay.kind === 'dice' && isMover(bgRound, live.overlay)}
       o={live.overlay}
       {game}
       {session}
