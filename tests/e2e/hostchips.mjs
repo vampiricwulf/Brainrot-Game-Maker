@@ -326,9 +326,16 @@ try {
     await buyerAsk.waitFor({ state: 'detached' });
     const buyer = hostPanelIn(page).locator('[data-tool-controls] .chip[aria-pressed="true"]');
     assert((await buyer.innerText()).includes('Bob'), `2: Bob is buying (${await buyer.innerText()})`);
-    await hostPanelIn(page).getByRole('button', { name: '✕ Close shop' }).click();
+    // The answer sticks: the stage's shop names Bob, and letting go of him (2 again) doesn't bring the question back.
+    const stageBuyer = stageBoxIn(page).locator('.shop .who .nm-chip');
+    await until(async () => (await stageBuyer.count()) > 0 && (await stageBuyer.innerText()).trim() === 'Bob', { what: 'the stage’s shop names Bob' });
     await page.locator('body').press('2');
     await until(async () => (await panelSelected()) === 0, { what: '2 again lets Bob go' });
+    assert(
+      (await buyerAsk.count()) === 0 && (await buyer.innerText()).includes('Bob') && (await stageBuyer.innerText()).trim() === 'Bob',
+      `let go of, Bob is still buying: the box doesn't ask again (${await buyer.innerText()})`,
+    );
+    await hostPanelIn(page).getByRole('button', { name: '✕ Close shop' }).click();
 
     // The Chest's +$50, "Host picks who": nobody selected and no turns, it reads → ? and asks on its card.
     const openChest = async () => {

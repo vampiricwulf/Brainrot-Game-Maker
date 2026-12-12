@@ -63,6 +63,11 @@
   const o = $derived(app.live.overlay?.kind === 'shop' ? app.live.overlay : undefined);
   const shop = $derived(o ? game.shops?.find((s) => s.id === o.shopId) : undefined);
   const buyer = $derived(o ? (shopBuyer(o, session, selected) ?? '') : '');
+  // The box asked who's buying and a number key (or a tap on a player) selected someone: they're the buyer now, as a
+  // click on a name here makes them (HOST-UX-SPEC 4.3), so the stage names them and letting go of them doesn't ask again.
+  $effect(() => {
+    if (o && !o.buyer && selected[0] && session.players.some((p) => p.id === selected[0])) o.buyer = selected[0];
+  });
   // A shop that's gone (deleted in the editor) would leave a blank dimmed screen on stream: close it.
   $effect(() => {
     if (o && !shop) {
