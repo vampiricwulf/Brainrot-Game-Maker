@@ -603,10 +603,11 @@ try {
     await nextDie(5);
     await sleep(1100);
     await page.keyboard.press('n');
+    await mainButton(page, '🎲 Rolling…').waitFor();
     await mainButton(page, '▶ 5 or more: Send to Bonus').waitFor();
-    assert(true, 'N rolls it; landed on 5, the blue button is its row: ▶ 5 or more: Send to Bonus');
-    // (Once the dice have landed: greyed till then.)
-    await sleep(1600);
+    assert(true, 'N rolls it: 🎲 Rolling… (greyed, nothing of the total) till they land on 5, then the blue button is its row: ▶ 5 or more: Send to Bonus');
+    // (A second after the press that rolled: the key guard.)
+    await sleep(1100);
     await page.keyboard.press('n');
     await mainButton(page, '🎲 Roll ▶').waitFor();
     // (The dice fade out.)

@@ -559,6 +559,8 @@ function toolStep(c: GoCtx, t: NonNullable<ReturnType<typeof toolOf>>): Step {
   // A roll's results (HOST-UX-SPEC 3.4): the total's row, “▶ 5 or more: Send to Bonus”; none: Next ▶ puts them away.
   const res = rollRow(o);
   if (res && !t.own) {
+    // Still rolling: nothing that tells the total (in one window the panel is on stream), as the move roll's.
+    if (t.busy) return n({ label: '🎲 Rolling…' }, 'tool', c.act.rollResult, { ...busy, ...what });
     if (!res.row) return n(FLOW.next, 'tool', c.act.rollResult, { ...busy, ...what });
     const words = resultWords(c.game, c.session, res.row, !c.dual);
     return n({ label: `▶ ${resultHead(res.row)}: ${words}`, title: 'Run this result, and the dice go' }, 'tool', c.act.rollResult, { ...busy, ...what });

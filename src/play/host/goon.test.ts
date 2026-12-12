@@ -2610,7 +2610,8 @@ describe('a board game’s turn: the blue button walks it (HOST-UX-SPEC 3.2)', (
       return o;
     };
     roll(5);
-    expect(blue(mainStep(at({ now: Date.now() })))).toBe('▶ 5 or more: Send to Bonus · tool · Still rolling: wait for it to land');
+    // While they roll, the button gives nothing away (in one window the panel is on stream).
+    expect(blue(mainStep(at({ now: Date.now() })))).toBe('🎲 Rolling… · tool · Still rolling: wait for it to land');
     let st = mainStep(at())!;
     expect([st.verb.label, st.verb.title]).toEqual(['▶ 5 or more: Send to Bonus', 'Run this result, and the dice go']);
     did = [];
@@ -2619,6 +2620,7 @@ describe('a board game’s turn: the blue button walks it (HOST-UX-SPEC 3.2)', (
     roll(2);
     expect(mainStep(at())!.verb.label).toBe('▶ 2: so close');
     roll(3);
+    expect(blue(mainStep(at({ now: Date.now() })))).toBe('🎲 Rolling… · tool · Still rolling: wait for it to land');
     st = mainStep(at())!;
     expect(st.verb.label).toBe(FLOW.next.label);
     did = [];
