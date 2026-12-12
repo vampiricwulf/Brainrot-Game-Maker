@@ -156,6 +156,8 @@
   });
   /** This turn's move is made (or there's nothing to roll: a fork to pick). */
   const moved = $derived(!!bs && (!!bs.fork || turnPlayed(bs)));
+  /** Several ways on, not moved yet: the arrow key that picks each, as at a fork (Pick the way, HOST-UX-SPEC 3.2). */
+  const stepArrows = $derived(round && turnSpace && stepWays.length > 1 && !moved ? forkArrows(round, { at: turnSpace, ways: stepWays }) : {});
   /** A space's name here: in one window (on stream), a secret one not revealed yet is “?”, as on the board. */
   const shown = (id: string | undefined) => (round && bs ? spaceShown(round, seen, id, !dual) : '?');
   /** (A button's words, as the show has its tokens: one shown on the plates mid-show by name. A step's words, kept, go by the game's: `g`.) */
@@ -615,10 +617,15 @@
         {#if round.mover.kind === 'step'}
           <!-- One space per turn: the player picks which way. -->
           {#if !fork && stepWays.length}
-            {#each stepWays as w (w)}
-              <!-- (The only way on is Enter's, until they've moved.) -->
-              <button class="good" class:ring={ring === 'turnslot' && stepWays.length === 1} onclick={() => move(1, w, turnId)}
-                >→ {shown(w)}{#if stepWays.length === 1 && !moved}
+            {#each stepWays as w (w)}{@const dir = stepArrows[w]}
+              <!-- (The only way on is Enter's, until they've moved. Several: each with the arrow key that picks it.) -->
+              <button
+                class="good"
+                class:ring={ring === 'turnslot' && stepWays.length === 1}
+                title={dir ? `The ${dir} arrow key` : undefined}
+                onclick={() => move(1, w, turnId)}
+                >{dir ? ARROW_SIGN[dir] : '→'}
+                {shown(w)}{#if stepWays.length === 1 && !moved}
                   <kbd aria-hidden="true">⏎</kbd>{/if}</button
               >
             {/each}

@@ -7,7 +7,8 @@
 // 3. passing Start owes its bonus with the landing: one press runs both (▶ Run what Ann owes (2) ▶ next turn);
 // 4. Skip beside the blue button: the next turn without the space's actions, and a toast says they didn't run;
 // 5. a fork: its ways glow on the stage and its buttons carry their arrows (← Shop · → Again); an arrow key picks the
-//    way that lies that way, one that lies nowhere says so; the blue button then runs the space;
+//    way that lies that way, one that lies nowhere says so; the blue button then runs the space; a one-space board's
+//    turn with two ways on (Pick the way) the same: its buttons carry their arrows, and an arrow key moves;
 // 6. a piece put on a space by hand (📍 Send … to…): its buttons are listed (Put on Shop:), not run, and the blue button
 //    stays 🎲 Roll ▶; its button runs it;
 // 7. the finish: 🏁 Ann wins the race on the stage in her colour, in the turn banner's place; 🏆 Results ▶ wears the
@@ -116,6 +117,24 @@ writeFileSync(
           space('f2', 'Shop', 350, 150, ['f0'], { onLand: [{ id: 'fl2', do: 'score', amount: 25, who: 'party' }] }),
           space('f3', 'Again', 1100, 450, ['f0'], { onLand: [{ id: 'fl3', do: 'score', amount: 50, who: 'party' }] }),
         ],
+      },
+    ],
+  }),
+);
+
+// A one-space board (flow 5): Start, then Left or Right.
+const stepFile = resultsPath('boardturn-step.json');
+writeFileSync(
+  stepFile,
+  JSON.stringify({
+    ...game,
+    id: 'g_boardturn_step',
+    title: 'Board Step',
+    rounds: [
+      {
+        ...game.rounds[0],
+        mover: { kind: 'step' },
+        spaces: [space('t0', 'Start', 700, 450, ['t1', 't2']), space('t1', 'Left', 300, 450, ['t0']), space('t2', 'Right', 1100, 450, ['t0'])],
       },
     ],
   }),
@@ -258,7 +277,7 @@ try {
     assert(buttons.join(' · ') === '← Shop · → Again', `the fork's buttons carry their arrows (${buttons.join(' · ')})`);
     assert((await lit.count()) === 2, `its two ways glow on the stage (${await lit.count()})`);
     await page.keyboard.press('ArrowDown');
-    await toastsIn(page, { hasText: 'No way lies down' }).waitFor();
+    await toastsIn(page, { hasText: 'No way lies that way' }).waitFor();
     assert(!!(await forkRow.count()), 'an arrow no way lies along says so, and the fork still waits');
     await page.keyboard.press('ArrowRight');
     await mainButton(page, '▶ Again: +$50 ▶ next turn').waitFor();
@@ -286,6 +305,23 @@ try {
     await list.getByRole('button', { name: '+$25' }).click();
     await until(async () => (await score(0)).includes('$75'), 5000);
     assert((await mainLabel(page)) === '🎲 Roll ▶', 'its +$25 button gives Ann $25, and the blue button is still 🎲 Roll ▶');
+    await ctx.close();
+  }
+
+  section('A one-space board, two ways on: Pick the way, by an arrow key too');
+  {
+    const { ctx, page } = await host('step', stepFile);
+    await stageBoxIn(page).locator('.turn-banner').filter({ hasText: 'Ann' }).waitFor();
+    await mainButton(page, 'Pick the way').waitFor();
+    const ways = page.locator('.bh [data-turn-box] button.good');
+    const texts = (await ways.allInnerTexts()).map((t) => t.trim());
+    assert(texts.join(' · ') === '← Left · → Right', `the ways' buttons carry their arrows (${texts.join(' · ')})`);
+    await page.keyboard.press('ArrowDown');
+    await toastsIn(page, { hasText: 'No way lies that way' }).waitFor();
+    assert((await mainLabel(page)) === 'Pick the way', 'an arrow no way lies along says so, and the turn still waits');
+    await page.keyboard.press('ArrowRight');
+    await mainButton(page, 'Next turn ▶').waitFor();
+    assert(true, '→ moves Ann to Right: the blue button is Next turn ▶');
     await ctx.close();
   }
 

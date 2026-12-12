@@ -1084,7 +1084,8 @@ try {
     `and at the fork the blue button is Pick the way, greyed: Enter says how (${await toast()})`,
   );
   const ways = await page.locator('.bh .move button.good').allInnerTexts();
-  assert(ways.join('|') === '→ Space 4|→ Space 7', `at a fork the host picks the way (${ways.join(', ')})`);
+  // (Each with the arrow key that picks it, as a fork's: HOST-UX-SPEC 3.2.)
+  assert(ways.join('|') === '→ Space 4|↓ Space 7', `at a fork the host picks the way, each by its arrow key too (${ways.join(', ')})`);
   await page.locator('.stage [data-space]').nth(6).click();
   assert((await toast()).includes('Landed on Space 7'), 'or clicks it on the stage');
 

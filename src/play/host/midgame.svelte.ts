@@ -13,10 +13,8 @@ import { startStep } from '../../lib/toolset';
 import { step } from '../../lib/history.svelte';
 import { fixedPlayers, playerFixes, type RosterRow } from '../roster';
 import { regroupAll, rpgNow } from '../rpg/hostops';
-import { currentPlayer, spaceShown, turnPlayed, wayToward, waysNow, waysOn, type ArrowWay } from '../../lib/boardgame';
+import { currentPlayer, turnPlayed, wayToward, waysNow, waysOn, type ArrowWay } from '../../lib/boardgame';
 import { spaceSeen } from '../../lib/hidden';
-import { andList } from '../../lib/tokens';
-import { PICK_WAY } from './goon';
 import { boardNow, landerToPick, landingRan, moveNow, moverUp, offBoard, passOwed, runSpace, stepWaysHint, turnNow } from '../boardgame/bgops';
 import { boardEdit, editDeleteAll, editDisconnect, editIdle, editPicked, setEditing } from '../boardgame/boardedit.svelte';
 import type { Game, Player, Session } from '../../lib/model';
@@ -325,26 +323,26 @@ export function createMidgame(host: MidgameHost) {
   }
 
   /**
-   * An arrow key while a fork waits (HOST-UX-SPEC 3.2): the move goes on the way that lies that way; two ways that way,
-   * or none, the hint says so. False: no fork (the arrows do what they did).
+   * An arrow key while a fork waits, or on a one-space board's turn with more than one way on (HOST-UX-SPEC 3.2: the
+   * blue button says Pick the way): the move goes on the way that lies that way; two ways that way, or none, the hint
+   * says so. False: neither (the arrows do what they did).
    */
   function boardArrow(dir: ArrowWay): boolean {
     const { round, bs } = boardNow(game, session);
-    const f = bs?.fork;
-    if (!round || !bs || !f || boardEdit.on) return false;
-    const ways = waysNow(round, bs)?.ways ?? [];
-    const w = wayToward(round, { at: f.at, ways }, dir);
-    const seen = spaceSeen(session, round.id);
-    const name = (id: string) => spaceShown(round, seen, id, !dual);
+    if (!round || !bs || boardEdit.on) return false;
+    const now = waysNow(round, bs);
+    const at = bs.fork?.at ?? (now ? bs.positions[now.playerId]?.space : undefined);
+    if (!now || !at || (!bs.fork && now.ways.length < 2)) return false;
+    const w = wayToward(round, { at, ways: now.ways }, dir);
     if (!w) {
-      hint(`No way lies ${dir === 'up' || dir === 'down' ? dir : `to the ${dir}`}: ${PICK_WAY.slice(PICK_WAY.indexOf(':') + 2)}`);
+      hint('No way lies that way');
       return true;
     }
     if ('tie' in w) {
-      hint(`${andList(w.tie.map(name))} both lie that way: click the one to go`);
+      hint(`${w.tie.length === 2 ? 'Two' : w.tie.length} ways lie that way: click one`);
       return true;
     }
-    toast(moveNow(game, session, f.stepsLeft, w.way, undefined, !dual), 3000);
+    toast(moveNow(game, session, now.steps, w.way, now.playerId, !dual), 3000);
     app.live.overlay = null;
     host.bgSteps = null;
     return true;
