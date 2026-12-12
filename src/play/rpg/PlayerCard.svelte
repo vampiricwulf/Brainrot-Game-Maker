@@ -34,14 +34,14 @@
     type World,
     type WorldState,
   } from '../../lib/model';
-  import { addStat, chipAtZero, lastAction, logged, playerFields, statValue, stepText } from '../../lib/toolset';
-  import { chipFacts, chipShown, liveGame, makeUpToken, tokenCount, tokenHeading, uniqueOffer, wornCount } from '../../lib/tokens';
+  import { chipAtZero, logged, playerFields, statValue, stepText } from '../../lib/toolset';
+  import { chipFacts, chipShown, liveGame, tokenCount, tokenHeading, uniqueOffer, wornCount } from '../../lib/tokens';
   import { prizeHeldBack } from '../../lib/prizes';
   import InlineAsk from '../host/InlineAsk.svelte';
   import TokenAsk from '../host/TokenAsk.svelte';
   import Peek from '../host/Peek.svelte';
   import { dragDone, dropHover, itemDrag } from '../dragdrop.svelte';
-  import { bumpStat, giveTo, revealAsk, setStatNow, showNow, tokenMenu as oneTokenMenu, type TokenAskReq } from './hostops';
+  import { bankNew, bumpStat, giveTo, newNameRefused, revealAsk, setStatNow, showNow, tokenMenu as oneTokenMenu, type TokenAskReq } from './hostops';
 
   let {
     game,
@@ -206,18 +206,20 @@
     if (f) bump(f, 1);
   }
 
-  /** A token made up for this show (never written to the game): one for them, as one step, said as the Bank says it. */
+  /**
+   * Something new…'s name: a token the game has by that name (any case) is given as the Bank gives it (one of a kind
+   * someone else has: the move asked here), else one made up for this show (never written to the game), as one step,
+   * said as the Bank says it (hostops bankNew). In one window a name it mustn't name: "Pick another name", the box
+   * staying for another.
+   */
   function giveMadeUp(typed: string): void {
+    const how = { viewer, oneWindow: hide };
+    const refused = newNameRefused(game, session, typed, how);
+    if (refused) return void say(refused);
     ask = null;
-    const n = typed.trim();
-    if (!n) return;
-    const before = lastAction(session)?.id;
-    logged(session, `${name} gets ${n}`, () => {
-      const f = makeUpToken(session, n);
-      addStat(liveGame(game, session), session, p.id, f, 1);
-    });
-    const step = lastAction(session);
-    if (step && step.id !== before) say(stepText(step, hide));
+    const res = bankNew(game, session, typed, [p.id], how);
+    if (res?.ask) ask = { what: 'token', req: res.ask };
+    else if (res) say(res.say);
   }
 
   /**

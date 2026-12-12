@@ -356,6 +356,43 @@ try {
   await token('f_tix').dblclick();
   assert(await holds('p2', 'f_tix', bobTix + 2), 'a double-click on 🎟 Tickets with no line opening still gives two');
 
+  section('A new name with nobody picked waits for who gets it; a name the game has gives that token (HOST-UX-SPEC 1.6, 1.7)');
+  await play(tokens);
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('Shift+B');
+  await box().waitFor();
+  {
+    const nameBox = box().getByRole('textbox', { name: 'Name of the token' });
+    const wait = box().locator('[data-bank-wait]');
+    await box().getByRole('button', { name: '＋ Something new…' }).click();
+    await nameBox.fill('Mushroom');
+    await nameBox.press('Enter');
+    await wait.waitFor();
+    assertEq(await words(wait), '“Mushroom” is ready: click who gets it (1–9) ✕', 'nobody picked: the name waits in a line of its own');
+    await page.keyboard.press('2');
+    assertEq(await toasted(), 'Bob gets Mushroom', '2 picks Bob: he gets it, one step');
+    await wait.waitFor({ state: 'detached' });
+    assert(await holds('p2', 'mu_1', 1), 'Bob has a Mushroom');
+    await page.keyboard.press('2'); // (Bob let go in the panel again: the Bank's names never changed.)
+    await box().getByRole('button', { name: '＋ Something new…' }).click();
+    await nameBox.fill('Pebble');
+    await nameBox.press('Enter');
+    await wait.waitFor();
+    await page.keyboard.press('Escape');
+    await wait.waitFor({ state: 'detached' });
+    assert((await box().isVisible()) && !(await words(box())).includes('Pebble'), 'Esc drops the waiting name only: the Bank stays open, nothing made');
+    // A name the game has (any case), waiting, then a name clicked in the Bank: that token, no second one.
+    await box().getByRole('button', { name: '＋ Something new…' }).click();
+    await nameBox.fill('tickets');
+    await nameBox.press('Enter');
+    await wait.waitFor();
+    await name('p3').click();
+    assertEq(await toasted(), '“Tickets” is a token already: Cy gets it', 'clicked Cy: the game’s Tickets, said so');
+    assert(await holds('p3', 'f_tix', 1), 'Cy has 1 Ticket');
+    assertEq(await words(box().locator('[data-bank-group="madeUp"]')), 'Made up tonight', 'and no second Tickets was made up (Mushroom only)');
+    assertEq(await chipWords('mu_1'), 'Mushroom · 1 held ▾', 'Made up tonight: the Mushroom alone');
+  }
+
   section('With the Bank open, a click on a score plate closes it and does nothing else; Shift+B, Tab, Enter gives');
   const pickerBefore = await playerRowsIn(page).evaluateAll((rs) => rs.findIndex((r) => r.classList.contains('picker')));
   // (The tools row's backdrop lies over it: the click lands there, as a host's would.)
@@ -434,6 +471,24 @@ try {
   await page.keyboard.press('Shift+B');
   await box().waitFor();
   assert(!(await all()).includes('Ring') && !(await page.locator('[data-peek-warn]').count()), 'closing the Bank turned 🫣 Peek off');
+  {
+    // ＋ Something new… with a 🔒 token's name, or the prize's: neither given nor made, and only “Pick another name”
+    // (HOST-UX-SPEC 1.7); the name box stays for another.
+    await box().getByRole('button', { name: '＋ Something new…' }).click();
+    const nameBox = box().getByRole('textbox', { name: 'Name of the token' });
+    for (const typed of ['doom', 'Star']) {
+      await nameBox.fill(typed);
+      await nameBox.press('Enter');
+      assertEq(await toasted(), 'Pick another name', `one window: “${typed}” (a 🔒 token, or a prize not out) is refused, unnamed`);
+      await toastsIn(page).last().waitFor({ state: 'detached', timeout: 8000 });
+    }
+    assert(
+      (await nameBox.isVisible()) && !(await box().locator('[data-bank-group="madeUp"]').count()) && !(await all()).includes('Doom'),
+      'the name box stays, nothing is made up, and the 🔒 token still isn’t named',
+    );
+    await page.keyboard.press('Escape');
+    await nameBox.waitFor({ state: 'detached' });
+  }
 
   section('One window: a question in the panel’s strip closes the Bank');
   await plates().nth(0).focus();

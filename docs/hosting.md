@@ -550,7 +550,13 @@ The tools row works at any time, in any round:
   one-of-a-kind token goes to one player; one someone else has asks "Bob has Mario: move to Ann?" in the box
   (Shift+click: it moves at once). Or drag a token onto a name there, or onto a score plate while the box is open (Shift
   held at the drop moves a one-of-a-kind token at once). A token's ▾ lists who has it, with − 1 and ＋ 1 on each line;
-  a player taken out of the game is greyed there and never given to. With more than 12 tokens, **Find a token**
+  a player taken out of the game is greyed there and never given to. **＋ Something new…** with nobody picked keeps the
+  name in a line of its own ("“Mushroom” is ready: click who gets it (1–9)"): the next name you click there, or the
+  number key of a player, gets it in one step; ✕ or `Esc` drops it, and so does closing the Bank. A name the game
+  already has (any case: "crown" for its Crown) gives that token rather than making a second one ("“Crown” is a token
+  already: Ann gets it"), one of a kind asking before it moves as a click does; the same on a player's card. In one
+  window a name that is a 🔒 token's, or a prize viewers haven't seen, is neither given nor made: it says only "Pick
+  another name". With more than 12 tokens, **Find a token**
   narrows the list (Enter with one left gives it). `Esc`, ✕, a click outside it or 🏦 again closes it, and does
   nothing else (so ✔ with the Bank open takes two clicks). In one window it's on stream: a 🔒 token is "🔒 Token 2"
   under 🔒 Kept off stream, each alike (clicking gives it blind; one that can't be given says "🔒 Token 2 wasn't given

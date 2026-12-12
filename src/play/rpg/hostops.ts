@@ -102,7 +102,7 @@ import { describeAction, holdScores, needsPlayers, runAction, screenTargetWords,
 import { authored, HOST_VIEWER, maskedTokenLabel, PANEL_VIEWER, panelViewer, statSeenBy, statWords, type Viewer } from '../../lib/visibility';
 import { boardNow } from '../boardgame/bgops';
 import { teamsOn } from '../../lib/buzz';
-import { movePrize, prizeStands, type PrizeAsk } from '../../lib/prizes';
+import { movePrize, prizeHeldBack, prizeStands, tokenNamed, type PrizeAsk } from '../../lib/prizes';
 import { buzzerOn } from '../../lib/remote.svelte';
 import { offersIn } from '../host/offered.svelte';
 import { blip } from '../../lib/live';
@@ -1445,23 +1445,51 @@ export function bankGive(game: Game, session: Session, tokenId: string, to: read
 }
 
 /**
- * The 🏦 Bank's ＋ Something new…: a token made up for this show called `name` (never saved to the game; the one of that
- * name made up already, if any), one for each of `to`, as one step: "Ann and Bob get Sticker". Returns the step's words,
- * or what to tell the host (nobody picked); null for no name.
+ * A name typed for a new token (the 🏦 Bank's ＋ Something new…, a card's Something new…) that matches a token the panel
+ * doesn't name (`how.oneWindow`: a 🔒 one masked to `how.viewer`, or a prize viewers haven't seen, prizeHeldBack): it's
+ * neither given nor made a second time, and the host is told only "Pick another name" (they typed it on stream
+ * themselves; the answer adds only that it can't be used). Null: the name can be used.
  */
-export function bankNew(game: Game, session: Session, name: string, to: readonly string[]): string | null {
+export function newNameRefused(game: Game, session: Session, name: string, how: Pick<BankHow, 'viewer' | 'oneWindow'>): string | null {
+  const f = name.trim() ? tokenNamed(liveGame(game, session), name) : undefined;
+  if (!f || !how.oneWindow) return null;
+  return !statSeenBy(f, how.viewer) || prizeHeldBack(game, session, f, how.viewer) ? 'Pick another name' : null;
+}
+
+/**
+ * The 🏦 Bank's ＋ Something new… (and a player card's Something new…): `name` for each of `to`, as one step. A name the
+ * game has (any case: tokenNamed, a player token) gives that token, as a click on it in the Bank does (bankGive: one of a
+ * kind someone else has asks to move it, or with `how.move` moves at once): "“Crown” is a token already: Ann gets it".
+ * Else a token made up for this show (makeUpToken: never saved to the game; the one made up tonight with that name, if
+ * any): "Ann and Bob get Sticker". In one window a name the panel mustn't name is refused (newNameRefused). Nobody
+ * picked: "Click who gets it first". Null for no name.
+ */
+export function bankNew(game: Game, session: Session, name: string, to: readonly string[], how: BankHow): BankResult | null {
   const typed = name.trim();
   if (!typed) return null;
+  const refused = newNameRefused(game, session, typed, how);
+  if (refused) return { say: refused };
   // (In the players' order, as their plates and the names row have them.)
   const ids = session.players.filter((p) => to.includes(p.id)).map((p) => p.id);
-  if (!ids.length) return 'Click who gets it first';
-  const text = `${andList(ids.map((id) => holderName(session, id)))} ${ids.length > 1 ? 'get' : 'gets'} ${typed}`;
+  if (!ids.length) return { say: 'Click who gets it first' };
+  const had = tokenNamed(liveGame(game, session), typed);
+  // (One made up tonight already: given again under its own name, as before.)
+  const mine = had && session.madeUp?.some((m) => m.id === had.id);
+  if (had && !mine) {
+    const before = lastAction(session)?.id;
+    const res = bankGive(game, session, had.id, ids, 1, how);
+    const step = lastAction(session);
+    if (res.ask || !step || step.id === before) return res;
+    return { say: `“${had.name}” is a token already: ${andList(ids.map((id) => holderName(session, id)))} ${ids.length > 1 ? 'get' : 'gets'} it` };
+  }
+  const named = mine ? had.name : typed;
+  const text = `${andList(ids.map((id) => holderName(session, id)))} ${ids.length > 1 ? 'get' : 'gets'} ${named}`;
   logged(session, text, () => {
-    const f = makeUpToken(session, typed);
+    const f = makeUpToken(session, named);
     const live = liveGame(game, session);
     for (const id of ids) addStat(live, session, id, f, 1);
   });
-  return text;
+  return { say: text };
 }
 
 /** A token as its menus and chips head it: its symbol (an emoji, not a "$"), then its name ("🎟 Tickets", "The Boss: HP"). Never its value. */

@@ -27,7 +27,7 @@
   import { gameFields, lastAction, stepText } from '../../lib/toolset';
   import { touchScreen } from '../../lib/touch.svelte';
   import { PANEL_VIEWER, panelViewer, statSeenBy } from '../../lib/visibility';
-  import { bankGive, bankNew, bumpStat, showItems, tokenMenu } from '../rpg/hostops';
+  import { bankGive, bankNew, bumpStat, newNameRefused, showItems, tokenMenu } from '../rpg/hostops';
   import { dragDone, dropHover, itemDrag } from '../dragdrop.svelte';
   import type { BankResult, TokenAskReq } from '../rpg/hostops';
   import { bank, closeBank } from './bankbox.svelte';
@@ -78,6 +78,12 @@
   let peek = $state(false);
   /** ＋ Something new… asks for its name. */
   let naming = $state(false);
+  /**
+   * A new token's name typed with nobody picked: it waits in a line of its own for who gets it (the next name clicked
+   * here, or in the tools row's Bank a number key that selects a player). ✕ or Esc drops it; nothing is saved, and
+   * closing the Bank drops it too.
+   */
+  let waiting = $state<string | null>(null);
 
   /** What the list is made by: the panel's eyes (on stream in one window). */
   const listViewer = $derived(panelViewer(!dual));
@@ -149,6 +155,38 @@
     e.preventDefault();
     e.stopPropagation();
   }
+
+  /** How a give from here goes: the Bank's eyes, one window, teams. */
+  const how = $derived({ viewer, oneWindow: !dual, teams });
+
+  /** ＋ Something new…'s name, typed: refused (one window), given to the players picked, or waiting for who gets it. */
+  function named(v: string): void {
+    const refused = newNameRefused(game, session, v, how);
+    // (The name box stays, for another name.)
+    if (refused) return void say(refused);
+    naming = false;
+    if (!v.trim()) return;
+    if (!here.length) return void (waiting = v.trim());
+    const res = bankNew(game, session, v, here, how);
+    if (res) show(res);
+  }
+
+  /** The waiting name, to player `id` (one step), and the line goes. */
+  function giveWaiting(id: string): void {
+    const v = waiting;
+    waiting = null;
+    const res = v ? bankNew(game, session, v, [id], how) : null;
+    if (res) show(res);
+  }
+
+  // In the tools row's Bank, a number key that selects a player (the panel's selection) gives them the waiting name.
+  let selectedWas = untrack(() => [...selected]);
+  $effect(() => {
+    const now = selected.filter(inGame);
+    const added = now.filter((id) => !selectedWas.includes(id));
+    selectedWas = [...now];
+    if (inTools && added.length && untrack(() => waiting)) untrack(() => giveWaiting(added[0]));
+  });
 
   /** What a give comes to, here: its question in the Bank's line, else its words toasted. */
   function show(res: BankResult): void {
@@ -279,7 +317,14 @@
         class:drop-on={dropHover.at === `bank:${p.id}`}
         data-bank-name={p.id}
         title={on ? `${p.name} gets it (click to leave them out)` : `${p.name} gets it too`}
-        onclick={() => (picks = on ? here.filter((x) => x !== p.id) : [...here, p.id])}
+        onclick={() => {
+          // (A name waiting for who gets it: this one, at once; they're the one picked after.)
+          if (waiting) {
+            picks = [p.id];
+            return giveWaiting(p.id);
+          }
+          picks = on ? here.filter((x) => x !== p.id) : [...here, p.id];
+        }}
         ondragover={(e) => {
           if (!fromBank()) return;
           e.preventDefault();
@@ -289,9 +334,21 @@
         ondrop={(e) => dropOn(e, p.id)}>{cut(p.name, 10)}</button
       >
     {/each}
-    {#if !here.length}<span class="muted hint" data-bank-hint>{touchScreen.on ? 'tap who gets it' : 'click who gets it, or drag a token onto a name'}</span
+    {#if !here.length && !waiting}<span class="muted hint" data-bank-hint
+        >{touchScreen.on ? 'tap who gets it' : 'click who gets it, or drag a token onto a name'}</span
       >{/if}
   </div>
+  {#if waiting}
+    <!-- (data-ask: Esc in the tools row's Bank presses its ✕, as an InlineAsk's Cancel.) -->
+    <div class="wait" data-bank-wait data-ask>
+      <span>“{waiting}” is ready: {touchScreen.on ? 'tap who gets it' : `click who gets it${inTools ? ' (1–9)' : ''}`}</span><button
+        class="ghost x"
+        title="Don’t make it"
+        aria-label="Don’t make it"
+        onclick={() => (waiting = null)}>✕</button
+      >
+    </div>
+  {/if}
   {#if asked}
     <div class="ask" data-bank-ask>
       <TokenAsk
@@ -308,16 +365,7 @@
     </div>
   {:else if naming}
     <div class="ask" data-bank-ask>
-      <InlineAsk
-        text="Name of the token (this show only)"
-        field="Name of the token"
-        ok="Give"
-        onok={(v) => {
-          naming = false;
-          say(bankNew(game, session, v, here));
-        }}
-        oncancel={() => (naming = false)}
-      />
+      <InlineAsk text="Name of the token (this show only)" field="Name of the token" ok="Give" onok={named} oncancel={() => (naming = false)} />
     </div>
   {/if}
   {#if gameTokens.length}
@@ -372,6 +420,7 @@
       title="A token made up for this show only (never saved to the game)"
       onclick={() => {
         setAsk(null);
+        waiting = null;
         naming = true;
       }}>＋ Something new…</button
     >
@@ -412,6 +461,12 @@
   .many {
     width: 52px;
     padding: 1px 4px;
+  }
+  .wait {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
   }
   .tiny {
     font-size: 12px;

@@ -29,6 +29,7 @@ import {
   avatarRange,
   bankGive,
   bankNew,
+  newNameRefused,
   bumpStat,
   counterChips,
   convertNow,
@@ -1909,17 +1910,49 @@ describe('🏦 the Bank’s gives (TOKEN-BANK-SPEC C.5, C.8)', () => {
 
   it('＋ Something new…: made up for this show, one each for the players picked, one step', () => {
     const { game, session, steps } = bank();
-    expect(bankNew(game, session, '  Sticker ', ['a', 'b'])).toBe('Ann and Bob get Sticker');
+    expect(bankNew(game, session, '  Sticker ', ['a', 'b'], two)).toEqual({ say: 'Ann and Bob get Sticker' });
     expect(steps()).toBe(1);
     const f = session.madeUp![0];
     expect(f.name).toBe('Sticker');
     expect([statNumber(liveGame(game, session), session, 'a', f), statNumber(liveGame(game, session), session, 'b', f)]).toEqual([1, 1]);
-    expect(bankNew(game, session, 'Sticker', ['c'])).toBe('Cy gets Sticker');
+    // (Tonight's own, any case: given again under its name.)
+    expect(bankNew(game, session, 'sticker', ['c'], two)).toEqual({ say: 'Cy gets Sticker' });
     expect(session.madeUp).toHaveLength(1);
-    expect(bankNew(game, session, '', ['a'])).toBeNull();
-    expect(bankNew(game, session, 'Rock', [])).toBe('Click who gets it first');
+    expect(bankNew(game, session, '', ['a'], two)).toBeNull();
+    expect(bankNew(game, session, 'Rock', [], two)).toEqual({ say: 'Click who gets it first' });
     undoAction(session, game);
     undoAction(session, game);
     expect(session.madeUp).toBeUndefined();
+  });
+
+  it('a new name the game has gives that token, as the Bank gives it: no second one made (HOST-UX-SPEC 1.7)', () => {
+    const { game, session, count, steps } = bank();
+    expect(bankNew(game, session, 'tickets', ['a', 'b'], two)).toEqual({ say: '“Tickets” is a token already: Ann and Bob get it' });
+    expect([count('a', 'tix'), count('b', 'tix'), steps(), session.madeUp]).toEqual([1, 1, 1, undefined]);
+    // One of a kind: to one; held by another, the Bank's question (Shift: moved at once).
+    expect(bankNew(game, session, 'Mario', ['a'], two)).toEqual({ say: '“Mario” is a token already: Ann gets it' });
+    expect(bankNew(game, session, 'Mario', ['b'], two)).toEqual({ ask: { what: 'move', field: 'mario', player: 'b' } });
+    expect(bankNew(game, session, 'MARIO', ['b'], { ...two, move: true })).toEqual({ say: '“Mario” is a token already: Bob gets it' });
+    expect([count('a', 'mario'), count('b', 'mario'), session.madeUp]).toEqual([0, 1, undefined]);
+    expect(bankNew(game, session, 'Mario', ['b'], two)).toEqual({ say: 'Bob already has Mario' });
+    // (A game's own token is no player's token: a name like it is made up.)
+    expect(bankNew(game, session, 'Pot', ['c'], two)).toEqual({ say: 'Cy gets Pot' });
+  });
+
+  it('one window: a new name that is a 🔒 token, or a prize viewers haven’t seen, is refused without naming it', () => {
+    const { game, session, steps } = bank();
+    const before = steps();
+    expect(newNameRefused(game, session, 'ring', one)).toBe('Pick another name');
+    expect(bankNew(game, session, 'Ring', ['a'], one)).toEqual({ say: 'Pick another name' });
+    expect(bankNew(game, session, 'charm', [], one)).toEqual({ say: 'Pick another name' });
+    expect([steps(), session.madeUp]).toEqual([before, undefined]);
+    // The host's eyes (two windows, or 🫣 Peek): given.
+    expect(newNameRefused(game, session, 'ring', two)).toBeNull();
+    expect(bankNew(game, session, 'Ring', ['a'], { viewer: HOST_VIEWER_, oneWindow: true })).toEqual({ say: '“Ring” is a token already: Ann gets it' });
+    expect(newNameRefused(game, session, 'Sticker', one)).toBeNull();
+    // A prize on a tile viewers haven't seen (Mario, nobody holding it): refused in one window, given in two.
+    const show = prizeShow(false);
+    expect([newNameRefused(show.game, show.session, 'mario', one), newNameRefused(show.game, show.session, 'mario', two)]).toEqual(['Pick another name', null]);
+    expect(newNameRefused(game, session, 'Sticker', one)).toBeNull();
   });
 });

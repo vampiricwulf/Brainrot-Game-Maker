@@ -236,7 +236,10 @@ export function createMidgame(host: MidgameHost) {
   /** Esc in the Players dialog: out of a name box first, then away from the "Remove?" question, then the dialog closes. */
   function playersEsc(e: KeyboardEvent): void {
     e.preventDefault();
+    // (Its Bank's new token name waiting for who gets it: Esc drops that first, as its ✕.)
+    const wait = document.querySelector<HTMLButtonElement>('[data-bank="players"] [data-bank-wait] button');
     if (e.target instanceof HTMLElement && e.target.matches('input, select')) e.target.blur();
+    else if (wait) wait.click();
     else if (removing) keepPlayer();
     else closePlayers();
   }
