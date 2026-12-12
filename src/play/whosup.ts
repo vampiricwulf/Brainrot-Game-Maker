@@ -4,6 +4,7 @@
 import type { Game, Id, Session } from '../lib/model';
 import { upKind } from '../lib/picker';
 import { START_FIRST } from './rpg/hostops';
+import { FLOW } from './host/verbs';
 
 /** What the verbs do on the game screen (each a step there). */
 export interface UpHost {
@@ -17,8 +18,10 @@ export interface UpHost {
   nextPicker: () => void;
   /** Next turn ▶ through the check, as N (skips, 🔁 Roll again, the turn not played yet). */
   nextTurn: () => void;
-  /** The blue button's step now: Shift+P is Next turn ▶ only while it is (`'turn'`). */
+  /** The blue button's step now: Shift+P is Next turn ▶ only while it is (`'turn'`, and its words say so). */
   mainId?: string;
+  /** The blue button's words: a landing that owes only instant things is a `'turn'` step too (“▶ Coin: Coins +2 ▶ next turn”). */
+  mainLabel?: string;
   /** ✎ Edit board is open (no blue button then). */
   editing?: boolean;
   /** 🏁 Everyone (or `ids`) rolls for who's up. */
@@ -67,9 +70,10 @@ export function passUp(h: UpHost): void {
   if (h.mainId === 'tool' || h.mainId === 'popreveal') return h.hint('A wheel, dice or pop-up is up: N goes on from it');
   if (h.session.intro) return h.hint('The round hasn’t started: N starts it');
   if (h.editing) return h.hint('✎ Edit board is open: Esc to play');
-  if (h.mainId === 'turn') return h.nextTurn();
-  // (The turn not played: the blue button walks it, HOST-UX-SPEC 3.2; Skip beside it passes it.)
-  if (h.mainId === 'turnstep') return h.hint('The turn isn’t played yet: N presses the blue button, or click Skip beside it');
+  if (h.mainId === 'turn' && h.mainLabel === FLOW.nextTurn.label) return h.nextTurn();
+  // (The turn not played, or its space's actions not run: the blue button walks it, HOST-UX-SPEC 3.2; Skip beside it
+  // passes it. Shift+P never runs a space.)
+  if (h.mainId === 'turnstep' || h.mainId === 'turn') return h.hint('The turn isn’t played yet: N presses the blue button, or click Skip beside it');
 }
 
 /** O (and the turn menu's 🏁 Roll-off: who goes first): everyone rolls; the highest is up (makeUp, once it lands). */

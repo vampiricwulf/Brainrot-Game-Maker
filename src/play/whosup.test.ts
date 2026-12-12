@@ -7,6 +7,7 @@ import { setTurn } from './boardgame/bgops';
 import { START_FIRST } from './rpg/hostops';
 import { whosUp } from '../lib/picker';
 import { makeUp, passUp, rollUp, upWords, wheelUp, type UpHost } from './whosup';
+import { FLOW } from './host/verbs';
 
 /** Ann, Bob and Cat on a board (round 0) and a board game (round 1); the host's screen, faked: what it was asked. */
 function show(round: 0 | 1, over: Partial<UpHost> = {}) {
@@ -31,6 +32,7 @@ function show(round: 0 | 1, over: Partial<UpHost> = {}) {
     nextPicker: () => did.push('next seat'),
     nextTurn: () => did.push('next turn'),
     mainId: round === 1 ? 'turn' : undefined,
+    mainLabel: round === 1 ? FLOW.nextTurn.label : undefined,
     rolloff: (ids) => did.push(`roll ${ids.join()}`),
     hint: (m) => did.push(`hint ${m}`),
     announce: (m) => did.push(`say ${m}`),
@@ -98,6 +100,8 @@ describe('who’s up: one set of verbs, routed by the round', () => {
       [{ mainId: undefined, editing: true }, {}, 'hint ✎ Edit board is open: Esc to play'],
       // (The turn not played: the blue button walks it, HOST-UX-SPEC 3.2.)
       [{ mainId: 'turnstep' }, {}, 'hint The turn isn’t played yet: N presses the blue button, or click Skip beside it'],
+      // (A landing owing only instant things is a 'turn' step too: Shift+P never runs its points.)
+      [{ mainLabel: '▶ Coin: Coins +2 ▶ next turn' }, {}, 'hint The turn isn’t played yet: N presses the blue button, or click Skip beside it'],
     ];
     for (const [over, sess, said] of cases) {
       const t = show(1, over);

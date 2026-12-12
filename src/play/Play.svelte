@@ -4502,6 +4502,7 @@
       nextPicker: nextPickerNow,
       nextTurn: () => mainNow && goOn('n', mainNow),
       mainId: mainNow?.id,
+      mainLabel: mainNow?.verb.label,
       editing: boardEdit.on,
       rolloff: (ids) => rolloff(ids, game.settings.rollOffDie || 20),
       hint,
