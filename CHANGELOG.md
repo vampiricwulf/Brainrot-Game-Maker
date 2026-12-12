@@ -47,6 +47,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - A player's right-click menu has a token's ▶ Spend (or ▶ Use) first on its line, when spending it does something. (627cd89)
 - A player's tokens are one list on their chip's menu, on their card in 👥 Players and in the 🏦 Bank ("What Ann holds", with one player picked there): a line a token, "🧪 Potion ×2" ("⛑ Helmet ×2 (1 worn)", a one of a kind by its name), with ▶ Spend on it when spending it does something; the line opens that token's menu (− 1, ＋ 1, ✎ Set…, Give to…, ⬇ Drop), and ＋ Give a token… comes at the end (on a card, where ＋ Token… was). A card's line drags onto another player as its chip did. In one window a 🔒 token keeps its masked lines and chip.
 - 👥 Players with tokens opens on each player's name and their card (score, tokens and stats); the roster's name boxes, colours, pictures, order, phones and ＋ Add player fold behind ✎ Edit players at its top, remembered on this computer (✎ Rename… opens it for that time). An RPG object's card leads with its buttons: its name, class, ✎ Edit and 💾 Keep for next time wait behind ✎ at its title's end, and while its own 💬 Talk or 🛒 Shop is on the stage the card is just its title.
+- ❔ Help's keys catch up: 👥 Players' cards and ✎ Edit players, a token's line on a card and the Bank's What Ann holds, and on an object's card 1–9 / 0 when it asks who and Shift+click to run a button without the token it needs.
 
 ### Fixed
 

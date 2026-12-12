@@ -1,10 +1,27 @@
 # The host side's tokens, turns and players: the build spec
 
-**Status:** revision 1 (2026-12-11). Ready to build, in the order of "Build steps" at the end. The owner's four answers
-are in, and are the last section; where the audit's text and an answer differ, the answer wins. Nothing here is built.
-Every claim about today is read from code in `main` at `0699441c` (v2.77.0), or measured in the app built from it.
-Every line number comes with the function's name or the words on the line: **find the place by those**, not by the
-number.
+**Status:** revision 1 (2026-12-11), **built** (2026-12-12): all thirty build steps, in order, each in its own commit
+(short hashes; a fix that followed a step is listed after it in brackets). Package 1: 1 `5392777`, 2 `1b398ee`,
+3 `2d942cc`, 4 `3d7f874`, 5 `28d29d7`, 6 `0ba8fde` [`9645d79`, `0e6713b`]. Package 2: 7 `d93b2c9`, 8 `36db934`
+[`3a46d1d`], 9 `e5e7e16`, 10 `d859fba` [`f54bb27`, `d89de43`], 11 `1d76ed3` [`e971f22`], 12 `c0606c1` [`31b449f`],
+13 `ee883f6`, 14 `4415c8f`, 15 `aa11f4f`; then [`12425dc`, `0cac073`, `40e6cd9`, `472c6af`, `fc156e4`, `5339251`,
+`79e5932`, `6a356e5`, `8f53735`, `f3c81d9`, `37f7971`, `7d26c2e`, `24bb015`, `b9d98f8`, `4d1dc8a`, `c1abdad`].
+Package 3: 16 `1baef33`, 17 `0eb5c10`, 18 `6fd7d8b`, 19 `2e8f0f2`, 20 `4a4b1cf`, 21 `6fdeb29`, 22 `627cd89`, 23
+`fe1d447`; then [`b2246b6`, `77ae5d1`, `19a7f51`, `839bfe9`, `b8e8c62`, `02d9257`, `8a1634f`, `b620c16`, `dc49f5b`,
+`1c98457`, `c9a1e8d`, `528c582`, `292b1b7`, `6553d5f`]. Package 4: 24 `81a98b3`, 25 `bf9e716`, 26 `c40b67d`
+[`2b1df3f`, `0b3f3a4`, `d8b9cf5`, `837a00a`, `fe2580a`], 27 `e31a13a`, 28 `f3c5930`, 29 `5cd07ed`, 30 the commit that
+wrote this line ("Docs: the specs and the keys list catch up…"). Where the build is not quite the text: a player's
+token lines (4.4) list a plain count at 0 too, as its plate does ("Stars ×0"), things only while held; ▶ Spend is on a
+line only when spending it does something (3.4's rule); without its token menu's asks a menu line keeps − 1 · ＋ 1;
+the Bank's "What Ann holds" is in the tools row's Bank with one player picked (in 👥 Players her card is beside it);
+✎ Edit players folds the roster only where there are cards (a game with tokens or stats, RPG and board game rounds),
+and ✎ Rename… or F2 opens it for that time. Needs a token (4.5) asks which holder on an RPG object's card (and
+Shift+click or Run it anyway there); a board game's space, zone and owed buttons name it and run for the holder, but
+say two holders or nobody in words (select one and press again). In one window with a 🔒 token, two candidates are
+asked "Who is it for?" among those it's for, never only the holders. The owner's four answers are the last section;
+where the audit's text and an answer differ, the answer wins. Every claim about "today" below is read from code in
+`main` at `0699441c` (v2.77.0), or measured in the app built from it. Every line number comes with the function's name
+or the words on the line: **find the place by those**, not by the number.
 
 **The request.** An audit of the host side (the editor's token pages, hosting a board game and an adventure, the host
 panel across round kinds, and tokens made on the fly in a Jeopardy show) found thirteen awkward things and proposed four

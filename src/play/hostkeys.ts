@@ -189,7 +189,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ['S', '📊 Standings on screen, or off it again'],
       [
         'I',
-        '👥 Players: rename, recolor and reorder them; each player’s phone is on their row (while the buzzer room is up), and their score (✎ to set) and sheet (their tokens and stats) are under it, at the selected player’s (the sheet in a game that has some, and RPG and board game rounds). In one window its 🔒 ones are masked: hold a card’s 🫣 Peek to see them (viewers see them too while you hold it). A player’s menu: 👥 Their sheet',
+        '👥 Players: each player’s score (✎ to set) and sheet (their tokens, a line each, and stats) under their name, at the selected player’s (the sheet in a game that has some, and RPG and board game rounds); there ✎ Edit players opens renaming, recoloring, reordering and each player’s phone (a game with no sheets has them open). In one window its 🔒 ones are masked: hold a card’s 🫣 Peek to see them (viewers see them too while you hold it). A player’s menu: 👥 Their sheet, and their tokens a line each (▶ Spend on it, ＋ Give a token… at the end)',
       ],
       ['Shift+I', '📺 The selected player’s sheet on screen (again: the next selected, then off). A player’s menu: 📺 Show their sheet'],
       [
@@ -206,7 +206,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ],
       [
         'Right-click a token on a player’s plate or card',
-        'A player’s token on their plate, or on their card in an RPG or board game round: its token menu (not the player’s), as in 👥 Players: − 1, ＋ 1, ✎ Set…, ▶ Spend 1, Wear / Take off, Give to…, ⬇ Drop here and 👁; ✎ Set… and how many are asked in the host panel',
+        'A player’s token on their plate, or its line on their card (a click on the line too): its token menu (not the player’s), the same from their menu’s line and the Bank’s What Ann holds: − 1, ＋ 1, ✎ Set…, ▶ Spend 1, Wear / Take off, Give to…, ⬇ Drop here and 👁; ✎ Set… and how many are asked in the host panel',
       ],
       [
         'Right-click a game token’s plate or card',
@@ -214,7 +214,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ],
       [
         '🏦 on the tools row',
-        'The 🏦 Bank (Shift+B): the game’s own tokens, plated or not (− 1, ＋ 1, their value, 👁 Show on the plates), and every token the players can hold. 👥 Players has it too, folded at its top (drag a token onto a card there)',
+        'The 🏦 Bank (Shift+B): the game’s own tokens, plated or not (− 1, ＋ 1, their value, 👁 Show on the plates), and every token the players can hold; with one player picked, What Ann holds (her token list). 👥 Players has it too, folded at its top (drag a token onto a card there)',
       ],
       ['Space', 'Play / pause the slide’s video or audio'],
       ['← / →', 'Seek the media back / forward 5 s'],
@@ -390,6 +390,8 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
         'A box even from a player or an object (doors, zones, shops, hazards, scenery and 🔒 locked things stay out of a box: Shift+click adds one). On some Linux desktops Alt+drag moves the window: use the stage menu’s ▭ Select in a box instead',
       ],
       ['Esc', 'Close the object’s card, then clear the selection, players and objects at once. While drawing a box: no box, the selection as it was'],
+      ['1–9, 0 (an object’s card asking who)', 'That player (two who hold what a button needs: only they); 0 is Everyone here. Esc stops asking'],
+      ['Shift+click a button that needs a token', 'Run it without the token (its card’s Run it anyway does the same when nobody here holds it)'],
       ['Delete / Backspace', 'Take the object whose card is open off the screen (Ctrl+Z brings it back)'],
       ['Shift+F10 on the stage', 'Tab to the stage first: the selected player’s menu, else the selected object’s, else the round’s'],
     ],

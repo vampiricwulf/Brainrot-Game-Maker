@@ -1402,6 +1402,18 @@ The mode isn't saved with the game: it's dual while the audience window is open.
      the tile has its own worth. With the audience window open the host's window says "$400 🙈". The 🖨 answer key
      always lists the value, with a tag. Nothing in `src/play/` or `src/audience/` reads `hideValue` itself
      (`hidden.guard.test.ts`).
+  7. **The players are in one place, and a button says whom it's for** (docs/HOST-UX-SPEC.md Package 4). Every round
+     has the player chips (`PlayerChips.svelte`: a board game's under its status line, an adventure's first in its
+     box's right half; two to a row in the column with the audience window): a name, a score and whose turn (the ★),
+     and in one window nothing more, so they carry no token. They and the box under them are drawn beside the stage;
+     the stage keeps its size with them, and a number key's Amount row moves nothing. A "Host picks who" button goes
+     by `whoFor` (picked on its card, else selected, else whose turn it is, else the card asks: 1–9, `0` Everyone here)
+     and its name says who (`→ Bob`, `→ ?`): players' names only. A player's tokens are one list (`tokenLines`) on their
+     chip's menu, their card in 👥 Players and the 🏦 Bank's "What Ann holds": in one window never a 🔒 token's name or
+     count, nor a prize viewers haven't seen (`statSeenBy`, `prizeHeldBack`). 👥 Players with tokens opens on the
+     cards, its roster's tools behind ✎ Edit players; an RPG object's card leads with its buttons. A button that needs
+     a token (`Action.needs`) names it, "needs a token" for a 🔒 one in one window, where it never says whether a player
+     holds one: it asks whom it's for as any button does, then says "Nobody here holds it" or "Bob uses a token: …".
 - **Who sees tokens and stats** (Forge Phase 1, then tokens: `docs/TOKENS-SPEC.md`; `src/lib/visibility.ts`, the one
   place that reads a token's or stat's `audience`; GAMES-MAKER-SPEC §7.7–7.9). A **token** is anything someone has a
   count of (🎟 Tickets, ❤ Lives, 🪙 Gold, a 🧪 Potion, a ⛑ Helmet, the 🏦 Pot): counters and items are one thing now. A

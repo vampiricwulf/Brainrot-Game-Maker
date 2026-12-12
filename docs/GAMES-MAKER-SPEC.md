@@ -785,8 +785,17 @@ type Action =
   | { do: 'timer'; seconds: number }
   | { do: 'shop'; shop: Id }
   | { do: 'note'; text: string };                                   // host-only reminder, e.g. "roll for trap"
-type Who = 'party' | 'selected' | 'picker' | 'ask' | 'all';        // 'ask' = the host picks when it runs
+// Every action may also carry `needs?: { token: Id; qty?: number; uses?: true }` (docs/HOST-UX-SPEC.md 4.5): it runs
+// for a player who holds the token, and `uses` takes it in the same step.
+type Who = 'party' | 'selected' | 'picker' | 'ask' | 'all';        // 'ask' = whoFor: picked on the card, else
+                                                                   //   selected, else whose turn it is, else the card asks
 ```
+
+**Who and what a button needs** (docs/HOST-UX-SPEC.md 4.3, 4.5): an `'ask'` button (shown as "Whoever is selected
+(else whose turn it is, else it asks)") goes by `whoFor`, and its name in play says who (`→ Bob`, `→ ?`). A button with
+**▸ Needs a token** names it (`Go through: needs 🗝 Old key`) and runs for whoever holds it: the one holder among those
+it's for, else among everyone on the screen; two holders, its card asks which; nobody, "Nobody here holds 🗝 Old key"
+with Run it anyway (or Shift+click). In one window a 🔒 token is "a token" and nothing says who holds one.
 
 - **🚪 Go to a screen** moves the party (its Who) to a screen, at its **Arrive at** (`arrive`: an object on that
   screen, picked in the button's row: an object's, a token's Spend, a wheel slice's…), else at the screen's arrival
@@ -1024,8 +1033,12 @@ It is laid out around the stage the host already has:
   focus switcher.
 - **Map panel:** the host map (§7.12), with click to move the selected party, click to preview (§9.2), and
   Reveal/Hide.
-- **Player cards:** a line of the players' names, each with 👥 opening 👥 Players, where each player's full sheet
-  (every token and stat: give, take, spend, wear, drop) is under their row, and ⇄ Convert is at the top.
+- **Players:** the player chips, as Jeopardy has them (docs/HOST-UX-SPEC.md 4.2): a click selects, a right-click opens
+  the player's menu, with their tokens one line each (▶ Spend on a line, ＋ Give a token… at the end: the same list as
+  their card in 👥 Players and the 🏦 Bank's "What Ann holds", 4.4). 👥 Players opens on each player's card (every token
+  and stat: give, take, spend, wear, drop), its roster's tools behind ✎ Edit players, and ⇄ Convert is at the top.
+- **An object's card** leads with its buttons: its title, who they're for, then the buttons; its name, class, ✎ Edit
+  and 💾 Keep for next time behind ✎ at the title's end; folded to its title while its own 💬 Talk or 🛒 Shop is up.
 - **Shared tools:** wheels, dice, roll-off, scoreboard, timer, media controls, sound, log, and a pop-up slide picker.
 
 ### 9.2 Preview vs on air

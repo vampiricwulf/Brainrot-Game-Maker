@@ -5,6 +5,11 @@ opponent token, §3). This replaces "number counters" and "items" with one conce
 **tokens**. The longer design notes and code maps used to write it are in the workflow outputs. This file is the one
 every builder reads; when it and those notes disagree, this file wins.
 
+**Since then** the host side's tokens moved on in docs/HOST-UX-SPEC.md, which wins where they differ: one 💠 New token
+box everywhere a token is made (2.2–2.6), a player's tokens as one list on their chip's menu, their card in 👥 Players
+and the 🏦 Bank (4.4: "🧪 Potion ×2" with ▶ Spend on the line, ＋ Give a token… at the end, in place of the card's
+−/＋ chips and number box), and a button that needs a token (`Action.needs`, 4.5).
+
 ## 1. What the owner asked for, in their words
 
 - "\"Change a counter\" is really not obvious. Call them tokens"

@@ -5,6 +5,10 @@ build. Part C waits for the owner's four answers at the end; its text describes 
 built and nothing was run: every claim is read from code, in `main` at `e60ba5f2`. Every line number comes with the
 function's name or the words on the line: **find the place by those**, not by the number.
 
+**Since then** docs/HOST-UX-SPEC.md took the Bank further, and wins where they differ: ＋ New token… in the Bank and
+＋ Give a token… on every player's menu (2.6), and "What Ann holds", the player's one token list, in the tools row's
+Bank with one player picked (4.4).
+
 **The request.**
 
 1. Build: Shift+click on a prize's Give button moves a one-of-a-kind token someone else holds without the
