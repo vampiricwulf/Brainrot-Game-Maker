@@ -38,28 +38,36 @@ export function prizeItem(f: StatField, on: readonly SlideElement[] = []): Slide
  * The token a New token box made (`draft`, or `had`, the one of its name the game has: TokenBox's onmake) given to `use`:
  * a new one added to the game being edited, in one step called `label`; or the one of that name this game has, with a
  * toast that says so. That one with no picture of its own, given a draft with a picture, takes it as its picture in the
- * same step (HOST-UX-SPEC 1.8). Live in play (✎ Edit screen) there's no editor history: no step. Returns the token.
+ * same step (HOST-UX-SPEC 1.8). Live in play (✎ Edit screen) there's no editor history: no step. `lost`: what `use`
+ * throws away (a thing made a pile: tokenitem.ts pileDrops), said as a class change says it, "(removed its stats)", with
+ * Undo (live in play, where there is no Undo, in a toast). Returns the token.
  */
-export function makeToken(draft: TokenDraft, label: string, use: (f: StatField) => void, had?: StatField): StatField {
+export function makeToken(draft: TokenDraft, label: string, use: (f: StatField) => void, had?: StatField, lost: readonly string[] = []): StatField {
   const game = editedGame();
-  const run = <T>(name: string | null, fn: () => T): T => (app.editGame ? fn() : step(name, fn));
+  const removed = lost.length ? ` (removed its ${lost.join(', ')})` : '';
+  const run = <T>(name: string | null, fn: () => T): T => {
+    if (!app.editGame) return step(name, fn, name && removed ? { notify: true } : undefined);
+    const r = fn();
+    if (name && removed) toast(name);
+    return r;
+  };
   const was = had ?? tokenNamed(game, draft.name);
   if (!was)
-    return run(label, () => {
+    return run(label + removed, () => {
       const f = addToken(game, draft);
       use(f);
       return f;
     });
   const media = draft.look === 'picture' ? draft.icon : undefined;
   if (media && !was.icon) {
-    run(`“${was.name}” gets this picture, which gives it`, () => {
+    run(`“${was.name}” gets this picture, which gives it${removed}`, () => {
       was.icon = media;
       use(was);
     });
-    toast(`“${was.name}” is a token already: this picture gives it now, and is its picture`);
+    toast(`“${was.name}” is a token already: this picture gives it now, and is its picture${removed}`);
     return was;
   }
   run(null, () => use(was));
-  toast(`“${was.name}” is a token already: this ${draft.look === 'picture' ? 'picture gives' : 'gives'} it now`);
+  toast(`“${was.name}” is a token already: this ${draft.look === 'picture' ? 'picture gives' : 'gives'} it now${removed}`);
   return was;
 }

@@ -25,6 +25,13 @@ export function thingDraft(game: Pick<Game, 'media'>, el: SlideElement, named = 
   return tokenDraft({ kind: 'image', media: files.some((m) => m.id === file) ? file : undefined, name: named && !fileNamed ? own : undefined });
 }
 
+/** What makePile throws away from a thing that isn't a pile yet, as ObjectPanel's class change names it ("stats", "lock"). */
+export function pileDrops(el: SlideElement): string[] {
+  const r = el.role;
+  if (!r || r.class === 'item') return [];
+  return [...(r.stats?.length ? ['stats'] : []), ...(r.locked ? ['lock'] : [])];
+}
+
 /**
  * An RPG screen's thing made a pile of token `f` (its Class 💠 Tokens): one of it, unless it was a pile already (its
  * count stays). Its buttons stay, as a class change to 💠 Tokens keeps them; what only its old class had goes.

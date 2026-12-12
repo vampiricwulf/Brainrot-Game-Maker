@@ -22,7 +22,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 ### Changed
 
 - Editor: a tile's new token (💠 Tokens ▾ › ＋ New token…, or the 💠 Prize list's last line) is made in one 💠 New token box that shows its look and has ticks for One of a kind, On the plates and 🔒 Host only. Made from a picture it starts one of a kind and on the plates; from a name alone, with an emoji box, it starts as a count. A name the game has says so, and its button uses that token. (d93b2c9)
-- Adventure screens: the "Token N" maker is gone. 💠 Tokens ▾ › ＋ New token… opens the same box and asks for a name first (with a picture or text box selected, that thing becomes the new token's pile), and setting a thing's Class to 💠 Tokens opens it instead of taking the game's first token (Cancel leaves the class as it was). (36db934)
+- Adventure screens: the "Token N" maker is gone. 💠 Tokens ▾ › ＋ New token… opens the same box and asks for a name first (with a picture or text box selected, that thing becomes the new token's pile), and setting a thing's Class to 💠 Tokens opens it instead of taking the game's first token (Cancel leaves the class as it was). A thing made a pile that way says what it lost, a character's stats or a doorway's lock, with Undo. (36db934)
 - Adventure screens: a pile's token list no longer offers "One named after it"; one saved with no token reads "None yet (made up when picked up)" until one is picked. (e5e7e16)
 - Board game: ✎ Edit board's 💾 Keep for next time brings along what the kept spaces' buttons use that the game in the editor hasn't (a token made there with ＋ New token…), as an adventure's Keep does, and says so.
 

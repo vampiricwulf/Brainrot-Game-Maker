@@ -10,7 +10,7 @@
   import SlideEditor from '../slide/SlideEditor.svelte';
   import TokensAdd from '../TokensAdd.svelte';
   import { canGive, makeToken } from '../prizetoken';
-  import { makePile, thingDraft, tokenItem } from '../tokenitem';
+  import { makePile, pileDrops, thingDraft, tokenItem } from '../tokenitem';
   import TokenPop from '../TokenPop.svelte';
   import ObjectPanel from './ObjectPanel.svelte';
   import { SCREEN_NOUNS } from '../slide/nouns';
@@ -88,7 +88,13 @@
     const name = draft.name.trim();
     const thing = m.el;
     if (thing)
-      makeToken(draft, `New token “${name}” from ${thing.kind === 'text' ? 'these words' : 'this picture'}: a pile here`, (f) => makePile(thing, f), had);
+      makeToken(
+        draft,
+        `New token “${name}” from ${thing.kind === 'text' ? 'these words' : 'this picture'}: a pile here`,
+        (f) => makePile(thing, f),
+        had,
+        pileDrops(thing),
+      );
     else makeToken(draft, `New token “${name}” and a pile of it here`, (f) => m.add(pile(f)), had);
   }
 

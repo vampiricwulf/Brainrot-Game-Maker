@@ -6,7 +6,7 @@
   import { COVER_LABEL_MAX, newId, type ObjectClass, type ScreenRef, type Slide, type SlideElement, type StatField, type World } from '../../lib/model';
   import type { TokenDraft } from '../../lib/newtoken';
   import { canGive, makeToken } from '../prizetoken';
-  import { makePile, thingDraft } from '../tokenitem';
+  import { makePile, pileDrops, thingDraft } from '../tokenitem';
   import TokenPop from '../TokenPop.svelte';
   import TokenSelect from '../TokenSelect.svelte';
   import { addTalk, firstTalk } from '../../lib/listedit';
@@ -70,7 +70,8 @@
     const label = canGive(el)
       ? `New token “${name}” from ${el.kind === 'text' ? 'these words' : 'this picture'}: a pile here`
       : `New token “${name}”: a pile here`;
-    makeToken(draft, label, (f) => makePile(el, f), had);
+    // (A character's stats or a doorway's lock go: said, with Undo, as a class change says it.)
+    makeToken(draft, label, (f) => makePile(el, f), had, pileDrops(el));
   }
 
   function setClass(c: string): void {
