@@ -16,14 +16,14 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
-- Board game: the check before Next turn ▶ now names what a piece passed as well as where it landed, and its button runs both. A passing bonus was never asked about.
-- Board game: after picking the way at a fork inside the check, Enter runs what the button says.
-- The check's "Don't ask about landings again" says that Next turn ▶ will skip them, and each skipped landing is said.
-- A token made up during a show is on a score plate only while that player holds some (it read "Mushroom 0" on every plate), has no "▶ Spend 1" that did nothing, and is toasted when given from 👥 Players.
-- Bank: a new token's name waits for you to click who gets it, and a name the game already has gives that token.
-- Editor: on a tile, a picture given an existing token's name becomes that token's picture if it had none.
-- A one-of-a-kind token given from the Bank or a player's card takes its pile off the map (Undo puts it back).
-- A "Host picks who" button that gives a one-of-a-kind token asks who gets it. A question space starts with the player who landed picked.
+- Board game: the check before Next turn ▶ now names what a piece passed as well as where it landed, and its button runs both. A passing bonus was never asked about. (5392777)
+- Board game: after picking the way at a fork inside the check, Enter runs what the button says. (1b398ee)
+- The check's "Don't ask about landings again" says that Next turn ▶ will skip them, and each skipped landing is said. (1b398ee)
+- A token made up during a show is on a score plate only while that player holds some (it read "Mushroom 0" on every plate), has no "▶ Spend 1" that did nothing, and is toasted when given from 👥 Players. (2d942cc)
+- Bank: a new token's name waits for you to click who gets it, and a name the game already has gives that token. (3d7f874)
+- Editor: on a tile, a picture given an existing token's name becomes that token's picture if it had none. (28d29d7)
+- A one-of-a-kind token given from the Bank or a player's card takes its pile off the map (Undo puts it back). (28d29d7)
+- A "Host picks who" button that gives a one-of-a-kind token asks who gets it. A question space starts with the player who landed picked. (0ba8fde)
 
 ## 2026-12-11
 
