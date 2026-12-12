@@ -62,6 +62,7 @@
     selected = [],
     ring = false,
     dual = false,
+    buyFirst = false,
     onclose,
     onaway,
   }: {
@@ -72,6 +73,8 @@
     dual?: boolean;
     /** The spin or roll is what's left first (the check's ring: a tile's own tool not spun yet). */
     ring?: boolean;
+    /** A shop's Buy row before its buyer row (a narrow box: see ShopControls). */
+    buyFirst?: boolean;
     /** Esc's close (a score effect not given: the first one says so). */
     onclose: () => void;
     /**
@@ -526,7 +529,7 @@
     <!-- A 🤫 card a slice's or a face's button offered: here, under what it came to. -->
     <CardOffers {game} {session} {dual} at="tool" />
     {#if o.kind === 'shop'}
-      <ShopControls {game} {session} {selected} {dual} />
+      <ShopControls {game} {session} {selected} {dual} {buyFirst} />
     {/if}
     {#if o.kind === 'wheel' && o.editing}
       {#key o.nonce}<WheelEdit {o} {game} {session} disabled={busy} />{/key}

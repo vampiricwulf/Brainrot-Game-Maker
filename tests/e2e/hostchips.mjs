@@ -4,7 +4,8 @@
 //    1280×800, the board game's under the status line with its box right under them, the adventure's first in its
 //    box's right half; a click selects, a right-click opens the player's menu, whose turn it is wears the ★ (read out as
 //    their turn). The stage keeps the Jeopardy board's size. With the audience window the column has them two to a row;
-//    eight players in one window: two rows in sight, the rest scroll in their own box.
+//    eight players in one window: two rows in sight, the rest scroll in their own box. Over the blue button's column at
+//    1280×800, the shop's Buy row is whole, and a side die's box leaves the Amount row's ＋ and − whole.
 // 2. One rule for "who" (4.3): an adventure that doesn't take turns, nobody selected: the Chest's "Host picks who"
 //    button reads → ? and asks on its card (2: Bob alone; 0: everyone here); with Bob selected it reads → Bob; a board
 //    game's space card reads whose turn it is; 🛒 Shop… with nobody selected and no turn asks who's buying.
@@ -25,6 +26,7 @@ import { pathToFileURL } from 'node:url';
 import {
   appFile,
   assert,
+  awardRowIn,
   confirmStrip,
   failureShots,
   hostPanelIn,
@@ -326,6 +328,43 @@ try {
       rowParts.has && rowParts.h <= 40,
       `the box's small rows are one: the turn order, ✎ Change, ✎ Edit board, 📍 Spaces…, 📺 The board (${JSON.stringify(rowParts)})`,
     );
+    // The shop's box over the blue button's column (HOST-UX-SPEC 4.2 item 4): its Buy row first there, whole in the box
+    // and nothing over it (the narrow box wraps the buyer row, under it).
+    await page.getByRole('button', { name: '🛒 Shop… ▾' }).click();
+    await openMenu(page).getByRole('menuitem', { name: 'Market' }).click();
+    const overCell = hostPanelIn(page).locator('[data-over-cell]');
+    const ware = overCell.getByRole('button', { name: /^🧪 Potion · / });
+    await ware.waitFor();
+    /** Each of these buttons whole inside `within` (and the window), and a click at its middle reaches it. @param {import('playwright-core').Locator} l @param {string} within */
+    const cutOf = (l, within) =>
+      l.evaluateAll(
+        (bs, within) =>
+          bs
+            .filter((b) => {
+              const r = b.getBoundingClientRect();
+              const w = b.closest(within)?.getBoundingClientRect();
+              const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+              return !w || r.top < w.top - 0.5 || r.bottom > w.bottom + 0.5 || r.bottom > innerHeight || !hit || !b.contains(hit);
+            })
+            .map((b) => b.textContent?.trim()),
+        within,
+      );
+    const wareCut = await cutOf(overCell.getByRole('button', { name: /Potion/ }), '[data-over-cell]');
+    assert(
+      wareCut.length === 0,
+      `1280×800: the shop's Buy row (🧪 Potion and its 📦) is whole in its box over the blue button's column (cut: ${wareCut.join(', ')})`,
+    );
+    await page.keyboard.press('Escape');
+    await overCell.waitFor({ state: 'detached' });
+    // A box over that column (a side die: 🎲 Dice, d6) leaves the round's box its height: the Amount row opened (2), its
+    // ＋ and − are whole in the action part and the window, nothing over them (HOST-UX-SPEC 4.2 item 3).
+    await page.getByRole('button', { name: '🎲 Dice', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Dice' }).getByRole('button', { name: 'd6', exact: true }).click();
+    await overCell.waitFor();
+    await page.locator('body').press('2');
+    await awardRowIn(page).waitFor();
+    const amountCut = await cutOf(awardRowIn(page).locator('[data-award-give], [data-award-take]'), '[data-host-action]');
+    assert(amountCut.length === 0, `1280×800, a side die's box up: the Amount row's ＋ and − are whole and in reach (cut: ${amountCut.join(', ')})`);
     await ctx.close();
   }
 

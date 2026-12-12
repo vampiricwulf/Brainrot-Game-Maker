@@ -2211,7 +2211,16 @@
   <!-- What this moment needs (it changes) on the left; the one main button in the NEXT cell on the right. -->
   <!-- The tool on the stage's box (its spin or roll, what it came to, its score cards): on top, but a board game's own
        dice or wheel under its turn box, and in an RPG round beside the pad, with the object's card. -->
-  {#snippet toolBox()}<ToolsControls {game} {session} {selected} {dual} onclose={oncloseoverlay} onaway={ontoolaway} ring={goon?.ring === 'toolslot'} />
+  {#snippet toolBox(narrow = false)}<ToolsControls
+      {game}
+      {session}
+      {selected}
+      {dual}
+      buyFirst={narrow}
+      onclose={oncloseoverlay}
+      onaway={ontoolaway}
+      ring={goon?.ring === 'toolslot'}
+    />
     <!-- A ✍ question pop-up's typed answers, under its box (nothing over it). -->
     {#if askTyped && !app.live.overlay}
       {@const a = askTyped}
@@ -2250,7 +2259,7 @@
             data-over-cell
             use:anchored={{ anchor: nextBtn, side: 'above', align: 'end', within: '.act', gap: 8, minHeight: 48 }}
           >
-            {@render toolBox()}
+            {@render toolBox(true)}
           </div>
         {:else}
           <div class="mode-host tools">{@render toolBox()}</div>
@@ -3998,8 +4007,9 @@
     max-height: 45vh;
   }
   /* (While a roll's or a wheel's box is up, the round's own box under it keeps a few rows in sight too: the column, or
-     the act row, scrolls instead of shrinking the round's controls to nothing.) */
-  .mode-host.tools ~ .mode-host {
+     the act row, scrolls instead of shrinking the round's controls to nothing. Not for the box over the blue button's
+     column, out of the flow: the round's box keeps its own height there, its Amount row in sight.) */
+  .mode-host.tools:not(.overcell) ~ .mode-host {
     min-height: min(120px, 25vh);
   }
   /* A short window under the stage (a laptop zoomed in): the moment's own box (✍ answers with their ✔ / ✘, the Final's

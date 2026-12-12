@@ -38,12 +38,15 @@
     session,
     selected,
     dual = false,
+    buyFirst = false,
   }: {
     game: Game;
     session: Session;
     selected: string[];
     /** An audience window is open: in one window this box is on stream, so a 🔒 ware is “🔒 Token 1”. */
     dual?: boolean;
+    /** The Buy row before the buyer row: in a narrow box (over the blue button's column) the buyer row wraps. */
+    buyFirst?: boolean;
   } = $props();
   /** The tokens as the show has them (made up during it, shown or hidden on the plates). */
   const live = $derived(liveGame(game, session));
@@ -152,8 +155,33 @@
   }
 </script>
 
+{#snippet buyRow()}
+  {#if shop}
+    <div class="row">
+      <span class="muted small"
+        >{shopSells(live, shop) ? 'Buy (or click it on the stage):' : 'This shop sells nothing yet (stock it in 💠 Tokens & stats).'}</span
+      >
+      <!-- (A token listed twice, in a save from before the editor prevented it, shows once.) -->
+      {#each shop.stock as s, i (i)}
+        {@const ware = wareOf(live, shop, s.item)}
+        {@const left = shownStock(session, shop, s.item, live, hush(s.item))}
+        {#if ware && shop.stock.findIndex((x) => x.item === s.item) === i}
+          <span class="ware">
+            <button class="small" disabled={left !== null && left <= 0} onclick={() => purchase(s.item)} title="Buy one for the buyer">
+              {label(s.item)} · {price(shopPrice(live, shop, s.item))}{left !== null ? ` (${left})` : ''}
+            </button>
+            <button class="tiny ghost" onclick={() => restock(s.item)} title="Change the stock" aria-label="Change the stock of {label(s.item)}">📦</button>
+          </span>
+        {/if}
+      {/each}
+    </div>
+  {/if}
+{/snippet}
+
 {#if shop && o}
-  <!-- (The shop's name and the buyer on one line: in a short panel the Buy row under it stays in sight.) -->
+  <!-- (The shop's name and the buyer on one line: in a short panel the Buy row under it stays in sight. In a narrow box,
+       where that line wraps, the Buy row comes first.) -->
+  {#if buyFirst}{@render buyRow()}{/if}
   <div class="row">
     <b>🛒 {shop.name}</b>
     <!-- Nobody selected and no turn to go by: it asks who's buying before the first sale (HOST-UX-SPEC 4.3). -->
@@ -176,23 +204,7 @@
     <span class="spacer"></span>
     <button onclick={() => (app.live.overlay = null)} title="Close the shop (Esc)">✕ Close shop</button>
   </div>
-  <div class="row">
-    <span class="muted small">{shopSells(live, shop) ? 'Buy (or click it on the stage):' : 'This shop sells nothing yet (stock it in 💠 Tokens & stats).'}</span
-    >
-    <!-- (A token listed twice, in a save from before the editor prevented it, shows once.) -->
-    {#each shop.stock as s, i (i)}
-      {@const ware = wareOf(live, shop, s.item)}
-      {@const left = shownStock(session, shop, s.item, live, hush(s.item))}
-      {#if ware && shop.stock.findIndex((x) => x.item === s.item) === i}
-        <span class="ware">
-          <button class="small" disabled={left !== null && left <= 0} onclick={() => purchase(s.item)} title="Buy one for the buyer">
-            {label(s.item)} · {price(shopPrice(live, shop, s.item))}{left !== null ? ` (${left})` : ''}
-          </button>
-          <button class="tiny ghost" onclick={() => restock(s.item)} title="Change the stock" aria-label="Change the stock of {label(s.item)}">📦</button>
-        </span>
-      {/if}
-    {/each}
-  </div>
+  {#if !buyFirst}{@render buyRow()}{/if}
   {#if asking?.what === 'stock'}
     {#key asking}
       <InlineAsk
