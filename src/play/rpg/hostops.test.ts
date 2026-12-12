@@ -91,7 +91,7 @@ import type { MenuEntry } from '../../lib/menustate.svelte';
 import { stepText } from '../../lib/toolset';
 import { PANEL_VIEWER, STAGE_VIEWER } from '../../lib/visibility';
 import { scoreWaits } from '../host/offered.svelte';
-import { objectToken } from '../host/tokenfly';
+import { objectToken, thingToken } from '../host/tokenfly';
 import { bank, closeBank } from '../host/bankbox.svelte';
 import { clone } from '../../lib/ops';
 
@@ -377,6 +377,32 @@ describe('objects and token piles on the RPG stage', () => {
     statue.secret = true;
     expect(objectToken(game, session, newLive(), [], statue.id)).toBeNull();
     expect(objectToken(game, session, newLive(), [], withLoot().potion.id)).toBeNull();
+  });
+
+  it('💠 Make it a token… on a picture with no name or class viewers see: made, it stays on the map, as scenery', () => {
+    const { game, session, st } = withLoot();
+    const screen = game.worlds![0].maps[0].screens[0];
+    game.media.push({ id: 'm_tree', name: 'tree.png', mime: 'image/png', size: 1, kind: 'image' });
+    const tree = newImageEl('m_tree');
+    screen.slide.elements.push(tree);
+    const line = thingToken(game, session, newLive(), [], tree.id);
+    expect(line).toMatchObject({ label: '💠 Make it a token…' });
+    line!.onclick();
+    const asked = bank.for!;
+    expect(asked.make!.draft).toMatchObject({ name: '', look: 'picture', icon: 'm_tree', unique: true });
+    expect(bankMake(game, session, { ...asked.make!.draft, name: 'Tree' }, ['p0'], { viewer: HOST_VIEWER_, oneWindow: false }, asked.make!.from)).toEqual({
+      say: `${session.players[0].name} gets Tree (new, from a picture on the stage)`,
+    });
+    expect(st.objects[tree.id]?.taken).toBeUndefined();
+    expect(session.madeFrom).toBeUndefined();
+    closeBank();
+    // A named object is objectToken's (it leaves the map); a hidden picture has no line.
+    const statue = { ...newImageEl('m_tree'), name: 'Golden statue' };
+    screen.slide.elements.push(statue);
+    expect(thingToken(game, session, newLive(), [], statue.id)).toBeNull();
+    expect(objectToken(game, session, newLive(), [], statue.id)).not.toBeNull();
+    tree.secret = true;
+    expect(thingToken(game, session, newLive(), [], tree.id)).toBeNull();
   });
 
   it('lists its card’s buttons first in its menu, in the card’s words and order, then its card, ✎ Edit, Hide and Remove', () => {

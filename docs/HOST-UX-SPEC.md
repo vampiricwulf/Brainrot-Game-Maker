@@ -497,8 +497,9 @@ and that the token's menu can change them.
   right-click alone: no drag, no click); in a board game, a space viewers see (its picture or emoji and its name start
   the box, as the editor's ＋ Token on this space… does: `spaceToken`, `tokenfly.ts`) and a picture or text box on the
   board (`stageItemToken`). Its picture becomes the token's.
-  - In an adventure the object leaves the map in the same step, as a pile picked up does (`override(…).taken`); an
-    unnamed picture or text box too. A board game's space, picture or words stays as it is.
+  - In an adventure the object leaves the map in the same step, as a pile picked up does (`override(…).taken`; Undo
+    puts it back). An unnamed picture or text box stays on the map, as scenery (`thingToken`, `tokenfly.ts`: the owner's
+    decision, as a slide's or the board's picture stays). A board game's space, picture or words stays as it is.
   - On a slide it stays where it is, as a given prize does. An item placed in the editor on a slide that has the
     💠 Give group is noted as given there too (its `✓ Mario to Ann` takes it back).
 - **Not for what viewers haven't seen.** No line on a covered item (the `[data-uncover]` branch,
@@ -609,7 +610,8 @@ follow a rename unless `ownWords`; an older save's pile named as its token follo
   name, Enter: the picker has it, it is on their plate, the 🏦 chip is there; right-click Bob › ＋ Give a token…, a
   name, an emoji; no line on a covered picture until it is shown; one window: no 🔒 tick, and a 🔒 token's name answers
   "Pick another name"; ✎ This token… renames it; 💾 Keep for next time, then the editor has it and the picture gives it.
-  In one window, an adventure's unnamed picture and words have the line (the picture leaves the map), a hidden one has
+  In one window, an adventure's unnamed picture and words have the line (the picture stays on the map; a named object
+  leaves it, and Ctrl+Z brings it back), a hidden one has
   none; a board game's space (its picture or emoji and name in the box; a hidden space has none) and the board's
   picture and words have it.
 - `prizes.mjs`, `bank.mjs`, `rpg.mjs`, `slideeditor.mjs`, `editorfeatures.mjs`: the changed words.

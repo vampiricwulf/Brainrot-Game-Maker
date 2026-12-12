@@ -283,8 +283,9 @@ words on the stage, say to show a meme or write who's winning a side bet. Not in
   its file's), one of a kind, and who gets it: the player selected, on a tile the one you just marked right or else
   whoever picked it, in a board game whose turn it is; with none of those, pick who (`1`–`9`, or tap a name). One step
   makes it and gives it ("Bob gets Boss (new, from a picture on the stage)"). The picture stays where it is; on a slide
-  that gives tokens, it's listed as given in its 💠 Give row too (its ✓ takes it back). An adventure's object, or its
-  picture or words, leaves the map, as a pile picked up does. A board game's space starts the box with its picture (or
+  that gives tokens, it's listed as given in its 💠 Give row too (its ✓ takes it back). An adventure's object (one with
+  a name) leaves the map, as a pile picked up does (Ctrl+Z puts it back); its picture or words with no name stay on the
+  map, as scenery. A board game's space starts the box with its picture (or
   emoji) and its name ("Ann gets Lamp (new, from a space on the board)"); the space stays as it is. Not on anything
   viewers haven't seen: a covered picture (show it first), a 🙈 secret one, a hidden object or space, one still on its
   way in, or anything while a pop-up, a tool or Be right back is over the stage.
@@ -912,7 +913,8 @@ names (**🛒 Shop…** is on the tools row).
   to the 🏦 Pot) adds to that one value. A one-of-a-kind token given by hand (the 🏦 Bank, ＋ 1 on a card or its
   menu, one dropped on a card) takes its pile off the map with it; Ctrl+Z puts both back. A picture or words object
   viewers see has **💠 Make it a token…** on its menu and card: the New token box, named as the object is, its picture
-  the token's; made, the token goes to who you pick and the object leaves the map, one step.
+  the token's; made, the token goes to who you pick and the object leaves the map, one step. A picture or words with no
+  name has the line too (right-click it): made a token, it stays on the map, as scenery.
 - **Shops**: right-click a ware on the stage to buy it for a player. A shop charges points or whichever token its
   author picked (🪙 Gold, 🎟 Tickets…). A 🔒 token is "🔒 Token 1" on the stage (no picture), and in one window in the
   shop's box, its menu and what buying one says ("Ann buys a token"); a price or balance in a 🔒 token shows as •••.

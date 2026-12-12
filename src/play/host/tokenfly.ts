@@ -2,9 +2,9 @@
 // host put on the stage, one placed in the editor on a slide or the board, an adventure's object or unnamed picture or
 // words, a board game's picture or words on its board) or a board game's space viewers see, made a token for
 // tonight in the 💠 New token box, drawn in the 🏦 Bank's box on the tools row, given to who whoGets names (else the box
-// asks). Its picture is the token's; the thing's name is never a file's. An adventure's object leaves the map in the
-// same step, as a pile picked up does; a slide's picture stays, and on a slide that hands out prizes it's noted as given
-// there (its ✓ takes it back).
+// asks). Its picture is the token's; the thing's name is never a file's. An adventure's object (one with a name or class)
+// leaves the map in the same step, as a pile picked up does; its picture or words with neither stay, as scenery, as a
+// slide's picture does, and on a slide that hands out prizes it's noted as given there (its ✓ takes it back).
 import { thingDraft } from '../../editor/tokenitem';
 import { tokenDraft } from '../../lib/newtoken';
 import { unrevealed } from '../../lib/boardgame';
@@ -106,6 +106,20 @@ export function objectToken(game: Game, session: Session, live: Live, selected: 
       true,
     ),
   );
+}
+
+/**
+ * The line for an adventure screen's picture or text box with no name or class (scenery) viewers can see, with nothing
+ * over the stage; none for a hidden one, or one with a name or class (objectToken's). It stays on the map, as a slide's
+ * or the board's picture does; nothing of it is kept for next time (it gives nothing: it's not a pile).
+ */
+export function thingToken(game: Game, session: Session, live: Live, selected: readonly Id[], elId: Id): MenuItem | null {
+  const found = objectAt(game, session, elId);
+  if (!found) return null;
+  const { el, st, seen } = found;
+  if ((el.kind !== 'image' && el.kind !== 'text') || el.role || el.name) return null;
+  if (!audienceSees(seen, el, st.objects[elId]) || !stageClear(session, live)) return null;
+  return makeTokenItem(game, session, selected, () => makeFromStage(game, session, selected, el, { apply: () => {} }));
 }
 
 /**

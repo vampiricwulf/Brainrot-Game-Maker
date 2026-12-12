@@ -8,7 +8,8 @@
 // covered one until it's shown): the box, its name empty for a picture whose file is "secret-boss.png", the picker gets
 // it, it's on their plate, and the tile's 💠 Give row lists it as given; 💾 Keep for next time on its menu writes it
 // into the editor's game, the picture giving it there. In one window an adventure's live ✎ Edit screen names no file.
-// In an adventure, a picture or words with no name viewers see has the line (a hidden one has none); in a board game, a
+// In an adventure, a picture or words with no name viewers see has the line (a hidden one has none): made a token, it
+// stays on the map, as scenery, while an object with a name leaves it (Undo brings it back); in a board game, a
 // space viewers see (the box starts with its picture or emoji and name; a hidden one has none), and a picture or words
 // on the board.
 import { pathToFileURL } from 'node:url';
@@ -171,8 +172,8 @@ const space = (/** @type {string} */ id, /** @type {string} */ name, /** @type {
 });
 /**
  * A game of one round `round` (an adventure on the world below, or a board game), Ann, Bob and Cy, no tokens: its one
- * screen has a picture with no name or class (its file "secret-boss.png"), words with none ("Magic Lamp") and a hidden
- * picture with none ("hidden-thing.png"), then ▶ Play and Start in one window.
+ * screen has a picture with no name or class (its file "secret-boss.png"), words with none ("Magic Lamp"), a hidden
+ * picture with none ("hidden-thing.png") and an object named "Sword", then ▶ Play and Start in one window.
  */
 async function playRound(/** @type {object} */ round) {
   if (page.url().startsWith('file:')) page = await fresh();
@@ -224,7 +225,12 @@ async function playRound(/** @type {object} */ round) {
                 row: 0,
                 slide: {
                   background: { color: '#553322' },
-                  elements: [picture('el_pic', 'm_boss', 100), words1('el_txt', 'Magic Lamp', 1100), picture('el_hid', 'm_hid', 1500, { secret: true })],
+                  elements: [
+                    picture('el_pic', 'm_boss', 100),
+                    words1('el_txt', 'Magic Lamp', 1100),
+                    picture('el_hid', 'm_hid', 1500, { secret: true }),
+                    picture('el_obj', 'm_boss', 600, { y: 650, name: 'Sword' }),
+                  ],
                 },
               },
             ],
@@ -528,10 +534,17 @@ try {
   await nameBox().press('Enter');
   assertEq(await toasted(), 'Bob gets Map (new, from a picture on the stage)', 'Enter: Bob gets it');
   assert(await holds('p2', 'mu_1', 1), 'Bob has it');
-  await thing('el_pic').waitFor({ state: 'detached' });
-  assert(true, 'the picture leaves the map, as an object made a token does');
   await page.keyboard.press('Escape');
   await box().waitFor({ state: 'detached' });
+  /** Object `id`'s state tonight on the adventure's world, as the show has saved it. */
+  const objectState = async (/** @type {string} */ id) => /** @type {any} */ (Object.values((await stored(page))?.session?.worlds ?? {})[0])?.objects?.[id];
+  assertEq((await objectState('el_pic'))?.taken, undefined, 'the picture is not taken: it stays on the map, as scenery');
+  assertEq(await thing('el_pic').count(), 1, 'its target is still there');
+  assert(await thing('el_pic').isVisible(), 'it stays on the map');
+  const againMenu = await menuOn(thing('el_pic'));
+  assert(againMenu.includes('💠 Make it a token…'), `it still has the line (${againMenu.join(' | ')})`);
+  await page.keyboard.press('Escape');
+  await openMenu(page).waitFor({ state: 'detached' });
   const txtMenu = await menuOn(thing('el_txt'));
   assert(txtMenu.includes('💠 Make it a token…'), `unnamed words viewers see have it too (${txtMenu.join(' | ')})`);
   await openMenu(page).getByRole('menuitem', { name: '💠 Make it a token…' }).click();
@@ -541,6 +554,28 @@ try {
   await tokenBox().waitFor({ state: 'detached' });
   await page.keyboard.press('Escape');
   await box().waitFor({ state: 'detached' });
+
+  section('One window, an adventure: an object with a name made a token leaves the map; Ctrl+Z brings it back');
+  const sword = stageBoxIn(page).locator('[data-object="el_obj"]');
+  const swordMenu = await menuOn(sword);
+  assert(swordMenu.includes('💠 Make it a token…'), `a named object viewers see has the line (${swordMenu.join(' | ')})`);
+  await openMenu(page).getByRole('menuitem', { name: '💠 Make it a token…' }).click();
+  await tokenBox().waitFor();
+  assertEq(await nameBox().inputValue(), 'Sword', 'its name starts its name');
+  await tokenBox().locator('.head').click();
+  await page.keyboard.press('2');
+  await until(async () => (await words(box().locator('[data-token-for]'))) === 'For Bob', { what: 'For Bob' });
+  await nameBox().press('Enter');
+  assertEq(await toasted(), 'Bob gets Sword (new, from a picture on the stage)', 'Enter: Bob gets it');
+  assert(await holds('p2', 'mu_2', 1), 'Bob has it');
+  await sword.waitFor({ state: 'detached' });
+  assertEq((await objectState('el_obj'))?.taken, true, 'the object leaves the map, as a pile picked up does');
+  await page.keyboard.press('Escape');
+  await box().waitFor({ state: 'detached' });
+  await page.keyboard.press('Control+z');
+  await sword.waitFor();
+  assert(await holds('p2', 'mu_2', 0), 'Ctrl+Z: Bob no longer has it');
+  assertEq((await objectState('el_obj'))?.taken, undefined, 'and the object is back on the map');
 
   section('One window, a board game: a space viewers see › 💠 Make it a token… (its picture and name); a hidden one offers nothing');
   await playRound({

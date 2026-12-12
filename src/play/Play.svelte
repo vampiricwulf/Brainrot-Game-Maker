@@ -451,7 +451,7 @@
   import { gameSound, keyTarget, localMedia, openMediaPopup, popupFailed, remoteMedia, sounding, stopAll as stopListed } from '../lib/mediactl.svelte';
   import { registerGameFonts } from '../lib/fonts';
   import { prizeClock, prizeGivenHere, prizeShowing, prizesEntering, prizesSaid, shownSecs, type PrizeClock } from '../lib/prizes';
-  import { objectToken, placedToken, spaceToken, stageItemToken } from './host/tokenfly';
+  import { objectToken, placedToken, spaceToken, stageItemToken, thingToken } from './host/tokenfly';
   import { inTauri, popupBlocked, toggleFullscreen } from '../lib/platform';
   import { onDestroy, onMount, setContext, tick, untrack } from 'svelte';
   import { NEXT_GAME } from './host/nextgame';
@@ -6515,9 +6515,9 @@
         );
       }
       // A picture or text box with no name or class that viewers see (its own click target, for this alone): 💠 Make it
-      // a token…, heading the moment's menu (HOST-UX-SPEC 2.6). A hidden one has none.
+      // a token…, heading the moment's menu (HOST-UX-SPEC 2.6). It stays on the map, as scenery. A hidden one has none.
       const thingId = t.closest<HTMLElement>('[data-thing]')?.dataset.thing;
-      const thingLine = thingId ? withControls(() => objectToken(game, session, app.live, selected, thingId)) : null;
+      const thingLine = thingId ? withControls(() => thingToken(game, session, app.live, selected, thingId)) : null;
       const thing = thingId && thingLine ? objectAt(game, session, thingId)?.el : undefined;
       if (thing && thingLine)
         return momentMenuAt(e, byMenuKey ? undefined : stagePoint(e), [
