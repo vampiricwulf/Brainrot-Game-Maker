@@ -193,6 +193,10 @@ try {
       `the Shopkeeper's card open, the top row isn't cut at the box's top (${JSON.stringify(top)})`,
     );
     await rh.getByRole('button', { name: '🛒 Shop' }).click();
+    // (Nobody picked or selected, no turns: the shop's box asks who's buying first, HOST-UX-SPEC 4.3. Player 1 is.)
+    await page.locator('[data-buyer-ask]').waitFor();
+    await page.locator('[data-tool-controls] .chip[data-player-id]').first().click();
+    await page.locator('[data-buyer-ask]').waitFor({ state: 'detached' });
     await page.getByRole('button', { name: /^Potion · / }).click();
     await toastsIn(page, { hasText: 'Potion' }).waitFor();
     const stage = await stageAt(page);

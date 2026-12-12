@@ -432,8 +432,16 @@ describe('objects and token piles on the RPG stage', () => {
     };
     screen.slide.elements.push(cat);
     const live = newLive();
-    const acts = objectActs(game, session, cat.id, { live, selected: [] }, null);
-    expect(acts.map((a) => a.label)).toEqual(['💬 Talk', '🛒 Shop', 'HP −1', '+$500', '▶ Run all']);
+    // (Nobody picked or selected, no turns: its "Host picks who" buttons ask, HOST-UX-SPEC 4.3; picked on the card, for them.)
+    expect(objectActs(game, session, cat.id, { live, selected: [] }, null).map((a) => [a.label, a.asks])).toEqual([
+      ['💬 Talk', undefined],
+      ['🛒 Shop', undefined],
+      ['HP −1 → ?', 'who'],
+      ['+$500 → ?', 'who'],
+      ['▶ Run all', 'who'],
+    ]);
+    const acts = objectActs(game, session, cat.id, { live, selected: [] }, ['p0', 'p1', 'p2']);
+    expect(acts.map((a) => a.label)).toEqual(['💬 Talk', '🛒 Shop', 'HP −1 → Ann, Bob, Cat', '+$500 → Ann, Bob, Cat', '▶ Run all']);
     expect(acts.some((a) => a.asks)).toBe(false);
     // Pressed, they say what they did, as any button does (in one window a secret one's are “A hidden object: …”).
     expect(acts[0].run().text).toBe('Old Man: 💬 Talk');
@@ -452,10 +460,10 @@ describe('objects and token piles on the RPG stage', () => {
     // Everyone gone from its screen and nobody picked: its actions ask who first (the menu opens its card).
     for (const p of Object.values(st.positions)) p.screen = 'elsewhere';
     const away = objectActs(game, session, cat.id, { live, selected: [] }, null);
-    expect(away.filter((a) => a.asks === 'who').map((a) => a.label)).toEqual(['HP −1', '+$500', '▶ Run all']);
+    expect(away.filter((a) => a.asks === 'who').map((a) => a.label)).toEqual(['HP −1 → ?', '+$500 → ?', '▶ Run all']);
     const opened: string[] = [];
     const menu = objectMenu(game, session, cat.id, { run: { live, selected: [] }, open: () => opened.push('card'), removed: () => {} });
-    (menu.find((i) => 'label' in i && i.label === 'HP −1') as { onclick: () => void }).onclick();
+    (menu.find((i) => 'label' in i && i.label === 'HP −1 → ?') as { onclick: () => void }).onclick();
     expect(opened).toEqual(['card']);
   });
 
@@ -496,15 +504,17 @@ describe('objects and token piles on the RPG stage', () => {
     };
     screen.slide.elements.push(chest);
     const run = { live: newLive(), selected: [] };
-    // Nobody picked: everyone here would get it. It asks (its menu opens the card), gives nobody anything; ▶ Run all too.
+    // Nobody picked: it asks who (its menu opens the card), gives nobody anything; ▶ Run all too.
     const acts = objectActs(game, session, chest.id, run, null);
     expect(acts.map((a) => [a.label, a.asks])).toEqual([
-      ['Crown +1', 'who'],
-      ['HP +1', undefined],
+      ['Crown +1 → ?', 'who'],
+      ['HP +1 → ?', 'who'],
       ['▶ Run all', 'who'],
     ]);
     const steps = session.actionLog?.length ?? 0;
-    expect([acts[0].run().text, acts[2].run().text]).toEqual(['Pick who gets Crown first', 'Pick who gets Crown first']);
+    expect([acts[0].run().text, acts[2].run().text]).toEqual(['Pick who it’s for first', 'Pick who it’s for first']);
+    // Everyone here picked on the card (its Everyone here): several would get it, so it asks which one.
+    expect(objectActs(game, session, chest.id, run, ['p0', 'p1', 'p2'])[0].run().text).toBe('Pick who gets Crown first');
     expect(session.actionLog?.length ?? 0).toBe(steps);
     // One picked on its card: it runs for them.
     const [one] = objectActs(game, session, chest.id, run, ['p0']);
@@ -545,7 +555,7 @@ describe('objects and token piles on the RPG stage', () => {
     scoreWaits.list = [];
     const run = { live: newLive(), selected: [] };
     const acts = objectActs(game, session, chest.id, run, ['p0'], true);
-    expect(acts.map((a) => a.label)).toEqual(['HP −1', 'Halve score', '▶ Run all']);
+    expect(acts.map((a) => a.label)).toEqual(['HP −1 → Ann', 'Halve score', '▶ Run all']);
     // Pressed alone: the card waits under the object's card, for the players picked on it; no score changes.
     expect(acts[1].run().text).toBe('A hidden object: Halve score: confirm it on its card');
     expect(scoreWaits.list.map((o) => [o.at, o.reason, o.quiet, o.targets, o.step])).toEqual([
@@ -1929,9 +1939,9 @@ describe('an RPG object’s 🛒 Open a shop buttons on its card', () => {
     const run = { live: newLive(), selected: [] };
     const labels = () => objectActs(game, session, keeper.id, run, null).map((a) => a.label);
     // (One runnable button left: no ▶ Run all.)
-    expect(labels()).toEqual(['🛒 Market', '🛒 Tavern', '+$100']);
+    expect(labels()).toEqual(['🛒 Market', '🛒 Tavern', '+$100 → ?']);
     keeper.role!.actions = keeper.role!.actions!.filter((a) => a.id !== 'b');
-    expect(labels()).toEqual(['🛒 Shop', '+$100']);
+    expect(labels()).toEqual(['🛒 Shop', '+$100 → ?']);
     game.shops = [];
     const [gone] = objectActs(game, session, keeper.id, run, null);
     expect(gone).toMatchObject({ label: '🛒 Shop', disabled: true, title: 'That shop no longer exists: pick another with ✎ Edit' });

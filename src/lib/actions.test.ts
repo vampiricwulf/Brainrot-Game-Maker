@@ -18,6 +18,9 @@ import {
   targets,
   typedSteps,
   uniqueAsk,
+  picksWho,
+  whoArrow,
+  whoFor,
   type CardOffer,
   type RunContext,
   type ScoreOffer,
@@ -1442,5 +1445,64 @@ describe('a slice’s or a face’s board moves, run from the tool’s box (MERG
     expect([back3, skip, again].map((a) => movesAway({ game, session }, a))).toEqual([true, false, false]);
     goToRound(session, game, 0);
     expect(movesAway({ game, session }, back3)).toBe(false);
+  });
+});
+
+describe('whoFor: who a “Host picks who” button goes to (HOST-UX-SPEC 4.3)', () => {
+  function game3() {
+    const game = newGame();
+    game.players = ['Ann', 'Bob', 'Cy'].map((name, i) => ({ id: 'abc'[i], name, color: '#e6194b' }));
+    return game;
+  }
+
+  it('in a Jeopardy round: picked on the card, else selected, else it asks (no turns there, the picker doesn’t count)', () => {
+    const game = game3();
+    const session = newSession(game);
+    session.phase = 'board';
+    session.currentPickerId = 'a';
+    expect(whoFor(game, session, ['b'], { picked: ['c'] })).toEqual({ by: 'picked', ids: ['c'] });
+    expect(whoFor(game, session, ['b'], { picked: [] })).toEqual({ by: 'selected', ids: ['b'] });
+    expect(whoFor(game, session, [])).toEqual({ by: 'ask', ids: [] });
+    // (A player who left counts for nobody.)
+    expect(whoFor(game, session, ['gone'], { picked: ['gone'] })).toEqual({ by: 'ask', ids: [] });
+    expect(whoArrow(session, whoFor(game, session, []))).toBe(' → ?');
+    expect(whoArrow(session, whoFor(game, session, ['a', 'b']))).toBe(' → Ann, Bob');
+  });
+
+  it('in a board game: else whose turn it is', () => {
+    const game = game3();
+    const round = newBoardGameRound();
+    game.rounds = [round];
+    const session = newSession(game);
+    const bs = ensureBoard(session, game, round);
+    session.phase = 'boardgame';
+    session.currentRound = 0;
+    bs.turn = bs.order.indexOf('b');
+    expect(whoFor(game, session, [])).toEqual({ by: 'turn', ids: ['b'] });
+    expect(whoFor(game, session, ['c'])).toEqual({ by: 'selected', ids: ['c'] });
+    expect(whoArrow(session, whoFor(game, session, []))).toBe(' → Bob');
+  });
+
+  it('in an adventure: whose turn it is only with Players take turns, and only when they’re on the screen', () => {
+    const game = game3();
+    const round = newRpgRound(game);
+    game.rounds = [round];
+    const session = newSession(game);
+    session.phase = 'rpg';
+    session.currentRound = 0;
+    session.currentPickerId = 'a';
+    expect(whoFor(game, session, [], { here: ['a', 'b'] })).toEqual({ by: 'ask', ids: [] });
+    round.turns = true;
+    expect(whoFor(game, session, [], { here: ['a', 'b'] })).toEqual({ by: 'turn', ids: ['a'] });
+    expect(whoFor(game, session, [], { here: ['b', 'c'] })).toEqual({ by: 'ask', ids: [] });
+    expect(whoFor(game, session, ['c'], { here: ['b'] })).toEqual({ by: 'selected', ids: ['c'] });
+  });
+
+  it('goes by the buttons left to the host: never Everyone, the party, the selected or the picker', () => {
+    expect(picksWho({ id: '1', do: 'score', amount: 50 })).toBe(true);
+    expect(picksWho({ id: '1', do: 'score', amount: 50, who: 'ask' })).toBe(true);
+    for (const who of ['all', 'party', 'selected', 'picker'] as const) expect(picksWho({ id: '1', do: 'score', amount: 50, who })).toBe(false);
+    // (A move that's the party's by default isn't one.)
+    expect(picksWho({ id: '1', do: 'steps', steps: 2 })).toBe(false);
   });
 });

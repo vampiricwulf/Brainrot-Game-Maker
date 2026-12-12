@@ -29,7 +29,7 @@
   import { HOST_VIEWER, MASK, PANEL_VIEWER, panelViewer, STAGE_VIEWER, statSeenBy } from '../../lib/visibility';
   import { playerName } from '../../lib/session';
   import InlineAsk from './InlineAsk.svelte';
-  import { shopBuy, shopBuyer, wareName } from './shopops';
+  import { shopBuy, shopBuyer, wareName, whoBuys } from './shopops';
   import { stockAsk } from './shopask.svelte';
   import { untrack } from 'svelte';
 
@@ -151,7 +151,8 @@
   <!-- (The shop's name and the buyer on one line: in a short panel the Buy row under it stays in sight.) -->
   <div class="row">
     <b>🛒 {shop.name}</b>
-    <span class="muted small">Buyer:</span>
+    <!-- Nobody selected and no turn to go by: it asks who's buying before the first sale (HOST-UX-SPEC 4.3). -->
+    {#if buyer}<span class="muted small">Buyer:</span>{:else}<span class="small asks" data-buyer-ask>{whoBuys()}</span>{/if}
     {#each session.players as p (p.id)}
       {@const on = buyer === p.id}
       <button
@@ -275,5 +276,9 @@
   .tiny {
     font-size: 12px;
     padding: 1px 5px;
+  }
+  .asks {
+    color: var(--accent);
+    font-weight: 600;
   }
 </style>

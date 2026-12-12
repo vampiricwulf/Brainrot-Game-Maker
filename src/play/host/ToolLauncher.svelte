@@ -39,7 +39,6 @@
     session,
     dual = false,
     selected = [],
-    own,
     asking = false,
     onrolloff,
     onstopsounds,
@@ -55,8 +54,6 @@
     dual?: boolean;
     /** The players selected (the first buys in a shop opened from 🛒 Shop…). */
     selected?: string[];
-    /** Who buys in a shop opened from 🛒 Shop… with nobody selected: the RPG party's first member, the board game's turn. */
-    own?: string;
     /**
      * The panel's strip asks something (HostPanel's `asking`): in one window it lies over this row and makes it inert,
      * so the 🏦 Bank's box closes (a question of its own with it, as its Cancel).
@@ -599,20 +596,16 @@
         : '🏅 Rank: place the players best first, and give placement points as one step (Shift+Q)'}>🏅 <span class="word">Rank</span></button
     >
   {/if}
-  <!-- 🛒 Shop… in every round (RPG and board game rounds too): for the selected player, else the round's own. -->
+  <!-- 🛒 Shop… in every round (RPG and board game rounds too): for the selected player, else whose turn it is, else its box asks. -->
   <!-- (A shop with nothing in stock is left out: it would open empty on stream. The checklist says so.) -->
   {#if openShops.length}
     <!-- (A menu, not a list box: ↓ on a closed list box would open a shop on stream at once.) -->
     <button
       aria-haspopup="menu"
-      title="A shop on the stage: buy for the selected player (else {session.phase === 'rpg'
-        ? 'the party’s first player'
-        : session.phase === 'boardgame'
-          ? 'the player whose turn it is'
-          : 'the picker'}; a player’s menu has 🛒 Shop for them)"
+      title="A shop on the stage: buy for the selected player (else whose turn it is, else its box asks who’s buying; a player’s menu has 🛒 Shop for them)"
       onclick={(e) => {
         menu = null;
-        dropMenu(e, [{ heading: 'Open a shop' }, ...openShops.map((sh) => ({ label: sh.name, onclick: () => openShop(game, session, sh.id, selected, own) }))]);
+        dropMenu(e, [{ heading: 'Open a shop' }, ...openShops.map((sh) => ({ label: sh.name, onclick: () => openShop(game, session, sh.id, selected) }))]);
       }}>🛒 <span class="word">Shop…</span> ▾</button
     >
   {/if}

@@ -12,7 +12,7 @@
   import { app, hint, toast } from '../../lib/app.svelte';
   import { textOn } from '../../lib/colors';
   import { clickWord, keyNote, touchScreen } from '../../lib/touch.svelte';
-  import { describeAction, screenTargetWords, type ActionOn, type RunContext } from '../../lib/actions';
+  import { describeAction, picksWho, screenTargetWords, whoArrow, type ActionOn, type RunContext } from '../../lib/actions';
   import { teamsOn } from '../../lib/buzz';
   import { buzzerOn } from '../../lib/remote.svelte';
   import {
@@ -701,7 +701,10 @@
              place of their own: the zone's open card has another, so none is drawn twice). -->
         <div class="row acts" data-zone-turn>
           <span class="small">In <b>🌀 {turnZone.name}</b> ({turnName}):</span>
-          {#each turnZone.actions ?? [] as a (a.id)}<button class="small" onclick={() => runTurnZone(turnZone, a)}>{actText(a, 'zone')}</button>{/each}
+          <!-- (A "Host picks who" one says who it's for, the turn's player: → Ann, HOST-UX-SPEC 4.3.) -->
+          {#each turnZone.actions ?? [] as a (a.id)}<button class="small" onclick={() => runTurnZone(turnZone, a)}
+              >{actText(a, 'zone')}{picksWho(a, game) ? whoArrow(session, { by: 'picked', ids: [turnId] }) : ''}</button
+            >{/each}
         </div>
         <CardOffers {game} {session} {dual} {selected} at="zone-turn" />
       {/if}

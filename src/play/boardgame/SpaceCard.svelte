@@ -8,7 +8,18 @@
 <script lang="ts">
   import { app, toast } from '../../lib/app.svelte';
   import { textOn } from '../../lib/colors';
-  import { describeAction, needsPlayers, runAction, screenTargetWords, uniqueAsk, type ActionOn, type RunContext } from '../../lib/actions';
+  import {
+    describeAction,
+    needsPlayers,
+    picksWho,
+    runAction,
+    screenTargetWords,
+    uniqueAsk,
+    whoArrow,
+    whoFor,
+    type ActionOn,
+    type RunContext,
+  } from '../../lib/actions';
   import { teamsOn } from '../../lib/buzz';
   import { buzzerOn } from '../../lib/remote.svelte';
   import type { Action, BoardGameRound, BoardGameState, BoardSpace, BoardZone, Game, Session } from '../../lib/model';
@@ -68,7 +79,10 @@
     onpick?: (ids: string[]) => void;
   } = $props();
 
-  const who = $derived(selected.length ? selected : turnId ? [turnId] : []);
+  // Who its "Host picks who" buttons are for (HOST-UX-SPEC 4.3, whoFor): the selected players, else whose turn it is; each
+  // such button says so (→ Bob).
+  const aim = $derived(whoFor(game, session, selected));
+  const who = $derived(aim.ids.length ? aim.ids : turnId ? [turnId] : []);
   const whoNames = $derived(nameList(who.map((id) => playerName(session, id))) || 'nobody');
   const on = $derived(session.players.filter((p) => (space ? bs.positions[p.id]?.space === space.id : !!zone && bs.positions[p.id]?.zone === zone.id)));
   /** How its spaces are seen now (what the host showed: Session.reveals, hidden.ts). */
@@ -86,7 +100,9 @@
   /** (As the show has its tokens: one shown on the plates mid-show by name.) */
   const live = $derived(liveGame(game, session));
   // (One window: a Show / Hide of a map screen names it only once the party has stood on it.)
-  const actText = (a: Action, on: ActionOn) => (!dual && screenTargetWords(live, session, a)) || describeAction(live, a, on, teams, dual ? undefined : seen);
+  const actText = (a: Action, on: ActionOn) =>
+    ((!dual && screenTargetWords(live, session, a)) || describeAction(live, a, on, teams, dual ? undefined : seen)) +
+    (picksWho(a, game) ? whoArrow(session, who.length ? { by: 'picked', ids: who } : aim) : '');
   /**
    * Its passing buttons count for the last move (as the turn box's Passed buttons do): that move passed this space, or
    * landed on it (landing counts as passing), didn't go back, and the buttons are for its mover.

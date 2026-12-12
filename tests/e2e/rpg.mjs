@@ -262,6 +262,9 @@ async function secretCard() {
     await p.getByRole('button', { name: '🛒 Shop… ▾' }).click();
     await openMenu(p).getByRole('menuitem', { name: 'Market' }).click();
     await stageBoxIn(p).locator('.shop').waitFor();
+    // (Nobody selected, no turns: the shop's box asks who's buying first, HOST-UX-SPEC 4.3. Ann is.)
+    await p.locator('[data-buyer-ask]').waitFor();
+    await p.locator('[data-tool-controls] .chip[data-player-id]').first().click();
     const shopTc = p.locator('.tc', { hasText: 'Buyer:' });
     const shopStage = await stageBoxIn(p).locator('.shop').innerText();
     const shopBox = await shopTc.innerText();
@@ -439,7 +442,11 @@ async function scoreCards() {
     await p.locator('.rh .objs button', { hasText: 'Old chest' }).click();
     const chest = p.getByRole('dialog', { name: 'Object: Old chest' });
     await chest.waitFor();
-    await chest.getByRole('button', { name: '+$400', exact: true }).click();
+    // (Its +$400 "Host picks who", nobody picked or selected: it reads → ? and asks; 0 is Everyone here, HOST-UX-SPEC 4.3.)
+    await chest.getByRole('button', { name: '+$400 → ?', exact: true }).click();
+    await until(async () => (await chest.locator('[data-who-row]').innerText()).startsWith('Who is it for?'), 'the +$400 asks who');
+    await p.keyboard.press('0');
+    await chest.getByRole('button', { name: '+$400 → Ann, Bob', exact: true }).waitFor();
     await chest.getByRole('button', { name: 'Halve score', exact: true }).click();
     const chestCard = chest.locator('xpath=..').locator('[data-score-card^="wait-"]');
     await chestCard.waitFor({ timeout: 5000 });
@@ -598,7 +605,8 @@ async function turnsTaken() {
     const chest = p.getByRole('dialog', { name: 'Object: Old chest' });
     await chest.waitFor();
     const forWords = await chest.locator('.row.who').innerText();
-    await chest.getByRole('button', { name: '+$400', exact: true }).click();
+    // (Its name says who, HOST-UX-SPEC 4.3.)
+    await chest.getByRole('button', { name: '+$400 → Bob', exact: true }).click();
     const plate = (name) => stageBoxIn(p).locator('.strip .card', { hasText: name }).locator('.score');
     await until(async () => (await plate('Bob').innerText()).includes('400'), { what: 'Bob’s $400' });
     assert(
@@ -721,19 +729,20 @@ async function handGives() {
     await p.locator('.rh').waitFor();
     const objs = () => p.locator('.rh .objs').innerText();
     assert((await objs()).includes('Mario') && (await objs()).includes('Gold pile'), `Mario's pile and the Gold lie on the screen (${await objs()})`);
-    // The Chest's Crown +1, nobody picked (Ann and Bob both here): it asks, and gives nobody the Crown.
+    // The Chest's Crown +1, nobody picked (Ann and Bob both here): it reads → ?, asks on its card, and gives nobody
+    // the Crown (HOST-UX-SPEC 4.3: nobody to go to, it asks who; no longer everyone here, then the one-of-a-kind ask).
     await p.locator('.rh .objs button', { hasText: 'Chest' }).click();
     const chest = p.getByRole('dialog', { name: 'Object: Chest' });
     await chest.waitFor();
-    const crownBtn = chest.getByRole('button', { name: 'Crown +1', exact: true });
+    const crownBtn = chest.getByRole('button', { name: 'Crown +1 → ?', exact: true });
     await crownBtn.click();
-    await toastsIn(p, { hasText: 'Pick who gets Crown first' }).waitFor();
-    assert(true, 'a “Host picks who” Crown +1 with nobody picked asks: “Pick who gets Crown first”');
-    // 1 picks Ann: pressed again, it gives her the Crown.
+    await toastsIn(p, { hasText: 'Pick who it’s for first' }).waitFor();
+    await until(async () => (await chest.locator('[data-who-row]').innerText()).startsWith('Who is it for?'), 'its card asks “Who is it for?”');
+    assert(true, 'a “Host picks who” Crown +1 with nobody picked asks: “Pick who it’s for first”');
+    // 1 picks Ann: the button runs for her, giving her the Crown.
     await p.keyboard.press('1');
-    await chest.locator('.who button[aria-pressed="true"]', { hasText: 'Ann' }).waitFor();
-    await crownBtn.click();
     await toastsIn(p, { hasText: 'Chest: Crown +1: Ann' }).waitFor();
+    await chest.locator('.who button[aria-pressed="true"]', { hasText: 'Ann' }).waitFor();
     assert(true, '1 picks Ann, and the button gives her the Crown');
     await p.keyboard.press('Escape');
     await chest.waitFor({ state: 'detached' });
@@ -2211,10 +2220,13 @@ async function hiddenLooks() {
     await merchant.waitFor();
     const merchantButtons = await merchant.getByRole('button').allInnerTexts();
     assert(
-      ['💬 Talk', '🛒 Shop', 'HP −1', '+$500', '▶ Run all'].every((b) => merchantButtons.some((t) => t.trim() === b)),
-      `the Merchant's card has 💬 Talk, 🛒 Shop, its buttons and ▶ Run all (${merchantButtons.join(' | ')})`,
+      ['💬 Talk', '🛒 Shop', 'HP −1 → ?', '+$500 → ?', '▶ Run all'].every((b) => merchantButtons.some((t) => t.trim() === b)),
+      `the Merchant's card has 💬 Talk, 🛒 Shop, its buttons (nobody picked: → ?, HOST-UX-SPEC 4.3) and ▶ Run all (${merchantButtons.join(' | ')})`,
     );
+    // (Nobody picked or selected: ▶ Run all asks who on the card first; 0 is Everyone here.)
     await merchant.getByRole('button', { name: '▶ Run all', exact: true }).click();
+    await until(async () => (await merchant.locator('[data-who-row]').innerText()).startsWith('Who is it for?'), '▶ Run all with nobody picked asks who');
+    await p.keyboard.press('0');
     // (The last step's line is under the objects list, once the card is closed.)
     await merchant.getByRole('button', { name: 'Close', exact: true }).click();
     await merchant.waitFor({ state: 'detached' });
@@ -3747,6 +3759,9 @@ try {
   await page.getByRole('button', { name: '🛒 Shop… ▾' }).click();
   await openMenu(page).getByRole('menuitem').first().click();
   await page.locator('.shop').waitFor();
+  // (Nobody selected, no turns: the shop's box asks who's buying first, HOST-UX-SPEC 4.3. Player 1 is.)
+  await page.locator('[data-buyer-ask]').waitFor();
+  await page.locator('[data-tool-controls] .chip[data-player-id]').first().click();
   const shopTc = page.locator('.tc', { hasText: 'Buyer:' });
   // A right-click on a ware on the stage: 🛒 Buy for each player, then 📦 Change the stock… (asked in the shop's box).
   await page.locator('.shop [data-ware]').first().click({ button: 'right' });

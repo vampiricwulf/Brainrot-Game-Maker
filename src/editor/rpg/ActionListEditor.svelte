@@ -4,6 +4,11 @@
 -->
 <script lang="ts">
   import { tick } from 'svelte';
+  /**
+   * The Who box's "Host picks who" (`who: 'ask'`), in words that say what it does (HOST-UX-SPEC 4.3, whoFor): the
+   * selected players, else whose turn it is, else the card asks.
+   */
+  const ASK_WHO = 'Whoever is selected (else whose turn it is, else it asks)';
   import { app, editedGame, toast } from '../../lib/app.svelte';
   import { goTo } from '../../lib/nav.svelte';
   import { cardSummary } from '../../lib/partner';
@@ -81,7 +86,7 @@
     objects = [],
     board,
     addLabel = '＋ Add button',
-    askLabel = 'Host picks who',
+    askLabel = ASK_WHO,
     passing = false,
     zone = false,
     reward = false,
@@ -196,7 +201,7 @@
    * it): the same words its button says in play (actions.ts describeAction).
    */
   const cardWho = $derived<[CardWho, string][]>([
-    ['trigger', board ? spacePlayer : askLabel === 'Host picks who' ? 'Whoever set it off' : askLabel],
+    ['trigger', board ? spacePlayer : askLabel === ASK_WHO ? 'Whoever set it off' : askLabel],
     ['party', board ? 'Whoever’s turn it is' : 'The party here'],
     ['ask', 'A player you pick then'],
     ['others', 'Everyone else'],

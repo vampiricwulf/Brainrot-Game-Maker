@@ -111,8 +111,12 @@ import {
   screenTargetWords,
   targets,
   uniqueAsk,
+  picksWho,
+  whoArrow,
+  whoFor,
   type CardOffer,
   type RunContext,
+  type WhoFor,
 } from '../../lib/actions';
 import { authored, HOST_VIEWER, maskedTokenLabel, PANEL_VIEWER, panelViewer, statSeenBy, statWords, type Viewer } from '../../lib/visibility';
 import { boardNow } from '../boardgame/bgops';
@@ -134,7 +138,17 @@ import {
   type Hideable,
   type ObjectSeen,
 } from '../../lib/hidden';
-import { formatPoints, GAME_OWNER, newAudioEl, newVideoEl, type BoardGameRound, type BoardGameState, type StatField, type StatValue } from '../../lib/model';
+import {
+  formatPoints,
+  GAME_OWNER,
+  newAudioEl,
+  newVideoEl,
+  type BoardGameRound,
+  type BoardGameState,
+  type StatField,
+  type StatValue,
+  type Who,
+} from '../../lib/model';
 
 /** The RPG round being played, its world and the world's state (all undefined outside an RPG round). */
 export function rpgNow(game: Game, session: Session) {
@@ -728,11 +742,16 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
   const secret = nameSecret(found.seen, st, screen, el);
   const title = objectName(el);
   const here = session.players.filter((p) => st.positions[p.id]?.screen === screen.id).map((p) => p.id);
-  // (An adventure that takes turns, HOST-UX-SPEC 3.4: with nobody picked on the card, its buttons start on whose turn it
-  // is, when they're here.)
-  const up = rpgTurns(game, session) ? whosUp(game, session) : undefined;
-  const who = picked ?? (up && here.includes(up) ? [up] : here);
+  // Who a "Host picks who" button goes to (HOST-UX-SPEC 4.3): the players picked on the card, else the selected ones, else
+  // whose turn it is when the adventure takes turns and they're here, else nobody yet: the card asks (Everyone here is
+  // one of its choices, never the fallback). The buttons' names say who (→ Bob), so the label and the run can't differ.
+  const aim: WhoFor = whoFor(game, session, run.selected, { picked, here });
+  const who = aim.ids;
   const whoNames = names(session, who) || 'nobody';
+  // (A pile picked up with nobody picked goes to one player: whose turn it is when they're here, else the first one here
+  // with room for it.)
+  const up = rpgTurns(game, session) ? whosUp(game, session) : undefined;
+  const crowd = picked ?? (up && here.includes(up) ? [up] : here);
   const teams = !!run.teams;
   const ctx: RunContext = {
     game,
@@ -816,7 +835,7 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
     // full. Full, pickUp says so in masked words.)
     const f = pileToken(game, session, el);
     const room = (id: string) => (oneWindow && !statSeenBy(f!, PANEL_VIEWER, id)) || tokenRoom(game, session, id, f!) > 0;
-    const picker = !picked && f ? (who.find(room) ?? who[0]) : who[0];
+    const picker = !picked && f ? (crowd.find(room) ?? crowd[0]) : crowd[0];
     const pickerName = session.players.find((p) => p.id === picker)?.name ?? 'Nobody';
     const left = pileAmount(st, el);
     // (Only what fits under their max, "3 of 5 🪙 Gold"; the rest stays on the screen.)
@@ -851,7 +870,8 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
   // ones unless the host picked others there), so that one picked there gets it (HOST-UX-SPEC 1.10).
   const ctxFor = (a: Action): RunContext => (givesUnique(a, game) && 'who' in a && a.who === 'selected' ? { ...ctx, selected: picked ?? [] } : ctx);
   /** Why it can't run yet, as the button answers: nobody to run it for, or a one of a kind with several to go to. */
-  const waits = (a: Action): string | null => (needsPlayers(a, game) && !who.length ? 'Pick who it’s for first' : uniqueAsk(ctxFor(a), a));
+  const waits = (a: Action): string | null =>
+    needsPlayers(a, game) && !targets(ctxFor(a), (a as { who?: Who }).who).length ? 'Pick who it’s for first' : uniqueAsk(ctxFor(a), a);
   for (const a of list) {
     // (A doorway's ways through are its first buttons, above.)
     if (door && a.do === 'move') continue;
@@ -860,7 +880,7 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
     const wait = waits(a);
     acts.push({
       id: `a:${a.id}`,
-      label: a.do === 'shop' ? shopLabel(game, a.shop, shops) : words(a, oneWindow, true),
+      label: a.do === 'shop' ? shopLabel(game, a.shop, shops) : words(a, oneWindow, true) + (picksWho(a, game) ? whoArrow(session, aim) : ''),
       ...(wait ? { asks: 'who' as const } : {}),
       ...(shopGone ? { disabled: true, title: shopGone } : {}),
       run: () => (shopGone ? { text: shopGone } : wait ? { text: wait } : { text: runAction(ctxFor(a), a, ...said(a)) }),

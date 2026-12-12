@@ -3,10 +3,12 @@
   runs until pressed), who they're for, reveal/hide, and notes. Every change goes in the action log (undoable).
 -->
 <script lang="ts">
+  import { tick } from 'svelte';
   import { app, toast } from '../../lib/app.svelte';
   import { objectToken } from '../host/tokenfly';
   import { textOn } from '../../lib/colors';
-  import type { RunContext } from '../../lib/actions';
+  import { whoFor, type RunContext } from '../../lib/actions';
+  import { touchScreen } from '../../lib/touch.svelte';
   import type { ObjectClass, Screen, SlideElement, World, WorldState } from '../../lib/model';
   import { audienceSees, classLabel, neverShown, OBJECT_CLASSES, override } from '../../lib/rpg';
   import { objectSeen } from '../../lib/hidden';
@@ -16,7 +18,6 @@
   import InlineAsk from '../host/InlineAsk.svelte';
   import Peek from '../host/Peek.svelte';
   import { nameSecret, objectActs, objectName, objectSay, removeObject, setObjectShown, type ObjectAct } from './hostops';
-  import { rpgTurns, whosUp } from '../../lib/picker';
 
   let {
     el,
@@ -56,15 +57,18 @@
   const makeLine = $derived(objectToken(game, session, app.live, ctx.selected, el.id));
   /** Its name is a secret in one window (a step about it says “a hidden object” there: objectSay). */
   const secretName = $derived(nameSecret(from, st, screen, el));
-  // Who the buttons apply to: the players picked on this card, else the host's selected players, else everyone here.
+  // Who the "Host picks who" buttons apply to (HOST-UX-SPEC 4.3, whoFor): the players picked on this card, else the host's
+  // selected players, else whose turn it is (an adventure that takes turns, when they're here), else nobody yet: pressed,
+  // such a button asks on this card's names row (a click or a number key, Everyone here among them).
   let chosen = $state<string[] | null>(null);
   const here = $derived(session.players.filter((p) => st.positions[p.id]?.screen === screen.id).map((p) => p.id));
-  /** Picked by the host (on this card, or selected): null means nobody was, so it's for everyone here. */
+  /** Picked by the host (on this card, or selected): null means nobody was. */
   const picked = $derived(chosen ?? (ctx.selected.length ? ctx.selected : null));
-  /** In an adventure that takes turns (HOST-UX-SPEC 3.4), nobody picked: whose turn it is, when they're here. */
-  const up = $derived(rpgTurns(game, session) ? whosUp(game, session) : undefined);
-  const auto = $derived(up && here.includes(up) ? [up] : here);
-  const who = $derived(picked ?? auto);
+  const aim = $derived(whoFor(game, session, ctx.selected, { picked, here }));
+  /** Who Compare lines up against it: those the buttons are for, everyone here while nobody is. */
+  const who = $derived(aim.by === 'ask' ? here : aim.ids);
+  /** The button waiting for who it's for (pressed with nobody to go to): the names row asks. */
+  let asking = $state<string | null>(null);
   const title = $derived(objectName(el));
   /** 🫣 Peek on: its name and buttons here (in one window viewers see them too); off when the card closes. */
   let unmasked = $state(false);
@@ -107,6 +111,13 @@
   /** A button pressed: it runs (a locked doorway asks first, here), says what it did, and the card closes when it's done with. */
   function press(a: ObjectAct, anyway = false): void {
     if (a.asks === 'locked' && !anyway) return void (lockedAsk = { act: a.id });
+    // (Nobody to go to, or a one of a kind for several: the names row asks, and a pick there runs it.)
+    if (a.asks === 'who') {
+      asking = a.id;
+      const said = a.run().text;
+      if (said) toast(said, 3000);
+      return;
+    }
     const r = a.run();
     if (r.text) toast(r.text, 3000);
     if (r.close) onclose();
@@ -134,8 +145,34 @@
   }
 
   function toggle(id: string): void {
+    if (asking) return void choose([id]);
     const cur = picked ?? [];
     chosen = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+  }
+
+  /** Who it's for, picked on the names row (a name, or Everyone here): the button that asked runs for them. */
+  async function choose(ids: string[]): Promise<void> {
+    chosen = ids;
+    const id = asking;
+    asking = null;
+    if (!id) return;
+    await tick();
+    const a = acts.find((x) => x.id === id);
+    if (a) press(a);
+  }
+
+  /** While it asks: 1–9 picks that player, 0 everyone here, Esc stops asking (the card stays). */
+  function askKeys(e: KeyboardEvent): void {
+    if (!asking || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest?.('input, textarea, select, [contenteditable]')) return;
+    if (e.key === 'Escape') asking = null;
+    else if (e.key === '0') {
+      if (here.length) void choose(here);
+    } else if (/^[1-9]$/.test(e.key)) {
+      const p = session.players[+e.key - 1];
+      if (p) void choose([p.id]);
+    } else return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
   }
 
   function take(): void {
@@ -153,6 +190,8 @@
     logged(session, text, () => (override(st, el.id).stats = next), undefined, quiet);
   }
 </script>
+
+<svelte:window onkeydowncapture={askKeys} />
 
 <div class="card" role="dialog" aria-label="Object: {shownTitle}">
   <div class="row head">
@@ -205,23 +244,33 @@
           >💾 Keep for next time</button
         >{/if}
     </div>
-    <div class="row who">
-      <span class="muted small">For{picked ? '' : auto === here ? ' everyone here' : ' whose turn it is'}:</span>
-      {#each session.players as p (p.id)}
+    <div class="row who" class:asking={!!asking} data-who-row>
+      <span class="muted small" class:ask={!!asking}>{asking ? 'Who is it for?' : aim.by === 'turn' ? 'For whose turn it is:' : 'For:'}</span>
+      {#each session.players as p, i (p.id)}
         {@const on = !!picked?.includes(p.id)}
-        <!-- Everyone here (nobody picked) is outlined, not filled: clicking one picks just them. -->
+        <!-- Whose turn it is (nobody picked) is outlined, not filled: clicking one picks just them. -->
         <button
           class="chip"
-          class:auto={!picked && auto.includes(p.id)}
+          class:auto={aim.by === 'turn' && aim.ids.includes(p.id)}
           style:border-color={p.color}
           style:background={on ? p.color : undefined}
           style:color={on ? textOn(p.color) : undefined}
           aria-pressed={on}
           onclick={() => toggle(p.id)}
         >
-          {p.name}
+          {#if asking && !touchScreen.on && i < 9}<kbd aria-hidden="true">{i + 1}</kbd>{/if}{p.name}
         </button>
       {/each}
+      <!-- Everyone here: a choice, never the fallback (a button set to Everyone or The party goes to them all anyway). -->
+      <button
+        class="chip all"
+        data-everyone-here
+        disabled={!here.length}
+        aria-pressed={!!picked && here.length > 0 && here.every((id) => picked.includes(id)) && picked.length === here.length}
+        title="All {here.length} on this screen"
+        onclick={() => (asking ? void choose(here) : (chosen = [...here]))}
+        >{#if asking && !touchScreen.on}<kbd aria-hidden="true">0</kbd>{/if}Everyone here</button
+      >
     </div>
     <div class="row btns">
       {#each acts as a (a.id)}
@@ -340,6 +389,19 @@
   }
   .chip.auto {
     border-style: dashed;
+  }
+  .chip kbd {
+    margin-right: 4px;
+  }
+  /* Asking who (a button pressed with nobody to go to): the row says so. */
+  .who.asking {
+    outline: 1px dashed var(--accent);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+  .who .ask {
+    color: var(--accent);
+    font-weight: 600;
   }
   .stat {
     display: inline-flex;

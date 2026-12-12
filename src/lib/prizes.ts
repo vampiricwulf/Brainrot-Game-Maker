@@ -23,6 +23,7 @@ import {
   type StatField,
 } from './model';
 import { whoPickedTile, whosUp } from './picker';
+import { whoFor } from './actions';
 import { askedUp, clueMarks, clueSlideIndex, wagerTile } from './session';
 import { coverLabel, roundSlideOnStage, stageMoment } from './stageitems';
 import { moveToken, pileFits, pileStep, tokenCount, tokenOf, uniqueOffer } from './tokens';
@@ -250,11 +251,15 @@ export function prizeReceiver(game: Game, session: Session, selected: readonly I
 }
 
 /**
- * Who a token made in a show goes to (docs/HOST-UX-SPEC.md 2.6: the stage's 💠 Make it a token…), before the box asks: the
- * first player selected; on a tile, the one player just marked right, else whoever picked it; in a board game, whose turn
- * it is (prizeReceiver, the prizes' rule). Undefined: the box asks who.
+ * Who a token made in a show goes to (docs/HOST-UX-SPEC.md 2.6: the stage's 💠 Make it a token…), before the box asks:
+ * on a tile, the prizes' rule (prizeReceiver: the first player selected, else the one just marked right, else whoever
+ * picked it); anywhere else the one rule for "who" (HOST-UX-SPEC 4.3, whoFor): the first player selected, else whose
+ * turn it is (a board game, an adventure that takes turns). Undefined: the box asks who.
  */
-export const whoGets = (game: Game, session: Session, selected: readonly Id[]): Id | undefined => prizeReceiver(game, session, selected);
+export function whoGets(game: Game, session: Session, selected: readonly Id[]): Id | undefined {
+  if (session.phase === 'clue') return prizeReceiver(game, session, selected);
+  return whoFor(game, session, selected).ids[0];
+}
 
 /**
  * Nothing is over the stage now, so viewers see what's on it: no pop-up question, no tool, scores, shop or slide pop-up

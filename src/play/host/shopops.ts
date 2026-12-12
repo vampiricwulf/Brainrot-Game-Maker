@@ -3,7 +3,9 @@ import { app, toast } from '../../lib/app.svelte';
 import { newId, type Game, type Session } from '../../lib/model';
 import { blip, type Live } from '../../lib/live';
 import { playerName } from '../../lib/session';
+import { whoFor } from '../../lib/actions';
 import { whosUp } from '../../lib/picker';
+import { touchScreen } from '../../lib/touch.svelte';
 import { buy, formatPrice, logged, shopCurrency, shopPrice, shownStock, statFields, wareOf } from '../../lib/toolset';
 import { authored, liveGame, maskedTokenLabel, tokenHeading, tokenWords } from '../../lib/tokens';
 import { HOST_VIEWER, PANEL_VIEWER, panelViewer, STAGE_VIEWER, statSeenBy } from '../../lib/visibility';
@@ -11,25 +13,31 @@ import type { MenuEntry } from '../../lib/menustate.svelte';
 
 type ShopOverlay = Extract<NonNullable<Live['overlay']>, { kind: 'shop' }>;
 
-/** The buyer: the one chosen, else the first selected player, else the first player. */
+/**
+ * The buyer: the one chosen, else the first selected player; else nobody yet, and the shop's box asks who's buying before
+ * the first sale (HOST-UX-SPEC 4.3: never the first player by default).
+ */
 export function shopBuyer(o: ShopOverlay, session: Session, selected: string[]): string | undefined {
   const here = (id?: string) => (id && session.players.some((p) => p.id === id) ? id : undefined);
-  return here(o.buyer) ?? here(selected[0]) ?? session.players[0]?.id;
+  return here(o.buyer) ?? here(selected[0]);
 }
 
+/** The shop's box asking who's buying: a number key picks them, or on a touch screen a tap on a name. */
+export const whoBuys = (): string => (touchScreen.on ? 'Who’s buying? Tap a name' : 'Who’s buying? (1–9)');
+
 /**
- * Who buys in a shop just opened: the first selected player, else the round's own (`own`: the RPG party's first member,
- * the board game's player whose turn it is), else whoever's up (the picker), else the first player.
+ * Who buys in a shop just opened (HOST-UX-SPEC 4.3, whoFor's rule): the first selected player, else whose turn it is (a
+ * board game's; an adventure's that takes turns; on a board, the picker's: who's up); else nobody yet, and the shop's
+ * box asks. (Never the party's first or the first player by default.)
  */
-export function defaultBuyer(game: Game, session: Session, selected: string[], own?: string): string | undefined {
-  const here = (id?: string) => (id && session.players.some((p) => p.id === id) ? id : undefined);
-  return here(selected[0]) ?? here(own) ?? whosUp(game, session) ?? session.players[0]?.id;
+export function defaultBuyer(game: Game, session: Session, selected: string[]): string | undefined {
+  return whoFor(game, session, selected).ids[0] ?? (session.phase === 'rpg' ? undefined : whosUp(game, session));
 }
 
 /** 🛒 Shop…: shop `shopId` on the stage, in any round, for defaultBuyer's buyer (a shop that's gone: nothing). */
-export function openShop(game: Game, session: Session, shopId: string, selected: string[], own?: string): void {
+export function openShop(game: Game, session: Session, shopId: string, selected: string[]): void {
   if (!game.shops?.some((s) => s.id === shopId)) return;
-  app.live.overlay = { kind: 'shop', nonce: newId(), shopId, buyer: defaultBuyer(game, session, selected, own) };
+  app.live.overlay = { kind: 'shop', nonce: newId(), shopId, buyer: defaultBuyer(game, session, selected) };
 }
 
 /**
@@ -59,6 +67,7 @@ export function shopBuy(
 ): void {
   const shop = game.shops?.find((s) => s.id === o.shopId);
   const buyer = shopBuyer(o, session, selected);
+  if (shop && !buyer) return void toast(whoBuys(), 3000);
   if (!shop || !buyer) return;
   const live = liveGame(game, session);
   const f = wareOf(live, shop, item);

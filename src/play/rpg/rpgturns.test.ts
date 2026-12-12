@@ -110,7 +110,7 @@ describe('an adventure that takes turns (HOST-UX-SPEC 3.4)', () => {
     expect(mainStep(goCtx(off.game, off.session))).toBeNull();
   });
 
-  it('a “Host picks who” button starts on whose turn it is, when they’re here; picked on the card, those picked', () => {
+  it('a “Host picks who” button starts on whose turn it is, when they’re here; picked on the card, those picked; else it asks', () => {
     const { game, session } = setup();
     session.currentPickerId = 'p1';
     const screen = game.worlds![0].maps[0].screens[0];
@@ -127,11 +127,15 @@ describe('an adventure that takes turns (HOST-UX-SPEC 3.4)', () => {
     expect(['p0', 'p1', 'p2'].map((id) => statNumber(game, session, id, hp))).toEqual([5, 4, 5]);
     objectActs(game, session, npc.id, run, ['p2'])[0].run();
     expect(['p0', 'p1', 'p2'].map((id) => statNumber(game, session, id, hp))).toEqual([5, 4, 4]);
-    // (Without the rule: everyone here, as before.)
+    expect(objectActs(game, session, npc.id, run, null)[0].label).toBe('HP −1 → Bob');
+    // (Without the rule, nobody picked or selected: it asks, HOST-UX-SPEC 4.3; everyone here is a choice on the card.)
     const off = setup(false);
     off.game.worlds![0].maps[0].screens[0].slide.elements.push(npc);
     off.game.statFields = [hp];
-    objectActs(off.game, off.session, npc.id, run, null)[0].run();
+    const [ask] = objectActs(off.game, off.session, npc.id, run, null);
+    expect([ask.label, ask.asks, ask.run().text]).toEqual(['HP −1 → ?', 'who', 'Pick who it’s for first']);
+    expect(['p0', 'p1', 'p2'].map((id) => statNumber(off.game, off.session, id, hp))).toEqual([5, 5, 5]);
+    objectActs(off.game, off.session, npc.id, run, ['p0', 'p1', 'p2'])[0].run();
     expect(['p0', 'p1', 'p2'].map((id) => statNumber(off.game, off.session, id, hp))).toEqual([4, 4, 4]);
   });
 

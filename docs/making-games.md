@@ -206,7 +206,8 @@ lands there.
 ## The RPG map
 
 - The round's tick **Players take turns**: in play the stage shows whose turn it is, the blue button is Next turn ▶, and
-  dice, shops and "Host picks who" buttons start on that player. Off, an adventure has no turns, as before.
+  dice, shops and buttons left to the host (Whoever is selected, else whose turn it is, else it asks) start on that
+  player. Off, an adventure has no turns, as before.
 - Click a ＋ to add a screen. The ＋ column past the map's right edge and the ＋ row under it grow the map (up to 16×16).
 - Drag a screen to move or swap it; dropping past the edge grows the map.
 - Pictures dropped on the map become screens.
@@ -216,6 +217,11 @@ lands there.
 - A button's **👁 Show to viewers** / **🙈 Hide from viewers** can aim at a screen (under **Screens (the viewers’ map)**):
   it puts that screen on the viewers' map before anyone gets there (“you read the old map: the Cave appears”), or takes
   it off. It does nothing on a map hidden from viewers. In one window the button never names a screen nobody has visited.
+- A button's **Who** says who it is for. **Whoever is selected (else whose turn it is, else it asks)** (in older
+  versions "Host picks who") goes to the players the host picked on the card, else the selected ones, else whose turn
+  it is (a board game; an adventure with Players take turns), else the card asks, with Everyone here among the names.
+  Its name in play says who before it's pressed (`Potion +2 → Bob`, `→ ?` when it will ask). Everyone and The party
+  never ask.
 - An object's **Buttons** are what its card offers in play, in order. A character's 💬 Talk (＋ Add dialogue slide, or ＋ Add
   button › 💬 Talk, adds it) and 🛒 Shop are buttons in the list too: move, copy or delete them like any other, and give a character more than
   one shop. Changing an object's kind keeps its buttons, except to Scenery, 🚩 Arrival point or ⛔ No-go area;

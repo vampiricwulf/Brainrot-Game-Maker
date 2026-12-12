@@ -5,6 +5,9 @@
 //    box's right half; a click selects, a right-click opens the player's menu, whose turn it is wears the ★ (read out as
 //    their turn). The stage keeps the Jeopardy board's size. With the audience window the column has them two to a row;
 //    eight players in one window: two rows in sight, the rest scroll in their own box.
+// 2. One rule for "who" (4.3): an adventure that doesn't take turns, nobody selected: the Chest's "Host picks who"
+//    button reads → ? and asks on its card (2: Bob alone; 0: everyone here); with Bob selected it reads → Bob; a board
+//    game's space card reads whose turn it is; 🛒 Shop… with nobody selected and no turn asks who's buying.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
@@ -60,8 +63,11 @@ const clue = (q, a) => ({
   hostNotes: `${q} / ${a}`,
 });
 
-/** A Jeopardy board, an adventure that takes turns (a Chest) and a board game, for `n` players. */
-function game(n) {
+/**
+ * A Jeopardy board, an adventure that takes turns (a Chest; `turns` false: one that doesn't) and a board game (its
+ * Middle gives "Host picks who" +$20), for `n` players, with a Market selling Potions for points.
+ */
+function game(n, turns = true) {
   return {
     id: 'g_chips',
     version: 2,
@@ -70,13 +76,17 @@ function game(n) {
     players: NAMES.slice(0, n).map((name, i) => ({ id: `p${i + 1}`, name, color: COLORS[i] })),
     rounds: [
       { id: 'r_board', name: 'Round 1', mode: 'board', values: [100], categories: [{ id: 'cat1', name: 'Things', clues: [clue('Q1', 'A1')] }] },
-      { id: 'r_rpg', name: 'Adventure', mode: 'rpg', world: 'w1', turns: true },
+      { id: 'r_rpg', name: 'Adventure', mode: 'rpg', world: 'w1', turns },
       {
         id: 'r_bg',
         name: 'Board game',
         mode: 'boardgame',
         slide: { background: { color: '#1d5e3a' }, elements: [] },
-        spaces: [space('b0', 'Start', 300, 300, ['b1']), space('b1', 'Middle', 900, 300, ['b2']), space('b2', 'Finish', 1500, 300, [])],
+        spaces: [
+          space('b0', 'Start', 300, 300, ['b1']),
+          space('b1', 'Middle', 900, 300, ['b2'], { onLand: [{ id: 'a_mid', do: 'score', amount: 20, who: 'ask' }] }),
+          space('b2', 'Finish', 1500, 300, []),
+        ],
         mover: { kind: 'dice', dice: 'dp1' },
       },
     ],
@@ -85,7 +95,8 @@ function game(n) {
     theme: {},
     wheels: [],
     dice: [{ id: 'dp1', name: 'Move die', dice: [{ id: 'd1', sides: 6, count: 1 }], showTotal: true }],
-    statFields: [],
+    statFields: [{ id: 'potion', name: 'Potion', type: 'number', start: 0, min: 0, audience: 'sheet', symbol: '🧪' }],
+    shops: [{ id: 'sh_market', name: 'Market', currency: 'score', stock: [{ item: 'potion', price: 10, qty: null }] }],
     items: [],
     worlds: [
       {
@@ -136,10 +147,11 @@ const box = async (l) => {
  * @param {number} w
  * @param {number} h
  * @param {boolean} dual
+ * @param {boolean} [turns]
  */
-async function start(n, w, h, dual) {
-  const gameFile = resultsPath(`hostchips-${n}.json`);
-  writeFileSync(gameFile, JSON.stringify(game(n)));
+async function start(n, w, h, dual, turns = true) {
+  const gameFile = resultsPath(`hostchips-${n}${turns ? '' : '-noturns'}.json`);
+  writeFileSync(gameFile, JSON.stringify(game(n, turns)));
   const ctx = await browser.newContext({ viewport: { width: w, height: h } });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(`[${n} ${w}×${h}] ${e.message}`));
@@ -288,6 +300,81 @@ try {
       return { rows: tops.length, scrolls: b.scrollHeight > b.clientHeight, whole };
     });
     assert(m.rows === 3 && m.scrolls && m.whole === 6, `the adventure’s eight chips: three to a row, two rows whole, the third scrolls (${JSON.stringify(m)})`);
+    await ctx.close();
+  }
+
+  section('2. "Host picks who": the selected player, else whose turn it is, else it asks; the shop’s buyer too');
+  {
+    const { ctx, page } = await start(4, 1280, 800, false, false);
+    await nextRound(page, 'Adventure');
+    const rpgChips = hostPanelIn(page).locator('.rh .side > [data-host-players]');
+    await rpgChips.waitFor();
+    /** Each player's score on their chip, in seat order. */
+    const scores = () => rpgChips.locator('[data-player-row]').evaluateAll((cs) => cs.map((c) => (c.textContent?.match(/\$-?\d+/) ?? [''])[0]).join(' '));
+    const panelSelected = () => rpgChips.locator('[data-player-row] .sel[aria-pressed="true"]').count();
+    assert((await panelSelected()) === 0, 'nobody is selected to start');
+
+    // 🛒 Shop… with nobody selected, in an adventure that doesn't take turns: its box asks who's buying.
+    await page.getByRole('button', { name: '🛒 Shop… ▾' }).click();
+    await openMenu(page).getByRole('menuitem', { name: 'Market' }).click();
+    const buyerAsk = hostPanelIn(page).locator('[data-buyer-ask]');
+    await buyerAsk.waitFor();
+    assert((await buyerAsk.innerText()).trim() === 'Who’s buying? (1–9)', `the shop's box asks who's buying (${await buyerAsk.innerText()})`);
+    await page.getByRole('button', { name: /^🧪 Potion · / }).click();
+    assert((await scores()) === '$0 $0 $0 $0', `a ware pressed while it asks sells nothing (${await scores()})`);
+    await page.locator('body').press('2');
+    await buyerAsk.waitFor({ state: 'detached' });
+    const buyer = hostPanelIn(page).locator('[data-tool-controls] .chip[aria-pressed="true"]');
+    assert((await buyer.innerText()).includes('Bob'), `2: Bob is buying (${await buyer.innerText()})`);
+    await hostPanelIn(page).getByRole('button', { name: '✕ Close shop' }).click();
+    await page.locator('body').press('2');
+    await until(async () => (await panelSelected()) === 0, { what: '2 again lets Bob go' });
+
+    // The Chest's +$50, "Host picks who": nobody selected and no turns, it reads → ? and asks on its card.
+    const openChest = async () => {
+      await hostPanelIn(page).locator('[data-objects-line] button', { hasText: 'Chest' }).click();
+      await page.locator('[data-over-tools]').waitFor();
+    };
+    const card = page.locator('[data-over-tools]');
+    const pot = card.getByRole('button', { name: /^\+\$50/ });
+    await openChest();
+    assert((await pot.innerText()).trim() === '+$50 → ?', `nobody to go to: the button reads “+$50 → ?” (${await pot.innerText()})`);
+    await pot.click();
+    const whoRow = card.locator('[data-who-row]');
+    await until(async () => (await whoRow.innerText()).startsWith('Who is it for?'), { what: 'pressed, its card asks “Who is it for?”' });
+    const everyone = card.locator('[data-everyone-here]');
+    assert((await everyone.getAttribute('title')) === 'All 4 on this screen', `Everyone here is among the choices (${await everyone.getAttribute('title')})`);
+    assert((await scores()) === '$0 $0 $0 $0', `asking gives nobody anything yet (${await scores()})`);
+    await page.locator('body').press('2');
+    await until(async () => (await scores()) === '$0 $50 $0 $0', { what: '2: Bob alone gets +$50' });
+    await page.keyboard.press('Escape');
+    await card.waitFor({ state: 'detached' });
+    await openChest();
+    await pot.click();
+    await until(async () => (await whoRow.innerText()).startsWith('Who is it for?'), { what: 'opened again, nobody picked: it asks again' });
+    await page.locator('body').press('0');
+    await until(async () => (await scores()) === '$50 $100 $50 $50', { what: '0: everyone here gets +$50' });
+    await page.keyboard.press('Escape');
+    await card.waitFor({ state: 'detached' });
+
+    // With Bob selected it reads → Bob, and goes to him without asking.
+    await rpgChips.getByRole('group', { name: 'Bob', exact: true }).locator('.sel').click();
+    await openChest();
+    assert((await pot.innerText()).trim() === '+$50 → Bob', `Bob selected: the button reads “+$50 → Bob” (${await pot.innerText()})`);
+    await pot.click();
+    await until(async () => (await scores()) === '$50 $150 $50 $50', { what: 'pressed, it goes to Bob' });
+    await page.keyboard.press('Escape');
+    await card.waitFor({ state: 'detached' });
+    await rpgChips.getByRole('group', { name: 'Bob', exact: true }).locator('.sel').click();
+    await until(async () => (await panelSelected()) === 0, { what: 'Bob let go' });
+
+    // A board game: nobody selected, a space's "Host picks who" button reads whose turn it is.
+    await nextRound(page, 'Board game');
+    const spaces = hostPanelIn(page).getByRole('combobox', { name: "Open a space's card" });
+    await spaces.selectOption({ value: 'b1' });
+    const mid = page.getByRole('button', { name: /^\+\$20/ }).first();
+    await mid.waitFor();
+    assert((await mid.innerText()).trim() === '+$20 → Ann', `a board game: the space's button reads whose turn it is, “+$20 → Ann” (${await mid.innerText()})`);
     await ctx.close();
   }
 

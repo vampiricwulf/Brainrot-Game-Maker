@@ -6,7 +6,18 @@
 -->
 <script lang="ts">
   import { app, hint, toast } from '../../lib/app.svelte';
-  import { describeAction, needsPlayers, runAction, screenTargetWords, uniqueAsk, type ActionOn, type RunContext } from '../../lib/actions';
+  import {
+    describeAction,
+    needsPlayers,
+    picksWho,
+    runAction,
+    screenTargetWords,
+    uniqueAsk,
+    whoArrow,
+    whoFor,
+    type ActionOn,
+    type RunContext,
+  } from '../../lib/actions';
   import { teamsOn } from '../../lib/buzz';
   import { buzzerOn } from '../../lib/remote.svelte';
   import { spaceById, spaceShown, unrevealed } from '../../lib/boardgame';
@@ -54,6 +65,9 @@
   // (One window: a Show / Hide of a map screen names it only once the party has stood on it.)
   const actText = (a: Action, on: ActionOn, g: Game = liveNow) =>
     (!dual && screenTargetWords(g, session, a)) || describeAction(g, a, on, ctx.teams, dual ? undefined : seen);
+  /** A button's name here: what it does, and (a "Host picks who" one) who, the mover these are for (→ Ann, HOST-UX-SPEC 4.3). */
+  const label = (a: Action, on: ActionOn) =>
+    actText(a, on) + (last && picksWho(a, game) ? whoArrow(session, whoFor(game, session, selected, { picked: [last.playerId] })) : '');
   /** The landing's own list ran (by the blue button, a button here, its card…). */
   const ran = $derived(!!last && landingRan(session, last));
 
@@ -104,7 +118,7 @@
             class="small"
             disabled={done}
             title={done ? 'Run in this move' : undefined}
-            onclick={() => run(s, a, last.playerId, 'pass')}>{done ? '✓ ' : ''}{actText(a, 'pass')}</button
+            onclick={() => run(s, a, last.playerId, 'pass')}>{done ? '✓ ' : ''}{label(a, 'pass')}</button
           >{/each}
       </span>
     {/each}
@@ -130,9 +144,9 @@
             class="small"
             disabled={done}
             title={done ? 'Run in this move' : undefined}
-            onclick={() => run(landed, a, last.playerId, 'pass')}>{done ? '✓ ' : ''}{actText(a, 'pass')}</button
+            onclick={() => run(landed, a, last.playerId, 'pass')}>{done ? '✓ ' : ''}{label(a, 'pass')}</button
           >{/each}
-        {#each landOn as a (a.id)}<button class="small" onclick={() => run(landed, a, last.playerId, 'land')}>{actText(a, 'land')}</button>{/each}
+        {#each landOn as a (a.id)}<button class="small" onclick={() => run(landed, a, last.playerId, 'land')}>{label(a, 'land')}</button>{/each}
         {#if unrevealed(seen, landed)}<button class="small ghost" onclick={() => revealSpace(session, round, landed)}>👁 Show to viewers</button>{/if}
         <!-- (One window: a secret space's note waits for 👁 Show to viewers, as its name does.) -->
         {#if landed.hostNotes && !dual && !unrevealed(seen, landed)}<span class="notes">📝 {landed.hostNotes}</span>{/if}

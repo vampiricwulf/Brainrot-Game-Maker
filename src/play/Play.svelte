@@ -639,13 +639,6 @@
       openCards(who);
     });
   });
-  /** 🛒 Shop… with nobody selected buys for the round's own: the RPG party viewers follow's first player, the board game's turn. */
-  const shopOwn = $derived.by(() => {
-    const { st } = rpgNow(game, session);
-    if (st) return activeParty(st)?.members[0];
-    const { bs } = boardNow(game, session);
-    return bs ? currentPlayer(bs) : undefined;
-  });
   /**
    * Shift+I (and its menu line's 📺 Show their sheet): the first selected player's sheet on screen; again, the next
    * selected player's, then off. Where there are sheets (cardsOn).
@@ -8405,7 +8398,6 @@
             {session}
             {dual}
             {selected}
-            own={shopOwn}
             asking={panelAsking}
             onrolloff={rolloff}
             onstopsounds={soundOn ? stopSounds : undefined}

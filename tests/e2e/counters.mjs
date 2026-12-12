@@ -631,6 +631,12 @@ try {
   await toolsRowIn(page).getByRole('button', { name: '🛒 Shop… ▾' }).click();
   await openMenu(page).getByRole('menuitem', { name: 'Market' }).click();
   await stageBoxIn(page).locator('[data-ware]').first().waitFor();
+  // (Nobody selected and nobody's turn: the shop's box asks who's buying first, never the first player by itself,
+  // HOST-UX-SPEC 4.3. Ann is, picked there.)
+  const buyerAsk = hostPanelIn(page).locator('[data-buyer-ask]');
+  assert((await buyerAsk.innerText()).trim() === 'Who’s buying? (1–9)', `nobody selected, the shop's box asks who's buying (${await buyerAsk.innerText()})`);
+  await hostPanelIn(page).locator('[data-tool-controls] .chip[data-player-id]').first().click();
+  await buyerAsk.waitFor({ state: 'detached' });
   {
     // The shop over the board stops above the score bar (as the Final's wagers do): the plates stay in sight, the
     // buyer's lit, and with Tickets on her plate it doesn't say them again.
@@ -666,7 +672,7 @@ try {
     .click();
   await until(async () => (await rows().first().locator('[data-plate-chip]').allInnerTexts()).join('|').replace(/\s+/g, ' ').includes('🎟 1'));
   const bought = (await rows().first().locator('[data-plate-chip]').allInnerTexts()).map((t) => t.trim());
-  assert(bought.length === 2 && bought[1] === 'Mario 1', `Ann (the first player) buys Mario for a ticket: “🎟 1” and “Mario 1” on her plate (${bought})`);
+  assert(bought.length === 2 && bought[1] === 'Mario 1', `Ann (picked in the box) buys Mario for a ticket: “🎟 1” and “Mario 1” on her plate (${bought})`);
   assert(Math.abs((await box(stageBoxIn(page))).height - plainStage.height) < 1, 'the shop on the stage keeps its size');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Control+z');
@@ -862,6 +868,9 @@ try {
     await toolsRowIn(page).getByRole('button', { name: '🛒 Shop… ▾' }).click();
     await openMenu(page).getByRole('menuitem', { name: 'Back room' }).click();
     const shopBox = page.locator('[data-tool-controls]');
+    // (Nobody selected, nobody's turn: its box asks who's buying first, HOST-UX-SPEC 4.3. Ann is.)
+    await shopBox.locator('[data-buyer-ask]').waitFor();
+    await shopBox.locator('.chip[data-player-id]').first().click();
     const priceBox = shopBox.getByRole('spinbutton', { name: 'Price' });
     const otherPrice = async () => {
       await shopBox.locator('[data-ask][data-ready]').waitFor();

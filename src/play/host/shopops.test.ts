@@ -5,7 +5,8 @@ import { newStatField, setShown, setStat, shownStock, statNumber, stockLeft } fr
 import { newLive } from '../../lib/live';
 import { app } from '../../lib/app.svelte';
 import type { MenuEntry } from '../../lib/menustate.svelte';
-import { defaultBuyer, openShop, shopBuy, wareMenu, wareName } from './shopops';
+import { defaultBuyer, openShop, shopBuy, shopBuyer, wareMenu, wareName } from './shopops';
+import { ensureBoard, newBoardGameRound } from '../../lib/boardgame';
 
 function setup(): { game: Game; session: Session } {
   const game = newGame();
@@ -124,15 +125,33 @@ describe('a 🔒 ware in one window', () => {
 });
 
 describe('🛒 Shop… in every round', () => {
-  it('the buyer: the selected player, else the round’s own (the party’s, whose turn), else the picker, else the first', () => {
+  it('the buyer: the selected player, else whose turn it is (a board game, an adventure that takes turns, a board’s picker), else nobody: the box asks (HOST-UX-SPEC 4.3)', () => {
     const { game, session } = setup();
-    expect(defaultBuyer(game, session, ['b'], 'a')).toBe('b');
-    expect(defaultBuyer(game, session, [], 'b')).toBe('b');
+    expect(defaultBuyer(game, session, ['b'])).toBe('b');
+    // (On a board, who's up: the picker. Nobody picking: nobody, never the first player.)
     session.currentPickerId = 'b';
     expect(defaultBuyer(game, session, [])).toBe('b');
-    expect(defaultBuyer(game, session, ['gone'], 'gone')).toBe('b');
+    expect(defaultBuyer(game, session, ['gone'])).toBe('b');
     session.currentPickerId = undefined;
-    expect(defaultBuyer(game, session, [])).toBe('a');
+    expect(defaultBuyer(game, session, [])).toBeUndefined();
+    // An adventure that doesn't take turns: nobody (not the party's first, nor a picker left from a board).
+    session.currentPickerId = 'b';
+    session.phase = 'rpg';
+    expect(defaultBuyer(game, session, [])).toBeUndefined();
+    // A board game: whose turn it is.
+    const round = newBoardGameRound();
+    game.rounds = [round];
+    session.phase = 'boardgame';
+    session.currentRound = 0;
+    const bs = ensureBoard(session, game, round);
+    bs.turn = bs.order.indexOf('b');
+    expect(defaultBuyer(game, session, [])).toBe('b');
+    expect(defaultBuyer(game, session, ['a'])).toBe('a');
+    // An open shop's buyer: the one chosen, else the first selected; never the first player by default.
+    const o = { kind: 'shop' as const, nonce: newId(), shopId: 'village' };
+    expect(shopBuyer(o, session, [])).toBeUndefined();
+    expect(shopBuyer(o, session, ['b'])).toBe('b');
+    expect(shopBuyer({ ...o, buyer: 'a' }, session, ['b'])).toBe('a');
   });
 
   it('opens the shop on the stage for that buyer (a shop that’s gone: nothing)', () => {

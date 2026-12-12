@@ -568,7 +568,9 @@ The tools row works at any time, in any round:
   came with it ("✔ Ann +$200 · 🎟 +1": one pop per plate). One that changes during a clue says so at the foot of the
   stage.
 - **🛒 Shop… ▾** (a game with shops; a menu of its shops) puts a shop on the stage in any round, RPG and board game rounds too, for the
-  selected player, else the round's own (the party's first, whose turn it is), else the picker. On a board it leaves
+  selected player, else whose turn it is (a board game; an adventure with Players take turns; on a board, the picker);
+  else the shop's box asks
+  "Who's buying? (1–9)" before the first sale (on a touch screen, "Tap a name"). On a board it leaves
   the plates in sight under it, the buyer's plate lit.
 - **A game's or an opponent's token** (a 🏦 Pot, the Boss's HP): one value for everyone, nobody to pick. On the
   plates, it has a plate of its own after the players' (a card of its own in RPG and board game rounds); right-click it on the stage for **− 1**, **＋ 1**,
@@ -849,9 +851,9 @@ names (**🛒 Shop…** is on the tools row).
 - **Players take turns** (the round's tick, in the editor beside its rules): the stage shows whose turn it is at its top
   ("Cat's turn", in their colour), their chip wears ★, and the blue button is **Next turn ▶** (`N`), with **◀ Previous
   turn** (`Shift+N`) beside it; each is one step for `Ctrl+Z`. It starts on the first player when the round is first
-  entered, and coming back to it keeps whose turn it was. An object's "Host picks who" buttons, with nobody picked on its
-  card, go to whose turn it is when they're on that screen ("For whose turn it is"), and a shop or a score card with
-  nobody chosen starts on them. Leaving the round stays its own click.
+  entered, and coming back to it keeps whose turn it was. An object's buttons left to the host, with nobody picked on
+  its card or selected, go to whose turn it is when they're on that screen ("For whose turn it is"), and a shop or a
+  score card with nobody chosen starts on them. Leaving the round stays its own click.
 - **Player cards** (`I`, or **👥 Their sheet** on a player's chip's menu: in 👥 Players, under each row) show tokens and
   stats. Drag a player's chip onto a party's button to have them join it. In one window a 🔒
   token's or stat's name and value wait for the card's **🫣 Peek**, held (viewers see them then too: until then it
@@ -867,7 +869,13 @@ names (**🛒 Shop…** is on the tools row).
   players' chips, over the Objects here line and the tools row, so nothing in the round's box moves and the pad, the map
   and the chips stay in reach). Both hold the same actions, such as
   picking up, going through a door, talking or shopping. ▶ Run all runs the rest, not 💬 Talk or 🛒 Shop (nor a door's
-  🚪 Go through). A "Host picks who" button that gives a one-of-a-kind token (a Crown) while several players would get
+  🚪 Go through). A button left to the host ("Host picks who" in older versions) goes to the players picked on the
+  card, else the selected ones, else whose turn it is (with Players take turns, when they're on that screen), else it
+  asks on the card: its names row reads "Who is it for?", and a click on a name or its number key (1–9) runs it for
+  them, **Everyone here** (`0`) for everyone on that screen. Its name says who before you press it: `Potion +2 → Bob`,
+  `→ Ann, Bob`, or `→ ?` when it will ask. Buttons for Everyone or The party never ask. The same on a board game's
+  space and zone cards, and its owed list, where they go to the selected players, else whose turn it is. A "Host picks
+  who" button that gives a one-of-a-kind token (a Crown) while several players would get
   it asks first ("Pick who gets Crown first"): pick one on its card (a click, or 1–9) and press it again. The same on a
   space's or a zone's card. A door's buttons come first: **🚪 Go through (party)**, **🚪 Only Ann** while players are picked on its
   card, and **🔒 Lock**. A door that leads two places has a 🚪 Go through for each, "🚪 Go through to Cave (party)"; in

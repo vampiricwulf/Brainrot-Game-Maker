@@ -1966,8 +1966,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   quiet text, “a hidden object” (objectSay: its card's buttons, rename, class, Lock, NPC stats, Reveal, Go through).
   **🛒 Shop… ▾** on the tools row (a game with shops, in every round; a menu of its shops, so an arrow key never opens
   one unseen) puts a shop on the stage, for the selected
-  player, else the round's own (the RPG party's first, the board game's turn), else who's up (the picker), else the first (shopops `openShop`,
-  `defaultBuyer`). On a board the shop stops above the plates' band (ToolOverlay `band`, as the Final's wagers do):
+  player, else whose turn it is (the board game's, an adventure's with Players take turns: `whoFor`, HOST-UX-SPEC 4.3),
+  else on a board who's up (the picker); else nobody, and the shop's box asks "Who’s buying? (1–9)" ("Tap a name" on a
+  touch screen) before the first sale (shopops `openShop`, `defaultBuyer`, `shopBuyer`). On a board the shop stops above the plates' band (ToolOverlay `band`, as the Final's wagers do):
   the plates stay in sight, the buyer's lit, and when their plate already shows what they pay with (the score, or that
   token on their plate) the shop says "Ann is shopping" in place of "Ann has 🎟 3". RPG and board game rounds keep
   the whole stage.

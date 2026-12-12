@@ -29,7 +29,7 @@ import { layerLabel } from './layerlabel';
 import { actionProblem, objectsWhere } from './refs';
 import { coveredItems } from './usage';
 import { applyScore, askedUp, nameList } from './session';
-import { whosUp } from './picker';
+import { rpgTurns, upKind, whosUp } from './picker';
 import { activeParty, findIn, moveTo, objectIn, partyOn, screenHideable, screenSaid } from './rpg';
 import { coverSlidesAgain, putShown, spaceSeen, startsHidden, type SpaceSeen } from './hidden';
 import { addStat, clampStat, logged, setStat, statFields, statValue, holderName, uniqueHolder } from './toolset';
@@ -121,6 +121,38 @@ function partyOf(ctx: RunContext) {
   if (!ctx.st) return undefined;
   return (ctx.at ? partyOn(ctx.st, ctx.at) : undefined) ?? activeParty(ctx.st);
 }
+
+/** Who a "Host picks who" button goes to (whoFor), and by which step of the rule; `ask`: nobody yet, the card asks. */
+export type WhoFor = { by: 'picked' | 'selected' | 'turn'; ids: Id[] } | { by: 'ask'; ids: [] };
+
+/**
+ * Who a button set to "Host picks who" (`who: 'ask'`, or none) goes to (HOST-UX-SPEC 4.3, the owner's answer 3): the
+ * players picked on its card (`picked`), when the host picked some there; else the selected players; else whose turn it
+ * is, when the round takes turns (a board game; an adventure with Players take turns), and, given `here` (the players on
+ * an object's screen), only when they're among them; else nobody: the card asks, "Everyone here" one of its choices.
+ * Never everyone by itself. Only players still in the game. The labels (→ Bob) and the runs read it, so they can't differ.
+ */
+export function whoFor(game: Game, session: Session, selected: readonly Id[], opts: { picked?: readonly Id[] | null; here?: readonly Id[] } = {}): WhoFor {
+  const live = (ids: readonly Id[] | null | undefined) => (ids ?? []).filter((id) => session.players.some((p) => p.id === id));
+  const picked = live(opts.picked);
+  if (picked.length) return { by: 'picked', ids: picked };
+  const sel = live(selected);
+  if (sel.length) return { by: 'selected', ids: sel };
+  const up = upKind(game, session) === 'turn' || rpgTurns(game, session) ? whosUp(game, session) : undefined;
+  if (up && (!opts.here || opts.here.includes(up))) return { by: 'turn', ids: [up] };
+  return { by: 'ask', ids: [] };
+}
+
+/**
+ * What a "Host picks who" button adds to its name, so the host sees who before pressing (HOST-UX-SPEC 4.3): " → Bob",
+ * " → Ann, Bob", or " → ?" while it would ask. Players' names only, never a secret.
+ */
+export function whoArrow(session: Pick<Session, 'players'>, w: WhoFor): string {
+  return ` → ${w.by === 'ask' ? '?' : w.ids.map((id) => session.players.find((p) => p.id === id)?.name ?? '?').join(', ')}`;
+}
+
+/** Whether a button goes by "Host picks who" (whoFor): it acts on players, and its maker left who to the host. */
+export const picksWho = (a: Action, game?: Game): boolean => ((a as { who?: Who }).who ?? 'ask') === 'ask' && needsPlayers(a, game);
 
 /** The players an action applies to. */
 export function targets(ctx: RunContext, who: Who | undefined): string[] {
@@ -803,8 +835,9 @@ export function runAction(ctx: RunContext, a: Action, label?: string, quiet?: st
     case 'shop':
       if (!a.shop) return 'No shop chosen';
       if (!game.shops?.some((s) => s.id === a.shop)) return 'That shop no longer exists';
-      // The player it's for does the buying (the host can switch the buyer in the shop).
-      live.overlay = { kind: 'shop', nonce: newId(), shopId: a.shop, buyer: targets(ctx, 'ask')[0] ?? targets(ctx, 'party')[0] };
+      // The player it's for does the buying (the host can switch the buyer in the shop); nobody yet: the shop's box asks
+      // who's buying (HOST-UX-SPEC 4.3), never the party's first by default.
+      live.overlay = { kind: 'shop', nonce: newId(), shopId: a.shop, buyer: targets(ctx, 'ask')[0] };
       return said;
     case 'timer':
       startTimer(live, a.seconds);
