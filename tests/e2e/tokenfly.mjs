@@ -7,7 +7,7 @@
 // token… alike. A tile's picture or words on the stage › 💠 Make it a token… (never on a
 // covered one until it's shown): the box, its name empty for a picture whose file is "secret-boss.png", the picker gets
 // it, it's on their plate, and the tile's 💠 Give row lists it as given; 💾 Keep for next time on its menu writes it
-// into the editor's game, the picture giving it there.
+// into the editor's game, the picture giving it there. In one window an adventure's live ✎ Edit screen names no file.
 import { pathToFileURL } from 'node:url';
 import {
   addClassicRounds,
@@ -154,6 +154,88 @@ async function play({ crown = false } = {}) {
   if (await skip.isVisible().catch(() => false)) await skip.click();
   await boardIn(stageBoxIn(page)).waitFor();
   await plates().first().waitFor();
+}
+
+/**
+ * A game of one round `round` (an adventure on the world below, or a board game), Ann, Bob and Cy, no tokens: its one
+ * screen has a picture with no name or class (its file "secret-boss.png"), words with none ("Magic Lamp") and a hidden
+ * picture with none ("hidden-thing.png"), then ▶ Play and Start in one window.
+ */
+async function playRound(/** @type {object} */ round) {
+  if (page.url().startsWith('file:')) page = await fresh();
+  await page.goto(pathToFileURL(file).href);
+  const game = {
+    id: 'g_things',
+    version: 2,
+    title: 'Things',
+    settings: {
+      currencySymbol: '$',
+      defaultTimerSeconds: 15,
+      finalTimerSeconds: 30,
+      rollOffDie: 20,
+      timerAutoStart: false,
+      roundIntro: { titleCard: false, tileFill: false, categoryReveal: 'click' },
+      maxPlayers: 8,
+    },
+    players: [
+      { id: 'p1', name: 'Ann', color: '#e6194b' },
+      { id: 'p2', name: 'Bob', color: '#3cb44b' },
+      { id: 'p3', name: 'Cy', color: '#4363d8' },
+    ],
+    rounds: [round],
+    media: [
+      { id: 'm_boss', name: 'secret-boss.png', mime: 'image/png', size: PICS.m_boss.length, kind: 'image' },
+      { id: 'm_hid', name: 'hidden-thing.png', mime: 'image/png', size: PICS.m_hid.length, kind: 'image' },
+    ],
+    audio: {},
+    theme: {},
+    wheels: [],
+    dice: [{ id: 'dp1', name: 'Move die', dice: [{ id: 'd1', sides: 6, count: 1 }], showTotal: true }],
+    statFields: [],
+    items: [],
+    worlds: [
+      {
+        id: 'w1',
+        name: 'World',
+        maps: [
+          {
+            id: 'm1',
+            name: 'Overworld',
+            cols: 1,
+            rows: 1,
+            screens: [
+              {
+                id: 'sc_0',
+                name: 'Field',
+                col: 0,
+                row: 0,
+                slide: {
+                  background: { color: '#553322' },
+                  elements: [picture('el_pic', 'm_boss', 100), words1('el_txt', 'Magic Lamp', 1100), picture('el_hid', 'm_hid', 1500, { secret: true })],
+                },
+              },
+            ],
+            visibility: 'full',
+            showExits: true,
+            revealNeighbors: true,
+            diagonals: true,
+            wrap: false,
+            transition: 'cut',
+          },
+        ],
+      },
+    ],
+  };
+  await openGameFile(page, { name: 'Things.brainrot', mimeType: 'application/zip', buffer: await packGame(game, PICS) });
+  const anyway = page.getByRole('button', { name: 'Open anyway' });
+  const opened = page.getByText(/^Opened “/);
+  await anyway.or(opened).first().waitFor();
+  if (await anyway.isVisible()) await anyway.click();
+  await opened.waitFor();
+  await page.getByRole('button', { name: '▶ Play' }).click();
+  await page.locator('.mode', { hasText: 'Single window' }).click();
+  await page.getByRole('button', { name: 'Start game ▶' }).click();
+  await plates().first().or(stageBoxIn(page).locator('[data-player-id]').first()).first().waitFor();
 }
 
 /** A player's plate's right-click menu, then its line `label`. */
@@ -395,6 +477,27 @@ try {
   assertEq(await words(tokenBox().locator('[data-token-said]')), 'Pick another name', '✎ This token…: the same answer, not “Crown” is a token already');
   assert(await tokenBox().getByRole('button', { name: 'Save' }).isDisabled(), 'its Save off');
   await page.keyboard.press('Escape');
+
+  section('One window, an adventure: ✎ Edit screen names no file (an unnamed picture’s layer, a hidden one’s)');
+  await playRound({ id: 'r_rpg', name: 'Adventure', mode: 'rpg', world: 'w1' });
+  const thing = (/** @type {string} */ id) => stageBoxIn(page).locator(`[data-thing="${id}"]`);
+  await thing('el_pic').waitFor();
+  const fold = hostPanelIn(page).locator('[data-improvise-fold]');
+  if ((await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
+  await hostPanelIn(page).getByRole('button', { name: '✎ Edit screen' }).click();
+  const liveEditor = page.getByRole('dialog', { name: / live$/ });
+  await liveEditor.waitFor();
+  await liveEditor
+    .getByText(/Picture/)
+    .first()
+    .waitFor();
+  const editorText = await liveEditor.innerText();
+  assert(
+    !/secret-boss|hidden-thing/.test(editorText) && !/secret-boss|hidden-thing/.test((await liveEditor.innerHTML()).replace(/src="[^"]*"/g, '')),
+    `the live editor names neither picture’s file (${editorText.replace(/\s+/g, ' ').slice(0, 300)})`,
+  );
+  await liveEditor.getByRole('button', { name: 'Done' }).click();
+  await liveEditor.waitFor({ state: 'detached' });
 
   assert(!errors.length, `no page errors (${errors.join(' | ')})`);
 } catch (e) {

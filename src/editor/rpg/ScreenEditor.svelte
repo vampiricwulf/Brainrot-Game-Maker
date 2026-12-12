@@ -30,7 +30,10 @@
     screen: Screen;
     slide?: Slide;
     avatars?: Box[];
-    /** ✎ Edit screen in a show in one window: viewers see it, so its New token box is the panel's (TokenPop). */
+    /**
+     * ✎ Edit screen in a show in one window: viewers see it, so its New token box is the panel's (TokenPop) and the slide
+     * editor names no file (`quiet`).
+     */
     oneWindow?: boolean;
   } = $props();
   const game = $derived(editedGame());
@@ -156,7 +159,18 @@
 </script>
 
 <!-- (Objects on a screen, as the rest of the RPG says: its 💠 Tokens ▾ adds a pile of tokens, so they aren't “items” here.) -->
-<SlideEditor slide={slide ?? screen.slide} placeholder="Click to type" fill fallbackBg="#2f6b3a" hotspots coverable="screen" {menuextras} nouns={SCREEN_NOUNS}>
+<!-- (In one window the editor is on stream: `quiet`, its layers and pickers name no file, as ✎ Edit items’ do.) -->
+<SlideEditor
+  slide={slide ?? screen.slide}
+  quiet={oneWindow}
+  placeholder="Click to type"
+  fill
+  fallbackBg="#2f6b3a"
+  hotspots
+  coverable="screen"
+  {menuextras}
+  nouns={SCREEN_NOUNS}
+>
   {#snippet objectsection(el: SlideElement)}
     <ObjectPanel {el} {world} slide={slide ?? screen.slide} {oneWindow} />
   {/snippet}

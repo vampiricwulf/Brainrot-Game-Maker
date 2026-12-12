@@ -51,6 +51,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
+- Adventure, one window: ✎ Edit screen no longer names a picture's file (an unnamed picture's layer showed its file name, on stream).
 - Board game: when a 🎲 Roll dice result's one-of-a-kind token isn't given ("Ann has Crown: not given"), the stage's line no longer says it was ("Bob rolled 3: Crown +1"); with nothing else given it says just "Bob rolled 3".
 - A 🎲 Roll dice button's result for the selected players, with nobody selected, asks who it's for and keeps the dice up, in a board game too: pick a player (1–9) and press again. The dice used to go, nothing was given, and the stage's line said it was ("Ann rolled 3: +$7").
 - Board game: Skip the turn pressed while the dice still roll no longer fills the next player's Steps box with that roll (▶ Move Bob: with Ann's roll). (00d9207)
