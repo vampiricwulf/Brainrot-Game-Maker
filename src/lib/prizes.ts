@@ -208,11 +208,12 @@ export function prizeShowing(game: Game, session: Session, live: Live): string {
 /**
  * The prizes whose entrance has begun on the stage, whatever is over it: as their slide comes up, the card on one
  * included; but as it's uncovered for one hidden outright, or a text box that types its letters (SlideView draws those then).
+ * `all`: every item of that slide, a prize or not (the stage's 💠 Make it a token…, thingInSight).
  */
-export function prizesEntering(game: Game, session: Session, live: Live): Id[] {
+export function prizesEntering(game: Game, session: Session, live: Live, all = false): Id[] {
   const fromUncovered = (el: SlideElement) => el.cover?.look === 'hidden' || (el.kind === 'text' && el.entrance?.type === 'typewriter');
   return (slideDrawn(game, session, live)?.elements ?? [])
-    .filter((el) => el.gives && !(fromUncovered(el) && hiddenNow(session, { kind: 'item', el })))
+    .filter((el) => (all || el.gives) && !(fromUncovered(el) && hiddenNow(session, { kind: 'item', el })))
     .map((el) => el.id);
 }
 

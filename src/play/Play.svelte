@@ -445,7 +445,7 @@
   import { mediaUsage, slideMediaIds } from '../lib/usage';
   import { gameSound, keyTarget, localMedia, openMediaPopup, popupFailed, remoteMedia, sounding, stopAll as stopListed } from '../lib/mediactl.svelte';
   import { registerGameFonts } from '../lib/fonts';
-  import { prizeGivenHere, prizeShowing, prizesSaid } from '../lib/prizes';
+  import { prizeClock, prizeGivenHere, prizeShowing, prizesEntering, prizesSaid, shownSecs, type PrizeClock } from '../lib/prizes';
   import { objectToken, placedToken, stageItemToken } from './host/tokenfly';
   import { inTauri, popupBlocked, toggleFullscreen } from '../lib/platform';
   import { onDestroy, onMount, setContext, tick, untrack } from 'svelte';
@@ -5702,8 +5702,25 @@
       if (on !== showingAt.on) showingAt = { on, at: Date.now() };
     });
   });
-  /** Seconds the slide on stage has been up (no slide of that kind: as long as can be). */
-  const shownSecsNow = (): number => (!showingNow ? Infinity : showingAt.on === showingNow ? (Date.now() - showingAt.at) / 1000 : 0);
+  /**
+   * When each item of that slide began its entrance on the stage, as the prizes' clock has it (GiveRow): one hidden
+   * outright, or words that type their letters, as it's uncovered, not as the slide came up.
+   */
+  const enteringNow = $derived(prizesEntering(game, session, app.live, true));
+  let placedClock: PrizeClock = { on: '', at: {} };
+  $effect(() => {
+    const [on, ids] = [showingNow, enteringNow];
+    untrack(() => (placedClock = prizeClock(placedClock, on, ids, Date.now())));
+  });
+  /**
+   * Seconds item `id` has been on its way in on the stage (no slide of that kind: as long as can be; one the clock doesn't
+   * time, not on that slide: since the slide came up).
+   */
+  const shownSecsFor = (id: string): number => {
+    if (!showingNow) return Infinity;
+    if (placedClock.on === showingNow && id in placedClock.at) return shownSecs(placedClock, showingNow, id, Date.now());
+    return showingAt.on === showingNow ? (Date.now() - showingAt.at) / 1000 : 0;
+  };
 
   // ---------- Pictures placed in the editor (a slide's, the board's), changed during the game ----------
 
@@ -5758,7 +5775,7 @@
       edit: () => editPlaced(id),
       // (In one window the full editor's layers would name the slide's files, on stream: the picture editor only.)
       advanced: dual ? () => (itemsEdit = { key, placed: true }) : undefined,
-      make: withControls(() => placedToken(game, session, app.live, selected, key, id, shownSecsNow())),
+      make: withControls(() => placedToken(game, session, app.live, selected, key, id, shownSecsFor(id))),
     });
   }
 
@@ -6391,7 +6408,7 @@
     // are where the stage is right-clicked most: the blue button's line stays first). A covered one: its cover's line, and
     // so is any covered item's cover, even over words viewers see.
     const textId = momentKey && !t.closest('[data-uncover]') ? placedUnder(e, true) : undefined;
-    const textLine = textId && momentKey ? withControls(() => placedToken(game, session, app.live, selected, momentKey!, textId, shownSecsNow())) : null;
+    const textLine = textId && momentKey ? withControls(() => placedToken(game, session, app.live, selected, momentKey!, textId, shownSecsFor(textId))) : null;
     if (textLine)
       return momentMenuAt(
         e,

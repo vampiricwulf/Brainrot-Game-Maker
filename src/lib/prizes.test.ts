@@ -269,6 +269,24 @@ describe('one that comes in late: its clock goes by the stage', () => {
     return s;
   };
 
+  it('with `all`, any item (the stage’s 💠 Make it a token…): one hidden outright is timed from when it’s uncovered', () => {
+    const s = prizeShow();
+    const live = newLive();
+    s.dud.cover = { look: 'hidden' };
+    s.dud.entrance = { type: 'fade', delay: 5, duration: 0.5 };
+    let clock = { on: '', at: {} as Record<string, number> };
+    const inSight = (sec: number) => {
+      const on = prizeShowing(s.game, s.session, live);
+      clock = prizeClock(clock, on, prizesEntering(s.game, s.session, live, true), sec * 1000);
+      return thingInSight(s.session, live, s.dud, shownSecs(clock, on, s.dud.id, sec * 1000));
+    };
+    expect(inSight(0)).toBe(false);
+    putItemShown(s.session, s.dud.id, true);
+    expect([inSight(30), inSight(31), inSight(36)]).toEqual([false, false, true]);
+    // (A prize's list goes on leaving out what gives nothing.)
+    expect(prizesEntering(s.game, s.session, live)).not.toContain(s.dud.id);
+  });
+
   it('listed once it has come in', () => {
     const at = panel(lateShow());
     expect([at(0), at(9), at(11)]).toEqual([[], [], ['p-peach']]);
