@@ -29,9 +29,12 @@
     busyZones,
     isMover,
     landingRan,
+    markPassRan,
     moveNow,
     moverDiceName,
     offBoard,
+    passOwed,
+    passRan,
     playerName,
     reorderTurns,
     revealSpace,
@@ -205,7 +208,7 @@
     if (off) return `${off}.`;
     if (moved) {
       // (The landing's actions not run yet: its buttons are below. Next turn ▶ asks first, while they aren't.)
-      const left = !!landed?.onLand?.length && !!last && !landingRan(session, last);
+      const left = (!!landed?.onLand?.length && !!last && !landingRan(session, last)) || (!!last && passOwed(round, { last }).length > 0);
       if (left && landed) return `${turnName} landed on ${shown(landed.id)}: its buttons are below, then Next turn ▶${keyNote('N')}.`;
       // (A Roll again run: Next turn comes back to them.)
       return bs.again && bs.again === turnId
@@ -299,10 +302,25 @@
     if (needsPlayers(a, game) && !who) return void hint('Pick who it’s for first');
     // (For the players picked: nobody picked, it does nothing, and the landing isn't run.)
     if ('who' in a && a.who === 'selected' && !selected.length) return void hint('Pick who it’s for first (1–9)');
-    const go = () =>
-      runAction({ ...ctx, chosen: [who] }, a, ...(bs ? spaceActText(game, seen, s, a, on, !!ctx.teams, session) : [`${s.name}: ${actText(a, on, game)}`]));
+    const words: [string, string?] = bs ? spaceActText(game, seen, s, a, on, !!ctx.teams, session) : [`${s.name}: ${actText(a, on, game)}`];
+    const go = () => runAction({ ...ctx, chosen: [who] }, a, ...words);
     // (The landing's own: it counts as run, for the check before Next turn ▶.)
-    toast(on === 'land' ? runLanding(game, session, s, go) : go(), 3000);
+    if (on === 'land') return void toast(runLanding(game, session, s, go), 3000);
+    // (A passing one: one step, with its mark, so the check doesn't ask about it and its button is ticked; an Undo takes
+    // both back.)
+    if (passRan(last, s, a)) return;
+    let said = '';
+    logged(
+      session,
+      words[0],
+      () => {
+        said = go();
+        if (bs) markPassRan(bs, s, a);
+      },
+      undefined,
+      words[1],
+    );
+    toast(said, 3000);
   }
 
   function send(to: string): void {
@@ -702,8 +720,11 @@
         <div class="row acts" data-landing {@attach (el) => (void last, el.scrollIntoView({ block: 'nearest' }))}>
           {#each passed as s (s.id)}
             <span class="muted small">Passed {shown(s.id)}:</span>
-            {#each actsShown(seen, s, s.onPass, !dual) as a (a.id)}<button class="small" onclick={() => run(s, a, last.playerId, 'pass')}
-                >{actText(a, 'pass')}</button
+            {#each actsShown(seen, s, s.onPass, !dual) as a (a.id)}{@const ran = passRan(last, s, a)}<button
+                class="small"
+                disabled={ran}
+                title={ran ? 'Run in this move' : undefined}
+                onclick={() => run(s, a, last.playerId, 'pass')}>{ran ? '✓ ' : ''}{actText(a, 'pass')}</button
               >{/each}
           {/each}
           {#if landed}
@@ -717,7 +738,12 @@
                 ? ' (counts as passing)'
                 : ''}{landOn.length || passOn.length ? ':' : '.'}</span
             >
-            {#each passOn as a (a.id)}<button class="small" onclick={() => run(landed, a, last.playerId, 'pass')}>{actText(a, 'pass')}</button>{/each}
+            {#each passOn as a (a.id)}{@const ran = passRan(last, landed, a)}<button
+                class="small"
+                disabled={ran}
+                title={ran ? 'Run in this move' : undefined}
+                onclick={() => run(landed, a, last.playerId, 'pass')}>{ran ? '✓ ' : ''}{actText(a, 'pass')}</button
+              >{/each}
             {#each landOn as a (a.id)}<button class="small" onclick={() => run(landed, a, last.playerId, 'land')}>{actText(a, 'land')}</button>{/each}
             {#if unrevealed(seen, landed)}<button class="small ghost" onclick={() => reveal(landed)}>👁 Show to viewers</button>{/if}
             <!-- (One window: a secret space's note waits for 👁 Show to viewers, as its name does.) -->

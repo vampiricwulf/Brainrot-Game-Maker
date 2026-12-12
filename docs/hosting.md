@@ -835,8 +835,11 @@ Each turn:
 1. **🎲 Roll** (`D`), or spin the movement wheel (`D` or `W`). With side dice up (a space's 🎲 Roll d6, or 🎲 Dice),
    `D` rolls those, and the move waits until they're put away (`Esc` or **Next ▶**); a side wheel the same, with `W`.
 2. **▶ Move** (`Enter`, or click the landed dice). At a fork, click the way to go.
-3. Run the space's actions from the landing box.
-4. **Next turn ▶** (`N`), the blue button. It asks first if the turn isn't played yet.
+3. Run the space's actions from the landing box, and the "when passed" ones of the spaces the move passed ("Passed
+   Start: +$200"). Once a button there has run, it's ticked (✓) and can't be pressed twice in that move.
+4. **Next turn ▶** (`N`), the blue button. It asks first if the turn isn't played yet, or if a space passed or landed on
+   still has actions that haven't run ("Ann passed Start and landed on Coin: their actions haven’t run"): its button
+   runs them all, passing first, each one step for `Ctrl+Z`, then goes on.
 
 `Shift+N` goes back a turn. Who's up is whose turn it is (a board game has no picker): `P` then a number makes it
 that player's turn, `Shift+P` is **Next turn ▶** (as `N`), and `O` (or **🏁 Roll-off: who goes first** in the stage's

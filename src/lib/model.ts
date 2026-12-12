@@ -4111,9 +4111,22 @@ export interface BoardGameState {
    * that landing's, up while it's the last move or one of `was`, the same turn's earlier landings a later move (anyone's,
    * a Back 1, a fork's stop) carries on (an Undo of the move takes it off, a Redo brings it back). Its player removed
    * from the show in another player's turn, only `turn` and `was` are left and it's nobody's, `playerId` '' (syncPlayers),
-   * so that turn's earlier landings' cards stay up.
+   * so that turn's earlier landings' cards stay up. `ranPass`: the passed spaces (the space landed on, when that counts as
+   * passing) whose "when passed" list ran in this move (bgops markPassRan, inside the step that ran it, so an Undo takes it
+   * back), or `<space>/<action>`: that one action of the list, run from its button in the turn box. Older saves have none:
+   * nothing passed counts as run, as before.
    */
-  last?: { playerId: Id; passed: Id[]; landed?: Id; turn?: number; back?: boolean; ran?: true | string; id?: Id; was?: Id[] };
+  last?: {
+    playerId: Id;
+    passed: Id[];
+    landed?: Id;
+    turn?: number;
+    back?: boolean;
+    ran?: true | string;
+    ranPass?: Id[];
+    id?: Id;
+    was?: Id[];
+  };
   /** How many times the turn has changed (Next turn, Previous turn): a move counts for the turn it was made in. */
   turns?: number;
   /** The zone on screen instead of the board (null: the board). */

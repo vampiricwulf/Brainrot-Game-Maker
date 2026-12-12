@@ -747,6 +747,31 @@ try {
   await page.getByRole('button', { name: /^▶ Move Player 2/ }).click();
   await page.locator('.acts').getByRole('button', { name: '+$100' }).click();
   assert((await page.locator('.stage .strip .card').nth(1).innerText()).includes('$100'), 'passing Start and pressing its button gives the points');
+  {
+    // Pressed, its button is ticked and can't be pressed twice; Ctrl+Z gives it back.
+    const passBtn = page.locator('.acts').getByRole('button', { name: /\+\$100/ });
+    assert(
+      (await passBtn.innerText()).startsWith('✓') && (await passBtn.isDisabled()),
+      `the Passed button is ticked once pressed (${await passBtn.innerText()})`,
+    );
+    await page.keyboard.press('Control+z'); // the points
+    await page.locator('.acts').getByRole('button', { name: '+$100', exact: true }).waitFor();
+    // Not pressed, N asks about it (a plain space landed on), and Enter runs it and goes on (HOST-UX-SPEC 1.1).
+    await page.keyboard.press('n');
+    // (“Moving…” while the piece is still on its way.)
+    await checkItem(page, 'landing').filter({ hasText: 'passed' }).waitFor();
+    const said = await checkItem(page, 'landing').innerText();
+    assert(said.includes('Player 2 passed Start: its actions haven’t run'), `N asks about what passing Start owes (${said})`);
+    await goOnCheck(page, { ready: true }).waitFor();
+    await page.keyboard.press('Enter');
+    await page.locator('.stage .turn-banner:not(:has-text("Player 2"))').waitFor();
+    assert(
+      (await page.locator('.stage .strip .card').nth(1).innerText()).includes('$100') && !(await goOnCheck(page).count()),
+      'Enter in the check gives the passing points and the turn goes on',
+    );
+    await page.keyboard.press('Control+z'); // the turn
+    await page.locator('.stage .turn-banner', { hasText: 'Player 2' }).waitFor();
+  }
 
   // Ctrl+Z undoes the last move.
   await page.keyboard.press('Control+z'); // the points

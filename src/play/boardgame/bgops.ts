@@ -293,7 +293,8 @@ export function runSpace(
   picked?: string[],
 ): string {
   const { round, bs, seen } = boardNow(game, session);
-  const list = space[which] ?? [];
+  // (Passing: what of its list a button in the turn box ran already doesn't run twice.)
+  const list = (space[which] ?? []).filter((a) => which === 'onLand' || !passRan(bs?.last, space, a));
   if (!round || !bs || !seen || !list.length) return `${space.name} has no actions`;
   const at = spacePlace(bs, space);
   // A roll, a spin or a question decides what comes next (a fight: win or lose): only that runs, and the host presses
@@ -332,6 +333,9 @@ export function runSpace(
           const r = runAction(ctx, a, ...spaceActText(game, seen, space, a, on, !!ctx.teams, session));
           return shown.includes(a) ? [r] : [];
         });
+        // (Passed in the last move: its passing ran, so the check before Next turn ▶ no longer asks, and the turn box's
+        // buttons for it are ticked. In the step: an Undo takes the mark back with what ran.)
+        if (which === 'onPass' && bs.last && (bs.last.passed.includes(space.id) || bs.last.landed === space.id)) markPassRan(bs, space);
       },
       undefined,
       quiet,
@@ -379,6 +383,43 @@ export function landingRan(session: Session, last: BoardGameState['last']): bool
   if (r === true) return true;
   const id = r.slice(r.indexOf(':') + 1);
   return r.startsWith('score:') ? session.scoreLog.some((e) => !e.undone && stepOf(e) === id) : !!session.actionLog?.some((a) => a.id === id);
+}
+
+/** What the last move's `ranPass` holds (a show saved before it, or with something else there, holds nothing). */
+const ranPassOf = (last: BoardGameState['last']): string[] =>
+  Array.isArray(last?.ranPass) ? last.ranPass.filter((x): x is string => typeof x === 'string') : [];
+
+/**
+ * One of `s`'s "when passed" actions ran in the last move: its whole list from the check or its card (runSpace), or that
+ * button in the turn box's landing row (`<space>/<action>`).
+ */
+export function passRan(last: BoardGameState['last'], s: Pick<BoardSpace, 'id'>, a: Pick<Action, 'id'>): boolean {
+  const ran = ranPassOf(last);
+  return ran.includes(s.id) || ran.includes(`${s.id}/${a.id}`);
+}
+
+/**
+ * Mark `s`'s passing list (or with `a`, that one action of it) run in the last move. Call it inside the step that ran
+ * them: an Undo of that step takes the mark back with it.
+ */
+export function markPassRan(bs: BoardGameState, s: Pick<BoardSpace, 'id'>, a?: Pick<Action, 'id'>): void {
+  const last = bs.last;
+  if (!last) return;
+  const key = a ? `${s.id}/${a.id}` : s.id;
+  const ran = ranPassOf(last);
+  if (!ran.includes(key)) last.ranPass = [...ran, key];
+}
+
+/**
+ * The spaces the last move passed whose "when passed" actions haven't all run, in the order passed: those the turn box's
+ * landing row shows as "Passed …", then the space landed on when landing there counts as passing (landing on Start
+ * still pays). None after a move back (it passes nothing).
+ */
+export function passOwed(round: BoardGameRound, bs: Pick<BoardGameState, 'last'>): BoardSpace[] {
+  const last = bs.last;
+  if (!last || last.back) return [];
+  const ids = [...last.passed.filter((id) => id !== last.landed), ...(last.landed ? [last.landed] : [])];
+  return ids.map((id) => spaceById(round, id)).filter((s): s is BoardSpace => !!s?.onPass?.length && s.onPass.some((a) => !passRan(last, s, a)));
 }
 
 /** A roll, a spin or a question: what follows depends on how it comes out. */

@@ -23,6 +23,9 @@ import {
   moverSliceWords,
   moverUp,
   offBoard,
+  markPassRan,
+  passOwed,
+  passRan,
   reorderTurns,
   revealSpace,
   setSpaceShown,
@@ -1018,6 +1021,40 @@ describe('board game: the host’s moves on the stage', () => {
     expect([bs().last?.landed, landingRan(session, bs().last)]).toEqual([round.spaces[1].id, false]);
     undoAction(session, game);
     expect([bs().last?.landed, landingRan(session, bs().last)]).toEqual([sp.id, false]);
+  });
+
+  it('a passed space’s list run by runSpace is marked run in the move, in its step: Undo clears it; a button of it is marked alone', () => {
+    const { game, session, round, bs } = playing();
+    const start = Object.assign(round.spaces[1], { name: 'Bonus' });
+    start.onPass = [{ id: 'p', do: 'score', amount: 50, who: 'ask' }];
+    const two = Object.assign(round.spaces[2], { name: 'Toll' });
+    two.onPass = [
+      { id: 't1', do: 'score', amount: -10, who: 'ask' },
+      { id: 't2', do: 'skip', who: 'ask' },
+    ];
+    moveNow(game, session, 4);
+    expect(passOwed(round, bs()).map((s) => s.name)).toEqual(['Bonus', 'Toll']);
+    runSpace(game, session, newLive(), start, ['a'], 'onPass');
+    expect([bs().last?.ranPass, passOwed(round, bs()).map((s) => s.name)]).toEqual([[start.id], ['Toll']]);
+    expect(session.scoreLog.filter((e) => !e.undone).map((e) => [e.playerId, e.delta])).toEqual([['a', 50]]);
+    // One Undo takes the points and the mark back together.
+    undoAction(session, game);
+    expect([bs().last?.ranPass, session.scoreLog.filter((e) => !e.undone)]).toEqual([undefined, []]);
+    expect(passOwed(round, bs()).map((s) => s.name)).toEqual(['Bonus', 'Toll']);
+    // One button of Toll's list (the turn box's): that one is run, the space still owes the other, which runSpace runs alone.
+    markPassRan(bs(), two, two.onPass[0]);
+    expect([passRan(bs().last, two, two.onPass[0]), passRan(bs().last, two, two.onPass[1])]).toEqual([true, false]);
+    expect(passOwed(round, bs()).map((s) => s.name)).toEqual(['Bonus', 'Toll']);
+    runSpace(game, session, newLive(), two, ['a'], 'onPass');
+    expect(session.scoreLog.filter((e) => !e.undone)).toEqual([]);
+    expect(passOwed(round, bs()).map((s) => s.name)).toEqual(['Bonus']);
+    // Landing on a space counts as passing it; a move back passes nothing; a show saved with something odd there owes all.
+    bs().last = { ...bs().last!, passed: [], landed: start.id, ranPass: undefined };
+    expect(passOwed(round, bs()).map((s) => s.name)).toEqual(['Bonus']);
+    bs().last = { ...bs().last!, back: true };
+    expect(passOwed(round, bs())).toEqual([]);
+    bs().last = { ...bs().last!, back: undefined, ranPass: 'x' as unknown as string[] };
+    expect(passOwed(round, bs()).map((s) => s.name)).toEqual(['Bonus']);
   });
 
   it('only runs the board-game actions in a board-game round', () => {

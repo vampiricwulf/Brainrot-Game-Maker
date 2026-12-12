@@ -3490,7 +3490,7 @@
     prevTurn: () => boardTurn(-1),
     boardRoll: () => moveRoll(),
     boardMove: (steps, way) => boardMoveBy(steps, way),
-    boardLanding: () => boardLanding(),
+    boardOwed: () => boardOwed(),
     rank: (id) => openRank({ id, label: coverLabelNow(slideNow, itemsNow, id) ?? '?' }),
   };
 
@@ -6720,7 +6720,7 @@
     boardMover,
     boardTurn,
     boardMoveBy,
-    boardLanding,
+    boardOwed,
     boardEditKey,
   } = midgame;
 

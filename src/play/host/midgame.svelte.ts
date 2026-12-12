@@ -15,7 +15,7 @@ import { fixedPlayers, playerFixes, type RosterRow } from '../roster';
 import { regroupAll, rpgNow } from '../rpg/hostops';
 import { currentPlayer, waysOn } from '../../lib/boardgame';
 import { spaceSeen } from '../../lib/hidden';
-import { boardNow, moveNow, moverUp, offBoard, runSpace, stepWaysHint, turnNow } from '../boardgame/bgops';
+import { boardNow, landingRan, moveNow, moverUp, offBoard, passOwed, runSpace, stepWaysHint, turnNow } from '../boardgame/bgops';
 import { boardEdit, editDeleteAll, editDisconnect, editIdle, editPicked, setEditing } from '../boardgame/boardedit.svelte';
 import type { Game, Player, Session } from '../../lib/model';
 import { tick, untrack } from 'svelte';
@@ -347,14 +347,20 @@ export function createMidgame(host: MidgameHost) {
   }
 
   /**
-   * The check's ▶ Run (or ▶ Start): the turn's landing actions, for whoever landed, as the space's ▶ Run all does; an
-   * action for the players picked goes to those picked, as the landing box's own button does (the check waits for a pick).
+   * The check's ▶ Run (or ▶ Start): what the turn's move owes, for whoever moved. First the passed spaces' "when passed"
+   * lists not run yet, in the order passed, each its own step; then the landing's actions, as the space's ▶ Run all does.
+   * An action for the players picked goes to those picked, as the landing box's own button does (the check waits for a
+   * pick).
    */
-  function boardLanding(): void {
+  function boardOwed(): void {
     const { round, bs } = boardNow(game, session);
     const last = bs?.last;
-    const sp = round && last?.landed ? round.spaces.find((x) => x.id === last.landed) : undefined;
-    if (sp && last) toast(runSpace(game, session, app.live, sp, [last.playerId], 'onLand', !dual, selected), 3000);
+    if (!round || !bs || !last) return;
+    const said: string[] = [];
+    for (const s of passOwed(round, bs)) said.push(runSpace(game, session, app.live, s, [last.playerId], 'onPass', !dual, selected));
+    const sp = last.landed ? round.spaces.find((x) => x.id === last.landed) : undefined;
+    if (sp?.onLand?.length && !landingRan(session, last)) said.push(runSpace(game, session, app.live, sp, [last.playerId], 'onLand', !dual, selected));
+    if (said.length) toast(said.join(' · '), 3000);
   }
 
   /**
@@ -417,7 +423,7 @@ export function createMidgame(host: MidgameHost) {
     boardMover,
     boardTurn,
     boardMoveBy,
-    boardLanding,
+    boardOwed,
     boardEditKey,
   };
 }

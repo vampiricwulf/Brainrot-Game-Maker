@@ -131,7 +131,7 @@ const act: GoActs = {
   prevTurn: () => did.push('prevturn'),
   boardRoll: () => did.push('boardroll'),
   boardMove: (steps, way) => did.push(`move ${steps}${way ? ` ${way}` : ''}`),
-  boardLanding: () => did.push('landing'),
+  boardOwed: () => did.push('landing'),
   rank: (id) => did.push(`rank ${id}`),
 };
 
@@ -2276,6 +2276,53 @@ describe('a board game’s turn (3.4 L)', () => {
     expect(lines(turn(at({ dual: true })).items)[0][0]).toBe('first: Ann landed on Lucky: its actions haven’t run (+$100 to Ann).');
     // Silenced for the game: it doesn't ask.
     s.goonQuiet = ['landing'];
+    expect(turn(at()).items).toEqual([]);
+  });
+
+  it('what a move passed is owed too: passing alone asks; passing and landing are one item naming both; run, it’s gone (HOST-UX-SPEC 1.1)', () => {
+    const { g, s, round, bs, at, live } = playing();
+    const start = Object.assign(round.spaces[1], { name: 'Bonus' });
+    start.onPass = [{ id: 'p', do: 'score', amount: 200, who: 'ask' }];
+    const coin = Object.assign(round.spaces[3], { name: 'Coin' });
+    // Passing owed alone (a plain space landed on): the check still asks, and its button runs it.
+    moveNow(g, s, 2);
+    let items = turn(at()).items;
+    expect(lines(items)).toEqual([['first: Ann passed Bonus: its actions haven’t run (+$200 to Ann).', '▶ Run Bonus’s actions ▶ next turn ⏎ · go']]);
+    expect([items[0].quiet, anywayLabel(open(turn(at()).st, items))]).toEqual(['landing', 'Next turn anyway: Bonus’s actions don’t run']);
+    items[0].quick[0].run();
+    expect(did).toEqual(['landing']);
+    // Run (as boardOwed runs it): nothing's left; an Undo brings it back.
+    runSpace(g, s, live, start, ['a'], 'onPass');
+    expect(turn(at()).items).toEqual([]);
+    undoAction(s, g);
+    expect(turn(at()).items.map((i) => i.id)).toEqual(['landing']);
+    // Both owed: one item, naming both, its button “▶ Run them”.
+    coin.onLand = [{ id: 'c', do: 'score', amount: 100, who: 'ask' }];
+    bs().positions.a = { space: round.spaces[0].id };
+    bs().last = undefined;
+    moveNow(g, s, 3);
+    items = turn(at()).items;
+    expect(lines(items)).toEqual([
+      ['first: Ann passed Bonus and landed on Coin: their actions haven’t run (+$200 to Ann, +$100 to Ann).', '▶ Run them ▶ next turn ⏎ · go'],
+    ]);
+    expect(anywayLabel(open(turn(at()).st, items))).toBe('Next turn anyway: their actions don’t run');
+    // Something waiting for the host: ▶ Run them, closing.
+    coin.onLand = [{ id: 'w', do: 'wheel', wheel: 'x' }];
+    items = turn(at()).items;
+    expect(lines(items)).toEqual([['first: Ann passed Bonus and landed on Coin: their actions haven’t run.', '▶ Run them ⏎ · close']]);
+    expect(items[0].quick[0].after).toBe('Their actions are on… then Next turn ▶ (N) when it’s played out');
+    // The passing ran: the landing alone is left, as before.
+    runSpace(g, s, live, start, ['a'], 'onPass');
+    expect(lines(turn(at()).items)).toEqual([['first: Ann landed on Coin: its actions haven’t run.', '▶ Run Coin’s actions ⏎ · close']]);
+    undoAction(s, g);
+    // One window: a passed secret space not shown yet is “a space”.
+    Object.assign(start, { secret: true });
+    coin.onLand = [{ id: 'c', do: 'score', amount: 100, who: 'ask' }];
+    expect(lines(turn(at()).items)[0][0]).toBe('first: Ann passed a space and landed on Coin: their actions haven’t run (+$200 to Ann, +$100 to Ann).');
+    expect(lines(turn(at({ dual: true })).items)[0][0]).toMatch(/^first: Ann passed Bonus and landed on Coin/);
+    // A move back passes nothing.
+    bs().last = { ...bs().last!, back: true };
+    coin.onLand = [];
     expect(turn(at()).items).toEqual([]);
   });
 

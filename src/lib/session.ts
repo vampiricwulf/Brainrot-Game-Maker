@@ -2676,6 +2676,12 @@ export function migrateSession(session: Session, game: Game): Session {
   }
   // 🤝 Make them normal clues is on or off (anything else there: off).
   if (session.plainPartners !== undefined && session.plainPartners !== true) delete session.plainPartners;
+  // A board game's move: the passing it ran is a list of names (anything else there goes: nothing passed counts as run).
+  for (const bs of Object.values(session.boardgames ?? {}))
+    for (const last of [bs?.last, bs?.before?.last, bs?.after?.last]) {
+      const r: unknown = last?.ranPass;
+      if (last && r !== undefined && !(Array.isArray(r) && r.every((x) => typeof x === 'string'))) delete last.ranPass;
+    }
   const finalIndex = game.rounds.findIndex((r) => r.id === FINAL_V1_ROUND_ID);
   if (finalIndex < 0) return seedIntroduced(session, game);
   for (const e of session.scoreLog ?? []) if (e.clueId === 'final') e.clueId = finalTag(FINAL_V1_ROUND_ID);

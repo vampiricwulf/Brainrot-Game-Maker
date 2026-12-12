@@ -56,7 +56,7 @@ import {
   wagerTile,
 } from '../../lib/session';
 import { isRespin, needsSource, sliceLabel } from '../../lib/tools';
-import { boardNow, decidingAction, isMover, landingRan, moverDiceName, moverResult } from '../boardgame/bgops';
+import { boardNow, decidingAction, isMover, landingRan, moverDiceName, moverResult, passOwed, passRan } from '../boardgame/bgops';
 import { awardJob } from '../flow';
 import { CHECK_GUARD_MS } from './guard';
 import type { FlowPlace } from './slots.svelte';
@@ -266,8 +266,11 @@ export type GoActs = {
   boardRoll: () => void;
   /** ▶ Move: whoever's turn it is (at a fork, the one there) this many spaces, the way `way` first. */
   boardMove: (steps: number, way?: Id) => void;
-  /** The turn's landing actions, for whoever landed (as its ▶ Run all or ▶ Start does). */
-  boardLanding: () => void;
+  /**
+   * What the turn's move owes, for whoever moved: the passed spaces' "when passed" lists not run yet, each its own step,
+   * then the landing's actions (as its ▶ Run all or ▶ Start does).
+   */
+  boardOwed: () => void;
   /** 🏅 Rank opens on this ranked cover (as uncovering it did). */
   rank: (cover: Id) => void;
 };
@@ -2034,8 +2037,8 @@ const INSTANT = new Set<Action['do']>(['score', 'stat', 'item', 'sound', 'note',
 const instant = (a: Action): boolean => INSTANT.has(a.do) && !onCard(a) && !('who' in a && a.who === 'selected');
 
 /** What a landing action gives, for its line: “+$100 to Ann”. (Never a 📝 note: host notes stay off the check.) */
-function actSay(c: GoCtx, t: Turn, a: Action, who: string): string {
-  const what = actionWords(c.game, a, 'land', false, c.dual ? undefined : spaceSeen(c.session, t.round.id));
+function actSay(c: GoCtx, t: Turn, a: Action, who: string, on: 'land' | 'pass' = 'land'): string {
+  const what = actionWords(c.game, a, on, false, c.dual ? undefined : spaceSeen(c.session, t.round.id));
   if (a.do !== 'score' && a.do !== 'stat' && a.do !== 'item') return what;
   return a.who === 'all' ? `${what} to everyone` : a.who === 'picker' ? `${what} to the picker` : `${what} to ${who}`;
 }
@@ -2168,24 +2171,32 @@ function turnItems(c: GoCtx): LeftItem[] {
 }
 
 /**
- * The turn's landing, its actions not run: every one instant, they run and the turn goes on in one click; one deciding
- * (a roll, a spin or a question whose outcome the host presses next), it's started; anything that puts something up or
- * asks who, they're run and left to play out. “Moving…” while the piece is still on its way.
+ * What the turn's move owes, not run yet: the "when passed" lists of the spaces it passed (in the order passed), then
+ * its landing's actions. Every one instant, they run and the turn goes on in one click; the landing deciding (a roll, a
+ * spin or a question whose outcome the host presses next), the passing runs and it's started; anything that puts
+ * something up or asks who, they're run and left to play out. “Moving…” while the piece is still on its way.
  */
 function landingItems(c: GoCtx, t: Turn): LeftItem[] {
   const last = t.last;
   const sp = last?.landed ? spaceById(t.round, last.landed) : undefined;
-  const list = sp?.onLand ?? [];
-  if (!last || !sp || !list.length || landingRan(c.session, last)) return [];
+  const landList = sp && last && !landingRan(c.session, last) ? (sp.onLand ?? []) : [];
+  const passes = last ? passOwed(t.round, { last }) : [];
+  if (!last || (!landList.length && !passes.length)) return [];
   const who = name(c, last.playerId);
-  const shown = spaceSay(c, t, sp.id);
-  const secret = shown === '?';
-  const whose = secret ? 'its' : `${shown}’s`;
-  const Whose = secret ? 'Its' : whose;
-  const decides = list.length > 1 ? list.find(decidingAction) : undefined;
-  const all = list.every(instant);
+  /** A space as the panel may say it: one window, a secret space not shown yet is “?”. */
+  const shownOf = (id: string) => spaceSay(c, t, id);
+  const shown = sp ? shownOf(sp.id) : '?';
+  // (One space owes: its name, or “its” while it's a secret. Several: “their”.)
+  const owing = [...passes.map((s) => s.id), ...(landList.length && sp && !passes.some((s) => s.id === sp.id) ? [sp.id] : [])];
+  const one = owing.length === 1 ? shownOf(owing[0]) : null;
+  const whose = one === null ? 'their' : one === '?' ? 'its' : `${one}’s`;
+  const Whose = whose === 'their' ? 'Their' : whose === 'its' ? 'Its' : whose;
+  const passLists = passes.map((s) => (s.onPass ?? []).filter((a) => !passRan(last, s, a)));
+  const all = [...passLists.flat(), ...landList];
+  const decides = landList.length > 1 ? landList.find(decidingAction) : undefined;
+  const instantAll = !decides && all.every(instant);
   // (An action for the players picked, with nobody picked: their number first, then Enter.)
-  const pick = list.some((a) => 'who' in a && a.who === 'selected') && !c.selected.length ? 'Pick who it’s for first (1–9)' : undefined;
+  const pick = all.some((a) => 'who' in a && a.who === 'selected') && !c.selected.length ? 'Pick who it’s for first (1–9)' : undefined;
   const base = {
     id: 'landing',
     kind: 'first' as const,
@@ -2193,34 +2204,55 @@ function landingItems(c: GoCtx, t: Turn): LeftItem[] {
     anyway: `${FLOW.nextTurn.anyway}: ${whose} actions don’t run`,
     ...(pick ? { enterSay: 'Pick who it’s for first: their number, then Enter' } : {}),
   };
-  const label = decides ? `▶ Start ${secret ? 'the space' : shown}` : all ? `▶ Run ${whose} actions ▶ next turn` : `▶ Run ${whose} actions`;
+  const label = decides
+    ? `▶ Start ${shown === '?' ? 'the space' : shown}`
+    : instantAll
+      ? whose === 'their'
+        ? '▶ Run them ▶ next turn'
+        : `▶ Run ${whose} actions ▶ next turn`
+      : whose === 'their'
+        ? '▶ Run them'
+        : `▶ Run ${whose} actions`;
+  const run = c.act.boardOwed;
   const quick = (why = pick): Quick =>
     decides
       ? {
           label,
           enter: true,
           then: 'close',
-          run: c.act.boardLanding,
-          after: `${Whose} ${decideWord(decides)}… press the outcome, then ${FLOW.nextTurn.label}${keyNote('N')}`,
+          run,
+          after: `${shown === '?' ? 'Its' : `${shown}’s`} ${decideWord(decides)}… press the outcome, then ${FLOW.nextTurn.label}${keyNote('N')}`,
           ...(why ? { why } : {}),
-          aria: `Start ${secret ? 'the space' : shown}: its ${decideWord(decides)}`,
+          aria: `${passes.length ? 'Run what was passed, then start' : 'Start'} ${shown === '?' ? 'the space' : shown}: its ${decideWord(decides)}`,
         }
-      : all
-        ? { label, enter: true, then: 'go', run: c.act.boardLanding, ...(why ? { why } : {}), aria: `Run ${whose} actions, then the next turn` }
+      : instantAll
+        ? { label, enter: true, then: 'go', run, ...(why ? { why } : {}), aria: `Run ${whose} actions, then the next turn` }
         : {
             label,
             enter: true,
             then: 'close',
-            run: c.act.boardLanding,
+            run,
             after: `${Whose} actions are on… then ${FLOW.nextTurn.label}${keyNote('N')} when it’s played out`,
             ...(why ? { why } : {}),
             aria: `Run ${whose} actions`,
           };
   if (t.moving) return [{ ...base, text: 'Moving…', enterSay: 'Still moving: Enter once the piece is there', quick: [quick('Still moving')] }];
-  const gives = all ? list.filter((a) => a.do !== 'note').map((a) => actSay(c, t, a, who)) : [];
-  const text = decides
-    ? `${who} landed on ${shown}: its ${decideWord(decides)} ${decides.do === 'question' ? 'hasn’t been asked' : 'hasn’t happened'}.`
-    : `${who} landed on ${shown}: its actions haven’t run${gives.length ? ` (${gives.join(', ')})` : ''}.`;
+  const gives = instantAll
+    ? [
+        ...passLists.flatMap((l) => l.filter((a) => a.do !== 'note').map((a) => actSay(c, t, a, who, 'pass'))),
+        ...landList.filter((a) => a.do !== 'note').map((a) => actSay(c, t, a, who)),
+      ]
+    : [];
+  // (Passed, a secret space not shown yet is “a space”; the space landed on is said where it was landed on.)
+  const passedNames = passes.filter((s) => s.id !== last.landed).map((s) => (shownOf(s.id) === '?' ? 'a space' : shownOf(s.id)));
+  const did = [
+    ...(passedNames.length ? [`passed ${nameList(passedNames)}`] : []),
+    ...(sp && (landList.length || passes.some((s) => s.id === sp.id)) ? [`landed on ${shown}`] : []),
+  ].join(' and ');
+  const text =
+    decides && !passes.length
+      ? `${who} ${did}: its ${decideWord(decides)} ${decides.do === 'question' ? 'hasn’t been asked' : 'hasn’t happened'}.`
+      : `${who} ${did}: ${whose === 'their' ? 'their' : 'its'} actions haven’t run${gives.length ? ` (${gives.join(', ')})` : ''}.`;
   return [{ ...base, text, quick: [quick()] }];
 }
 /**
