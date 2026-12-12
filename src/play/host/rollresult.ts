@@ -109,10 +109,16 @@ export function runRollResult(w: ResultWhere): string | null {
     session,
     text,
     () => {
-      said = row.actions.map((a) =>
-        runAction(ctx, a, `${head}: ${panelWords(game, session, a, false, teams)}`, `${head}: ${rowWords(game, session, a, true, teams)}`),
-      );
-      say(`${rolled}: ${resultWords(game, session, row, true, teams)}`);
+      // (A one of a kind someone else holds isn't given, "Ann has Crown: not given": the line leaves it out, as a
+      // space's does; nothing left, it says the roll.)
+      const given: RollResult['actions'] = [];
+      said = row.actions.map((a) => {
+        const r = runAction(ctx, a, `${head}: ${panelWords(game, session, a, false, teams)}`, `${head}: ${rowWords(game, session, a, true, teams)}`);
+        if (!r || !r.split(' · ').every((part) => part.endsWith(': not given'))) given.push(a);
+        return r;
+      });
+      if (!given.length && row.actions.length) say(rolled);
+      else say(`${rolled}: ${resultWords(game, session, given.length === row.actions.length ? row : { ...row, actions: given }, true, teams)}`);
     },
     undefined,
     quiet === text ? undefined : quiet,

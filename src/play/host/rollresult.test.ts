@@ -12,7 +12,7 @@ import { newWheel } from '../../lib/tools';
 import { goToRound, newSession, score } from '../../lib/session';
 import { newLive } from '../../lib/live';
 import { quickDice, rollDice } from '../../lib/overlay';
-import { redoAction, stepText, undoAction } from '../../lib/toolset';
+import { newStatField, redoAction, statNumber, stepText, undoAction } from '../../lib/toolset';
 import { runAction } from '../../lib/actions';
 import { boardNow, moveNow, runZoneAction, sendNow, zoneOf, zoneRollOf } from '../boardgame/bgops';
 import { resultHead, resultWords, rollRow, rowSelfRuns, runRollResult } from './rollresult';
@@ -283,6 +283,30 @@ describe('a roll’s results in a show (HOST-UX-SPEC 3.4)', () => {
     expect([live.overlay, score(session, 'a'), score(session, 'b'), session.actionLog?.length ?? 0, bs().said]).toEqual([o, 0, 0, steps, undefined]);
     runRollResult({ ...where, selected: ['b'] });
     expect([live.overlay, score(session, 'a'), score(session, 'b')]).toEqual([null, 0, 7]);
+  });
+
+  it('a one of a kind someone else holds: not given, so the line leaves it out; nothing left, it says the roll', () => {
+    const { game, session, live, bs, where, rollFor } = playing();
+    const crown = { ...newStatField('Crown', 'number'), id: 'crown', unique: true as const };
+    const coin = { ...newStatField('Coins', 'number'), id: 'coin' };
+    game.statFields = [crown, coin];
+    const give = { id: 'cr', do: 'stat', field: 'crown', op: 'add', amount: 1, who: 'party' } as const;
+    const rows = (actions: Action[]): RollResult[] => [{ id: 'p', min: 1, actions }];
+    rollFor(3).results = rows([give]);
+    runRollResult(where);
+    expect([statNumber(game, session, 'a', crown), bs().said]).toEqual([1, 'Ann rolled 3: Crown +1']);
+    // (Bob's roll: Ann has it.)
+    const o = rollFor(3);
+    o.tagged = ['b'];
+    o.results = rows([give]);
+    expect(runRollResult(where)).toBe('Ann has Crown: not given');
+    expect([statNumber(game, session, 'b', crown), bs().said, live.overlay]).toEqual([0, 'Bob rolled 3', null]);
+    // (With another button that was given: the line says that one only.)
+    const o2 = rollFor(3);
+    o2.tagged = ['b'];
+    o2.results = rows([give, { id: 'cn', do: 'stat', field: 'coin', op: 'add', amount: 2, who: 'party' }]);
+    runRollResult(where);
+    expect([statNumber(game, session, 'b', coin), bs().said]).toEqual([2, 'Bob rolled 3: Coins +2']);
   });
 
   it('a zone’s Leaving ends the turn is true or absent', () => {
