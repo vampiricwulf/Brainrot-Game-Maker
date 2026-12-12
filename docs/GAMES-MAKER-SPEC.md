@@ -917,6 +917,12 @@ RPG toolset: avatars, tokens and stats, shops, actions, wheels and the host-conf
   Wheel spin, and a Shop space opens a shop. "When passed" and "when landed on" are separate action lists. A space's
   ↔ Move ±N, ⏭ Skip next turn and 🔁 Roll again can also be a token's Spend, a wheel slice's or a die face's (§7.10):
   a Chance wheel's "Back 3" is one press. 📍 Send to stays a space's.
+- **Spaces act by themselves** (`BoardGameRound.selfRun`, docs/HOST-UX-SPEC.md 3.3): a round rule, on for every board
+  game made from now on and the built-in templates (`newBoardGameRound` sets it); a game made before it keeps
+  confirming each space on the blue button. With it on the move roll moves the piece, and a passed or landed space's
+  list runs as the piece comes to rest when every action in it needs no judgment (points, tokens and stats, a sound, a
+  note, Show and Hide, skip a turn, roll again, a move, a send); anything else waits on the blue button. This reverses,
+  for new games only, the default of 2026-12-01 that automatic effects confirm.
 - **Off-board zones:** a Shadow Realm-style area where players are sent and stuck until they escape. It can be another
   board, or an RPG screen. A zone is a place as a space is (MERGES-3-SPEC §Z): a name, notes, its own screen and one
   plain **Buttons list** (`BoardZone.actions`; no When passed or When landed on, as nobody walks into a zone), edited in

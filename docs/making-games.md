@@ -241,6 +241,11 @@ lands there.
   or **Hidden, blurred** (its colour and picture blurred, never its name). With several selected, the tick hides them
   all, with the look beside it; their right-click menu has **🙈 Hide them in play** / **👁 Not hidden**. ✎ Edit board in
   play has the same select.
+- **Spaces act by themselves** (beside Move by and Start): on, after a roll the piece moves by itself, and points,
+  tokens, moves, skipped turns and "roll again" happen as it passes or lands, each one step `Ctrl+Z` takes back;
+  questions, shops, rolls and anything that needs a player picked still wait for the host. Off, the host runs each from
+  the blue button. It's on for every board game made from now on (＋ Add round and the built-in templates); a board game
+  made before it keeps confirming until you tick it.
 - A button's **Who** can be **Whoever’s up (★ picker, 🎲 turn)**: on a board the ★ picker, in a board game whose turn it
   is.
 - A token's **Spending one does…**, a wheel slice's and a die face's **When it lands** can move a player too: once the

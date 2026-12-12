@@ -14,6 +14,10 @@
 // 7. the finish: 🏁 Ann wins the race on the stage in her colour, in the turn banner's place; 🏆 Results ▶ wears the
 //    ring; N's first press says to click it, Enter's second plays on (Ann still on the finish, the banner stays); the
 //    way out never goes by a key. (rounds.mjs: Next: <round> ▶ the same, and its click.)
+// 8. Spaces act by themselves (HOST-UX-SPEC 3.3), a board game with the rule, its die always 2: D is a whole move, a
+//    "+$200" space runs by itself and the blue button is Next turn ▶ (D, N a whole turn); a question space waits on
+//    the blue button; Steps typed wait for Enter; "Back 3" onto the "+$200" space runs both; Ctrl+Z takes each step
+//    back, and what it took back stays owed (never runs again by itself).
 // Each step waits for what it should do; a pause only where the guard's second is the point.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -136,6 +140,41 @@ writeFileSync(
         mover: { kind: 'step' },
         spaces: [space('t0', 'Start', 700, 450, ['t1', 't2']), space('t1', 'Left', 300, 450, ['t0']), space('t2', 'Right', 1100, 450, ['t0'])],
       },
+    ],
+  }),
+);
+
+// Spaces act by themselves (flow 8): a ring of eight, its die's faces all "2"; Coin gives +$200, Quiz asks a question,
+// Back goes back 3 (onto Coin).
+const selfFile = resultsPath('boardturn-self.json');
+writeFileSync(
+  selfFile,
+  JSON.stringify({
+    ...game,
+    id: 'g_boardturn_self',
+    title: 'Board Self',
+    rounds: [
+      {
+        ...game.rounds[0],
+        selfRun: true,
+        mover: { kind: 'dice', dice: 'Two die', diceId: 'dp2' },
+        spaces: [
+          space('e0', 'Start', 300, 250, ['e1']),
+          space('e1', 'Space 1', 600, 250, ['e2']),
+          space('e2', 'Coin', 900, 250, ['e3'], { onLand: [{ id: 'el2', do: 'score', amount: 200, who: 'party' }] }),
+          space('e3', 'Space 3', 1200, 250, ['e4']),
+          space('e4', 'Quiz', 1500, 450, ['e5'], {
+            onLand: [{ id: 'el4', do: 'question', question: { background: {}, elements: [] }, answer: { background: {}, elements: [] }, value: 100 }],
+          }),
+          space('e5', 'Back', 1200, 650, ['e6'], { onLand: [{ id: 'el5', do: 'steps', steps: -3 }] }),
+          space('e6', 'Space 6', 900, 650, ['e7']),
+          space('e7', 'Space 7', 600, 650, ['e0']),
+        ],
+      },
+    ],
+    dice: [
+      ...game.dice,
+      { id: 'dp2', name: 'Two die', dice: [{ id: 'd2', sides: 6, count: 1, customFaces: Array.from({ length: 6 }, () => ({ label: '2' })) }], showTotal: true },
     ],
   }),
 );
@@ -362,6 +401,54 @@ try {
       (await won.count()) === 1 && !(await statusLineIn(page, { hasText: 'Game over' }).count()),
       'Ann still on Finish: the banner stays, and no key left the round',
     );
+    await ctx.close();
+  }
+
+  section('Spaces act by themselves: D is the move, the space runs, a question waits, Ctrl+Z takes each back');
+  {
+    const { ctx, page } = await host('self', selfFile);
+    const banner = stageBoxIn(page).locator('.turn-banner');
+    /** @param {number} n */
+    const score = async (n) => (await stageBoxIn(page).locator('.strip .card').nth(n).innerText()).replace(/\s+/g, ' ');
+    await banner.filter({ hasText: 'Ann' }).waitFor();
+    await mainButton(page, '🎲 Roll ▶').waitFor();
+    await page.keyboard.press('d');
+    await mainButton(page, 'Next turn ▶').waitFor();
+    assert((await score(0)).includes('$200'), `D: the die says 2, Ann moves onto Coin by herself and its +$200 runs (${await score(0)})`);
+    await sleep(1100);
+    await page.keyboard.press('n');
+    await banner.filter({ hasText: 'Bob' }).waitFor();
+    await page.keyboard.press('d');
+    await mainButton(page, 'Next turn ▶').waitFor();
+    assert((await score(1)).includes('$200'), 'D, N is a whole turn: Bob too, onto Coin, +$200');
+    await sleep(1100);
+    await page.keyboard.press('n');
+    await banner.filter({ hasText: 'Ann' }).waitFor();
+    await page.keyboard.press('d');
+    await mainButton(page, '▶ Start Quiz').waitFor();
+    assert(
+      !(await stageBoxIn(page).locator('[data-everyone], .ov').count()),
+      'Ann onto Quiz: its question waits on the blue button (▶ Start Quiz), nothing put up',
+    );
+    await hostPanelIn(page).locator('[data-next-also]', { hasText: 'Skip Quiz' }).click();
+    await banner.filter({ hasText: 'Bob' }).waitFor();
+    await page.getByLabel('Steps').fill('3');
+    await page.getByLabel('Steps').blur();
+    await sleep(800);
+    assert((await mainLabel(page)) === '▶ Move Bob: 3', 'Steps typed: the move waits for Enter');
+    await page.keyboard.press('Enter');
+    await until(async () => (await score(1)).includes('$400'), 'Bob onto Back: it takes him back 3, onto Coin, whose +$200 runs too');
+    assert(true, 'Steps 3, Enter: Bob onto Back, back 3 onto Coin, +$200: both by themselves');
+    await mainButton(page, 'Next turn ▶').waitFor();
+    await page.keyboard.press('Control+z');
+    await mainButton(page, '▶ Coin: +$200 ▶ next turn').waitFor();
+    assert((await score(1)).includes('$200') && !(await score(1)).includes('$400'), 'Ctrl+Z takes Coin’s +$200 back: it’s owed on the blue button');
+    await sleep(1500);
+    assert((await mainLabel(page)) === '▶ Coin: +$200 ▶ next turn', 'and it doesn’t run again by itself');
+    await page.keyboard.press('Control+z');
+    await mainButton(page, '▶ Back: Back 3 spaces ▶ next turn').waitFor();
+    assert(true, 'Ctrl+Z again takes the move back: Bob is on Back, its move owed');
+    assert(errors.length === 0, `no page errors (${errors.join(' | ')})`);
     await ctx.close();
   }
   assert(errors.length === 0, `no page errors (${errors.join(' | ')})`);

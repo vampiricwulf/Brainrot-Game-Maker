@@ -70,6 +70,19 @@ function setup(): { game: Game; round: BoardGameRound; ids: string[] } {
   return { game, round, ids };
 }
 
+describe('board game: Spaces act by themselves (HOST-UX-SPEC 3.3)', () => {
+  it('a new board has the rule; a round saved without it keeps confirming, and a wrong value goes', () => {
+    expect(newBoardGameRound('Board').selfRun).toBe(true);
+    const game = newGame();
+    const old = newBoardGameRound('Old');
+    delete old.selfRun;
+    const odd = { ...newBoardGameRound('Odd'), selfRun: 'yes' } as unknown as BoardGameRound;
+    game.rounds.push(old, odd, newBoardGameRound('New'));
+    const out = migrateGame(JSON.parse(JSON.stringify(game)));
+    expect(out.rounds.map((r) => (r as BoardGameRound).selfRun)).toEqual([undefined, undefined, true]);
+  });
+});
+
 describe('board game: moving', () => {
   it('starts everyone on Start, in player order', () => {
     const { game, round, ids } = setup();

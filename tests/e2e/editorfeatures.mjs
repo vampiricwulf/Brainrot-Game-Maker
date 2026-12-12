@@ -22,6 +22,7 @@ import {
   hostPanelIn,
   inspectorIn,
   mainButton,
+  mainLabel,
   openGameFileAnyway,
   packGame,
   png,
@@ -420,6 +421,7 @@ try {
   await page.waitForTimeout(100);
   assert(await page.evaluate(() => document.activeElement?.hasAttribute('data-round-name')), 'a template round has the focus on its name');
   assert((await page.locator('.canvas [data-space]').count()) === 20, 'the 20-space loop template has 20 spaces');
+  assert(await page.locator('[data-self-run]').isChecked(), 'and its Spaces act by themselves is on (HOST-UX-SPEC 3.3)');
   t = await tabs();
   assert(t.at(-1).includes('Final'), 'a template round goes before the Final');
   await roundTabsIn(page, { hasText: 'Jeopardy!' }).first().click({ button: 'right' });
@@ -877,40 +879,45 @@ try {
   // The round opens on its title card (N would go on from it, not to the next turn).
   await page.getByRole('button', { name: 'Start the round ▶' }).click();
   await page.locator('.title-card .round-name').waitFor({ state: 'detached' });
-  // Ann: Start + 5 lands on Go back (3 back: Space 3).
+  // The sample's board game is new: its spaces act by themselves (HOST-UX-SPEC 3.3). Ann: Start + 5 lands on Go back,
+  // whose Back 3 runs by itself: she lands on Space 3.
   await page.getByLabel('Steps').fill('5');
   await page
     .locator('.bh')
     .getByRole('button', { name: /^▶ Move Ann/ })
     .click();
-  assert((await toast()).includes('Landed on Go back'), 'Ann lands on Go back');
-  await page.locator('[data-host-panel] [data-landing]').getByRole('button', { name: 'Back 3 spaces' }).click();
-  assert((await toast()).includes('Landed on Space 3'), 'its button moves her 3 spaces back');
+  const landing = page.locator('[data-host-panel] [data-landing]');
+  await landing.filter({ hasText: 'Landed on Space 3' }).waitFor();
+  await toastsIn(page, { hasText: 'Landed on Space 3' }).waitFor();
+  assert(true, 'Ann lands on Go back, whose Back 3 runs by itself: she’s on Space 3');
+  await mainButton(page, 'Next turn ▶').waitFor();
   await page.keyboard.press('Control+z');
-  await page.waitForTimeout(200);
-  assert((await page.locator('[data-host-panel] [data-landing]').innerText()).includes('Landed on Go back'), 'Ctrl+Z undoes the move back');
-  // Its button undone, Go back's landing is owed again: the blue button names it (HOST-UX-SPEC 3.2: a move waits for the
-  // host, so ▶ Start Go back, not the next turn with it), and Skip Go back beside it goes on without running it.
-  await mainButton(page, '▶ Start Go back').waitFor({ timeout: 3000 });
+  await landing.filter({ hasText: 'Landed on Go back' }).waitFor();
+  assert(true, 'Ctrl+Z undoes the move back');
+  // Undone, Go back's landing is owed again, never run again by itself: the blue button names it (HOST-UX-SPEC 3.2: a
+  // move needs no judgment, so it runs and goes on in one press), and Skip Go back beside it goes on without running it.
+  await mainButton(page, '▶ Go back: Back 3 spaces ▶ next turn').waitFor({ timeout: 3000 });
+  await page.waitForTimeout(1200);
+  assert(
+    (await landing.innerText()).includes('Landed on Go back') && (await mainLabel(page)) === '▶ Go back: Back 3 spaces ▶ next turn',
+    'and it doesn’t run again by itself',
+  );
   await hostPanelIn(page).locator('[data-next-also]', { hasText: 'Skip Go back' }).click();
   await page.locator('.stage .turn-banner', { hasText: 'Bob' }).waitFor();
   await toastsIn(page, { hasText: 'Go back’s actions didn’t run' }).waitFor();
   assert(
     !(await goOnCheck(page).count()),
-    'Ctrl+Z of its button: the blue button is ▶ Start Go back; Skip Go back goes on to Bob, a toast saying its actions didn’t run, no check',
+    'Ctrl+Z of it: the blue button is ▶ Go back: …; Skip Go back goes on to Bob, a toast saying its actions didn’t run, no check',
   );
-  // Bob: Start + 8 is Nap time: he misses his next turn.
+  // Bob: Start + 8 is Nap time: he misses his next turn, by itself.
   await page.getByLabel('Steps').fill('8');
   await page
     .locator('.bh')
     .getByRole('button', { name: /^▶ Move Bob/ })
     .click();
-  await page.locator('[data-host-panel] [data-landing]').getByRole('button', { name: 'Skip next turn' }).click();
   // (The turn order's one line, folded: its marks are there too.)
-  assert(
-    (await page.locator('.bh [data-turn-order]').innerText()).includes('Bob ⏭'),
-    `the turn order shows Bob skips (${await page.locator('.bh [data-turn-order]').innerText()})`,
-  );
+  await page.locator('.bh [data-turn-order]', { hasText: 'Bob ⏭' }).waitFor();
+  assert(true, `the turn order shows Bob skips (${await page.locator('.bh [data-turn-order]').innerText()})`);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/boardgame-skip.png` });
   // His landing ran: N goes on (the blue button is Next turn ▶). Cat's turn: Skip the turn beside 🎲 Roll ▶ goes on, to
   // Ann, and again, passing over Bob, to Cat; nothing asks (rolling is no kind of the check's any more, HOST-UX-SPEC 3.2).
@@ -936,13 +943,12 @@ try {
   assert((await playKeys.locator('[data-quiet]').count()) === 0, 'the keys window lists nothing as not asked about');
   await page.keyboard.press('Escape');
   await playKeys.waitFor({ state: 'detached' });
-  // Cat: Start + 10 is Roll again.
+  // Cat: Start + 10 is Roll again, by itself.
   await page.getByLabel('Steps').fill('10');
   await page
     .locator('.bh')
     .getByRole('button', { name: /^▶ Move Cat/ })
     .click();
-  await page.locator('[data-host-panel] [data-landing]').getByRole('button', { name: 'Roll again' }).click();
   // It says the space's name once, and that Next turn gives Cat another go.
   const ran = await toastsIn(page, { hasText: /^Roll again/ }).innerText();
   assert(ran === 'Roll again: Cat', `the toast says Roll again once (${ran})`);

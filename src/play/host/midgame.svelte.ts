@@ -13,9 +13,26 @@ import { startStep } from '../../lib/toolset';
 import { step } from '../../lib/history.svelte';
 import { fixedPlayers, playerFixes, type RosterRow } from '../roster';
 import { regroupAll, rpgNow } from '../rpg/hostops';
-import { currentPlayer, turnPlayed, wayToward, waysNow, waysOn, type ArrowWay } from '../../lib/boardgame';
+import { currentPlayer, HOP_MS, turnPlayed, wayToward, waysNow, waysOn, type ArrowWay } from '../../lib/boardgame';
 import { spaceSeen } from '../../lib/hidden';
-import { boardNow, landerToPick, landingRan, moveNow, moverUp, offBoard, passOwed, runSpace, stepWaysHint, turnNow } from '../boardgame/bgops';
+import {
+  boardNow,
+  isMover,
+  landerToPick,
+  landingRan,
+  moveNow,
+  moveOwes,
+  moverResult,
+  moverUp,
+  offBoard,
+  passOwed,
+  runSpace,
+  SELF_RUN_MOVES,
+  SELF_RUN_STOP,
+  selfRunNow,
+  stepWaysHint,
+  turnNow,
+} from '../boardgame/bgops';
 import { boardEdit, editDeleteAll, editDisconnect, editIdle, editPicked, setEditing } from '../boardgame/boardedit.svelte';
 import type { Game, Player, Session } from '../../lib/model';
 import { tick, untrack } from 'svelte';
@@ -400,6 +417,85 @@ export function createMidgame(host: MidgameHost) {
     if (next && !owes) boardTurn(1);
   }
 
+  // ---------- Spaces act by themselves (HOST-UX-SPEC 3.3) ----------
+
+  /** After the move roll lands, the beat before the piece moves by itself: viewers read the total first. */
+  const SELF_MOVE_MS = 600;
+
+  /**
+   * The round's own roll landed (Play fills the Steps box with it): in a round whose spaces act by themselves the piece
+   * moves that many by itself, a beat later, as Enter would, one undo step. Not when the count was typed over since, the
+   * roll isn't the turn player's, they moved already, a fork waits, they're off the board, ✎ Edit board is open, or the
+   * turn is one the host took back (◀ Previous turn).
+   */
+  function selfMove(): void {
+    const nonce = toolOverlay(app.live)?.nonce;
+    setTimeout(() => {
+      const { round, bs } = boardNow(game, session);
+      if (!round?.selfRun || !bs || boardEdit.on || bs.fork || bs.after || session.intro || turnPlayed(bs)) return;
+      const o = toolOverlay(app.live);
+      if (!o || o.nonce !== nonce || !isMover(round, o) || Date.now() < overlayDoneAt(o)) return;
+      const steps = moverResult(game, round, o);
+      const who = currentPlayer(bs);
+      if (!steps || steps !== host.bgSteps || !who || offBoard(session, round, bs, who)) return;
+      if ((o.kind === 'dice' || o.kind === 'wheel') && o.tagged?.length && !o.tagged.includes(who)) return;
+      toast(moveNow(game, session, steps, undefined, undefined, !dual), 3000);
+      app.live.overlay = null;
+      host.bgSteps = null;
+    }, SELF_MOVE_MS);
+  }
+
+  /**
+   * The landings seen so far (BoardGameState.last.id): a landing is the self-run's only the first time it's seen, so an
+   * Undo or a Redo (which bring back one seen before), ◀ Previous turn, or a show resumed in the middle of a turn never
+   * runs a space by itself. The one there as this screen starts counts as seen.
+   */
+  const seenLandings = new Set<string>(untrack(() => [boardNow(game, session).bs?.last?.id ?? ''].filter(Boolean)));
+  /** A landing not run yet, and how many moves in a row spaces made this turn to get there. */
+  let selfDue = $state<{ id: string; moves: number } | null>(null);
+  /** Moves made by a self-run, by the landing they made: the next landing's count. */
+  const selfMoves = new Map<string, number>();
+  /** Ticks when the piece comes to rest. */
+  let restTick = $state(0);
+  $effect(() => {
+    const { round, bs } = boardNow(game, session);
+    const id = bs?.last?.id;
+    if (!round?.selfRun || !bs?.last || !id || seenLandings.has(id)) return;
+    seenLandings.add(id);
+    // (By hand, or in a turn taken back with ◀ Previous turn: never by itself.)
+    if (bs.last.byHand || bs.after) return;
+    selfDue = { id, moves: selfMoves.get(id) ?? 0 };
+  });
+  $effect(() => {
+    const due = selfDue;
+    if (!due) return;
+    const { round, bs } = boardNow(game, session);
+    const last = bs?.last;
+    if (!round?.selfRun || !bs || !last || last.id !== due.id) return void (selfDue = null);
+    // (A question, a tool, a pop-up, the scores or ✎ Edit board: it runs once that's put away.)
+    if (boardEdit.on || app.live.overlay || askedUp(session) || session.intro) return;
+    void restTick;
+    const hop = bs.hop;
+    const rest = hop && hop.playerId === last.playerId ? hop.at + HOP_MS * (hop.path.length - 1) : 0;
+    const wait = rest - Date.now();
+    if (wait > 0) {
+      const t = setTimeout(() => restTick++, wait + 20);
+      return () => clearTimeout(t);
+    }
+    untrack(() => {
+      selfDue = null;
+      const r = selfRunNow(game, session, app.live, !dual);
+      if (r.said.length) toast(r.said.join(' · '), 3000);
+      const now = boardNow(game, session).bs?.last;
+      if (!r.moved || !now?.id) return;
+      const moves = due.moves + 1;
+      if (moves < SELF_RUN_MOVES) return void selfMoves.set(now.id, moves);
+      // (The rest waits on the blue button: the landing is seen, so it never runs by itself.)
+      seenLandings.add(now.id);
+      if (moveOwes(session, round, now)) toast(SELF_RUN_STOP, 5000);
+    });
+  });
+
   /**
    * ✎ Edit board's keys: E starts (and ends) it; while editing, Esc lets go of what's picked (then ends it), Delete
    * deletes the picked space or link, F2 renames, and the round's moves (D, Enter, N) wait. True when the key was used.
@@ -463,5 +559,6 @@ export function createMidgame(host: MidgameHost) {
     boardMoveBy,
     boardOwed,
     boardEditKey,
+    selfMove,
   };
 }

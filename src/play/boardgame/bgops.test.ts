@@ -35,6 +35,11 @@ import {
   runLanding,
   runSpace,
   runZoneAction,
+  SELF_RUN_MOVES,
+  SELF_RUN_STOP,
+  selfRunDue,
+  selfRunNow,
+  selfRuns,
   sendNow,
   setTurn,
   sideTool,
@@ -1208,5 +1213,118 @@ describe('board game: what fills the Steps box', () => {
     // “Move back 1” goes back too: -1 and 3.
     o.roll.dice = [4, 3].map((value) => ({ sides: 6, value, face: faces[value - 1] }));
     expect(moverResult(game, round, o)).toBe(2);
+  });
+});
+
+describe('board game: spaces act by themselves (HOST-UX-SPEC 3.3)', () => {
+  /** Ann and Bob on a new board (its spaces act by themselves), Ann's turn. */
+  function selfRunning() {
+    const game = newGame();
+    game.players = ['Ann', 'Bob'].map((name, i) => ({ id: 'ab'[i], name, color: '#e6194b' }));
+    const round = newBoardGameRound('Board');
+    game.rounds.push(round);
+    const session = newSession(game);
+    goToRound(session, game, 0);
+    const bs = () => session.boardgames![round.id];
+    return { game, session, round, bs };
+  }
+
+  it('only actions that need no judgment run by themselves', () => {
+    const game = newGame();
+    const gem = newStatField('Gem', 'number');
+    const crown = { ...newStatField('Crown', 'number'), unique: true as const };
+    game.statFields = [gem, crown];
+    const yes: Action[] = [
+      { id: '1', do: 'score', amount: 100, who: 'party' },
+      { id: '2', do: 'stat', field: gem.id, op: 'add', amount: 2, who: 'party' },
+      { id: '3', do: 'sound', media: '', cue: 'right' },
+      { id: '4', do: 'note', text: 'Hi' },
+      { id: '5', do: 'reveal', next: true },
+      { id: '6', do: 'hide', win: true },
+      { id: '7', do: 'skip' },
+      { id: '8', do: 'again' },
+      { id: '9', do: 'steps', steps: -3 },
+      { id: '10', do: 'goto', zone: 'z' },
+      { id: '11', do: 'stat', field: crown.id, op: 'add', amount: 1, who: 'party' },
+    ];
+    for (const a of yes) expect(selfRuns(a, game), a.do).toBe(true);
+    const no: Action[] = [
+      { id: '1', do: 'score', amount: 100, who: 'party', card: true },
+      { id: '2', do: 'score', amount: 100, who: 'selected' },
+      { id: '3', do: 'stat', field: crown.id, op: 'add', amount: 1, who: 'ask' },
+      { id: '4', do: 'dice', dice: 'd6' },
+      { id: '5', do: 'wheel', wheel: PLAYER_WHEEL },
+      { id: '6', do: 'question', question: textSlide('Q'), answer: textSlide('A') },
+      { id: '7', do: 'shop', shop: 's' },
+      { id: '8', do: 'popup', slide: textSlide('Hi') },
+      { id: '9', do: 'timer', seconds: 10 },
+      { id: '10', do: 'card', slide: textSlide('Psst') },
+    ];
+    for (const a of no) expect(selfRuns(a, game), a.do).toBe(false);
+  });
+
+  it('a new board’s spaces act by themselves; one without the rule, a hand move and a mixed list never run', () => {
+    const { game, session, round, bs } = selfRunning();
+    expect(round.selfRun).toBe(true);
+    const s3 = round.spaces[3];
+    s3.onLand = [{ id: 'x', do: 'score', amount: 100, who: 'party' }];
+    moveNow(game, session, 3);
+    expect(selfRunDue(game, session, round, bs()).map((d) => d.space.name)).toEqual(['Space 4']);
+    // (Without the rule: none.)
+    delete round.selfRun;
+    expect(selfRunDue(game, session, round, bs())).toEqual([]);
+    round.selfRun = true;
+    // A mixed list waits whole.
+    s3.onLand.push({ id: 'q', do: 'question', question: textSlide('Q'), answer: textSlide('A') });
+    expect(selfRunDue(game, session, round, bs())).toEqual([]);
+    s3.onLand.pop();
+    // Put there by hand (once Ann's move owes nothing): never.
+    selfRunNow(game, session, newLive(), false);
+    sendNow(game, session, ['b'], { space: s3.id });
+    expect(bs().last?.byHand).toBe(true);
+    expect(selfRunDue(game, session, round, bs())).toEqual([]);
+  });
+
+  it('runs each passed list, then the landing, each its own step; Undo takes one back and it stays owed', () => {
+    const { game, session, round, bs } = selfRunning();
+    round.spaces[2].onPass = [{ id: 'p', do: 'score', amount: 10, who: 'party' }];
+    round.spaces[3].onLand = [{ id: 'l', do: 'score', amount: 100, who: 'party' }];
+    moveNow(game, session, 3);
+    const steps = session.actionLog?.length ?? 0;
+    const r = selfRunNow(game, session, newLive(), false);
+    expect(r).toEqual({ said: ['Space 3: +$10: Ann', 'Space 4: +$100: Ann'], moved: false });
+    expect(session.actionLog?.length).toBe(steps + 2);
+    expect(session.scoreLog.map((e) => e.delta)).toEqual([10, 100]);
+    expect(selfRunDue(game, session, round, bs())).toEqual([]);
+    undoAction(session, game);
+    expect(selfRunDue(game, session, round, bs()).map((d) => d.which)).toEqual(['onLand']);
+  });
+
+  it('a passing list waits whole: the landing after it waits too (nothing out of order)', () => {
+    const { game, session, round, bs } = selfRunning();
+    round.spaces[2].onPass = [{ id: 'p', do: 'dice', dice: 'd6' }];
+    round.spaces[3].onLand = [{ id: 'l', do: 'score', amount: 100, who: 'party' }];
+    moveNow(game, session, 3);
+    expect(selfRunDue(game, session, round, bs())).toEqual([]);
+  });
+
+  it('a move a space makes is a new landing to run; the space it left doesn’t land', () => {
+    const { game, session, round, bs } = selfRunning();
+    round.spaces[4].onLand = [{ id: 'b', do: 'steps', steps: -3 }];
+    round.spaces[1].onLand = [{ id: 'g', do: 'score', amount: 50, who: 'party' }];
+    moveNow(game, session, 4);
+    const first = bs().last?.id;
+    const r = selfRunNow(game, session, newLive(), false);
+    expect(r.moved).toBe(true);
+    expect(bs().last?.landed).toBe(round.spaces[1].id);
+    expect(bs().last?.id).not.toBe(first);
+    expect(selfRunDue(game, session, round, bs()).map((d) => d.space.name)).toEqual(['Space 2']);
+    selfRunNow(game, session, newLive(), false);
+    expect(session.scoreLog.map((e) => e.delta)).toEqual([50]);
+  });
+
+  it('stops after five moves in a row in one turn: SELF_RUN_MOVES', () => {
+    expect(SELF_RUN_MOVES).toBe(5);
+    expect(SELF_RUN_STOP).toBe('Stopped after 5 moves in a row: the rest is on the blue button');
   });
 });

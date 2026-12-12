@@ -845,8 +845,11 @@
     if ((r === null && words === null && landed === null) || key === bgFilledFrom) return;
     const fill = () => {
       bgFilledFrom = key;
-      if (r !== null) bgSteps = r;
-      else {
+      if (r !== null) {
+        bgSteps = r;
+        // (Spaces act by themselves: the piece moves that many, a beat later, HOST-UX-SPEC 3.3.)
+        midgame.selfMove();
+      } else {
         bgNoNumber = landed;
         if (words !== null) hint(`No number on “${words}”: type the steps (slices named “3” or “Back 2” fill them in)`);
       }

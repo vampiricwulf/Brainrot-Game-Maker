@@ -76,6 +76,9 @@ try {
     await page.getByRole('menuitem', { name: mode }).click();
     // A second screen, east of the first.
     if (String(mode).includes('RPG')) await page.getByRole('button', { name: 'Add a screen at column 2, row 1' }).click();
+    // (A new board game's spaces act by themselves, HOST-UX-SPEC 3.3, boardturn.mjs: this file plays D then Enter, the
+    // confirming path a board game made before the rule has, so the tick goes off.)
+    else await page.locator('[data-self-run]').uncheck();
   }
   await playWithPlayers(page, 3);
   await page.getByRole('button', { name: 'Start game ▶' }).click();

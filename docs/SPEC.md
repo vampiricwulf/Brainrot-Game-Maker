@@ -1579,7 +1579,15 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   something waits for the host, **▶ Run what Ann owes (3) ▶ next turn** for several spaces, then Next turn ▶; `N` and
   `Enter` press it, within a second of a press whose step changed its words only saying “Now it’s: …. Press again”;
   a small Skip beside it, “Skip Coin” / “Skip the turn”, is the only way past a landing, its toast saying what didn't
-  run. One piece put on a space by hand (a drag, 📍 Send … to…, a player's menu: bgops `sendNow`) lists its space's
+  run. “All instant” is bgops `selfRuns`, the rule “Spaces act by themselves” reads too (`BoardGameRound.selfRun`,
+  HOST-UX-SPEC 3.3: set by `newBoardGameRound`, so on for every board game made from now on and the built-in templates;
+  a round without it confirms each space on the blue button): with it on, the move roll that lands moves the piece by
+  itself (midgame `selfMove`, a beat later; typed Steps wait for `Enter`), and as it comes to rest each owed list whose
+  every action is `selfRuns` runs, in order, each its own step, up to the first that waits (bgops `selfRunDue` /
+  `selfRunNow`); a landing runs by itself only the first time the panel sees it (by `last.id`), so `Ctrl+Z`, Redo,
+  ◀ Previous turn or a resumed show never run one, nor a hand move, nor anything while an overlay, a question or ✎ Edit
+  board is up (it runs once that's away); a space's move lands and runs too, up to five in a row (`SELF_RUN_MOVES`, then
+  “Stopped after 5 moves in a row: the rest is on the blue button”). One piece put on a space by hand (a drag, 📍 Send … to…, a player's menu: bgops `sendNow`) lists its space's
   buttons as the last move's, “Put on Coin:”, owing nothing (`last.byHand`; `last.played` keeps a turn already played
   played), unless another player's move this turn still owes something. The landing's run is marked (`BoardGameState.last.ran`) by one helper whichever way it runs (the blue button,
   its list's buttons, its space's card and ▶ Run all / ▶ Start, the stage's menu: bgops `runLanding`), and an Undo of

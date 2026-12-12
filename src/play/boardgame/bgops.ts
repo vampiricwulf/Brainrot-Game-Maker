@@ -1,6 +1,6 @@
 // The board-game host's moves, shared by the host panel, the stage and the keyboard shortcuts. Every change is one
 // undoable step.
-import { describeAction, holdScores, needsPlayers, runAction, stepWords, uniqueAsk, type RunContext } from '../../lib/actions';
+import { describeAction, givesUnique, holdScores, needsPlayers, onCard, runAction, stepWords, uniqueAsk, type RunContext } from '../../lib/actions';
 import {
   clampSteps,
   currentPlayer,
@@ -455,6 +455,66 @@ export function passOwed(round: BoardGameRound, bs: Pick<BoardGameState, 'last'>
   if (!last || last.back || last.byHand) return [];
   const ids = [...last.passed.filter((id) => id !== last.landed), ...(last.landed ? [last.landed] : [])];
   return ids.map((id) => spaceById(round, id)).filter((s): s is BoardSpace => !!s?.onPass?.length && s.onPass.some((a) => !passRan(last, s, a)));
+}
+
+/**
+ * The kinds of action that need no judgment (HOST-UX-SPEC 3.3): points, tokens and stats, a sound, a 📝 note, 👁 Show
+ * and 🙈 Hide, skip a turn, roll again, move forward or back, send to a space or a zone.
+ */
+const SELF_RUN = new Set<Action['do']>(['score', 'stat', 'item', 'sound', 'note', 'reveal', 'hide', 'skip', 'again', 'steps', 'goto']);
+
+/**
+ * An action that runs by itself in a board game whose spaces act by themselves, and that the blue button runs and goes
+ * on with in one press: one of SELF_RUN's kinds, not a score card (the host confirms it), not for "the selected
+ * players", and not a one of a kind for "Host picks who" (who gets it is the host's to say, HOST-UX-SPEC 1.10).
+ */
+export function selfRuns(a: Action, game?: Game): boolean {
+  if (!SELF_RUN.has(a.do) || onCard(a)) return false;
+  if ('who' in a && a.who === 'selected') return false;
+  return !givesUnique(a, game);
+}
+
+/** After this many moves in a row made by spaces in one turn, the rest waits on the blue button (HOST-UX-SPEC 3.3). */
+export const SELF_RUN_MOVES = 5;
+
+/** What the stop after SELF_RUN_MOVES says. */
+export const SELF_RUN_STOP = `Stopped after ${SELF_RUN_MOVES} moves in a row: the rest is on the blue button`;
+
+/**
+ * The lists the turn's last move owes that run by themselves now (HOST-UX-SPEC 3.3), in order: each passed space's "when
+ * passed" list not run yet, then the landing's, up to the first that waits (one with anything in it that isn't
+ * selfRuns: nothing runs half, nor out of order). None when the round's spaces don't act by themselves, at a fork, or
+ * for a piece put there by hand.
+ */
+export function selfRunDue(game: Game, session: Session, round: BoardGameRound, bs: BoardGameState): { space: BoardSpace; which: 'onPass' | 'onLand' }[] {
+  const last = bs.last;
+  if (!round.selfRun || !last || last.byHand || bs.fork) return [];
+  const out: { space: BoardSpace; which: 'onPass' | 'onLand' }[] = [];
+  for (const s of passOwed(round, bs)) {
+    if (!(s.onPass ?? []).filter((a) => !passRan(last, s, a)).every((a) => selfRuns(a, game))) return out;
+    out.push({ space: s, which: 'onPass' });
+  }
+  const sp = last.landed ? spaceById(round, last.landed) : undefined;
+  if (sp?.onLand?.length && !landingRan(session, last) && sp.onLand.every((a) => selfRuns(a, game))) out.push({ space: sp, which: 'onLand' });
+  return out;
+}
+
+/**
+ * Run what the turn's last move owes that runs by itself (selfRunDue), each list its own step, for whoever moved.
+ * Returns what to tell the host (`hide`: one window's words) and whether a list moved the piece on (its new landing is
+ * the next to run, once it comes to rest).
+ */
+export function selfRunNow(game: Game, session: Session, live: Live, hide: boolean): { said: string[]; moved: boolean } {
+  const { round, bs } = boardNow(game, session);
+  const last = bs?.last;
+  if (!round || !bs || !last) return { said: [], moved: false };
+  const said: string[] = [];
+  for (const d of selfRunDue(game, session, round, bs)) {
+    // (A passing list that moved the piece on: the space it left no longer lands.)
+    if (bs.last !== last) break;
+    said.push(runSpace(game, session, live, d.space, [last.playerId], d.which, hide));
+  }
+  return { said, moved: bs.last !== last };
 }
 
 /** A roll, a spin or a question: what follows depends on how it comes out. */

@@ -96,7 +96,10 @@ export function spaceNumber(name: string): string | undefined {
   return /^Space (\d+)$/.exec(name.trim())?.[1];
 }
 
-/** A new board: a loop of 12 spaces around the edge, starting at Start. */
+/**
+ * A new board: a loop of 12 spaces around the edge, starting at Start. Spaces act by themselves on it (HOST-UX-SPEC 3.3:
+ * every board game made from now on, the built-in templates included, as they start from this).
+ */
 export function newBoardGameRound(name = 'Board game'): BoardGameRound {
   const slide = textSlide('');
   slide.elements = [];
@@ -113,7 +116,7 @@ export function newBoardGameRound(name = 'Board game'): BoardGameRound {
     spaces.push(newBoardSpace(x, y, i === 0 ? 'Start' : `Space ${i + 1}`, i === 0 ? '#ffcc00' : SPACE_COLORS[i % SPACE_COLORS.length])),
   );
   spaces.forEach((s, i) => (s.next = [spaces[(i + 1) % spaces.length].id]));
-  return { id: newId(), name, mode: 'boardgame', slide, spaces, mover: { kind: 'dice', dice: 'd6' }, zones: [] };
+  return { id: newId(), name, mode: 'boardgame', slide, spaces, mover: { kind: 'dice', dice: 'd6' }, zones: [], selfRun: true };
 }
 
 export function spaceById(round: BoardGameRound, id: Id | undefined): BoardSpace | undefined {

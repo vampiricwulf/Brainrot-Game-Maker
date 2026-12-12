@@ -902,6 +902,20 @@ The blue button is the turn: it says each step, and `N` (or `Enter`) presses it.
    list, the space's card or its right-click menu; press another number for someone else.
 4. **Next turn ▶**.
 
+**Spaces act by themselves** (the round's tick in the editor, beside Move by; on for every board game made from now on
+and in the built-in templates; a game made before it keeps confirming, as above). With it on, once the move's dice
+land (or its wheel stops on a number) the piece moves that many by itself, a beat later (a number typed in Steps still
+waits for `Enter`), and as it comes to rest each passed space's "when passed" list, then the landing's, runs by itself,
+each one step for `Ctrl+Z`: but only a list whose every action needs no judgment (points that aren't a card, tokens
+and stats, a sound, a 📝 note, 👁 Show and 🙈 Hide, skip a turn, roll again, a move forward or back, a send to a space
+or a zone; nothing for "the selected players", nor a one of a kind for "Host picks who"). Any other list (a question, a
+shop, a roll, a wheel, a pop-up, a timer, a 🤫 card) waits whole on the blue button, and so does everything after it. A
+move a space makes ("Go back 3") lands too, and that space's list runs as any landing's; after five such moves in a row
+in a turn the rest waits ("Stopped after 5 moves in a row: the rest is on the blue button"). Never by itself: a piece put
+on a space by hand, anything while a question, a tool, a pop-up or the scores are up (it runs once that's put away),
+anything in a turn you took back with ◀ Previous turn, and anything `Ctrl+Z` took back (it waits on the blue button). A
+plain turn is two keys: `D`, then `N`.
+
 Beside the blue button, a small **Skip** goes on to the next turn without what's left: **Skip Coin** (and a toast says
 "Coin’s actions didn’t run"), **Skip the turn** before the move, **Skip them** for several. `N` never skips: on a space's
 actions it runs them. A press of `N` or `Enter` within a second of the one before, when that one changed what the

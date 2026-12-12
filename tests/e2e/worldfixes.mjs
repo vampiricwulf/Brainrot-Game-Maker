@@ -40,8 +40,11 @@ const errors = [];
 const shots = process.env.SHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
 
-/** A new game with one round from a template, started with 3 players (in two windows, with the audience window open). */
-async function host(template, two) {
+/**
+ * A new game with one round from a template, started with 3 players (in two windows, with the audience window open).
+ * `confirm`: a board game's Spaces act by themselves off (HOST-UX-SPEC 3.3), so a landing waits on the blue button.
+ */
+async function host(template, two, confirm = false) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   // (The update check: never the real GitHub.)
   await ctx.route('https://api.github.com/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
@@ -55,6 +58,10 @@ async function host(template, two) {
   // Its undo step names the template only when the round's name doesn't already ("Added round “Mini quest”").
   const undo = await page.locator('.editor > header').getByRole('button', { name: 'Undo (Ctrl+Z)' }).getAttribute('title');
   assert(/^Undo: Added round “.+”/.test(undo) && !/“([^”]+)” \(\1\)/.test(undo), `the template's undo step says its name once (${undo})`);
+  if (confirm) {
+    assert(await page.locator('[data-self-run]').isChecked(), `${template}: its spaces act by themselves, as a new board game's do`);
+    await page.locator('[data-self-run]').uncheck();
+  }
   await page.getByRole('button', { name: '▶ Play' }).click();
   await page.getByRole('button', { name: 'Start game ▶' }).waitFor();
   await addPlayers(page, 3);
@@ -109,7 +116,8 @@ try {
   }
   {
     section('Race to the finish, two windows');
-    const { ctx, page } = await host('Race to the finish', true);
+    // (Its landing waits on the blue button: the tick off.)
+    const { ctx, page } = await host('Race to the finish', true, true);
     await page.keyboard.press('n');
     await page.locator('.bh [data-turn-next]', { hasText: 'Roll' }).waitFor();
     // Start + 9 is Roll again: its landing button not pressed.

@@ -66,6 +66,11 @@ try {
   await page.getByRole('button', { name: '＋ Add round' }).click();
   await page.getByRole('menuitem', { name: /Board game/ }).click();
   assert((await spaces.count()) === 12, 'a new board has a loop of 12 spaces');
+  // A new board game's spaces act by themselves (HOST-UX-SPEC 3.3, boardturn.mjs plays that): this file plays the
+  // confirming path, a board game's as one made before the rule has it, so the tick goes off.
+  const selfRun = page.locator('[data-self-run]');
+  assert(await selfRun.isChecked(), 'its Spaces act by themselves is on');
+  await selfRun.uncheck();
   // Space names are hidden from viewers by default: the editor shows them all, dimmed.
   assert((await page.locator('.canvas .label[data-name-hidden]').count()) === 12, 'its names are hidden from viewers by default (dimmed in the editor)');
   // Ctrl+click adds a space (a plain click only deselects); Delete removes the selected one; right-click has both.
@@ -2318,17 +2323,18 @@ try {
   await cp.getByLabel('Steps').fill('3');
   await cp.getByLabel('Steps').press('Enter');
   await blurC();
-  // (Once his piece is there: Moving… till then.) Spring's Move +2 waits for the host, so the blue button starts what he
-  // owes, never the next turn with it; the owed list has a line for each.
+  // (Once his piece is there: Moving… till then.) Spring's Move +2 needs no judgment (HOST-UX-SPEC 3.3's selfRuns, read
+  // by the blue button too), so the blue button runs what he owes and would go on; the owed list has a line for each.
   await mainButton(cp)
-    .filter({ hasText: /^▶ Start what Bob owes/ })
+    .filter({ hasText: /^▶ Run what Bob owes/ })
     .waitFor();
   const owesC = await mainLabel(cp);
   const owedC = (await cp.locator('[data-host-panel] [data-landing]').innerText()).replace(/\s+/g, ' ');
   assert(
-    owesC === '▶ Start what Bob owes (2)' && owedC.includes('Passed Spring') && owedC.includes('Landed on Coin'),
+    owesC === '▶ Run what Bob owes (2) ▶ next turn' && owedC.includes('Passed Spring') && owedC.includes('Landed on Coin'),
     `the blue button starts what passing Spring and landing on Coin owe (${owesC} · ${owedC})`,
   );
+  // (N: Spring moved him on, so the turn stays for where he is now.)
   await cp.keyboard.press('n');
   await cp.locator('[data-host-panel] [data-landing]', { hasText: 'Landed on Far' }).waitFor();
   await cp.waitForTimeout(800);

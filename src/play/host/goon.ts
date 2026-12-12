@@ -10,7 +10,7 @@
  * box). A board game's blue button walks its turn (HOST-UX-SPEC 3.2): the roll, the move, the way, what the move owes,
  * then Next turn ▶.
  */
-import { describeAction as actionWords, onCard, scoreWords } from '../../lib/actions';
+import { describeAction as actionWords, scoreWords } from '../../lib/actions';
 import { currentPlayer, HOP_MS, raceWonNow, spaceById, spaceShown, turnPlayed, waysOn } from '../../lib/boardgame';
 import { spaceSeen } from '../../lib/hidden';
 import { buzzNeverOpened, type BuzzState } from '../../lib/buzz';
@@ -57,7 +57,7 @@ import {
   wagerTile,
 } from '../../lib/session';
 import { isRespin, needsSource, sliceLabel } from '../../lib/tools';
-import { boardNow, decidingAction, isMover, landingRan, moverDiceName, moverResult, passOwed, passRan } from '../boardgame/bgops';
+import { boardNow, decidingAction, isMover, landingRan, moverDiceName, moverResult, passOwed, passRan, selfRuns } from '../boardgame/bgops';
 import { awardJob } from '../flow';
 import { CHECK_GUARD_MS, KEY_GUARD_MS } from './guard';
 import type { FlowPlace } from './slots.svelte';
@@ -2045,11 +2045,6 @@ type Turn = NonNullable<ReturnType<typeof turnOf>>;
 /** A space's name as the panel may say it (one window: a secret one not revealed yet is “?”). */
 const spaceSay = (c: GoCtx, t: Turn, id: Id) => spaceShown(t.round, spaceSeen(c.session, t.round.id), id, !c.dual);
 
-/** Actions that do their all at once, with nobody to choose: they run, and the turn goes on, in one press. */
-const INSTANT = new Set<Action['do']>(['score', 'stat', 'item', 'sound', 'note', 'reveal', 'hide', 'skip', 'again']);
-// (A Score that's a card waits for the host to confirm it: never "run and go on in one press", MERGES-3-SPEC §S.5.)
-const instant = (a: Action): boolean => INSTANT.has(a.do) && !onCard(a) && !('who' in a && a.who === 'selected');
-
 /** What an owed action does, for the blue button: “Coins +2” (to everyone or to the picker said; to whoever moved, not). */
 function owedSay(c: GoCtx, t: Turn, a: Action, on: 'land' | 'pass'): string {
   const what = actionWords(c.game, a, on, false, c.dual ? undefined : spaceSeen(c.session, t.round.id));
@@ -2081,7 +2076,8 @@ function owedOf(c: GoCtx, t: Turn, atFork = false) {
   // (One space owes: its name. Several: whoever moved owes them.)
   const owing = [...passes.map((s) => s.id), ...(landList.length && sp && !passes.some((s) => s.id === sp.id) ? [sp.id] : [])];
   const one = owing.length === 1 ? shownOf(owing[0]) : null;
-  const allInstant = all.every(instant);
+  // (Actions that need no judgment run, and the turn goes on, in one press: bgops selfRuns, as Spaces act by themselves.)
+  const allInstant = all.every((a) => selfRuns(a, c.game));
   const who = name(c, last.playerId);
   // (An action for the players picked, with nobody picked: their number first.)
   const pick = all.some((a) => 'who' in a && a.who === 'selected') && !c.selected.length;

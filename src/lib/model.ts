@@ -3471,6 +3471,7 @@ function repairGame(g: Game): void {
         // (A hidden look other than the blur, or one on a space that isn't secret, goes: a "?" tile.)
         if (sp.hiddenLook !== undefined && (sp.hiddenLook !== 'blur' || !sp.secret)) delete sp.hiddenLook;
       }
+      if (r.selfRun !== undefined && r.selfRun !== true) delete r.selfRun;
       r.zones = ownIds<BoardZone>(r.zones);
       for (const z of r.zones) {
         z.slide = repairSlide(z.slide);
@@ -4108,6 +4109,13 @@ export interface BoardGameRound extends RoundRules {
   winNotes?: string;
   winPublic?: boolean;
   hostNotes?: string;
+  /**
+   * The round's rule "Spaces act by themselves" (HOST-UX-SPEC 3.3): after the move roll lands the piece moves by itself,
+   * and a passed or landed space's list runs as it comes to rest when every action in it needs no judgment (bgops
+   * selfRuns). Set on every board game made from now on (boardgame.ts newBoardGameRound); left out (games made before
+   * it), every space is confirmed on the blue button, as before. An older version keeps it unread.
+   */
+  selfRun?: true;
 }
 
 export interface BoardGameState {

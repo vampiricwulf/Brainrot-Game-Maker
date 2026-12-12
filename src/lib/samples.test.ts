@@ -85,6 +85,15 @@ describe('the sample game’s looks', () => {
 });
 
 describe('round templates', () => {
+  it('each built-in board game, and the sample’s, has Spaces act by themselves on (HOST-UX-SPEC 3.3)', () => {
+    const boards = TEMPLATES.filter((t) => t.mode === 'boardgame').map((t) => t.make(newGame()));
+    const sample = newGame();
+    addSampleGame(sample);
+    boards.push(...sample.rounds.filter(isBoardGame));
+    expect(boards.length).toBeGreaterThanOrEqual(3);
+    for (const r of boards) expect(isBoardGame(r) && r.selfRun, r.name).toBe(true);
+  });
+
   it('each makes a round of its mode (the RPG and board games with nothing to fix: boards start blank)', () => {
     for (const t of TEMPLATES) {
       const game = newGame();

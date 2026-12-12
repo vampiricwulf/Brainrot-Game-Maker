@@ -76,6 +76,9 @@
 
   /** The saved dice a turn's move rolls, if it does (linked by id: renaming them keeps them). */
   const moverDice = $derived(moverPreset(game, round));
+  /** The tick Spaces act by themselves: what it does (HOST-UX-SPEC 3.3). */
+  const SELF_RUN_HINT =
+    'On: after a roll the piece moves, and points, tokens, moves, skipped turns and “roll again” happen as it passes or lands. Each is one step Ctrl+Z takes back. Questions, shops, rolls and anything that needs a player picked still wait for you. Off: you run each from the blue button.';
   /** What Move by shows: the wheel's id, or the kind of move. */
   const moverValue = () => (round.mover.kind === 'wheel' ? round.mover.wheel : round.mover.kind);
 
@@ -921,6 +924,21 @@
         {#each round.spaces as s (s.id)}<option value={s.id}>{s.name}</option>{/each}
       </select>
     </label>
+    <!-- The round's rule (HOST-UX-SPEC 3.3): on for every board game made from now on; one made before keeps confirming. -->
+    <label class="check small" title={SELF_RUN_HINT}
+      ><input
+        type="checkbox"
+        checked={!!round.selfRun}
+        data-self-run
+        onchange={(e) => {
+          const on = e.currentTarget.checked;
+          step(`Spaces act by themselves: ${on ? 'on' : 'off'}`, () => {
+            if (on) round.selfRun = true;
+            else delete round.selfRun;
+          });
+        }}
+      /> Spaces act by themselves</label
+    >
   </div>
   <div class="row settings">
     <label class="field grow"
