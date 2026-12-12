@@ -1604,4 +1604,41 @@ describe('Needs a token (HOST-UX-SPEC 4.5)', () => {
     expect(runAction(ctx({ selected: ['c'], chosen: ['c'], hide: true }), plus50({ token: 'seal' }), '+$50')).toBe('Cy has a token: +$50');
     expect(session.actionLog?.at(-1)?.quiet).toBe('Cy has a token: +$50');
   });
+
+  it('nobody it’s for and nobody it could be for: it asks whom it’s for, as any button does', () => {
+    const { game, session } = setup();
+    expect(needsGate(game, session, plus50({ token: 'key' }), [], [], false)).toEqual({ ok: false, text: 'Pick who it’s for first', ask: [] });
+  });
+
+  it('a button for everyone (or the party) with two holders: a pick says whose token pays, and it still goes to them all', () => {
+    const { session, ctx, key } = setup();
+    const a = plus50({ token: 'key', uses: true }, 'all');
+    expect(runAction(ctx(), a, '+$50')).toBe('Who uses their 🗝 Old key?');
+    // (Cy picked: hers pays, everyone gets +$50.)
+    expect(runAction(ctx({ chosen: ['c'] }), a, '+$50')).toBe('Cy uses 🗝 Old key: +$50: Ann, Bob & Cy');
+    expect([key('b'), key('c'), scoreOf(session, 'a')]).toEqual([1, 0, 50]);
+    // (Selected works the same; one who holds none looks among them all again.)
+    expect(runAction(ctx({ selected: ['b'] }), a, '+$50')).toBe('Bob uses 🗝 Old key: +$50: Ann, Bob & Cy');
+    expect(runAction(ctx({ selected: ['a'] }), a, '+$50')).toBe('Nobody here holds 🗝 Old key');
+    // (One window, a 🔒 token: a pick of one answers “Who is it for?”.)
+    expect(runAction(ctx({ hide: true }), plus50({ token: 'seal' }, 'all'))).toBe('Who is it for?');
+    expect(runAction(ctx({ hide: true, chosen: ['c'] }), plus50({ token: 'seal' }, 'all'), '+$50')).toBe('Cy has a token: +$50: Ann, Bob & Cy');
+  });
+
+  it('a board game: a “Host picks who” button for Ann runs only for Ann, never for a holder elsewhere on the board', () => {
+    const { game, session, ctx, key } = setup();
+    const round = newBoardGameRound('Board');
+    game.rounds = [newSlidesRound(), round];
+    goToRound(session, game, 1);
+    const bs = session.boardgames![round.id];
+    const a = plus50({ token: 'key', uses: true });
+    expect(runAction(ctx({ board: round, bs, chosen: ['a'] }), a, '+$50')).toBe('Nobody here holds 🗝 Old key');
+    expect([key('b'), key('c'), scoreOf(session, 'b'), scoreOf(session, 'c')]).toEqual([1, 1, 0, 0]);
+    // (Bob picked: his.)
+    expect(runAction(ctx({ board: round, bs, chosen: ['b'] }), a, '+$50')).toBe('Bob uses 🗝 Old key: +$50');
+    expect([key('b'), scoreOf(session, 'b')]).toEqual([0, 50]);
+    // (Overruled, Shift+click: Ann's, without it.)
+    runAction(ctx({ board: round, bs, chosen: ['a'], anyway: true }), a, '+$50');
+    expect([scoreOf(session, 'a'), key('c')]).toEqual([50, 1]);
+  });
 });

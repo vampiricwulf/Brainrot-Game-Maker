@@ -396,6 +396,8 @@ export function needsGate(game: Game, session: Session, a: Action, first: readon
     if (first.length > 1) return { ok: false, text: 'Who is it for?', ask: [...first] };
     return needHolders(game, session, a, first).length ? { ok: true, holder: first[0] } : { ok: false, text: 'Nobody here holds it' };
   }
+  // (Nobody it's for and nobody it could be for: whom it's for is asked, as for any button.)
+  if (!first.length && !rest.length) return { ok: false, text: 'Pick who it’s for first', ask: [] };
   for (const among of [first, rest]) {
     const holders = needHolders(game, session, a, among);
     if (holders.length === 1) return { ok: true, holder: holders[0] };
@@ -439,12 +441,24 @@ export function usingNeeds<T>(game: Game, session: Session, a: Action, holder: I
 }
 
 /**
- * A button that needs a token, run from anywhere (a board space's, a wheel slice's, a token's Spend…): the gate with whom
- * it's for (`first`: picked or selected, else whose turn it is; `rest`: everyone on its screen, else every player), and
- * for a "Host picks who" button (or one acting on no player) the holder is whom it runs for. Null: it needs none, or was
+ * Whom a button that needs a token looks for its holder among, when its maker chose who (Everyone, The party, the
+ * selected players, whoever's up: HOST-UX-SPEC 4.5): those picked (else selected) among the players it acts on first,
+ * so a pick says whose token pays; then all of them. It still acts on all of them.
+ */
+export function needsAmong(ctx: RunContext, who: Who | undefined): [first: string[], rest: string[]] {
+  const aimed = targets(ctx, who);
+  const pick = (ctx.chosen?.length ? ctx.chosen : ctx.selected).filter((id) => aimed.includes(id));
+  return pick.length ? [pick, aimed] : [aimed, []];
+}
+
+/**
+ * The gate of a button that needs a token, run from anywhere (a board space's, a wheel slice's, a token's Spend…), with
+ * whom it's for (`first`: picked or selected, else whose turn it is; `rest`: everyone on its screen, else every player;
+ * a board game's knows no screen, so once someone is known it's only them, as its name's → Ann says), and whether its
+ * holder is whom it runs for (a "Host picks who" button, or one acting on no player). Null: it needs none, or was
  * overruled.
  */
-function runNeeding(ctx: RunContext, a: Action, label: string | undefined, quiet: string | undefined): string | null {
+export function needsCheck(ctx: RunContext, a: Action): (NeedsGate & { forHolder: boolean }) | null {
   if (!a.needs || ctx.anyway) return null;
   const { game, session } = ctx;
   const who = (a as { who?: Who }).who ?? 'ask';
@@ -452,15 +466,28 @@ function runNeeding(ctx: RunContext, a: Action, label: string | undefined, quiet
   const all = session.players.map((p) => p.id);
   const onScreen = ctx.st && ctx.at ? all.filter((id) => ctx.st!.positions[id]?.screen === ctx.at) : all;
   let first: string[];
+  let rest: string[];
   if (forHolder) {
     first = ctx.chosen?.length ? ctx.chosen : ctx.selected.length ? ctx.selected : [];
     if (!first.length) {
       const up = upKind(game, session) === 'turn' || rpgTurns(game, session) ? whosUp(game, session) : undefined;
       if (up && onScreen.includes(up)) first = [up];
     }
-  } else first = targets(ctx, who);
-  const gate = needsGate(game, session, a, first, forHolder ? onScreen : [], !!ctx.hide);
+    rest = ctx.bs && first.length ? [] : onScreen;
+  } else [first, rest] = needsAmong(ctx, who);
+  return { ...needsGate(game, session, a, first, rest, !!ctx.hide), forHolder };
+}
+
+/**
+ * A button that needs a token, run from anywhere: its gate (needsCheck), and for a "Host picks who" button (or one acting
+ * on no player) the holder is whom it runs for. Null: it needs none, or was overruled.
+ */
+function runNeeding(ctx: RunContext, a: Action, label: string | undefined, quiet: string | undefined): string | null {
+  const gate = needsCheck(ctx, a);
+  if (!gate) return null;
   if (!gate.ok) return gate.text;
+  const { game, session } = ctx;
+  const { forHolder } = gate;
   const holder = gate.holder!;
   const inner: RunContext = { ...ctx, anyway: true, ...(forHolder ? { chosen: [holder] } : {}) };
   const text = label ?? describeAction(liveGame(game, session), a, undefined, !!ctx.teams);
@@ -471,6 +498,9 @@ function runNeeding(ctx: RunContext, a: Action, label: string | undefined, quiet
   if (forHolder) return ctx.hide ? `${preQuiet}${quiet ?? text}` : `${pre}${text}`;
   return `${ctx.hide ? preQuiet : pre}${out}`;
 }
+
+/** What a board game tells the host when a button's token stops it: nobody holds it, so Shift+click overrules (HOST-UX-SPEC 4.5). */
+export const overruleHint = (said: string): string => (said.startsWith('Nobody here holds') ? `${said} · Shift+click runs it anyway` : said);
 
 /**
  * A "give or take an item" button of a game saved before tokens, as the token's change it is now (loading the game makes

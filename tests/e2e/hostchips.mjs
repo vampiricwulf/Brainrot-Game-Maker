@@ -18,7 +18,8 @@
 // 5. Needs a token (4.5): a Gate that needs an 🗝 Old key (used up) says so on its button and opens for its one holder in
 //    two clicks (its card, 🚪 Go through), taking the key in the same step; in one window an Altar's button that needs a
 //    🔒 Seal says "needs a token" and asks whom it's for, "Cy uses a token" when it runs, "Nobody here holds it" (with
-//    Run it anyway) for one who doesn't: never the Seal's name.
+//    Run it anyway) for one who doesn't: never the Seal's name. A Vault the party goes through that needs a 🔒 Seal, with
+//    nobody picked, asks whom it's for and moves nobody until Cy is picked.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
@@ -160,13 +161,14 @@ function game(n, turns = true, keyed = false) {
     ],
   };
   if (keyed) {
-    // A Cave east of the Field, through a Gate that needs Bob's 🗝 Old key; an Altar whose +$5 needs Cy's 🔒 Seal.
+    // A Cave east of the Field, through a Gate that needs Bob's 🗝 Old key, and a Vault that needs a 🔒 Seal; an Altar
+    // whose +$5 needs one too. Cy holds two Seals.
     g.statFields.push(
       { id: 'key', name: 'Old key', type: 'number', start: 0, min: 0, audience: 'sheet', symbol: '🗝' },
       { id: 'seal', name: 'Seal', type: 'number', start: 0, min: 0, audience: 'hidden' },
     );
     g.players[1].stats = { key: 1 };
-    g.players[2].stats = { seal: 1 };
+    g.players[2].stats = { seal: 2 };
     const map = g.worlds[0].maps[0];
     map.cols = 2;
     map.screens.push({ id: 'sc1', name: 'Cave', col: 1, row: 0, slide: { background: { color: '#222' }, elements: [] } });
@@ -176,6 +178,10 @@ function game(n, turns = true, keyed = false) {
         actions: [{ id: 'a_gate', do: 'move', to: { map: 'm1', screen: 'sc1' }, who: 'party', needs: { token: 'key', uses: true } }],
       }),
       thing('o_altar', 'Altar', 700, { class: 'interactable', actions: [{ id: 'a_altar', do: 'score', amount: 5, needs: { token: 'seal', uses: true } }] }),
+      thing('o_vault', 'Vault', 1000, {
+        class: 'doorway',
+        actions: [{ id: 'a_vault', do: 'move', to: { map: 'm1', screen: 'sc1' }, who: 'party', needs: { token: 'seal', uses: true } }],
+      }),
     );
   }
   return g;
@@ -616,6 +622,29 @@ try {
     await until(async () => (await rpgChips.innerText()).replace(/\s+/g, ' ').includes('1 Ann $5'), { what: 'Run it anyway: +$5 for Ann without it' });
     assert(!(await panelText()).includes('Seal'), 'Run it anyway: +$5 for Ann, without a token, and never the name');
     await page.keyboard.press('Escape');
+    await altar.waitFor({ state: 'detached' });
+
+    // The Vault, one window: the party's way through that needs a 🔒 Seal, nobody picked, asks whom it's for and moves
+    // nobody until a name is picked.
+    await hostPanelIn(page).locator('[data-objects-line] button', { hasText: 'Vault' }).click();
+    const vault = page.getByRole('dialog', { name: 'Object: Vault' });
+    const vaultGo = vault.getByRole('button', { name: '🚪 Go through (party): needs a token', exact: true });
+    await vaultGo.waitFor();
+    const before = await undoTip();
+    await vaultGo.click();
+    const vaultWho = vault.locator('[data-who-row]');
+    await until(async () => (await vaultWho.innerText()).startsWith('Who is it for?'), { what: 'the Vault asks whom it’s for' });
+    await sleep(300);
+    assert(
+      (await undoTip()) === before && (await hostPanelIn(page).locator('[data-objects-line] button', { hasText: 'Gate' }).count()) === 1,
+      'asking, it moved nobody: still by the Gate, and no new step',
+    );
+    await page.locator('body').press('3');
+    await until(async () => (await undoTip())?.startsWith('Undo: Cy uses a token: Party through'), { what: '3: Cy uses a token, the party goes through' });
+    assert(
+      !(await hostPanelIn(page).locator('[data-objects-line] button', { hasText: 'Gate' }).count()) && !(await panelText()).includes('Seal'),
+      'Cy picked: the party is through, in one step, and never the Seal’s name',
+    );
     await ctx.close();
   }
 

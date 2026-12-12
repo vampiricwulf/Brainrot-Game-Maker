@@ -107,7 +107,9 @@ import { keepItem } from '../host/keeptonight';
 import {
   describeAction,
   holdScores,
+  needsAmong,
   needsGate,
+  needsMasked,
   needsPlayers,
   needsTail,
   runAction,
@@ -729,6 +731,11 @@ export interface ObjectAct {
   needs?: string;
   /** While it asks who: only these, and its question ("Who uses their 🗝 Old key?"). (Nobody listed: anyone.) */
   ask?: { ids: string[]; text: string };
+  /**
+   * One window, and the token it needs is 🔒: its tooltip and its menu line's hint are the same whether or not the one
+   * picked holds it (only a press may say so, HOST-UX-SPEC 4.6).
+   */
+  quietNeeds?: boolean;
   disabled?: boolean;
   title?: string;
   /** A small button on its card (🔒 Lock, ▶ Run all). */
@@ -813,14 +820,18 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
   const cardPicks = (a: Action): boolean => ['ask', 'selected'].includes((a as { who?: Who }).who ?? 'ask');
   /**
    * A button that needs a token (HOST-UX-SPEC 4.5): who holds it among whom it's for now (`first`: picked, selected, or
-   * whose turn), else among everyone here (for a "Host picks who" button, or one acting on no player). `movers`: whom a
-   * way through moves (the party, or those picked). Null when it needs none.
+   * whose turn), else among everyone here (for a "Host picks who" button, or one acting on no player); one whose maker
+   * chose who looks among those picked that it acts on first, so a pick says whose token pays (needsAmong). `movers`:
+   * whom a way through moves (the party, or those picked). Null when it needs none.
    */
   const gateOf = (a: Action, movers?: string[]): NeedsGate | null => {
     if (!a.needs) return null;
     const forHolder = !movers && (!needsPlayers(a, game) || ((a as { who?: Who }).who ?? 'ask') === 'ask');
-    const first = movers ?? (forHolder ? who : targets(ctxFor(a), (a as { who?: Who }).who));
-    return needsGate(game, session, a, first, forHolder || (movers && !movers.length) ? here : [], oneWindow);
+    if (movers || forHolder) return needsGate(game, session, a, movers ?? who, forHolder || (movers && !movers.length) ? here : [], oneWindow);
+    const [first, rest] = needsAmong(ctxFor(a), (a as { who?: Who }).who);
+    const gate = needsGate(game, session, a, first, rest, oneWindow);
+    // (Nobody it acts on, and no pick on the card can answer it (whoever's up, with nobody up): it says why, not asks.)
+    return !gate.ok && gate.ask && !gate.ask.length && !cardPicks(a) ? { ok: false, text: gate.text } : gate;
   };
   /** Its name's end for what it needs and whom it goes to: ": needs 🗝 Old key → Bob" (the holder, once it's known). */
   const needsName = (a: Action, gate: NeedsGate | null, arrow: string): string => {
@@ -830,10 +841,11 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
     return `${tail}${arrow && !gate.ok && gate.ask?.length ? ' → ?' : arrow}`;
   };
   /** What a card does with a button its token's gate stops: asks who (only the holders), or answers with Run it anyway. */
-  const gateAct = (gate: NeedsGate | null): Partial<ObjectAct> => {
-    if (!gate || gate.ok) return {};
-    if (gate.ask) return { asks: 'who', ...(gate.ask.length ? { ask: { ids: gate.ask, text: gate.text } } : {}) };
-    return { needs: gate.text };
+  const gateAct = (gate: NeedsGate | null, a: Action): Partial<ObjectAct> => {
+    const quiet = gate && needsMasked(game, session, a, oneWindow) ? { quietNeeds: true } : {};
+    if (!gate || gate.ok) return quiet;
+    if (gate.ask) return { asks: 'who', ...(gate.ask.length ? { ask: { ids: gate.ask, text: gate.text } } : {}), ...quiet };
+    return { needs: gate.text, ...quiet };
   };
   const acts: ObjectAct[] = [];
   const door = role?.class === 'doorway';
@@ -856,18 +868,22 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
       const way: Way = { to: a.to, arrive: a.arrive, n: ways.length > 1 ? i + 1 : undefined, twin };
       const where = way.n === undefined ? '' : wayWords(world, st, way, oneWindow);
       // (One that needs a token goes through for its holder among those going, or everyone here for the party: the
-      // same step takes it when it's used up. Overruled, it goes without.)
+      // same step takes it when it's used up. Overruled, it goes without; else, while its gate is shut (nobody to go,
+      // or which holder), it goes nowhere and says why.)
       const through = (players?: string[], gate?: NeedsGate | null) => (anyway?: boolean) =>
-        goThrough(game, session, el.id, players, here, way, !anyway && gate?.ok && gate.holder ? { a, holder: gate.holder } : undefined);
+        gate && !gate.ok && !anyway
+          ? { text: gate.text }
+          : goThrough(game, session, el.id, players, here, way, !anyway && gate?.ok && gate.holder ? { a, holder: gate.holder } : undefined);
       const tail = (gate: NeedsGate | null) => (gate ? needsTail(game, session, a, oneWindow) : '');
       if (!a.who || a.who === 'party') {
-        const partyGate = gateOf(a, picked?.length ? who : []);
+        // (Those picked first, then everyone here: it moves the whole party, so any of them may hold it.)
+        const partyGate = a.needs ? needsGate(game, session, a, picked?.length ? who : [], here, oneWindow) : null;
         acts.push({
           id: `go:${a.id}`,
           label: `🚪 Go through${where} (party)${tail(partyGate)}`,
           run: through(undefined, partyGate),
           ...lock,
-          ...gateAct(partyGate),
+          ...gateAct(partyGate, a),
         });
         if (picked?.length) {
           const onlyGate = gateOf(a, who);
@@ -876,20 +892,23 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
             label: `🚪 Only ${whoNames}${where}${tail(onlyGate)}`,
             run: through(who, onlyGate),
             ...lock,
-            ...gateAct(onlyGate),
+            ...gateAct(onlyGate, a),
           });
         }
         return;
       }
       // (A Who the maker chose: one button, for them, no "Only" twin. Nobody to go: it asks, as any button does, when a
       // pick on the card can answer it.)
-      const movers = targets(ctxFor(a), a.who);
-      const gate = movers.length ? gateOf(a, movers) : null;
+      const chosen = targets(ctxFor(a), a.who);
+      // (Nobody to go: the gate looks among everyone here, so the button still names what it needs; a "Host picks who"
+      // way through then goes for the one holder, HOST-UX-SPEC 4.5.)
+      const gate = gateOf(a, chosen);
+      const movers = !chosen.length && a.who === 'ask' && gate?.ok && gate.holder ? [gate.holder] : chosen;
       acts.push({
         id: `go:${a.id}`,
         label: `🚪 Go through${where} (${names(session, movers) || 'nobody'})${tail(gate)}`,
         ...(movers.length ? lock : cardPicks(a) ? { asks: 'who' as const } : {}),
-        ...gateAct(gate),
+        ...gateAct(gate, a),
         run: movers.length ? through(movers, gate) : () => ({ text: 'Pick who it’s for first' }),
       });
     });
@@ -960,7 +979,7 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
     acts.push({
       id: `a:${a.id}`,
       label: a.do === 'shop' ? shopLabel(game, a.shop, shops) + needsName(a, gate, '') : words(a, oneWindow, true) + needsName(a, gate, arrow),
-      ...(gate ? gateAct(gate) : wait && cardPicks(a) ? { asks: 'who' as const } : {}),
+      ...(gate ? gateAct(gate, a) : wait && cardPicks(a) ? { asks: 'who' as const } : {}),
       ...(shopGone ? { disabled: true, title: shopGone } : {}),
       run: (anyway) => {
         if (shopGone) return { text: shopGone };
@@ -1127,13 +1146,18 @@ export function objectMenu(
     now: acts.map((a) => ({
       label: a.label,
       disabled: a.disabled,
-      hint: a.needs
-        ? `${a.needs}: its card has Run it anyway`
-        : a.asks === 'who'
-          ? (a.ask?.text ?? 'Pick who it’s for on its card')
-          : a.asks === 'locked'
-            ? 'It’s locked: its card asks first'
-            : a.title,
+      // (One window, a 🔒 token it needs: the same hint whether or not the one picked holds it, a lock's aside.)
+      hint: a.quietNeeds
+        ? a.asks === 'locked'
+          ? 'It’s locked: its card asks first'
+          : 'Needs a token: its card runs it, or says who can’t'
+        : a.needs
+          ? `${a.needs}: its card has Run it anyway`
+          : a.asks === 'who'
+            ? (a.ask?.text ?? 'Pick who it’s for on its card')
+            : a.asks === 'locked'
+              ? 'It’s locked: its card asks first'
+              : a.title,
       onclick: press(a),
     })),
     open: [

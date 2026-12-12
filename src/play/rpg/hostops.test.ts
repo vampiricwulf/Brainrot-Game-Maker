@@ -2415,4 +2415,82 @@ describe('a button that needs a token, on an RPG object’s card (HOST-UX-SPEC 4
     // (The host's own window names it, and finds Bob.)
     expect(acts(chest)[0].label).toBe('+$50: needs Seal → Bob');
   });
+
+  it('one window, a door the party goes through that needs a 🔒 token, nobody picked: it asks whom it’s for and moves nobody', () => {
+    const { game, session, st, cave, gate, acts, f } = keyed();
+    gate.role.actions[0].needs = { token: 'seal', uses: true };
+    setStat(session, 'p2', f[1], 1);
+    const go = acts(gate, null, true)[0];
+    expect([go.label, go.asks, go.ask, go.needs]).toEqual(['🚪 Go through (party): needs a token', 'who', undefined, undefined]);
+    // (What its card says while it asks: it goes nowhere, the key untouched.)
+    expect(go.run()).toEqual({ text: 'Pick who it’s for first' });
+    expect([st.positions.p0.screen === cave.id, statNumber(game, session, 'p2', f[1])]).toEqual([false, 1]);
+    // (Cat picked: hers, and the party goes.)
+    expect(acts(gate, ['p2'], true)[0].run()).toEqual({ close: true });
+    expect([st.positions.p0.screen, session.actionLog?.at(-1)?.quiet]).toEqual([cave.id, 'Cat uses a token: Party through Gate']);
+  });
+
+  it('the party’s button with Ann picked looks among everyone here too: Bob’s key opens it', () => {
+    const { session, st, cave, gate, acts, key, f } = keyed();
+    setStat(session, 'p1', f[0], 1);
+    const go = acts(gate, ['p0'])[0];
+    expect([go.label, go.needs, go.asks]).toEqual(['🚪 Go through (party): needs 🗝 Old key', undefined, undefined]);
+    expect(go.run()).toEqual({ close: true });
+    expect([st.positions.p0.screen, st.positions.p1.screen, key('p1')]).toEqual([cave.id, cave.id, 0]);
+    expect(session.actionLog?.at(-1)?.text).toBe('Bob uses 🗝 Old key: Party through Gate');
+    // (“Only Ann” looks at Ann alone.)
+    undoAction(session);
+    expect(acts(gate, ['p0'])[1].needs).toBe('Nobody here holds 🗝 Old key');
+  });
+
+  it('a way through set to “Host picks who”, nobody picked: it names what it needs and goes for its one holder', () => {
+    const { session, st, cave, gate, acts, key, f } = keyed();
+    (gate.role.actions[0] as Extract<Action, { do: 'move' }>).who = 'ask';
+    setStat(session, 'p1', f[0], 1);
+    const go = acts(gate)[0];
+    expect([go.label, go.asks, go.needs]).toEqual(['🚪 Go through (Bob): needs 🗝 Old key', undefined, undefined]);
+    go.run();
+    expect([st.positions.p1.screen, st.positions.p0.screen === cave.id, key('p1')]).toEqual([cave.id, false, 0]);
+    // (Two hold one: it asks which, only they offered.)
+    undoAction(session);
+    setStat(session, 'p2', f[0], 1);
+    expect(acts(gate)[0].ask).toEqual({ ids: ['p1', 'p2'], text: 'Who uses their 🗝 Old key?' });
+  });
+
+  it('a button for everyone with two holders: a pick on the card says whose key pays, and it goes to them all', () => {
+    const { game, session, chest, acts, key, f } = keyed();
+    chest.role.actions[0] = { id: 'c', do: 'score', amount: 50, who: 'all', needs: { token: 'key', uses: true } } as Action;
+    setStat(session, 'p1', f[0], 1);
+    setStat(session, 'p2', f[0], 1);
+    expect(acts(chest)[0].ask).toEqual({ ids: ['p1', 'p2'], text: 'Who uses their 🗝 Old key?' });
+    const c = acts(chest, ['p2'])[0];
+    expect([c.asks, c.needs]).toEqual([undefined, undefined]);
+    c.run();
+    expect([game.players.map((p) => score(session, p.id)), key('p1'), key('p2')]).toEqual([[50, 50, 50], 1, 0]);
+  });
+
+  it('a button for the selected players with nobody picked asks whom it’s for; one for whoever’s up with nobody up says so', () => {
+    const { session, chest, acts, f } = keyed();
+    setStat(session, 'p1', f[0], 1);
+    chest.role.actions[0] = { id: 'c', do: 'score', amount: 50, who: 'selected', needs: { token: 'key' } } as Action;
+    const sel = acts(chest)[0];
+    expect([sel.asks, sel.needs, sel.run().text]).toEqual(['who', undefined, 'Pick who it’s for first']);
+    chest.role.actions[0] = { id: 'c', do: 'score', amount: 50, who: 'picker', needs: { token: 'key' } } as Action;
+    const up = acts(chest)[0];
+    expect([up.asks, up.needs]).toEqual([undefined, 'Pick who it’s for first']);
+  });
+
+  it('one window, a 🔒 token: its tooltip and menu hint are the same whether the one picked holds it or not', () => {
+    const { game, session, chest, f } = keyed();
+    chest.role.actions[0].needs = { token: 'seal' };
+    setStat(session, 'p1', f[1], 1);
+    const seen = (selected: string[]) => {
+      const a = objectActs(game, session, chest.id, { live: newLive(), selected }, selected, true)[0];
+      const menu = objectMenu(game, session, chest.id, { open: () => {}, removed: () => {}, run: { live: newLive(), selected }, oneWindow: true });
+      const line = menu.find((m) => 'label' in m && m.label === a.label);
+      return [a.label.replace(/→ \w+$/, ''), a.quietNeeds, line && 'hint' in line ? line.hint : undefined];
+    };
+    expect(seen(['p1'])).toEqual(seen(['p0']));
+    expect(seen(['p1'])[1]).toBe(true);
+  });
 });
