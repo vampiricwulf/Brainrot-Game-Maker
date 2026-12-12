@@ -61,10 +61,16 @@ export function tokenDraft(from?: TokenSource): TokenDraft {
   return { name: from.name.trim(), look: 'emoji', symbol: '', ...ticks };
 }
 
-/** The player token called `name` in this game (any case). */
+/**
+ * The player token called `name` in this game (any case), or else the one whose words the app writes for it, its emoji
+ * (💠 without one) before its name ("🪙 Gold", "💠 Peach": a pile's or a prize's words, made a token again).
+ */
 export function tokenNamed(game: Pick<Game, 'statFields'>, name: string): StatField | undefined {
   const key = name.trim().toLowerCase();
-  return key ? playerTokens(game as Game).find((f) => f.name.trim().toLowerCase() === key) : undefined;
+  if (!key) return undefined;
+  const all = playerTokens(game as Game);
+  const own = (f: StatField) => f.name.trim().toLowerCase();
+  return all.find((f) => own(f) === key) ?? all.find((f) => `${f.symbol || '💠'} ${own(f)}`.toLowerCase() === key);
 }
 
 /**

@@ -16,7 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
-- Editor: 💠 Make this a token… on any picture or text box of a tile or an adventure screen makes a token from it in one small box (its name, its look, one of a kind, on the plates, 🔒 host only), and the thing gives it: a prize on a tile, a pile on a screen. A text box's words start its name; a file's name never does. (36db934)
+- Editor: 💠 Make this a token… on any picture or text box of a tile or an adventure screen makes a token from it in one small box (its name, its look, one of a kind, on the plates, 🔒 host only), and the thing gives it: a prize on a tile, a pile on a screen. A text box's words start its name; a file's name never does. Words as a token's pile or prize reads ("🪙 Gold", "💠 Peach") are that token's name, so the box uses it rather than making a second. (36db934)
 - Editor: every list of tokens ends with ＋ New token… (a button's 💠 Give or take tokens, a 🎁 reward's, a pile's token, a shop's ＋ Add token to sell ▾), made in place and picked; 💠 Tokens & stats' ＋ Add a token is ＋ New token…, the same box. A board space has ＋ Token on this space…, which makes the token from the space's look and name and a landing button that gives it to whoever lands there. (e5e7e16)
 
 ### Changed

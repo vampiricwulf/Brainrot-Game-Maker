@@ -82,6 +82,15 @@ describe('draftProblem: what stands in its way', () => {
     expect(draftProblem(game, { name: ' crown' })).toEqual({ kind: 'use', f: game.statFields[0], say: '“Crown” is a token already: this uses it' });
     expect(tokenNamed(game, 'CROWN')?.id).toBe('crown');
     expect(draftProblem(game, { name: 'Crown of Thorns' })).toBeNull();
+    // (A pile's or a prize's words, as the app writes them, its emoji or 💠 first: that token too.)
+    expect(tokenNamed(game, '💠 crown')?.id).toBe('crown');
+    expect(draftProblem(game, tokenDraft({ kind: 'text', text: '💠 Crown' }))?.kind).toBe('use');
+    const gold = { ...newStatField('Gold'), id: 'gold', symbol: '🪙' };
+    expect(tokenNamed({ statFields: [gold] }, '🪙 Gold')?.id).toBe('gold');
+    expect(tokenNamed({ statFields: [gold] }, '💠 Gold')).toBeUndefined();
+    // (A token whose own name is those words wins.)
+    const named = { ...newStatField('💠 Crown'), id: 'named' };
+    expect(tokenNamed({ statFields: [crown(), named] }, '💠 Crown')?.id).toBe('named');
     // (A stat of that name isn't a token: a token can be made.)
     expect(draftProblem({ statFields: [newStatField('Mood', 'text')] }, { name: 'mood' })).toBeNull();
   });
