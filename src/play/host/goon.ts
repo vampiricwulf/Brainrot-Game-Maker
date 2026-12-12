@@ -2015,7 +2015,9 @@ function turnOf(c: GoCtx) {
   if (!round || !bs) return null;
   const id = currentPlayer(bs);
   const o = toolOverlay(c.live);
-  const up = o && isMover(round, o) && (o.kind === 'dice' ? !!o.roll : o.kind === 'wheel' && !!o.spin) ? o : null;
+  // (A roll made for another player, one whose turn was skipped after it, isn't this one's move.)
+  const theirs = !!o && (o.kind === 'dice' || o.kind === 'wheel') && (!o.tagged?.length || (!!id && o.tagged.includes(id)));
+  const up = o && theirs && isMover(round, o) && (o.kind === 'dice' ? !!o.roll : o.kind === 'wheel' && !!o.spin) ? o : null;
   const rolling = !!up && c.now < overlayDoneAt(up);
   const result = up && !rolling ? moverResult(c.game, round, up) : null;
   const last = bs.last;
@@ -2061,12 +2063,13 @@ export const OWED_MAX = 40;
 /**
  * What the turn's move owes, not run yet (HOST-UX-SPEC 3.2): the "when passed" lists of the spaces it passed (in the
  * order passed), then its landing's actions; whether every one of them is instant; and the words the blue button and
- * its Skip say. Null when nothing's owed (none, all run, a move by hand, at a fork).
+ * its Skip say. Null when nothing's owed (none, all run, a move by hand, at a fork unless `atFork`: there only the spaces
+ * passed so far, for its Skip's words).
  */
-function owedOf(c: GoCtx, t: Turn) {
+function owedOf(c: GoCtx, t: Turn, atFork = false) {
   const last = t.last;
   // (A piece put there by hand owes nothing: its buttons are listed, never run by the blue button.)
-  if (!last || t.bs.fork || last.byHand) return null;
+  if (!last || (t.bs.fork && !atFork) || last.byHand) return null;
   const sp = last.landed ? spaceById(t.round, last.landed) : undefined;
   const landList = sp && !landingRan(c.session, last) ? (sp.onLand ?? []) : [];
   const passes = passOwed(t.round, { last });
@@ -2152,7 +2155,12 @@ function turnStep(c: GoCtx): Step | null {
   const part = (verb: FlowVerb, run: () => void, busy?: string, skip: Also | null = skipTurn): Step =>
     n(verb, 'turnstep', run, { also: skip ? [prev, skip] : [prev], ...(busy ? { busy } : {}) });
   const fork = t.bs.fork;
-  if (fork) return part({ label: 'Pick the way' }, () => {}, PICK_WAY);
+  if (fork) {
+    // (What the move passed before the fork, not run yet: Skip the turn says it didn't run, as a landing's Skip does.)
+    const passed = owedOf(c, t, true);
+    const skip: Also = passed ? { verb: { label: VERBS.skipTurn.label, title: passed.skip.title }, run: () => c.act.skipTurn(passed.skip.said) } : skipTurn;
+    return part({ label: 'Pick the way' }, () => {}, PICK_WAY, skip);
+  }
   const owed = owedOf(c, t);
   if (owed) {
     const skip: Also = { verb: { label: owed.skip.label, title: owed.skip.title }, run: () => c.act.skipTurn(owed.skip.said) };
@@ -2241,12 +2249,15 @@ function landScoreItems(c: GoCtx): LeftItem[] {
 function questionItems(c: GoCtx, t: Turn): LeftItem[] {
   const q = c.board?.question;
   if (!q || q.value <= 0 || askedUp(c.session) || c.session.scoreLog.some((e) => !e.undone && e.ts >= q.at)) return [];
-  const sp = t.last?.landed ? spaceById(t.round, t.last.landed) : undefined;
+  const l = t.last;
+  // (Another player put on a space by hand, its buttons not run: the question was the turn's, not theirs.)
+  const lander = l && !(l.byHand && l.playerId !== t.id && !landingRan(c.session, l)) ? l : undefined;
+  const sp = lander?.landed ? spaceById(t.round, lander.landed) : undefined;
   const on = sp?.onLand?.some((a) => a.do === 'question') ? ` on ${spaceSay(c, t, sp.id)}` : '';
   const a = c.amount != null && Number.isFinite(c.amount) && c.amount ? Math.abs(c.amount) : q.value;
   const pts = formatPoints(a, sym(c));
   const picked = c.selected.filter((id) => c.session.players.some((p) => p.id === id));
-  const ids = picked.length ? picked : t.last ? [t.last.playerId] : t.id ? [t.id] : [];
+  const ids = picked.length ? picked : lander ? [lander.playerId] : t.id ? [t.id] : [];
   if (!ids.length) return [];
   const base = { id: 'question', kind: 'loss' as const, text: `The question${on} is worth ${pts}, and nobody got points.`, lost: 'no points' };
   if (ids.length === 1) {

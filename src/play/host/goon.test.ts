@@ -22,7 +22,7 @@ import { draftPick, openDice, openWheel, quickDice, scoreCards, spinWheel, toggl
 import { newWheel } from '../../lib/tools';
 import { ensureBoard, HOP_MS, movePlayer, newBoardGameRound } from '../../lib/boardgame';
 import { KEY_GUARD_MS } from './guard';
-import { moveNow, rollMover, runLanding, runSpace, sendNow } from '../boardgame/bgops';
+import { moveNow, rollMover, runLanding, runSpace, sendNow, turnNow } from '../boardgame/bgops';
 import { newStatField, undoAction } from '../../lib/toolset';
 import { givePrize, prizeGiven, takePrizeBack } from '../../lib/prizes';
 import { HOST_VIEWER } from '../../lib/visibility';
@@ -2179,6 +2179,26 @@ describe('a board game’s turn: the blue button walks it (HOST-UX-SPEC 3.2)', (
     expect(said(mainStep(at()))).toBe('Start the round ▶ · N · enterIsNext');
   });
 
+  it('a roll made for the player before (their turn skipped after it) isn’t the next one’s move: 🎲 Roll ▶ for them', () => {
+    const { g, s, live, at } = playing();
+    rollMover(g, s, live);
+    const o = live.overlay!;
+    if (o.kind !== 'dice' || !o.roll) throw new Error('no roll');
+    o.roll.dice[0].value = 1;
+    expect(o.tagged).toEqual(['a']);
+    expect(blue(mainStep(at()))).toBe('▶ Move Ann: 1 · turnstep · ◀ Previous turn | Skip the turn');
+    // Skip the turn: Bob's turn, Ann's roll still up.
+    turnNow(g, s, 1);
+    expect(blue(mainStep(at()))).toBe('🎲 Roll ▶ · turnstep · ◀ Previous turn | Skip the turn');
+    // Back to Ann: her roll is hers again.
+    turnNow(g, s, -1);
+    expect(blue(mainStep(at()))).toBe('▶ Move Ann: 1 · turnstep · ◀ Previous turn | Skip the turn');
+    // A roll for nobody in particular is whoever's turn it is.
+    o.tagged = undefined;
+    turnNow(g, s, 1);
+    expect(blue(mainStep(at()))).toBe('▶ Move Bob: 1 · turnstep · ◀ Previous turn | Skip the turn');
+  });
+
   it('a wheel: 🎡 Spin ▶; a slice with no number, off the board or in a zone, nowhere to go: Next turn ▶ at once', () => {
     const { g, s, round, at, setSteps } = playing();
     const w = newWheel('Move');
@@ -2212,6 +2232,29 @@ describe('a board game’s turn: the blue button walks it (HOST-UX-SPEC 3.2)', (
     moveNow(g, s, 5);
     st = mainStep(at())!;
     expect([blue(st), leftNow(at(), st)]).toEqual([`Pick the way · turnstep · ${PICK_WAY} · ◀ Previous turn | Skip the turn`, []]);
+  });
+
+  it('a fork after passing Start: Skip the turn says Start’s actions didn’t run (nothing passed owing: a bare skip)', () => {
+    const { g, s, round, at } = playing();
+    const start = round.spaces[0];
+    expect(start.name).toBe('Start');
+    // A fork at Space 2: on to Space 3, or to Space 7.
+    round.spaces[1].next.push(round.spaces[6].id);
+    sendNow(g, s, ['a'], { space: round.spaces[10].id });
+    moveNow(g, s, 4);
+    let st = mainStep(at())!;
+    expect(blue(st)).toBe(`Pick the way · turnstep · ${PICK_WAY} · ◀ Previous turn | Skip the turn`);
+    st.also![1].run();
+    expect(did).toEqual(['skipturn']);
+    undoAction(s, g);
+    start.onPass = [{ id: 'p', do: 'score', amount: 100, who: 'ask' }];
+    moveNow(g, s, 4);
+    st = mainStep(at())!;
+    expect(blue(st)).toBe(`Pick the way · turnstep · ${PICK_WAY} · ◀ Previous turn | Skip the turn`);
+    expect(st.also![1].verb).toEqual({ label: 'Skip the turn', title: 'The next turn without running Start’s actions' });
+    did = [];
+    st.also![1].run();
+    expect(did).toEqual(['skipturn Start’s actions didn’t run']);
   });
 
   it('landed, owing only instant things: ▶ Coin: +$100, Skip next turn ▶ next turn, one press; Skip Coin beside it', () => {
@@ -2430,6 +2473,22 @@ describe('a board game’s turn: the blue button walks it (HOST-UX-SPEC 3.2)', (
     expect(turn(at()).items).toEqual([]);
     ({ st } = turn(at()));
     expect(st.id).toBe('turn');
+  });
+
+  it('the question’s points stay the turn’s after another player is put on a space by hand: ✔ Right Ann, not Bob', () => {
+    const { g, s, round, bs, at, setQuestion } = playing();
+    const sp = Object.assign(round.spaces[2], { name: 'Quiz' });
+    sp.onLand = [{ id: 'q', do: 'question', question: textSlide('Q'), answer: textSlide('A'), value: 200 }];
+    moveNow(g, s, 2);
+    runSpace(g, s, newLive(), sp, ['a']);
+    s.asked = null;
+    setQuestion({ value: 200, at: Date.now() });
+    // A correction: Bob dragged to Space 8.
+    sendNow(g, s, ['b'], { space: round.spaces[7].id });
+    expect(bs().last).toMatchObject({ playerId: 'b', byHand: true });
+    expect(lines(turn(at()).items)).toEqual([
+      ['loss: The question is worth $200, and nobody got points.', '✔ Right Ann $200 ▶ next turn ⏎ · go', '✘ Wrong Ann −$200 ▶ next turn [⇧⏎] · go'],
+    ]);
   });
 
   it('another player moved by a space (a Back 3 of Ann’s landing): what Bob’s landing owes comes first', () => {
