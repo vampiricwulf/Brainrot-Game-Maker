@@ -99,7 +99,7 @@ describe('on an RPG screen', () => {
     return mounted.button as TokensAddProps;
   };
   const placed = () => mounted.placed.at(-1) as SlideElement;
-  const HINT = 'A new token, and a pile of it on this screen (the picture or text box selected becomes its pile)';
+  const HINT = 'A new token, and a pile of it on this screen (a picture or text box selected that has no class yet becomes its pile)';
   beforeEach(() => {
     Object.assign(mounted, { placed: [], open: false, box: null, sel: undefined });
     world = newWorld();

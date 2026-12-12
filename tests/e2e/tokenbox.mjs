@@ -3,7 +3,8 @@
 // 1. An RPG screen: a file dropped on it is selected; right-click it › 💠 Make this a token…, a name, Enter: a token one
 //    of a kind and on the plates, with that picture, and the picture a pile of it, in two clicks and a name. The box's
 //    name starts empty for a file called secret-boss.png. Class › 💠 Tokens opens the box (Cancel leaves the class as it
-//    was), and 💠 Tokens ▾ › ＋ New token… with nothing selected makes a token from a bare name and a pile of its words.
+//    was), and 💠 Tokens ▾ › ＋ New token… with nothing selected makes a token from a bare name and a pile of its words
+//    (with that pile selected, a second one goes down beside it: a pile is never taken over).
 //    Every list of tokens ends with ＋ New token…: a pile's token, a button's 💠 Give or take tokens; and in 💠 Tokens &
 //    stats the list's ＋ New token… and a shop's ＋ Add token to sell ▾.
 // 2. A board space: ＋ Token on this space… makes the token, named after it, and a landing button that gives one.
@@ -170,6 +171,29 @@ try {
     ['🪙 Gold', '🪙 Gold', 'New token “Gold” and a pile of it here'],
     'its emoji and name as words, a pile of it, one step',
   );
+  // The Gold pile, still selected, stays a pile of Gold: the box is a bare name's, and a new pile goes down.
+  const goldId = await page.locator('[data-layer].sel').getAttribute('data-layer');
+  await page.getByRole('button', { name: '💠 Tokens ▾' }).click();
+  await openMenu(page).getByRole('menuitem', { name: '＋ New token…' }).click();
+  await name.waitFor();
+  assertEq(
+    [await name.inputValue(), await box.locator('[data-token-look]').count(), await box.getByRole('textbox', { name: 'Emoji' }).count()],
+    ['', 0, 1],
+    'a second ＋ New token… with the new pile selected: a bare name’s box (an emoji box, not “Look: its words”)',
+  );
+  await name.fill('Coin');
+  await name.press('Enter');
+  await until(async () => (await items.count()) === count + 2, { what: 'a pile of Coin beside the Gold one' });
+  assertEq(
+    [await insp.getByLabel('Token', { exact: true }).locator('option:checked').innerText(), await undoSays(page)],
+    ['Coin', 'New token “Coin” and a pile of it here'],
+    'a pile of the new token placed, one step',
+  );
+  // (Picked in Layers: the Coin pile may be drawn over it.)
+  await page.locator(`[data-layer="${goldId}"]`).click();
+  await until(async () => (await insp.getByLabel('Token', { exact: true }).locator('option:checked').innerText()) === '🪙 Gold', {
+    what: 'the Gold pile selected, still a pile of Gold',
+  });
   await page.getByRole('button', { name: '💠 Tokens ▾' }).click();
   await openMenu(page).getByRole('menuitem', { name: '＋ New token…' }).click();
   await name.fill('boss key');

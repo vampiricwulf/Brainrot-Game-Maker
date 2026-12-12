@@ -10,7 +10,7 @@
   import SlideEditor from '../slide/SlideEditor.svelte';
   import TokensAdd from '../TokensAdd.svelte';
   import { canGive, makeToken } from '../prizetoken';
-  import { makePile, pileDrops, thingDraft, tokenItem } from '../tokenitem';
+  import { makePile, thingDraft, tokenItem } from '../tokenitem';
   import TokenPop from '../TokenPop.svelte';
   import ObjectPanel from './ObjectPanel.svelte';
   import { SCREEN_NOUNS } from '../slide/nouns';
@@ -86,13 +86,14 @@
   }
 
   /**
-   * 💠 Tokens ▾ › ＋ New token…: the New token box, dropping from that button. With a picture or a text box selected it's
-   * made from that thing, which becomes a pile of it; with nothing selected, from a bare name, and a pile of it (its emoji
-   * and name as words) goes on this screen, in the same step.
+   * 💠 Tokens ▾ › ＋ New token…: the New token box, dropping from that button. With a picture or a text box selected that
+   * has no class yet it's made from that thing, which becomes a pile of it; else (nothing selected, or a pile, a character,
+   * a doorway… selected, which stays as it is) from a bare name, and a pile of it (its emoji and name as words) goes on
+   * this screen, in the same step.
    */
   let making = $state<{ anchor: HTMLElement | null; el?: SlideElement; add: (el: SlideElement) => void } | null>(null);
   function newTokenHere(add: (el: SlideElement) => void, sel: SlideElement | undefined, anchor?: HTMLElement): void {
-    making = { anchor: anchor ?? null, el: sel && canGive(sel) ? sel : undefined, add };
+    making = { anchor: anchor ?? null, el: sel && canGive(sel) && !sel.role ? sel : undefined, add };
   }
   function made(draft: TokenDraft, had?: StatField): void {
     const m = making;
@@ -101,13 +102,7 @@
     const name = draft.name.trim();
     const thing = m.el;
     if (thing)
-      makeToken(
-        draft,
-        `New token “${name}” from ${thing.kind === 'text' ? 'these words' : 'this picture'}: a pile here`,
-        (f) => makePile(thing, f),
-        had,
-        pileDrops(thing),
-      );
+      makeToken(draft, `New token “${name}” from ${thing.kind === 'text' ? 'these words' : 'this picture'}: a pile here`, (f) => makePile(thing, f), had);
     else makeToken(draft, `New token “${name}” and a pile of it here`, (f) => m.add(pile(f)), had);
   }
 
@@ -175,7 +170,7 @@
       make={pile}
       onnew={(from) => newTokenHere(add, sel, from)}
       title="Put a pile of a token on this screen, for players to pick up"
-      hint="A new token, and a pile of it on this screen (the picture or text box selected becomes its pile)"
+      hint="A new token, and a pile of it on this screen (a picture or text box selected that has no class yet becomes its pile)"
     />
     {#if making}
       <TokenPop draft={making.el ? thingDraft(game, making.el, true) : tokenDraft()} anchor={making.anchor} {oneWindow} onmake={made} oncancel={() => (making = null)} />
