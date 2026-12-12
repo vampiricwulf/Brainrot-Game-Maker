@@ -37,7 +37,9 @@ import {
   maskedTokenLabel,
   PANEL_VIEWER,
   STAGE_VIEWER,
+  setStatWhere,
   statSeenBy,
+  statWhere,
   statWords,
   tokenHeading,
   tokenWords,
@@ -147,7 +149,7 @@ export function changeTonight(game: Game, session: Session, id: Id, draft: Token
     const why = uniqueRefused(game, session, f);
     if (why) return why;
   }
-  const quiet = (hidden: boolean) => (hidden || f.audience === 'hidden' ? 'A token changed' : undefined);
+  const quiet = (hidden: boolean) => (hidden || statWhere(f) === 'hidden' ? 'A token changed' : undefined);
   const step = (text: string, change: (t: StatField) => void, hidden = draft.hidden) =>
     logged(session, text, () => change(session.madeUp!.find((x) => x.id === id)!), undefined, quiet(hidden));
   const name = draft.name.trim();
@@ -167,7 +169,7 @@ export function changeTonight(game: Game, session: Session, id: Id, draft: Token
       if (draft.unique) t.unique = true;
       else delete t.unique;
     });
-  const hidden = now().audience === 'hidden';
+  const hidden = statWhere(now()) === 'hidden';
   // (Never a 🔒 one on the plates: they're on stream. Its tick waits while it's 🔒.)
   const plates = draft.onPlates && !draft.hidden;
   if (draft.hidden === hidden && plates !== !!now().onPlates && !hidden)
@@ -179,7 +181,7 @@ export function changeTonight(game: Game, session: Session, id: Id, draft: Token
     step(
       draft.hidden ? `“${was}”: 🔒 host only` : `“${was}”: viewers see it`,
       (t) => {
-        t.audience = draft.hidden ? 'hidden' : 'sheet';
+        setStatWhere(t, draft.hidden ? 'hidden' : 'sheet');
         if (plates) t.onPlates = true;
         else delete t.onPlates;
       },
