@@ -83,10 +83,12 @@ export function rpgTurn(session: Pick<Session, 'players' | 'currentPickerId'>, d
 
 /**
  * A right answer takes the pick in round `roundIdx` ('award', and 'alternate', where the scorer picks). Never in a board
- * game: its turn is whose go it is, and a hidden pick there would carry into the next board round.
+ * game or an adventure that takes turns (RpgRound.turns): its turn is whose go it is, and a hidden pick in a board game
+ * would carry into the next board round.
  */
 export function awardMovesPicker(game: Game, roundIdx: number): boolean {
-  if (isBoardGame(game.rounds[roundIdx])) return false;
+  const r = game.rounds[roundIdx];
+  if (isBoardGame(r) || (isRpg(r) && r.turns)) return false;
   const p = pickerPolicy(game, roundIdx);
   return p === 'award' || p === 'alternate';
 }

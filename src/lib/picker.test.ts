@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MenuItem } from './menustate.svelte';
 import { migrateGame, newGame, newRound, newSlidesRound, type Game, type PickerPolicy, type Player, type Session } from './model';
 import { ensureBoard, newBoardGameRound } from './boardgame';
+import { newRpgRound } from './rpg';
 import { newSession } from './session';
 import {
   awardMovesPicker,
@@ -96,6 +97,15 @@ describe('the picker policy: the round’s, else ⚖ Game rules’ Who picks nex
       // (A slides round goes by the game's: whoever scores, unless it keeps the pick.)
       expect(awardMovesPicker(g, 1), p).toBe(p !== 'stay');
     }
+  });
+
+  it('nor in an adventure whose players take turns: points never change whose turn it is; without turns, the game’s rule', () => {
+    const g = game(undefined, 'award');
+    const r = newRpgRound(g);
+    g.rounds.push(r);
+    expect(awardMovesPicker(g, 2)).toBe(true);
+    r.turns = true;
+    expect(awardMovesPicker(g, 2)).toBe(false);
   });
 
   it('an old game picks as it did: the award moves the pick with "Player who gets points picks next" on, not with it off', () => {
