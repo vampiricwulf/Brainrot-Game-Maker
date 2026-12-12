@@ -21,7 +21,9 @@ import {
   menuLines,
   openGameFile,
   openMenu,
+  packGame,
   playerRowsIn,
+  png,
   section,
   stageBoxIn,
   stored,
@@ -53,6 +55,8 @@ const picked = async () =>
 const words = async (/** @type {import('playwright-core').Locator} */ l) => (await l.innerText()).replace(/\s+/g, ' ').trim();
 /** The newest toast's words, once one says something. */
 const toasted = async () => (await until(async () => (await toastsIn(page).count()) && (await words(toastsIn(page).last())), { what: 'a toast' })) || '';
+/** The pictures a game here may use, by media id: given, the game opens as a pack (.brainrot) with them. */
+const PICS = { m_ring: png(200, 40, 40), m_star: png(240, 200, 40) };
 /**
  * The classic game with these tokens (and changes), then ▶ Play and Start (no intro), in one window, until its board
  * shows (`rpg`: its RPG round, until the players are on it).
@@ -69,7 +73,13 @@ async function play(/** @type {(game: any) => void} */ change, rpg = false) {
     { id: 'p3', name: 'Cy', color: '#4363d8' },
   ];
   change(game);
-  await openGameFile(page, { name: 'Bank.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(game)) });
+  const pics = Object.fromEntries(Object.entries(PICS).filter(([id]) => game.media?.some((/** @type {any} */ m) => m.id === id)));
+  await openGameFile(
+    page,
+    Object.keys(pics).length
+      ? { name: 'Bank.brainrot', mimeType: 'application/zip', buffer: await packGame(game, pics) }
+      : { name: 'Bank.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(game)) },
+  );
   await page.getByRole('button', { name: 'Open anyway' }).click();
   await page.getByText(/^Opened “/).waitFor();
   await page.getByRole('button', { name: '▶ Play' }).click();
@@ -94,14 +104,32 @@ function tokens(/** @type {any} */ game) {
 
 /**
  * The tokens, then a 🔒 Doom (host only, a count: “🔒 Token 1”), a 🔒 Ring (host only, one of a kind: “🔒 Token 2”), a
- * Star the first tile's question gives (one of a kind), the game's Pot and its 🔒 Mood (“🔒 Token 3”).
+ * Star the first tile's question gives (one of a kind), the game's Pot and its 🔒 Mood (“🔒 Token 3”). The Ring and the
+ * Star have pictures, whose file names say whose they are (ringpic-qzv.png, starpic-qzv.png).
  */
 function secrets(/** @type {any} */ game) {
   tokens(game);
+  game.media = [
+    ...(game.media ?? []),
+    { id: 'm_ring', name: 'ringpic-qzv.png', mime: 'image/png', size: PICS.m_ring.length, kind: 'image' },
+    { id: 'm_star', name: 'starpic-qzv.png', mime: 'image/png', size: PICS.m_star.length, kind: 'image' },
+  ];
   game.statFields.push(
     { id: 'f_doom', name: 'Doom', type: 'number', start: 0, min: 0, audience: 'hidden', display: 'counter' },
-    { id: 'f_ring', name: 'Ring', type: 'number', start: 0, min: 0, max: 1, unique: true, audience: 'hidden', display: 'counter' },
-    { id: 'f_star', name: 'Star', type: 'number', start: 0, min: 0, max: 1, unique: true, audience: 'sheet', display: 'counter', onPlates: true },
+    { id: 'f_ring', name: 'Ring', type: 'number', start: 0, min: 0, max: 1, unique: true, audience: 'hidden', display: 'counter', icon: 'm_ring' },
+    {
+      id: 'f_star',
+      name: 'Star',
+      type: 'number',
+      start: 0,
+      min: 0,
+      max: 1,
+      unique: true,
+      audience: 'sheet',
+      display: 'counter',
+      onPlates: true,
+      icon: 'm_star',
+    },
     { id: 'f_pot', name: 'Pot', type: 'number', start: 500, symbol: '🏦', audience: 'hud', display: 'counter', owner: 'game' },
     { id: 'f_mood', name: 'Mood', type: 'number', start: 9, audience: 'hidden', display: 'counter', owner: 'game' },
   );
@@ -299,9 +327,10 @@ try {
     );
   const seen = await all();
   assert(
-    !/Doom|Ring|Star|Mood/.test(seen) && seen.includes('🔒 Token 1') && seen.includes('🔒 Token 2'),
-    `no 🔒 token’s name, nor the prize’s, in the box’s words, titles or attributes (${seen.match(/.{0,60}(Doom|Ring|Star|Mood).{0,60}/)?.[0] ?? 'none'})`,
+    !/Doom|Ring|Star|Mood|pic-qzv/.test(seen) && seen.includes('🔒 Token 1') && seen.includes('🔒 Token 2'),
+    `no 🔒 token’s name, nor the prize’s, nor their pictures’ file names, in the box’s words, titles or attributes (${seen.match(/.{0,60}(Doom|Ring|Star|Mood|pic-qzv).{0,60}/)?.[0] ?? 'none'})`,
   );
+  assertEq(await box().locator('img').count(), 0, 'nor their pictures: the 🔒 Ring’s and the Star’s');
   assert((await words(box().locator('[data-bank-group="locked"]'))) === '🔒 Kept off stream', 'their group: 🔒 Kept off stream');
   const mood = await words(box().locator('[data-game-counter]').nth(1));
   assert(mood.startsWith('🔒 Token 3') && mood.includes('•••'), `the 🔒 Mood is “🔒 Token 3 •••” in The game (${mood})`);
@@ -330,6 +359,7 @@ try {
   await until(async () => (await all()).includes('Ring'), { what: 'the Ring named' });
   const peeked = await words(box());
   assert(peeked.includes('Ring 🔒 · Bob') && peeked.includes('Star · not held') && peeked.includes('Doom'), `🫣 Peek shows them all (${peeked})`);
+  assertEq(await box().locator('img').count(), 2, 'and the Ring’s and the Star’s pictures');
   assert((await page.locator('[data-peek-warn]').count()) > 0, '⚠ Viewers see this is lit');
   await box().getByRole('button', { name: '🫣 Peek at the 🔒 tokens' }).click();
   await until(async () => !(await all()).includes('Ring'), { what: 'the Ring masked again' });
@@ -602,9 +632,10 @@ try {
     [/** @type {HTMLElement} */ (b).innerText, ...[...b.querySelectorAll('*')].flatMap((e) => [...e.attributes].map((a) => a.value))].join(' '),
   );
   assert(
-    !/Doom|Ring|Star|Mood/.test(shown) && shown.includes('🔒 Token 1') && shown.includes('🔒 Token 2'),
-    `no 🔒 token’s name, nor the prize’s, in its words, titles or attributes (${shown.match(/.{0,60}(Doom|Ring|Star|Mood).{0,60}/)?.[0] ?? 'none'})`,
+    !/Doom|Ring|Star|Mood|pic-qzv/.test(shown) && shown.includes('🔒 Token 1') && shown.includes('🔒 Token 2'),
+    `no 🔒 token’s name, nor the prize’s, nor their pictures’ file names, in its words, titles or attributes (${shown.match(/.{0,60}(Doom|Ring|Star|Mood|pic-qzv).{0,60}/)?.[0] ?? 'none'})`,
   );
+  assertEq(await dlg2.locator('img').count(), 0, 'nor their pictures, in the Bank or on Ann’s card (she has the Ring)');
   assert(await masked.getByRole('button', { name: '🫣 Peek at the 🔒 tokens' }).isVisible(), 'its 🫣 Peek is there');
   await until(async () => !(await toastsIn(page).count()), { what: 'the toasts gone' });
   const card2 = (/** @type {string} */ who) => dlg2.getByRole('group', { name: `${who}'s card` });
@@ -619,7 +650,7 @@ try {
   );
   const toConvert = (await convert.getByRole('combobox', { name: 'Token to convert' }).locator('option').allInnerTexts()).map((o) => o.trim());
   assert(
-    !/Star/.test(converts) && !toConvert.includes('Star') && toConvert.includes('Mario') && toConvert.includes('🔒 Token 2'),
+    !/Star|pic-qzv/.test(converts) && !toConvert.includes('Star') && toConvert.includes('Mario') && toConvert.includes('🔒 Token 2'),
     `nor does Convert, in its words, options, titles or attributes (${toConvert.join(' | ')})`,
   );
   await dragBy(page, masked.locator('[data-bank-token]').filter({ hasText: '🔒 Token 2' }).locator('button'), card2('Bob'));
@@ -692,7 +723,7 @@ try {
     [/** @type {HTMLElement} */ (b).innerText, ...[...b.querySelectorAll('*')].flatMap((e) => [...e.attributes].map((a) => a.value))].join(' '),
   );
   assert(
-    !/Doom|Ring|Star|Mood/.test(onCard) && !compare.includes('Star') && compare.includes('Mario'),
+    !/Doom|Ring|Star|Mood|pic-qzv/.test(onCard) && !compare.includes('Star') && compare.includes('Mario'),
     `Compare lists the tokens viewers see, not the prize nor a 🔒 one (${compare.join(' | ')})`,
   );
 
