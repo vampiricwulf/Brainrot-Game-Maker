@@ -9,6 +9,7 @@
   import {
     describeAction,
     needsPlayers,
+    overruleHint,
     picksWho,
     runAction,
     screenTargetWords,
@@ -74,8 +75,11 @@
   /** The landing's own list ran (by the blue button, a button here, its card…). */
   const ran = $derived(!!last && landingRan(session, last));
 
-  /** A passed or landed space's button: logged with the space's name, as from its card. */
-  function run(s: BoardSpace, a: Action, who: string, on: 'land' | 'pass'): void {
+  /** A button that needs a token says how to overrule it (HOST-UX-SPEC 4.5). */
+  const needsTitle = (a: Action) => (a.needs ? 'Shift+click runs it without the token it needs' : undefined);
+
+  /** A passed or landed space's button: logged with the space's name, as from its card. `anyway` (Shift+click): one that needs a token runs without it. */
+  function run(s: BoardSpace, a: Action, who: string, on: 'land' | 'pass', anyway = false): void {
     if (needsPlayers(a, game) && !who) return void hint('Pick who it’s for first');
     // (For the players picked: nobody picked, it does nothing, and the landing isn't run.)
     if ('who' in a && a.who === 'selected' && !selected.length) return void hint('Pick who it’s for first (1–9)');
@@ -83,12 +87,12 @@
     const ask = uniqueAsk({ ...ctx, chosen: [who] }, a);
     if (ask) return void hint(ask);
     const words: [string, string?] = bs ? spaceActText(game, seen, s, a, on, !!ctx.teams, session) : [`${s.name}: ${actText(a, on, game)}`];
-    const go = () => runAction({ ...ctx, chosen: [who] }, a, ...words);
+    const go = () => runAction({ ...ctx, chosen: [who], ...(anyway ? { anyway: true } : {}) }, a, ...words);
     // (The landing's own: it counts as run, for the blue button. A question it put up, for everyone: the lander picked, so
     // ✔ marks them.)
     if (on === 'land') {
       const asked = session.asked?.id;
-      toast(runLanding(game, session, s, go), 3000);
+      toast(overruleHint(runLanding(game, session, s, go)), 3000);
       const pick = landerToPick(session, asked, who, selected);
       if (pick) selected = pick;
       return;
@@ -107,7 +111,7 @@
       undefined,
       words[1],
     );
-    toast(said, 3000);
+    toast(overruleHint(said), 3000);
   }
 </script>
 
@@ -120,8 +124,8 @@
         {#each actsShown(seen, s, s.onPass, !dual) as a (a.id)}{@const done = passRan(last, s, a)}<button
             class="small"
             disabled={done}
-            title={done ? 'Run in this move' : undefined}
-            onclick={() => run(s, a, last.playerId, 'pass')}>{done ? '✓ ' : ''}{label(a, 'pass')}</button
+            title={done ? 'Run in this move' : needsTitle(a)}
+            onclick={(e) => run(s, a, last.playerId, 'pass', e.shiftKey)}>{done ? '✓ ' : ''}{label(a, 'pass')}</button
           >{/each}
       </span>
     {/each}
@@ -146,10 +150,12 @@
         {#each passOn as a (a.id)}{@const done = passRan(last, landed, a)}<button
             class="small"
             disabled={done}
-            title={done ? 'Run in this move' : undefined}
-            onclick={() => run(landed, a, last.playerId, 'pass')}>{done ? '✓ ' : ''}{label(a, 'pass')}</button
+            title={done ? 'Run in this move' : needsTitle(a)}
+            onclick={(e) => run(landed, a, last.playerId, 'pass', e.shiftKey)}>{done ? '✓ ' : ''}{label(a, 'pass')}</button
           >{/each}
-        {#each landOn as a (a.id)}<button class="small" onclick={() => run(landed, a, last.playerId, 'land')}>{label(a, 'land')}</button>{/each}
+        {#each landOn as a (a.id)}<button class="small" title={needsTitle(a)} onclick={(e) => run(landed, a, last.playerId, 'land', e.shiftKey)}
+            >{label(a, 'land')}</button
+          >{/each}
         {#if unrevealed(seen, landed)}<button class="small ghost" onclick={() => revealSpace(session, round, landed)}>👁 Show to viewers</button>{/if}
         <!-- (One window: a secret space's note waits for 👁 Show to viewers, as its name does.) -->
         {#if landed.hostNotes && !dual && !unrevealed(seen, landed)}<span class="notes">📝 {landed.hostNotes}</span>{/if}

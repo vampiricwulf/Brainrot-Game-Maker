@@ -11,6 +11,7 @@
   import {
     describeAction,
     needsPlayers,
+    overruleHint,
     picksWho,
     runAction,
     screenTargetWords,
@@ -105,6 +106,8 @@
     ((!dual && screenTargetWords(live, session, a)) || describeAction(live, a, on, teams, dual ? undefined : seen)) +
     needsTail(game, session, a, !dual) +
     (picksWho(a, game) ? whoArrow(session, who.length ? { by: 'picked', ids: who } : aim) : '');
+  /** A button that needs a token says how to overrule it (HOST-UX-SPEC 4.5). */
+  const needsTitle = (a: Action) => (a.needs ? 'Shift+click runs it without the token it needs' : undefined);
   /**
    * Its passing buttons count for the last move (as the turn box's Passed buttons do): that move passed this space, or
    * landed on it (landing counts as passing), didn't go back, and the buttons are for its mover.
@@ -123,7 +126,8 @@
     return said;
   }
 
-  function run(a: Action, on: 'land' | 'pass'): void {
+  /** `anyway` (Shift+click): one that needs a token runs without it (HOST-UX-SPEC 4.5). */
+  function run(a: Action, on: 'land' | 'pass', anyway = false): void {
     if (!space) return;
     if (needsPlayers(a, game) && !who.length) return void toast('Pick who it’s for first');
     // (For the players picked: nobody picked, it does nothing, and a landing isn't run.)
@@ -139,6 +143,7 @@
       selected,
       chosen: who,
       teams,
+      ...(anyway ? { anyway: true } : {}),
       ...offersIn(session, `space:${space.id}`),
       offerScore: offersIn(session, spacePlace(bs, space), bs).offerScore,
     };
@@ -150,7 +155,7 @@
     // (Where the turn's move landed: its landing counts as run.)
     if (on === 'land') {
       const said = landing(() => runLanding(game, session, space, go));
-      return void toast(said, 3000);
+      return void toast(overruleHint(said), 3000);
     }
     // (A passing one for the move that passed (or landed on) this space, for its mover: one step with its mark, as the
     // turn box's Passed button does, so the check doesn't ask about it again and an Undo takes both back.)
@@ -167,9 +172,9 @@
         undefined,
         words[1],
       );
-      return void toast(said, 3000);
+      return void toast(overruleHint(said), 3000);
     }
-    toast(go(), 3000);
+    toast(overruleHint(go()), 3000);
   }
 
   /** ▶ Run all (or ▶ Start): every landing action, for whoever its buttons are for. */
@@ -179,8 +184,8 @@
   }
 
   /** A zone's button, for the selected players, else whoever's turn it is: its 🤫 offer waits under this card. */
-  function runOwn(z: BoardZone, a: Action): void {
-    toast(runZoneAction(game, session, app.live, z, a, who, selected, !dual, `zone:${z.id}`), 3000);
+  function runOwn(z: BoardZone, a: Action, anyway = false): void {
+    toast(overruleHint(runZoneAction(game, session, app.live, z, a, who, selected, !dual, `zone:${z.id}`, anyway)), 3000);
   }
 
   /** 👁 Show to viewers, or 🙈 Hide from viewers (any space: a plain one hides as a “?” tile). */
@@ -210,7 +215,7 @@
     {#if own.length}
       <div class="row" data-zone-buttons>
         <span class="muted small">Its buttons{who.length ? ` (${whoNames})` : ''}:</span>
-        {#each own as a (a.id)}<button class="small" onclick={() => runOwn(zone, a)}>{actText(a, 'zone')}</button>{/each}
+        {#each own as a (a.id)}<button class="small" title={needsTitle(a)} onclick={(e) => runOwn(zone, a, e.shiftKey)}>{actText(a, 'zone')}</button>{/each}
       </div>
     {:else}
       <span class="muted small">No buttons in this zone.</span>
@@ -252,7 +257,7 @@
     {#if land.length}
       <div class="row">
         <span class="muted small">Landing on it{who.length ? ` (${whoNames})` : ''}:</span>
-        {#each land as a (a.id)}<button class="small" onclick={() => run(a, 'land')}>{actText(a, 'land')}</button>{/each}
+        {#each land as a (a.id)}<button class="small" title={needsTitle(a)} onclick={(e) => run(a, 'land', e.shiftKey)}>{actText(a, 'land')}</button>{/each}
         {#if land.length > 1}
           <button
             class="small"
@@ -269,8 +274,8 @@
         {#each pass as a (a.id)}{@const ran = passCounts && passRan(bs.last, space, a)}<button
             class="small"
             disabled={ran}
-            title={ran ? 'Run in this move' : undefined}
-            onclick={() => run(a, 'pass')}>{ran ? '✓ ' : ''}{actText(a, 'pass')}</button
+            title={ran ? 'Run in this move' : needsTitle(a)}
+            onclick={(e) => run(a, 'pass', e.shiftKey)}>{ran ? '✓ ' : ''}{actText(a, 'pass')}</button
           >{/each}
       </div>
     {/if}

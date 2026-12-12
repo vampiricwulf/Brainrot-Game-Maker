@@ -7,10 +7,10 @@ import { newLive } from '../../lib/live';
 import { currentPlayer, ensureBoard, movePlayer, newBoardGameRound, spaceSaid, spaceShown, turnPlayed } from '../../lib/boardgame';
 import { spendToken } from '../../lib/tokens';
 import { PANEL_VIEWER } from '../../lib/visibility';
-import { goToRound, migrateSession, newSession, removePlayer, restorePlayer } from '../../lib/session';
+import { goToRound, migrateSession, newSession, removePlayer, restorePlayer, score } from '../../lib/session';
 import { newWheel } from '../../lib/tools';
-import { forgetGameParts, newStatField, redoAction, statNumber, stepText, undoAction } from '../../lib/toolset';
-import { runAction, type CardOffer } from '../../lib/actions';
+import { forgetGameParts, newStatField, redoAction, setStat, statNumber, stepText, undoAction } from '../../lib/toolset';
+import { overruleHint, runAction, type CardOffer } from '../../lib/actions';
 import { PLAYER_WHEEL, textSlide, type Action } from '../../lib/model';
 import { prefs } from '../../lib/prefs.svelte';
 import {
@@ -1380,6 +1380,44 @@ describe('board game: the stage says what a space did (HOST-UX-SPEC 3.3)', () =>
     expect(bs().last?.said).toBe('Ann: +$100');
     moveNow(game, session, 1, undefined, 'b');
     expect(bs().last?.said).toBeUndefined();
+  });
+
+  it('a landing that needs a token nobody it’s for holds: nothing runs, nothing is said or marked run, and it never runs by itself', () => {
+    const { game, session, round, bs } = board();
+    const ticket = { ...newStatField('Ticket', 'number'), id: 'tix', symbol: '🎟' };
+    game.statFields = [ticket];
+    const sp = round.spaces[2];
+    sp.onLand = [{ id: 'x', do: 'score', amount: 50, who: 'ask', needs: { token: 'tix', uses: true } }];
+    expect(selfRuns(sp.onLand[0], game)).toBe(false);
+    moveNow(game, session, 2);
+    expect(selfRunDue(game, session, round, bs())).toEqual([]);
+    // (Bob, elsewhere on the board, holds one: it's Ann's landing, so not his.)
+    setStat(session, 'b', ticket, 1);
+    expect(runSpace(game, session, newLive(), sp, ['a'])).toBe('Nobody here holds 🎟 Ticket');
+    expect([score(session, 'a'), score(session, 'b'), statNumber(game, session, 'b', ticket)]).toEqual([0, 0, 1]);
+    expect([bs().last?.said, landingRan(session, bs().last)]).toEqual([undefined, false]);
+    // (Ann holds one: it runs, said and marked.)
+    setStat(session, 'a', ticket, 1);
+    runSpace(game, session, newLive(), sp, ['a']);
+    expect([score(session, 'a'), statNumber(game, session, 'a', ticket), bs().last?.said, landingRan(session, bs().last)]).toEqual([50, 0, 'Ann: +$50', true]);
+  });
+
+  it('a zone’s button that needs a token: Shift+click (anyway) runs it without', () => {
+    const { game, session, round } = board();
+    game.statFields = [{ ...newStatField('Ticket', 'number'), id: 'tix', symbol: '🎟' }];
+    const z = {
+      id: 'z',
+      name: 'Shop',
+      slide: { background: {}, elements: [] },
+      actions: [{ id: 'x', do: 'score', amount: 5, who: 'ask', needs: { token: 'tix' } }] as Action[],
+    };
+    round.zones.push(z);
+    expect(runZoneAction(game, session, newLive(), z, z.actions[0], ['a'], [], false, 'zone:z')).toBe('Nobody here holds 🎟 Ticket');
+    expect(score(session, 'a')).toBe(0);
+    runZoneAction(game, session, newLive(), z, z.actions[0], ['a'], [], false, 'zone:z', true);
+    expect(score(session, 'a')).toBe(5);
+    expect(overruleHint('Nobody here holds 🎟 Ticket')).toBe('Nobody here holds 🎟 Ticket · Shift+click runs it anyway');
+    expect(overruleHint('Who uses their 🎟 Ticket?')).toBe('Who uses their 🎟 Ticket?');
   });
 
   it('a kept show’s line that isn’t words is dropped', () => {

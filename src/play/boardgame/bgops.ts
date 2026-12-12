@@ -1,6 +1,6 @@
 // The board-game host's moves, shared by the host panel, the stage and the keyboard shortcuts. Every change is one
 // undoable step.
-import { describeAction, givesUnique, holdScores, needsPlayers, onCard, runAction, stepWords, uniqueAsk, type RunContext } from '../../lib/actions';
+import { describeAction, givesUnique, holdScores, needsCheck, needsPlayers, onCard, runAction, stepWords, uniqueAsk, type RunContext } from '../../lib/actions';
 import {
   clampSteps,
   currentPlayer,
@@ -191,6 +191,7 @@ export function runZoneAction(
   selected: string[],
   hide: boolean,
   at: ZonePlace,
+  anyway = false,
 ): string {
   const { round, bs, seen } = boardNow(game, session);
   if (!round || !bs || !seen) return 'No board';
@@ -198,7 +199,20 @@ export function runZoneAction(
   // (For the players picked: nobody picked, it does nothing.)
   if ('who' in a && a.who === 'selected' && !selected.length) return 'Pick who it’s for first (1–9)';
   const teams = buzzerOn(game.settings) && teamsOn(game.settings);
-  const ctx: RunContext = { game, session, live, board: round, bs, hide, selected, chosen: who, teams, ...offersIn(session, at) };
+  // (`anyway`: Shift+click, one that needs a token runs without it, HOST-UX-SPEC 4.5.)
+  const ctx: RunContext = {
+    game,
+    session,
+    live,
+    board: round,
+    bs,
+    hide,
+    selected,
+    chosen: who,
+    teams,
+    ...(anyway ? { anyway: true } : {}),
+    ...offersIn(session, at),
+  };
   // (A one of a kind for several players: who gets it is picked first, HOST-UX-SPEC 1.10.)
   return uniqueAsk(ctx, a) ?? runAction(ctx, a, ...zoneActText(game, seen, z, a, teams, session));
 }
@@ -332,6 +346,16 @@ export function runSpace(
   // (A one of a kind for several players: who gets it is picked first, HOST-UX-SPEC 1.10.)
   const ask = run.map((a) => uniqueAsk(ctx, a)).find(Boolean);
   if (ask) return ask;
+  // (One that needs a token nobody it's for holds, or that two hold: nothing runs, nor counts as run, and it says why.
+  // Its own button runs it once that's settled, or Shift+click overrules: HOST-UX-SPEC 4.5. Nothing runs half.)
+  const gates = run.map((a) => needsCheck(ctx, a));
+  const shut = gates.find((g) => g && !g.ok);
+  if (shut && !shut.ok) return shut.text;
+  // (One run for its holder, not for every one of `who`: the stage's line leaves it out, the step's words say who.)
+  const forOthers = run.filter((_, i) => {
+    const g = gates[i];
+    return !!g?.ok && g.forHolder && !(who.length === 1 && g.holder === who[0]);
+  });
   const on = which === 'onPass' ? 'pass' : 'land';
   // (Its step says it both ways: one window shows the quiet one, whichever window ran it. Neither that nor what one
   // window tells the host says a 📝 note of a secret space not revealed yet: see actsShown.)
@@ -352,7 +376,16 @@ export function runSpace(
           return shown.includes(a) ? [r] : [];
         });
         // (The stage's line, in viewers' words, HOST-UX-SPEC 3.3: with the step, so its Undo takes it away.)
-        const line = spaceLine(game, session, spaceSeen(session, round.id), space, run, who, on, !!ctx.teams);
+        const line = spaceLine(
+          game,
+          session,
+          spaceSeen(session, round.id),
+          space,
+          run.filter((a) => !forOthers.includes(a)),
+          who,
+          on,
+          !!ctx.teams,
+        );
         if (line && bs.last) bs.last.said = line;
         // (Passed in the last move: its passing ran, so the check before Next turn ▶ no longer asks, and the turn box's
         // buttons for it are ticked. In the step: an Undo takes the mark back with what ran.)
@@ -519,10 +552,11 @@ const SELF_RUN = new Set<Action['do']>(['score', 'stat', 'item', 'sound', 'note'
 /**
  * An action that runs by itself in a board game whose spaces act by themselves, and that the blue button runs and goes
  * on with in one press: one of SELF_RUN's kinds, not a score card (the host confirms it), not for "the selected
- * players", and not a one of a kind for "Host picks who" (who gets it is the host's to say, HOST-UX-SPEC 1.10).
+ * players", not one that needs a token, and not a one of a kind for "Host picks who" (who gets it is the host's to say, HOST-UX-SPEC 1.10).
  */
 export function selfRuns(a: Action, game?: Game): boolean {
-  if (!SELF_RUN.has(a.do) || onCard(a)) return false;
+  // (One that needs a token waits too: who holds it is the host's to see, HOST-UX-SPEC 4.5.)
+  if (!SELF_RUN.has(a.do) || onCard(a) || a.needs) return false;
   if ('who' in a && a.who === 'selected') return false;
   return !givesUnique(a, game);
 }

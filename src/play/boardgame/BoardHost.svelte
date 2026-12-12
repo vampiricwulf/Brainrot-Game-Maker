@@ -12,7 +12,7 @@
   import { app, hint, toast } from '../../lib/app.svelte';
   import { textOn } from '../../lib/colors';
   import { clickWord, keyNote, touchScreen } from '../../lib/touch.svelte';
-  import { describeAction, needsTail, picksWho, screenTargetWords, whoArrow, type ActionOn, type RunContext } from '../../lib/actions';
+  import { describeAction, needsTail, overruleHint, picksWho, screenTargetWords, whoArrow, type ActionOn, type RunContext } from '../../lib/actions';
   import { teamsOn } from '../../lib/buzz';
   import { buzzerOn } from '../../lib/remote.svelte';
   import {
@@ -305,12 +305,15 @@
     steps = null;
   }
 
-  /** A button of the zone the turn's player is in, for them: its 🤫 offer waits under the row ('zone-turn'). */
-  function runTurnZone(z: BoardZone, a: Action): void {
+  /**
+   * A button of the zone the turn's player is in, for them: its 🤫 offer waits under the row ('zone-turn'). `anyway`
+   * (Shift+click): one that needs a token runs without it.
+   */
+  function runTurnZone(z: BoardZone, a: Action, anyway = false): void {
     if (!turnId) return;
     // (Its own roll, from here: made for the turn, as the blue button's, HOST-UX-SPEC 3.4.)
     if (bs && a === zoneRollOf(z)) markZoneRolled(session.currentRound, bs);
-    toast(runZoneAction(game, session, app.live, z, a, [turnId], selected, !dual, 'zone-turn'), 3000);
+    toast(overruleHint(runZoneAction(game, session, app.live, z, a, [turnId], selected, !dual, 'zone-turn', anyway)), 3000);
   }
 
   function send(to: string): void {
@@ -702,7 +705,10 @@
         <div class="row acts" data-zone-turn>
           <span class="small">In <b>🌀 {turnZone.name}</b> ({turnName}):</span>
           <!-- (A "Host picks who" one says who it's for, the turn's player: → Ann, HOST-UX-SPEC 4.3.) -->
-          {#each turnZone.actions ?? [] as a (a.id)}<button class="small" onclick={() => runTurnZone(turnZone, a)}
+          {#each turnZone.actions ?? [] as a (a.id)}<button
+              class="small"
+              title={a.needs ? 'Shift+click runs it without the token it needs' : undefined}
+              onclick={(e) => runTurnZone(turnZone, a, e.shiftKey)}
               >{actText(a, 'zone')}{needsTail(game, session, a, !dual)}{picksWho(a, game) ? whoArrow(session, { by: 'picked', ids: [turnId] }) : ''}</button
             >{/each}
         </div>
