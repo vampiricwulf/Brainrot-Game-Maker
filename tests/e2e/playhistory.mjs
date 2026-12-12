@@ -604,9 +604,18 @@ try {
   await page.waitForFunction(() => Number(/** @type {HTMLInputElement | null} */ (document.querySelector('.bh input[aria-label="Steps"]'))?.value) > 0, null, {
     timeout: 8000,
   });
+  const movedAt = Date.now();
   await page.keyboard.press('Enter');
   assert((await toast()).startsWith('Alice: Landed on'), 'Enter with nobody selected moves the rolled steps');
+  // (While the piece is on its way the blue button says Moving… and N only says "Still moving"; and N within a second
+  // of the Enter that moved only says what the button is now: HOST-UX-SPEC 3.2. So N waits for both.)
+  await mainButton(page, /^Next turn ▶/).waitFor();
+  await page.waitForTimeout(Math.max(0, movedAt + 1000 - Date.now()));
   await page.keyboard.press('n');
+  assert(
+    await until(async () => (await page.locator('.stage .turn-banner').innerText()).includes('Player 2')),
+    "N, a second after the move, is the next turn: Player 2's",
+  );
   // The turn box's 🎲 Roll reached with Tab, then Enter: it greys while the dice roll and the keys go back to the blue
   // button (Next turn ▶), but Enter still moves once they land (it doesn't press that button).
   const roll = page.locator('.bh [data-step]', { hasText: '🎲 Roll' });
