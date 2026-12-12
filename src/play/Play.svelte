@@ -179,6 +179,7 @@
     type QuietKind,
     boardKeyAsks,
     liveQuiet,
+    raceFirstPress,
     type BoardPress,
     type Quick,
     type Step,
@@ -3838,6 +3839,14 @@
     if (!st) return;
     if (check) return flashCheck();
     if (st.busy) return hint(st.busy);
+    // A board game's race won: the first press says where to click (the way out stays a click); pressed again, it plays on.
+    if (source === 'n' || source === 'enter' || source === 'main' || source === 'stage') {
+      const race = raceFirstPress(game, session, raceSaid);
+      if (race) {
+        raceSaid = race.key;
+        return hint(race.text);
+      }
+    }
     // (Read again now: a running clock's seconds left are this press's, not those of when it started.)
     partnerTick++;
     const items = asked(source, leftNow(go, st));
@@ -4080,6 +4089,8 @@
   const turnStepNow = (): boolean => mainNow?.id === 'turn' || mainNow?.id === 'turnstep';
   /** A board game's last key press of the blue button: when, and what the button said then (boardPress). */
   let boardKeyAt: BoardPress | null = null;
+  /** The race win the blue button's first press after it was said for (raceFirstPress): the panel's own, not saved. */
+  let raceSaid: string | null = null;
   /** The blue button lit a moment: a key the guard held back (boardPress). */
   let mainLit = $state(false);
   let mainLitTimer: ReturnType<typeof setTimeout> | undefined;

@@ -4,7 +4,7 @@
   clues are left in Jeopardy! Go on to Double Jeopardy!? Keep playing / Next: Double Jeopardy! ▶"; an RPG or board-game
   round: "Leave Adventure for Board game?"; leave.ts), so a stray click or a double-click never jumps ahead on stream.
   Only a board played out goes on at once (the panel's blue button has the same name then, goon.ts), and a board game's
-  race once a player stands on its one end space (▶ stays here: the blue button is Next turn ▶ there).
+  race once a player stands on its one end space (▶ stays here, wearing the ring: the blue button is Next turn ▶ there).
 -->
 <script lang="ts">
   import { onDestroy } from 'svelte';
@@ -27,6 +27,7 @@
     onnext,
     ongoto,
     unranked = [],
+    ring = false,
   }: {
     game: Game;
     session: Session;
@@ -35,6 +36,8 @@
     ongoto?: (index: number) => void;
     /** 🏅 Ranked covers shown with no placements given (the check's unranked): leaving says so (an RPG round's too). */
     unranked?: { id: string; label: string }[];
+    /** ▶ wears the ring the blue button wears (a board game's race won: HOST-UX-SPEC 3.2). It stays a click. */
+    ring?: boolean;
   } = $props();
 
   const round = $derived(game.rounds[session.currentRound]);
@@ -233,6 +236,7 @@
   {#if !done}
     <button
       class="ghost next"
+      class:ring
       onclick={next}
       title={`${nextLabel} · ${board ? `${left} clue${left === 1 ? '' : 's'} not played yet` : raced ? 'the race is won: it goes at once' : 'asks first'}`}
       >{#if target !== null}Next: <span class="nm">{target}</span> ▶{:else}{nextLabel}{/if}</button

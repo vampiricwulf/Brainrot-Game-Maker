@@ -2780,7 +2780,7 @@
       <span class="spacer"></span>
       <!-- Fresh per round, so its click guard also covers the second half of a double-click on "Yes". -->
       {#key session.currentRound}
-        <RoundNav {game} {session} onprev={onprevround} onnext={onnextround} ongoto={ongotoround} {unranked} />
+        <RoundNav {game} {session} onprev={onprevround} onnext={onnextround} ongoto={ongotoround} {unranked} ring={goon?.ring === 'wayout'} />
       {/key}
     {/if}
   </div>

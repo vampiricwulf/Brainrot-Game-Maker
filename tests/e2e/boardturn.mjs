@@ -9,7 +9,10 @@
 // 5. a fork: its ways glow on the stage and its buttons carry their arrows (← Shop · → Again); an arrow key picks the
 //    way that lies that way, one that lies nowhere says so; the blue button then runs the space;
 // 6. a piece put on a space by hand (📍 Send … to…): its buttons are listed (Put on Shop:), not run, and the blue button
-//    stays 🎲 Roll ▶; its button runs it.
+//    stays 🎲 Roll ▶; its button runs it;
+// 7. the finish: 🏁 Ann wins the race on the stage in her colour, in the turn banner's place; 🏆 Results ▶ wears the
+//    ring; N's first press says to click it, Enter's second plays on (Ann still on the finish, the banner stays); the
+//    way out never goes by a key. (rounds.mjs: Next: <round> ▶ the same, and its click.)
 // Each step waits for what it should do; a pause only where the guard's second is the point.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -29,6 +32,7 @@ import {
   sleep,
   stageBoxIn,
   startNewGame,
+  statusLineIn,
   toastsIn,
   until,
 } from './helpers.mjs';
@@ -81,6 +85,21 @@ const ringFile = resultsPath('boardturn-ring.json');
 writeFileSync(ringFile, JSON.stringify(game));
 // A fork (flows 5 and 6): Start → Fork, then Shop up and to the left (+$25 on landing) or Again to the right (+$50),
 // both back to Start.
+const raceFile = resultsPath('boardturn-race.json');
+writeFileSync(
+  raceFile,
+  JSON.stringify({
+    ...game,
+    id: 'g_boardturn_race',
+    title: 'Board Race',
+    rounds: [
+      {
+        ...game.rounds[0],
+        spaces: [space('r0', 'Start', 300, 450, ['r1']), space('r1', 'Middle', 700, 450, ['r2']), space('r2', 'Finish', 1100, 450, [])],
+      },
+    ],
+  }),
+);
 const forkFile = resultsPath('boardturn-fork.json');
 writeFileSync(
   forkFile,
@@ -267,6 +286,46 @@ try {
     await list.getByRole('button', { name: '+$25' }).click();
     await until(async () => (await score(0)).includes('$75'), 5000);
     assert((await mainLabel(page)) === '🎲 Roll ▶', 'its +$25 button gives Ann $25, and the blue button is still 🎲 Roll ▶');
+    await ctx.close();
+  }
+
+  section('The finish: a banner on the stage, and the way out wears the ring');
+  {
+    const { ctx, page } = await host('race', raceFile);
+    const banner = stageBoxIn(page).locator('.turn-banner');
+    const won = stageBoxIn(page).locator('[data-race-won]');
+    const out = page.locator('[data-round-nav] button.next');
+    await banner.filter({ hasText: 'Ann' }).waitFor();
+    assert(!(await won.count()), 'nobody on the finish: the turn banner, no race banner');
+    await page.getByLabel('Steps').fill('2');
+    await page.getByLabel('Steps').blur();
+    await mainButton(page, '▶ Move Ann: 2').waitFor();
+    await sleep(1100);
+    await page.keyboard.press('n');
+    await won.waitFor();
+    const look = await won.evaluate((b) => ({
+      text: b.textContent?.trim(),
+      bg: getComputedStyle(b).backgroundColor,
+      n: b.parentElement?.querySelectorAll('.turn-banner').length,
+    }));
+    assert(
+      look.text === '🏁 Ann wins the race' && look.bg === 'rgb(230, 25, 75)' && look.n === 1,
+      `Ann on Finish: “🏁 Ann wins the race” in her colour, in the turn banner's place (${JSON.stringify(look)})`,
+    );
+    await until(async () => out.evaluate((b) => b.classList.contains('ring')), 'and 🏆 Results ▶ wears the ring');
+    assert(true, 'and 🏆 Results ▶ wears the ring');
+    await mainButton(page, 'Next turn ▶').waitFor();
+    await sleep(1100);
+    await page.keyboard.press('n');
+    await toastsIn(page, { hasText: 'Ann has won: click 🏆 Results ▶' }).waitFor();
+    assert((await banner.count()) === 1 && (await won.count()) === 1, 'N’s first press after the win runs nothing and says to click 🏆 Results ▶');
+    await page.keyboard.press('Enter');
+    await until(async () => (await mainLabel(page)) === '🎲 Roll ▶', 'Enter, the second press, plays on: Bob’s turn');
+    assert(true, 'Enter, the second press, plays on: Bob’s turn');
+    assert(
+      (await won.count()) === 1 && !(await statusLineIn(page, { hasText: 'Game over' }).count()),
+      'Ann still on Finish: the banner stays, and no key left the round',
+    );
     await ctx.close();
   }
   assert(errors.length === 0, `no page errors (${errors.join(' | ')})`);

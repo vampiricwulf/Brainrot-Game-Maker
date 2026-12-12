@@ -59,6 +59,7 @@ import {
   quietKinds,
   revealStep,
   ringNow,
+  raceFirstPress,
   ringOf,
   swallowSay,
   everyonePassed,
@@ -2459,6 +2460,25 @@ describe('a board game’s turn: the blue button walks it (HOST-UX-SPEC 3.2)', (
       expect([items, goOnDecision('n', st, items, false, false)]).toEqual([[], 'run']);
     }
     expect(mainStep(at())!.verb.label).toBe('Next turn ▶');
+  });
+
+  it('the race won: the round’s way out wears the ring, and the first press says where to click, once per win', () => {
+    const { g, s, round, bs, at } = playing();
+    // (Space 12 the one end: a race to it.)
+    const finish = round.spaces[11];
+    finish.next = [];
+    expect([ringNow(at(), mainStep(at()), []), raceFirstPress(g, s, null)]).toEqual([null, null]);
+    bs().positions.b = { space: finish.id };
+    expect(ringNow(at(), mainStep(at()), [])).toBe('wayout');
+    // (The last round: 🏆 Results ▶. A round after it: Next: <its name> ▶.)
+    const first = raceFirstPress(g, s, null);
+    expect(first).toEqual({ key: `${round.id}:b`, text: 'Bob has won: click 🏆 Results ▶' });
+    expect(raceFirstPress(g, s, first!.key)).toBeNull();
+    g.rounds.push({ ...newBoardGameRound('Encore'), id: 'r_after' });
+    expect(raceFirstPress(g, s, null)?.text).toBe(`Bob has won: click ${onVerb(g, s.currentRound).label}`);
+    expect(onVerb(g, s.currentRound).label).toMatch(/^Next: .+ ▶$/);
+    // A box with something left keeps the ring (one at a time).
+    expect(ringNow(at(), mainStep(at()), [{ id: 'x', kind: 'first', text: 'x', box: 'buzzers', quick: [] }])).toBe('buzzers');
   });
 
   it('the guard: a press within a second of the one that ran a step, the button changed since, only says what it is', () => {

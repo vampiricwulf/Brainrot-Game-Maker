@@ -32,6 +32,11 @@ import {
   until,
   inspectorIn,
   resultsPath,
+  editorReady,
+  mainLabel,
+  roundNavIn,
+  startNewGame,
+  sleep,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -882,6 +887,92 @@ try {
   await until(async () => (await seatLine()).includes('Ann picks'), 'Shift+P twice more: the last seat wraps round to the first');
   await seatCtx.close();
   await fresh.close();
+
+  // A board game's race won, a round after it (HOST-UX-SPEC 3.2): its way out, Next: Quiz ▶, wears the ring and stays a
+  // click; N's first press says to click it, the second plays on; the click goes at once, asking nothing.
+  {
+    const sp = (id, name, x, y, next) => ({ id, name, x, y, color: '#4363d8', next });
+    const raceGame = {
+      id: 'g_rounds_race',
+      version: 2,
+      title: 'Race then Quiz',
+      settings: { currencySymbol: '$', roundIntro: { titleCard: false, tileFill: false, categoryReveal: 'click' }, maxPlayers: 8 },
+      players: ['Ann', 'Bob'].map((name, i) => ({ id: `p${i + 1}`, name, color: ['#e6194b', '#3cb44b'][i], startScore: 0 })),
+      rounds: [
+        {
+          id: 'r_race',
+          name: 'Race',
+          mode: 'boardgame',
+          slide: { background: { color: '#1d5e3a' }, elements: [] },
+          spaces: [sp('s0', 'Start', 300, 450, ['s1']), sp('s1', 'Middle', 700, 450, ['s2']), sp('s2', 'Finish', 1100, 450, [])],
+          mover: { kind: 'dice', dice: 'dp1' },
+          zones: [],
+        },
+        {
+          id: 'r_quiz',
+          name: 'Quiz',
+          mode: 'board',
+          values: [100],
+          dailyDoubleCount: 0,
+          categories: [
+            {
+              id: 'c0',
+              title: 'Memes',
+              clues: [
+                { id: 'q0', value: null, type: 'standard', questionSlide: { background: {}, elements: [] }, answerSlide: { background: {}, elements: [] } },
+              ],
+            },
+          ],
+        },
+      ],
+      media: [],
+      audio: {},
+      theme: {},
+      wheels: [],
+      dice: [{ id: 'dp1', name: 'Move die', dice: [{ id: 'd1', sides: 6, count: 1 }], showTotal: true }],
+    };
+    const raceFile = resultsPath('rounds-race.json');
+    writeFileSync(raceFile, JSON.stringify(raceGame));
+    const raceCtx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const rp = await raceCtx.newPage();
+    rp.on('pageerror', (e) => errors.push(`[race] ${e.message}`));
+    await rp.goto(pathToFileURL(file).href);
+    await openGameFile(rp, raceFile);
+    await rp.getByText(/^Opened “/).waitFor();
+    await editorReady(rp);
+    await rp.getByRole('button', { name: '▶ Play' }).click();
+    await startNewGame(rp);
+    await stageBoxIn(rp).locator('.turn-banner', { hasText: 'Ann' }).waitFor();
+    const out = roundNavIn(rp).locator('button.next');
+    assert(!(await out.evaluate((b) => b.classList.contains('ring'))), 'before the race is won, Next: Quiz ▶ wears no ring');
+    await rp.getByLabel('Steps').fill('2');
+    await rp.getByLabel('Steps').blur();
+    await mainButton(rp, '▶ Move Ann: 2').waitFor();
+    await sleep(1100);
+    await rp.keyboard.press('n');
+    await stageBoxIn(rp).locator('[data-race-won]', { hasText: '🏁 Ann wins the race' }).waitFor();
+    await until(async () => out.evaluate((b) => b.classList.contains('ring')), 'the race won: Next: Quiz ▶ wears the ring');
+    assert(true, 'the race won: Next: Quiz ▶ wears the ring');
+    await mainButton(rp, 'Next turn ▶').waitFor();
+    await sleep(1100);
+    await rp.keyboard.press('n');
+    await toastsIn(rp, { hasText: 'Ann has won: click Next: Quiz ▶' }).waitFor();
+    assert(
+      (await stageBoxIn(rp).locator('[data-race-won]').count()) === 1 && !(await confirmStrip(rp).count()),
+      'N’s first press after the win runs nothing and says to click Next: Quiz ▶ (N never leaves the round)',
+    );
+    await rp.keyboard.press('n');
+    await until(async () => (await mainLabel(rp)) === '🎲 Roll ▶', 'pressed again, it plays on: Bob’s turn, 🎲 Roll ▶');
+    assert(true, 'pressed again, it plays on: Bob’s turn, 🎲 Roll ▶');
+    assert((await stageBoxIn(rp).locator('[data-race-won]').count()) === 1, 'still in the race round, the banner up while Ann stands on Finish');
+    await out.click();
+    await boardIn(stageBoxIn(rp))
+      .or(statusLineIn(rp, { hasText: 'Quiz' }))
+      .first()
+      .waitFor();
+    assert(!(await confirmStrip(rp).count()), 'the ringed Next: Quiz ▶ goes on at once, asking nothing');
+    await raceCtx.close();
+  }
 
   assert(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   console.log('\nRounds E2E passed.');

@@ -11,7 +11,7 @@
  * then Next turn ▶.
  */
 import { describeAction as actionWords, onCard, scoreWords } from '../../lib/actions';
-import { currentPlayer, HOP_MS, spaceById, spaceShown, turnPlayed, waysOn } from '../../lib/boardgame';
+import { currentPlayer, HOP_MS, raceWonNow, spaceById, spaceShown, turnPlayed, waysOn } from '../../lib/boardgame';
 import { spaceSeen } from '../../lib/hidden';
 import { buzzNeverOpened, type BuzzState } from '../../lib/buzz';
 import { leftText, overlayDoneAt, tileToolUp, toolOverlay, type Live, type Overlay } from '../../lib/live';
@@ -477,6 +477,20 @@ const n = (verb: FlowVerb, id: StepId, run: () => void, more: Partial<Step> = {}
 export function onVerb(game: Game, at: number): FlowVerb {
   const r = game.rounds[at + 1];
   return r ? FLOW.nextNamed(roundName(r, at + 1)) : FLOW.results;
+}
+
+/**
+ * A board game's race won (HOST-UX-SPEC 3.2): the first press of the blue button after it (N, Enter, a click) runs
+ * nothing and says where to click (“Ann has won: click 🏆 Results ▶”), the round's way out staying a click. `said`: the
+ * win it said that for (the panel's own, never saved). Null: no race won, or said already, so the press plays on.
+ */
+export function raceFirstPress(game: Game, session: Session, said: string | null): { key: string; text: string } | null {
+  const won = raceWonNow(game, session);
+  if (!won) return null;
+  const key = `${game.rounds[session.currentRound]?.id}:${won.playerId}`;
+  if (said === key) return null;
+  const name = session.players.find((p) => p.id === won.playerId)?.name ?? '?';
+  return { key, text: `${name} has won: click ${onVerb(game, session.currentRound).label}` };
 }
 
 /**
@@ -2390,10 +2404,11 @@ export function everyonePassed(c: Pick<GoCtx, 'session' | 'buzzing' | 'buzz' | '
 
 /**
  * What wears the ring now (one at a time): a box's button with something left (ringOf), else, once everyone passed,
- * the blue button's 👁 Reveal answer ('main'), the moment's next step.
+ * the blue button's 👁 Reveal answer ('main'), the moment's next step; a board game's race won, the round's way out
+ * ('wayout': RoundNav's Next: … ▶ or 🏆 Results ▶, still a click, HOST-UX-SPEC 3.2).
  */
 export function ringNow(c: GoCtx, step: Step | null, items: LeftItem[]): string | null {
-  return ringOf(items) ?? (step?.id === 'reveal' && everyonePassed(c) ? 'main' : null);
+  return ringOf(items) ?? (step?.id === 'reveal' && everyonePassed(c) ? 'main' : raceWonNow(c.game, c.session) ? 'wayout' : null);
 }
 
 // ---------- Going on ----------

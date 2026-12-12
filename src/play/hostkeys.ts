@@ -400,7 +400,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ],
       [
         'N / Shift+N',
-        'Title card: start the round (N); then the blue button, whatever it says: 🎲 Roll ▶, ▶ Move Ann: 5, what the space owes (“▶ Coin: Coins +2 ▶ next turn” runs it, then the next turn), Next turn ▶ / the previous player’s turn. A key held down presses nothing, and one pressed again within a second of a step that changed the button says what it is now',
+        'Title card: start the round (N); then the blue button, whatever it says: 🎲 Roll ▶, ▶ Move Ann: 5, what the space owes (“▶ Coin: Coins +2 ▶ next turn” runs it, then the next turn), Next turn ▶ / the previous player’s turn. A key held down presses nothing, and one pressed again within a second of a step that changed the button says what it is now. Once the race is won, the first press only says to click the way out (ringed); again, it plays on',
       ],
       [
         'Enter',

@@ -10,7 +10,7 @@
   import { getContext, onDestroy, onMount, tick } from 'svelte';
   import { fade } from '../../lib/motion.svelte';
   import { textOn } from '../../lib/colors';
-  import { currentPlayer, HOP_MS, placeTokens, shownSpace, spaceById, spaceToward, waysNow } from '../../lib/boardgame';
+  import { currentPlayer, HOP_MS, placeTokens, raceWinner, shownSpace, spaceById, spaceToward, waysNow } from '../../lib/boardgame';
   import BoardSpaces from '../../lib/boardgame/BoardSpaces.svelte';
   import type { MediaRole } from '../../lib/mediactl.svelte';
   import { SLIDE_H, type Game, type Session } from '../../lib/model';
@@ -97,6 +97,12 @@
   const clearBottom = $derived(bar === 'top' ? labelRoom : 8);
 
   /** Each token on the board and where it's drawn (keyed by player, so a move slides from space to space). */
+  /** Who won the race, once their piece stands on the finish on screen (raceWinner): the banner says so. */
+  const winner = $derived.by(() => {
+    const won = round && bs ? raceWinner(round, bs) : undefined;
+    if (!won || !bs || shownSpace(bs, won.playerId, now) !== won.space.id) return undefined;
+    return session.players.find((p) => p.id === won.playerId);
+  });
   const tokens = $derived.by(() => {
     if (!bs || !round) return [];
     const groups = new Map<string, string[]>();
@@ -299,7 +305,11 @@
     </div>
     <!-- Whose turn, how to win, who's in a zone: one thin row along the top (the bottom when the stats strip is at the top). -->
     <div class="labels" class:low={bar === 'top'} bind:clientHeight={labelsH}>
-      {#if turn}
+      {#if winner}
+        <!-- The race is won (HOST-UX-SPEC 3.2): in the turn banner's place, the winner's colour, while they stand on the
+             finish (once their piece is there on screen). -->
+        <div class="turn-banner" data-race-won style:background={winner.color} style:color={textOn(winner.color)}>🏁 {winner.name} wins the race</div>
+      {:else if turn}
         <!-- (Its sign is how the round moves: 🎲 dice, 🎡 a wheel, none for one space a turn.) -->
         <div class="turn-banner" style:background={turn.color} style:color={textOn(turn.color)}>
           {round.mover.kind === 'dice' ? '🎲 ' : round.mover.kind === 'wheel' ? '🎡 ' : ''}{turn.name}’s turn

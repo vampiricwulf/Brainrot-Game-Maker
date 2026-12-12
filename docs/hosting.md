@@ -954,7 +954,10 @@ one space a turn. You can also:
   skip it, then next turn). A waiting card isn't saved: a reload, the next round or the next turn (a landing's) drops it.
   In one window it keeps a secret space's, a 🔒 token's and a hidden object's quiet words.
 - A race: when the board has one end space (a space with no way on), the first player to stand on it has won. The
-  status line says "🏁 Ann reached Finish", and **Next: … ▶** (or **🏆 Results ▶**) goes on without asking.
+  status line says "🏁 Ann reached Finish", the stage says "🏁 Ann wins the race" in the turn banner's place (in her
+  colour, while she stands there), and **Next: … ▶** (or **🏆 Results ▶**) wears the ring and goes on without asking.
+  It stays a click: the blue button's first press after the win (`N`, `Enter` or a click) runs nothing and says "Ann has
+  won: click 🏆 Results ▶"; pressed again, it plays on (a race for second place is yours to call).
 - Change the turn order with **✎ Change** on the turn order line.
 - Edit the board while you play with **✎ Edit board** (`E`; a space's right-click menu has **✎ Edit this space**, which
   opens it with that space picked), and go back with **✓ Done editing** or `Esc`. Its gestures
