@@ -51,6 +51,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
+- A 🎲 Roll dice button's result for the selected players, with nobody selected, asks who it's for and keeps the dice up, in a board game too: pick a player (1–9) and press again. The dice used to go, nothing was given, and the stage's line said it was ("Ann rolled 3: +$7").
 - Board game: Skip the turn pressed while the dice still roll no longer fills the next player's Steps box with that roll (▶ Move Bob: with Ann's roll). (00d9207)
 - Board game: when a space's one-of-a-kind token isn't given ("Ann has Crown: not given"), the stage's line no longer says it was ("Bob: Crown +1"). (afb227a)
 - A 🎲 Roll dice button's result for "Host picks who" with nobody picked (and no turn to go by) asks who it's for and keeps the dice up: pick a player (1–9) and press again. The dice used to go and the result was lost. (099ee64)

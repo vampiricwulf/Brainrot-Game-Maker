@@ -68,12 +68,14 @@ export function runRollResult(w: ResultWhere): string | null {
   const turn = bs ? currentPlayer(bs) : undefined;
   const who = o.tagged?.length ? [...o.tagged] : turn ? [turn] : [];
   // (A button for "Host picks who" or the selected players, and nobody it could go to: the dice stay up, so a player
-  // picked and the same press runs it for them, HOST-UX-SPEC 4.3.)
-  const forPicked = (a: RollResult['actions'][number]) => {
+  // picked and the same press runs it for them, HOST-UX-SPEC 4.3. The selected players' is for those picked only,
+  // whoever the roll was for; "Host picks who" goes to whoever the roll was for, else those picked.)
+  const nobodyFor = (a: RollResult['actions'][number]) => {
     const w = (a as { who?: Who }).who ?? 'ask';
-    return (w === 'ask' || w === 'selected') && needsPlayers(a, game);
+    if (!needsPlayers(a, game)) return false;
+    return w === 'selected' ? !selected.length : w === 'ask' && !who.length && !selected.length;
   };
-  if (row && !who.length && !selected.length && row.actions.some(forPicked)) return 'Pick who it’s for first (1–9), then press again';
+  if (row?.actions.some(nobodyFor)) return 'Pick who it’s for first (1–9), then press again';
   live.overlay = null;
   const names = nameList(who.map((id) => playerName(session, id)));
   const say = (text: string) => {

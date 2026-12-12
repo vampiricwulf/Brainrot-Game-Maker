@@ -274,6 +274,17 @@ describe('a roll’s results in a show (HOST-UX-SPEC 3.4)', () => {
     expect([turnPlayed(bs()), bs().last?.byHand, bs().last?.landed]).toEqual([true, true, round.spaces[3].id]);
   });
 
+  it('a row for the selected players with nobody selected asks, whose turn it is or not: the dice stay, no step', () => {
+    const { game, session, live, bs, where, rollFor } = playing();
+    const o = rollFor(3);
+    o.results = [{ id: 'p', min: 1, actions: [{ id: 'sc', do: 'score', amount: 7, who: 'selected' }] }];
+    const steps = session.actionLog?.length ?? 0;
+    expect(runRollResult(where)).toBe('Pick who it’s for first (1–9), then press again');
+    expect([live.overlay, score(session, 'a'), score(session, 'b'), session.actionLog?.length ?? 0, bs().said]).toEqual([o, 0, 0, steps, undefined]);
+    runRollResult({ ...where, selected: ['b'] });
+    expect([live.overlay, score(session, 'a'), score(session, 'b')]).toEqual([null, 0, 7]);
+  });
+
   it('a zone’s Leaving ends the turn is true or absent', () => {
     const g = newGame();
     const round = newBoardGameRound('Board');
