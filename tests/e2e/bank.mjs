@@ -311,6 +311,28 @@ try {
   await naming.press('Enter');
   assertEq(await toasted(), 'Ann and Bob get Sticker', 'made up and given to the two picked');
   assert(await until(async () => (await words(box().locator('[data-bank-group="madeUp"]'))) === 'Made up tonight'), 'listed under Made up tonight');
+  {
+    // Shown on the plates (its ▾), it's on the plates of those who hold one only, never “Sticker 0” on Cy's (HOST-UX-SPEC
+    // 1.4); its token menu has no “▶ Spend 1”, which only did what − 1 does (1.5).
+    await box().getByRole('button', { name: 'Sticker: who has it' }).click();
+    await openMenu(page).getByRole('menuitem', { name: '👁 Show on the plates' }).click();
+    const sticker = (/** @type {number} */ i) => plates().nth(i).locator('[data-plate-chip="token"][data-token="mu_1"]');
+    await sticker(0).waitFor();
+    assert(
+      (await sticker(1).count()) === 1 && (await sticker(2).count()) === 0,
+      'a token made up tonight, on the plates: on Ann’s and Bob’s, who hold one, not on Cy’s (no “Sticker 0”)',
+    );
+    await box().getByRole('button', { name: 'Sticker: who has it' }).click();
+    await openMenu(page).locator('.mrow', { hasText: 'Ann · 1' }).locator('button.rname').click();
+    const stickerMenu = await menuLines(page);
+    assert(
+      stickerMenu.includes('− 1') && !stickerMenu.some((l) => l.startsWith('▶')),
+      `its token menu has − 1, and no ▶ Spend line (${stickerMenu.join(' | ')})`,
+    );
+    await page.keyboard.press('Escape');
+    await box().getByRole('button', { name: 'Sticker: who has it' }).click();
+    await openMenu(page).getByRole('menuitem', { name: 'Hide from the plates' }).click();
+  }
   // The name line opens above the tokens, moving them down where the box can't grow: the rest of the double-click that
   // opened it, landing on another token, gives nothing (as here, on 🧪 Potion, wherever it lies now).
   const potionWas = await chipWords('f_potion');
@@ -660,6 +682,11 @@ try {
   await cardAsk.waitFor({ state: 'detached' });
   assertEq(await toasted(), 'Ann gives Mario to Bob', 'Move on the card: the move is toasted, as in the Bank');
   assert(await holds('p2', 'f_mario', 1), 'Bob has Mario');
+  // A token made up on a card is toasted too, as the Bank's ＋ Something new… is (HOST-UX-SPEC 1.5).
+  await card('Ann').getByLabel('Give Ann a token').selectOption({ label: 'Something new (this show only)…' });
+  await card('Ann').getByRole('textbox', { name: 'Name of the token (this show only)' }).fill('Mushroom');
+  await card('Ann').getByRole('textbox', { name: 'Name of the token (this show only)' }).press('Enter');
+  assertEq(await toasted(), 'Ann gets Mushroom', 'a token made up on Ann’s card: its step, toasted');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await dlg.waitFor({ state: 'detached' });

@@ -501,7 +501,9 @@ The tools row works at any time, in any round:
   **▶ Use**), **Wear** / **Take off**, **Give to Bob** (one for each other player), **⬇ Drop here** (in an RPG round: it
   becomes a pile on the screen) and **👁 Show on the plates** / **Hide from the plates**. **＋ Token…** gives one from the game's list, or makes one up
   for this show only (in one window its list leaves out a prize viewers haven't seen yet, until someone holds one: 💠
-  Give hands it over once it's in sight). Two of the same worn gear make one chip, "⛑ Helmet ×2 (1 worn)". A one-of-a-kind token (one in
+  Give hands it over once it's in sight). A token made up for the show is toasted as it's given ("Ann gets Mushroom"),
+  has no ▶ Spend line unless it does something, and, shown on the plates, is on a player's plate only while they hold
+  some (never "Mushroom 0"). Two of the same worn gear make one chip, "⛑ Helmet ×2 (1 worn)". A one-of-a-kind token (one in
   the whole game) shows ✔ or —; ＋ or a drag to someone else asks "Bob has Mario: move to Ann?". Spending one that turns
   out to do nothing gives it back ("did nothing, so Ann keeps it"). Outside an RPG round spending does what it can
   (points, tokens, sounds, wheels, dice) and says when a move or a reveal needs an RPG round, and the token is kept.

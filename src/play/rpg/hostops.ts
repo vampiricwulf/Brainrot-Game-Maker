@@ -1601,10 +1601,12 @@ export function tokenMenu(game: Game, session: Session, field: StatField, who: s
   const k = chipFacts(tokenCount(game, session, who, f), wornCount(liveGame(game, session), session, who, f), hid, !!f.unique);
   const spend = () => say(spendNow(game, session, who, f.id, ctx));
   const now: MenuItem[] = [];
-  // (Any token can be spent: one less, and what it does if anything. Kept gear with nothing to do has no ▶ Use. A masked
-  // one: the same lines whatever kind it is, so the menu doesn't say whether it's kept, worn or what one costs.)
+  // (Any token can be spent: one less, and what it does if anything. Kept gear with nothing to do has no ▶ Use, nor has a
+  // token made up during the show that does nothing (its "▶ Spend 1" would be "− 1" above it again). A masked one: the
+  // same lines whatever kind it is, so the menu doesn't say whether it's kept, worn or what one costs.)
+  const madeUp = !!session.madeUp?.some((m) => m.id === f.id);
   if (hid) now.push({ label: '▶ Spend or use', onclick: spend });
-  else if (f.onUse?.length || (f.spendCost ?? 1) > 0) now.push({ label: spendLabel(f), disabled: k.none, onclick: spend });
+  else if (f.onUse?.length || ((f.spendCost ?? 1) > 0 && !madeUp)) now.push({ label: spendLabel(f), disabled: k.none, onclick: spend });
   if (f.wearable || hid)
     now.push(
       {

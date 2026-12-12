@@ -34,7 +34,7 @@
     type World,
     type WorldState,
   } from '../../lib/model';
-  import { addStat, chipAtZero, logged, playerFields, statValue, stepText } from '../../lib/toolset';
+  import { addStat, chipAtZero, lastAction, logged, playerFields, statValue, stepText } from '../../lib/toolset';
   import { chipFacts, chipShown, liveGame, makeUpToken, tokenCount, tokenHeading, uniqueOffer, wornCount } from '../../lib/tokens';
   import { prizeHeldBack } from '../../lib/prizes';
   import InlineAsk from '../host/InlineAsk.svelte';
@@ -206,15 +206,18 @@
     if (f) bump(f, 1);
   }
 
-  /** A token made up for this show (never written to the game): one for them, as one step. */
+  /** A token made up for this show (never written to the game): one for them, as one step, said as the Bank says it. */
   function giveMadeUp(typed: string): void {
     ask = null;
     const n = typed.trim();
     if (!n) return;
+    const before = lastAction(session)?.id;
     logged(session, `${name} gets ${n}`, () => {
       const f = makeUpToken(session, n);
       addStat(liveGame(game, session), session, p.id, f, 1);
     });
+    const step = lastAction(session);
+    if (step && step.id !== before) say(stepText(step, hide));
   }
 
   /**

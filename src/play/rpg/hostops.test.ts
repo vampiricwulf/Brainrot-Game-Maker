@@ -19,7 +19,7 @@ import {
 import { addScreenBeside, ensureWorld, mapState, newRpgRound, splitParty } from '../../lib/rpg';
 import { prizeShow } from '../../lib/prizes.fixtures';
 import { backToBoard, goToRound, newSession, removePlayer, score } from '../../lib/session';
-import { liveGame } from '../../lib/tokens';
+import { liveGame, makeUpToken } from '../../lib/tokens';
 import { HOST_VIEWER as HOST_VIEWER_, panelViewer } from '../../lib/visibility';
 import { newStatField, setShown, setStat, statNumber, undoAction } from '../../lib/toolset';
 import {
@@ -1341,6 +1341,17 @@ describe('one token menu: the same lines in the same order from every home', () 
     ]);
     // (⬇ Drop here where they stand on an RPG screen.)
     expect(lines(tokenMenu(game, session, f.tix, 'p0', ctx(false, { pos: true })))).toContain('⬇ Drop here');
+  });
+
+  it('a token made up during the show that does nothing has no ▶ Spend line (it would be − 1 again); one that does keeps it', () => {
+    const { game, session, ctx } = stocked();
+    const mush = makeUpToken(session, 'Mushroom');
+    setStat(session, 'p0', mush, 2);
+    const menu = lines(tokenMenu(game, session, mush, 'p0', ctx()));
+    expect(menu.slice(0, 4)).toEqual(['# Mushroom · Ann', '− 1', '＋ 1', '✎ Set…']);
+    expect(menu.some((l) => l.startsWith('▶'))).toBe(false);
+    mush.onUse = [{ id: 'u', do: 'note', text: 'Grow' }];
+    expect(lines(tokenMenu(game, session, mush, 'p0', ctx())).some((l) => l.startsWith('▶ '))).toBe(true);
   });
 
   it('each line is one step or asks its home: − 1 / ＋ 1 at once, ✎ Set… and Give to… (more than one) ask, ▶ Spend never asks', () => {

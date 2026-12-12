@@ -517,7 +517,8 @@ export function plateThings(game: Game, session: Session, playerId: string, skip
     }
     if (f.type !== 'number') continue;
     const n = statNumber(live, session, playerId, f);
-    if (n === 0 && !chipAtZero(f)) continue;
+    // (A token made up during the show is on a plate only while that player holds some, as on their card: chipShown.)
+    if (n === 0 && (!chipAtZero(f) || session.madeUp?.some((m) => m.id === f.id))) continue;
     const what = f.unique ? f.name : f.symbol || f.name;
     out.push({
       kind: 'token',
