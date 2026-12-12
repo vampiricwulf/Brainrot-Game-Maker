@@ -5200,14 +5200,17 @@
    */
   let tokenAsk = $state<TokenAskReq | null>(null);
   function askToken(req: TokenAskReq): void {
-    hideControls = false;
-    // (✎ This token… on a token made tonight: its box, in the 🏦 Bank's on the tools row, not a question in the strip.)
+    // (✎ This token… on a token made tonight: its box, in the 🏦 Bank's on the tools row, not a question in the strip; not
+    // while a window covers the panel in one window, where it would open unseen.)
     if (req.what === 'edit') {
+      if (check || panelWindow) return;
+      hideControls = false;
       plateMore.now = null;
       bank.open = true;
       bank.ask = req;
       return;
     }
+    hideControls = false;
     kickAsk = null;
     scoreAsk = null;
     tokenAsk = req;
@@ -5670,11 +5673,21 @@
 
   /**
    * The stage's 💠 Make it a token… (tokenfly.ts: null where viewers can't see the thing), bringing the controls back
-   * first: its box is drawn in the 🏦 Bank's box on the tools row.
+   * first: its box is drawn in the 🏦 Bank's box on the tools row. (Not while a window covers the panel in one window: it
+   * would open unseen under it, as Shift+B and ＋ Give a token… don't.)
    */
   function withControls(line: () => MenuItem | null): MenuItem | null {
     const item = line();
-    return item && { ...item, onclick: () => ((hideControls = false), item.onclick()) };
+    return (
+      item && {
+        ...item,
+        onclick: () => {
+          if (check || panelWindow) return;
+          hideControls = false;
+          item.onclick();
+        },
+      }
+    );
   }
 
   /**

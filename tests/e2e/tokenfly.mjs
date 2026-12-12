@@ -17,6 +17,7 @@ import {
   boardIn,
   failureShots,
   launchChromium,
+  logIn,
   menuLines,
   hostPanelIn,
   openGameFile,
@@ -24,6 +25,7 @@ import {
   packGame,
   png,
   section,
+  sleep,
   stageBoxIn,
   stored,
   toastsIn,
@@ -222,13 +224,33 @@ try {
   await page.keyboard.press('Escape');
   await tokenBox().waitFor({ state: 'detached' });
   await page.keyboard.press('Escape');
+  await box().waitFor({ state: 'detached' });
+
+  section('One window, the 📜 Log over the panel: 💠 Make it a token… and ✎ This token… open no box unseen under it');
+  await page.keyboard.press('l');
+  await logIn(page).waitFor();
+  await menuOn(onStage('el_boss'));
+  await openMenu(page).getByRole('menuitem', { name: '💠 Make it a token…' }).click();
+  await page.keyboard.press('l');
+  await logIn(page).waitFor({ state: 'detached' });
+  await sleep(200);
+  assert(!(await box().count()), '💠 Make it a token…: no Bank box left open under the Log once it closes');
   await page.keyboard.press('Escape');
   await boardIn(stageBoxIn(page)).waitFor();
   await plate(picker).locator('[data-plate-chip="token"][data-token="mu_1"]').waitFor();
   assert(true, 'back on the board: on Bob’s plate (one of a kind, on the plates)');
 
-  section('💾 Keep for next time: the token is in the editor’s game, and the picture gives it there');
   const bossChip = plate(picker).locator('[data-plate-chip="token"][data-token="mu_1"]');
+  await page.keyboard.press('l');
+  await logIn(page).waitFor();
+  await menuOn(bossChip);
+  await openMenu(page).getByRole('menuitem', { name: '✎ This token…' }).click();
+  await page.keyboard.press('l');
+  await logIn(page).waitFor({ state: 'detached' });
+  await sleep(200);
+  assert(!(await box().count()), '✎ This token… on a plate’s chip: none either');
+
+  section('💾 Keep for next time: the token is in the editor’s game, and the picture gives it there');
   const keepMenu = await menuOn(bossChip);
   assert(keepMenu.includes('💾 Keep for next time'), `tonight’s token’s menu has 💾 Keep for next time (${keepMenu.join(' | ')})`);
   const keepLine = openMenu(page).getByRole('menuitem', { name: '💾 Keep for next time' });
