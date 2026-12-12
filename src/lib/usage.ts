@@ -11,6 +11,7 @@ import {
   isFinal,
   playsNoAnswer,
   questionSlides,
+  resultLists,
   roundName,
   savedCardName,
   type Action,
@@ -23,6 +24,12 @@ import {
   type Slide,
   type SlideElement,
 } from './model';
+
+/**
+ * A Buttons list and its 🎲 Roll dice buttons' results' lists after it (HOST-UX-SPEC 3.4), for a walk that reads every
+ * button in it. (A board round's placeButtons have theirs already.)
+ */
+const withResults = (l: Action[] | undefined): Action[] => [...(l ?? []), ...resultLists(l).flat()];
 
 export interface SlideRef {
   slide: Slide;
@@ -121,7 +128,7 @@ export function allSlides(game: Game, { empty = false } = {}): SlideRef[] {
           for (const el of look.slide.elements) {
             // (A 💬 Talk's slide is its dialogue.)
             const talks = new Set((el.role?.actions ?? []).flatMap((a) => (a.do === 'popup' && a.talk ? [a.slide] : [])));
-            for (const s of actionSlides(el.role?.actions))
+            for (const s of actionSlides(withResults(el.role?.actions)))
               out.push({ slide: s, where: `${where} · ${el.name || 'object'}${talks.has(s) ? ' (dialogue)' : ''}` });
           }
         }
@@ -134,9 +141,10 @@ export function allSlides(game: Game, { empty = false } = {}): SlideRef[] {
     // (Each space's buttons, then each zone's.)
     for (const p of placeButtons(r)) for (const s of actionSlides(p.actions)) out.push({ slide: s, where: `${name} · ${p.name}` });
   });
-  for (const { name, outcome: o } of allOutcomes(game)) for (const s of actionSlides(o.actions)) out.push({ slide: s, where: `${name}: ${o.label}` });
-  for (const it of game.items ?? []) for (const s of actionSlides(it.onUse)) out.push({ slide: s, where: `Item: ${it.name}` });
-  for (const f of game.statFields ?? []) for (const s of actionSlides(f.onUse)) out.push({ slide: s, where: `Token: ${f.name}` });
+  for (const { name, outcome: o } of allOutcomes(game))
+    for (const s of actionSlides(withResults(o.actions))) out.push({ slide: s, where: `${name}: ${o.label}` });
+  for (const it of game.items ?? []) for (const s of actionSlides(withResults(it.onUse))) out.push({ slide: s, where: `Item: ${it.name}` });
+  for (const f of game.statFields ?? []) for (const s of actionSlides(withResults(f.onUse))) out.push({ slide: s, where: `Token: ${f.name}` });
   // 🎭 Deals: each part's card. (Without them, 🖼️ Media's Remove unused would delete the cards' pictures.)
   for (const d of game.deals ?? []) d.parts.forEach((p, i) => out.push({ slide: p.card, where: `Deal: ${d.name} (${p.name.trim() || `part ${i + 1}`})` }));
   // 🤫 Cards. (Without them, 🖼️ Media's Delete unused would delete the cards' pictures.)
@@ -241,7 +249,7 @@ export function buttonLists(game: Game): ButtonList[] {
             const named = (l: string) => `${m.name} · ${sc.name}${l ? ` (${l})` : ''} · ${el.name || 'object'}`;
             const name = named(look.name);
             out.push({
-              actions: el.role?.actions,
+              actions: withResults(el.role?.actions),
               where: `${w.name} · ${name}`,
               group: { kind: 'world', id: w.id },
               name: named(''),
@@ -259,9 +267,9 @@ export function buttonLists(game: Game): ButtonList[] {
       });
   });
   const tool = (actions: Action[] | undefined, where: string) => out.push({ actions, where, group: { kind: 'tools' }, name: where });
-  for (const { name, outcome: o } of allOutcomes(game)) tool(o.actions, `${name}: ${o.label}`);
-  for (const it of game.items ?? []) tool(it.onUse, `Item: ${it.name}`);
-  for (const f of game.statFields ?? []) tool(f.onUse, `Token: ${f.name}`);
+  for (const { name, outcome: o } of allOutcomes(game)) tool(withResults(o.actions), `${name}: ${o.label}`);
+  for (const it of game.items ?? []) tool(withResults(it.onUse), `Item: ${it.name}`);
+  for (const f of game.statFields ?? []) tool(withResults(f.onUse), `Token: ${f.name}`);
   return out;
 }
 
@@ -362,9 +370,9 @@ export function allCardSlides(game: Game): SlideRef[] {
       for (const sc of m.screens)
         for (const look of [{ name: '', slide: sc.slide }, ...(sc.variants ?? [])])
           for (const el of look.slide.elements)
-            sent(el.role?.actions, `${w.name} · ${m.name} · ${sc.name}${look.name ? ` (${look.name})` : ''} · ${el.name || 'object'}`);
-  for (const { name, outcome: o } of allOutcomes(game)) sent(o.actions, `${name}: ${o.label}`);
-  for (const f of game.statFields ?? []) sent(f.onUse, `Token: ${f.name}`);
+            sent(withResults(el.role?.actions), `${w.name} · ${m.name} · ${sc.name}${look.name ? ` (${look.name})` : ''} · ${el.name || 'object'}`);
+  for (const { name, outcome: o } of allOutcomes(game)) sent(withResults(o.actions), `${name}: ${o.label}`);
+  for (const f of game.statFields ?? []) sent(withResults(f.onUse), `Token: ${f.name}`);
   for (const d of game.deals ?? []) d.parts.forEach((p, i) => out.push({ slide: p.card, where: `Deal: ${d.name} (${p.name.trim() || `part ${i + 1}`})` }));
   (game.cards ?? []).forEach((c, i) => out.push({ slide: c, where: `Card: ${savedCardName(c, i)}` }));
   if (game.tiebreaker) cardSlides(game.tiebreaker).forEach((slide, j) => out.push({ slide, where: `Tiebreaker (${clueCardWords(slide, j)})` }));
@@ -454,7 +462,7 @@ export function extraMediaRefs(game: Game): string[] {
   for (const it of game.statFields ?? []) {
     if (it.icon) out.push(it.icon);
     if (it.wearable?.image) out.push(it.wearable.image);
-    for (const a of it.onUse ?? []) if (a.do === 'sound' && !a.cue) out.push(a.media);
+    for (const a of withResults(it.onUse)) if (a.do === 'sound' && !a.cue) out.push(a.media);
   }
   for (const w of game.worlds ?? [])
     for (const m of w.maps) {
@@ -462,7 +470,7 @@ export function extraMediaRefs(game: Game): string[] {
       for (const sc of m.screens) {
         if (sc.music) out.push(sc.music);
         for (const look of [sc.slide, ...(sc.variants ?? []).map((v) => v.slide)])
-          for (const el of look.elements) for (const a of el.role?.actions ?? []) if (a.do === 'sound' && !a.cue) out.push(a.media);
+          for (const el of look.elements) for (const a of withResults(el.role?.actions)) if (a.do === 'sound' && !a.cue) out.push(a.media);
       }
     }
   for (const r of game.rounds)
@@ -470,7 +478,7 @@ export function extraMediaRefs(game: Game): string[] {
       for (const sp of r.spaces) if (sp.icon) out.push(sp.icon);
       for (const a of boardActions(r)) if (a.do === 'sound' && !a.cue) out.push(a.media);
     }
-  for (const { outcome } of allOutcomes(game)) for (const a of outcome.actions ?? []) if (a.do === 'sound' && !a.cue) out.push(a.media);
+  for (const { outcome } of allOutcomes(game)) for (const a of withResults(outcome.actions)) if (a.do === 'sound' && !a.cue) out.push(a.media);
   return out;
 }
 

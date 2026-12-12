@@ -3,7 +3,7 @@ import { uploadedFamily } from './fonts';
 import { defaultEdits } from './imageedit';
 import { isBoard, isFinal, newImageEl, newVideoEl, textSlide, type Action, type BoardRound, type MediaRef, type Slide } from './model';
 import { jeopardyGame } from './testgame';
-import { allCardSlides, allSlides, buttonLists, coveredItems, fileDeleted, itemFileDeleted, mediaPath, mediaPaths, mediaUsage } from './usage';
+import { allCardSlides, allSlides, buttonLists, coveredItems, fileDeleted, itemFileDeleted, mediaPath, mediaPaths, mediaUsage, questionButtons } from './usage';
 import { cardUses } from './phonecopies';
 import { newBoardGameRound, newBoardSpace } from './boardgame';
 import { newDeal } from './deals';
@@ -300,6 +300,43 @@ describe('a board game zone’s buttons (MERGES-3-SPEC §Z.5)', () => {
     for (const id of ['zcard', 'zpop', 'zsound']) expect(used.get(id), id).toBeGreaterThan(0);
     // (A question button's covered picture is a card a Show button can aim at.)
     expect(coveredItems(game).map((x) => x.where)).toContain('Race · Shadow Realm › question › Card 1');
+  });
+});
+
+describe('a roll’s results (HOST-UX-SPEC 3.4) off a board: an RPG object’s, a token’s Spend, a wheel slice’s', () => {
+  it('their pop-ups’ pictures, sounds, 🤫 cards and ❓ questions are used and listed, so Delete unused keeps them', () => {
+    const game = jeopardyGame();
+    game.rounds.push(newRpgRound(game));
+    const screen = game.worlds![0].maps[0].screens[0];
+    const roll = (results: Action[]): Action => ({
+      id: `r_${results[0].id}`,
+      do: 'dice',
+      dice: 'd6',
+      results: [{ id: `x_${results[0].id}`, min: 6, actions: results }],
+    });
+    const ask: Action = {
+      id: 'q',
+      do: 'question',
+      question: { background: {}, elements: [{ ...newImageEl('rq'), cover: { look: 'card' } }] },
+      answer: { background: {}, elements: [] },
+    };
+    const card: Slide = { background: {}, elements: [{ ...newVideoEl('rcard'), id: 'v_c' }] };
+    screen.slide.elements.push({
+      ...newImageEl('chest'),
+      name: 'Chest',
+      role: { class: 'npc', actions: [roll([{ id: 'p', do: 'popup', slide: { background: {}, elements: [{ ...newImageEl('rpop'), id: 'i_p' }] } }, ask])] },
+    });
+    game.statFields = [
+      { id: 'k', name: 'Scroll', type: 'number', start: 0, audience: 'sheet', spendCost: 1, onUse: [roll([{ id: 's', do: 'sound', media: 'rsound' }])] },
+    ];
+    const wheel = newWheel('Prizes');
+    wheel.segments = [{ ...wheel.segments[0], label: 'Luck', actions: [roll([{ id: 'c', do: 'card', slide: card }])] }];
+    game.wheels = [wheel];
+    const used = mediaUsage(game);
+    for (const id of ['rpop', 'rq', 'rsound', 'rcard']) expect(used.get(id), id).toBeGreaterThan(0);
+    expect(questionButtons(game).map((b) => b.ask.id)).toEqual(['q']);
+    expect(allCardSlides(game).find((r) => r.slide === card)?.where).toBe('Prizes: Luck');
+    expect(coveredItems(game).some((x) => x.where.endsWith('Chest › question › Card 1'))).toBe(true);
   });
 });
 
