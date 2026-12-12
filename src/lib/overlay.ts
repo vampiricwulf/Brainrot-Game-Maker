@@ -563,15 +563,18 @@ export function openDice(live: Live, preset: DicePreset): void {
   live.overlay = { kind: 'dice', nonce: newId(), name: p.name, preset: p, roll: null, startedAt: 0, duration: 1300 };
 }
 
-/** mover: a board game's movement roll (see the overlay's mover). */
-export function rollDice(live: Live, session: Session, preset: DicePreset, mover = false): void {
+/**
+ * mover: a board game's movement roll (see the overlay's mover). again: the dice up rolled again (D or ↻ Roll again),
+ * which keep a button's results and who it was for; any other roll (the tools row's d6, another button) starts bare.
+ */
+export function rollDice(live: Live, session: Session, preset: DicePreset, mover = false, again = false): void {
   const p = JSON.parse(JSON.stringify(preset)) as DicePreset;
   const roll = rollPreset(p);
   const logged = logRoll(session, 'dice', p.name, describeRoll(roll));
   // (The same dice rolled again, D or ↻ Roll again: a button's results and who it was for stay with them.)
   const was = live.overlay;
   const keep =
-    was?.kind === 'dice' && was.results && was.preset.id === p.id && was.name === p.name
+    again && was?.kind === 'dice' && was.results && was.preset.id === p.id && was.name === p.name
       ? { results: was.results, ...(was.tagged ? { tagged: was.tagged } : {}) }
       : {};
   live.overlay = {

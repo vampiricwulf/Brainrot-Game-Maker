@@ -3025,7 +3025,7 @@
       case 'spin':
         return spinWheel(app.live, session, game);
       case 'roll':
-        if (o?.kind === 'dice') rollDice(app.live, session, o.preset);
+        if (o?.kind === 'dice') rollDice(app.live, session, o.preset, false, true);
         return;
       case 'move':
         // A board game's own dice (or movement wheel), landed: the token moves, with Enter's checks (a fork, a zone, the
@@ -6056,7 +6056,7 @@
         label: (o.roll ? VERBS.rollAgain : VERBS.roll).label,
         keys: 'D',
         disabled: busy,
-        onclick: () => rollDice(app.live, session, o.preset, o.mover),
+        onclick: () => rollDice(app.live, session, o.preset, o.mover, true),
       });
     } else if (o.kind === 'popup') {
       // (A 💬 Talk's title is its object's name: one window's is masked while it's a secret, as the box's is.)
@@ -7427,13 +7427,13 @@
     if (session.phase === 'boardgame') {
       // Side dice up (a space's roll, 🎲 Dice): D rolls them, as their ↻ Roll again does; the move waits for them.
       const side = sideTool(game, session, app.live);
-      if (side?.kind === 'dice' && !session.intro) return void (toolBusy() || rollDice(app.live, session, side.preset, side.mover));
+      if (side?.kind === 'dice' && !session.intro) return void (toolBusy() || rollDice(app.live, session, side.preset, side.mover, true));
       return moveRoll();
     }
     if (toolBusy()) return;
     // (Under the scores too: they roll, as before.)
     const o = toolOverlay(app.live);
-    if (o?.kind === 'dice') return rollDice(app.live, session, lastDice);
+    if (o?.kind === 'dice') return rollDice(app.live, session, lastDice, false, true);
     // (Something else up with a score card left: the check asks about it first, as Esc's does.)
     if (scoreCardsLeft(o, session).length && mainNow?.id === 'tool') return goOn('esc', mainNow);
     openDice(app.live, lastDice);

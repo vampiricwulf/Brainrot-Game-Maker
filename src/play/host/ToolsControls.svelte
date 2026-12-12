@@ -298,7 +298,7 @@
    */
   const boardMover = $derived(moverUp(game, session, o));
   const spin = () => spinWheel(app.live, session, game);
-  const roll = () => o?.kind === 'dice' && rollDice(app.live, session, o.preset, o.mover);
+  const roll = () => o?.kind === 'dice' && rollDice(app.live, session, o.preset, o.mover, true);
 
   /**
    * The spin or roll's place in the box, after its name, its one slot: 🎡 Spin! (then ↻ Spin again in its place, greyed

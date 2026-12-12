@@ -237,7 +237,7 @@ describe('a roll’s results in a show (HOST-UX-SPEC 3.4)', () => {
     moveNow(game, session, 1);
     const roll = dice([{ id: 'a', min: 1, label: 'yes', actions: [] }]);
     runAction({ game, session, live, selected: [], chosen: ['a'], teams: false }, roll);
-    rollDice(live, session, (live.overlay as Extract<typeof live.overlay, { kind: 'dice' }>)!.preset);
+    rollDice(live, session, (live.overlay as Extract<typeof live.overlay, { kind: 'dice' }>)!.preset, false, true);
     expect(rollRow(live.overlay)?.row?.id).toBe('a');
     runRollResult(where);
     expect([bs().last?.said?.startsWith('Ann rolled'), bs().said]).toEqual([true, undefined]);
@@ -246,6 +246,20 @@ describe('a roll’s results in a show (HOST-UX-SPEC 3.4)', () => {
     expect(rollRow(live.overlay)).toBeNull();
     rollDice(live, session, quickDice(6, 1));
     expect(rollRow(live.overlay)).toBeNull();
+  });
+
+  it('only D or ↻ Roll again keeps the rows and who they’re for: a d6 from the tools row, the same name, starts bare', () => {
+    const { live, session, rollFor } = playing();
+    rollFor(5);
+    const up = live.overlay as Extract<typeof live.overlay, { kind: 'dice' }>;
+    expect([up.name, up.preset.id, up.tagged]).toEqual(['d6', 'quick', ['a']]);
+    rollDice(live, session, quickDice(6, 1));
+    const bare = live.overlay as Extract<typeof live.overlay, { kind: 'dice' }>;
+    expect([bare.results, bare.tagged]).toEqual([undefined, undefined]);
+    rollFor(5);
+    rollDice(live, session, up.preset, false, true);
+    const again = live.overlay as Extract<typeof live.overlay, { kind: 'dice' }>;
+    expect([again.results?.length, again.tagged]).toEqual([2, ['a']]);
   });
 
   it('a zone whose Leaving ends the turn: sent out on their turn, it’s played (Next turn ▶); off, they then roll and move', () => {
