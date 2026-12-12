@@ -15,7 +15,19 @@
   import { describeAction, screenTargetWords, type ActionOn, type RunContext } from '../../lib/actions';
   import { teamsOn } from '../../lib/buzz';
   import { buzzerOn } from '../../lib/remote.svelte';
-  import { clampSteps, currentPlayer, MAX_STEPS, spaceById, spaceListShown, spaceShown, unrevealed, waysOn } from '../../lib/boardgame';
+  import {
+    ARROW_SIGN,
+    clampSteps,
+    currentPlayer,
+    forkArrows,
+    MAX_STEPS,
+    spaceById,
+    spaceListShown,
+    spaceShown,
+    turnPlayed,
+    unrevealed,
+    waysOn,
+  } from '../../lib/boardgame';
   import { spaceSeen } from '../../lib/hidden';
   import { DragOrder } from '../../lib/dragorder.svelte';
   import { type Action, type BoardZone, type Game, type Session } from '../../lib/model';
@@ -27,11 +39,10 @@
     boardNow,
     busyZones,
     isMover,
-    landingRan,
+    moveOwes,
     moveNow,
     moverDiceName,
     offBoard,
-    passOwed,
     playerName,
     reorderTurns,
     rollMover,
@@ -106,6 +117,8 @@
   const forkSpace = $derived(round && fork ? spaceById(round, fork.at) : undefined);
   /** The ways on from the fork, as the move saw them (backwards when it was going back). */
   const forkWays = $derived(round && bs && fork ? waysOn(round, fork.at, fork.came ?? bs.prev?.[fork.playerId], fork.stepsLeft < 0) : []);
+  /** The arrow key that picks each of them (HOST-UX-SPEC 3.2). */
+  const forkArrowsNow = $derived(round && fork ? forkArrows(round, { at: fork.at, ways: forkWays }) : {});
   const last = $derived(bs?.last);
   const landed = $derived(round && last?.landed ? spaceById(round, last.landed) : undefined);
   /** One-space boards: where the player whose turn it is can go (not straight back along a two-way link). */
@@ -142,7 +155,7 @@
     return z?.actions?.length ? z : undefined;
   });
   /** This turn's move is made (or there's nothing to roll: a fork to pick). */
-  const moved = $derived(!!bs && (!!bs.fork || (!!last && last.playerId === turnId && (last.turn ?? 0) === (bs.turns ?? 0))));
+  const moved = $derived(!!bs && (!!bs.fork || turnPlayed(bs)));
   /** A space's name here: in one window (on stream), a secret one not revealed yet is “?”, as on the board. */
   const shown = (id: string | undefined) => (round && bs ? spaceShown(round, seen, id, !dual) : '?');
   /** (A button's words, as the show has its tokens: one shown on the plates mid-show by name. A step's words, kept, go by the game's: `g`.) */
@@ -195,8 +208,9 @@
     const off = turnId ? offBoard(session, round, bs, turnId) : null;
     if (off) return `${off}.`;
     if (moved) {
-      // (The landing's actions not run yet: the blue button names them and runs them, their buttons above it.)
-      const left = (!!landed?.onLand?.length && !!last && !landingRan(session, last)) || (!!last && passOwed(round, { last }).length > 0);
+      // (The landing's actions not run yet: the blue button names them and runs them, their buttons above it. A piece put
+      // on a space by hand owes nothing.)
+      const left = !!last && !last.byHand && moveOwes(session, round, last);
       if (left)
         return landed
           ? `${turnName} landed on ${shown(landed.id)}: the blue button runs what it does${keyNote('N')}.`
@@ -661,8 +675,11 @@
         <div class="row fork" role="alert" bind:this={forkEl}>
           <b>{playerName(session, fork.playerId)} is at {shown(forkSpace.id)}: which way? ({Math.abs(fork.stepsLeft)} to go)</b>
           <span class="muted small">(or {clickWord()} the space on the stage)</span>
-          {#each forkWays as n (n)}
-            <button class="good" onclick={() => move(fork.stepsLeft, n)}>→ {shown(n)}</button>
+          <!-- (Each with the arrow key that picks it: ← Shop · → Again. One no arrow reaches has none.) -->
+          {#each forkWays as n (n)}{@const dir = forkArrowsNow[n]}
+            <button class="good" title={dir ? `The ${dir} arrow key` : undefined} onclick={() => move(fork.stepsLeft, n)}
+              >{dir ? `${ARROW_SIGN[dir]} ` : ''}{shown(n)}</button
+            >
           {/each}
         </div>
       {/if}

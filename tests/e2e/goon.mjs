@@ -1078,7 +1078,7 @@ try {
     assert((await plate(0).innerText()).includes('$50'), 'N on the landing runs it (Again’s +$50 for Ann), and it’s Bob’s turn');
     // Bob at the fork too: Skip Other goes on without running it, and a toast says so.
     await toFork();
-    await page.locator('.bh .fork').getByRole('button', { name: '→ Other' }).click();
+    await page.locator('.bh .fork').getByRole('button', { name: '↓ Other' }).click();
     await mainButton(page, '▶ Other: +$70 ▶ next turn').waitFor();
     await hostPanelIn(page).locator('[data-next-also]', { hasText: 'Skip Other' }).click();
     await banner.filter({ hasText: 'Ann' }).waitFor();

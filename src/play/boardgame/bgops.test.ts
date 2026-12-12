@@ -5,7 +5,7 @@ import { newGame } from '../../lib/model';
 import { addScreenBeside, ensureWorld, newRpgRound } from '../../lib/rpg';
 import { newLive } from '../../lib/live';
 import { currentPlayer, ensureBoard, movePlayer, newBoardGameRound, spaceSaid, spaceShown } from '../../lib/boardgame';
-import { goToRound, newSession, removePlayer, restorePlayer } from '../../lib/session';
+import { goToRound, migrateSession, newSession, removePlayer, restorePlayer } from '../../lib/session';
 import { newWheel } from '../../lib/tools';
 import { forgetGameParts, newStatField, redoAction, statNumber, stepText, undoAction } from '../../lib/toolset';
 import { runAction, type CardOffer } from '../../lib/actions';
@@ -284,6 +284,38 @@ describe('board game: the host’s moves on the stage', () => {
     undoAction(session, game);
     undoAction(session, game);
     expect(bs().positions.c).toEqual({ space: round.spaces[0].id });
+  });
+
+  it('a piece put on a space by hand lists its buttons, owing nothing; a list another player’s move still owes stays', () => {
+    const { game, session, round, bs } = playing();
+    const coin = Object.assign(round.spaces[4], { name: 'Coin' });
+    coin.onLand = [{ id: 'l', do: 'score', amount: 30, who: 'ask' }];
+    coin.onPass = [{ id: 'p', do: 'score', amount: 5, who: 'ask' }];
+    sendNow(game, session, ['a'], { space: coin.id });
+    expect(bs().last).toMatchObject({ playerId: 'a', landed: coin.id, passed: [], byHand: true });
+    // (Landing by hand isn't passing it, and nothing ran.)
+    expect([passOwed(round, bs()), landingRan(session, bs().last), session.scoreLog]).toEqual([[], false, []]);
+    undoAction(session, game);
+    expect(bs().last).toBeUndefined();
+    // Ann's move this turn owes Coin's landing: Bob put somewhere by hand leaves her list as it is; Ann put back, hers goes.
+    sendNow(game, session, ['a'], { space: round.spaces[2].id });
+    moveNow(game, session, 2);
+    expect(bs().last).toMatchObject({ playerId: 'a', landed: coin.id });
+    expect(bs().last?.byHand).toBeUndefined();
+    sendNow(game, session, ['b'], { space: round.spaces[7].id });
+    expect([bs().last?.playerId, bs().last?.landed, bs().positions.b]).toEqual(['a', coin.id, { space: round.spaces[7].id }]);
+    sendNow(game, session, ['a'], { space: round.spaces[6].id });
+    expect(bs().last).toMatchObject({ playerId: 'a', landed: round.spaces[6].id, byHand: true, played: true });
+    // Several at once: nobody's buttons listed for it.
+    sendNow(game, session, ['b', 'c'], { space: round.spaces[9].id });
+    expect(bs().last?.landed).toBe(round.spaces[6].id);
+  });
+
+  it('a kept show’s hand-move marks that aren’t true are dropped', () => {
+    const { game, session, round, bs } = playing();
+    bs().last = { playerId: 'a', passed: [], landed: round.spaces[1].id, byHand: 'yes' as unknown as true, played: 1 as unknown as true };
+    migrateSession(session, game);
+    expect([bs().last?.byHand, bs().last?.played, bs().last?.landed]).toEqual([undefined, undefined, round.spaces[1].id]);
   });
 
   it('makes it someone’s turn, and reorders the turns keeping whose turn it is', () => {

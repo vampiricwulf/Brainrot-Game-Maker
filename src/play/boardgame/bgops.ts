@@ -9,11 +9,13 @@ import {
   moverPreset,
   moverWheelNoNumbers,
   nextTurn,
+  markByHand,
   sendTo,
   spaceById,
   spaceSaid,
   spaceShown,
   stepsIn,
+  turnPlayed,
   unrevealed,
 } from '../../lib/boardgame';
 import { isBoardGame, type Action, type BoardGameRound, type BoardGameState, type BoardSpace, type BoardZone, type Game, type Session } from '../../lib/model';
@@ -115,7 +117,21 @@ export function sendNow(game: Game, session: Session, who: string[], to: { space
   if (!bs || !seen || !(zone || space) || !moving.length) return null;
   // (Its step says it both ways: one window shows the quiet one, whichever window sent them.)
   const [text, quiet] = [false, true].map((h) => `${nameList(moving.map((w) => playerName(session, w)))} → ${zone ?? spaceSaid(seen, space, h)}`);
-  logged(session, text, () => sendTo(bs, moving, to), undefined, quiet);
+  // One piece put on a space by hand: its space's buttons are listed, never run (HOST-UX-SPEC 3.2). Not while another
+  // player's move this turn still owes something: that list stays (the piece's space has its card).
+  const last = bs.last;
+  const owing = !!last && !last.byHand && last.playerId !== moving[0] && (last.turn ?? 0) === (bs.turns ?? 0) && !!round && moveOwes(session, round, last);
+  const byHand = space && moving.length === 1 && !owing ? space.id : null;
+  logged(
+    session,
+    text,
+    () => {
+      sendTo(bs, moving, to);
+      if (byHand) markByHand(bs, moving[0], byHand);
+    },
+    undefined,
+    quiet,
+  );
   return hide ? quiet : text;
 }
 
@@ -388,6 +404,12 @@ export function landerToPick(session: Session, before: string | undefined, lande
 }
 
 /** The turn's landing actions were run, and what ran them isn't undone (see runLanding). */
+/** A move still owes something: its landing's actions not run, or a space it passed whose "when passed" list hasn't. */
+export function moveOwes(session: Session, round: BoardGameRound, last: NonNullable<BoardGameState['last']>): boolean {
+  const sp = last.landed ? spaceById(round, last.landed) : undefined;
+  return (!!sp?.onLand?.length && !landingRan(session, last)) || passOwed(round, { last }).length > 0;
+}
+
 export function landingRan(session: Session, last: BoardGameState['last']): boolean {
   const r = last?.ran;
   if (!r) return false;
@@ -428,7 +450,8 @@ export function markPassRan(bs: BoardGameState, s: Pick<BoardSpace, 'id'>, a?: P
  */
 export function passOwed(round: BoardGameRound, bs: Pick<BoardGameState, 'last'>): BoardSpace[] {
   const last = bs.last;
-  if (!last || last.back) return [];
+  // (Put there by hand: nothing passed, and the space isn't passed by landing on it.)
+  if (!last || last.back || last.byHand) return [];
   const ids = [...last.passed.filter((id) => id !== last.landed), ...(last.landed ? [last.landed] : [])];
   return ids.map((id) => spaceById(round, id)).filter((s): s is BoardSpace => !!s?.onPass?.length && s.onPass.some((a) => !passRan(last, s, a)));
 }
@@ -553,8 +576,8 @@ export function rollMover(game: Game, session: Session, live: Live): string | nu
   const { bs } = boardNow(game, session);
   if (bs?.fork) return `${playerName(session, bs.fork.playerId)} is at a fork: pick which way first (${Math.abs(bs.fork.stepsLeft)} to go)`;
   const last = bs?.last;
-  if (bs && last && last.playerId === currentPlayer(bs) && (last.turn ?? 0) === (bs.turns ?? 0))
-    return `${playerName(session, last.playerId)} already moved this turn: N for the next turn (or type a number to move again)`;
+  if (bs && last && turnPlayed(bs))
+    return `${playerName(session, currentPlayer(bs) ?? '')} already moved this turn: N for the next turn (or type a number to move again)`;
   if (m.kind === 'wheel') {
     const w = game.wheels.find((x) => x.id === m.wheel);
     if (!w) return 'The movement wheel no longer exists: pick one in the editor';

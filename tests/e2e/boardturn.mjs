@@ -5,7 +5,11 @@
 // 2. N twice at once makes one step (the second press: Still moving); a press within a second of one that changed the
 //    blue button only says what it is now (Now it’s: …. Press again), and the next press goes;
 // 3. passing Start owes its bonus with the landing: one press runs both (▶ Run what Ann owes (2) ▶ next turn);
-// 4. Skip beside the blue button: the next turn without the space's actions, and a toast says they didn't run.
+// 4. Skip beside the blue button: the next turn without the space's actions, and a toast says they didn't run;
+// 5. a fork: its ways glow on the stage and its buttons carry their arrows (← Shop · → Again); an arrow key picks the
+//    way that lies that way, one that lies nowhere says so; the blue button then runs the space;
+// 6. a piece put on a space by hand (📍 Send … to…): its buttons are listed (Put on Shop:), not run, and the blue button
+//    stays 🎲 Roll ▶; its button runs it.
 // Each step waits for what it should do; a pause only where the guard's second is the point.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -75,6 +79,28 @@ const game = {
 };
 const ringFile = resultsPath('boardturn-ring.json');
 writeFileSync(ringFile, JSON.stringify(game));
+// A fork (flows 5 and 6): Start → Fork, then Shop up and to the left (+$25 on landing) or Again to the right (+$50),
+// both back to Start.
+const forkFile = resultsPath('boardturn-fork.json');
+writeFileSync(
+  forkFile,
+  JSON.stringify({
+    ...game,
+    id: 'g_boardturn_fork',
+    title: 'Board Fork',
+    rounds: [
+      {
+        ...game.rounds[0],
+        spaces: [
+          space('f0', 'Start', 300, 450, ['f1']),
+          space('f1', 'Fork', 700, 450, ['f2', 'f3']),
+          space('f2', 'Shop', 350, 150, ['f0'], { onLand: [{ id: 'fl2', do: 'score', amount: 25, who: 'party' }] }),
+          space('f3', 'Again', 1100, 450, ['f0'], { onLand: [{ id: 'fl3', do: 'score', amount: 50, who: 'party' }] }),
+        ],
+      },
+    ],
+  }),
+);
 
 const browser = await launchChromium();
 const errors = [];
@@ -191,6 +217,58 @@ try {
   assert((await seen()) === before && !(await goOnCheck(page).count()), 'the check never opened: a board game’s turn is the blue button');
 
   await ctx.close();
+
+  section('A fork by the arrow keys, its ways lit on the stage');
+  {
+    const { ctx, page } = await host('fork', forkFile);
+    const banner = stageBoxIn(page).locator('.turn-banner');
+    /** @param {number} n */
+    const score = async (n) => (await stageBoxIn(page).locator('.strip .card').nth(n).innerText()).replace(/\s+/g, ' ');
+    const lit = stageBoxIn(page).locator('.space.marked');
+    const forkRow = page.locator('.bh .fork');
+    const toFork = async () => {
+      await page.getByLabel('Steps').fill('2');
+      await page.getByLabel('Steps').blur();
+      await sleep(1100);
+      await page.keyboard.press('Enter');
+      await mainButton(page, 'Pick the way').waitFor();
+    };
+    await banner.filter({ hasText: 'Ann' }).waitFor();
+    await toFork();
+    const buttons = (await forkRow.getByRole('button').allInnerTexts()).map((t) => t.trim());
+    assert(buttons.join(' · ') === '← Shop · → Again', `the fork's buttons carry their arrows (${buttons.join(' · ')})`);
+    assert((await lit.count()) === 2, `its two ways glow on the stage (${await lit.count()})`);
+    await page.keyboard.press('ArrowDown');
+    await toastsIn(page, { hasText: 'No way lies down' }).waitFor();
+    assert(!!(await forkRow.count()), 'an arrow no way lies along says so, and the fork still waits');
+    await page.keyboard.press('ArrowRight');
+    await mainButton(page, '▶ Again: +$50 ▶ next turn').waitFor();
+    assert((await lit.count()) === 0 && !(await forkRow.count()), '→ goes on to Again: the glow and the fork are gone, the blue button runs Again');
+    await sleep(1100);
+    await page.keyboard.press('n');
+    await banner.filter({ hasText: 'Bob' }).waitFor();
+    assert((await score(0)).includes('$50'), `N runs Again’s +$50 for Ann (${await score(0)})`);
+    await toFork();
+    await page.keyboard.press('ArrowLeft');
+    await mainButton(page, '▶ Shop: +$25 ▶ next turn').waitFor();
+    assert(true, '← goes on to Shop, up and to the left');
+    await hostPanelIn(page).locator('[data-next-also]', { hasText: 'Skip Shop' }).click();
+    await banner.filter({ hasText: 'Ann' }).waitFor();
+
+    section('A piece put on a space by hand: its buttons listed, not run');
+    await mainButton(page, '🎲 Roll ▶').waitFor();
+    await page.getByLabel('Send to').selectOption({ label: 'Shop' });
+    const list = hostPanelIn(page).locator('[data-landing]');
+    await list.filter({ hasText: 'Put on Shop' }).waitFor();
+    assert(
+      (await mainLabel(page)) === '🎲 Roll ▶' && (await score(0)).includes('$50') && !(await score(0)).includes('$75'),
+      `📍 Send Ann to Shop: “Put on Shop” is listed by the blue button, which stays 🎲 Roll ▶, and nothing ran (${await score(0)})`,
+    );
+    await list.getByRole('button', { name: '+$25' }).click();
+    await until(async () => (await score(0)).includes('$75'), 5000);
+    assert((await mainLabel(page)) === '🎲 Roll ▶', 'its +$25 button gives Ann $25, and the blue button is still 🎲 Roll ▶');
+    await ctx.close();
+  }
   assert(errors.length === 0, `no page errors (${errors.join(' | ')})`);
   console.log('boardturn: all passed');
 } catch (e) {

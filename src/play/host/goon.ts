@@ -11,7 +11,7 @@
  * then Next turn ▶.
  */
 import { describeAction as actionWords, onCard, scoreWords } from '../../lib/actions';
-import { currentPlayer, HOP_MS, spaceById, spaceShown, waysOn } from '../../lib/boardgame';
+import { currentPlayer, HOP_MS, spaceById, spaceShown, turnPlayed, waysOn } from '../../lib/boardgame';
 import { spaceSeen } from '../../lib/hidden';
 import { buzzNeverOpened, type BuzzState } from '../../lib/buzz';
 import { leftText, overlayDoneAt, tileToolUp, toolOverlay, type Live, type Overlay } from '../../lib/live';
@@ -2018,7 +2018,7 @@ function turnOf(c: GoCtx) {
     count: c.board.steps ?? result,
     /** It's the roll that landed (not typed). */
     rolled: result !== null && (c.board.steps ?? result) === result,
-    moved: !!id && !!last && last.playerId === id && (last.turn ?? 0) === (bs.turns ?? 0),
+    moved: turnPlayed(bs),
     last,
     /** Their piece still stepping along on stream. */
     moving: !!hop && hop.playerId === id && c.now - hop.at < HOP_MS * (hop.path.length - 1),
@@ -2051,7 +2051,8 @@ export const OWED_MAX = 40;
  */
 function owedOf(c: GoCtx, t: Turn) {
   const last = t.last;
-  if (!last || t.bs.fork) return null;
+  // (A piece put there by hand owes nothing: its buttons are listed, never run by the blue button.)
+  if (!last || t.bs.fork || last.byHand) return null;
   const sp = last.landed ? spaceById(t.round, last.landed) : undefined;
   const landList = sp && !landingRan(c.session, last) ? (sp.onLand ?? []) : [];
   const passes = passOwed(t.round, { last });

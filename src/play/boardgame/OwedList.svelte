@@ -111,14 +111,20 @@
     {#if landed}
       <!-- Landing on a space counts as passing it too (landing on Start still pays), unless sent back onto it (passed on
            the way there this turn, it's still owed) or put there by hand. -->
-      {@const passOn = last.back && !last.passed.includes(landed.id) ? [] : actsShown(seen, landed, landed.onPass, !dual)}
+      {@const passOn = last.byHand || (last.back && !last.passed.includes(landed.id)) ? [] : actsShown(seen, landed, landed.onPass, !dual)}
       <!-- (One window: a secret space's 📝 notes wait for 👁 Show to viewers, as its name does: actsShown.) -->
       {@const landOn = actsShown(seen, landed, landed.onLand, !dual)}
       <span class="line">
-        <span class="small" title={ran && landOn.length ? 'Its actions ran in this move' : undefined}
-          >{ran && landOn.length ? '✓ ' : ''}Landed on <b>{shown(landed.id)}</b>{!dual && unrevealed(seen, landed) ? ' (secret)' : ''}{passOn.length
-            ? ' (counts as passing)'
-            : ''}{landOn.length || passOn.length ? ':' : '.'}</span
+        <span
+          class="small"
+          title={ran && landOn.length
+            ? 'Its actions ran in this move'
+            : last.byHand
+              ? 'Put there by hand: its buttons, for a correction, never run by the blue button'
+              : undefined}
+          >{ran && landOn.length ? '✓ ' : ''}{last.byHand ? 'Put on' : 'Landed on'} <b>{shown(landed.id)}</b>{!dual && unrevealed(seen, landed)
+            ? ' (secret)'
+            : ''}{passOn.length ? ' (counts as passing)' : ''}{landOn.length || passOn.length ? ':' : '.'}</span
         >
         {#each passOn as a (a.id)}{@const done = passRan(last, landed, a)}<button
             class="small"

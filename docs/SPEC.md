@@ -1573,11 +1573,15 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   player not judged yet at Next player ▶ or 🏆 Results ▶, a must whose ✔ Right `Enter` / `C` and ✘ Wrong `Shift+Enter` / `X` close the check, so
   the verdict lands on stream before `N` goes on, with no `Enter` and the likely one ringed; never a board game's turn (docs/HOST-UX-SPEC.md 3.2:
   the blue button walks it, 🎲 Roll ▶ / 🎡 Spin ▶, “Rolling…”, ▶ Move Ann: 5 or ⤺ Move Ann back: 2, “Moving…”, Pick the way
-  greyed at a fork, then what the move owes, **▶ Coin: Coins +2 ▶ next turn** when it's all instant, **▶ Start Coin** when
+  greyed at a fork (its ways glow on the stage, for viewers too; an arrow key picks the way whose space lies nearest
+  its direction, within 60°, two within 15° of each other a tie that picks neither, boardgame.ts `wayToward`; each way's
+  button carries the arrow that picks it, `← Shop` · `→ Again`), then what the move owes, **▶ Coin: Coins +2 ▶ next turn** when it's all instant, **▶ Start Coin** when
   something waits for the host, **▶ Run what Ann owes (3) ▶ next turn** for several spaces, then Next turn ▶; `N` and
   `Enter` press it, within a second of a press whose step changed its words only saying “Now it’s: …. Press again”;
   a small Skip beside it, “Skip Coin” / “Skip the turn”, is the only way past a landing, its toast saying what didn't
-  run. The landing's run is marked (`BoardGameState.last.ran`) by one helper whichever way it runs (the blue button,
+  run. One piece put on a space by hand (a drag, 📍 Send … to…, a player's menu: bgops `sendNow`) lists its space's
+  buttons as the last move's, “Put on Coin:”, owing nothing (`last.byHand`; `last.played` keeps a turn already played
+  played), unless another player's move this turn still owes something. The landing's run is marked (`BoardGameState.last.ran`) by one helper whichever way it runs (the blue button,
   its list's buttons, its space's card and ▶ Run all / ▶ Start, the stage's menu: bgops `runLanding`), and an Undo of
   what ran it takes the mark back) or “Before you go on” (a
   loss: a player picked or a Daily Double's player with no points, ✍ answers not judged, a partner clue not judged, at ▦

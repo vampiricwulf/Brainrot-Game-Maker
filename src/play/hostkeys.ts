@@ -412,6 +412,10 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ['O', '🏁 Roll-off: who goes first (also in the stage’s right-click menu): everyone rolls, the highest’s turn'],
       ['Alt+← / → on a name', 'Move them earlier / later in the turn order (✎ Change opens it; or drag the chip)'],
       [
+        '← ↑ → ↓ at a fork',
+        'Pick the way that lies that way (its button shows the arrow: ← Shop · → Again; its spaces glow on the stage, for viewers too). Two ways that way, or none: it says so',
+      ],
+      [
         '← ↑ → ↓ on the board',
         'Tab to the board, then go from space to space; Enter or Space opens its card, Shift+F10 its menu (a click on the board lets the space go: Enter moves the steps again)',
       ],

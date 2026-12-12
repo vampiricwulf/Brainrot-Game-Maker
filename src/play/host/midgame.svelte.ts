@@ -13,8 +13,10 @@ import { startStep } from '../../lib/toolset';
 import { step } from '../../lib/history.svelte';
 import { fixedPlayers, playerFixes, type RosterRow } from '../roster';
 import { regroupAll, rpgNow } from '../rpg/hostops';
-import { currentPlayer, waysOn } from '../../lib/boardgame';
+import { currentPlayer, spaceShown, turnPlayed, wayToward, waysNow, waysOn, type ArrowWay } from '../../lib/boardgame';
 import { spaceSeen } from '../../lib/hidden';
+import { andList } from '../../lib/tokens';
+import { PICK_WAY } from './goon';
 import { boardNow, landerToPick, landingRan, moveNow, moverUp, offBoard, passOwed, runSpace, stepWaysHint, turnNow } from '../boardgame/bgops';
 import { boardEdit, editDeleteAll, editDisconnect, editIdle, editPicked, setEditing } from '../boardgame/boardedit.svelte';
 import type { Game, Player, Session } from '../../lib/model';
@@ -272,7 +274,7 @@ export function createMidgame(host: MidgameHost) {
     if (round.mover.kind === 'step') {
       const id = currentPlayer(bs);
       // One space a turn: once they've moved, Enter doesn't move them on (the panel's → buttons still can, on purpose).
-      if (id && bs.last?.playerId === id && (bs.last.turn ?? 0) === (bs.turns ?? 0)) {
+      if (id && turnPlayed(bs)) {
         // (A player picked: Enter is their award.)
         if (selected.length) return false;
         hint('Moved this turn: N for the next turn');
@@ -299,7 +301,7 @@ export function createMidgame(host: MidgameHost) {
       if (selected.length) return false;
       // Nothing to move (it used to fall through to the award, which asked for a player).
       const id = currentPlayer(bs);
-      const moved = !!id && bs.last?.playerId === id && (bs.last.turn ?? 0) === (bs.turns ?? 0);
+      const moved = !!id && turnPlayed(bs);
       hint(
         moved
           ? 'Moved this turn: N for the next turn'
@@ -317,6 +319,32 @@ export function createMidgame(host: MidgameHost) {
       return true;
     }
     toast(moveNow(game, session, steps, way, undefined, !dual), 3000);
+    app.live.overlay = null;
+    host.bgSteps = null;
+    return true;
+  }
+
+  /**
+   * An arrow key while a fork waits (HOST-UX-SPEC 3.2): the move goes on the way that lies that way; two ways that way,
+   * or none, the hint says so. False: no fork (the arrows do what they did).
+   */
+  function boardArrow(dir: ArrowWay): boolean {
+    const { round, bs } = boardNow(game, session);
+    const f = bs?.fork;
+    if (!round || !bs || !f || boardEdit.on) return false;
+    const ways = waysNow(round, bs)?.ways ?? [];
+    const w = wayToward(round, { at: f.at, ways }, dir);
+    const seen = spaceSeen(session, round.id);
+    const name = (id: string) => spaceShown(round, seen, id, !dual);
+    if (!w) {
+      hint(`No way lies ${dir === 'up' || dir === 'down' ? dir : `to the ${dir}`}: ${PICK_WAY.slice(PICK_WAY.indexOf(':') + 2)}`);
+      return true;
+    }
+    if ('tie' in w) {
+      hint(`${andList(w.tie.map(name))} both lie that way: click the one to go`);
+      return true;
+    }
+    toast(moveNow(game, session, f.stepsLeft, w.way, undefined, !dual), 3000);
     app.live.overlay = null;
     host.bgSteps = null;
     return true;
@@ -430,6 +458,7 @@ export function createMidgame(host: MidgameHost) {
     openPlayers,
     closePlayers,
     playersEsc,
+    boardArrow,
     boardEnter,
     boardMover,
     boardTurn,

@@ -391,7 +391,7 @@
   import { closeMenu, dropMenu, isMenuKey, showMenu, type MenuEntry, type MenuItem } from '../lib/menustate.svelte';
   import { browserMenuFits } from '../lib/nomenu';
   import { longPress } from '../lib/longpress';
-  import { currentPlayer, ensureBoard, HOP_MS, spaceSaid, turnKey, unrevealed, waysNow } from '../lib/boardgame';
+  import { currentPlayer, ensureBoard, HOP_MS, spaceSaid, turnKey, unrevealed, waysNow, type ArrowWay } from '../lib/boardgame';
   import { activeParty, ensureWorld, focusRef, musicAt, refindPositions } from '../lib/rpg';
   import { hiddenNow, itemShown, spaceSeen } from '../lib/hidden';
   import {
@@ -6882,6 +6882,7 @@
     openPlayers,
     closePlayers,
     playersEsc,
+    boardArrow,
     boardEnter,
     boardMover,
     boardTurn,
@@ -7069,6 +7070,11 @@
 
     // Board games: E edits the board; while it's edited, its own keys (and none of the round's moves).
     if (session.phase === 'boardgame' && (boardEdit.on || (k === 'e' && !e.shiftKey)) && boardEditKey(e, k)) {
+      e.preventDefault();
+      return;
+    }
+    // A board game's fork: an arrow picks the way that lies that way (HOST-UX-SPEC 3.2), over the arrows' other jobs.
+    if (session.phase === 'boardgame' && !e.shiftKey && k.startsWith('arrow') && boardArrow(k.slice(5) as ArrowWay)) {
       e.preventDefault();
       return;
     }

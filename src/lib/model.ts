@@ -4134,7 +4134,9 @@ export interface BoardGameState {
    * so that turn's earlier landings' cards stay up. `ranPass`: the passed spaces (the space landed on, when that counts as
    * passing) whose "when passed" list ran in this move (bgops markPassRan, inside the step that ran it, so an Undo takes it
    * back), or `<space>/<action>`: that one action of the list, run from its button in the turn box. Older saves have none:
-   * nothing passed counts as run, as before.
+   * nothing passed counts as run, as before. `byHand`: a piece put on its space by hand (a drag, 📍 Send … to…, a
+   * player's menu: bgops sendNow), its buttons listed but owed nothing (the blue button never runs them, HOST-UX-SPEC
+   * 3.2); `played`: with it, the turn's own move was made before it, so the turn stays played. Older saves have neither.
    */
   last?: {
     playerId: Id;
@@ -4146,6 +4148,8 @@ export interface BoardGameState {
     ranPass?: Id[];
     id?: Id;
     was?: Id[];
+    byHand?: true;
+    played?: true;
   };
   /** How many times the turn has changed (Next turn, Previous turn): a move counts for the turn it was made in. */
   turns?: number;

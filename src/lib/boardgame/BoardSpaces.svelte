@@ -30,7 +30,7 @@
     reveals?: Reveals;
     /** Editor: the selected spaces. */
     selected?: readonly string[];
-    /** Play, the host's copy: the spaces the host can pick to move on to (a fork's ways), outlined. */
+    /** Play: the spaces to pick now (a fork's ways, for viewers too; a one-space board's, on the host's copy), outlined. */
     marked?: string[];
     /** Play, the host's copy: the space a dragged piece is over. */
     lit?: string | null;

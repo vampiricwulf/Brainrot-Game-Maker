@@ -729,7 +729,11 @@ try {
     .click();
   await page.locator('.fork').waitFor();
   assert((await page.locator('.fork').innerText()).includes('at Space 3: which way? (3 to go)'), 'a move stops at the fork and asks');
-  await page.locator('.fork').getByRole('button', { name: '→ Space 7' }).click();
+  // (Its button carries the arrow key that picks it, HOST-UX-SPEC 3.2: boardturn.mjs checks which.)
+  await page
+    .locator('.fork')
+    .getByRole('button', { name: /^(?:[←→↑↓] )?Space 7$/ })
+    .click();
   assert((await toast()).includes('Landed on Space 9'), 'taking the shortcut lands on Space 9');
   // A typo in the steps: whole steps only, and at most 99 (100000 used to freeze the app).
   await page.getByLabel('Steps').fill('2.5');
@@ -848,11 +852,19 @@ try {
   await page.keyboard.press('Control+z');
   await page.waitForTimeout(300);
 
-  // The blue button walks a turn (HOST-UX-SPEC 3.2): N rolls, N moves, N is Next turn ▶, never a check. Skip beside it
-  // (here Skip Start: the move before still owes passing Start) goes on without running it, to Player 1.
-  await hostPanelIn(page).locator('[data-next-also]', { hasText: 'Skip Start' }).click();
+  // The blue button walks a turn (HOST-UX-SPEC 3.2): N rolls, N moves, N is Next turn ▶, never a check. Player 2 was
+  // put on Space 12 by hand after the fork's stop: a hand move owes nothing (the stop's passing Start isn't listed any
+  // more), and the turn was played, so it's Next turn ▶ with no Skip; N goes on to Player 1.
+  await mainButton(page, 'Next turn ▶').waitFor();
+  assert(
+    !(await hostPanelIn(page)
+      .locator('[data-next-also]', { hasText: /^Skip / })
+      .count()),
+    'put on Space 12 by hand after the move: nothing owed, no Skip, the blue button Next turn ▶',
+  );
+  await page.keyboard.press('n');
   await page.locator('.stage .turn-banner', { hasText: 'Player 1' }).waitFor();
-  assert(!(await goOnCheck(page).count()), 'Skip Start goes on, to Player 1, without asking');
+  assert(!(await goOnCheck(page).count()), 'N goes on, to Player 1, without asking');
   // (Player 1 off the fork, on a straight run with no buttons: Space 5 on. Whatever the roll, they land past Space 5,
   // where their piece is dragged back to below.)
   await page.getByLabel('Send to').selectOption({ label: 'Space 5' });
@@ -860,6 +872,8 @@ try {
     (await stepButton(page, '🎲 Roll d6').count()) === 1 && (await mainLabel(page)) === '🎲 Roll ▶',
     `the turn box’s one slot is 🎲 Roll, and the blue button 🎲 Roll ▶ (${await mainLabel(page)})`,
   );
+  // (A second past the N that ended Player 2's turn: selectOption() presses no key nor pointer, which would end the guard.)
+  await page.waitForTimeout(1100);
   await page.keyboard.press('n');
   await mainButton(page)
     .filter({ hasText: /^▶ Move Player 1: \d/ })
@@ -1256,7 +1270,10 @@ try {
     firstLine.includes('Bob is at a fork') && firstLine.includes('or click the space on the stage'),
     `one window: the fork doesn't point at a “marked space” (${firstLine})`,
   );
-  await page.locator('.fork').getByRole('button', { name: '→ Merge' }).click();
+  await page
+    .locator('.fork')
+    .getByRole('button', { name: /^(?:[←→↑↓] )?Merge$/ })
+    .click();
   assert((await toast()).includes('Landed on Merge'), 'the fork’s other way leads to where the ways meet');
   // Back 1 from where the ways meet goes back the way Bob came (the Fork), not along the other way.
   await page.locator('.bh .ord .nm', { hasText: 'Bob' }).click();

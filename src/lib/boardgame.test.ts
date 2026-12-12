@@ -31,6 +31,10 @@ import {
   rimSpots,
   spaceNumber,
   spaceToward,
+  wayToward,
+  forkArrows,
+  markByHand,
+  turnPlayed,
   clampSteps,
   stepsIn,
   MAX_STEPS,
@@ -638,6 +642,73 @@ describe('board game editor: the arrow keys', () => {
     // Something straight ahead comes before something nearer but well off to the side.
     round.spaces.push(sp('Off to the side', 560, 700));
     expect(go(mid, 1, 0)).toBe('Right');
+  });
+});
+
+describe('board game: a fork’s way by an arrow key (HOST-UX-SPEC 3.2)', () => {
+  const round = newBoardGameRound('Board');
+  const sp = (name: string, x: number, y: number) => ({ ...newBoardSpace(x, y, name) });
+  const fork = sp('Fork', 500, 500);
+  const east = sp('East', 800, 540);
+  const north = sp('North', 470, 150);
+  const west = sp('West', 150, 500);
+  const south = sp('South', 520, 900);
+  round.spaces = [fork, east, north, west, south];
+  const pick = (ways: string[], dir: 'left' | 'right' | 'up' | 'down') => {
+    const w = wayToward(round, { at: fork.id, ways }, dir);
+    const name = (id: string) => round.spaces.find((s) => s.id === id)?.name;
+    return w === null ? null : 'tie' in w ? `tie ${w.tie.map(name).join(' ')}` : name(w.way);
+  };
+
+  it('each of four directions picks the way that lies that way', () => {
+    const all = [east.id, north.id, west.id, south.id];
+    expect([pick(all, 'right'), pick(all, 'up'), pick(all, 'left'), pick(all, 'down')]).toEqual(['East', 'North', 'West', 'South']);
+  });
+
+  it('two ways within 15° of each other that way: a tie, picking neither; well apart, the nearer', () => {
+    const near = sp('Near east', 800, 470);
+    const ne = sp('North-east', 800, 260);
+    round.spaces.push(near, ne);
+    expect(pick([east.id, near.id], 'right')).toBe('tie Near east East');
+    // (East is 7.6° below the arrow's line, North-east 38.7° above it: East.)
+    expect(pick([east.id, ne.id], 'right')).toBe('East');
+    expect(pick([east.id, ne.id], 'up')).toBe('North-east');
+    round.spaces = round.spaces.filter((s) => s !== near && s !== ne);
+  });
+
+  it('no way within 60° of the arrow: none', () => {
+    expect(pick([east.id], 'left')).toBeNull();
+    expect(pick([east.id], 'up')).toBeNull();
+    expect(pick([], 'right')).toBeNull();
+  });
+
+  it('each way’s button carries the arrow that picks it (the nearer when two do), none for a way no arrow reaches', () => {
+    const ne = sp('North-east', 800, 200);
+    round.spaces.push(ne);
+    expect(forkArrows(round, { at: fork.id, ways: [east.id, ne.id, west.id] })).toEqual({ [east.id]: 'right', [ne.id]: 'up', [west.id]: 'left' });
+    round.spaces = round.spaces.filter((s) => s !== ne);
+  });
+});
+
+describe('board game: a piece put on a space by hand (HOST-UX-SPEC 3.2)', () => {
+  it('lists its space as the last move, owing nothing; the turn played before stays played, else it isn’t', () => {
+    const { game, round, ids } = setup();
+    const s = newSession(game);
+    const bs = ensureBoard(s, game, round);
+    expect(turnPlayed(bs)).toBe(false);
+    markByHand(bs, 'a', ids[4]);
+    expect(bs.last).toMatchObject({ playerId: 'a', passed: [], landed: ids[4], byHand: true, turn: 0 });
+    expect([bs.last?.played, turnPlayed(bs)]).toEqual([undefined, false]);
+    // Ann moves (her turn's own), then Bob is put somewhere by hand: her turn stays played, her landing in `was`.
+    movePlayer(round, bs, 'a', 2);
+    const hers = bs.last?.id;
+    expect(turnPlayed(bs)).toBe(true);
+    markByHand(bs, 'b', ids[1]);
+    expect([bs.last?.playerId, bs.last?.played, bs.last?.was?.includes(hers!), turnPlayed(bs)]).toEqual(['b', true, true, true]);
+    // The next turn: a hand move then plays nothing.
+    nextTurn(bs);
+    markByHand(bs, 'b', ids[2]);
+    expect([bs.last?.played, bs.last?.was, turnPlayed(bs)]).toEqual([undefined, undefined, false]);
   });
 });
 

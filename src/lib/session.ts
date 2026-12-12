@@ -2701,6 +2701,9 @@ export function migrateSession(session: Session, game: Game): Session {
     for (const last of [bs?.last, bs?.before?.last, bs?.after?.last]) {
       const r: unknown = last?.ranPass;
       if (last && r !== undefined && !(Array.isArray(r) && r.every((x) => typeof x === 'string'))) delete last.ranPass;
+      // (A hand move's marks are true or absent: anything else is dropped, a move as any other.)
+      if (last && last.byHand !== undefined && last.byHand !== true) delete last.byHand;
+      if (last && last.played !== undefined && last.played !== true) delete last.played;
     }
   const finalIndex = game.rounds.findIndex((r) => r.id === FINAL_V1_ROUND_ID);
   if (finalIndex < 0) return seedIntroduced(session, game);

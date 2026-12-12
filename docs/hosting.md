@@ -887,7 +887,9 @@ The blue button is the turn: it says each step, and `N` (or `Enter`) presses it.
    with `W`. While they roll it's greyed (**Rolling…**).
 2. **▶ Move Ann: 5** (or click the landed dice). Typed steps in the Steps box make it too; going back,
    **⤺ Move Ann back: 2**. While the piece moves it's greyed (**Moving…**). At a fork it's **Pick the way**, greyed:
-   click the way to go (its button, or its space on the stage).
+   the ways glow on the stage (for viewers too: a secret one glows as its "?"), and an arrow key picks the way that
+   lies that way, as its button shows (**← Shop** · **→ Again**); or click its button, or its space on the stage. Two
+   ways that lie the same way, or none, and the arrow says so instead.
 3. What the space does, and the "when passed" actions of the spaces the move passed: **▶ Coin: Coins +2 ▶ next turn**
    runs them and goes on, one step for `Ctrl+Z`; several spaces read **▶ Run what Ann owes (3) ▶ next turn**, passing
    first. Something that waits for you (a question, a card to confirm, a wheel) reads **▶ Start Coin**: it runs, then
@@ -922,7 +924,10 @@ one space a turn. You can also:
   (secret)**: hold its **🫣 Peek** to read it (viewers see it too while you hold it). A space's, a token's Spend or a
   wheel slice's **👁 Show to viewers** button can aim at **🏆 How to win** too ("Show How to win"), so landing on an
   Oracle can reveal the real rule.
-- Send players to any space with **📍 Send … to…**.
+- Send players to any space with **📍 Send … to…** (or drag a piece, or a player's menu). One piece put on a space by
+  hand has its space's buttons listed above the blue button ("Put on Coin:"), **not run**: the blue button stays what
+  it was (still **🎲 Roll ▶** before the move, **Next turn ▶** after it), so a correction is one more click and never a
+  rule run twice. While another player's move this turn still owes something, its list stays instead.
 - An off-board zone (a Shadow Realm) has a card of its own: its line at the end of **📍 Spaces…**, a click on its label
   on the stage while someone is in it, or (in one window) its entry on the notes row opens it. The card shows its notes,
   who is in it, its buttons (an "Escape: roll dice", a shop, a wheel…), **📍 Send … here** and **📺 Show its screen**.

@@ -20,7 +20,6 @@ const ALLOWED: Record<string, string> = {
   'src/play/boardgame/SpaceCard.svelte': 'the space’s card',
   'src/play/boardgame/BoardSpaceButtons.svelte': '✎ Edit board’s space buttons (a zone’s aren’t edited in play)',
   'src/play/boardgame/bgops.ts': 'runSpace and runLanding: a space’s landing or passing',
-  'src/play/boardgame/BoardHost.svelte': 'the turn’s first line about the landing',
   'src/play/boardgame/OwedList.svelte': 'the owed list by the blue button: the spaces passed and landed on, their buttons',
   'src/play/host/goon.ts': 'what the move owes, on the blue button',
   'src/play/host/midgame.svelte.ts': 'the blue button’s ▶ Run what the move owes',

@@ -316,6 +316,39 @@ export function currentPlayer(bs: BoardGameState): Id | undefined {
 }
 
 /**
+ * The turn's own move is made (this turn's last move is theirs), or was before a piece was put on a space by hand
+ * (`played`). A hand move alone never plays the turn (HOST-UX-SPEC 3.2).
+ */
+export function turnPlayed(bs: BoardGameState): boolean {
+  const id = currentPlayer(bs);
+  const l = bs.last;
+  return !!id && !!l && (l.turn ?? 0) === (bs.turns ?? 0) && (l.byHand ? !!l.played : l.playerId === id);
+}
+
+/**
+ * A piece put on `space` by hand (a drag, 📍 Send … to…, a player's menu: HOST-UX-SPEC 3.2): its buttons are listed as
+ * the last move's (`byHand`), owed nothing, never run by the blue button. The turn's own move made already stays made
+ * (`played`), and the turn's earlier landings go on in `was`, as after any move.
+ */
+export function markByHand(bs: BoardGameState, playerId: Id, space: Id): void {
+  const old = bs.last;
+  const turn = bs.turns ?? 0;
+  const same = !!old && (old.turn ?? 0) === turn;
+  const was = old && same ? [...(old.was ?? []), ...(old.id ? [old.id] : [])] : [];
+  const played = turnPlayed(bs);
+  bs.last = {
+    playerId,
+    passed: [],
+    landed: space,
+    turn,
+    id: newId(),
+    byHand: true,
+    ...(was.length ? { was } : {}),
+    ...(played ? { played: true } : {}),
+  };
+}
+
+/**
  * Pass the turn on (`delta` -1: back to the one before). Going on, a player who rolls again keeps it, and players who
  * skip a turn are passed over (one fewer to skip each time). Returns the players passed over. The new turn's move is
  * still to make, except back to the turn before (its move comes back), and on again straight after that (the turn left
@@ -459,7 +492,7 @@ export function waysNow(round: BoardGameRound, bs: BoardGameState): { playerId: 
   const at = turn ? bs.positions[turn]?.space : undefined;
   if (round.mover.kind !== 'step' || !turn || !at) return null;
   // (Moved this turn: a click on a space opens its card. The panel's → buttons can still give an extra step.)
-  if (bs.last?.playerId === turn && (bs.last.turn ?? 0) === (bs.turns ?? 0)) return null;
+  if (turnPlayed(bs)) return null;
   const ways = waysOn(round, at, bs.prev?.[turn]);
   return ways.length ? { playerId: turn, steps: 1, ways } : null;
 }
@@ -788,6 +821,51 @@ export function spaceToward(round: BoardGameRound, from: BoardSpace, dx: number,
     if (!best || (inCone && !best.inCone) || (inCone === best.inCone && score < best.score)) best = { s, score, inCone };
   }
   return best?.s;
+}
+
+/** An arrow key's direction on the board (y grows downwards). */
+export type ArrowWay = 'left' | 'right' | 'up' | 'down';
+const ARROW_DEG: Record<ArrowWay, number> = { right: 0, down: 90, left: 180, up: -90 };
+/** The arrow each direction shows on a fork's button. */
+export const ARROW_SIGN: Record<ArrowWay, string> = { left: '←', right: '→', up: '↑', down: '↓' };
+/** How far off an arrow's direction a way may lie and still be its way, and how close two ways in it make it a tie. */
+const ARROW_CONE = 60;
+const ARROW_TIE = 15;
+
+/** Degrees between two bearings, 0–180. */
+const degApart = (a: number, b: number): number => {
+  const d = Math.abs(a - b) % 360;
+  return d > 180 ? 360 - d : d;
+};
+
+/**
+ * The way an arrow key picks at a fork (HOST-UX-SPEC 3.2): of the ways on from the fork's space (`fork.ways`), the one
+ * whose space lies nearest the arrow's direction, within 60°. Two ways within 15° of each other there: a tie, which
+ * picks neither. Null: no way lies that way.
+ */
+export function wayToward(round: BoardGameRound, fork: { at: Id; ways: readonly Id[] }, dir: ArrowWay): { way: Id; off: number } | { tie: Id[] } | null {
+  const from = spaceById(round, fork.at);
+  if (!from) return null;
+  const near = fork.ways
+    .map((id) => spaceById(round, id))
+    .filter((s): s is BoardSpace => !!s && (s.x !== from.x || s.y !== from.y))
+    .map((s) => ({ id: s.id, deg: (Math.atan2(s.y - from.y, s.x - from.x) * 180) / Math.PI }))
+    .map((w) => ({ ...w, off: degApart(w.deg, ARROW_DEG[dir]) }))
+    .filter((w) => w.off <= ARROW_CONE)
+    .sort((a, b) => a.off - b.off);
+  if (!near.length) return null;
+  const close = near.filter((w) => degApart(w.deg, near[0].deg) <= ARROW_TIE);
+  return close.length > 1 ? { tie: close.map((w) => w.id) } : { way: near[0].id, off: near[0].off };
+}
+
+/** The arrow key that picks each way at a fork (the nearest one, when two would): none for a way no arrow picks. */
+export function forkArrows(round: BoardGameRound, fork: { at: Id; ways: readonly Id[] }): Record<Id, ArrowWay> {
+  const out: Record<Id, { dir: ArrowWay; off: number }> = {};
+  for (const dir of ['left', 'right', 'up', 'down'] as const) {
+    const w = wayToward(round, fork, dir);
+    if (w && 'way' in w && (!out[w.way] || w.off < out[w.way].off)) out[w.way] = { dir, off: w.off };
+  }
+  return Object.fromEntries(Object.entries(out).map(([id, v]) => [id, v.dir]));
 }
 
 // ---------- Kinds of space ("Make it a…") ----------

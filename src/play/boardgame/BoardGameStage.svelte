@@ -125,9 +125,12 @@
     return out;
   });
   const inZone = (id: string) => session.players.filter((p) => bs?.positions[p.id]?.zone === id);
-  /** The host's copy in dual mode: the selection, and the spaces to pick at a fork, are marked (never on stream). */
+  /**
+   * The spaces to pick now glow: on the host's copy a one-space board's ways too; a fork's for viewers as well (no
+   * secret: a secret space glows as the "?" it shows, HOST-UX-SPEC 3.2).
+   */
   const mirror = $derived(role === 'mirror');
-  const ways = $derived(mirror && round && bs ? (waysNow(round, bs)?.ways ?? []) : []);
+  const ways = $derived((mirror || bs?.fork) && round && bs ? (waysNow(round, bs)?.ways ?? []) : []);
 
   const stage = getContext<{ scale: number } | undefined>('stage');
   /** A token being dragged by the host: where it is now on the board. */
@@ -202,7 +205,8 @@
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-space]');
     if (!keyed || !el || !round || e.ctrlKey || e.metaKey || e.altKey) return;
     const d = ARROWS[e.key];
-    if (d && !e.shiftKey) {
+    // (A fork waiting: the arrows pick its way, Play's keys, HOST-UX-SPEC 3.2. They're the board's again once it's picked.)
+    if (d && !e.shiftKey && !bs?.fork) {
       // The arrows are the board's here (not the media's ← → seek).
       e.preventDefault();
       e.stopPropagation();

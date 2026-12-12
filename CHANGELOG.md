@@ -16,6 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
+- Board game: at a fork the ways are lit on the stage (for viewers too) and an arrow key picks the way that lies that way; each way's button shows its arrow (← Shop · → Again).
 - Editor: 💠 Make this a token… on any picture or text box of a tile or an adventure screen makes a token from it in one small box (its name, its look, one of a kind, on the plates, 🔒 host only), and the thing gives it: a prize on a tile, a pile on a screen. A text box's words start its name; a file's name never does. Words as a token's pile or prize reads ("🪙 Gold", "💠 Peach") are that token's name, so the box uses it rather than making a second. On a tile, the box opens scrolled into sight. (36db934, 3a46d1d, fc156e4)
 - Editor: every list of tokens ends with ＋ New token… (a button's 💠 Give or take tokens, a 🎁 reward's, a pile's token, a shop's ＋ Add token to sell ▾), made in place and picked; 💠 Tokens & stats' ＋ Add a token is ＋ New token…, the same box. A board space has ＋ Token on this space…, which makes the token from the space's look and name and a landing button that gives it to whoever lands there. A shop's ＋ New token… given a name the shop sells already or charges says so, and adds nothing. (e5e7e16, 5339251)
 - Prizes work on a Slides round's slides, the Final's question and answer, a tile's answer slide and a board game zone's screen: their pictures and words can be 💠 Prizes (💠 Make this a token…, 💠 Prize, 💠 Tokens ▾), and in a show the 💠 Give row hands them out while that slide is on stage (a zone's on the board game's tools row), to the player picked, or in a board game to whose turn it is. The checklist and the 🖨 Answer key cover them too. (d859fba, f54bb27, d89de43)
@@ -37,6 +38,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
+- Board game: a piece moved by hand (dragged, 📍 Send … to…, a player's menu) shows its space's buttons by the blue button without running them, and the blue button stays what it was.
 - Adventure screens: ✎ Edit screen in a show in one window (viewers see it) keeps an object's buttons as the host panel does: a 🔒 token's name, a ❓ question's answer and a 🤫 card's words are masked there. Its 💠 New token box has no 🔒 tick and answers "Pick another name" to a 🔒 token's name, and its lists of tokens offer no ＋ New token…. (40e6cd9)
 - Board game: the check before Next turn ▶ now names what a piece passed as well as where it landed, and its button runs both. A passing bonus was never asked about. (5392777)
 - Board game: after picking the way at a fork inside the check, Enter runs what the button says. (1b398ee)
