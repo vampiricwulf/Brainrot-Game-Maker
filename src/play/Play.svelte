@@ -6388,8 +6388,9 @@
     const placedId = momentKey ? placedUnder(e) : undefined;
     if (placedId) return momentMenuAt(e, byMenuKey ? undefined : stagePoint(e), placedEntries(placedId));
     // A text box placed in the editor that viewers see: 💠 Make it a token…, after the moment's menu (a question's words
-    // are where the stage is right-clicked most: the blue button's line stays first). A covered one: its cover's line.
-    const textId = momentKey ? placedUnder(e, true) : undefined;
+    // are where the stage is right-clicked most: the blue button's line stays first). A covered one: its cover's line, and
+    // so is any covered item's cover, even over words viewers see.
+    const textId = momentKey && !t.closest('[data-uncover]') ? placedUnder(e, true) : undefined;
     const textLine = textId && momentKey ? withControls(() => placedToken(game, session, app.live, selected, momentKey!, textId, shownSecsNow())) : null;
     if (textLine)
       return momentMenuAt(

@@ -127,6 +127,16 @@ async function play({ crown = false } = {}) {
     picture('el_boss', 'm_boss', 100),
     picture('el_hid', 'm_hid', 600, { cover: { look: 'card' } }),
     words1('el_words', 'Golden Banana', 1100),
+    // (A covered shape over the words' right side.)
+    {
+      ...picture('el_cov', '', 1300, { zIndex: 3, cover: { look: 'card' } }),
+      kind: 'shape',
+      shape: 'rect',
+      fill: '#ffcc00',
+      stroke: '#000000',
+      strokeWidth: 0,
+      radius: 0,
+    },
   ];
   if (crown) {
     game.statFields = [{ id: 'crown', name: 'Crown', type: 'number', start: 0, min: 0, max: 1, audience: 'sheet', unique: true, onPlates: true }];
@@ -225,6 +235,17 @@ try {
   await tokenBox().waitFor({ state: 'detached' });
   await page.keyboard.press('Escape');
   await box().waitFor({ state: 'detached' });
+  // (Its cover where it lies over the words: the cover's line, not the words'.)
+  const cover = stageBoxIn(page).locator('[data-uncover="el_cov"]');
+  const coverBox = await cover.boundingBox();
+  await cover.click({ button: 'right', position: { x: 5, y: (coverBox?.height ?? 20) / 2 } });
+  await openMenu(page).waitFor();
+  const coverMenu = await menuLines(page);
+  assert(
+    coverMenu.includes('👁 Show to viewers') && !coverMenu.some((l) => l.includes('Words on the slide') || l.includes('Make it a token')),
+    `a covered shape over the words: its cover’s line (${coverMenu.join(' | ')})`,
+  );
+  await page.keyboard.press('Escape');
 
   section('One window, the 📜 Log over the panel: 💠 Make it a token… and ✎ This token… open no box unseen under it');
   await page.keyboard.press('l');
