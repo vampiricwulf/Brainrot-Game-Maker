@@ -51,6 +51,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
+- Board game: Skip the turn pressed while the dice still roll no longer fills the next player's Steps box with that roll (▶ Move Bob: with Ann's roll).
 - Board game: when a space's one-of-a-kind token isn't given ("Ann has Crown: not given"), the stage's line no longer says it was ("Bob: Crown +1").
 - A 🎲 Roll dice button's result for "Host picks who" with nobody picked (and no turn to go by) asks who it's for and keeps the dice up: pick a player (1–9) and press again. The dice used to go and the result was lost.
 - Board game, one window: with a side die's, a wheel's, a question's or a shop's box up over the blue button's column, the Amount row's ✔ Right / ✘ Wrong (＋ Give / − Take) are whole again at laptop sizes (they were cut off under the tools row), and the shop's box shows its Buy row first, in sight, its buyer row under it.

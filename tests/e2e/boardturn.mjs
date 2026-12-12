@@ -5,7 +5,8 @@
 // 2. N twice at once makes one step (the second press: Still moving); a press within a second of one that changed the
 //    blue button only says what it is now (Now it’s: …. Press again), and the next press goes;
 // 3. passing Start owes its bonus with the landing: one press runs both (▶ Run what Ann owes (2) ▶ next turn);
-// 4. Skip beside the blue button: the next turn without the space's actions, and a toast says they didn't run;
+// 4. Skip beside the blue button: the next turn without the space's actions, and a toast says they didn't run; Skip the
+//    turn while the dice roll: the roll, the skipped player's, fills nobody's Steps box;
 // 5. a fork: its ways glow on the stage and its buttons carry their arrows (← Shop · → Again); an arrow key picks the
 //    way that lies that way, one that lies nowhere says so; the blue button then runs the space; a one-space board's
 //    turn with two ways on (Pick the way) the same: its buttons carry their arrows, and an arrow key moves;
@@ -342,6 +343,24 @@ try {
   const rolled = await blueIs(/^▶ Move Ann: [1-6]$/);
   assert(true, `Enter on 🎲 Roll ▶ rolls, as N would (${rolled})`);
   assert((await seen()) === before && !(await goOnCheck(page).count()), 'the check never opened: a board game’s turn is the blue button');
+  // Skip the turn while the dice still roll: the roll was the skipped player's, so it fills nobody's Steps box.
+  await page.keyboard.press('Enter');
+  await blueIs(/next turn/i);
+  await sleep(1100);
+  await page.keyboard.press('n');
+  await banner.filter({ hasText: 'Bob' }).waitFor();
+  await blueIs('🎲 Roll ▶');
+  await sleep(1100);
+  await page.keyboard.press('d');
+  await blueIs('🎲 Rolling…');
+  await hostPanelIn(page).locator('[data-next-also]', { hasText: 'Skip the turn' }).click();
+  await banner.filter({ hasText: 'Ann' }).waitFor();
+  await sleep(2000);
+  const after = { steps: await page.getByLabel('Steps').inputValue(), blue: await mainLabel(page) };
+  assert(
+    after.steps === '' && after.blue === '🎲 Roll ▶',
+    `Skip the turn while Bob's dice roll: Ann's Steps box stays empty, the blue button doesn't move her by his roll (${JSON.stringify(after)})`,
+  );
 
   await ctx.close();
 

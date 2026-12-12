@@ -839,8 +839,11 @@
   let bgFilledFrom: unknown = null;
   $effect(() => {
     // Every roll or spin of the round's own mover, once it has landed on stream (under the scores too).
-    const { round } = boardNow(game, session);
+    const { round, bs } = boardNow(game, session);
     const o = toolOverlay(app.live);
+    // (A roll made for another player, one whose turn was skipped while it rolled, fills in nobody's count: see turnOf.)
+    const turn = bs ? currentPlayer(bs) : undefined;
+    if ((o?.kind === 'dice' || o?.kind === 'wheel') && o.tagged?.length && !(turn && o.tagged.includes(turn))) return;
     const key = o?.kind === 'dice' ? o.roll : o?.kind === 'wheel' ? o.spin : null;
     const r = round ? moverResult(game, round, o) : null;
     // (A movement wheel whose slices name no number fills in nothing: the host is told why, once a spin. One that
