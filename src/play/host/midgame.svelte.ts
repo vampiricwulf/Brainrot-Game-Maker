@@ -383,6 +383,8 @@ export function createMidgame(host: MidgameHost) {
     // (An adventure that takes turns, HOST-UX-SPEC 3.4: the next seat's turn, one step.)
     if (rpgTurns(game, session)) return rpgTurnNow(session, delta);
     const t = turnNow(game, session, delta);
+    // (Next turn ▶ back into a turn ◀ Previous turn took back brings its landing back: seen, never run by itself.)
+    seeLanding();
     if (t) toast(t, 4000);
   }
 
@@ -458,9 +460,18 @@ export function createMidgame(host: MidgameHost) {
   /**
    * The landings seen so far (BoardGameState.last.id): a landing is the self-run's only the first time it's seen, so an
    * Undo or a Redo (which bring back one seen before), ◀ Previous turn, or a show resumed in the middle of a turn never
-   * runs a space by itself. The one there as this screen starts counts as seen.
+   * runs a space by itself. The one there as this screen starts counts as seen, as does the one a board round has as it
+   * comes up (back into a round played before), and one an Undo, a Redo or a turn brings back (seeLanding: this screen
+   * may not have seen it arrive, started since, say back from the editor).
    */
   const seenLandings = new Set<string>(untrack(() => [boardNow(game, session).bs?.last?.id ?? ''].filter(Boolean)));
+  /** The board round being played as the effect last looked (undefined: none). */
+  let landingRound = untrack(() => boardNow(game, session).round?.id);
+  /** The landing there now is seen (called straight after an Undo, a Redo or a turn restores one, before effects run). */
+  function seeLanding(): void {
+    const id = boardNow(game, session).bs?.last?.id;
+    if (id) seenLandings.add(id);
+  }
   /** A landing not run yet, and how many moves in a row spaces made this turn to get there. */
   let selfDue = $state<{ id: string; moves: number } | null>(null);
   /** Moves made by a self-run, by the landing they made: the next landing's count. */
@@ -470,6 +481,12 @@ export function createMidgame(host: MidgameHost) {
   $effect(() => {
     const { round, bs } = boardNow(game, session);
     const id = bs?.last?.id;
+    // (A board round come up, or back: its landing then is an old one.)
+    if (round?.id !== landingRound) {
+      landingRound = round?.id;
+      if (id) seenLandings.add(id);
+      return;
+    }
     if (!round?.selfRun || !bs?.last || !id || seenLandings.has(id)) return;
     seenLandings.add(id);
     // (By hand, or in a turn taken back with ◀ Previous turn: never by itself.)
@@ -611,6 +628,7 @@ export function createMidgame(host: MidgameHost) {
     boardOwed,
     boardEditKey,
     selfMove,
+    seeLanding,
     zoneRoll,
     rollResult,
   };

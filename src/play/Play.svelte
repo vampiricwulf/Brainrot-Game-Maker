@@ -4753,6 +4753,8 @@
       const was = session.partner?.stage;
       const clueWas = openNow();
       const a = undoAction(session, game)!;
+      // (A board game's landing it brings back is never run by itself: HOST-UX-SPEC 3.3.)
+      midgame.seeLanding();
       undone.push({ log: 'action', id: a.id });
       pairClockFollow(was);
       resetFollow(a, true);
@@ -4810,6 +4812,7 @@
       const was = session.partner?.stage;
       const clueWas = openNow();
       const a = redoAction(session, game);
+      midgame.seeLanding();
       pairClockFollow(was);
       if (a) {
         resetFollow(a, false);

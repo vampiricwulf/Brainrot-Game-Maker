@@ -20,6 +20,7 @@
 //    back, and what it took back stays owed (never runs again by itself). The stage says what a space did ("Ann:
 //    +$200", "Bob goes back 3"; a secret space "?"), Ctrl+Z takes the line away with its step, and the move's die sits
 //    small in the board's top right while it rolls, the spaces beside it in sight.
+//    A landing an Undo brings back after the screen started again (a reload) never runs by itself either.
 // 9. A roll's results and zones (HOST-UX-SPEC 3.4): the turn of a player in a zone, its roll is the blue button
 //    (🎲 Roll: Shadow Realm ▶), its total's row next (▶ 5 or more: Send to Bonus), the stage says what came of it; out, they
 //    then roll and move, unless the zone's Leaving ends the turn; no row: Next ▶, the stage says the roll. In the editor,
@@ -536,6 +537,30 @@ try {
     assert(
       (await said.innerText()) === '?' && (await score(0)).includes('$210'),
       `a secret space runs by itself and the stage's line is "?" (${await said.innerText()} · ${await score(0)})`,
+    );
+    // Ctrl+Z takes its +$10 back, owed; Skip it: Bob's turn. The screen starts again (a reload), and Ctrl+Z of that turn
+    // brings Ann's landing back, which it never saw arrive: owed on the blue button, never run by itself.
+    await page.getByLabel('Steps').blur();
+    await page.keyboard.press('Control+z');
+    const owedNow = async () => (await mainLabel(page)).endsWith('▶ next turn');
+    await until(owedNow, 'Ctrl+Z takes Space 6’s +$10 back: owed on the blue button');
+    await hostPanelIn(page)
+      .locator('[data-next-also]', { hasText: /^Skip (the space|Space 6)$/ })
+      .click();
+    await banner.filter({ hasText: 'Bob' }).waitFor();
+    await sleep(500);
+    await page.reload();
+    await page.getByRole('button', { name: 'Resume game' }).click();
+    await page.locator('.mode-ask .mode', { hasText: 'Single window' }).click();
+    await banner.filter({ hasText: 'Bob' }).waitFor();
+    await page.keyboard.press('Control+z');
+    await banner.filter({ hasText: 'Ann' }).waitFor();
+    // (Waited for, but not past the beat a space takes to run by itself: the assert says what came of it.)
+    await until(owedNow, 3000);
+    await sleep(1500);
+    assert(
+      (await score(0)).includes('$200') && !(await score(0)).includes('$210') && (await mainLabel(page)).endsWith('▶ next turn'),
+      `reloaded, Ctrl+Z of the next turn brings Ann's landing back owed, and it doesn't run by itself (${await score(0)} · ${await mainLabel(page)})`,
     );
     assert(errors.length === 0, `no page errors (${errors.join(' | ')})`);
     await ctx.close();
