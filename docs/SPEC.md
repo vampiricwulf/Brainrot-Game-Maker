@@ -653,8 +653,14 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   Shift; 🖌 Drawpad…, a whole drawing inserted as a picture named "Drawing"), and on an RPG screen only ⬚ Hotspot (one
   already on another slide keeps showing). On a tile's question slides, **💠 Tokens ▾** after them (the RPG screen's button,
   `TokensAdd.svelte`, whose token there is a pile; here `PrizeAdd.svelte`): each token players hold, put on the slide as its
-  picture (or "💠 Mario", its words, with no picture) already set as a 💠 Prize, a little off one already there; then ＋ Add
-  new token…, whose box under the button asks its name first, always empty. (From 901 to 1000 px wide the
+  picture (or "💠 Mario", its words, with no picture) already set as a 💠 Prize, a little off one already there; then
+  ＋ New token…, the 💠 New token box under the button (docs/HOST-UX-SPEC.md 2.2), its name always empty. On an RPG screen
+  its ＋ New token… opens the same box (`TokenPop.svelte`, dropping from the button): the selected picture or text box
+  becomes a pile of the new token, or with nothing selected a pile of its emoji and name is added (“Token N” is gone).
+  A picture or a text box's right-click menu has **💠 Make this a token…** where it can be one: on a tile's question
+  slides it opens the Inspector's 💠 Prize box; on a screen the object panel's button of the same name (the thing becomes a
+  pile, `role: { class: 'item', item, qty: 1 }`, keeping its buttons). An object's Class set to 💠 Tokens opens that box
+  too, and Cancel leaves the class as it was (it no longer takes the game's first token). (From 901 to 1000 px wide the
   toolbar's buttons are slimmer there, so it stays one line and the slide keeps its size.)
 - **Background ▾** (on the toolbar, its swatch the background as it is: the picture's thumbnail when it has one; on an RPG
   screen, whose objects fill the row, it leads the right-hand group before ▶ Preview, and the add buttons wrap instead): Color
@@ -721,10 +727,10 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   panel's 🙈 Hidden here row (§6.2), one at a time or all at once.
 - **💠 Prize** (the Inspector's section after it, `ElementBase.gives`, for a picture or a text box on a tile's question
   slides, whatever its Type but 💰 Everyone wagers; never its answer slide or a 🤫 card, nor a Final's, the tiebreaker's or a
-  slides round's): Not a prize · each token players hold · **＋ New token from this picture…** (a picture's: the
+  slides round's): Not a prize · each token players hold · **💠 Make this a token…** (a picture's or a text box's: the
   **💠 New token** box, `TokenBox.svelte` with `newtoken.ts`, the same box as everywhere a token is made, docs/HOST-UX-SPEC.md
-  2.2. Its name is always empty to start with, as the name reaches the plates on stream and a file's name must not; its
-  look is the picture; its ticks One of a kind and On the plates start on, 🔒 Host only off; the token is made in the next
+  2.2. Its name is empty to start with, as the name reaches the plates on stream and a file's name must not, except a text
+  box's, whose first line (to 40 letters) it takes; its look is the picture, or the words; its ticks One of a kind and On the plates start on, 🔒 Host only off; the token is made in the next
   color. 💠 Tokens ▾ above the slide opens the same box with an emoji box and starting as a count. A name the game has
   already links that token, said in the box, its button "Use Crown", and a toast). A token players can have several of has **How many**. ⧉ Duplicate slide copies it; ＋ Add slide's empty
   box and one emptied by ⌫ Clear clue or 📥 Import clues have none. What it gives is handed out by hand in play (§6.2, the

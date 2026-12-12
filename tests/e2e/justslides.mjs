@@ -1055,7 +1055,7 @@ try {
   await addPicture('wall.png', png(40, 40, 90, 320, 180));
   await addPicture('plumber.png', png(200, 30, 30, 240, 240));
   await coverIt();
-  await givesBox.selectOption({ label: '＋ New token from this picture…' });
+  await givesBox.selectOption({ label: '💠 Make this a token…' });
   await made.locator('[data-token-name]').getByRole('textbox', { name: 'Name', exact: true }).fill(MARIO);
   await made.locator('[data-token-name]').getByRole('button', { name: '＋ Make token' }).click();
   await givesAre([`💠 ${MARIO}`], 'picture 1, under a card, gives a token made from it');

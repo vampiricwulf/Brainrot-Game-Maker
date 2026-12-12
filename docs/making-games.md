@@ -120,11 +120,9 @@ video, audio or YouTube, arranged freely.
   screen each object has the same select in its panel (and **🙈 Hidden in play ▸** in its right-click menu), and a
   hidden object under a card or a blur shows as that to viewers, with no name.
 - **💠 Prize** (a picture or a text box on a tile's question slides): a token you hand out yourself in play. Pick the token,
-  or **＋ New token from this picture…**: the **💠 New token** box asks its name (empty to start: a file's name never
-  fills it), shows its look (this picture) and has three ticks, **One of a kind** and **On the plates** (both on) and
-  **🔒 Host only**. It wears a 💠 badge here, and none in play.
+  or **💠 Make this a token…** (see [Making a token](#making-a-token)). It wears a 💠 badge here, and none in play.
 - **💠 Tokens ▾** (above a tile's question slides) puts a token's picture on the slide, already set to give it, or makes a
-  new token in the same box (with an emoji instead of a picture, and starting as a count) and puts that there.
+  new token (**＋ New token…**) and puts that there.
 
 ### Prizes: pictures that give tokens
 
@@ -157,6 +155,27 @@ An older version of the app shows the pictures and gives nothing: hand the token
   and a toast says so; `Ctrl+Z` takes it out.
 
 Slide items and whole slides copy and paste between clues, rounds and games, with their pictures and sounds.
+
+## Making a token
+
+A token is made in one small box, **💠 New token**, wherever you are: its **Name**, its look and three ticks, so nothing
+has to be finished on another page.
+
+- **The name** starts empty, unless you typed it yourself: a text box's words (its first line), an RPG object's Name. A
+  file's name never fills it (the name reaches the plates on stream).
+- **The look** is what it's made from: this picture, or a text box's words (no picture). Made from nothing (a bare
+  name), it has an **Emoji** box instead, which may stay empty.
+- **One of a kind** (one player holds it at a time) and **On the plates** start on for a token made from a thing; a
+  bare name starts as a count, on the plates. **🔒 Host only** starts off. The rest (price, ▶ Spend, limits) is in
+  💠 Tokens & stats.
+- A name the game already has uses that token, and says so (its button reads **Use Crown**). Given a picture, a token
+  with none of its own takes it as its picture.
+
+**From a thing:** right-click a picture or a text box › **💠 Make this a token…**, on a tile's question slide (it
+becomes a 💠 Prize of the new token, as the 💠 Prize list's line does) or on an RPG screen (it becomes a pile of it; the
+object's panel has the same button). An RPG thing's Class set to **💠 Tokens** opens the box too (Cancel leaves the
+class as it was). **💠 Tokens ▾ › ＋ New token…** on a screen makes the selected picture or text box a pile of the new
+token, or, with nothing selected, adds a pile of its emoji and name.
 
 ## The RPG map
 

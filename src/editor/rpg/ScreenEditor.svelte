@@ -1,16 +1,17 @@
 <!-- One RPG screen: the slide editor with an Object section for classes, plus arrival points and piles of tokens. -->
 <script lang="ts">
   import { tick } from 'svelte';
-  import { app, editedGame } from '../../lib/app.svelte';
-  import { step } from '../../lib/history.svelte';
+  import { editedGame } from '../../lib/app.svelte';
   import { newShapeEl, newTextEl, type Screen, type Slide, type SlideElement, type StatField, type World } from '../../lib/model';
-  import { newStatField } from '../../lib/toolset';
+  import { tokenDraft, type TokenDraft } from '../../lib/newtoken';
   import { enemyObject } from '../../lib/rpgpresets';
   import { clearSpot, hiddenInPlay, setHiddenInPlay, type Box, type PlayLook } from '../../lib/rpg';
   import type { MenuExtra } from '../../lib/layerlabel';
   import SlideEditor from '../slide/SlideEditor.svelte';
   import TokensAdd from '../TokensAdd.svelte';
-  import { tokenItem } from '../tokenitem';
+  import { canGive, makeToken } from '../prizetoken';
+  import { makePile, thingDraft, tokenItem } from '../tokenitem';
+  import TokenPop from '../TokenPop.svelte';
   import ObjectPanel from './ObjectPanel.svelte';
   import { SCREEN_NOUNS } from '../slide/nouns';
 
@@ -72,19 +73,23 @@
   }
 
   /**
-   * A new token (“Token 1”), held like a thing (from 0, on the player sheet, priced 1), with a pile of it on this screen,
-   * in one step: the rest is set in 💠 Tokens & stats.
+   * 💠 Tokens ▾ › ＋ New token…: the New token box, dropping from that button. With a picture or a text box selected it's
+   * made from that thing, which becomes a pile of it; with nothing selected, from a bare name, and a pile of it (its emoji
+   * and name as words) goes on this screen, in the same step.
    */
-  function newTokenHere(add: (el: SlideElement) => void): void {
-    const n = (game.statFields ?? []).filter((f) => f.type === 'number').length + 1;
-    const f: StatField = { ...newStatField(`Token ${n}`), min: 0, audience: 'sheet', price: 1 };
-    const make = () => {
-      game.statFields = [...(game.statFields ?? []), f];
-      add(pile(f));
-    };
-    // (Live in play, the game being edited isn't the editor's: no step of its history.)
-    if (app.editGame) make();
-    else step(`Added token “${f.name}” and a pile of it on this screen`, make);
+  let making = $state<{ anchor: HTMLElement | null; el?: SlideElement; add: (el: SlideElement) => void } | null>(null);
+  function newTokenHere(add: (el: SlideElement) => void, sel: SlideElement | undefined, anchor?: HTMLElement): void {
+    making = { anchor: anchor ?? null, el: sel && canGive(sel) ? sel : undefined, add };
+  }
+  function made(draft: TokenDraft, had?: StatField): void {
+    const m = making;
+    making = null;
+    if (!m) return;
+    const name = draft.name.trim();
+    const thing = m.el;
+    if (thing)
+      makeToken(draft, `New token “${name}” from ${thing.kind === 'text' ? 'these words' : 'this picture'}: a pile here`, (f) => makePile(thing, f), had);
+    else makeToken(draft, `New token “${name}” and a pile of it here`, (f) => m.add(pile(f)), had);
   }
 
   /**
@@ -103,6 +108,16 @@
     const buttons = !!el.role && el.role.class !== 'spawn' && el.role.class !== 'blocker';
     const now = hiddenInPlay(el);
     return [
+      ...(canGive(el)
+        ? [
+            {
+              label: '💠 Make this a token…',
+              title: 'A new token with this as its look',
+              // (Its panel's button, which the box drops from.)
+              onclick: () => void tick().then(() => document.querySelector<HTMLButtonElement>('.insp .obj [data-make-token]')?.click()),
+            },
+          ]
+        : []),
       {
         label: '🙈 Hidden in play',
         title: 'Viewers don’t see it until you show it in play (👁 Show to viewers, or Q)',
@@ -131,7 +146,7 @@
   {#snippet objectsection(el: SlideElement)}
     <ObjectPanel {el} {world} slide={slide ?? screen.slide} />
   {/snippet}
-  {#snippet tools(add: (el: SlideElement) => void)}
+  {#snippet tools(add: (el: SlideElement) => void, sel?: SlideElement)}
     <button onclick={() => addDoorway(add)} title="Leads to another screen (any map): pick where in its settings">🚪 Doorway</button>
     <button onclick={() => addCharacter(add)} title="Someone to talk to: 💬 Talk, own stats, maybe a 🛒 Shop">🧙 Character</button>
     <button onclick={() => addEnemy(add)} title="Something to fight: a character with its own HP and Power, and buttons for the fight">👹 Enemy</button>
@@ -139,10 +154,12 @@
     <TokensAdd
       {add}
       make={pile}
-      onnew={() => newTokenHere(add)}
+      onnew={(from) => newTokenHere(add, sel, from)}
       title="Put a pile of a token on this screen, for players to pick up"
-      hint="Into 💠 Tokens & stats, and a pile of it onto this screen"
-      firstlabel="＋ Add new token here"
+      hint="A new token, and a pile of it on this screen (the picture or text box selected becomes its pile)"
     />
+    {#if making}
+      <TokenPop draft={making.el ? thingDraft(game, making.el, true) : tokenDraft()} anchor={making.anchor} onmake={made} oncancel={() => (making = null)} />
+    {/if}
   {/snippet}
 </SlideEditor>

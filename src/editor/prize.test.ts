@@ -119,8 +119,9 @@ describe('the 💠 Prize section', () => {
     const html = section(picture());
     expect(html).toMatch(/<h4[^>]*>💠 Prize<\/h4>/);
     expect(html).not.toContain('Gives');
-    expect(options(html)).toEqual(['Not a prize', 'Mario', '🎟 Tickets', '＋ New token from this picture…']);
-    expect(options(section(newTextEl('Hi')))).toEqual(['Not a prize', 'Mario', '🎟 Tickets']);
+    expect(options(html)).toEqual(['Not a prize', 'Mario', '🎟 Tickets', '💠 Make this a token…']);
+    // (A text box can be made a token too: HOST-UX-SPEC 2.3.)
+    expect(options(section(newTextEl('Hi')))).toEqual(['Not a prize', 'Mario', '🎟 Tickets', '💠 Make this a token…']);
     expect(section(newShapeEl('rect'))).toBe('');
     expect(section(picture(), false)).toBe('');
   });
@@ -152,9 +153,10 @@ describe('the 💠 Prize section', () => {
     expect(lostPrize(app.game, 'mario')).toBeNull();
   });
 
-  it('a game with no tokens: a text box says where to add one, a picture makes one', () => {
-    expect(words(section(newTextEl('Hi')))).toContain('Add a token in 💠 Tokens & stats');
-    expect(options(section(picture()))).toEqual(['Not a prize', '＋ New token from this picture…']);
+  it('a game with no tokens: a picture or a text box makes one there, with no word of 💠 Tokens & stats', () => {
+    expect(options(section(newTextEl('Hi')))).toEqual(['Not a prize', '💠 Make this a token…']);
+    expect(options(section(picture()))).toEqual(['Not a prize', '💠 Make this a token…']);
+    expect(words(section(newTextEl('Hi')))).not.toContain('Add a token');
     expect(words(section(picture()))).not.toContain('Add a token');
   });
 

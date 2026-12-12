@@ -14,9 +14,14 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ## Unreleased
 
+### Added
+
+- Editor: 💠 Make this a token… on any picture or text box of a tile or an adventure screen makes a token from it in one small box (its name, its look, one of a kind, on the plates, 🔒 host only), and the thing gives it: a prize on a tile, a pile on a screen. A text box's words start its name; a file's name never does.
+
 ### Changed
 
-- Editor: a tile's new token (💠 Tokens ▾ › ＋ Add new token…, or 💠 Prize › ＋ New token from this picture…) is made in one 💠 New token box that shows its look and has ticks for One of a kind, On the plates and 🔒 Host only. Made from a picture it starts one of a kind and on the plates; from a name alone, with an emoji box, it starts as a count. A name the game has says so, and its button uses that token.
+- Editor: a tile's new token (💠 Tokens ▾ › ＋ New token…, or the 💠 Prize list's last line) is made in one 💠 New token box that shows its look and has ticks for One of a kind, On the plates and 🔒 Host only. Made from a picture it starts one of a kind and on the plates; from a name alone, with an emoji box, it starts as a count. A name the game has says so, and its button uses that token.
+- Adventure screens: the "Token N" maker is gone. 💠 Tokens ▾ › ＋ New token… opens the same box and asks for a name first (with a picture or text box selected, that thing becomes the new token's pile), and setting a thing's Class to 💠 Tokens opens it instead of taking the game's first token (Cancel leaves the class as it was).
 
 ### Fixed
 

@@ -97,7 +97,7 @@
   import { itemsFor, placeElement, take } from '../../lib/nav.svelte';
   import { gameUndo, slideHistory } from '../../lib/slideundo.svelte';
   import { itemPlace } from '../../lib/historylabel';
-  import { prizeBadge } from '../prizetoken';
+  import { canGive, prizeBadge } from '../prizetoken';
   import { aThing, countOf, Page, setSlideNouns, SLIDE_NOUNS, type SlideNouns } from './nouns';
 
   let {
@@ -154,8 +154,8 @@
     fitheight?: boolean;
     /** Extra inspector settings for the selected item (RPG screens: class, secret, host notes). */
     objectsection?: Snippet<[SlideElement]>;
-    /** Extra toolbar buttons (RPG screens: spawn point, items; a tile's question slides: 💠 Tokens ▾). `add` puts an element on the slide. */
-    tools?: Snippet<[(el: SlideElement) => void]>;
+    /** Extra toolbar buttons (RPG screens: spawn point, items; a tile's question slides: 💠 Tokens ▾). `add` puts an element on the slide; the selected item, if one. */
+    tools?: Snippet<[(el: SlideElement) => void, SlideElement | undefined]>;
     /** ⬚ Hotspot in Shape ▾ (RPG screens, where a hotspot's class makes it a doorway, a shop…; it does nothing elsewhere). */
     hotspots?: boolean;
     /** The selected item's own extras in its right-click menu (an RPG object's 🤫 Secret and ＋ Add button…). */
@@ -397,6 +397,15 @@
   const describe = (els: SlideElement[]) => (els.length === 1 ? NAMES[els[0].kind] : countOf(els.length, nouns));
   /** The items as the History names a step done to them: shape “Ellipse”, 3 shapes, 3 items. */
   const named = (els: SlideElement[]) => itemsNamed(els, game, onCard, nouns.things, quiet);
+
+  // ---------- 💠 Make this a token… (a tile's slide: its 💠 Prize section's New token box) ----------
+  /** The picture or text box the Inspector's New token box is open for. */
+  let tokenFor = $state<string | null>(null);
+  /** The line on a picture's or a text box's menu where its items can be 💠 Prizes: it opens its 💠 Prize section's box. */
+  function prizeExtras(el: SlideElement): MenuExtra[] {
+    if (!gives || !canGive(el)) return [];
+    return [{ label: '💠 Make this a token…', title: 'A new token with this as its look', onclick: () => void tick().then(() => (tokenFor = el.id)) }];
+  }
 
   // ---------- Adding elements ----------
   /**
@@ -1286,7 +1295,7 @@
     canPaste={clipboard.elements.length > 0}
     canReplace
     slideExtras={{ canPasteSlide: !!clipboard.slide, only: editView.elements.length === 1 ? editView.elements[0] : undefined }}
-    extras={single && menuextras ? menuextras(single) : []}
+    extras={single ? [...prizeExtras(single), ...(menuextras ? menuextras(single) : [])] : []}
     onpick={(id) => (selected = [id])}
     onaction={(a) => {
       menuKeysHome();
@@ -1524,7 +1533,7 @@
           </div>
         {/if}
       </div>
-      {#if tools}{@render tools((el: SlideElement) => add(el))}{/if}
+      {#if tools}{@render tools((el: SlideElement) => add(el), single)}{/if}
       {#if !crowded}
         <span class="sep"></span>
         {@render bgBox()}
@@ -1739,6 +1748,7 @@
         }}
         {objectsection}
         aligns={lineUp}
+        bind:naming={tokenFor}
       />
       {#if picker && replacing === single.id}
         <MediaPicker kind={picker} anchor={pickerFrom} onpick={picked} onclose={() => ((picker = null), (replacing = null))} />

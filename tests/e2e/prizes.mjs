@@ -652,11 +652,11 @@ try {
   await prize.waitFor();
   assertEq(
     [await line(prize.locator('h4')), await prizeBox.inputValue(), (await prizeBox.locator('option').allInnerTexts()).at(-1)?.trim()],
-    ['💠 Prize', '', '＋ New token from this picture…'],
+    ['💠 Prize', '', '💠 Make this a token…'],
     'a picture on a question slide: 💠 Prize, not one yet, a new token last in the list',
   );
   await dlg.getByRole('combobox', { name: '🙈 Hidden in play' }).selectOption({ label: 'Under a numbered card' });
-  await prizeBox.selectOption({ label: '＋ New token from this picture…' });
+  await prizeBox.selectOption({ label: '💠 Make this a token…' });
   await nameField.waitFor();
   assertEq(
     [await nameField.inputValue(), await nameField.getAttribute('placeholder'), await makeIt.isDisabled()],
@@ -676,16 +676,16 @@ try {
   await ed.keyboard.press('Escape');
   await nameBox.waitFor({ state: 'detached' });
   assertEq([await dlg.count(), await prizeBox.inputValue()], [1, ''], 'Esc puts the box away, not the tile’s window, and the choice is back on Not a prize');
-  await prizeBox.selectOption({ label: '＋ New token from this picture…' });
+  await prizeBox.selectOption({ label: '💠 Make this a token…' });
   await nameField.fill(WARIO);
   await ed.keyboard.press('Enter');
   await badgesSay([`💠 ${WARIO}`], 'named, the picture wears a 💠 badge of what it gives');
-  await lastStep(`Added token “${WARIO}” from a picture`);
+  await lastStep(`New token “${WARIO}” from this picture: a prize here`);
   assertEq((await line(prize)).includes('How many'), false, 'one of a kind: no How many');
   assert((await line(prize)).includes('the host panel gets a Give button for it once viewers can see it'), 'and the section says what play does');
   // A name the game has, Yoshi, who has no picture: this picture gives him and is his picture now, in one step
   // (HOST-UX-SPEC 1.8). Ctrl+Z puts it back on Wario.
-  await prizeBox.selectOption({ label: '＋ New token from this picture…' });
+  await prizeBox.selectOption({ label: '💠 Make this a token…' });
   await nameField.fill('yoshi');
   await ed.keyboard.press('Enter');
   await toastsIn(ed, { hasText: '“Yoshi” is a token already: this picture gives it now, and is its picture' }).waitFor();
@@ -708,16 +708,16 @@ try {
   await tokensBtn.click();
   assertEq(
     await menuLines(ed),
-    [MARIO, PEACH, SECRET, '🎟 Tickets', 'Yoshi', 'Toad', 'Luigi', WARIO, '—', '＋ Add new token…'],
+    [MARIO, PEACH, SECRET, '🎟 Tickets', 'Yoshi', 'Toad', 'Luigi', WARIO, '—', '＋ New token…'],
     'its menu: every token players hold, then a new one',
   );
   await openMenu(ed).getByRole('menuitem', { name: WARIO, exact: true }).click();
   await badgesSay(['💠 2 🎟 Tickets', `💠 ${WARIO}`, `💠 ${WARIO}`], 'picked, it’s on the slide as a prize');
   await lastStep(`Added image “${WARIO}”`);
   await tokensBtn.click();
-  await openMenu(ed).getByRole('menuitem', { name: '＋ Add new token…' }).click();
+  await openMenu(ed).getByRole('menuitem', { name: '＋ New token…' }).click();
   await nameField.waitFor();
-  assertEq([await nameField.inputValue(), await makeIt.isDisabled()], ['', true], '＋ Add new token… asks its name first, in an empty box');
+  assertEq([await nameField.inputValue(), await makeIt.isDisabled()], ['', true], '＋ New token… asks its name first, in an empty box');
   assertEq(
     [await nameBox.getByRole('textbox', { name: 'Emoji' }).getAttribute('placeholder'), await ticks(nameBox)],
     ['🍄', [false, true, false]],
@@ -742,7 +742,7 @@ try {
     ['on an item picked in Layers', () => dlg.locator('[data-layer]', { hasText: 'Nothing to give here' }).click()],
   ])) {
     await tokensBtn.click();
-    await openMenu(ed).getByRole('menuitem', { name: '＋ Add new token…' }).click();
+    await openMenu(ed).getByRole('menuitem', { name: '＋ New token…' }).click();
     await nameField.fill('Peach');
     await press();
     await until(() => nameField.evaluate((e) => e !== document.activeElement), { what: `the keys ${where}, not in the name box` });
@@ -758,7 +758,7 @@ try {
   const undoSays = () => ed.getByRole('button', { name: 'Undo (Ctrl+Z)' }).first().getAttribute('title');
   const stepBefore = await undoSays();
   await tokensBtn.click();
-  await openMenu(ed).getByRole('menuitem', { name: '＋ Add new token…' }).click();
+  await openMenu(ed).getByRole('menuitem', { name: '＋ New token…' }).click();
   await newToken.waitFor();
   await typedLayer.click();
   await typedLayer.press('F2');
@@ -773,7 +773,7 @@ try {
   // (Any picture that gives it: the one added from a file is named by that, much the same.)
   await dlg.locator('[data-layer] button.name', { hasText: WARIO }).first().click();
   const gave = await prizeBox.inputValue();
-  await prizeBox.selectOption({ label: '＋ New token from this picture…' });
+  await prizeBox.selectOption({ label: '💠 Make this a token…' });
   await prize.getByRole('textbox', { name: 'Name', exact: true }).fill('Peach');
   await ed.keyboard.press('Escape');
   await prize.locator('[data-token-name]').waitFor({ state: 'detached' });
@@ -782,7 +782,7 @@ try {
   await newToken.waitFor({ state: 'detached' });
   assertEq([await dlg.count(), await badges.count(), await undoSays()], [1, 3, stepBefore], 'and the next Esc the New token box: nothing made');
   await tokensBtn.click();
-  await openMenu(ed).getByRole('menuitem', { name: '＋ Add new token…' }).click();
+  await openMenu(ed).getByRole('menuitem', { name: '＋ New token…' }).click();
   await nameField.fill(DAISY);
   // (A bare name starts as a count: ticked one of a kind, it's made one.)
   await nameBox.getByRole('checkbox', { name: 'One of a kind' }).check();

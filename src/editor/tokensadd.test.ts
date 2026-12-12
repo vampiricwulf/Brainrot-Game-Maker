@@ -8,19 +8,33 @@ import { tokensMenu, type TokensAddProps } from './TokensAdd.svelte';
 import { tokenItem } from './tokenitem';
 import { app } from '../lib/app.svelte';
 import type { MenuEntry } from '../lib/menustate.svelte';
-import { newGame, type Screen, type SlideElement, type StatField, type World } from '../lib/model';
+import { newGame, newImageEl, newTextEl, type Screen, type SlideElement, type StatField, type World } from '../lib/model';
+import { tokenDraft, type TokenDraft } from '../lib/newtoken';
 import { newScreen, newWorld, type Box } from '../lib/rpg';
 import { newStatField } from '../lib/toolset';
 
 type Draw = (out: unknown, props: Record<string, unknown>) => void;
-const mounted = vi.hoisted(() => ({ button: null as unknown, placed: [] as unknown[] }));
+const mounted = vi.hoisted(() => ({
+  button: null as unknown,
+  placed: [] as unknown[],
+  /** Press ＋ New token… as the button is drawn, so that the box it opens is drawn after it. */
+  open: false,
+  box: null as null | { draft: TokenDraft; onmake: (draft: TokenDraft) => void },
+  /** The item selected on the slide. */
+  sel: undefined as SlideElement | undefined,
+}));
 vi.mock('./TokensAdd.svelte', async (orig) => ({
   ...(await orig<typeof import('./TokensAdd.svelte')>()),
-  default: ((_, props) => void (mounted.button = props)) satisfies Draw,
+  default: ((_, props) => {
+    mounted.button = props;
+    if (mounted.open) (props.onnew as () => void)();
+  }) satisfies Draw,
 }));
+vi.mock('./TokenPop.svelte', () => ({ default: ((_, props) => void (mounted.box = props as typeof mounted.box)) satisfies Draw }));
 vi.mock('./slide/SlideEditor.svelte', async (orig) => ({
   ...(await orig<typeof import('./slide/SlideEditor.svelte')>()),
-  default: ((out, { tools }) => (tools as (out: unknown, add: unknown) => void)(out, (el: unknown) => mounted.placed.push(el))) satisfies Draw,
+  default: ((out, { tools }) =>
+    (tools as (out: unknown, add: unknown, sel: unknown) => void)(out, (el: unknown) => mounted.placed.push(el), mounted.sel)) satisfies Draw,
 }));
 
 const was = app.game;
@@ -59,19 +73,19 @@ describe('the 💠 Tokens ▾ menu', () => {
     app.game.statFields = [ticket(), newStatField('Mario'), newStatField('Team', 'text'), { ...newStatField('Pot'), owner: 'game' }];
     const p = props();
     const menu = tokensMenu(p);
-    expect(said(menu)).toEqual([['🎟 Ticket', undefined], ['Mario', undefined], '—', ['＋ Add new token…', 'Onto this slide']]);
+    expect(said(menu)).toEqual([['🎟 Ticket', undefined], ['Mario', undefined], '—', ['＋ New token…', 'Onto this slide']]);
     press(menu, 'Mario');
     expect(p.make).toHaveBeenCalledExactlyOnceWith(app.game.statFields[1]);
     expect(p.add).toHaveBeenCalledExactlyOnceWith(p.make.mock.results[0].value);
-    press(menu, '＋ Add new token…');
+    press(menu, '＋ New token…');
     expect(p.onnew).toHaveBeenCalledOnce();
     expect(p.add).toHaveBeenCalledOnce();
   });
 
   it('with none yet: a new one, or 💠 Tokens & stats, which a game being played has no way to', () => {
-    expect(said(tokensMenu(props()))).toEqual(['No tokens yet', ['＋ Add new token…', 'Onto this slide'], ['💠 Go to Tokens & stats', undefined]]);
+    expect(said(tokensMenu(props()))).toEqual(['No tokens yet', ['＋ New token…', 'Onto this slide'], ['💠 Go to Tokens & stats', undefined]]);
     app.editGame = newGame();
-    expect(said(tokensMenu({ ...props(), firstlabel: '＋ Add new token here' }))).toEqual(['No tokens yet', ['＋ Add new token here', 'Onto this slide']]);
+    expect(said(tokensMenu(props()))).toEqual(['No tokens yet', ['＋ New token…', 'Onto this slide']]);
   });
 });
 
@@ -85,9 +99,9 @@ describe('on an RPG screen', () => {
     return mounted.button as TokensAddProps;
   };
   const placed = () => mounted.placed.at(-1) as SlideElement;
-  const HINT = 'Into 💠 Tokens & stats, and a pile of it onto this screen';
+  const HINT = 'A new token, and a pile of it on this screen (the picture or text box selected becomes its pile)';
   beforeEach(() => {
-    mounted.placed = [];
+    Object.assign(mounted, { placed: [], open: false, box: null, sel: undefined });
     world = newWorld();
     screen = newScreen(0, 0, 'Cave');
   });
@@ -95,9 +109,9 @@ describe('on an RPG screen', () => {
   it('keeps its words', () => {
     const p = button();
     expect(p.title).toBe('Put a pile of a token on this screen, for players to pick up');
-    expect(said(tokensMenu(p))).toEqual(['No tokens yet', ['＋ Add new token here', HINT], ['💠 Go to Tokens & stats', undefined]]);
+    expect(said(tokensMenu(p))).toEqual(['No tokens yet', ['＋ New token…', HINT], ['💠 Go to Tokens & stats', undefined]]);
     app.game.statFields = [ticket()];
-    expect(said(tokensMenu(p))).toEqual([['🎟 Ticket', undefined], '—', ['＋ Add new token…', HINT]]);
+    expect(said(tokensMenu(p))).toEqual([['🎟 Ticket', undefined], '—', ['＋ New token…', HINT]]);
   });
 
   it('puts down a pile of one to pick up, and no prize', () => {
@@ -116,12 +130,39 @@ describe('on an RPG screen', () => {
     expect(el.x + el.w <= player.x || player.x + player.w <= el.x || el.y + el.h <= player.y || player.y + player.h <= el.y).toBe(true);
   });
 
-  it('makes a new token “Token N”, held like a thing, and a pile of it', () => {
+  it('＋ New token… opens the New token box, a bare name’s, making nothing yet: “Token N” is gone (HOST-UX-SPEC 2.3)', () => {
     app.game.statFields = [ticket()];
-    press(tokensMenu(button()), '＋ Add new token…');
-    const f = app.game.statFields.at(-1)!;
-    expect(f).toEqual({ ...newStatField('Token 2'), id: f.id, min: 0, audience: 'sheet', price: 1 });
-    expect(f).not.toHaveProperty('onPlates');
-    expect(placed()).toMatchObject({ text: '💠 Token 2', role: { class: 'item', item: f.id, qty: 1 } });
+    mounted.open = true;
+    button();
+    expect(mounted.box?.draft).toEqual(tokenDraft());
+    expect([app.game.statFields.length, mounted.placed]).toEqual([1, []]);
+  });
+
+  it('a name typed there: the token as the box has it, and a pile of it, its emoji and name as words', () => {
+    mounted.open = true;
+    button();
+    mounted.box!.onmake({ ...mounted.box!.draft, name: 'Gold', symbol: '🪙' });
+    const f = app.game.statFields!.at(-1)!;
+    expect(f).toMatchObject({ name: 'Gold', symbol: '🪙', min: 0, audience: 'sheet', onPlates: true });
+    expect([f.unique, f.price]).toEqual([undefined, undefined]);
+    expect(placed()).toMatchObject({ text: '🪙 Gold', role: { class: 'item', item: f.id, qty: 1 } });
+  });
+
+  it('with a picture or a text box selected, it’s made from that thing, which becomes its pile', () => {
+    app.game.media = [{ id: 'm1', name: 'boss.png', kind: 'image' } as (typeof app.game.media)[number]];
+    mounted.sel = { ...newImageEl('m1'), name: 'boss' };
+    mounted.open = true;
+    button();
+    // (Named after its file: no name offered.)
+    expect(mounted.box?.draft).toEqual({ ...tokenDraft({ kind: 'image', media: 'm1' }), name: '' });
+    mounted.box!.onmake({ ...mounted.box!.draft, name: 'Boss' });
+    const f = app.game.statFields!.at(-1)!;
+    expect(f).toMatchObject({ name: 'Boss', icon: 'm1', unique: true, onPlates: true });
+    expect([mounted.sel.role, mounted.placed]).toEqual([{ class: 'item', item: f.id, qty: 1 }, []]);
+    mounted.sel = { ...newTextEl('Old Key\nrusty'), role: { class: 'npc', stats: [{ name: 'HP', value: 3 }], actions: [] } };
+    button();
+    expect(mounted.box?.draft).toMatchObject({ name: 'Old Key', look: 'words' });
+    mounted.box!.onmake(mounted.box!.draft);
+    expect(mounted.sel.role).toEqual({ actions: [], class: 'item', item: app.game.statFields!.at(-1)!.id, qty: 1 });
   });
 });

@@ -16,28 +16,26 @@
     add: (el: SlideElement) => void;
     /** What a token becomes on it. */
     make: (f: StatField) => SlideElement;
-    /** ＋ Add new token…: makes one and puts it on the slide. */
-    onnew: () => void;
+    /** ＋ New token…: opens the New token box (dropping from `from`, the button), which makes one and puts it on the slide. */
+    onnew: (from?: HTMLElement) => void;
     /** The button's tooltip. */
     title: string;
-    /** ＋ Add new token…'s tooltip. */
+    /** ＋ New token…'s tooltip. */
     hint: string;
-    /** What that item says when the game has no tokens yet, where it says something else then. */
-    firstlabel?: string;
   }
 
   /** Its menu. With no tokens yet, it makes one here, or goes to 💠 Tokens & stats. */
-  export function tokensMenu({ add, make, onnew, hint, firstlabel = '＋ Add new token…' }: Omit<TokensAddProps, 'title'>): MenuEntry[] {
+  export function tokensMenu({ add, make, onnew, hint }: Omit<TokensAddProps, 'title'>): MenuEntry[] {
     const list = playerTokens(editedGame());
     return list.length
       ? [
           ...list.map((f) => ({ label: tokenHeading(f), onclick: () => add(make(f)) })),
           { sep: true as const },
-          { label: '＋ Add new token…', hint, onclick: onnew },
+          { label: '＋ New token…', hint, onclick: () => onnew() },
         ]
       : [
           { heading: 'No tokens yet' },
-          { label: firstlabel, hint, onclick: onnew },
+          { label: '＋ New token…', hint, onclick: () => onnew() },
           // (Live in play, there's no editor to go to.)
           ...(app.editGame ? [] : [{ label: '💠 Go to Tokens & stats', onclick: () => void goTo({ tab: 'stats' }) }]),
         ];
@@ -46,7 +44,8 @@
 
 <script lang="ts">
   let { title, ...menu }: TokensAddProps = $props();
+  let btn = $state<HTMLButtonElement>();
 </script>
 
-<!-- (A second click, Esc or a click elsewhere closes the menu.) -->
-<button onclick={(e) => dropMenu(e, tokensMenu(menu))} aria-haspopup="menu" {title}>💠 Tokens ▾</button>
+<!-- (A second click, Esc or a click elsewhere closes the menu. Its New token box drops from this button.) -->
+<button bind:this={btn} onclick={(e) => dropMenu(e, tokensMenu({ ...menu, onnew: () => menu.onnew(btn) }))} aria-haspopup="menu" {title}>💠 Tokens ▾</button>

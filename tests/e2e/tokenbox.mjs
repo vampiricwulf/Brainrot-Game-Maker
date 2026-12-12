@@ -1,0 +1,237 @@
+// @ts-check
+// The 💠 New token box in the editor (docs/HOST-UX-SPEC.md 2.2–2.4): one box, on anything.
+// 1. An RPG screen: a file dropped on it is selected; right-click it › 💠 Make this a token…, a name, Enter: a token one
+//    of a kind and on the plates, with that picture, and the picture a pile of it, in two clicks and a name. The box's
+//    name starts empty for a file called secret-boss.png. Class › 💠 Tokens opens the box (Cancel leaves the class as it
+//    was), and 💠 Tokens ▾ › ＋ New token… with nothing selected makes a token from a bare name and a pile of its words.
+// 2. A tile's slide: right-click a picture › 💠 Make this a token… opens its 💠 Prize section's box; a text box's words
+//    start its name.
+import { pathToFileURL } from 'node:url';
+import {
+  addClassicRounds,
+  appFile,
+  assert,
+  assertEq,
+  editorReady,
+  failureShots,
+  inspectorIn,
+  launchChromium,
+  openMenu,
+  roundTabsIn,
+  section,
+  untilWith,
+} from './helpers.mjs';
+
+const file = appFile();
+const until = untilWith({ timeout: 10_000, every: 50 });
+const browser = await launchChromium();
+/** @type {string[]} */
+const errors = [];
+/** @typedef {import('playwright-core').Page} Page */
+/** @typedef {import('playwright-core').Locator} Locator */
+
+/** A new editor page. @param {string} name */
+async function editor(name) {
+  const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+  // (The update check: never the real GitHub.)
+  await ctx.route('https://api.github.com/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(`[${name}] ${e.message}`));
+  await page.goto(pathToFileURL(file).href);
+  await editorReady(page);
+  return page;
+}
+/** Its words, on one line. @param {Locator} l */
+const line = async (l) => (await l.innerText()).replace(/\s+/g, ' ').trim();
+/** The New token box's ticks: One of a kind, On the plates, 🔒 Host only. @param {Locator} box */
+const ticks = (box) => Promise.all(['One of a kind', 'On the plates', '🔒 Host only'].map((t) => box.getByRole('checkbox', { name: t }).isChecked()));
+/** The newest step, as ↶'s tooltip says it. @param {Page | Locator} where */
+const undoSays = async (where) =>
+  ((await where.getByRole('button', { name: 'Undo (Ctrl+Z)' }).first().getAttribute('title')) ?? '').replace(/^Undo: | \(Ctrl\+Z\)$/g, '');
+/** Right-click an item on a slide, where it's drawn (the canvas's hit layer takes the click). @param {Page} page @param {Locator} el */
+async function rightClick(page, el) {
+  const r = await el.boundingBox();
+  if (!r) throw new Error('not drawn');
+  await page.mouse.click(r.x + r.width / 2, r.y + r.height / 2, { button: 'right' });
+}
+/** A picture made in the page, as a DataTransfer of one PNG file called `name`. @param {Page} page @param {string} name */
+const picture = (page, name) =>
+  page.evaluateHandle(async (name) => {
+    const c = new OffscreenCanvas(60, 60);
+    const g = c.getContext('2d');
+    if (g) g.fillStyle = '#c33';
+    g?.fillRect(0, 0, 60, 60);
+    const d = new DataTransfer();
+    d.items.add(new File([await c.convertToBlob({ type: 'image/png' })], name, { type: 'image/png' }));
+    return d;
+  }, name);
+
+try {
+  // ===================================================================================================================
+  section('An RPG screen: a dropped picture made a token in two clicks and a name');
+  const page = await editor('screen');
+  await page.getByRole('button', { name: '＋ Add round' }).click();
+  await page.getByRole('menuitem', { name: /RPG/ }).click();
+  await page.getByRole('button', { name: 'Screen Start' }).click();
+  await page.getByRole('button', { name: '✎ Edit screen' }).click();
+  const canvas = page.locator('.canvas');
+  await canvas.waitFor();
+  const insp = inspectorIn(page);
+  const items = canvas.locator('.slide .el');
+  const before = await items.count();
+  const stage = await canvas.locator('.stage').boundingBox();
+  if (!stage) throw new Error('no stage');
+  await canvas.dispatchEvent('drop', {
+    dataTransfer: await picture(page, 'secret-boss.png'),
+    clientX: stage.x + stage.width / 3,
+    clientY: stage.y + stage.height / 2,
+  });
+  await until(async () => (await items.count()) === before + 1, { what: 'the dropped picture on the screen' });
+  const boss = items.last();
+  const makeBtn = insp.getByRole('button', { name: '💠 Make this a token…' });
+  await makeBtn.waitFor();
+  assertEq(await insp.getByLabel('Object class').inputValue(), '', 'a file dropped on a screen is selected: its panel is open, Scenery');
+  const box = page.getByRole('dialog', { name: 'New token', exact: true });
+  const name = box.getByRole('textbox', { name: 'Name', exact: true });
+  await rightClick(page, boss);
+  await page.getByRole('menu').getByRole('menuitem', { name: '💠 Make this a token…' }).click();
+  await name.waitFor();
+  assertEq(
+    [await name.inputValue(), await line(box.locator('[data-token-look]')), await box.locator('[data-token-look] img').count(), await ticks(box)],
+    ['', 'Look: this picture', 1, [true, true, false]],
+    'right-click › 💠 Make this a token…: the box, its name empty (the file is secret-boss.png), this picture, one of a kind and on the plates',
+  );
+  await until(() => name.evaluate((e) => e === document.activeElement), { what: 'the keys in the name box' });
+  await page.keyboard.press('Escape');
+  await box.waitFor({ state: 'detached' });
+  assertEq(
+    [await insp.getByLabel('Object class').inputValue(), await items.count()],
+    ['', before + 1],
+    'Esc puts the box away: nothing made, the screen still open',
+  );
+  await rightClick(page, boss);
+  await page.getByRole('menu').getByRole('menuitem', { name: '💠 Make this a token…' }).click();
+  await name.fill('Boss Key');
+  await page.keyboard.press('Enter');
+  await box.waitFor({ state: 'detached' });
+  assertEq(
+    [await insp.getByLabel('Object class').inputValue(), await insp.getByLabel('Token', { exact: true }).locator('option:checked').innerText()],
+    ['item', 'Boss Key'],
+    'named and Enter: the picture is a pile of the new token',
+  );
+  assertEq(await undoSays(page), 'New token “Boss Key” from this picture: a pile here', 'in one step that says so');
+
+  section('Class › 💠 Tokens opens the box; Cancel leaves the class as it was');
+  await page.getByRole('button', { name: /◼ Shape/ }).click();
+  await page.getByRole('button', { name: '▭ Rectangle' }).click();
+  const cls = insp.getByLabel('Object class');
+  await until(async () => (await insp.getByRole('button', { name: '💠 Make this a token…' }).count()) === 0, { what: 'the rectangle selected' });
+  await cls.selectOption('item');
+  await name.waitFor();
+  assertEq(
+    [await cls.inputValue(), await name.inputValue(), await box.getByRole('textbox', { name: 'Emoji' }).count(), await ticks(box)],
+    ['', '', 1, [false, true, false]],
+    'a shape set to 💠 Tokens: the box, with an emoji box (nothing to look like), the class not changed yet',
+  );
+  await box.getByRole('button', { name: 'Cancel' }).click();
+  await box.waitFor({ state: 'detached' });
+  assertEq(await cls.inputValue(), '', 'Cancel: still Scenery');
+  await cls.selectOption('item');
+  await name.fill('Gem');
+  await box.getByRole('textbox', { name: 'Emoji' }).fill('💎');
+  await box.getByRole('textbox', { name: 'Emoji' }).press('Enter');
+  await box.waitFor({ state: 'detached' });
+  assertEq(
+    [await cls.inputValue(), await insp.getByLabel('Token', { exact: true }).locator('option:checked').innerText()],
+    ['item', '💎 Gem'],
+    'a name and Enter: a pile of the new token',
+  );
+
+  section('💠 Tokens ▾ › ＋ New token… with nothing selected: a bare name, and a pile of its words');
+  await page.keyboard.press('Escape');
+  await canvas.click({ position: { x: 4, y: 4 } });
+  await until(async () => (await insp.getByLabel('Object class').count()) === 0, { what: 'nothing selected' });
+  const count = await items.count();
+  await page.getByRole('button', { name: '💠 Tokens ▾' }).click();
+  await openMenu(page).getByRole('menuitem', { name: '＋ New token…' }).click();
+  await name.fill('Gold');
+  await box.getByRole('textbox', { name: 'Emoji' }).fill('🪙');
+  await box.getByRole('button', { name: '＋ Make token' }).click();
+  await until(async () => (await items.count()) === count + 1, { what: 'a pile of Gold on the screen' });
+  assertEq(
+    [
+      ((await items.last().textContent()) ?? '').replace(/\s+/g, ' ').trim(),
+      await insp.getByLabel('Token', { exact: true }).locator('option:checked').innerText(),
+      await undoSays(page),
+    ],
+    ['🪙 Gold', '🪙 Gold', 'New token “Gold” and a pile of it here'],
+    'its emoji and name as words, a pile of it, one step',
+  );
+  await page.getByRole('button', { name: '💠 Tokens ▾' }).click();
+  await openMenu(page).getByRole('menuitem', { name: '＋ New token…' }).click();
+  await name.fill('boss key');
+  assertEq(
+    [await line(box.locator('[data-token-said]')), await box.getByRole('button', { name: 'Use Boss Key' }).count()],
+    ['“Boss Key” is a token already: this uses it', 1],
+    'a name the game has: the box says it uses that token',
+  );
+  await page.keyboard.press('Escape');
+  await box.waitFor({ state: 'detached' });
+
+  // ===================================================================================================================
+  section('A tile’s slide: right-click a picture or words › 💠 Make this a token…');
+  const ed = await editor('tile');
+  await addClassicRounds(ed);
+  await roundTabsIn(ed).first().click();
+  await ed.locator('.grid [data-tile="1,2"]').click();
+  const dlg = ed.getByRole('dialog', { name: 'Edit clue' });
+  await dlg.waitFor();
+  await dlg.locator('textarea').first().fill('Golden Mushroom\nworth a lot');
+  const tile = dlg.locator('.canvas');
+  const tstage = await tile.locator('.stage').boundingBox();
+  if (!tstage) throw new Error('no stage');
+  const tItems = tile.locator('.slide .el');
+  const n = await tItems.count();
+  await tile.dispatchEvent('drop', {
+    dataTransfer: await picture(ed, 'mario-final-v2.png'),
+    clientX: tstage.x + tstage.width / 5,
+    clientY: tstage.y + tstage.height / 5,
+  });
+  await until(async () => (await tItems.count()) === n + 1, { what: 'the dropped picture on the tile' });
+  const prize = dlg.locator('[data-prize-settings]');
+  await prize.waitFor();
+  await rightClick(ed, tItems.last());
+  const lines = await ed.getByRole('menu').getByRole('menuitem').allInnerTexts();
+  assert(
+    lines.some((l) => l.trim() === '💠 Make this a token…'),
+    'the picture’s menu has 💠 Make this a token…',
+  );
+  await ed.getByRole('menu').getByRole('menuitem', { name: '💠 Make this a token…' }).click();
+  const tName = prize.getByRole('textbox', { name: 'Name', exact: true });
+  await tName.waitFor();
+  assertEq([await tName.inputValue(), await ticks(prize)], ['', [true, true, false]], 'its 💠 Prize section has the box, the name empty');
+  await tName.fill('Mario');
+  await tName.press('Enter');
+  await dlg.locator('.gives-badge', { hasText: '💠 Mario' }).waitFor();
+  assertEq(await undoSays(dlg), 'New token “Mario” from this picture: a prize here', 'named: a prize of the new token, one step');
+  // The main text box: its words start the name.
+  await rightClick(ed, tItems.first());
+  await ed.getByRole('menu').getByRole('menuitem', { name: '💠 Make this a token…' }).click();
+  await tName.waitFor();
+  assertEq(
+    [await tName.inputValue(), await line(prize.locator('[data-token-look]'))],
+    ['Golden Mushroom', 'Look: its words'],
+    'a text box: its first line is the name, its words the look',
+  );
+  await tName.press('Enter');
+  await dlg.locator('.gives-badge', { hasText: '💠 Golden Mushroom' }).waitFor();
+  assertEq(await undoSays(dlg), 'New token “Golden Mushroom” from these words: a prize here', 'Enter: a prize of the new token');
+
+  assert(errors.length === 0, `no page errors (${errors.join(' | ')})`);
+  console.log('\nAll New token box checks passed.');
+} catch (e) {
+  await failureShots('tokenbox', browser);
+  throw e;
+} finally {
+  await browser.close();
+}

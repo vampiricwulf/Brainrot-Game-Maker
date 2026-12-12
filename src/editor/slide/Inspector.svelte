@@ -27,7 +27,8 @@
   import { rewardsOffered } from '../../lib/rewards';
   import { playerTokens } from '../../lib/toolset';
   import { tokenHeading } from '../../lib/visibility';
-  import { tokenDraft, type TokenDraft } from '../../lib/newtoken';
+  import type { TokenDraft } from '../../lib/newtoken';
+  import { thingDraft } from '../tokenitem';
   import TokenBox from '../../lib/TokenBox.svelte';
   import { canGive, lostPrize, makeToken as giveNewToken } from '../prizetoken';
 
@@ -49,6 +50,7 @@
     gives = false,
     aligns,
     card = false,
+    naming = $bindable(null),
   }: {
     el: SlideElement;
     game: Game;
@@ -80,6 +82,8 @@
     aligns?: Snippet;
     /** A 🤫 card's item: Sound only isn't offered (a phone plays a card's YouTube video in YouTube's own player). */
     card?: boolean;
+    /** The picture or text box whose 💠 Prize section has the New token box open (💠 Make this a token…). */
+    naming?: string | null;
   } = $props();
   /** The words of the editor it's in (a screen's objects, a board's pictures, a slide's items). */
   const words = slideNouns();
@@ -215,8 +219,6 @@
   const prize = $derived(tokens.find((f) => f.id === el.gives?.token));
   const lost = $derived(el.gives ? lostPrize(game, el.gives.token) : null);
   let prizeBox = $state<HTMLSelectElement>();
-  /** The picture a new token is being named for (＋ New token from this picture…). */
-  let naming = $state<string | null>(null);
   // Another item selected: it's put away.
   $effect(() => {
     if (naming && naming !== el.id) naming = null;
@@ -230,14 +232,11 @@
     naming = null;
     void tick().then(() => prizeBox?.focus());
   }
-  /** What the New token box opens with for this picture (one whose file is gone gives a token with no picture). */
-  function draftHere(): TokenDraft {
-    if (el.kind !== 'image') return tokenDraft();
-    const file = el.editedMedia ?? el.media;
-    return tokenDraft({ kind: 'image', media: game.media.some((m) => m.id === file) ? file : undefined });
-  }
+  /** What the New token box opens with: this picture (one whose file is gone gives a token with no picture) or words. */
+  const draftHere = (): TokenDraft => thingDraft(game, el);
   function makeToken(draft: TokenDraft, had?: StatField): void {
-    giveNewToken(draft, `Added token “${draft.name.trim()}” from a picture`, (f) => (el.gives = { token: f.id }), had);
+    const from = el.kind === 'text' ? 'these words' : 'this picture';
+    giveNewToken(draft, `New token “${draft.name.trim()}” from ${from}: a prize here`, (f) => (el.gives = { token: f.id }), had);
     named();
   }
 
@@ -750,7 +749,7 @@
         <option value="">Not a prize</option>
         {#if el.gives && lost}<option value={el.gives.token}>{lost}</option>{/if}
         {#each tokens as f (f.id)}<option value={f.id}>{tokenHeading(f)}</option>{/each}
-        {#if el.kind === 'image'}<option value={NEW_TOKEN}>＋ New token from this picture…</option>{/if}
+        <option value={NEW_TOKEN} title="A new token with this as its look">💠 Make this a token…</option>
       </select>
       {#if naming === el.id}
         <TokenBox draft={draftHere()} {game} onmake={makeToken} oncancel={named} />
@@ -763,8 +762,6 @@
         </p>
         {#if el.kind === 'text'}<p class="hint">These words are yours: they don’t change if the token is renamed.</p>{/if}
         {#if rewardsOffered(game)}<p class="hint">For tokens that come with a ✔ Right, use 🎁 in the tile’s head.</p>{/if}
-      {:else if !tokens.length && el.kind === 'text'}
-        <p class="hint">Add a token in 💠 Tokens & stats first, or use 💠 Tokens ▾ above the slide.</p>
       {/if}
     </section>{/if}
 

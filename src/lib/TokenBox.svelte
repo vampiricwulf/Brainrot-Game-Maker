@@ -92,7 +92,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="token-box" data-token-name data-token-box data-takes-esc {onkeydown}>
   <b class="head">{heading}</b>
-  <label class="field">Name<input bind:this={input} bind:value={name} placeholder="Its name" autocomplete="off" /></label>
+  <label class="field">Name<input bind:this={input} bind:value={name} placeholder="Its name" autocomplete="off" data-autofocus /></label>
   {#if problem && problem.kind !== 'empty'}<p class="said small" class:warn={problem.kind === 'refused'} data-token-said>{problem.say}</p>{/if}
   {#if start.look === 'picture'}
     <div class="look" data-token-look

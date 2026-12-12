@@ -620,20 +620,26 @@ try {
   );
   await page.getByLabel('Object class').selectOption('doorway');
   assert((await page.getByRole('button', { name: '＋ Add where it leads' }).count()) === 0, 'made a doorway again, it already leads somewhere');
-  // 💠 Tokens ▾: a pile of any token the players hold (the HP preset above is one), or a new token made here.
+  // 💠 Tokens ▾: a pile of any token the players hold (the HP preset above is one), or a new token made here. (With
+  // nothing selected: with a picture or a text box selected, ＋ New token… makes that thing the pile.)
+  await page.locator('.canvas').click({ position: { x: 4, y: 4 } });
   await page.getByRole('button', { name: '💠 Tokens ▾' }).click();
   const itemMenu = (await page.getByRole('menu').getByRole('menuitem').allInnerTexts()).map((t) => t.split('\n')[0].trim());
   assert(
-    itemMenu[0] === 'HP' && itemMenu.some((t) => t.startsWith('＋ Add new token')) && !itemMenu.some((t) => /item/i.test(t)),
+    itemMenu[0] === 'HP' && itemMenu.some((t) => t.startsWith('＋ New token')) && !itemMenu.some((t) => /item/i.test(t)),
     `💠 Tokens ▾ offers a pile of each token players hold, or a new one (${itemMenu.join(', ')})`,
   );
   await page
     .getByRole('menu')
-    .getByRole('menuitem', { name: /Add new token/ })
+    .getByRole('menuitem', { name: /New token/ })
     .click();
+  // (“Token N” is gone: the New token box asks its name first.)
+  const newToken = page.getByRole('dialog', { name: 'New token', exact: true });
+  await newToken.getByRole('textbox', { name: 'Name', exact: true }).fill('Lantern');
+  await newToken.getByRole('textbox', { name: 'Name', exact: true }).press('Enter');
   assert(
     (await page.getByLabel('Object class').inputValue()) === 'item' &&
-      (await page.getByLabel('Token', { exact: true }).evaluate((s) => s.selectedOptions[0].text)) === 'Token 2',
+      (await page.getByLabel('Token', { exact: true }).evaluate((s) => s.selectedOptions[0].text)) === 'Lantern',
     'which puts a pile of a new token on the screen',
   );
   await page.getByRole('button', { name: '🧙 Character' }).click();

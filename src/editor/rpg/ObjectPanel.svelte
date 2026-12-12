@@ -3,7 +3,11 @@
   import { tick } from 'svelte';
   import { app, editedGame } from '../../lib/app.svelte';
   import { step } from '../../lib/history.svelte';
-  import { COVER_LABEL_MAX, newId, type ObjectClass, type ScreenRef, type Slide, type SlideElement, type World } from '../../lib/model';
+  import { COVER_LABEL_MAX, newId, type ObjectClass, type ScreenRef, type Slide, type SlideElement, type StatField, type World } from '../../lib/model';
+  import type { TokenDraft } from '../../lib/newtoken';
+  import { canGive, makeToken } from '../prizetoken';
+  import { makePile, thingDraft } from '../tokenitem';
+  import TokenPop from '../TokenPop.svelte';
   import { addTalk, firstTalk } from '../../lib/listedit';
   import { doorWays } from '../../lib/refs';
   import { shopButtonFor } from '../../lib/rpgpresets';
@@ -47,7 +51,33 @@
     else delete el.cover.label;
   }
 
+  // ---------- 💠 Make this a token… (or Class › 💠 Tokens): the New token box, and the thing a pile of the token ----------
+  /** The box, open for this object: from its own button, or from its Class list (Cancel leaves the class as it was). */
+  let making = $state<{ id: string; anchor: HTMLElement | null } | null>(null);
+  let makeBtn = $state<HTMLButtonElement>();
+  let classBox = $state<HTMLSelectElement>();
+  $effect.pre(() => {
+    if (making && making.id !== el.id) making = null;
+  });
+  /** Opens the box for this object (from the right-click menu's line too, which presses the button). */
+  function openMaking(anchor: HTMLElement | null = makeBtn ?? null): void {
+    making = { id: el.id, anchor };
+  }
+  function made(draft: TokenDraft, had?: StatField): void {
+    making = null;
+    const name = draft.name.trim();
+    const label = canGive(el)
+      ? `New token “${name}” from ${el.kind === 'text' ? 'these words' : 'this picture'}: a pile here`
+      : `New token “${name}”: a pile here`;
+    makeToken(draft, label, (f) => makePile(el, f), had);
+  }
+
   function setClass(c: string): void {
+    // 💠 Tokens asks which token first: a new one, made in the box from this thing (never the game's first token).
+    if (c === 'item' && el.role?.class !== 'item') {
+      if (classBox) classBox.value = el.role?.class ?? '';
+      return openMaking(classBox ?? null);
+    }
     // Only what the new class uses carries over (a character's stats aren't a doorway's). Its buttons, 💬 Talk and
     // 🛒 Shop among them, stay, but for Scenery (no role to keep them in), spawn points and no-go areas, which have none.
     const keep = new Set<string>(c ? [...(c === 'spawn' || c === 'blocker' ? [] : ['actions']), ...(CLASS_KEYS[c as ObjectClass] ?? [])] : []);
@@ -58,7 +88,6 @@
         return;
       }
       el.role = { ...Object.fromEntries(Object.entries(old).filter(([k]) => keep.has(k))), class: c as ObjectClass };
-      if (c === 'item' && !el.role.item && !el.role.nothing) el.role.item = playerTokens(game)[0]?.id;
       if (c === 'item') el.role.qty ??= 1;
       if (c === 'spawn' || c === 'blocker') el.name ||= c === 'spawn' ? 'Arrival point' : 'No-go area';
       // A 🛒 Shop gets its 🛒 Shop button (with a new shop if the game has none), in the same step. Not a new shop in
@@ -171,9 +200,19 @@
 <section class="obj">
   <h4>Object</h4>
   <label class="field">Name<input bind:value={el.name} placeholder="e.g. Old Man, Cave door" data-field="object-name" /></label>
+  {#if canGive(el)}
+    <div class="row">
+      <button class="small" bind:this={makeBtn} onclick={() => openMaking()} title="A new token with this as its look" data-make-token
+        >💠 Make this a token…</button
+      >
+    </div>
+  {/if}
+  {#if making?.id === el.id}
+    <TokenPop draft={thingDraft(game, el, true)} anchor={making.anchor} onmake={made} oncancel={() => (making = null)} />
+  {/if}
   <label class="field">
     Class
-    <select value={el.role?.class ?? ''} onchange={(e) => setClass(e.currentTarget.value)} aria-label="Object class">
+    <select bind:this={classBox} value={el.role?.class ?? ''} onchange={(e) => setClass(e.currentTarget.value)} aria-label="Object class">
       {#each CLASSES as [v, l, hint]}<option value={v} title={hint}>{l}</option>{/each}
     </select>
   </label>
