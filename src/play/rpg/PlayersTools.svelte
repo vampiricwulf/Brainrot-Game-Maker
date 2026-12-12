@@ -5,7 +5,7 @@
   score to or from any token the players hold, for the players picked here (the ones selected in the host panel to
   begin with). Every change is one undoable step. In one window (the panel's on stream) a 🔒 token is "🔒 Token 2" with
   its value •••, as on a player's card, and its steps say "a token changed". A 🔒 token's 🔒 is a button, as on a card:
-  it asks under the line to reveal it to viewers (masked in one window), 👁 Reveal or Not yet. Between them, folded,
+  it asks under the line to reveal it to viewers (masked in one window), 👁 Reveal or Not yet. Under 🏦 The game, folded,
   "▸ 🏦 Bank: give a token (14)": the 🏦 Bank's list (host/Bank.svelte, home 'players'; docs/TOKEN-BANK-SPEC.md C.10)
   without 🏦 The game a second time, its own names started from the selection as Convert's are; a token dropped on a
   player's card goes to them (PlayerCard). Open or closed is remembered on this computer, from show to show, closed to
@@ -132,7 +132,7 @@
 {/if}
 
 <style>
-  /* (🏦 The game and Convert share a line when there's room.) */
+  /* (🏦 The game and Convert share a line when there's room, with no Bank between them.) */
   .pt {
     display: flex;
     flex-wrap: wrap;
@@ -160,9 +160,11 @@
   .who {
     border-width: 2px;
   }
-  /* (Folded, one line beside the others when there's room; open, a line of its own, full width.) */
-  .bankfold.open {
+  /* (A line of its own under 🏦 The game, folded or open.) */
+  .bankfold {
     flex-basis: 100%;
+  }
+  .bankfold.open {
     display: flex;
     flex-direction: column;
     gap: 6px;

@@ -500,6 +500,39 @@ try {
   await dlg.waitFor();
   assertEq(await fold.getAttribute('aria-expanded'), 'true', 'opened again: the fold is as it was left (this computer remembers)');
 
+  section('👥 Players in one window: its Bank masks the 🔒 tokens, has 🫣 Peek, and a 🔒 token dragged to a card gets the one refusal');
+  await play(secrets);
+  await page.setViewportSize({ width: 1280, height: 1200 });
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('1');
+  await page.keyboard.press('Shift+B');
+  await box().waitFor();
+  await box().locator('[data-bank-token]').filter({ hasText: '🔒 Token 2' }).locator('button').click();
+  assertEq(await toasted(), 'Ann’s tokens changed', 'the 🔒 Ring given to Ann from the tools row');
+  await page.keyboard.press('i');
+  const dlg2 = page.getByRole('dialog', { name: 'Players' });
+  await dlg2.waitFor();
+  const fold2 = dlg2.locator('[data-bank-fold] > button');
+  const gameLine = await dlg2.locator('[data-game-counters]').boundingBox();
+  const foldAt = await fold2.boundingBox();
+  assert(!!gameLine && !!foldAt && foldAt.y >= gameLine.y + gameLine.height, 'folded, the Bank’s line is under 🏦 The game, not beside it');
+  await fold2.click();
+  const masked = dlg2.locator('[data-bank="players"]');
+  await masked.waitFor();
+  const shown = await masked.evaluate((b) =>
+    [/** @type {HTMLElement} */ (b).innerText, ...[...b.querySelectorAll('*')].flatMap((e) => [...e.attributes].map((a) => a.value))].join(' '),
+  );
+  assert(
+    !/Doom|Ring|Star|Mood/.test(shown) && shown.includes('🔒 Token 1') && shown.includes('🔒 Token 2'),
+    `no 🔒 token’s name, nor the prize’s, in its words, titles or attributes (${shown.match(/.{0,60}(Doom|Ring|Star|Mood).{0,60}/)?.[0] ?? 'none'})`,
+  );
+  assert(await masked.getByRole('button', { name: '🫣 Peek at the 🔒 tokens' }).isVisible(), 'its 🫣 Peek is there');
+  await until(async () => !(await toastsIn(page).count()), { what: 'the toasts gone' });
+  const card2 = (/** @type {string} */ who) => dlg2.getByRole('group', { name: `${who}'s card` });
+  await dragBy(page, masked.locator('[data-bank-token]').filter({ hasText: '🔒 Token 2' }).locator('button'), card2('Bob'));
+  assertEq(await toasted(), '🔒 Token 2 wasn’t given to Bob', 'the 🔒 Ring (Ann’s) dragged onto Bob’s card: the one refusal');
+  assert(!(await card2('Bob').locator('div.ask').count()), 'nothing asked on the card');
+
   assert(errors.length === 0, `no page errors (${errors.join('; ')})`);
   console.log('bank passed.');
 } catch (e) {
