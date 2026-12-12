@@ -322,9 +322,10 @@ words and color), or on the stage from a picture's menu (**🙈 Hide it under a 
   2, then 3…): one key a reveal.
 - **✨ Show all**, in that row or the stage's menu, shows the rest at once; **🙈 Hide them all again** puts them back.
 - In an RPG round the hidden objects of the screen you follow are on the box's **Objects here** line, dashed, each
-  with its own **👁** (**🙈** once shown, to hide it again) and **✨ Show all** at the line's end: by name, or
-  "🙈 Hidden object 1" in one window. In split view the other parties' screens' hidden objects stay in this row. `Q`
-  works on them all.
+  with its own **👁** (**🙈** once shown, to hide it again) and **✨ Show all** at the line's end, for the line's own
+  hidden objects alone: by name, or "🙈 Hidden object 1" in one window. In split view the other parties' screens' hidden
+  objects stay in this row, whose ✨ Show all and 🙈 Hide them all again leave the line's objects alone. `Q` works on
+  them all.
 - **🏅 Ranked when uncovered** (a covered item's tick in the editor, for a debate's scenarios or a task's entries):
   uncovering one opens **🏅 Rank** headed with its card's words ("Scenario 3", or "Card 2" for a numbered card), never
   what's under it. Going on (the next slide, the next round, ▦ Done ▶ board, a board game's Next turn ▶) with one shown
@@ -873,7 +874,9 @@ names (**🛒 Shop…** is on the tools row).
   card, else the selected ones, else whose turn it is (with Players take turns, when they're on that screen), else it
   asks on the card: its names row reads "Who is it for?", and a click on a name or its number key (1–9) runs it for
   them, **Everyone here** (`0`) for everyone on that screen. Its name says who before you press it: `Potion +2 → Bob`,
-  `→ Ann, Bob`, or `→ ?` when it will ask. Buttons for Everyone or The party never ask. The same on a board game's
+  `→ Ann, Bob`, or `→ ?` when it will ask. A button for the selected players asks the same way while nobody is
+  selected, and goes to whoever is picked on the card; unpick everyone there and its buttons ask. One for Whoever's up,
+  with nobody up, says so and doesn't ask. Buttons for Everyone or The party never ask. The same on a board game's
   space and zone cards, and its owed list, where they go to the selected players, else whose turn it is. A "Host picks
   who" button that gives a one-of-a-kind token (a Crown) while several players would get
   it asks first ("Pick who gets Crown first"): pick one on its card (a click, or 1–9) and press it again. The same on a
