@@ -11,6 +11,10 @@
 // 3. A player's tokens, one list (4.4): a Potion Bob doesn't hold given in three clicks from his chip (its menu's
 //    ＋ Give a token…, the 🏦 Bank with him picked, the Potion), with no window over the panel; his menu then has the line
 //    “🧪 Potion ×1 · ▶ Spend”, and the Bank “What Bob holds” the same; spent in two clicks from his chip.
+// 4. Tokens first (4.4): 👥 Players opens on each card's tokens, its roster's tools (the name boxes, colours, ＋ Add
+//    player) folded behind ✎ Edit players, which opens them and is remembered; ✎ Rename… opens them for that time. An
+//    object's card leads with its buttons: its name and class wait behind ✎ at its title's end, and while its own
+//    🛒 Shop is on the stage the card is its title alone.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
@@ -131,7 +135,10 @@ function game(n, turns = true) {
                 row: 0,
                 slide: {
                   background: { color: '#553322' },
-                  elements: [thing('o_chest', 'Chest', 100, { class: 'interactable', actions: [{ id: 'a_pot', do: 'score', amount: 50, who: 'ask' }] })],
+                  elements: [
+                    thing('o_chest', 'Chest', 100, { class: 'interactable', actions: [{ id: 'a_pot', do: 'score', amount: 50, who: 'ask' }] }),
+                    thing('o_stall', 'Stall', 400, { class: 'npc', actions: [{ id: 'a_stall', do: 'shop', shop: 'sh_market' }] }),
+                  ],
                 },
               },
             ],
@@ -436,6 +443,90 @@ try {
     await until(async () => (await bobScore()) === '$5', { what: `▶ Spend on his line: Bob +$5 (was ${before})` });
     await bob.click({ button: 'right' });
     assert(!(await menuLines(page)).some((l) => l.startsWith('🧪 Potion')), 'spent, Bob holds no Potion: no line for it');
+    await page.keyboard.press('Escape');
+    await ctx.close();
+  }
+
+  section('4. Tokens first: 👥 Players opens on the cards, ✎ Edit players opens the roster; an object’s card leads with its buttons');
+  {
+    const { ctx, page } = await start(4, 1280, 800, false, false);
+    await nextRound(page, 'Adventure');
+    await page.locator('body').press('i');
+    const players = page.getByRole('dialog', { name: 'Players' });
+    await players.waitFor();
+    const edit = players.locator('[data-edit-players]');
+    const nameBoxes = () => players.locator('input.name').count();
+    assert(
+      (await edit.getAttribute('aria-expanded')) === 'false' &&
+        (await nameBoxes()) === 0 &&
+        (await players.getByRole('button', { name: '＋ Add player' }).count()) === 0 &&
+        (await players.locator('[data-roster-name]').allInnerTexts()).join() === 'Ann,Bob,Cy,Dee' &&
+        (await players.getByRole('group', { name: "Bob's card" }).count()) === 1,
+      `👥 Players opens on their cards: each row their name, then their card; the name boxes and ＋ Add player folded (${await edit.innerText()})`,
+    );
+    await edit.click();
+    await until(async () => (await nameBoxes()) === 4, { what: '✎ Edit players opens the roster: the name boxes' });
+    assert(
+      (await edit.getAttribute('aria-expanded')) === 'true' && (await players.getByRole('button', { name: '＋ Add player' }).count()) === 1,
+      '✎ Edit players opens the roster’s tools (the name boxes, ＋ Add player)',
+    );
+    await page.keyboard.press('Escape');
+    await players.waitFor({ state: 'detached' });
+    await page.locator('body').press('i');
+    await players.waitFor();
+    assert((await nameBoxes()) === 4, 'opened again, the roster stays open (remembered)');
+    await edit.click();
+    await until(async () => (await nameBoxes()) === 0, { what: '✎ Edit players again folds it' });
+    await page.keyboard.press('Escape');
+    await players.waitFor({ state: 'detached' });
+    // ✎ Rename… on a chip's menu: the roster opens at their name, ready to type over, for this time.
+    const rpgChips = hostPanelIn(page).locator('.rh .side > [data-host-players]');
+    await rpgChips.getByRole('group', { name: 'Cy', exact: true }).click({ button: 'right' });
+    await openMenu(page).getByRole('menuitem', { name: '✎ Rename…' }).click();
+    await players.waitFor();
+    await page.waitForFunction(() => document.activeElement?.matches('[role="dialog"] [data-place^="player:"] input.name'));
+    assert(
+      (await page.evaluate(() => (document.activeElement instanceof HTMLInputElement ? document.activeElement.value : ''))) === 'Cy' &&
+        (await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))) === 'Player 3 name',
+      '✎ Rename… opens the folded roster with Cy’s name ready to type over',
+    );
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await players.waitFor({ state: 'detached' });
+    await page.locator('body').press('i');
+    await players.waitFor();
+    assert((await nameBoxes()) === 0, 'that was for this time: opened again, it’s folded as it was left');
+    await page.keyboard.press('Escape');
+    await players.waitFor({ state: 'detached' });
+
+    // An object's card: its title, who it's for, its buttons; its name and class behind ✎.
+    await hostPanelIn(page).locator('[data-objects-line] button', { hasText: 'Stall' }).click();
+    const card = page.getByRole('dialog', { name: 'Object: Stall' });
+    await card.waitFor();
+    const fold = card.locator('[data-object-setup-fold]');
+    assert(
+      (await card.getByLabel('Object name').count()) === 0 &&
+        (await card.getByLabel('Object class').count()) === 0 &&
+        (await card.getByRole('button', { name: '🛒 Shop' }).count()) === 1 &&
+        (await fold.getAttribute('title')) === 'Its name, kind and ✎ Edit',
+      'an object’s card leads with its buttons: its name box and class wait behind ✎ at its title’s end',
+    );
+    await fold.click();
+    assert(
+      (await card.getByLabel('Object name').inputValue()) === 'Stall' && (await card.getByRole('button', { name: '✎ Edit', exact: true }).count()) === 1,
+      '✎ shows its name, its class and ✎ Edit',
+    );
+    await fold.click();
+    await card.getByRole('button', { name: '🛒 Shop' }).click();
+    await stageBoxIn(page).locator('.shop').waitFor();
+    await until(async () => (await card.getByRole('button').count()) <= 2, { what: 'its own shop on the stage: the card folds to its title' });
+    assert(
+      (await card.getByRole('button', { name: '🛒 Shop' }).count()) === 0 && (await card.locator('[data-who-row]').count()) === 0,
+      `while its own 🛒 Shop is on the stage, its card is its title alone (${(await card.innerText()).replace(/\s+/g, ' ')})`,
+    );
+    await hostPanelIn(page).getByRole('button', { name: '✕ Close shop' }).click();
+    await card.getByRole('button', { name: '🛒 Shop' }).waitFor();
+    assert(true, 'the shop closed, its card has its buttons again');
     await page.keyboard.press('Escape');
     await ctx.close();
   }

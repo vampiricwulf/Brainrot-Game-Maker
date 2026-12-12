@@ -513,10 +513,12 @@ The tools row works at any time, in any round:
   it; `Ctrl+Z` brings the one before back. Not in a Final.
 - **🤫 Cards** and **🎭 Deal…** (see [Secret cards](#secret-cards))
 - **Players' cards** (in a game with tokens or stats, and in RPG and board game rounds): **👥 Players** shows each
-  player's tokens and stats under their row, beside renaming, recoloring and reordering them. `I` opens it at the
-  selected player's; `Esc` closes it. `Shift+I` puts the selected player's sheet on screen (again: the next selected,
-  then off). An RPG or board game round's box keeps a line of the players' names, each with 👥 to open 👥 Players at
-  theirs. At the top of 👥 Players, **🏦 The game** has the game's own tokens, then the **🏦 Bank**, folded
+  player's name, then their score, tokens and stats under it. The rest of the roster (the name boxes, colours,
+  pictures, order, phones, removing a player and ＋ Add player) folds behind **✎ Edit players** at its top: closed to
+  start, then as you last left it on this computer. ✎ Rename… on a player's menu (or `F2` on their row) opens it for
+  that time. `I` opens 👥 Players at the selected player's card; `Esc` closes it. `Shift+I` puts the selected player's
+  sheet on screen (again: the next selected, then off). A player's chip's menu has **👥 Their sheet** to open 👥 Players
+  at theirs. At the top of 👥 Players, **🏦 The game** has the game's own tokens, then the **🏦 Bank**, folded
   ("▸ 🏦 Bank: give a token"; open or closed as you last left it on this computer), and **Convert** turns score into any
   token the players hold (or back) for the players you pick, as one step.
 - **Tokens** are anything a player has a count of: 🎟 Tickets, ❤ Lives, 🪙 Gold, a 🧪 Potion, a ⛑ Helmet, 🍄 Mario.
@@ -873,8 +875,10 @@ names (**🛒 Shop…** is on the tools row).
   avatars never show a 🔒 token or stat.
 - **Objects**: click one on the stage for its card, or right-click for its menu (in one window the card opens under the
   players' chips, over the Objects here line and the tools row, so nothing in the round's box moves and the pad, the map
-  and the chips stay in reach). Both hold the same actions, such as
-  picking up, going through a door, talking or shopping. ▶ Run all runs the rest, not 💬 Talk or 🛒 Shop (nor a door's
+  and the chips stay in reach). The card leads with its buttons: its title, who they're for, then the buttons; its
+  name box, its class, **✎ Edit** and **💾 Keep for next time** wait behind **✎** at its title's end. While its own
+  💬 Talk or 🛒 Shop is on the stage the card is just its title, and it opens again after. Both hold the same actions,
+  such as picking up, going through a door, talking or shopping. ▶ Run all runs the rest, not 💬 Talk or 🛒 Shop (nor a door's
   🚪 Go through). A button left to the host ("Host picks who" in older versions) goes to the players picked on the
   card, else the selected ones, else whose turn it is (with Players take turns, when they're on that screen), else it
   asks on the card: its names row reads "Who is it for?", and a click on a name or its number key (1–9) runs it for

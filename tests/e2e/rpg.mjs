@@ -3489,6 +3489,9 @@ try {
     return els.length;
   });
   assert(img === 0, 'it starts hidden from viewers');
+  // (Its card leads with its buttons: its name and class are behind ✎ at its title's end, HOST-UX-SPEC 4.4.)
+  assert((await drawn.getByLabel('Object name').count()) === 0, 'its card opens on its buttons: its name box is folded behind ✎');
+  await drawn.locator('[data-object-setup-fold]').click();
   await drawn.getByLabel('Object name').fill('Lava');
   await drawn.getByLabel('Object name').press('Enter');
   await page.getByRole('dialog', { name: 'Object: Lava' }).getByLabel('Object class').selectOption('zone');

@@ -585,6 +585,8 @@ try {
   await page.keyboard.press('i');
   const roster = page.getByRole('dialog', { name: 'Players' });
   await roster.waitFor();
+  // (In a game with tokens the roster's tools wait behind ✎ Edit players: HOST-UX-SPEC 4.4.)
+  await roster.locator('[data-edit-players]').click();
   await roster.getByRole('button', { name: 'Remove Cy' }).click();
   await roster.locator('.ask').getByRole('button', { name: 'Remove', exact: true }).click();
   await until(async () => (await playerRowsIn(page).count()) === 2, { what: 'Cy out of the game' });

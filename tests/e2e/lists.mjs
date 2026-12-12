@@ -557,6 +557,8 @@ try {
   await page.keyboard.press('i');
   const playersDlg = page.getByRole('dialog', { name: 'Players' });
   await playersDlg.waitFor();
+  // (This game has tokens: the name boxes wait behind ✎ Edit players, HOST-UX-SPEC 4.4.)
+  await playersDlg.locator('[data-edit-players]').click();
   await playersDlg.getByLabel('Player 2 name').fill('Zedd');
   await playersDlg.getByLabel('Player 2 name').press('Tab');
   await playersDlg.getByRole('button', { name: 'Close' }).click();

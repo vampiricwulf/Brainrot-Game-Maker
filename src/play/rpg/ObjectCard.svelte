@@ -1,6 +1,9 @@
 <!--
-  The host's card for an object clicked on the RPG stage: what it is, buttons for its class and its actions (nothing
-  runs until pressed), who they're for, reveal/hide, and notes. Every change goes in the action log (undoable).
+  The host's card for an object clicked on the RPG stage. It leads with its buttons (docs/HOST-UX-SPEC.md 4.4): its
+  title, who they're for, then its buttons (nothing runs until pressed); its setup (the name box, the class list, ✎ Edit
+  and 💾 Keep for next time) folds behind ✎ at the title's end, closed to start. Then its stats, Compare, reveal/hide,
+  💠 Make it a token… and 🗑 Remove. While its own 💬 Talk or 🛒 Shop is on the stage it folds to its title. Every change
+  goes in the action log (undoable).
 -->
 <script lang="ts">
   import { tick } from 'svelte';
@@ -78,6 +81,15 @@
   const masked = $derived(maskable && !unmasked);
   const shownTitle = $derived(masked ? alias : title);
   const locked = $derived(o?.locked ?? role?.locked ?? false);
+  /** ✎ at the title's end: its setup (name, class, ✎ Edit, 💾 Keep for next time) shown, under the title. */
+  let setupOpen = $state(false);
+  /** Its own 💬 Talk, or a 🛒 Shop its buttons open, is on the stage: the card folds to its title meanwhile. */
+  const onStage = $derived.by(() => {
+    const ov = app.live.overlay;
+    if (ov?.kind === 'popup') return ov.from?.el === el.id;
+    if (ov?.kind === 'shop') return !!role?.actions?.some((a) => a.do === 'shop' && a.shop === ov.shopId);
+    return false;
+  });
   const npcStats = $derived(o?.stats ?? role?.stats ?? []);
 
   /**
@@ -197,6 +209,14 @@
 <div class="card" role="dialog" aria-label="Object: {shownTitle}">
   <div class="row head">
     <b>{shownTitle}</b>
+    {#if !masked && !onStage}<button
+        class="ghost small setup-fold"
+        aria-expanded={setupOpen}
+        aria-label="Its name, kind and edit"
+        title="Its name, kind and ✎ Edit"
+        data-object-setup-fold
+        onclick={() => (setupOpen = !setupOpen)}>✎</button
+      >{/if}
     {#if role && !masked}<span class="cls">{classLabel(role.class)}</span>{/if}
     <span class="vis" class:off={!seen}>{seen ? '👁 Viewers see it' : '🙈 Hidden from viewers'}</span>
     <span class="spacer"></span>
@@ -210,41 +230,43 @@
     {/if}
     <button class="ghost small" onclick={onclose} aria-label="Close">✕</button>
   </div>
-  {#if masked}
+  {#if onStage}
+    <!-- (Its own 💬 Talk or 🛒 Shop is up: just its title, so the stage's box has the room. It opens again after.) -->
+  {:else if masked}
     <div class="row">
       <span class="muted small">Its name and buttons wait here: viewers see this panel (🫣 Peek shows them).</span>
     </div>
   {:else}
     {#if el.hostNotes}<div class="notes">📝 {el.hostNotes}</div>{/if}
-    <div class="row setup">
-      <input
-        class="nm"
-        value={el.name ?? ''}
-        placeholder="Name"
-        aria-label="Object name"
-        onchange={(e) => rename(e.currentTarget.value.trim())}
-        onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-      />
-      <!-- Let go of the keys after a pick: shortcuts ignore a focused select, and arrow keys would change the class again. -->
-      <select
-        value={role?.class ?? ''}
-        onchange={(e) => {
-          const v = e.currentTarget.value;
-          e.currentTarget.blur();
-          setClass(v);
-        }}
-        aria-label="Object class"
-        title="What it is"
-      >
-        {#each OBJECT_CLASSES as [v, l, hint] (v)}<option value={v} title={hint}>{l}</option>{/each}
-      </select>
-      {#if onedit}<button class="small" onclick={onedit} title="Move, resize, restyle, or give it buttons">✎ Edit</button>{/if}
-      <!-- (💠 Make it a token…: only while viewers see it, nothing over the stage: HOST-UX-SPEC 2.6.) -->
-      {#if makeLine}<button class="small" data-make-token onclick={makeLine.onclick} title={makeLine.hint}>{makeLine.label}</button>{/if}
-      {#if onkeep}<button class="small" onclick={onkeep} title="Save its screen, with this, in the game in the editor, so it's there next time"
-          >💾 Keep for next time</button
-        >{/if}
-    </div>
+    {#if setupOpen}
+      <div class="row setup" data-object-setup>
+        <input
+          class="nm"
+          value={el.name ?? ''}
+          placeholder="Name"
+          aria-label="Object name"
+          onchange={(e) => rename(e.currentTarget.value.trim())}
+          onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+        />
+        <!-- Let go of the keys after a pick: shortcuts ignore a focused select, and arrow keys would change the class again. -->
+        <select
+          value={role?.class ?? ''}
+          onchange={(e) => {
+            const v = e.currentTarget.value;
+            e.currentTarget.blur();
+            setClass(v);
+          }}
+          aria-label="Object class"
+          title="What it is"
+        >
+          {#each OBJECT_CLASSES as [v, l, hint] (v)}<option value={v} title={hint}>{l}</option>{/each}
+        </select>
+        {#if onedit}<button class="small" onclick={onedit} title="Move, resize, restyle, or give it buttons">✎ Edit</button>{/if}
+        {#if onkeep}<button class="small" onclick={onkeep} title="Save its screen, with this, in the game in the editor, so it's there next time"
+            >💾 Keep for next time</button
+          >{/if}
+      </div>
+    {/if}
     <div class="row who" class:asking={!!asking} data-who-row>
       <span class="muted small" class:ask={!!asking}>{asking ? 'Who is it for?' : aim.by === 'turn' ? 'For whose turn it is:' : 'For:'}</span>
       {#each session.players as p, i (p.id)}
@@ -328,16 +350,20 @@
       </div>
     {/if}
   {/if}
-  <div class="row">
-    <!-- (Hotspots, arrival points and no-go areas are the host's alone: a Reveal would do nothing.) -->
-    {#if neverShown(el)}
-      <span class="muted small">Never shown to viewers</span>
-    {:else}
-      <button class="small" onclick={() => setObjectShown(game, session, el.id, !seen)}>{seen ? '🙈 Hide from viewers' : '👁 Show to viewers'}</button>
-    {/if}
-    <button class="small ghost danger" onclick={take} title="Take it off the screen (Delete; Undo brings it back)">🗑 Remove</button>
-    <span class="muted small">Drag avatars on the stage to move them{role?.class === 'item' ? ', or this onto one to pick it up' : ''}.</span>
-  </div>
+  {#if !onStage}
+    <div class="row">
+      <!-- (Hotspots, arrival points and no-go areas are the host's alone: a Reveal would do nothing.) -->
+      {#if neverShown(el)}
+        <span class="muted small">Never shown to viewers</span>
+      {:else}
+        <button class="small" onclick={() => setObjectShown(game, session, el.id, !seen)}>{seen ? '🙈 Hide from viewers' : '👁 Show to viewers'}</button>
+      {/if}
+      <!-- (💠 Make it a token…: only while viewers see it, nothing over the stage: HOST-UX-SPEC 2.6.) -->
+      {#if makeLine && !masked}<button class="small" data-make-token onclick={makeLine.onclick} title={makeLine.hint}>{makeLine.label}</button>{/if}
+      <button class="small ghost danger" onclick={take} title="Take it off the screen (Delete; Undo brings it back)">🗑 Remove</button>
+      <span class="muted small">Drag avatars on the stage to move them{role?.class === 'item' ? ', or this onto one to pick it up' : ''}.</span>
+    </div>
+  {/if}
 </div>
 
 <style>

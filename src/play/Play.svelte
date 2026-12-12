@@ -291,6 +291,7 @@
   import { BEFORE, KEYS_FIRST } from './hostkeys';
   import Stage from '../lib/Stage.svelte';
   import PlayerList from '../editor/PlayerList.svelte';
+  import { RememberedFold } from '../lib/fold.svelte';
   import { rowPhoneActs, rowPhoneWord, teamRow } from './host/rowphone';
   import PlayerStarts from '../editor/PlayerStarts.svelte';
   import StartsSecretNote from '../editor/StartsSecretNote.svelte';
@@ -623,6 +624,12 @@
   }
   /** 👥 Players in the game (✎ Rename… and I open it at a player's row). */
   let midRoster = $state<ReturnType<typeof PlayerList>>();
+  /**
+   * 👥 Players with tokens shows them first (docs/HOST-UX-SPEC.md 4.4): the roster's tools (names, colours, order, phones,
+   * removing a player) fold behind ✎ Edit players at its top, closed to start and remembered on this computer. ✎ Rename…
+   * (or F2) opens them for this time. (A game with no tokens or stats has no cards: its roster is open, as before.)
+   */
+  const rosterFold = new RememberedFold('jb.playersRosterOpen');
   /** ✎ Rename… on a player's menu: 👥 Players, open at their row, their name ready to type over. */
   function renamePlayer(who: string): void {
     hideControls = false;
@@ -660,6 +667,10 @@
   /** The 📜 Log's "Only scores" tick (L opens it as it was left; right-clicking ↶ Undo or ↷ Redo, the whole list). */
   let logScoresOnly = $state(false);
   let showPlayers = $state(false);
+  // (✎ Rename… opened the roster's tools for this time only: closed, 👥 Players is as the host left ✎ Edit players.)
+  $effect(() => {
+    if (!showPlayers) untrack(() => (rosterFold.here = null));
+  });
   // One Bank on screen at a time: opening 👥 Players closes the tools row's 🏦 Bank box.
   $effect(() => {
     if (showPlayers && untrack(() => bank.open)) untrack(closeBank);
@@ -8436,7 +8447,7 @@
     {@const them = pregameTeams ? 'teams' : 'players'}
     {@const phoneWords = ` 📱 Free seat and ⛔ Kick act on their phone (↩ Let back undoes a kick for 2 minutes; Ctrl+Z doesn’t).`}
     {@const about = cardsOn
-      ? `Add, remove, rename, recolor and reorder ${them}; their score and tokens are under each row (✎ to set).${phoneWords}`
+      ? `Their score and tokens are under each row (✎ to set); ✎ Edit players adds, removes, renames, recolors and reorders ${them}.${phoneWords}`
       : `Add, remove, rename, recolor and reorder ${them}; their score is under each row (✎ to set).${phoneWords}`}
     <!-- Every click, change or dropped row (a player dragged to a new place) in here ends a step (see commitRoster, in host/midgame.svelte.ts). -->
     <div
@@ -8462,14 +8473,17 @@
         bind:this={midgame.playersBox}
       >
         <div class="row" data-head
-          ><h2 class="modal-title">{pregameTeams ? '👥 Teams' : '👥 Players'}</h2>{#if panelBox}<span class="muted about" title={about} aria-label={about}
-              >ⓘ</span
-            >{/if}<span class="spacer"></span>{#if panelBox}<button class="primary small" data-done onclick={closePlayers}>Done</button>{/if}<button
-            class="ghost modal-x"
-            onclick={closePlayers}
-            aria-label="Close"
-            title="Close (Esc)">✕</button
-          ></div
+          ><h2 class="modal-title">{pregameTeams ? '👥 Teams' : '👥 Players'}</h2>{#if cardsOn}<button
+              class="small ghost edit-players"
+              aria-expanded={rosterFold.open}
+              title="Names, colours, order, phones and removing a player"
+              data-edit-players
+              onclick={() => rosterFold.set(!rosterFold.open)}>✎ Edit {them}</button
+            >{/if}{#if panelBox}<span class="muted about" title={about} aria-label={about}>ⓘ</span>{/if}<span class="spacer"></span>{#if panelBox}<button
+              class="primary small"
+              data-done
+              onclick={closePlayers}>Done</button
+            >{/if}<button class="ghost modal-x" onclick={closePlayers} aria-label="Close" title="Close (Esc)">✕</button></div
         >
         {#if !panelBox}<p class="muted">{about}</p>{/if}
         {#if cardsOn}
@@ -8479,6 +8493,10 @@
           bind:this={midRoster}
           bind:players={session.players}
           max={game.settings.maxPlayers}
+          tools={!cardsOn || rosterFold.open}
+          onedit={() => {
+            if (!rosterFold.open) rosterFold.here = true;
+          }}
           inGame
           rowMenu
           phone={midPhone}

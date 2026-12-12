@@ -6,7 +6,10 @@
   the game and in it (rosterMenu: its phone's lines while the room is up; 🗑 Remove player… in the game). While the
   buzzer room is up each row shows its phone and its 📱 Free seat, ↩ Let back and ⛔ Kick; with Teams, each team's people
   under it. Before the game the start scores are behind ± Start scores, by ＋ Add player (remembered on this computer;
-  shown whenever one isn't 0).
+  shown whenever one isn't 0). In the game, in 👥 Players with tokens (docs/HOST-UX-SPEC.md 4.4), the roster's tools (the
+  name box, color, picture, order, phone, delete, ＋ Add player) fold behind the window's ✎ Edit players (`tools` false):
+  a row is then its number, its name and what's under it (their score and tokens); renaming one from elsewhere asks for
+  them first (`onedit`).
 -->
 <script lang="ts">
   import { isColorTaken, nextFreeColor, textOn } from '../lib/colors';
@@ -62,6 +65,8 @@
     starts,
     startsNote,
     startsSet = false,
+    tools = true,
+    onedit,
   }: {
     players: P[];
     max?: number;
@@ -118,6 +123,13 @@
     startsNote?: Snippet;
     /** A player has a starting value of their own: they stay in sight, as a start score that isn't 0 does. */
     startsSet?: boolean;
+    /**
+     * The roster's tools show (the name box, color, picture, order, phone, delete, ＋ Add player). False in 👥 Players
+     * with tokens until ✎ Edit players opens them: each row its number and name, then what's under it.
+     */
+    tools?: boolean;
+    /** Their tools asked for while folded (✎ Rename…, F2): open them (the name box is typed in once they're there). */
+    onedit?: () => void;
   } = $props();
   /** Why a row's phone buttons are greyed. */
   const DOWN = 'The buzzer room isn’t reachable right now';
@@ -164,6 +176,7 @@
 
   /** Typing in a player's name (all of it selected). */
   async function editName(p: P): Promise<HTMLInputElement | undefined> {
+    if (!tools) onedit?.();
     await tick();
     const box = list?.querySelector<HTMLInputElement>(`[data-place="player:${p.id}"] input.name`) ?? undefined;
     box?.select();
@@ -255,6 +268,13 @@
   /** The row's own box (its color, its start score), to open or type in from its menu. */
   const rowBox = <T extends HTMLElement>(p: P, sel: string) => list?.querySelector<T>(`[data-place="player:${p.id}"] ${sel}`) ?? undefined;
 
+  /** Something in the row's tools: folded (✎ Edit players closed), they're asked for first. */
+  function withTools(fn: () => void): void {
+    if (tools) return fn();
+    onedit?.();
+    void tick().then(fn);
+  }
+
   /** Its phone, for its menu while the room is up (a team's: ⛔ Kick all), or none. */
   function rowPhoneMenu(p: P): RosterPhone | undefined {
     if (team) {
@@ -284,9 +304,9 @@
   function items(p: P, i: number): MenuEntry[] {
     return rosterMenu(p.name || `${noun} ${i + 1}`, i, players.length, teams ? 'team' : 'player', {
       rename: () => void editName(p),
-      // (Its color box opens the app's color picker on a click.)
-      color: () => rowBox<HTMLInputElement>(p, 'input[type="color"]')?.click(),
-      picture: avatars ? () => (picking = p.id) : undefined,
+      // (Its color box opens the app's color picker on a click: folded, once the tools are back.)
+      color: () => withTools(() => rowBox<HTMLInputElement>(p, 'input[type="color"]')?.click()),
+      picture: avatars ? () => withTools(() => (picking = p.id)) : undefined,
       startScore: showScores
         ? () => {
             // (The column opens first, when it's folded away.)
@@ -462,153 +482,165 @@
         onkeydown={(e) => rowKey(e, p, i)}
         use:rowKeys={{ move: (d) => move(i, d) }}
       >
-        <!-- Only the grip drags (dragging over a name box selects its text). -->
-        <span
-          class="grip"
-          draggable="true"
-          ondragstart={(e) => rows.start(e, p.id, (e.currentTarget as HTMLElement).parentElement)}
-          ondragend={() => rows.end()}
-          aria-hidden="true"
-          title="Drag to reorder (or Alt+↑/↓){inGame ? ' (the number keys follow the order)' : ''}">⋮⋮</span
-        >
+        {#if tools}
+          <!-- Only the grip drags (dragging over a name box selects its text). -->
+          <span
+            class="grip"
+            draggable="true"
+            ondragstart={(e) => rows.start(e, p.id, (e.currentTarget as HTMLElement).parentElement)}
+            ondragend={() => rows.end()}
+            aria-hidden="true"
+            title="Drag to reorder (or Alt+↑/↓){inGame ? ' (the number keys follow the order)' : ''}">⋮⋮</span
+          >
+        {/if}
         <span class="num muted">{i + 1}</span>
-        <ColorBox value={p.color} onchange={(e) => setColor(p, e.currentTarget.value, e.currentTarget)} aria-label="Color for {p.name}" />
-        {#if avatars}
-          <div class="pop">
-            <button
-              class="ghost av-btn"
-              onclick={() => (picking = p.id)}
-              use:mediaDrop={{ kind: 'image', onpick: (id) => (p.avatar = id) }}
-              aria-label="Picture for {p.name}"
-              title="Avatar picture (RPG rounds, player sheets): click, or drop a picture here"
-            >
-              <Avatar player={p} size={30} />
-            </button>
-            <!-- (On the picture's corner: the row keeps its shape with or without one.) -->
-            {#if p.avatar}<button
-                class="tiny unpic"
-                onclick={() => (p.avatar = undefined)}
-                aria-label="Clear {p.name}'s picture"
-                title="Clear the picture: the colored disc shows instead (it stays in 🖼️ Media)">⌫</button
-              >{/if}
-            {#if picking === p.id}
-              <MediaPicker kind="image" onpick={(id) => ((p.avatar = id), (picking = null))} onclose={() => (picking = null)} />
-            {/if}
-          </div>
-        {/if}
-        <!-- (A name left blank plays as "Player N": the placeholder says so.) -->
-        <input
-          class="name"
-          dir="auto"
-          bind:value={p.name}
-          placeholder="{noun} {i + 1}"
-          aria-label="{noun} {i + 1} name"
-          style:border-color={p.color}
-          onkeydown={nameKey}
-        />
-        {#if phone}
-          <!-- Their phone, in the chip's place: its words, then what can be done to it (one group, never split by a wrap). -->
-          {@const w = phone(p.id)}
-          <span class="phone-group" data-phone-group={p.id}>
-            <span
-              class="chip phone {w.tone}"
-              title={w.title}
-              data-phone-word={p.id}
-              data-phone-offline={w.tone === 'warn' && phoneActs?.(p.id).away ? p.id : undefined}>{w.text}</span
-            >
-            {#if phoneActs}
-              {@const a = phoneActs(p.id)}
-              {@const who = p.name || `${noun} ${i + 1}`}
-              <span class="acts">
-                {#if a.on && a.canFree && onfree}
-                  <!-- The harmless one first, solid while their phone is lost (they're likely on a new one). -->
-                  <button
-                    class="small free"
-                    class:ghost={!a.away}
-                    onclick={() => onfree(p.id)}
-                    disabled={a.down}
-                    aria-label="Free seat: {who}’s (moved phone)"
-                    title={a.down ? DOWN : "They're on a new phone or browser: free the seat so they can tap their name there. Blocks nobody."}
-                    >📱<span class="word">{' '}Free seat</span><span class="why">{' '}(new phone)</span></button
-                  >
-                {/if}
-                {#if a.letBack && onletback}
-                  <!-- Kicked a moment ago (by mistake, the wrong row): that phone can be let back before its 2 minutes are up. -->
-                  <button
-                    class="small ghost letback"
-                    onclick={() => onletback(p.id)}
-                    disabled={a.down}
-                    aria-label="Let back: {who}’s phone"
-                    title={a.down ? DOWN : 'Let the phone you kicked take this seat again now'}>↩<span class="word">{' '}Let back</span></button
-                  >
-                {:else if a.on && onkick}
-                  <button
-                    class="ghost small kick danger"
-                    onclick={() => onkick(p.id)}
-                    disabled={a.down}
-                    aria-label="Kick {who}: take their seat back from their phone"
-                    title={a.down
-                      ? DOWN
-                      : `Kick: take the seat back. That phone, and any on the same Wi-Fi, can't take it again for 2 minutes (they can pick another free name). ${who} stays in the game: 🗑 Remove takes them out.`}
-                    >⛔<span class="word">{' '}Kick</span></button
-                  >
-                {/if}
-              </span>
-            {/if}
-          </span>
-        {:else if team}
-          <!-- Teams: how many are on it, in the chip's place, then ⛔ Kick all (it asks first). -->
-          {@const t = team(p.id)}
-          {@const n = t.people.length}
-          <span class="phone-group" data-phone-group={p.id}>
-            {#if !t.down && !n && t.locked}
-              <span class="chip phone" title={LOCKED_OUT}>🔒 locked out</span>
-            {:else}
-              <span class="chip phone" class:good={!t.down && n > 0} title={t.down ? DOWN : undefined}
-                >{t.down ? '📱 out of reach' : n ? `${n} on it` : 'nobody yet'}</span
-              >
-            {/if}
-            {#if t.lost}<span class="lost small" data-phone-offline={p.id}>{t.lost}</span>{/if}
-            {#if n && onkickall}
-              <!-- (Its words set it apart from each person's ⛔ right under it.) -->
-              <button
-                class="ghost small danger kickall"
-                onclick={() => (askAll = p.id)}
-                disabled={t.down}
-                aria-label="Take everyone off {p.name}"
-                aria-expanded={askAll === p.id}
-                title={t.down ? DOWN : "Take everyone off this team: those phones can't join it again for 2 minutes (it asks first)"}>⛔ Kick all</button
-              >
-            {/if}
-          </span>
+        {#if !tools}
+          <!-- (Folded: their name alone, in their color; ✎ Edit players brings back the box and the rest.) -->
+          <span class="chip named" dir="auto" style:background={p.color} style:color={textOn(p.color)} data-roster-name={p.id}
+            >{p.name || `${noun} ${i + 1}`}</span
+          >
         {:else}
-          <span class="chip" dir="auto" style:background={p.color} style:color={textOn(p.color)}>{p.name || '—'}</span>
-        {/if}
-        {#if scoresShown}
-          <!-- (Whole points, within what reads on screen: made so once it's typed, not while the box is cleared to retype.) -->
+          <ColorBox value={p.color} onchange={(e) => setColor(p, e.currentTarget.value, e.currentTarget)} aria-label="Color for {p.name}" />
+          {#if avatars}
+            <div class="pop">
+              <button
+                class="ghost av-btn"
+                onclick={() => (picking = p.id)}
+                use:mediaDrop={{ kind: 'image', onpick: (id) => (p.avatar = id) }}
+                aria-label="Picture for {p.name}"
+                title="Avatar picture (RPG rounds, player sheets): click, or drop a picture here"
+              >
+                <Avatar player={p} size={30} />
+              </button>
+              <!-- (On the picture's corner: the row keeps its shape with or without one.) -->
+              {#if p.avatar}<button
+                  class="tiny unpic"
+                  onclick={() => (p.avatar = undefined)}
+                  aria-label="Clear {p.name}'s picture"
+                  title="Clear the picture: the colored disc shows instead (it stays in 🖼️ Media)">⌫</button
+                >{/if}
+              {#if picking === p.id}
+                <MediaPicker kind="image" onpick={(id) => ((p.avatar = id), (picking = null))} onclose={() => (picking = null)} />
+              {/if}
+            </div>
+          {/if}
+          <!-- (A name left blank plays as "Player N": the placeholder says so.) -->
           <input
-            class="score"
-            type="number"
-            step="1"
-            bind:value={p.startScore}
-            onchange={() => (p.startScore = wholePoints(p.startScore) ?? 0)}
-            aria-label="{p.name || `${noun} ${i + 1}`}'s start score"
+            class="name"
+            dir="auto"
+            bind:value={p.name}
+            placeholder="{noun} {i + 1}"
+            aria-label="{noun} {i + 1} name"
+            style:border-color={p.color}
+            onkeydown={nameKey}
           />
+          {#if phone}
+            <!-- Their phone, in the chip's place: its words, then what can be done to it (one group, never split by a wrap). -->
+            {@const w = phone(p.id)}
+            <span class="phone-group" data-phone-group={p.id}>
+              <span
+                class="chip phone {w.tone}"
+                title={w.title}
+                data-phone-word={p.id}
+                data-phone-offline={w.tone === 'warn' && phoneActs?.(p.id).away ? p.id : undefined}>{w.text}</span
+              >
+              {#if phoneActs}
+                {@const a = phoneActs(p.id)}
+                {@const who = p.name || `${noun} ${i + 1}`}
+                <span class="acts">
+                  {#if a.on && a.canFree && onfree}
+                    <!-- The harmless one first, solid while their phone is lost (they're likely on a new one). -->
+                    <button
+                      class="small free"
+                      class:ghost={!a.away}
+                      onclick={() => onfree(p.id)}
+                      disabled={a.down}
+                      aria-label="Free seat: {who}’s (moved phone)"
+                      title={a.down ? DOWN : "They're on a new phone or browser: free the seat so they can tap their name there. Blocks nobody."}
+                      >📱<span class="word">{' '}Free seat</span><span class="why">{' '}(new phone)</span></button
+                    >
+                  {/if}
+                  {#if a.letBack && onletback}
+                    <!-- Kicked a moment ago (by mistake, the wrong row): that phone can be let back before its 2 minutes are up. -->
+                    <button
+                      class="small ghost letback"
+                      onclick={() => onletback(p.id)}
+                      disabled={a.down}
+                      aria-label="Let back: {who}’s phone"
+                      title={a.down ? DOWN : 'Let the phone you kicked take this seat again now'}>↩<span class="word">{' '}Let back</span></button
+                    >
+                  {:else if a.on && onkick}
+                    <button
+                      class="ghost small kick danger"
+                      onclick={() => onkick(p.id)}
+                      disabled={a.down}
+                      aria-label="Kick {who}: take their seat back from their phone"
+                      title={a.down
+                        ? DOWN
+                        : `Kick: take the seat back. That phone, and any on the same Wi-Fi, can't take it again for 2 minutes (they can pick another free name). ${who} stays in the game: 🗑 Remove takes them out.`}
+                      >⛔<span class="word">{' '}Kick</span></button
+                    >
+                  {/if}
+                </span>
+              {/if}
+            </span>
+          {:else if team}
+            <!-- Teams: how many are on it, in the chip's place, then ⛔ Kick all (it asks first). -->
+            {@const t = team(p.id)}
+            {@const n = t.people.length}
+            <span class="phone-group" data-phone-group={p.id}>
+              {#if !t.down && !n && t.locked}
+                <span class="chip phone" title={LOCKED_OUT}>🔒 locked out</span>
+              {:else}
+                <span class="chip phone" class:good={!t.down && n > 0} title={t.down ? DOWN : undefined}
+                  >{t.down ? '📱 out of reach' : n ? `${n} on it` : 'nobody yet'}</span
+                >
+              {/if}
+              {#if t.lost}<span class="lost small" data-phone-offline={p.id}>{t.lost}</span>{/if}
+              {#if n && onkickall}
+                <!-- (Its words set it apart from each person's ⛔ right under it.) -->
+                <button
+                  class="ghost small danger kickall"
+                  onclick={() => (askAll = p.id)}
+                  disabled={t.down}
+                  aria-label="Take everyone off {p.name}"
+                  aria-expanded={askAll === p.id}
+                  title={t.down ? DOWN : "Take everyone off this team: those phones can't join it again for 2 minutes (it asks first)"}>⛔ Kick all</button
+                >
+              {/if}
+            </span>
+          {:else}
+            <span class="chip" dir="auto" style:background={p.color} style:color={textOn(p.color)}>{p.name || '—'}</span>
+          {/if}
+          {#if scoresShown}
+            <!-- (Whole points, within what reads on screen: made so once it's typed, not while the box is cleared to retype.) -->
+            <input
+              class="score"
+              type="number"
+              step="1"
+              bind:value={p.startScore}
+              onchange={() => (p.startScore = wholePoints(p.startScore) ?? 0)}
+              aria-label="{p.name || `${noun} ${i + 1}`}'s start score"
+            />
+          {/if}
+          <!-- ▲ ▼ 🗑 together: a narrow row wraps them as one, never splits them. -->
+          <span class="moves">
+            <button class="ghost tiny up" onclick={() => nudge(i, -1)} disabled={i === 0} aria-label="Move {p.name || `${lower} ${i + 1}`} up">▲</button>
+            <button
+              class="ghost tiny down"
+              onclick={() => nudge(i, 1)}
+              disabled={i === players.length - 1}
+              aria-label="Move {p.name || `${lower} ${i + 1}`} down">▼</button
+            >
+            <button
+              class="ghost tiny del danger"
+              onclick={() => remove(p)}
+              disabled={lastOne}
+              aria-label="{removeWord} {p.name}"
+              title={lastOne ? `The game needs at least one ${lower}: add another first` : `${removeWord} ${p.name} (Undo brings it back)`}>🗑</button
+            >
+          </span>
         {/if}
-        <!-- ▲ ▼ 🗑 together: a narrow row wraps them as one, never splits them. -->
-        <span class="moves">
-          <button class="ghost tiny up" onclick={() => nudge(i, -1)} disabled={i === 0} aria-label="Move {p.name || `${lower} ${i + 1}`} up">▲</button>
-          <button class="ghost tiny down" onclick={() => nudge(i, 1)} disabled={i === players.length - 1} aria-label="Move {p.name || `${lower} ${i + 1}`} down"
-            >▼</button
-          >
-          <button
-            class="ghost tiny del danger"
-            onclick={() => remove(p)}
-            disabled={lastOne}
-            aria-label="{removeWord} {p.name}"
-            title={lastOne ? `The game needs at least one ${lower}: add another first` : `${removeWord} ${p.name} (Undo brings it back)`}>🗑</button
-          >
-        </span>
         {#if askKickOne === p.id}
           {@const who = p.name || `${noun} ${i + 1}`}
           <!-- (Asked right here, as ⛔ Kick all is: Keep them has the keys.) -->
@@ -698,34 +730,36 @@
     {/each}
   </div>
   {#if starts && startsNote && scoresShown}{@render startsNote()}{/if}
-  <div class="row">
-    <button class="add" onclick={addAndName} disabled={players.length >= max}>＋ Add {lower}</button>
-    {#if showScores}
-      <!-- (Folded away while every start score is 0; one that isn't keeps them in sight.) -->
-      <button
-        class="small ghost"
-        aria-pressed={scoresShown}
-        disabled={scoreSet}
-        onclick={() => scoreFold.set(!scoreFold.open)}
-        title={scoreSet
-          ? starts
-            ? 'A start score isn’t 0, or a starting value is set, so they stay in sight'
-            : 'A start score isn’t 0, so they stay in sight'
-          : starts
-            ? `Points a ${lower} has before the first clue (0 unless you set one), and where they start each stat (its Start unless you set one). Start scores are for tonight only; each ${lower}’s own starting tokens and stats are kept with the game`
-            : `Points a ${lower} has before the first clue (0 unless you set one), for tonight only: not kept with the game`}
-        data-start-scores>{starts ? '± Starting values' : '± Start scores'}</button
-      >
-    {/if}
-    <span class="muted">
-      {players.length}/{max}
-      <!-- (The keys' range as ⚖ Rules › Most players says it: 1 to the most, 1–9 for the first 9 past nine.) -->
-      {lower}s · each color must be unique{inGame ? ` · reordering changes the number keys (${max > 9 ? '1–9, the first 9 only' : `1–${max}`})` : ''}
-    </span>
-    {#if players.length >= max && onraise}
-      <button class="small" onclick={onraise} title="⚖ Rules › Most {lower}s">Raise Most {lower}s to {max + 1}</button>
-    {/if}
-  </div>
+  {#if tools}
+    <div class="row">
+      <button class="add" onclick={addAndName} disabled={players.length >= max}>＋ Add {lower}</button>
+      {#if showScores}
+        <!-- (Folded away while every start score is 0; one that isn't keeps them in sight.) -->
+        <button
+          class="small ghost"
+          aria-pressed={scoresShown}
+          disabled={scoreSet}
+          onclick={() => scoreFold.set(!scoreFold.open)}
+          title={scoreSet
+            ? starts
+              ? 'A start score isn’t 0, or a starting value is set, so they stay in sight'
+              : 'A start score isn’t 0, so they stay in sight'
+            : starts
+              ? `Points a ${lower} has before the first clue (0 unless you set one), and where they start each stat (its Start unless you set one). Start scores are for tonight only; each ${lower}’s own starting tokens and stats are kept with the game`
+              : `Points a ${lower} has before the first clue (0 unless you set one), for tonight only: not kept with the game`}
+          data-start-scores>{starts ? '± Starting values' : '± Start scores'}</button
+        >
+      {/if}
+      <span class="muted">
+        {players.length}/{max}
+        <!-- (The keys' range as ⚖ Rules › Most players says it: 1 to the most, 1–9 for the first 9 past nine.) -->
+        {lower}s · each color must be unique{inGame ? ` · reordering changes the number keys (${max > 9 ? '1–9, the first 9 only' : `1–${max}`})` : ''}
+      </span>
+      {#if players.length >= max && onraise}
+        <button class="small" onclick={onraise} title="⚖ Rules › Most {lower}s">Raise Most {lower}s to {max + 1}</button>
+      {/if}
+    </div>
+  {/if}
   {#if sameNames.length}
     <!-- Allowed (it's their name), but the scoreboard and the log can't tell them apart. -->
     <p class="warn small same" role="status">
