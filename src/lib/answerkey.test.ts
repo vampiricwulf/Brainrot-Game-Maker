@@ -500,4 +500,24 @@ describe('what the cards hold (🙈 covered items), and 💠 Prizes', () => {
     (g.rounds[1] as FinalRound).answerSlide.elements.push({ ...newTextEl('Yours'), gives: { token: 't' } });
     expect(answerKeyHtml(g)).toMatch(/In plain sight: .+ gives /);
   });
+
+  it('a Slides round’s slides and a board game zone’s screen list their 💠 Prizes, by slide and by zone', () => {
+    const g = game();
+    g.statFields = [{ ...newStatField('Ticket'), id: 't', min: 0 }];
+    const prize = () => ({ ...newTextEl('Yours'), gives: { token: 't' } });
+    const slides = { id: 's', name: 'Intro', mode: 'slides' as const, questionSlide: textSlide('Hi'), extraSlides: [{ ...textSlide('Two'), id: 'x' }] };
+    slides.extraSlides[0].elements.push(prize());
+    const quiet = newBoardGameRound('Race');
+    quiet.zones = [{ id: 'z', name: 'Jail', slide: textSlide('') }];
+    quiet.zones[0].slide.elements.push({ ...prize(), cover: { look: 'card' } });
+    const asks = newBoardGameRound('Rally');
+    asks.zones = [{ id: 'y', name: '', slide: textSlide(''), actions: [{ id: 'a', do: 'question', question: textSlide('Q?'), answer: textSlide('A!') }] }];
+    asks.zones[0].slide.elements.push(prize());
+    g.rounds.push(slides, quiet, asks);
+    const html = answerKeyHtml(g);
+    expect(under(html, 'Intro')).toEqual(['Slide 2: In plain sight: Yours gives 1 Ticket']);
+    expect(under(html, 'Race')).toEqual(['Jail’s screen: Card 1: gives 1 Ticket']);
+    expect(under(html, 'Rally').slice(-1)).toEqual(['Zone’s screen: In plain sight: Yours gives 1 Ticket']);
+    expect(under(html, 'Rally')).toContain('Q?');
+  });
 });

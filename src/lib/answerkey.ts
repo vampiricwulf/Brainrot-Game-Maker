@@ -89,6 +89,10 @@ function cardLines(s: Slide, game: Game, gives: boolean): string[] {
   });
 }
 
+/** Where `s` has 💠 Prizes, what its covered items and prizes hold (cardLines), each line after `where` ("Slide 2: …"). */
+const prizeLines = (s: Slide, game: Game, where: string): string[] =>
+  s.elements.some((el) => el.gives) ? cardLines(s, game, true).map((l) => `${where}: ${l}`) : [];
+
 /**
  * A clue's question (all its question slides, each with what its cards hold: cardLines), with its multiple choices under
  * it. `gives`: its pictures may be 💠 Prizes (a tile's, not a 💰 Everyone wagers one; a Final's).
@@ -201,13 +205,22 @@ export function answerKeyHtml(game: Game, { used = {}, beforeStart = false }: { 
       );
     } else if (isBoardGame(r)) {
       const list = askedIn('round', r.id);
-      parts.push(`<h2>${name}</h2>${list.length ? askedTable(list, game) : '<p class="muted">Board game round: no questions to list.</p>'}`);
+      // (Its zones' screens' 💠 Prizes, a line each.)
+      const zones = r.zones.flatMap((z) => prizeLines(z.slide, game, `${z.name.trim() || 'Zone'}’s screen`));
+      parts.push(
+        `<h2>${name}</h2>${list.length ? askedTable(list, game) : zones.length ? '' : '<p class="muted">Board game round: no questions to list.</p>'}` +
+          (zones.length ? `<p>${cell(zones.join('\n'))}</p>` : ''),
+      );
     } else if (isRpg(r)) {
       // (Its world's questions: several rounds can play one world, so they're listed once, after the rounds.)
       const world = game.worlds?.find((w) => w.id === r.world);
       const says = world && askedIn('world', world.id).length ? `its questions are under World: ${esc(world.name)}, below.` : 'no questions to list.';
       parts.push(`<h2>${name}</h2><p class="muted">RPG round: ${says}</p>`);
-    } else parts.push(`<h2>${name}</h2><p class="muted">Slides: no clues to list.</p>`);
+    } else {
+      // (Its slides' 💠 Prizes, a line each.)
+      const lines = questionSlides(r).flatMap((s, i) => prizeLines(s, game, `Slide ${i + 1}`));
+      parts.push(`<h2>${name}</h2>${lines.length ? `<p>${cell(lines.join('\n'))}</p>` : '<p class="muted">Slides: no clues to list.</p>'}`);
+    }
   });
   for (const w of game.worlds ?? []) {
     const list = askedIn('world', w.id);
