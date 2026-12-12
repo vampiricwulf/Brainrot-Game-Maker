@@ -59,6 +59,16 @@ export const FLOW = {
   nextTurn: { label: 'Next turn ▶', title: 'The next player’s turn', anyway: 'Next turn anyway' },
 } as const satisfies Record<string, FlowVerb | ((...args: never[]) => FlowVerb)>;
 
+/** "Don't ask about opening the buzzers again this game", by kind: what each kind is called. */
+const QUIET = {
+  landing: 'landings',
+  roll: 'rolling',
+  buzzers: 'opening the buzzers',
+  tool: 'a tile’s wheel or dice',
+  answers: 'typed answers still coming',
+} as const;
+const dontAsk = (what: string) => `Don’t ask about ${what} again this game`;
+
 /** The check before going on (pressing the blue button with something left): its own words. */
 export const CHECK = {
   /** Its heading when what's left is the box's normal next step. */
@@ -73,15 +83,19 @@ export const CHECK = {
   comesOnce: 'comes once this is done',
   /** An item done elsewhere keeps its line. */
   done: '✓ Done',
-  /** "Don't ask about opening the buzzers again this game", by kind. */
-  quiet: {
-    landing: 'landings',
-    roll: 'rolling',
-    buzzers: 'opening the buzzers',
-    tool: 'a tile’s wheel or dice',
-    answers: 'typed answers still coming',
-  },
-  dontAsk: (what: string) => `Don’t ask about ${what} again this game`,
+  quiet: QUIET,
+  dontAsk,
+  /** A kind's tick in the check: landings say what it costs (HOST-UX-SPEC 1.3). */
+  tick: (kind: keyof typeof QUIET): string => (kind === 'landing' ? `${dontAsk(QUIET.landing)}: Next turn ▶ will skip them` : dontAsk(QUIET[kind])),
+  /** Said (to screen readers) once it's ticked. */
+  ticked: (kind: keyof typeof QUIET): string =>
+    kind === 'landing' ? 'Landings won’t be asked about: Next turn ▶ skips their actions' : `Won’t ask about ${QUIET[kind]} again this game`,
+  /**
+   * The toast at Next turn ▶ when a landing (or what was passed) isn't asked about and its actions didn't run: `whose` is
+   * “Coin’s”, “Start’s and Coin’s”, or (a secret space in one window) “A space’s”; `one`: a single space.
+   */
+  skipped: (whose: string, one: boolean): string =>
+    `${whose} actions didn’t run (landings aren’t asked about). Ctrl+Z, then ${one ? 'its' : 'their'} buttons in the turn box`,
   /** The blue button's tooltip: how to skip asking. */
   shiftClick: 'Shift+click: go on without asking',
   /** A stage click that opened it, in two windows: a note at the pointer. */

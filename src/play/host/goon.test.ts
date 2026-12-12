@@ -44,6 +44,7 @@ import {
   headingOf,
   inside,
   leftNow,
+  quietSkips,
   mayAsk,
   likelyVerdict,
   mainQuick,
@@ -2274,9 +2275,14 @@ describe('a board game’s turn (3.4 L)', () => {
     items = land([{ id: '1', do: 'score', amount: 100, who: 'ask' }]);
     expect(lines(items)).toEqual([['first: Ann landed on ?: its actions haven’t run (+$100 to Ann).', '▶ Run its actions ▶ next turn ⏎ · go']]);
     expect(lines(turn(at({ dual: true })).items)[0][0]).toBe('first: Ann landed on Lucky: its actions haven’t run (+$100 to Ann).');
-    // Silenced for the game: it doesn't ask.
+    // Silenced for the game: it doesn't ask, and going on says what didn't run (HOST-UX-SPEC 1.3), the secret space unnamed.
+    expect(quietSkips(at(), turn(at()).st)).toEqual([]);
     s.goonQuiet = ['landing'];
     expect(turn(at()).items).toEqual([]);
+    expect(quietSkips(at(), turn(at()).st)).toEqual(['A space’s actions didn’t run (landings aren’t asked about). Ctrl+Z, then its buttons in the turn box']);
+    expect(quietSkips(at({ dual: true }), turn(at()).st)).toEqual([
+      'Lucky’s actions didn’t run (landings aren’t asked about). Ctrl+Z, then its buttons in the turn box',
+    ]);
   });
 
   it('what a move passed is owed too: passing alone asks; passing and landing are one item naming both; run, it’s gone (HOST-UX-SPEC 1.1)', () => {
@@ -2320,6 +2326,12 @@ describe('a board game’s turn (3.4 L)', () => {
     coin.onLand = [{ id: 'c', do: 'score', amount: 100, who: 'ask' }];
     expect(lines(turn(at()).items)[0][0]).toBe('first: Ann passed a space and landed on Coin: their actions haven’t run (+$200 to Ann, +$100 to Ann).');
     expect(lines(turn(at({ dual: true })).items)[0][0]).toMatch(/^first: Ann passed Bonus and landed on Coin/);
+    // Silenced: what was passed is said with the landing, as they didn't run.
+    s.goonQuiet = ['landing'];
+    expect(quietSkips(at({ dual: true }), turn(at()).st)).toEqual([
+      'Bonus’s and Coin’s actions didn’t run (landings aren’t asked about). Ctrl+Z, then their buttons in the turn box',
+    ]);
+    s.goonQuiet = [];
     // A move back passes nothing.
     bs().last = { ...bs().last!, back: true };
     coin.onLand = [];

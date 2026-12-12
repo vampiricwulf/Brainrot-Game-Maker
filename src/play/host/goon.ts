@@ -125,6 +125,8 @@ export type LeftItem = {
   enterSay?: string;
   /** Set by mergeItems once it's done elsewhere: its ticked line. */
   done?: string;
+  /** What's said when its kind is silenced and going on skips it (quietSkips): a landing's “Coin’s actions didn’t run…”. */
+  skipSay?: string;
 };
 
 /**
@@ -2197,10 +2199,13 @@ function landingItems(c: GoCtx, t: Turn): LeftItem[] {
   const instantAll = !decides && all.every(instant);
   // (An action for the players picked, with nobody picked: their number first, then Enter.)
   const pick = all.some((a) => 'who' in a && a.who === 'selected') && !c.selected.length ? 'Pick who it’s for first (1–9)' : undefined;
+  // (Skipped, its kind silenced: “Coin’s actions didn’t run…”, a secret space “A space’s”.)
+  const skipWhose = andList(owing.map((id) => (shownOf(id) === '?' ? 'a space’s' : `${shownOf(id)}’s`)));
   const base = {
     id: 'landing',
     kind: 'first' as const,
     quiet: 'landing' as const,
+    skipSay: CHECK.skipped(skipWhose.charAt(0).toUpperCase() + skipWhose.slice(1), owing.length === 1),
     anyway: `${FLOW.nextTurn.anyway}: ${whose} actions don’t run`,
     ...(pick ? { enterSay: 'Pick who it’s for first: their number, then Enter' } : {}),
   };
@@ -2246,7 +2251,7 @@ function landingItems(c: GoCtx, t: Turn): LeftItem[] {
   // (Passed, a secret space not shown yet is “a space”; the space landed on is said where it was landed on.)
   const passedNames = passes.filter((s) => s.id !== last.landed).map((s) => (shownOf(s.id) === '?' ? 'a space' : shownOf(s.id)));
   const did = [
-    ...(passedNames.length ? [`passed ${nameList(passedNames)}`] : []),
+    ...(passedNames.length ? [`passed ${andList(passedNames)}`] : []),
     ...(sp && (landList.length || passes.some((s) => s.id === sp.id)) ? [`landed on ${shown}`] : []),
   ].join(' and ');
   const text =
@@ -2287,6 +2292,9 @@ function landScoreItems(c: GoCtx): LeftItem[] {
     };
   });
 }
+
+/** Spaces in a sentence: “Start”, “Start and Coin”, “Start, Bank and Coin” (never “&”: it reads as one name). */
+const andList = (xs: string[]): string => (xs.length < 2 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
 
 const decideWord = (a: Action) => (a.do === 'dice' ? 'roll' : a.do === 'wheel' ? 'spin' : 'question');
 
@@ -2382,7 +2390,12 @@ export function doneSay(c: GoCtx, id: string): string | undefined {
   // (The last mover removed from the show while the check was open: the move left is nobody's.)
   if (id === 'move' || id === 'way') return `${t.last?.playerId ? name(c, t.last.playerId) : who} moved`;
   if (id === 'landing') {
-    const sp = t.last?.landed;
+    // (What the move passed ran too: several spaces' are “their”.)
+    const last = t.last;
+    const ran = new Set((Array.isArray(last?.ranPass) ? last.ranPass : []).map((k) => k.split('/')[0]));
+    if (last?.landed && (spaceById(t.round, last.landed)?.onLand?.length || !ran.size)) ran.add(last.landed);
+    if (ran.size > 1) return 'Their actions ran';
+    const sp = [...ran][0];
     const shown = sp ? spaceSay(c, t, sp) : '?';
     return shown === '?' ? 'Its actions ran' : `${shown}’s actions ran`;
   }
@@ -2392,6 +2405,20 @@ export function doneSay(c: GoCtx, id: string): string | undefined {
 
 /** What going on by `step` would skip or lose now, but the kinds silenced this game. */
 export function leftNow(c: GoCtx, step: Step): LeftItem[] {
+  return allLeft(c, step).filter((i) => !quieted(c, i));
+}
+
+/**
+ * What going on by `step` now passes over without a word because its kind is silenced this game, said (HOST-UX-SPEC
+ * 1.3): a landing's actions (and what the move passed) that won't run, “Coin’s actions didn’t run (landings aren’t asked
+ * about). Ctrl+Z, then its buttons in the turn box”.
+ */
+export function quietSkips(c: GoCtx, step: Step): string[] {
+  return allLeft(c, step).flatMap((i) => (quieted(c, i) && i.skipSay ? [i.skipSay] : []));
+}
+
+/** What going on by `step` would skip or lose now, the silenced kinds too. */
+function allLeft(c: GoCtx, step: Step): LeftItem[] {
   const all =
     step.id === 'reveal'
       ? [...toolGateItems(c), ...partnerPlayItems(c), ...buzzItems(c), ...answersItems(c), ...cardItems(c)]
@@ -2418,7 +2445,7 @@ export function leftNow(c: GoCtx, step: Step): LeftItem[] {
                         : step.id === 'turn'
                           ? [...turnItems(c), ...landScoreItems(c), ...rankItems(c)]
                           : [];
-  return all.filter((i) => !quieted(c, i));
+  return all;
 }
 
 /**

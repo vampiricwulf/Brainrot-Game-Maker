@@ -173,7 +173,12 @@ small card opens in the panel with a button to fix each one.
   status line instead, and `Esc` again closes it without it.
 - `Shift`+click on the blue button skips the check.
 - "Don't ask about … again this game" turns one kind of check off. The keys window (`?`) lists what's off, with
-  **Ask again**.
+  **Ask again**. For a board game's landings it says what it costs ("Next turn ▶ will skip them"): from then on
+  **Next turn ▶** goes on without running a landing's actions (or what the move passed), and a toast says so each time
+  ("Coin’s actions didn’t run (landings aren’t asked about). Ctrl+Z, then its buttons in the turn box"; in one window
+  a secret space is "A space").
+- After you pick something inside the check (the way at a fork, say) and it stays open, the keys go back to the check
+  itself: `Enter` presses its ⏎ button. A tick box or button you reached with `Tab` still takes `Enter` and `Space`.
 
 Other questions (Exit, leaving a round, Rematch) appear in a strip above the fixed bar (in one window over the tools row, so the stage keeps its size; Tab skips the tools under it until you answer). Nothing pops up over the stage.
 

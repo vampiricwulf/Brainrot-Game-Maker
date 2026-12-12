@@ -17,6 +17,8 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 ### Fixed
 
 - Board game: the check before Next turn ▶ now names what a piece passed as well as where it landed, and its button runs both. A passing bonus was never asked about.
+- Board game: after picking the way at a fork inside the check, Enter runs what the button says.
+- The check's "Don't ask about landings again" says that Next turn ▶ will skip them, and each skipped landing is said.
 
 ## 2026-12-11
 

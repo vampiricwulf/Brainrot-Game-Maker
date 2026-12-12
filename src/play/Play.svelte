@@ -158,6 +158,7 @@
     goOnDecision,
     inside,
     leftNow,
+    quietSkips,
     mainStep,
     onVerb,
     revealStep as revealGoStep,
@@ -3822,7 +3823,10 @@
     partnerTick++;
     const items = asked(source, leftNow(go, st));
     const d = goOnDecision(source, st, items, hideControls, dual);
-    if (d === 'run') return void st.run();
+    if (d === 'run') {
+      sayQuietSkips(st);
+      return void st.run();
+    }
     // (The strip's question, if one asks, goes as its cancel: the strip and the check never show together.)
     partners.keepAsk = null;
     const a = document.activeElement;
@@ -3894,11 +3898,26 @@
       if (q.after) hint(q.after);
       return;
     }
-    if (q.then !== 'go') return;
+    if (q.then !== 'go') return checkKeysBack();
     // Then the step, once nothing's left: a fix that couldn't (it said why), or another item still to do, keeps it open.
     const now = mergeItems(ck.items, asked(ck.openedBy, leftNow(go, ck.step)), (id) => doneSay(go, id));
-    if (todo(now).length) return void (check = { ...(check ?? ck), items: now });
+    if (todo(now).length) {
+      check = { ...(check ?? ck), items: now };
+      return checkKeysBack();
+    }
     takeStep();
+  }
+
+  /**
+   * One of the check's buttons ran and it stays open: the keys go back to the card itself, as when it opened, so Enter is
+   * its main button's again. (Left where they were, the button pressed may go, or turn disabled: the focus rescue then
+   * guessed the tick box, where Enter is the box's own, and nothing happened: a way picked at a fork, then Enter.)
+   */
+  function checkKeysBack(): void {
+    tabbedTo = null;
+    void tick().then(() => {
+      if (check && !check.held) focusQuiet(document.querySelector<HTMLElement>('.play .panel [data-goon]'));
+    });
   }
 
   /** The check's step: "… anyway", or with nothing left, the step itself. */
@@ -3906,14 +3925,21 @@
     const ck = check;
     if (!ck) return;
     closeCheck('step');
+    sayQuietSkips(ck.step);
     ck.step.run();
+  }
+
+  /** Going on by `st` passes over what the check doesn't ask about this game (a landing's actions): it's said, 5 s. */
+  function sayQuietSkips(st: Step): void {
+    const said = quietSkips(go, st);
+    if (said.length) toast(said.join(' · '), 5000);
   }
 
   /** "Don't ask about … again this game": that kind goes from the check, and won't ask again until a new game. */
   function quietKind(kind: QuietKind): void {
     session.goonQuiet = [...new Set([...(session.goonQuiet ?? []), kind])];
     if (check) check = { ...check, items: check.items.filter((i) => i.quiet !== kind) };
-    announce(`Won’t ask about ${CHECK.quiet[kind]} again this game`);
+    announce(CHECK.ticked(kind));
   }
 
   /** The keys window's Ask again: the check asks about that kind again in this game. */

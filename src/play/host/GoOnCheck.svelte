@@ -284,7 +284,7 @@
       <!-- svelte-ignore a11y_click_events_have_key_events -->
       <label class="check tick-row" onclick={tickClick}
         ><input type="checkbox" onchange={(e) => e.currentTarget.checked && onquiet(kind)} />
-        {CHECK.dontAsk(CHECK.quiet[kind])}</label
+        {CHECK.tick(kind)}</label
       >
     {/each}
   </div>
