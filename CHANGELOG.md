@@ -31,8 +31,8 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 - Tokens: in one window, a 🔒 token that can’t be moved (a drag, Give to…, or a prize’s Give) says “That token can’t move” instead of naming who holds it. (f285eacf)
 - 👥 Players: in one window, a player’s ＋ Token… list no longer names a token that a tile’s picture or words give, before viewers have seen it (until someone holds one, or it’s been given as a prize). 💠 Give hands it over once it’s in sight. (ea2cf10a)
-- 👥 Players: in one window, Convert no longer names such a token either, in its list or on its buttons, before viewers have seen it.
-- Object card: in one window, an NPC’s Compare no longer lists such a token before viewers have seen it.
+- 👥 Players: in one window, Convert no longer names a token that a tile’s picture or words give, in its list or on its buttons, before viewers have seen it (until someone holds one, or it’s been given as a prize). (a9185c9f)
+- Object card: in one window, an NPC’s Compare no longer lists a token that a tile’s picture or words give, before viewers have seen it (until someone holds one, or it’s been given as a prize). (a9c848a7)
 
 ## 2026-12-11
 
