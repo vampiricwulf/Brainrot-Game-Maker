@@ -12,7 +12,7 @@
   import { app, hint, toast } from '../../lib/app.svelte';
   import { textOn } from '../../lib/colors';
   import { clickWord, keyNote, touchScreen } from '../../lib/touch.svelte';
-  import { describeAction, needsPlayers, runAction, screenTargetWords, type ActionOn, type RunContext } from '../../lib/actions';
+  import { describeAction, needsPlayers, runAction, screenTargetWords, uniqueAsk, type ActionOn, type RunContext } from '../../lib/actions';
   import { teamsOn } from '../../lib/buzz';
   import { buzzerOn } from '../../lib/remote.svelte';
   import { clampSteps, currentPlayer, MAX_STEPS, spaceById, spaceListShown, spaceShown, unrevealed, waysOn } from '../../lib/boardgame';
@@ -303,6 +303,9 @@
     if (needsPlayers(a, game) && !who) return void hint('Pick who it’s for first');
     // (For the players picked: nobody picked, it does nothing, and the landing isn't run.)
     if ('who' in a && a.who === 'selected' && !selected.length) return void hint('Pick who it’s for first (1–9)');
+    // (A one of a kind for several players: who gets it is picked first, HOST-UX-SPEC 1.10.)
+    const ask = uniqueAsk({ ...ctx, chosen: [who] }, a);
+    if (ask) return void hint(ask);
     const words: [string, string?] = bs ? spaceActText(game, seen, s, a, on, !!ctx.teams, session) : [`${s.name}: ${actText(a, on, game)}`];
     const go = () => runAction({ ...ctx, chosen: [who] }, a, ...words);
     // (The landing's own: it counts as run, for the check before Next turn ▶. A question it put up, for everyone: the
@@ -419,7 +422,7 @@
     {#if card && !boardEdit.on}
       <div bind:this={cardEl} {@attach (el) => el.scrollIntoView({ block: 'nearest' })}>
         {#key card.id}
-          <SpaceCard {game} {session} space={card} {round} {bs} {selected} {turnId} {dual} onclose={() => (space = null)} />
+          <SpaceCard {game} {session} space={card} {round} {bs} {selected} {turnId} {dual} onclose={() => (space = null)} onpick={(p) => (selected = p)} />
         {/key}
         <!-- (A 🤫 card its buttons offer shows here, under it.) -->
         <CardOffers {game} {session} {dual} at="space:{card.id}" />

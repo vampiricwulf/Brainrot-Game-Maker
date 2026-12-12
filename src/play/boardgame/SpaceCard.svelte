@@ -16,7 +16,22 @@
   import { spaceSaid, spaceShown, unrevealed } from '../../lib/boardgame';
   import { spaceSeen } from '../../lib/hidden';
   import { nameList } from '../../lib/session';
-  import { actsShown, decidingAction, playerName, runLanding, runSpace, runZoneAction, sendNow, setSpaceShown, spaceActText, spacePlace } from './bgops';
+  import { logged } from '../../lib/toolset';
+  import {
+    actsShown,
+    decidingAction,
+    landerToPick,
+    markPassRan,
+    passRan,
+    playerName,
+    runLanding,
+    runSpace,
+    runZoneAction,
+    sendNow,
+    setSpaceShown,
+    spaceActText,
+    spacePlace,
+  } from './bgops';
   import { offersIn } from '../host/offered.svelte';
 
   let {
@@ -30,6 +45,7 @@
     turnId,
     dual,
     onclose,
+    onpick,
   }: {
     game: Game;
     session: Session;
@@ -48,6 +64,8 @@
      */
     dual: boolean;
     onclose: () => void;
+    /** A landing run here put up a question for everyone with nobody picked: pick these (the lander, HOST-UX-SPEC 1.11). */
+    onpick?: (ids: string[]) => void;
   } = $props();
 
   const who = $derived(selected.length ? selected : turnId ? [turnId] : []);
@@ -69,6 +87,23 @@
   const live = $derived(liveGame(game, session));
   // (One window: a Show / Hide of a map screen names it only once the party has stood on it.)
   const actText = (a: Action, on: ActionOn) => (!dual && screenTargetWords(live, session, a)) || describeAction(live, a, on, teams, dual ? undefined : seen);
+  /**
+   * Its passing buttons count for the last move (as the turn box's Passed buttons do): that move passed this space, or
+   * landed on it (landing counts as passing), didn't go back, and the buttons are for its mover.
+   */
+  const passCounts = $derived.by(() => {
+    const last = bs.last;
+    return !!space && !!last && !last.back && (last.passed.includes(space.id) || last.landed === space.id) && who.includes(last.playerId);
+  });
+
+  /** A landing run here (`run`): a question it put up for everyone, nobody picked, picks who it's for (HOST-UX-SPEC 1.11). */
+  function landing(run: () => string): string {
+    const asked = session.asked?.id;
+    const said = run();
+    const pick = landerToPick(session, asked, who.length === 1 ? who[0] : undefined, selected);
+    if (pick) onpick?.(pick);
+    return said;
+  }
 
   function run(a: Action, on: 'land' | 'pass'): void {
     if (!space) return;
@@ -92,9 +127,37 @@
     // (A one of a kind for several players: who gets it is picked first, 1–9, HOST-UX-SPEC 1.10.)
     const ask = uniqueAsk(ctx, a);
     if (ask) return void toast(ask);
-    const go = () => runAction(ctx, a, ...spaceActText(game, seen, space, a, on, teams, session));
+    const words = spaceActText(game, seen, space, a, on, teams, session);
+    const go = () => runAction(ctx, a, ...words);
     // (Where the turn's move landed: its landing counts as run.)
-    toast(on === 'land' ? runLanding(game, session, space, go) : go(), 3000);
+    if (on === 'land') {
+      const said = landing(() => runLanding(game, session, space, go));
+      return void toast(said, 3000);
+    }
+    // (A passing one for the move that passed (or landed on) this space, for its mover: one step with its mark, as the
+    // turn box's Passed button does, so the check doesn't ask about it again and an Undo takes both back.)
+    if (passCounts && bs.last) {
+      if (passRan(bs.last, space, a)) return void toast('Already run in this move');
+      let said = '';
+      logged(
+        session,
+        words[0],
+        () => {
+          said = go();
+          markPassRan(bs, space, a);
+        },
+        undefined,
+        words[1],
+      );
+      return void toast(said, 3000);
+    }
+    toast(go(), 3000);
+  }
+
+  /** ▶ Run all (or ▶ Start): every landing action, for whoever its buttons are for. */
+  function runAll(s: BoardSpace): void {
+    const said = landing(() => runSpace(game, session, app.live, s, who, 'onLand', !dual));
+    toast(said, 3000);
   }
 
   /** A zone's button, for the selected players, else whoever's turn it is: its 🤫 offer waits under this card. */
@@ -175,7 +238,7 @@
         {#if land.length > 1}
           <button
             class="small"
-            onclick={() => toast(runSpace(game, session, app.live, space, who, 'onLand', !dual), 3000)}
+            onclick={() => runAll(space)}
             title={land.some(decidingAction) ? 'Its roll (or spin, or question) first: then press the outcome it comes to' : 'Every landing action, in order'}
             >▶ {land.some(decidingAction) ? 'Start' : 'Run all'}</button
           >
@@ -185,7 +248,12 @@
     {#if pass.length}
       <div class="row">
         <span class="muted small">Passing it:</span>
-        {#each pass as a (a.id)}<button class="small" onclick={() => run(a, 'pass')}>{actText(a, 'pass')}</button>{/each}
+        {#each pass as a (a.id)}{@const ran = passCounts && passRan(bs.last, space, a)}<button
+            class="small"
+            disabled={ran}
+            title={ran ? 'Run in this move' : undefined}
+            onclick={() => run(a, 'pass')}>{ran ? '✓ ' : ''}{actText(a, 'pass')}</button
+          >{/each}
       </div>
     {/if}
     {#if !space.onLand?.length && !space.onPass?.length}<span class="muted small">No buttons on this space.</span>{/if}

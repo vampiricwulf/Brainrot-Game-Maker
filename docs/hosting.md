@@ -852,9 +852,11 @@ Each turn:
    `D` rolls those, and the move waits until they're put away (`Esc` or **Next ▶**); a side wheel the same, with `W`.
 2. **▶ Move** (`Enter`, or click the landed dice). At a fork, click the way to go.
 3. Run the space's actions from the landing box, and the "when passed" ones of the spaces the move passed ("Passed
-   Start: +$200"). Once a button there has run, it's ticked (✓) and can't be pressed twice in that move. A question
-   the landing puts up for everyone starts with the player who landed picked (if nobody else is), so ✔ marks them at
-   once; press another number for someone else.
+   Start: +$200"). Once a passing button there has run, it's ticked (✓) and can't be pressed twice in that move (the
+   same on the space's card, for the player who moved); the landing's own buttons can be pressed again. A question the
+   landing puts up for everyone starts with the player who landed picked (if nobody else is), so ✔ marks them at once,
+   whether it's run from the landing box, the space's card or its right-click menu; press another number for someone
+   else.
 4. **Next turn ▶** (`N`), the blue button. It asks first if the turn isn't played yet, or if a space passed or landed on
    still has actions that haven't run ("Ann passed Start and landed on Coin: their actions haven’t run"): its button
    runs them all, passing first, each one step for `Ctrl+Z`, then goes on.

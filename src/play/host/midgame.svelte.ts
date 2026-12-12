@@ -363,7 +363,9 @@ export function createMidgame(host: MidgameHost) {
     for (const s of passOwed(round, bs)) said.push(runSpace(game, session, app.live, s, [last.playerId], 'onPass', !dual, selected));
     const sp = last.landed ? round.spaces.find((x) => x.id === last.landed) : undefined;
     const asked = session.asked?.id;
-    if (sp?.onLand?.length && !landingRan(session, last)) said.push(runSpace(game, session, app.live, sp, [last.playerId], 'onLand', !dual, selected));
+    // (Not after a passing action moved the piece on: the next check asks about where it is now.)
+    if (sp?.onLand?.length && bs.last === last && !landingRan(session, last))
+      said.push(runSpace(game, session, app.live, sp, [last.playerId], 'onLand', !dual, selected));
     // (A question it put up, for everyone: the lander picked, so ✔ marks them.)
     const pick = landerToPick(session, asked, last.playerId, selected);
     if (pick) host.selected = pick;

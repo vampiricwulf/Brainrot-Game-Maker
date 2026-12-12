@@ -394,6 +394,7 @@
   import {
     boardNow,
     isMover,
+    landerToPick,
     moveCounts,
     moveNow,
     moverResult,
@@ -6375,7 +6376,12 @@
           {
             label: `▶ Run its landing actions for ${them}`,
             disabled: !movers.length || !sp.onLand?.length,
-            onclick: () => toast(runSpace(game, session, app.live, sp, movers, 'onLand', !dual), 3000),
+            onclick: () => {
+              // (A question it put up for everyone, nobody picked: who it ran for is picked, so ✔ marks them, HOST-UX-SPEC 1.11.)
+              const asked = session.asked?.id;
+              toast(runSpace(game, session, app.live, sp, movers, 'onLand', !dual), 3000);
+              selected = landerToPick(session, asked, movers.length === 1 ? movers[0] : undefined, selected) ?? selected;
+            },
           },
           {
             label: '👁 Show to viewers',

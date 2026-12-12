@@ -773,6 +773,30 @@ try {
     );
     await page.keyboard.press('Control+z'); // the turn
     await page.locator('.stage .turn-banner', { hasText: 'Player 2' }).waitFor();
+    // Pressed on Start's own card instead: it counts for the move as the turn box's does (ticked there and on the card),
+    // so N asks nothing and the $100 is given once.
+    await page.keyboard.press('Control+z'); // the check's points
+    await page.locator('.acts').getByRole('button', { name: '+$100', exact: true }).waitFor();
+    await page.getByLabel("Open a space's card").selectOption({ label: 'Start' });
+    const startCard = page.getByRole('dialog', { name: 'Space: Start' });
+    const cardPass = startCard.getByRole('button', { name: /\+\$100/ });
+    await cardPass.click();
+    await until(async () => (await cardPass.innerText()).startsWith('✓'), 'the card’s passing button is ticked once pressed');
+    assert(
+      (await cardPass.isDisabled()) && (await passBtn.innerText()).startsWith('✓') && (await passBtn.isDisabled()),
+      `Start’s card’s +$100 counts for the move: ticked on the card and in the turn box (${await passBtn.innerText()})`,
+    );
+    await page.keyboard.press('Escape');
+    await startCard.waitFor({ state: 'detached' });
+    await page.keyboard.press('n');
+    await page.locator('.stage .turn-banner:not(:has-text("Player 2"))').waitFor();
+    const twice = await page.locator('.stage .strip .card').nth(1).innerText();
+    assert(
+      twice.includes('$100') && !twice.includes('$200') && !(await goOnCheck(page).count()),
+      `then N asks nothing about passing Start, and the $100 was given once (${twice.replace(/\s+/g, ' ')})`,
+    );
+    await page.keyboard.press('Control+z'); // the turn
+    await page.locator('.stage .turn-banner', { hasText: 'Player 2' }).waitFor();
   }
 
   // Ctrl+Z undoes the last move.
@@ -2162,6 +2186,21 @@ try {
   await until(async () => !(await qp.locator('[data-asked]').count()), 'the question taken back');
   if ((await chipQ('p1').getAttribute('aria-pressed')) === 'true') await chipQ('p1').click();
   await until(async () => (await chipQ('p1').getAttribute('aria-pressed')) === 'false', 'nobody picked');
+  // Run from Quiz's own card: the same (and its Ctrl+Z takes the question back, the landing not run).
+  await qp.getByLabel("Open a space's card").selectOption({ label: 'Quiz' });
+  const quizCard = qp.getByRole('dialog', { name: 'Space: Quiz' });
+  await quizCard.getByRole('button', { name: 'Ask the question', exact: true }).click();
+  await until(async () => (await chipQ('p1').getAttribute('aria-pressed')) === 'true', 'Ann, who landed, is picked');
+  assertEq(await chipQ('p2').getAttribute('aria-pressed'), 'false', 'run from Quiz’s card: Ann, who landed, is picked');
+  await until(async () => (await rightQ.innerText()).includes('Ann'), '✔ names Ann');
+  assert(true, 'and ✔ names her');
+  await quizCard.getByRole('button', { name: 'Close' }).click();
+  await quizCard.waitFor({ state: 'detached' });
+  await blurQ();
+  await qp.keyboard.press('Control+z');
+  await until(async () => !(await qp.locator('[data-asked]').count()), 'the question taken back');
+  if ((await chipQ('p1').getAttribute('aria-pressed')) === 'true') await chipQ('p1').click();
+  await until(async () => (await chipQ('p1').getAttribute('aria-pressed')) === 'false', 'nobody picked');
   await blurQ();
   await qp.keyboard.press('n');
   await goOnCheck(qp, { ready: true }).waitFor();
@@ -2172,6 +2211,90 @@ try {
   await until(async () => (await rightQ.innerText()).includes('Ann'), '✔ names Ann');
   assert(true, 'and ✔ names her');
   await ctxQ.close();
+
+  section('The turn box’s one of a kind asks who gets it; a passing Move in the check leaves the old landing (HOST-UX-SPEC 1.1, 1.10)');
+  // Gem's landing gives the one-of-a-kind Crown to the players picked: with Ann and Bob picked, its button in the turn
+  // box asks who gets it; with Ann alone it gives it. Then Bob passes Spring (Move +2 when passed) and lands on Coin
+  // (+$50): the check's Run moves him on to Far, and Coin's landing doesn't run (he isn't on it); N then names Far.
+  const crownGame = {
+    ...g,
+    id: 'g_board_crown',
+    title: 'Board crown',
+    statFields: [{ id: 'f_crown', name: 'Crown', type: 'number', start: 0, min: 0, max: 1, unique: true, audience: 'sheet', display: 'counter' }],
+    rounds: [
+      {
+        ...board,
+        id: 'r_crown',
+        mover: { kind: 'dice', dice: 'd6' },
+        spaces: [
+          sp('c0', 'Start', 200, 300, ['c1']),
+          sp('c1', 'Gem', 400, 300, ['c2'], { onLand: [{ id: 'cg', do: 'stat', field: 'f_crown', op: 'add', amount: 1, who: 'selected' }] }),
+          sp('c2', 'Spring', 600, 300, ['c3'], { onPass: [{ id: 'cs', do: 'steps', steps: 2, who: 'ask' }] }),
+          sp('c3', 'Coin', 800, 300, ['c4'], { onLand: [{ id: 'cc', do: 'score', amount: 50, who: 'ask' }] }),
+          sp('c4', 'Plain', 1000, 300, ['c5']),
+          sp('c5', 'Far', 1200, 300, ['c6'], { onLand: [{ id: 'cf', do: 'score', amount: 25, who: 'ask' }] }),
+          // (Not the end: reaching the last space finishes the race.)
+          sp('c6', 'End', 1400, 300, []),
+        ],
+      },
+    ],
+  };
+  const crownFile = resultsPath('boardgame-crown.json');
+  writeFileSync(crownFile, JSON.stringify(crownGame));
+  const ctxC = await browser.newContext({ viewport: { width: 1500, height: 1000 } });
+  const cp = await ctxC.newPage();
+  cp.on('pageerror', (e) => errors.push(`[crown] ${e.message}`));
+  await cp.goto(pathToFileURL(file).href);
+  await openGameFile(cp, crownFile);
+  await cp.getByText(/^Opened “/).waitFor();
+  await cp.getByRole('button', { name: '▶ Play' }).click();
+  await cp.getByRole('button', { name: 'Start game ▶' }).click();
+  await cp.locator('.bh').waitFor();
+  if (await stageBoxIn(cp).locator('.title-card').count()) await stageBoxIn(cp).locator('.title-card').click();
+  const blurC = () => cp.evaluate(() => /** @type {HTMLElement | null} */ (document.activeElement)?.blur?.());
+  const chipC = (id) => cp.locator(`.bh [data-board-players] [data-player-id="${id}"]`);
+  const toastC = () => toastsIn(cp).innerText();
+  await cp.getByLabel('Steps').fill('1');
+  await cp.getByLabel('Steps').press('Enter');
+  const crownBtn = cp.locator('.bh [data-landing]').getByRole('button', { name: /Crown \+1/ });
+  await crownBtn.waitFor();
+  await chipC('p1').click();
+  await chipC('p2').click();
+  await until(async () => (await chipC('p2').getAttribute('aria-pressed')) === 'true', 'Ann and Bob picked');
+  await crownBtn.click();
+  await until(async () => (await toastC()).includes('Pick who gets Crown first'), 'the turn box’s Crown +1 asks');
+  const crowned = async () => (await cp.locator('.stage .strip .card').allInnerTexts()).join(' ').includes('Crown');
+  assert(!(await crowned()), 'Crown +1 in the turn box with Ann and Bob picked asks “Pick who gets Crown first” and gives nobody the Crown');
+  await chipC('p2').click();
+  await until(async () => (await chipC('p2').getAttribute('aria-pressed')) === 'false', 'Bob let go');
+  await crownBtn.click();
+  await until(async () => !(await toastC()).includes('Pick who'), 'Crown +1 runs');
+  assert((await toastC()).includes('Crown'), `with Ann alone picked it gives her the Crown (${await toastC()})`);
+  await chipC('p1').click();
+  await until(async () => (await chipC('p1').getAttribute('aria-pressed')) === 'false', 'nobody picked');
+  await blurC();
+  await cp.keyboard.press('n');
+  await cp.locator('.stage .turn-banner', { hasText: 'Bob' }).waitFor();
+  await cp.getByLabel('Steps').fill('3');
+  await cp.getByLabel('Steps').press('Enter');
+  await blurC();
+  await cp.keyboard.press('n');
+  // (“Moving…” while the piece is still on its way.)
+  await checkItem(cp, 'landing').filter({ hasText: 'Coin' }).waitFor();
+  await goOnCheck(cp, { ready: true }).waitFor();
+  const owesC = await checkItem(cp, 'landing').innerText();
+  assert(owesC.includes('Spring') && owesC.includes('Coin'), `N asks about passing Spring and landing on Coin (${owesC})`);
+  await cp.keyboard.press('Enter');
+  await cp.locator('.bh [data-landing]', { hasText: 'Landed on Far' }).waitFor();
+  await cp.waitForTimeout(800);
+  const bobC = await cp.locator('.stage .strip .card').nth(1).innerText();
+  assert(!bobC.includes('$50') && !bobC.includes('$75'), `Coin’s landing doesn’t run once Spring moved Bob off it (${bobC.replace(/\s+/g, ' ')})`);
+  await blurC();
+  await cp.keyboard.press('n');
+  await checkItem(cp, 'landing').filter({ hasText: 'Far' }).waitFor();
+  const farC = await checkItem(cp, 'landing').innerText();
+  assert(farC.includes('Far') && !farC.includes('Coin'), `and N then asks about Far, where he is (${farC})`);
+  await ctxC.close();
 
   section('How to win: hidden until the host shows it, behind 🫣 Peek in one window (MERGES-3-SPEC §W)');
   // One window (the panel is on stream), each game in its own context. RULE is in no sample.
