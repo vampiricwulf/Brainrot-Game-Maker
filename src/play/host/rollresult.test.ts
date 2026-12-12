@@ -9,7 +9,7 @@ import { copyActions } from '../../lib/listedit';
 import { resultGaps, validate } from '../../lib/validate';
 import { newRpgRound } from '../../lib/rpg';
 import { newWheel } from '../../lib/tools';
-import { goToRound, newSession } from '../../lib/session';
+import { goToRound, newSession, score } from '../../lib/session';
 import { newLive } from '../../lib/live';
 import { quickDice, rollDice } from '../../lib/overlay';
 import { redoAction, stepText, undoAction } from '../../lib/toolset';
@@ -283,5 +283,38 @@ describe('a roll’s results in a show (HOST-UX-SPEC 3.4)', () => {
     migrateGame(g);
     const zones = (g.rounds[0] as typeof round).zones;
     expect(zones.map((z) => z.leaveEndsTurn)).toEqual([undefined, true]);
+  });
+});
+
+describe('a roll’s result for “Host picks who” with nobody to go to (HOST-UX-SPEC 4.3)', () => {
+  it('the dice stay up and it asks who; picked, the same press runs it for them and the dice go', () => {
+    const game = newGame();
+    game.players = ['Ann', 'Bob'].map((name, i) => ({ id: 'ab'[i], name, color: '#e6194b' }));
+    const session = newSession(game);
+    goToRound(session, game, 0);
+    const live = newLive();
+    rollDice(live, session, quickDice(6, 1));
+    const o = live.overlay as Extract<typeof live.overlay, { kind: 'dice' }>;
+    o.results = [{ id: 'r', min: 1, actions: [{ id: 'p', do: 'score', amount: 7, who: 'ask' }] }];
+    o.roll = { dice: [{ sides: 6, value: 3 }], total: 3 };
+    const where = { game, session, live, selected: [] as string[], teams: false, dual: false };
+    expect(runRollResult(where)).toBe('Pick who it’s for first (1–9), then press again');
+    expect([live.overlay, score(session, 'a'), score(session, 'b')]).toEqual([o, 0, 0]);
+    runRollResult({ ...where, selected: ['b'] });
+    expect([live.overlay, score(session, 'a'), score(session, 'b')]).toEqual([null, 0, 7]);
+  });
+
+  it('a row with nobody to pick (everyone, or nothing for players) still runs at once', () => {
+    const game = newGame();
+    game.players = ['Ann', 'Bob'].map((name, i) => ({ id: 'ab'[i], name, color: '#e6194b' }));
+    const session = newSession(game);
+    goToRound(session, game, 0);
+    const live = newLive();
+    rollDice(live, session, quickDice(6, 1));
+    const o = live.overlay as Extract<typeof live.overlay, { kind: 'dice' }>;
+    o.results = [{ id: 'r', min: 1, actions: [{ id: 'p', do: 'score', amount: 7, who: 'all' }] }];
+    o.roll = { dice: [{ sides: 6, value: 3 }], total: 3 };
+    runRollResult({ game, session, live, selected: [], teams: false, dual: false });
+    expect([live.overlay, score(session, 'a'), score(session, 'b')]).toEqual([null, 7, 7]);
   });
 });

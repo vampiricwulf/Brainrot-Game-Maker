@@ -1,11 +1,11 @@
 // A 🎲 Roll dice button's results in a show (HOST-UX-SPEC 3.4): once the dice land, the row its total falls in is the
 // blue button's ("▶ 5 or more: Send to Bonus"), run as one step for whoever the roll was for, the dice put away; the
 // board game's stage says what came of it ("Ann rolled 5: escape"; no row: "Ann rolled 3").
-import { panelWords, runAction, stepWords, type RunContext } from '../../lib/actions';
+import { needsPlayers, panelWords, runAction, stepWords, type RunContext } from '../../lib/actions';
 import type { Live, Overlay } from '../../lib/live';
 import { logged } from '../../lib/toolset';
 import { nameList, playerName } from '../../lib/session';
-import { resultFor, type Game, type RollResult, type Session } from '../../lib/model';
+import { resultFor, type Game, type RollResult, type Session, type Who } from '../../lib/model';
 import { currentPlayer } from '../../lib/boardgame';
 import { boardNow, cutSaid, selfRuns } from '../boardgame/bgops';
 import { rpgNow } from '../rpg/hostops';
@@ -64,10 +64,17 @@ export function runRollResult(w: ResultWhere): string | null {
   const r = rollRow(live.overlay);
   if (!r) return null;
   const { o, total, row } = r;
-  live.overlay = null;
   const { round, bs } = boardNow(game, session);
   const turn = bs ? currentPlayer(bs) : undefined;
   const who = o.tagged?.length ? [...o.tagged] : turn ? [turn] : [];
+  // (A button for "Host picks who" or the selected players, and nobody it could go to: the dice stay up, so a player
+  // picked and the same press runs it for them, HOST-UX-SPEC 4.3.)
+  const forPicked = (a: RollResult['actions'][number]) => {
+    const w = (a as { who?: Who }).who ?? 'ask';
+    return (w === 'ask' || w === 'selected') && needsPlayers(a, game);
+  };
+  if (row && !who.length && !selected.length && row.actions.some(forPicked)) return 'Pick who it’s for first (1–9), then press again';
+  live.overlay = null;
   const names = nameList(who.map((id) => playerName(session, id)));
   const say = (text: string) => {
     if (!bs) return;
