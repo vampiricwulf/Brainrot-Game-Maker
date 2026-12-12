@@ -1,12 +1,14 @@
 // A roll's results (HOST-UX-SPEC 3.4): the model's rows and their repair, every reader of a round's buttons seeing a row's
 // own list, the checklist's words, the run, the stage's line; a zone whose Leaving ends the turn.
 import { describe, expect, it } from 'vitest';
-import { migrateGame, newGame, resultFor, type Action, type Game, type RollResult } from '../../lib/model';
+import { migrateGame, newGame, newImageEl, resultFor, type Action, type Game, type RollResult } from '../../lib/model';
 import { newBoardGameRound, nextTurn, turnPlayed } from '../../lib/boardgame';
 import { boardActions, placeButtons } from '../../lib/boardlists';
 import { allActions } from '../../lib/refs';
 import { copyActions } from '../../lib/listedit';
-import { resultGaps } from '../../lib/validate';
+import { resultGaps, validate } from '../../lib/validate';
+import { newRpgRound } from '../../lib/rpg';
+import { newWheel } from '../../lib/tools';
 import { goToRound, newSession } from '../../lib/session';
 import { newLive } from '../../lib/live';
 import { quickDice, rollDice } from '../../lib/overlay';
@@ -101,6 +103,41 @@ describe('a roll’s results: the rows (HOST-UX-SPEC 3.4)', () => {
     expect(resultGaps(dice([{ id: 'a', min: 6, actions: [] }], '2d6'))[0].text).toBe('Roll 2d6: totals 2 to 5 have no result');
     expect(resultGaps(dice([{ id: 'a', actions: [] }]))).toEqual([]);
     expect(resultGaps({ ...dice([{ id: 'a', min: 6, actions: [] }]), diceId: 'saved' })).toEqual([]);
+  });
+
+  it('the checklist says it for a roll on an adventure object (a hidden one’s hushed) and a wheel slice', () => {
+    const g = newGame();
+    const r = newRpgRound(g, 'Quest');
+    g.rounds.push(r);
+    const screen = g.worlds![0].maps[0].screens[0];
+    screen.name = 'Cave';
+    const rows = (): RollResult[] => [
+      { id: 'a', min: 5, actions: [] },
+      { id: 'b', min: 4, max: 6, actions: [] },
+    ];
+    const npc = { ...newImageEl('m'), name: 'Troll', role: { class: 'npc' as const, actions: [dice(rows())] } };
+    screen.slide.elements.push(npc);
+    const lines = (from: string) =>
+      validate(g)
+        .filter((p) => p.text.includes(from) && p.text.includes('Roll d6'))
+        .map((p) => [p.text, p.level, p.quiet?.text]);
+    expect(lines('Troll')).toEqual([
+      ['Quest: a roll on “Troll” on “Cave”: Roll d6: totals 1 to 3 have no result', 'info', undefined],
+      ['Quest: a roll on “Troll” on “Cave”: Roll d6: 5 and 6 are in two results (the first wins)', 'warn', undefined],
+    ]);
+    // (A secret object's name, in one window: "a hidden object".)
+    npc.secret = true;
+    expect(lines('Troll').map((l) => l[2])).toEqual([
+      'Quest: a roll on a hidden object on “Cave”: Roll d6: totals 1 to 3 have no result',
+      'Quest: a roll on a hidden object on “Cave”: Roll d6: 5 and 6 are in two results (the first wins)',
+    ]);
+    const w = newWheel('Luck');
+    w.segments[0].actions = [dice(rows())];
+    g.wheels = [w];
+    expect(lines('Wheel “Luck”').map((l) => l[0])).toEqual([
+      'Wheel “Luck”: a slice’s Roll d6: totals 1 to 3 have no result',
+      'Wheel “Luck”: a slice’s Roll d6: 5 and 6 are in two results (the first wins)',
+    ]);
   });
 });
 

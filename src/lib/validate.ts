@@ -409,6 +409,7 @@ export function validate(game: Game, room: Checking = {}): Problem[] {
           for (const p of [
             ...on('a 🤫 card', (says) => cardLines(game, cardsIn(el.role?.actions), says, i, place, room)),
             ...on('a question', (says) => askedProblems(game, asksIn(el.role?.actions), says, i, place, room)),
+            ...on('a roll', (says) => (el.role?.actions ?? []).flatMap((a) => resultGaps(a).map((g) => ({ ...g, text: `${says}: ${g.text}`, tab: i, place })))),
           ]) {
             if (said.has(p.text)) continue;
             said.add(p.text);
@@ -1297,6 +1298,8 @@ export function toolButtonProblems(game: Game, room: CardRoom = {}): Problem[] {
     if (p) out.push({ text: `Wheel “${w.name}”: a slice's button points nowhere (${p})`, tab: 'tools', level: 'warn', place });
     out.push(...cardLines(game, cardsIn(...lists), `Wheel “${w.name}”: a slice’s 🤫 card`, 'tools', place, room));
     out.push(...askedProblems(game, asksIn(...lists), `Wheel “${w.name}”: a slice’s question`, 'tools', place, room));
+    for (const a of lists.flatMap((l) => l ?? []))
+      for (const g of resultGaps(a)) out.push({ ...g, text: `Wheel “${w.name}”: a slice’s ${g.text}`, tab: 'tools', place });
   }
   for (const d of game.dice) {
     const lists = [...d.dice.flatMap((x) => (x.customFaces ?? []).map((f) => f.actions)), ...(d.totalOutcomes ?? []).map((t) => t.outcome.actions)];
@@ -1305,6 +1308,8 @@ export function toolButtonProblems(game: Game, room: CardRoom = {}): Problem[] {
     if (p) out.push({ text: `Dice “${d.name}”: a button points nowhere (${p})`, tab: 'tools', level: 'warn', place });
     out.push(...cardLines(game, cardsIn(...lists), `Dice “${d.name}”: a 🤫 card`, 'tools', place, room));
     out.push(...askedProblems(game, asksIn(...lists), `Dice “${d.name}”: a question`, 'tools', place, room));
+    for (const a of lists.flatMap((l) => l ?? []))
+      for (const g of resultGaps(a)) out.push({ ...g, text: `Dice “${d.name}”: a button’s ${g.text}`, tab: 'tools', place });
   }
   // 🎭 Deals that can't be dealt as they are, and parts' cards that won't reach a phone as they are.
   for (const dl of game.deals ?? []) {
