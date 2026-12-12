@@ -7,7 +7,7 @@
 <script lang="ts">
   import PageHeader from './PageHeader.svelte';
   import { tick } from 'svelte';
-  import { app, toast } from '../lib/app.svelte';
+  import { app, editedGame, toast } from '../lib/app.svelte';
   import { announce } from '../lib/announce';
   import { tell } from '../lib/ask.svelte';
   import { flash, take } from '../lib/nav.svelte';
@@ -46,7 +46,7 @@
   import ColorBox from '../lib/ColorBox.svelte';
   import { mediaDrop } from '../lib/mediadrop';
   import ActionListEditor from './rpg/ActionListEditor.svelte';
-  import { tokenDraft, type TokenDraft } from '../lib/newtoken';
+  import { tokenDraft, tokenNamed, type TokenDraft } from '../lib/newtoken';
   import { makeToken } from './prizetoken';
   import TokenPop from './TokenPop.svelte';
   import WornLookEditor from './WornLookEditor.svelte';
@@ -103,20 +103,28 @@
   /**
    * ＋ New token… (the Tokens list's, or a shop's ＋ Add token to sell ▾): the 💠 New token box, dropping from that button,
    * a bare name's (newtoken.ts: in the next color, on the plates, so it shows on stream from the first). Made, its row
-   * is scrolled to with the keys in its name; a shop's sells it too, in the same step.
+   * is scrolled to with the keys in its name; a shop's sells it too, in the same step. A shop's given a name the game has
+   * sells that token (as its list's line would), or says why not: it's what the shop charges, or sold there already.
    */
   let making = $state<{ anchor: HTMLElement | null; shop?: Shop } | null>(null);
   function madeToken(draft: TokenDraft, had?: StatField): void {
     const m = making;
     making = null;
     if (!m) return;
+    const s = m.shop;
+    const was = had ?? tokenNamed(editedGame(), draft.name);
+    if (s && was) {
+      if (s.currency === was.id) return void toast(`Shop “${s.name}” charges ${was.name}: it can’t sell it too`);
+      if (s.stock.some((x) => x.item === was.id)) return void toast(`Shop “${s.name}” sells ${was.name} already`);
+      stock(s, [was]);
+      return void toast(`“${was.name}” is a token already: shop “${s.name}” sells it now`);
+    }
     makeToken(
       draft,
       `New token “${draft.name.trim()}”`,
       (f) => {
-        const s = m.shop;
-        if (s && s.currency !== f.id && !s.stock.some((x) => x.item === f.id)) s.stock.push({ item: f.id, qty: f.unique ? 1 : null });
-        if (!s) focusName('stat', f.id);
+        if (s) s.stock.push({ item: f.id, qty: f.unique ? 1 : null });
+        else focusName('stat', f.id);
       },
       had,
     );

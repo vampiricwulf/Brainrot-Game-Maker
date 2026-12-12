@@ -23,6 +23,7 @@ import {
   openMenu,
   roundTabsIn,
   section,
+  toastsIn,
   untilWith,
 } from './helpers.mjs';
 
@@ -275,6 +276,24 @@ try {
     ['Crown', 'New token “Crown”'],
     'a shop’s ＋ Add token to sell ▾ › ＋ New token…: made and sold there',
   );
+  // A name the shop sells already, or the one it charges: said, nothing added.
+  const sold = shop.getByLabel('Token for sale');
+  const forSale = await sold.count();
+  /** ＋ New token… from the shop's button, `typed`, Enter: what the toast says. @param {string} typed */
+  const sellNew = async (typed) => {
+    await shop.getByRole('button', { name: '＋ Add token to sell ▾' }).click();
+    await page.getByRole('menu').getByRole('menuitem', { name: '＋ New token…' }).click();
+    await name.fill(typed);
+    await name.press('Enter');
+    await box.waitFor({ state: 'detached' });
+    await until(async () => (await toastsIn(page).innerText()).includes('Shop'), { what: 'a toast' });
+    return (await toastsIn(page).innerText()).replace(/\s+/g, ' ');
+  };
+  const shopName = await shop.getByLabel('Shop name').inputValue();
+  assert((await sellNew('crown')).includes(`Shop “${shopName}” sells Crown already`), 'a token it sells already: said so');
+  await shop.getByLabel(`${shopName}: what it charges`).selectOption({ label: 'Lantern' });
+  assert((await sellNew('lantern')).includes(`Shop “${shopName}” charges Lantern: it can’t sell it too`), 'the token it charges: said so');
+  assertEq(await sold.count(), forSale, 'neither is added to what it sells');
 
   // ===================================================================================================================
   section('A board space: ＋ Token on this space…');
