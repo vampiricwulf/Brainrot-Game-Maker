@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   cardTargets,
   describeAction,
+  givesUnique,
   itemCard,
   needsPlayers,
   onCard,
@@ -16,6 +17,7 @@ import {
   stageHooks,
   targets,
   typedSteps,
+  uniqueAsk,
   type CardOffer,
   type RunContext,
   type ScoreOffer,
@@ -61,6 +63,47 @@ function setup(): RunContext {
   ];
   return { game, session: newSession(game), live: newLive(), selected: ['a'] };
 }
+
+describe('a button that gives a one of a kind to “Host picks who” (HOST-UX-SPEC 1.10)', () => {
+  function crowned(): RunContext {
+    const ctx = setup();
+    ctx.game.players.push({ id: 'b', name: 'Bob', color: '#3cb44b' });
+    ctx.session = newSession(ctx.game);
+    ctx.game.statFields!.push({ ...newStatField('Crown'), id: 'crown', min: 0, max: 1, unique: true, audience: 'sheet' });
+    return ctx;
+  }
+  const give = (more: Partial<Action> = {}): Action => ({ id: 'g', do: 'stat', field: 'crown', op: 'add', amount: 1, who: 'ask', ...more }) as Action;
+
+  it('is one when it gives a one of a kind to “Host picks who” or the selected players', () => {
+    const { game } = crowned();
+    expect([give(), give({ who: undefined }), give({ who: 'selected' }), give({ op: 'set' })].map((a) => givesUnique(a, game))).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
+    // (Not when it takes it, goes to the party or everyone, or the token is a counted one.)
+    expect(
+      [give({ amount: -1 }), give({ who: 'party' }), give({ who: 'all' }), give({ field: 'potion' }), give({ op: 'set', amount: 0 })].map((a) =>
+        givesUnique(a, game),
+      ),
+    ).toEqual([false, false, false, false, false]);
+    expect(givesUnique({ id: 'i', do: 'item', item: 'crown', qty: 1, op: 'give', who: 'ask' }, game)).toBe(true);
+    expect(givesUnique({ id: 'i', do: 'item', item: 'crown', qty: 1, op: 'take', who: 'ask' }, game)).toBe(false);
+  });
+
+  it('asks who first while it would go to several, by name, and never names a 🔒 one in one window', () => {
+    const ctx = crowned();
+    expect(uniqueAsk({ ...ctx, chosen: ['a', 'b'] }, give())).toBe('Pick who gets Crown first');
+    expect(uniqueAsk({ ...ctx, chosen: ['a'] }, give())).toBeNull();
+    expect(uniqueAsk({ ...ctx, chosen: [] }, give())).toBeNull();
+    expect(uniqueAsk({ ...ctx, selected: ['a', 'b'] }, give({ who: 'selected' }))).toBe('Pick who gets Crown first');
+    expect(uniqueAsk({ ...ctx, chosen: ['a', 'b'] }, give({ field: 'potion' }))).toBeNull();
+    ctx.game.statFields!.at(-1)!.audience = 'hidden';
+    expect(uniqueAsk({ ...ctx, chosen: ['a', 'b'], hide: true }, give())).toBe('Pick who it’s for first');
+    expect(uniqueAsk({ ...ctx, chosen: ['a', 'b'] }, give())).toBe('Pick who gets Crown first');
+  });
+});
 
 describe('a wheel button', () => {
   it('spins the 🎯 wheel as "Pick a team" when each player is a team (alone, or with another)', () => {

@@ -15,7 +15,7 @@ import { fixedPlayers, playerFixes, type RosterRow } from '../roster';
 import { regroupAll, rpgNow } from '../rpg/hostops';
 import { currentPlayer, waysOn } from '../../lib/boardgame';
 import { spaceSeen } from '../../lib/hidden';
-import { boardNow, landingRan, moveNow, moverUp, offBoard, passOwed, runSpace, stepWaysHint, turnNow } from '../boardgame/bgops';
+import { boardNow, landerToPick, landingRan, moveNow, moverUp, offBoard, passOwed, runSpace, stepWaysHint, turnNow } from '../boardgame/bgops';
 import { boardEdit, editDeleteAll, editDisconnect, editIdle, editPicked, setEditing } from '../boardgame/boardedit.svelte';
 import type { Game, Player, Session } from '../../lib/model';
 import { tick, untrack } from 'svelte';
@@ -362,7 +362,11 @@ export function createMidgame(host: MidgameHost) {
     const said: string[] = [];
     for (const s of passOwed(round, bs)) said.push(runSpace(game, session, app.live, s, [last.playerId], 'onPass', !dual, selected));
     const sp = last.landed ? round.spaces.find((x) => x.id === last.landed) : undefined;
+    const asked = session.asked?.id;
     if (sp?.onLand?.length && !landingRan(session, last)) said.push(runSpace(game, session, app.live, sp, [last.playerId], 'onLand', !dual, selected));
+    // (A question it put up, for everyone: the lander picked, so ✔ marks them.)
+    const pick = landerToPick(session, asked, last.playerId, selected);
+    if (pick) host.selected = pick;
     if (said.length) toast(said.join(' · '), 3000);
   }
 

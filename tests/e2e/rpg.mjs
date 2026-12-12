@@ -462,11 +462,12 @@ async function scoreCards() {
 }
 
 /**
- * Host-side repairs to an adventure's tokens (docs/HOST-UX-SPEC.md, Package 1), one window: Mario, one of a kind, given by
- * hand from the 🏦 Bank takes his pile off the map (Ctrl+Z puts it back), a pile of Gold staying (1.9).
+ * Host-side repairs to an adventure's tokens (docs/HOST-UX-SPEC.md, Package 1), one window: a Chest whose “Host picks
+ * who” button gives the one-of-a-kind Crown asks who first, with nobody picked, and 1 gives it to Ann (1.10); Mario, one
+ * of a kind, given by hand from the 🏦 Bank takes his pile off the map (Ctrl+Z puts it back), a pile of Gold staying (1.9).
  */
 async function handGives() {
-  section('A one of a kind given by hand takes its pile off the map');
+  section('A one of a kind: a Chest’s button asks who gets it; given by hand, it takes its pile off the map');
   const shape = (id, name, x, y, role) => ({
     id,
     name,
@@ -511,6 +512,7 @@ async function handGives() {
     statFields: [
       { id: 'f_gold', name: 'Gold', type: 'number', start: 0, min: 0, symbol: '🪙', audience: 'sheet', display: 'counter' },
       { id: 'f_mario', name: 'Mario', type: 'number', start: 0, min: 0, max: 1, unique: true, audience: 'sheet', display: 'counter' },
+      { id: 'f_crown', name: 'Crown', type: 'number', start: 0, min: 0, max: 1, unique: true, audience: 'sheet', display: 'counter' },
     ],
     worlds: [
       {
@@ -533,6 +535,10 @@ async function handGives() {
                   elements: [
                     shape('el_mario', 'Mario', 300, 300, { class: 'item', item: 'f_mario', qty: 1 }),
                     shape('el_gold', 'Gold pile', 900, 300, { class: 'item', item: 'f_gold', qty: 5 }),
+                    shape('el_chest', 'Chest', 1300, 300, {
+                      class: 'interactable',
+                      actions: [{ id: 'a_crown', do: 'stat', field: 'f_crown', op: 'add', amount: 1, who: 'ask' }],
+                    }),
                   ],
                 },
               },
@@ -565,12 +571,30 @@ async function handGives() {
     await p.locator('.rh').waitFor();
     const objs = () => p.locator('.rh .objs').innerText();
     assert((await objs()).includes('Mario') && (await objs()).includes('Gold pile'), `Mario's pile and the Gold lie on the screen (${await objs()})`);
+    // The Chest's Crown +1, nobody picked (Ann and Bob both here): it asks, and gives nobody the Crown.
+    await p.locator('.rh .objs button', { hasText: 'Chest' }).click();
+    const chest = p.getByRole('dialog', { name: 'Object: Chest' });
+    await chest.waitFor();
+    const crownBtn = chest.getByRole('button', { name: 'Crown +1', exact: true });
+    await crownBtn.click();
+    await toastsIn(p, { hasText: 'Pick who gets Crown first' }).waitFor();
+    assert(true, 'a “Host picks who” Crown +1 with nobody picked asks: “Pick who gets Crown first”');
+    // 1 picks Ann: pressed again, it gives her the Crown.
+    await p.keyboard.press('1');
+    await chest.locator('.who button[aria-pressed="true"]', { hasText: 'Ann' }).waitFor();
+    await crownBtn.click();
+    await toastsIn(p, { hasText: 'Chest: Crown +1: Ann' }).waitFor();
+    assert(true, '1 picks Ann, and the button gives her the Crown');
+    await p.keyboard.press('Escape');
+    await chest.waitFor({ state: 'detached' });
     // 🏦 Bank: Ann, then Mario. His pile goes with the give; the Gold stays.
     await p.locator('body').click({ position: { x: 5, y: 5 } });
     await p.keyboard.press('Shift+B');
     const bankBox = toolsRowIn(p).getByRole('dialog', { name: 'Bank' });
     await bankBox.waitFor();
-    await bankBox.locator('[data-bank-name="p1"]').click();
+    // (Ann, picked above with 1, is who gets it already.)
+    const annName = bankBox.locator('[data-bank-name="p1"]');
+    if ((await annName.getAttribute('aria-pressed')) !== 'true') await annName.click();
     await bankBox.locator('[data-bank-token="f_mario"] button').first().click();
     await toastsIn(p, { hasText: 'Ann: Mario +1' }).waitFor();
     await p.keyboard.press('Escape');

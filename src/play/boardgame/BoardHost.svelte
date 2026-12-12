@@ -28,6 +28,7 @@
     boardNow,
     busyZones,
     isMover,
+    landerToPick,
     landingRan,
     markPassRan,
     moveNow,
@@ -304,8 +305,15 @@
     if ('who' in a && a.who === 'selected' && !selected.length) return void hint('Pick who it’s for first (1–9)');
     const words: [string, string?] = bs ? spaceActText(game, seen, s, a, on, !!ctx.teams, session) : [`${s.name}: ${actText(a, on, game)}`];
     const go = () => runAction({ ...ctx, chosen: [who] }, a, ...words);
-    // (The landing's own: it counts as run, for the check before Next turn ▶.)
-    if (on === 'land') return void toast(runLanding(game, session, s, go), 3000);
+    // (The landing's own: it counts as run, for the check before Next turn ▶. A question it put up, for everyone: the
+    // lander picked, so ✔ marks them.)
+    if (on === 'land') {
+      const asked = session.asked?.id;
+      toast(runLanding(game, session, s, go), 3000);
+      const pick = landerToPick(session, asked, who, selected);
+      if (pick) selected = pick;
+      return;
+    }
     // (A passing one: one step, with its mark, so the check doesn't ask about it and its button is ticked; an Undo takes
     // both back.)
     if (passRan(last, s, a)) return;

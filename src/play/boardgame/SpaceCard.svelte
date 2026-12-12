@@ -8,7 +8,7 @@
 <script lang="ts">
   import { app, toast } from '../../lib/app.svelte';
   import { textOn } from '../../lib/colors';
-  import { describeAction, needsPlayers, runAction, screenTargetWords, type ActionOn } from '../../lib/actions';
+  import { describeAction, needsPlayers, runAction, screenTargetWords, uniqueAsk, type ActionOn, type RunContext } from '../../lib/actions';
   import { teamsOn } from '../../lib/buzz';
   import { buzzerOn } from '../../lib/remote.svelte';
   import type { Action, BoardGameRound, BoardGameState, BoardSpace, BoardZone, Game, Session } from '../../lib/model';
@@ -75,25 +75,24 @@
     if (needsPlayers(a, game) && !who.length) return void toast('Pick who it’s for first');
     // (For the players picked: nobody picked, it does nothing, and a landing isn't run.)
     if ('who' in a && a.who === 'selected' && !selected.length) return void toast('Pick who it’s for first (1–9)');
-    const go = () =>
-      runAction(
-        // (A score card waits where ▶ Run all puts it: under the landing box when the turn landed here, so Next turn ▶ asks.)
-        {
-          game,
-          session,
-          live: app.live,
-          board: round,
-          bs,
-          hide: !dual,
-          selected,
-          chosen: who,
-          teams,
-          ...offersIn(session, `space:${space.id}`),
-          offerScore: offersIn(session, spacePlace(bs, space), bs).offerScore,
-        },
-        a,
-        ...spaceActText(game, seen, space, a, on, teams, session),
-      );
+    // (A score card waits where ▶ Run all puts it: under the landing box when the turn landed here, so Next turn ▶ asks.)
+    const ctx: RunContext = {
+      game,
+      session,
+      live: app.live,
+      board: round,
+      bs,
+      hide: !dual,
+      selected,
+      chosen: who,
+      teams,
+      ...offersIn(session, `space:${space.id}`),
+      offerScore: offersIn(session, spacePlace(bs, space), bs).offerScore,
+    };
+    // (A one of a kind for several players: who gets it is picked first, 1–9, HOST-UX-SPEC 1.10.)
+    const ask = uniqueAsk(ctx, a);
+    if (ask) return void toast(ask);
+    const go = () => runAction(ctx, a, ...spaceActText(game, seen, space, a, on, teams, session));
     // (Where the turn's move landed: its landing counts as run.)
     toast(on === 'land' ? runLanding(game, session, space, go) : go(), 3000);
   }

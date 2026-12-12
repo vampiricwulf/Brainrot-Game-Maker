@@ -23,6 +23,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Bank: a new token's name waits for you to click who gets it, and a name the game already has gives that token.
 - Editor: on a tile, a picture given an existing token's name becomes that token's picture if it had none.
 - A one-of-a-kind token given from the Bank or a player's card takes its pile off the map (Undo puts it back).
+- A "Host picks who" button that gives a one-of-a-kind token asks who gets it. A question space starts with the player who landed picked.
 
 ## 2026-12-11
 

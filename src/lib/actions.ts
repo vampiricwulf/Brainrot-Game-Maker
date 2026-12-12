@@ -334,6 +334,33 @@ export function needsPlayers(a: Action, game?: Game): boolean {
   return a.do === 'stat' || a.do === 'item' || a.do === 'score' || ((a.do === 'move' || a.do === 'goto') && a.who !== 'party');
 }
 
+/**
+ * Whether an action gives a one-of-a-kind token to "Host picks who" or to the selected players (HOST-UX-SPEC 1.10): such
+ * a button with more than one player to go to asks who first (uniqueAsk), never handing it to the first of them.
+ */
+export function givesUnique(a: Action, game?: Game): boolean {
+  if (a.do !== 'stat' && a.do !== 'item') return false;
+  const who = a.who ?? 'ask';
+  if (who !== 'ask' && who !== 'selected') return false;
+  const id = a.do === 'stat' ? a.field : a.item;
+  const f = game ? statFields(game).find((x) => x.id === id) : undefined;
+  if (!f?.unique || f.owner) return false;
+  return a.do === 'stat' ? Number(a.amount) > 0 : a.op === 'give' && a.qty > 0;
+}
+
+/**
+ * What a button that gives a one of a kind (givesUnique) tells the host instead of running, while it would go to more
+ * than one player: "Pick who gets Crown first" (one window, a token viewers may not read: "Pick who it’s for first").
+ * Null when it may run: it isn't one, or it goes to one player (or none: needsPlayers' "Pick who it’s for first").
+ */
+export function uniqueAsk(ctx: RunContext, a: Action): string | null {
+  if (!givesUnique(a, ctx.game) || targets(ctx, 'who' in a ? a.who : undefined).length < 2) return null;
+  const id = a.do === 'stat' ? a.field : a.do === 'item' ? a.item : '';
+  const f = statFields(ctx.game).find((x) => x.id === id);
+  if (!f) return null;
+  return ctx.hide && !statSeenBy(authored(f), PANEL_VIEWER) ? 'Pick who it’s for first' : `Pick who gets ${f.name} first`;
+}
+
 /** A built-in cue's name, as 🔊 Sounds lists it ("Right", "Time's up"). */
 const cueLabel = (key: CueKey): string => CUES.find(([k]) => k === key)?.[1] ?? key;
 

@@ -26,6 +26,8 @@ import {
   startNewGame,
   stepButton,
   assert,
+  assertEq,
+  giveButtonIn,
   launchChromium,
   logIn,
   section,
@@ -2105,6 +2107,71 @@ try {
   await goOnCheck(tp).waitFor({ state: 'detached' });
   if (process.env.SHOTS) await tp.screenshot({ path: `${process.env.SHOTS}/boardgame-thief.png` });
   await ctxT.close();
+
+  section('A question space starts with its lander picked (HOST-UX-SPEC 1.11)');
+  // Quiz asks a $200 question anyone may answer. Ann lands on it with nobody picked: run from the landing box, its
+  // question goes up with Ann picked, so ✔ marks her; run from the check before Next turn ▶, the same.
+  const blank = { background: { color: '#123' }, elements: [] };
+  const quizGame = {
+    ...g,
+    id: 'g_board_quiz',
+    title: 'Board quiz',
+    rounds: [
+      {
+        ...board,
+        id: 'r_quiz',
+        mover: { kind: 'dice', dice: 'd6' },
+        spaces: [
+          sp('q0', 'Start', 300, 300, ['q1']),
+          sp('q1', 'Quiz', 600, 300, ['q2'], { onLand: [{ id: 'qq', do: 'question', question: blank, answer: blank, value: 200 }] }),
+          sp('q2', 'Finish', 900, 300, []),
+        ],
+      },
+    ],
+  };
+  const quizFile = resultsPath('boardgame-quiz.json');
+  writeFileSync(quizFile, JSON.stringify(quizGame));
+  const ctxQ = await browser.newContext({ viewport: { width: 1500, height: 1000 } });
+  const qp = await ctxQ.newPage();
+  qp.on('pageerror', (e) => errors.push(`[quiz] ${e.message}`));
+  await qp.goto(pathToFileURL(file).href);
+  await openGameFile(qp, quizFile);
+  await qp.getByText(/^Opened “/).waitFor();
+  await qp.getByRole('button', { name: '▶ Play' }).click();
+  await qp.getByRole('button', { name: 'Start game ▶' }).click();
+  await qp.locator('.bh').waitFor();
+  if (await stageBoxIn(qp).locator('.title-card').count()) await stageBoxIn(qp).locator('.title-card').click();
+  const blurQ = () => qp.evaluate(() => /** @type {HTMLElement | null} */ (document.activeElement)?.blur?.());
+  const chipQ = (id) => qp.locator(`.bh [data-board-players] [data-player-id="${id}"]`);
+  await qp.getByLabel('Steps').fill('1');
+  await qp.getByLabel('Steps').press('Enter');
+  const landingQ = qp.locator('.bh [data-landing]');
+  await landingQ.getByRole('button', { name: 'Ask the question', exact: true }).click();
+  await until(async () => (await chipQ('p1').getAttribute('aria-pressed')) === 'true', 'Ann, who landed, is picked');
+  assertEq(await chipQ('p2').getAttribute('aria-pressed'), 'false', 'the question up from the landing box: Ann, who landed, is picked, Bob isn’t');
+  const rightQ = giveButtonIn(qp);
+  await until(async () => (await rightQ.innerText()).includes('Ann'), '✔ names Ann');
+  await rightQ.click();
+  await until(async () => (await qp.locator('.stage .strip .card').nth(0).innerText()).includes('$200'), 'Ann gets $200');
+  assert(true, '✔ marks Ann at once: +$200');
+  // Run from the check before Next turn ▶ instead: two Ctrl+Z take back the ✔ and the question, Ann is let go, and N's
+  // check runs the landing: Ann is picked again.
+  await blurQ();
+  await qp.keyboard.press('Control+z');
+  await qp.keyboard.press('Control+z');
+  await until(async () => !(await qp.locator('[data-asked]').count()), 'the question taken back');
+  if ((await chipQ('p1').getAttribute('aria-pressed')) === 'true') await chipQ('p1').click();
+  await until(async () => (await chipQ('p1').getAttribute('aria-pressed')) === 'false', 'nobody picked');
+  await blurQ();
+  await qp.keyboard.press('n');
+  await goOnCheck(qp, { ready: true }).waitFor();
+  await checkItem(qp, 'landing').waitFor();
+  await qp.keyboard.press('Enter');
+  await until(async () => (await chipQ('p1').getAttribute('aria-pressed')) === 'true', 'Ann, who landed, is picked');
+  assertEq(await chipQ('p2').getAttribute('aria-pressed'), 'false', 'run from the check before Next turn ▶: Ann, who landed, is picked');
+  await until(async () => (await rightQ.innerText()).includes('Ann'), '✔ names Ann');
+  assert(true, 'and ✔ names her');
+  await ctxQ.close();
 
   section('How to win: hidden until the host shows it, behind 🫣 Peek in one window (MERGES-3-SPEC §W)');
   // One window (the panel is on stream), each game in its own context. RULE is in no sample.

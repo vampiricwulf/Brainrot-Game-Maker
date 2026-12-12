@@ -98,7 +98,18 @@ import {
 } from '../../lib/tokens';
 import { addMediaFile } from '../../lib/media.svelte';
 import { app, toast } from '../../lib/app.svelte';
-import { describeAction, holdScores, needsPlayers, runAction, screenTargetWords, targets, type CardOffer, type RunContext } from '../../lib/actions';
+import {
+  describeAction,
+  givesUnique,
+  holdScores,
+  needsPlayers,
+  runAction,
+  screenTargetWords,
+  targets,
+  uniqueAsk,
+  type CardOffer,
+  type RunContext,
+} from '../../lib/actions';
 import { authored, HOST_VIEWER, maskedTokenLabel, PANEL_VIEWER, panelViewer, statSeenBy, statWords, type Viewer } from '../../lib/visibility';
 import { boardNow } from '../boardgame/bgops';
 import { teamsOn } from '../../lib/buzz';
@@ -818,18 +829,23 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
   // Its Buttons list, in order: 💬 Talk and 🛒 Shop are entries in it (an Open a shop whose shop is gone is greyed out).
   const list = role?.actions ?? [];
   const shops = list.filter((a) => a.do === 'shop').length;
+  // A button that gives a one of a kind to the selected players runs for those picked on the card (they're the selected
+  // ones unless the host picked others there), so that one picked there gets it (HOST-UX-SPEC 1.10).
+  const ctxFor = (a: Action): RunContext => (givesUnique(a, game) && 'who' in a && a.who === 'selected' ? { ...ctx, selected: picked ?? [] } : ctx);
+  /** Why it can't run yet, as the button answers: nobody to run it for, or a one of a kind with several to go to. */
+  const waits = (a: Action): string | null => (needsPlayers(a, game) && !who.length ? 'Pick who it’s for first' : uniqueAsk(ctxFor(a), a));
   for (const a of list) {
     // (A doorway's ways through are its first buttons, above.)
     if (door && a.do === 'move') continue;
     // (One made in a game with no shops has none chosen.)
     const shopGone = a.do === 'shop' && !game.shops?.some((x) => x.id === a.shop) ? (a.shop ? SHOP_GONE : NO_SHOP) : null;
+    const wait = waits(a);
     acts.push({
       id: `a:${a.id}`,
       label: a.do === 'shop' ? shopLabel(game, a.shop, shops) : words(a, oneWindow, true),
-      ...(needsPlayers(a, game) && !who.length ? { asks: 'who' as const } : {}),
+      ...(wait ? { asks: 'who' as const } : {}),
       ...(shopGone ? { disabled: true, title: shopGone } : {}),
-      run: () =>
-        shopGone ? { text: shopGone } : needsPlayers(a, game) && !who.length ? { text: 'Pick who it’s for first' } : { text: runAction(ctx, a, ...said(a)) },
+      run: () => (shopGone ? { text: shopGone } : wait ? { text: wait } : { text: runAction(ctxFor(a), a, ...said(a)) }),
     });
   }
   // ▶ Run all: every button but 💬 Talk and 🛒 Shop (and a doorway's ways through), as one step.
@@ -840,15 +856,16 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
       label: '▶ Run all',
       small: true,
       title: door ? 'Every button above but 🚪 Go through, 💬 Talk and 🛒 Shop, in order' : 'Every button above but 💬 Talk and 🛒 Shop, in order',
-      ...(runnable.some((a) => needsPlayers(a, game)) && !who.length ? { asks: 'who' as const } : {}),
+      ...(runnable.some(waits) ? { asks: 'who' as const } : {}),
       run: () => {
-        if (runnable.some((a) => needsPlayers(a, game)) && !who.length) return { text: 'Pick who it’s for first' };
+        const wait = runnable.map(waits).find(Boolean);
+        if (wait) return { text: wait };
         let out: string[] = [];
         // One undoable step for all of them.
         const [text, quiet] = say((q) => runnable.map((a) => words(a, q)).join(', '));
         // (A score card a button puts up waits with the step: an Undo of it takes the card off too.)
         holdScores(session, ctx.offerScore, (offerScore) =>
-          logged(session, text, () => (out = runnable.map((a) => runAction({ ...ctx, offerScore }, a, ...said(a)))), undefined, quiet),
+          logged(session, text, () => (out = runnable.map((a) => runAction({ ...ctxFor(a), offerScore }, a, ...said(a)))), undefined, quiet),
         );
         return { text: out.join(' · ') };
       },

@@ -818,7 +818,9 @@ names (**🛒 Shop…** is on the tools row).
   avatars never show a 🔒 token or stat.
 - **Objects**: click one on the stage for its card, or right-click for its menu. Both hold the same actions, such as
   picking up, going through a door, talking or shopping. ▶ Run all runs the rest, not 💬 Talk or 🛒 Shop (nor a door's
-  🚪 Go through). A door's buttons come first: **🚪 Go through (party)**, **🚪 Only Ann** while players are picked on its
+  🚪 Go through). A "Host picks who" button that gives a one-of-a-kind token (a Crown) while several players would get
+  it asks first ("Pick who gets Crown first"): pick one on its card (a click, or 1–9) and press it again. The same on a
+  space's or a zone's card. A door's buttons come first: **🚪 Go through (party)**, **🚪 Only Ann** while players are picked on its
   card, and **🔒 Lock**. A door that leads two places has a 🚪 Go through for each, "🚪 Go through to Cave (party)"; in
   one window one to a screen the party hasn't been to yet reads "🚪 Go through, way 2 (party)" until they have, and a
   lever's 🚪 Go to a screen reads "Go to ? (not visited)". A locked door asks on its card before anyone goes through,
@@ -850,7 +852,9 @@ Each turn:
    `D` rolls those, and the move waits until they're put away (`Esc` or **Next ▶**); a side wheel the same, with `W`.
 2. **▶ Move** (`Enter`, or click the landed dice). At a fork, click the way to go.
 3. Run the space's actions from the landing box, and the "when passed" ones of the spaces the move passed ("Passed
-   Start: +$200"). Once a button there has run, it's ticked (✓) and can't be pressed twice in that move.
+   Start: +$200"). Once a button there has run, it's ticked (✓) and can't be pressed twice in that move. A question
+   the landing puts up for everyone starts with the player who landed picked (if nobody else is), so ✔ marks them at
+   once; press another number for someone else.
 4. **Next turn ▶** (`N`), the blue button. It asks first if the turn isn't played yet, or if a space passed or landed on
    still has actions that haven't run ("Ann passed Start and landed on Coin: their actions haven’t run"): its button
    runs them all, passing first, each one step for `Ctrl+Z`, then goes on.

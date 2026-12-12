@@ -7,7 +7,7 @@ import { newLive } from '../../lib/live';
 import { currentPlayer, ensureBoard, movePlayer, newBoardGameRound, spaceSaid, spaceShown } from '../../lib/boardgame';
 import { goToRound, newSession, removePlayer, restorePlayer } from '../../lib/session';
 import { newWheel } from '../../lib/tools';
-import { forgetGameParts, newStatField, redoAction, stepText, undoAction } from '../../lib/toolset';
+import { forgetGameParts, newStatField, redoAction, statNumber, stepText, undoAction } from '../../lib/toolset';
 import { runAction, type CardOffer } from '../../lib/actions';
 import { PLAYER_WHEEL, textSlide, type Action } from '../../lib/model';
 import { prefs } from '../../lib/prefs.svelte';
@@ -15,6 +15,7 @@ import {
   askedTurn,
   decidingAction,
   actsShown,
+  landerToPick,
   landingRan,
   moveCounts,
   moveNow,
@@ -71,6 +72,26 @@ describe('board game: a question pop-up', () => {
     expect(askedTurn(game, session, { kind: 'wheel' })).toBeUndefined();
     session.asked = null;
     expect(askedTurn(game, session, null)).toBeUndefined();
+  });
+
+  it('a question a landing put up, for everyone, with nobody selected: the lander is to be picked (HOST-UX-SPEC 1.11)', () => {
+    const game = newGame();
+    game.players = [
+      { id: 'a', name: 'Ann', color: '#e6194b' },
+      { id: 'b', name: 'Bob', color: '#3cb44b' },
+    ];
+    game.rounds.push(newBoardGameRound('Board'));
+    const session = newSession(game);
+    goToRound(session, game, 0);
+    const q: Action = { id: 'q', do: 'question', question: textSlide('2 + 2?'), answer: textSlide('4') };
+    expect(landerToPick(session, undefined, 'b', [])).toBeNull();
+    runAction({ game, session, live: newLive(), selected: [] }, q);
+    expect(landerToPick(session, undefined, 'b', [])).toEqual(['b']);
+    // (Someone selected already, the same question as before, or one for who set it off: left as it is.)
+    expect(landerToPick(session, undefined, 'b', ['a'])).toBeNull();
+    expect(landerToPick(session, session.asked!.id, 'b', [])).toBeNull();
+    session.asked!.who = ['b'];
+    expect(landerToPick(session, undefined, 'b', [])).toBeNull();
   });
 });
 
@@ -333,6 +354,18 @@ describe('board game: the host’s moves on the stage', () => {
     runZoneAction(game, session, newLive(), z, card, ['c'], [], false, 'zone-turn');
     expect(cardOffers.list.map((o) => o.at)).toEqual([`zone:${z.id}`, 'zone-turn']);
     cardOffers.list = [];
+  });
+
+  it('a zone’s button that gives a one of a kind to several players asks who first (HOST-UX-SPEC 1.10)', () => {
+    const { game, session, round } = playing();
+    const z = round.zones[0];
+    game.statFields = [{ ...newStatField('Crown'), id: 'crown', min: 0, max: 1, unique: true, audience: 'sheet' }];
+    const crown: Action = { id: 'c', do: 'stat', field: 'crown', op: 'add', amount: 1, who: 'ask' };
+    const steps = session.actionLog?.length ?? 0;
+    expect(runZoneAction(game, session, newLive(), z, crown, ['a', 'c'], ['a', 'c'], false, `zone:${z.id}`)).toBe('Pick who gets Crown first');
+    expect(session.actionLog?.length ?? 0).toBe(steps);
+    runZoneAction(game, session, newLive(), z, crown, ['c'], ['c'], false, `zone:${z.id}`);
+    expect(statNumber(game, session, 'c', game.statFields[0])).toBe(1);
   });
 
   it('a zone’s button’s words name the zone, and “?” for a secret space it sends to in one window', () => {

@@ -1,6 +1,6 @@
 // The board-game host's moves, shared by the host panel, the stage and the keyboard shortcuts. Every change is one
 // undoable step.
-import { describeAction, holdScores, needsPlayers, runAction, stepWords, type RunContext } from '../../lib/actions';
+import { describeAction, holdScores, needsPlayers, runAction, stepWords, uniqueAsk, type RunContext } from '../../lib/actions';
 import {
   clampSteps,
   currentPlayer,
@@ -181,11 +181,9 @@ export function runZoneAction(
   // (For the players picked: nobody picked, it does nothing.)
   if ('who' in a && a.who === 'selected' && !selected.length) return 'Pick who it’s for first (1–9)';
   const teams = buzzerOn(game.settings) && teamsOn(game.settings);
-  return runAction(
-    { game, session, live, board: round, bs, hide, selected, chosen: who, teams, ...offersIn(session, at) },
-    a,
-    ...zoneActText(game, seen, z, a, teams, session),
-  );
+  const ctx: RunContext = { game, session, live, board: round, bs, hide, selected, chosen: who, teams, ...offersIn(session, at) };
+  // (A one of a kind for several players: who gets it is picked first, HOST-UX-SPEC 1.10.)
+  return uniqueAsk(ctx, a) ?? runAction(ctx, a, ...zoneActText(game, seen, z, a, teams, session));
 }
 
 /**
@@ -314,6 +312,9 @@ export function runSpace(
     teams: buzzerOn(game.settings) && teamsOn(game.settings),
     ...offersIn(session, at, bs),
   };
+  // (A one of a kind for several players: who gets it is picked first, HOST-UX-SPEC 1.10.)
+  const ask = run.map((a) => uniqueAsk(ctx, a)).find(Boolean);
+  if (ask) return ask;
   const on = which === 'onPass' ? 'pass' : 'land';
   // (Its step says it both ways: one window shows the quiet one, whichever window ran it. Neither that nor what one
   // window tells the host says a 📝 note of a secret space not revealed yet: see actsShown.)
@@ -374,6 +375,16 @@ export function runLanding<T>(game: Game, session: Session, space: BoardSpace, r
   const points = session.scoreLog.slice(scored).find((e) => !e.undone);
   last.ran = step && step.id !== top ? `step:${step.id}` : points ? `score:${stepOf(points)}` : true;
   return out;
+}
+
+/**
+ * After a landing's own list ran (HOST-UX-SPEC 1.11): it put a question up (the one up isn't `before`, the asked id
+ * before the run) that everyone may answer, and nobody is selected, so the lander is to be picked: ✔ marks them at once.
+ * Null leaves the selection as it is (a host who wants someone else presses their number, as before).
+ */
+export function landerToPick(session: Session, before: string | undefined, lander: string | undefined, selected: readonly string[]): string[] | null {
+  const q = askedUp(session);
+  return q && q.id !== before && !q.who?.length && !selected.length && lander ? [lander] : null;
 }
 
 /** The turn's landing actions were run, and what ran them isn't undone (see runLanding). */

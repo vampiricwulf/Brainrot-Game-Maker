@@ -429,6 +429,53 @@ describe('objects and token piles on the RPG stage', () => {
     expect(statNumber(game, session, 'p0', game.statFields[0])).toBe(1);
   });
 
+  it('a “Host picks who” button that gives a one of a kind asks who first while several would get it (HOST-UX-SPEC 1.10)', () => {
+    const { game, session } = setup();
+    const screen = game.worlds![0].maps[0].screens[0];
+    const crown: StatField = { ...newStatField('Crown'), id: 'crown', min: 0, max: 1, unique: true, audience: 'sheet' };
+    game.statFields = [crown, { ...newStatField('HP'), id: 'hp' }];
+    const chest = {
+      ...newShapeEl('rect'),
+      name: 'Chest',
+      role: {
+        class: 'interactable' as const,
+        actions: [
+          { id: 'c', do: 'stat' as const, field: 'crown', op: 'add' as const, amount: 1, who: 'ask' as const },
+          { id: 'h', do: 'stat' as const, field: 'hp', op: 'add' as const, amount: 1, who: 'ask' as const },
+        ],
+      },
+    };
+    screen.slide.elements.push(chest);
+    const run = { live: newLive(), selected: [] };
+    // Nobody picked: everyone here would get it. It asks (its menu opens the card), gives nobody anything; ▶ Run all too.
+    const acts = objectActs(game, session, chest.id, run, null);
+    expect(acts.map((a) => [a.label, a.asks])).toEqual([
+      ['Crown +1', 'who'],
+      ['HP +1', undefined],
+      ['▶ Run all', 'who'],
+    ]);
+    const steps = session.actionLog?.length ?? 0;
+    expect([acts[0].run().text, acts[2].run().text]).toEqual(['Pick who gets Crown first', 'Pick who gets Crown first']);
+    expect(session.actionLog?.length ?? 0).toBe(steps);
+    // One picked on its card: it runs for them.
+    const [one] = objectActs(game, session, chest.id, run, ['p0']);
+    expect(one.asks).toBeUndefined();
+    one.run();
+    expect(game.players.map((p) => statNumber(game, session, p.id, crown))).toEqual([1, 0, 0]);
+    // For the selected players: picked on the card as one of them, it runs for that one.
+    setStat(session, 'p0', crown, 0);
+    chest.role.actions[0] = { ...chest.role.actions[0], who: 'selected' as never };
+    const sel = { ...run, selected: ['p0', 'p1'] };
+    expect(objectActs(game, session, chest.id, sel, ['p0', 'p1'])[0].run().text).toBe('Pick who gets Crown first');
+    objectActs(game, session, chest.id, sel, ['p1'])[0].run();
+    expect(game.players.map((p) => statNumber(game, session, p.id, crown))).toEqual([0, 1, 0]);
+    // One window, a 🔒 Crown: never named.
+    setStat(session, 'p1', crown, 0);
+    crown.audience = 'hidden';
+    game.statFields = [{ ...crown }];
+    expect(objectActs(game, session, chest.id, run, null, true)[0].run().text).toBe('Pick who it’s for first');
+  });
+
   it('a 💯 card button waits under its card; ▶ Run all puts it up and runs the rest; a hidden object’s says “A hidden object” (MERGES-3-SPEC §S)', () => {
     const { game, session } = setup();
     const screen = game.worlds![0].maps[0].screens[0];
