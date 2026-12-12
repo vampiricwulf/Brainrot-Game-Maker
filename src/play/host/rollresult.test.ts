@@ -12,7 +12,7 @@ import { newWheel } from '../../lib/tools';
 import { goToRound, newSession } from '../../lib/session';
 import { newLive } from '../../lib/live';
 import { quickDice, rollDice } from '../../lib/overlay';
-import { redoAction, undoAction } from '../../lib/toolset';
+import { redoAction, stepText, undoAction } from '../../lib/toolset';
 import { runAction } from '../../lib/actions';
 import { boardNow, moveNow, runZoneAction, sendNow, zoneOf, zoneRollOf } from '../boardgame/bgops';
 import { resultHead, resultWords, rollRow, rowSelfRuns, runRollResult } from './rollresult';
@@ -212,6 +212,23 @@ describe('a roll’s results in a show (HOST-UX-SPEC 3.4)', () => {
     runRollResult(where);
     expect(bs().said).toBe('Ann rolled 1: Skip next turn');
     expect(bs().skips?.a).toBe(1);
+  });
+
+  it('a secret space not shown yet is “? (secret)” in the row’s words: the stage’s line, and in one window the panel’s', () => {
+    const { game, session, round, live, bs, where, rollFor } = playing();
+    round.spaces[3].secret = true;
+    const row = round.zones[0].actions![1];
+    if (row.do !== 'dice') throw new Error('no roll');
+    delete row.results![0].label;
+    rollFor(5);
+    const r = rollRow(live.overlay)!.row!;
+    expect([resultWords(game, session, r, true), resultWords(game, session, r, false)]).toEqual(['Send to ? (secret)', 'Send to Bonus']);
+    const told = runRollResult(where);
+    expect(bs().positions.a).toEqual({ space: round.spaces[3].id });
+    expect(bs().said).toBe('Ann rolled 5: Send to ? (secret)');
+    expect(told).not.toContain('Bonus');
+    const step = session.actionLog!.at(-1)!;
+    expect([stepText(step, false), stepText(step, true)]).toEqual(['d6 → 5 or more: Send to Bonus', 'd6 → 5 or more: Send to ? (secret)']);
   });
 
   it('after a move this turn the line is the move’s own (last.said); D again keeps the rows', () => {

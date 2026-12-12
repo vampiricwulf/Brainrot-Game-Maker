@@ -1,7 +1,7 @@
 // A 🎲 Roll dice button's results in a show (HOST-UX-SPEC 3.4): once the dice land, the row its total falls in is the
 // blue button's ("▶ 5 or more: Send to Bonus"), run as one step for whoever the roll was for, the dice put away; the
 // board game's stage says what came of it ("Ann rolled 5: escape"; no row: "Ann rolled 3").
-import { panelWords, runAction, type RunContext } from '../../lib/actions';
+import { panelWords, runAction, stepWords, type RunContext } from '../../lib/actions';
 import type { Live, Overlay } from '../../lib/live';
 import { logged } from '../../lib/toolset';
 import { nameList, playerName } from '../../lib/session';
@@ -20,9 +20,18 @@ export function resultHead(r: Pick<RollResult, 'min' | 'max'>): string {
   return 'any total';
 }
 
+/**
+ * A button's words as the panel may say them (`hush`: one window, and the stage's line); in a board round being played,
+ * a secret space not shown yet is “? (secret)”, by the board's state (as the space's own line says it).
+ */
+function rowWords(game: Game, session: Session, a: RollResult['actions'][number], hush: boolean, teams: boolean): string {
+  const { seen } = boardNow(game, session);
+  return hush && seen ? stepWords(game, a, undefined, teams, seen, session) : panelWords(game, session, a, hush, teams);
+}
+
 /** What a row does, as the panel may say it (`hush`: one window): its words, else its buttons' ("Send to Bonus"). */
 export function resultWords(game: Game, session: Session, r: RollResult, hush: boolean, teams = false): string {
-  return r.label?.trim() || r.actions.map((a) => panelWords(game, session, a, hush, teams)).join(', ') || 'nothing';
+  return r.label?.trim() || r.actions.map((a) => rowWords(game, session, a, hush, teams)).join(', ') || 'nothing';
 }
 
 /** The dice up with results, landed or not, and the row their total falls in (none: `row` undefined). */
@@ -92,7 +101,7 @@ export function runRollResult(w: ResultWhere): string | null {
     text,
     () => {
       said = row.actions.map((a) =>
-        runAction(ctx, a, `${head}: ${panelWords(game, session, a, false, teams)}`, `${head}: ${panelWords(game, session, a, true, teams)}`),
+        runAction(ctx, a, `${head}: ${panelWords(game, session, a, false, teams)}`, `${head}: ${rowWords(game, session, a, true, teams)}`),
       );
       say(`${rolled}: ${resultWords(game, session, row, true, teams)}`);
     },
