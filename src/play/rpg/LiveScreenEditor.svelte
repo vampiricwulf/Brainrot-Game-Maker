@@ -76,7 +76,7 @@
       <button class="ghost modal-x" onclick={onclose} aria-label="Close" title="Close (Esc)">✕</button>
     </div>
     <!-- What's added starts clear of the players standing here (avatars are drawn over objects). -->
-    <div class="body"><ScreenEditor {world} {screen} {slide} avatars={st ? avatarBoxes(st, screen.id) : []} /></div>
+    <div class="body"><ScreenEditor {world} {screen} {slide} oneWindow={!dual} avatars={st ? avatarBoxes(st, screen.id) : []} /></div>
   </div>
 </div>
 

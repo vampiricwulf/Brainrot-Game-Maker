@@ -15,13 +15,27 @@
   import { classLabel, findIn, hiddenInPlay, OBJECT_CLASSES, setHiddenInPlay, type PlayLook } from '../../lib/rpg';
   import ColorBox from '../../lib/ColorBox.svelte';
   import { playerTokens } from '../../lib/toolset';
-  import { tokenHeading } from '../../lib/visibility';
+  import { panelViewer, tokenHeading } from '../../lib/visibility';
   import ActionListEditor from './ActionListEditor.svelte';
   import ScreenPicker from './ScreenPicker.svelte';
   import SlideModal from './SlideModal.svelte';
 
   /** `slide`: the one being edited (the screen's own, or one of its looks), where Reveal / Hide find the objects. */
-  let { el, world, slide }: { el: SlideElement; world: World; slide: Slide } = $props();
+  let {
+    el,
+    world,
+    slide,
+    oneWindow = false,
+  }: {
+    el: SlideElement;
+    world: World;
+    slide: Slide;
+    /**
+     * ✎ Edit screen in a show in one window (on stream): the New token box is the panel's, and the lists of tokens (a
+     * pile's, its buttons') offer no ＋ New token… (docs/HOST-UX-SPEC.md 2.7).
+     */
+    oneWindow?: boolean;
+  } = $props();
   const game = $derived(editedGame());
   let dialogueOpen = $state(false);
 
@@ -210,7 +224,7 @@
     </div>
   {/if}
   {#if making?.id === el.id}
-    <TokenPop draft={thingDraft(game, el, true)} anchor={making.anchor} onmake={made} oncancel={() => (making = null)} />
+    <TokenPop draft={thingDraft(game, el, true)} anchor={making.anchor} {oneWindow} onmake={made} oncancel={() => (making = null)} />
   {/if}
   <label class="field">
     Class
@@ -257,6 +271,7 @@
         <TokenSelect
           value={pile}
           {tokens}
+          canMake={!oneWindow}
           onpick={(v) => {
             if (v === NOTHING) {
               r.nothing = true;
@@ -307,7 +322,7 @@
     {/if}
     {#if r.class !== 'spawn' && r.class !== 'blocker'}
       <div class="muted small">Buttons in play (you always confirm them):</div>
-      <ActionListEditor bind:actions={r.actions} {world} objects={others} object {owner} />
+      <ActionListEditor bind:actions={r.actions} {world} objects={others} object {owner} viewer={panelViewer(oneWindow)} />
     {/if}
   {/if}
   <label class="field" title="Viewers don't see it until you show it in play (👁 Show to viewers, or Q)"

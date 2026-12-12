@@ -4,8 +4,10 @@ import { render } from 'svelte/server';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import ActionListEditor from './rpg/ActionListEditor.svelte';
 import ObjectPanel from './rpg/ObjectPanel.svelte';
+import TokenPop from './TokenPop.svelte';
 import { app } from '../lib/app.svelte';
 import { newGame, newTextEl, type Action, type ObjectRole, type StatField } from '../lib/model';
+import { tokenDraft } from '../lib/newtoken';
 import { newWorld } from '../lib/rpg';
 import { newStatField } from '../lib/toolset';
 import { PANEL_VIEWER } from '../lib/visibility';
@@ -40,11 +42,14 @@ describe('a button’s 💠 Give or take tokens', () => {
   });
 });
 
+/** An object's panel, for a thing of `role`. */
+const draw = (role: ObjectRole, oneWindow = false) => {
+  const el = { ...newTextEl('🪙 Gold'), role };
+  return render(ObjectPanel, { props: { el, world: newWorld(), slide: { background: {}, elements: [el] }, oneWindow } }).body;
+};
+
 describe('a pile’s token', () => {
-  const pile = (role: ObjectRole) => {
-    const el = { ...newTextEl('🪙 Gold'), role };
-    return options(render(ObjectPanel, { props: { el, world: newWorld(), slide: { background: {}, elements: [el] } } }).body, 'Token');
-  };
+  const pile = (role: ObjectRole) => options(draw(role), 'Token');
 
   it('lists the tokens, then ＋ New token…, and no “One named after it”', () => {
     app.game.statFields = [gold()];
@@ -55,5 +60,28 @@ describe('a pile’s token', () => {
     app.game.statFields = [gold()];
     expect(pile({ class: 'item', qty: 1 })).toEqual(['None yet (made up when picked up)', '🪙 Gold', '＋ New token…']);
     expect(pile({ class: 'item', qty: 1, nothing: true })).toEqual(['Nothing (it gives nothing)', '🪙 Gold', '＋ New token…']);
+  });
+});
+
+describe('✎ Edit screen in a show in one window (the panel on stream: docs/HOST-UX-SPEC.md 2.7)', () => {
+  it('a pile’s token and its buttons’ token lists offer no ＋ New token…', () => {
+    app.game.statFields = [gold()];
+    const give: Action[] = [{ id: 'b', do: 'stat', field: 'gold', op: 'add', amount: 1, who: 'ask' }];
+    const html = draw({ class: 'item', item: 'gold', qty: 1, actions: give }, true);
+    expect(html).toContain('🪙 Gold');
+    expect(html).not.toContain('＋ New token…');
+    expect(draw({ class: 'item', item: 'gold', qty: 1, actions: give })).toContain('＋ New token…');
+  });
+
+  it('the New token box has no 🔒 tick, and a 🔒 token’s name answers “Pick another name”', () => {
+    app.game.statFields = [{ ...newStatField('Doom'), id: 'doom', audience: 'hidden' }];
+    const pop = (oneWindow: boolean) =>
+      render(TokenPop, { props: { draft: tokenDraft({ kind: 'text', text: 'doom' }), oneWindow, onmake: () => {}, oncancel: () => {} } }).body;
+    const one = pop(true);
+    expect(one).toContain('Pick another name');
+    expect(one).not.toContain('Doom');
+    expect(one).not.toMatch(/\/> 🔒\s+Host only/);
+    // (Two windows, or the editor: the host's box.)
+    expect(pop(false)).toContain('“Doom” is a token already: this uses it');
   });
 });

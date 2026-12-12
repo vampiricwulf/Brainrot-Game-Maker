@@ -28,6 +28,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
+- Adventure screens: ✎ Edit screen in a show in one window (viewers see it) keeps an object's buttons as the host panel does: a 🔒 token's name, a ❓ question's answer and a 🤫 card's words are masked there. Its 💠 New token box has no 🔒 tick and answers "Pick another name" to a 🔒 token's name, and its lists of tokens offer no ＋ New token….
 - Board game: the check before Next turn ▶ now names what a piece passed as well as where it landed, and its button runs both. A passing bonus was never asked about. (5392777)
 - Board game: after picking the way at a fork inside the check, Enter runs what the button says. (1b398ee)
 - The check's "Don't ask about landings again" says that Next turn ▶ will skip them, and each skipped landing is said. (1b398ee)

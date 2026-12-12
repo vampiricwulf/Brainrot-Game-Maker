@@ -11,10 +11,12 @@
   import type { StatField } from '../lib/model';
   import type { TokenDraft } from '../lib/newtoken';
   import TokenBox from '../lib/TokenBox.svelte';
+  import { panelViewer } from '../lib/visibility';
 
   let {
     draft,
     anchor,
+    oneWindow = false,
     onmake,
     oncancel,
   }: {
@@ -22,13 +24,15 @@
     draft: TokenDraft;
     /** What it drops from (left out: the element it's placed in). */
     anchor?: HTMLElement | null;
+    /** In a show in one window (✎ Edit screen, on stream): no 🔒 tick, and a 🔒 token's name answers "Pick another name". */
+    oneWindow?: boolean;
     onmake: (draft: TokenDraft, had?: StatField) => void;
     oncancel: () => void;
   } = $props();
 </script>
 
 <div class="token-pop" role="dialog" aria-modal="true" aria-label="New token" use:modal use:anchored={{ anchor }} data-token-pop>
-  <TokenBox {draft} game={editedGame()} {onmake} {oncancel} />
+  <TokenBox {draft} game={editedGame()} viewer={panelViewer(oneWindow)} {oneWindow} {onmake} {oncancel} />
 </div>
 
 <style>

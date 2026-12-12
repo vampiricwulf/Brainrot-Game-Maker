@@ -19,7 +19,20 @@
    * `slide`: one of the screen's other looks, edited instead of its own slide. `avatars`: where the players stand on it
    * (editing live): what's added starts clear of them.
    */
-  let { world, screen, slide, avatars = [] }: { world: World; screen: Screen; slide?: Slide; avatars?: Box[] } = $props();
+  let {
+    world,
+    screen,
+    slide,
+    avatars = [],
+    oneWindow = false,
+  }: {
+    world: World;
+    screen: Screen;
+    slide?: Slide;
+    avatars?: Box[];
+    /** ✎ Edit screen in a show in one window: viewers see it, so its New token box is the panel's (TokenPop). */
+    oneWindow?: boolean;
+  } = $props();
   const game = $derived(editedGame());
 
   /** A new object, moved clear of the players standing on the screen (live). */
@@ -150,7 +163,7 @@
 <!-- (Objects on a screen, as the rest of the RPG says: its 💠 Tokens ▾ adds a pile of tokens, so they aren't “items” here.) -->
 <SlideEditor slide={slide ?? screen.slide} placeholder="Click to type" fill fallbackBg="#2f6b3a" hotspots coverable="screen" {menuextras} nouns={SCREEN_NOUNS}>
   {#snippet objectsection(el: SlideElement)}
-    <ObjectPanel {el} {world} slide={slide ?? screen.slide} />
+    <ObjectPanel {el} {world} slide={slide ?? screen.slide} {oneWindow} />
   {/snippet}
   {#snippet tools(add: (el: SlideElement) => void, sel?: SlideElement)}
     <button onclick={() => addDoorway(add)} title="Leads to another screen (any map): pick where in its settings">🚪 Doorway</button>
@@ -165,7 +178,7 @@
       hint="A new token, and a pile of it on this screen (the picture or text box selected becomes its pile)"
     />
     {#if making}
-      <TokenPop draft={making.el ? thingDraft(game, making.el, true) : tokenDraft()} anchor={making.anchor} onmake={made} oncancel={() => (making = null)} />
+      <TokenPop draft={making.el ? thingDraft(game, making.el, true) : tokenDraft()} anchor={making.anchor} {oneWindow} onmake={made} oncancel={() => (making = null)} />
     {/if}
   {/snippet}
 </SlideEditor>
