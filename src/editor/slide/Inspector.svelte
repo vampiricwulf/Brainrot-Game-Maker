@@ -219,9 +219,14 @@
   const prize = $derived(tokens.find((f) => f.id === el.gives?.token));
   const lost = $derived(el.gives ? lostPrize(game, el.gives.token) : null);
   let prizeBox = $state<HTMLSelectElement>();
+  let prizeSection = $state<HTMLElement>();
   // Another item selected: it's put away.
   $effect(() => {
     if (naming && naming !== el.id) naming = null;
+  });
+  // Opened (from the item's menu too, with this section below the fold): the box is scrolled into sight, as far as needed.
+  $effect(() => {
+    if (naming === el.id) void tick().then(() => prizeSection?.querySelector('[data-token-box]')?.scrollIntoView({ block: 'nearest' }));
   });
   function pickPrize(token: string): void {
     naming = token === NEW_TOKEN ? el.id : null;
@@ -738,7 +743,7 @@
     </section>{/if}
 
   <!-- (A section of its own: a prize can sit in plain sight too.) -->
-  {#if gives && canGive(el)}<section data-prize-settings>
+  {#if gives && canGive(el)}<section data-prize-settings bind:this={prizeSection}>
       <h4>💠 Prize</h4>
       <select
         bind:this={prizeBox}

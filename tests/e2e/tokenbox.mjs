@@ -7,8 +7,8 @@
 //    Every list of tokens ends with ＋ New token…: a pile's token, a button's 💠 Give or take tokens; and in 💠 Tokens &
 //    stats the list's ＋ New token… and a shop's ＋ Add token to sell ▾.
 // 2. A board space: ＋ Token on this space… makes the token, named after it, and a landing button that gives one.
-// 3. A tile's slide: right-click a picture › 💠 Make this a token… opens its 💠 Prize section's box; a text box's words
-//    start its name.
+// 3. A tile's slide: right-click a picture › 💠 Make this a token… opens its 💠 Prize section's box, scrolled into
+//    sight with the keys in it; a text box's words start its name.
 import { pathToFileURL } from 'node:url';
 import {
   addClassicRounds,
@@ -309,6 +309,13 @@ try {
   await ed.getByRole('menu').getByRole('menuitem', { name: '💠 Make this a token…' }).click();
   const tName = prize.getByRole('textbox', { name: 'Name', exact: true });
   await tName.waitFor();
+  // (Before any fill(), which would scroll it into sight itself: the box opens where the host can see it.)
+  const inSight = async () => {
+    const [b, s] = await Promise.all([tName.boundingBox(), dlg.locator('aside.side').boundingBox()]);
+    return !!b && !!s && b.y >= s.y - 0.5 && b.y + b.height <= s.y + s.height + 0.5;
+  };
+  await until(inSight, { what: 'the name box scrolled into the side pane’s sight' });
+  assert(await tName.evaluate((e) => e === document.activeElement), 'the keys in its name box');
   assertEq([await tName.inputValue(), await ticks(prize)], ['', [true, true, false]], 'its 💠 Prize section has the box, the name empty');
   await tName.fill('Mario');
   await tName.press('Enter');
