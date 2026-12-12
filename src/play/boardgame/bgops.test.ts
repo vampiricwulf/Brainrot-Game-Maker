@@ -1090,6 +1090,34 @@ describe('board game: the host’s moves on the stage', () => {
     expect(passOwed(round, bs()).map((s) => s.name)).toEqual(['Bonus']);
   });
 
+  it('a passing list run at a fork stays run once the way is picked (and an Undo of the way keeps the fork’s mark)', () => {
+    const { game, session, round, bs } = playing();
+    const start = Object.assign(round.spaces[1], { name: 'Bonus' });
+    start.onPass = [{ id: 'p', do: 'score', amount: 200, who: 'ask' }];
+    // A fork at Space 3: on to Space 4, or straight to Space 7.
+    round.spaces[2].next.push(round.spaces[6].id);
+    moveNow(game, session, 5);
+    expect(bs().fork).toMatchObject({ playerId: 'a', stepsLeft: 3 });
+    expect(passOwed(round, bs()).map((s) => s.name)).toEqual(['Bonus']);
+    runSpace(game, session, newLive(), start, ['a'], 'onPass');
+    const scored = () => session.scoreLog.filter((e) => !e.undone).map((e) => [e.playerId, e.delta]);
+    expect([bs().last?.ranPass, passOwed(round, bs())]).toEqual([[start.id], []]);
+    moveNow(game, session, bs().fork!.stepsLeft, round.spaces[6].id);
+    expect(bs().last?.landed).toBe(round.spaces[8].id);
+    expect([bs().last?.passed.includes(start.id), bs().last?.ranPass, passOwed(round, bs()), scored()]).toEqual([true, [start.id], [], [['a', 200]]]);
+    // One button of the list, run at the fork, goes on too.
+    undoAction(session, game);
+    expect([bs().fork?.playerId, bs().last?.ranPass]).toEqual(['a', [start.id]]);
+    undoAction(session, game);
+    expect([bs().last?.ranPass, scored()]).toEqual([undefined, []]);
+    markPassRan(bs(), start, start.onPass[0]);
+    moveNow(game, session, bs().fork!.stepsLeft, round.spaces[6].id);
+    expect([passRan(bs().last, start, start.onPass[0]), passOwed(round, bs())]).toEqual([true, []]);
+    // A fresh move (not a fork's next leg) starts with nothing run.
+    moveNow(game, session, 1);
+    expect(bs().last?.ranPass).toBeUndefined();
+  });
+
   it('only runs the board-game actions in a board-game round', () => {
     const { game, session } = playing();
     expect(runAction({ game, session, live: newLive(), selected: ['a'] }, { id: 'x', do: 'skip' })).toBe('This works only in board-game rounds');

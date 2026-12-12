@@ -520,7 +520,10 @@ export function movePlayer(
   steps = clampSteps(steps);
   if (!steps) return 'No steps to move';
   const w = walk(round, from, steps, choose, bs.prev?.[playerId]);
-  const prevPassed = bs.fork?.playerId === playerId && bs.last?.playerId === playerId ? bs.last.passed : [];
+  // (A fork's next leg goes on with the same move: what it passed, and which of their passing actions already ran.)
+  const cont = bs.fork?.playerId === playerId && bs.last?.playerId === playerId;
+  const prevPassed = cont ? bs.last!.passed : [];
+  const prevRan = cont && Array.isArray(bs.last!.ranPass) ? bs.last!.ranPass.filter((x) => typeof x === 'string') : [];
   // (Moved again: Next turn ▶ no longer brings back the move they made in the turn gone back from.)
   if (bs.after?.last?.playerId === playerId) delete bs.after;
   // A fork on the way back doesn't offer the space it just stepped back from (the walk left it out too).
@@ -552,6 +555,7 @@ export function movePlayer(
     ...(steps < 0 ? { back: true } : {}),
     ...(landed ? { id: newId() } : {}),
     ...(was.length ? { was } : {}),
+    ...(prevRan.length ? { ranPass: prevRan } : {}),
   };
   const name = (id?: Id) => spaceSaid(seen, spaceById(round, id), hide);
   if (w.fork) return `At ${name(w.fork.at)}: which way? (${Math.abs(w.fork.stepsLeft)} to go)`;
