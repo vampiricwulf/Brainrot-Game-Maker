@@ -434,6 +434,14 @@ try {
   await logIn(page).waitFor({ state: 'detached' });
   await sleep(200);
   assert(!(await box().count()), 'Shift+B with the 📜 Log open does nothing: no Bank standing open once the Log closes');
+  // (The Log is no use:modal window: the Bank left open under it would take the first Esc, unseen.)
+  await page.keyboard.press('Shift+B');
+  await box().waitFor();
+  await page.keyboard.press('l');
+  await logIn(page).waitFor();
+  await page.keyboard.press('Escape');
+  assert(await until(async () => !(await logIn(page).count()), 3000), 'the 📜 Log opened over the Bank: one Esc closes the Log');
+  assert(!(await box().count()), 'the Bank closed as the Log opened, not left open under it');
 
   section('14 tokens: Find a token shows, narrows the list, and Enter with one left gives it');
   await play((game) => {

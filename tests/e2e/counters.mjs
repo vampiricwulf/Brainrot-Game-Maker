@@ -15,6 +15,7 @@ import {
   boardTilesIn,
   confirmStrip,
   launchChromium,
+  logIn,
   menuLines,
   openGameFile,
   openMenu,
@@ -997,17 +998,25 @@ try {
     await list().waitFor({ state: 'detached' });
     assert(true, '“+N” clicked again closes it');
 
-    // A key that opens a window over the list (I: 👥 Players): Esc closes that window first, not the list unseen under it.
+    // A key that opens a window over the panel in one window (I: 👥 Players): the list closes, and Esc closes the window.
     await more(0).click();
     await list().waitFor();
     await page.keyboard.press('i');
     const players = page.getByRole('dialog', { name: 'Players' });
     await players.waitFor();
+    await list().waitFor({ state: 'detached', timeout: 3000 });
     await page.keyboard.press('Escape');
     await players.waitFor({ state: 'detached', timeout: 3000 });
-    assert(true, 'with the list open, I then Esc: Esc closes 👥 Players');
+    assert(true, 'with the list open, I then Esc: the list closed as 👥 Players opened, and Esc closes 👥 Players');
+
+    // L (the 📜 Log, no use:modal window): the list closes as it opens, so one Esc closes the Log, not the list unseen.
+    await more(0).click();
+    await list().waitFor();
+    await page.keyboard.press('l');
+    await logIn(page).waitFor();
     await page.keyboard.press('Escape');
-    await list().waitFor({ state: 'detached' });
+    assert(await until(async () => !(await logIn(page).count()), 3000), 'with the list open, L then one Esc: the 📜 Log closes');
+    assert(!(await list().count()), 'and the list is gone, not left open under the Log');
 
     // Shift+B, a key (no press outside it), opens the 🏦 Bank: the list closes, one box at a time.
     await more(0).click();

@@ -5210,6 +5210,15 @@
   $effect(() => {
     if (panelAsking && !dual && plateMore.now) plateMore.now = null;
   });
+  // In one window a window over the panel (the 📜 Log, ⌨ Keys…) makes it inert, the tools row with it: a plate's "+N"
+  // list and the 🏦 Bank close, so Esc goes to the window (it's no use:modal one) and Shift+B isn't left with a box unseen.
+  $effect(() => {
+    if (!panelWindow) return;
+    untrack(() => {
+      if (plateMore.now) plateMore.now = null;
+      if (bank.open) closeBank();
+    });
+  });
   /**
    * A token on a player's score plate, or on their card on the stats strip, right-clicked: its token menu (not the
    * player's), asking in the strip. Null when it's no token of a player there.

@@ -6,7 +6,7 @@
   the audience window, by the "+N" over the host's own copy of the stage. No backdrop: the plates stay live to drop on.
   It follows the plate (ScoreBar keeps `plateMore` current) and closes on Esc, a press outside it (which still does its
   own job), "+N" again, nothing hidden any more, the plates going, the controls hiding, and, in one window, a question
-  in the panel's strip (one already asking keeps it shut).
+  in the panel's strip (one already asking keeps it shut) or a window over the panel (the 📜 Log: Play closes it).
 -->
 <script lang="ts">
   import { anchored, type AnchoredOptions } from '../../lib/anchored';
@@ -65,8 +65,8 @@
     close();
   }
   /**
-   * Esc closes it and nothing else (a menu open from it closes first; a box being typed in keeps its Esc; a window
-   * opened over it, by a key, takes the Esc).
+   * Esc closes it and nothing else (a menu open from it closes first; a box being typed in keeps its Esc; a use:modal
+   * window opened over it, by a key, takes the Esc; one over the panel in one window closes it first).
    */
   function key(e: KeyboardEvent): void {
     if (e.key !== 'Escape' || !plateMore.now || contextMenu.open || modalOpen() || isTextField(e.target)) return;
