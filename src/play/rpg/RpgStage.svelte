@@ -574,7 +574,7 @@
     <!-- A picture or text box with no name or class that viewers see: a target for the right-click alone (its menu's
          💠 Make it a token…, HOST-UX-SPEC 2.6), under the objects' own; a press or click goes on to the screen, as before.
          None for a hidden one (faded on the host's copy, carded or blurred in one window). -->
-    {#each els.filter((e) => !(e.role || e.name) && (e.kind === 'image' || e.kind === 'text') && !e.secret && !e.cover) as el (el.id)}
+    {#each els.filter((el) => !(el.role || el.name) && (el.kind === 'image' || el.kind === 'text') && !el.secret && !el.cover) as el (el.id)}
       <div
         class="thing"
         style:left="{el.x}px"
