@@ -30,6 +30,7 @@ import {
   skipTurn,
   failureShots,
   assert,
+  assertEq,
   launchChromium,
   section,
   awardRowIn,
@@ -257,9 +258,10 @@ try {
   assert((await page.locator('.acts').count()) === 0, 'Ctrl+Z: the move is undone and its count is back in the slot');
   await page.keyboard.press('Control+Shift+z');
   await page.locator('.acts', { hasText: 'Landed on Space 3' }).waitFor();
-  // (Space 3's Back 3 spaces waits for the host: the blue button starts it, never the next turn with it.)
-  await mainButton(page, '▶ Start Space 3').waitFor();
-  assert((await mainLabel(page)) === '▶ Start Space 3', `Ctrl+Shift+Z: moved again (${await mainLabel(page)})`);
+  // (Space 3's Back 3 spaces is owed: the blue button names and runs it, never the next turn with it, as where the move
+  // lands is owed next: HOST-UX-SPEC 3.2.)
+  await mainButton(page, '▶ Space 3: Back 3 spaces').waitFor();
+  assert((await mainLabel(page)) === '▶ Space 3: Back 3 spaces', `Ctrl+Shift+Z: moved again (${await mainLabel(page)})`);
   // (The cell keeps its width, the room of ◀ Previous turn, Skip the turn and 🎲 Roll ▶: a longer step wraps under its
   // quiet buttons, at the cell's right, HOST-UX-SPEC 3.2.)
   const p = await box(hostPanelIn(page).locator('[data-next-also]', { hasText: 'Previous turn' }));
@@ -287,7 +289,10 @@ try {
   await page.keyboard.press('Shift+N');
   assert((await turn()).includes('Ann'), 'Shift+N: back to Ann');
   await page.locator('.acts', { hasText: 'Landed on Space 3' }).waitFor();
-  assert((await mainLabel(page)) === '▶ Start Space 3', 'her turn as it was: her move is made, its landing row back, the blue button starting it');
+  assert(
+    (await mainLabel(page)) === '▶ Space 3: Back 3 spaces',
+    'her turn as it was: her move is made, its landing row back, the blue button naming what it runs',
+  );
   await page.keyboard.press('d');
   await page.waitForTimeout(300);
   assert((await toast()).includes('Ann already moved this turn'), `D doesn't roll a second move for her (${await toast()})`);
@@ -462,11 +467,15 @@ try {
   assert((await awardRowIn(page).count()) === 1, 'the question’s 100 emptied in the box: the Amount row stays open under the keys');
   await amountBox.fill('100');
   await page.evaluate(() => document.activeElement?.blur?.());
+  // (Run from the landing box, the question went up with Ann, who landed, picked, HOST-UX-SPEC 1.11: Enter judges her
+  // answer at once, not "Moved this turn".)
+  assertEq(
+    await hostPanelIn(page).locator('[data-host-players] [data-player-id="p1"] .sel').getAttribute('aria-pressed'),
+    'true',
+    'the question up from the landing box: Ann, who landed, is picked',
+  );
   await page.keyboard.press('Enter');
-  assert((await toast()).startsWith('Select a player first'), `Enter with nobody picked asks who answered, not "Moved this turn" (${await toast()})`);
-  await page.keyboard.press('1');
-  await page.keyboard.press('Enter');
-  assert((await card('Ann')).includes('$100'), 'then 1, Enter: Ann gets the 100');
+  assert(await until(async () => (await card('Ann')).includes('$100')), `then Enter: Ann gets the 100 (${await card('Ann')})`);
   // A secret space, in one window (the panel is on stream): the panel and the toast say “?” until it's revealed, and its
   // buttons are logged with its name (as from its card) once it is. Ann's question still up: N is its blue button, 👁 Reveal
   // answer, then Next ▶, which puts it away (Ann has her points: nothing asks); then N is Bob's turn (her landing ran, and
