@@ -14,6 +14,7 @@ import {
   answerReplace,
   appFile,
   assert,
+  assertEq,
   awardRowIn,
   boardIn,
   boardTilesIn,
@@ -760,6 +761,11 @@ try {
   });
   await playerRowsIn(page).locator(`[data-phone-away="${seats[1].id}"]`).waitFor();
   assert((await playerRowsIn(page).locator('[data-phone-away]').count()) === 1, 'a dropped phone: 📵 on that player’s chip (only theirs)');
+  // (Small, with a gap after the name, as the host panel's rule draws it inside PlayerChips' chips.)
+  const awayStyle = await playerRowsIn(page)
+    .locator('[data-phone-away]')
+    .evaluate((e) => ({ size: getComputedStyle(e).fontSize, gap: getComputedStyle(e).marginLeft }));
+  assertEq(awayStyle, { size: '12px', gap: '4px' }, 'the 📵 is small, 4px after the name');
   const lostLine = pop.locator('[data-room-attention]');
   await lostLine.getByRole('button', { name: 'Player 2' }).waitFor();
   assert(

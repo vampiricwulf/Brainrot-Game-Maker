@@ -2886,6 +2886,11 @@
 </div>
 
 <style>
+  /* Their phone dropped (the `away` snippet: drawn in PlayerChips' chips, but written here, so this rule reaches it). */
+  .away {
+    margin-left: 4px;
+    font-size: 12px;
+  }
   .panel {
     /* (The check before going on is placed in it: GoOnCheck.) */
     position: relative;
