@@ -139,7 +139,7 @@ The panel keeps the same layout in every round:
 2. **Score chips** for each player.
 3. **The action row** for this moment, with the **blue button** at its right.
 4. **Tools**: 🎲 Dice, 🎡 Wheel, 🏁 Roll-off, 🤫 Cards, 🎭 Deal…, 🏅 Rank, 🛒 Shop… (a game with shops) and the
-   🏦 chip (the game's tokens), and **🔇 Stop sounds** (`Shift+M`) whenever something in Playing now is playing: it
+   🏦 chip (the 🏦 Bank: every token, see below), and **🔇 Stop sounds** (`Shift+M`) whenever something in Playing now is playing: it
    stops everything viewers hear, the slide's video and sound too (paused where they are), every game sound, and the
    RPG music (silent until its track changes). `M` still only mutes the slide's media. The round
    navigation (◀ Previous round, the round list, Next: <round> ▶) is on the right. Leaving a round early asks
@@ -486,7 +486,8 @@ The tools row works at any time, in any round:
   player's tokens and stats under their row, beside renaming, recoloring and reordering them. `I` opens it at the
   selected player's; `Esc` closes it. `Shift+I` puts the selected player's sheet on screen (again: the next selected,
   then off). An RPG or board game round's box keeps a line of the players' names, each with 👥 to open 👥 Players at
-  theirs. At the top of 👥 Players, **🏦 The game** has the game's own tokens, and **Convert** turns score into any
+  theirs. At the top of 👥 Players, **🏦 The game** has the game's own tokens, then the **🏦 Bank**, folded
+  ("▸ 🏦 Bank: give a token"; open or closed as you last left it on this computer), and **Convert** turns score into any
   token the players hold (or back) for the players you pick, as one step.
 - **Tokens** are anything a player has a count of: 🎟 Tickets, ❤ Lives, 🪙 Gold, a 🧪 Potion, a ⛑ Helmet, 🍄 Mario.
   Each player's card has a row of token chips, each with − and ＋. A chip's menu (right-click it, or its ▾) is the one
@@ -494,7 +495,8 @@ The tools row works at any time, in any round:
   does, as the author set it, at once: it never asks, `Ctrl+Z` takes it back; worn gear that isn't used up says
   **▶ Use**), **Wear** / **Take off**, **Give to Bob** (one for each other player), **⬇ Drop here** (in an RPG round: it
   becomes a pile on the screen) and **👁 Show on the plates** / **Hide from the plates**. **＋ Token…** gives one from the game's list, or makes one up
-  for this show only. Two of the same worn gear make one chip, "⛑ Helmet ×2 (1 worn)". A one-of-a-kind token (one in
+  for this show only (in one window its list leaves out a prize viewers haven't seen yet, until someone holds one: 💠
+  Give hands it over once it's in sight). Two of the same worn gear make one chip, "⛑ Helmet ×2 (1 worn)". A one-of-a-kind token (one in
   the whole game) shows ✔ or —; ＋ or a drag to someone else asks "Bob has Mario: move to Ann?". Spending one that turns
   out to do nothing gives it back ("did nothing, so Ann keeps it"). Outside an RPG round spending does what it can
   (points, tokens, sounds, wheels, dice) and says when a move or a reveal needs an RPG round, and the token is kept.
@@ -503,7 +505,7 @@ The tools row works at any time, in any round:
   1, Wear, Give to…, 👁), **🛒 Shop for them** (a game with shops), and **👥 Their sheet** (`I`). In one window a 🔒
   token has no line there, only "▶ Spend or use 🔒 Token 1"; no line gives a value.
 - **Revealing a token mid-show**: **👁 Show on the plates** (in a token chip's menu, a game plate's right-click menu or
-  the 🏦 chip) puts that token on the plates for every player who has it, for this show only: under the score on a
+  a token's ▾ in the 🏦 Bank) puts that token on the plates for every player who has it, for this show only: under the score on a
   board, on each player's card in RPG and board game rounds (also in a round whose ⚖ This round's rules picked **Only
   these**; not in one showing **Nothing but the score**). A 🔒 one then shows to everyone. **Hide from the plates** takes it off
   again, there too. Each is one step (`Ctrl+Z` undoes it), and the
@@ -527,9 +529,28 @@ The tools row works at any time, in any round:
   the plates in sight under it, the buyer's plate lit.
 - **A game's or an opponent's token** (a 🏦 Pot, the Boss's HP): one value for everyone, nobody to pick. On the
   plates, it has a plate of its own after the players' (a card of its own in RPG and board game rounds); right-click it on the stage for **− 1**, **＋ 1**,
-  **✎ Set…** (asked in the panel's strip, the box empty) and **Hide from the plates**. All of them, plated or not, share
-  one **🏦** chip on the tools row, with the first one's value, so it stays put all game; click it for each one's **− 1**, **＋ 1**, **✎ Set…** and **👁 Show on the plates**. All
-  of them are also on 👥 Players' **🏦 The game** line. In one window a 🔒 host-only one has no chip and no plate.
+  **✎ Set…** (asked in the panel's strip, the box empty) and **Hide from the plates**. All of them, plated or not, are
+  at the top of the **🏦 Bank** (the 🏦 chip on the tools row shows the first one's value, so it stays put all game),
+  each with **−**, **＋**, a box to type its value in and ▾ for **👁 Show on the plates**. All of them are also on 👥
+  Players' **🏦 The game** line. In one window a 🔒 host-only one is on neither the chip nor the plates, and the Bank
+  and 👥 Players show it as "🔒 Token 3 •••".
+- **🏦 Bank** (the 🏦 chip on the tools row, or `Shift+B`; in any game with tokens): every token in one box. At its top
+  the game's own tokens, then the players' by kind: **One of a kind** (with who has it, or "not held"), **Counts** and
+  **Things** (with how many are held), **Made up tonight** with **＋ Something new…**. Its own row of names says who
+  gets one: it starts as whoever is selected when it opens (during a clue, whoever is answering), and clicking a name
+  there changes nothing on stream; the number keys keep their usual jobs. Then click a token: each player picked gets
+  **Give [1]** of it, several as one step (`Ctrl+Z` takes it all back), anyone at their max left out and named. A
+  one-of-a-kind token goes to one player; one someone else has asks "Bob has Mario: move to Ann?" in the box
+  (Shift+click: it moves at once). Or drag a token onto a name there, or onto a score plate while the box is open (Shift
+  held at the drop moves a one-of-a-kind token at once). A token's ▾ lists who has it, with − 1 and ＋ 1 on each line;
+  a player taken out of the game is greyed there and never given to. With more than 12 tokens, **Find a token**
+  narrows the list (Enter with one left gives it). `Esc`, ✕, a click outside it or 🏦 again closes it, and does
+  nothing else (so ✔ with the Bank open takes two clicks). In one window it's on stream: a 🔒 token is "🔒 Token 2"
+  under 🔒 Kept off stream, each alike (clicking gives it blind; one that can't be given says "🔒 Token 2 wasn't given
+  to Ann", whatever the reason; Shift+click also moves it), a prize viewers haven't seen yet is only "＋ Prizes not out
+  yet", and **🫣 Peek at the 🔒 tokens** shows them all (viewers too, until you turn it off or close the Bank). A
+  question in the panel's strip closes it. 👥 Players has the same Bank at its top, where a token dragged onto a
+  player's card goes to them.
 
 `Esc` puts a tool away (with its score effect not given, it asks in the check first). **⬛ Be right back** (`K` or `B`; **▶ Back on** while it's up) shows your "Be right back" card (its
 words are yours: **⬛ Be right back card (K)** in 📺 On stream before the game, at the foot of ⚖ Rules during it, where a right-click on ⬛ › **✎ The card’s words…** takes you; the button's tooltip quotes them); the countdown and any video wait under it.

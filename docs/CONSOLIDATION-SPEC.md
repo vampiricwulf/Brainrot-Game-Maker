@@ -3194,6 +3194,11 @@ game's with no own choice), except Hide for one shown already. It works in RPG a
 - A plate's right-click keeps the same menu, so both work.
 - The tools row's width must still fit at 1280. The chip is there more often now, so `hostlayout.mjs` must still pass
   with a game that has a plated Pot.
+- Later (docs/TOKEN-BANK-SPEC.md Part C, the owner's answers of 2026-12-11): the chip's menu is now the 🏦 Bank's box
+  (The game's − value ＋ and ▾ at its top, then every token the players can hold), and the chip is every token's: it
+  shows in any game with a token, its face still the game's first token ("🏦 Pot 500 · 1 more ▾"), else "🏦 Bank ▾".
+  It can appear mid-show in one case only: a game with no token at all, once one is made up tonight (a card's
+  ＋ Token… › Something new); undoing that step takes it away again.
 
 #### F.6.6 The round's headline (`RoundRules.headline`), kept
 

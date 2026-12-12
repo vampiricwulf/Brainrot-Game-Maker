@@ -1411,8 +1411,14 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   stat has a ✎ Set… that asks its new value, never showing the one it has), and a change to one is "Ann's
   tokens changed" / "a token changed", with no name and no number. For a 🔒 token "at its max" and "can't carry any
   more" are "Ann can't take more of that", and a pile picked up or a shop's shortfall gives no amount; a price in a 🔒
-  token is masked. A 🔒 token is never drawn on the plates, as a game plate, a tools-row chip in one window, a
-  stage right-click entry or a ✎ Set box's value; each step about one keeps a quiet text, which the Log says in one
+  token is masked. A 🔒 token is never drawn on the plates, as a game plate, the face of the tools row's 🏦 chip in
+  one window, a stage right-click entry or a ✎ Set box's value. The 🏦 Bank, in the panel, lists a 🔒 player token as
+  "🔒 Token 2" under 🔒 Kept off stream, every one alike (no picture, kind, holder, count or max; a give says "Ann's
+  tokens changed", a refusal "🔒 Token 2 wasn't given to Ann" whatever the cause, and no move is ever asked), and a 🔒
+  game token as "🔒 Token 3 •••" in its The game line, as 👥 Players does. A prize viewers may not have seen yet (a
+  token a tile's item gives, not a plain count, that nobody holds and that no prize has given this show: prizes
+  `prizeNotOut`, `prizeHeldBack`) isn't named in one window, in the Bank ("＋ Prizes not out yet") or in a player's
+  card's ＋ Token… list. Each step about one keeps a quiet text, which the Log says in one
   window, so a step taken with the audience window open stays masked once it closes. Selling back is a shop rule that
   asks the same question: a 🔒 token is never bought back. `src/lib/visibility.guard.test.ts` keeps the token and stat
   files (toolset, actions, the RPG views, the shop, the tools row, the phone sheet and 💠 Tokens & stats) from reading
@@ -1422,13 +1428,13 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   masked there, always the same words. It's held (on while pressed: a 👥 card's 🔒 tokens and stats, the Final's typed
   wagers, the waiting 📝 notes) or a toggle where the host types or clicks behind it (a hidden object's card, 🤫 Send a
   card's words, ✎ Edit board's secret Name box and ⚙ Buttons…, a ❓ question button's Answer, an RPG round's ⤢ Full
-  map's screen names), off when its box closes or
+  map's screen names, the 🏦 Bank's 🔒 tokens and prizes not out yet), off when its box closes or
   its selection moves. It's never there with an audience window (nothing is masked then). Every peek on lights the status
   line's ⚠ Viewers see this ("🫣 Peeking: viewers see what it uncovers.", a count of the peeks on), and shows a small ⚠
   Viewers see this beside itself (`data-peek-warn`), as 👥 Players and ⚙ Buttons… cover the status line. 👁 means only
   "viewers see this now", never a panel-only unmask.
 - **Revealing a token** (tokens spec §6): **👁 Show on the plates** in a token chip's menu in 👥 Players, a game or
-  opponent plate's right-click menu, or its line in the 🏦 chip, puts that token on the plates for every holder, for
+  opponent plate's right-click menu, or a token's ▾ in the 🏦 Bank (or its The game line's), puts that token on the plates for every holder, for
   this show only (`Session.shown`, never written to the game): a 🔒 host-only or holder-only one is then seen on the
   sheet and plates by everyone. The plates are RPG and board game rounds' cards too (a player's token on each
   player's card, a game's or opponent's on a card of its own: `toolset.ts` barFields, cardFields, gamePlates), and a
