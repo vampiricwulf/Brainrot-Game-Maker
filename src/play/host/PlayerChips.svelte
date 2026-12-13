@@ -270,7 +270,19 @@
   :global(.panel.dual) .players.inround {
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   }
-  .players.inround > .p {
+  /* (A wide window, one window: wider columns, so the default "Player 1" is whole at 1920, four in a row.) */
+  @media (min-width: 1600px) {
+    :global(.panel:not(.dual)) .players.inround {
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    }
+  }
+  /* A round with a headline token (its number on each chip): the columns as wide as such a chip, two to a row at 1280 as
+     before, and one too narrow for it folds the number under its name and score rather than cutting the name to nothing
+     or running past its edge. */
+  :global(.panel) .players.inround:has(.headnum) {
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  }
+  .players.inround > .p:not(:has(.headnum)) {
     flex-wrap: nowrap;
   }
   .players.inround .sel {

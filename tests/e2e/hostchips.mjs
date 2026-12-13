@@ -5,7 +5,10 @@
 //    box's right half; a click selects, a right-click opens the player's menu, whose turn it is wears the ★ (read out as
 //    their turn). The stage keeps the Jeopardy board's size. With the audience window the column has them two to a row;
 //    eight players in one window: two rows in sight, the rest scroll in their own box. Over the blue button's column at
-//    1280×800, the shop's Buy row is whole, and a side die's box leaves the Amount row's ＋ and − whole.
+//    1280×800, the shop's Buy row is whole, and a side die's box leaves the Amount row's ＋ and − whole. With a headline
+//    token (❤ HP 100), eight chips show each name whole and nothing past a chip, in one window and the audience window,
+//    at 1280×800 and 1920×1080 (four at 1280: all in sight; a long name cut short); at 1920×1080 in one window four
+//    chips named Player 1 to 4 sit in a row, each name whole.
 // 2. One rule for "who" (4.3): an adventure that doesn't take turns, nobody selected: the Chest's "Host picks who"
 //    button reads → ? and asks on its card (2: Bob alone; 0: everyone here); with Bob selected it reads → Bob; a board
 //    game's space card reads whose turn it is; 🛒 Shop… with nobody selected and no turn asks who's buying.
@@ -205,10 +208,13 @@ const box = async (l) => {
  * @param {boolean} dual
  * @param {boolean} [turns]
  * @param {boolean} [keyed]
+ * @param {{ tag: string, change: (g: any) => void }} [tweak] a change to the game, named in its file's name
  */
-async function start(n, w, h, dual, turns = true, keyed = false) {
-  const gameFile = resultsPath(`hostchips-${n}${turns ? '' : '-noturns'}${keyed ? '-keyed' : ''}.json`);
-  writeFileSync(gameFile, JSON.stringify(game(n, turns, keyed)));
+async function start(n, w, h, dual, turns = true, keyed = false, tweak) {
+  const gameFile = resultsPath(`hostchips-${n}${turns ? '' : '-noturns'}${keyed ? '-keyed' : ''}${tweak ? `-${tweak.tag}` : ''}.json`);
+  const g = game(n, turns, keyed);
+  tweak?.change(g);
+  writeFileSync(gameFile, JSON.stringify(g));
   const ctx = await browser.newContext({ viewport: { width: w, height: h } });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(`[${n} ${w}×${h}] ${e.message}`));
@@ -394,6 +400,99 @@ try {
       return { rows: tops.length, scrolls: b.scrollHeight > b.clientHeight, whole };
     });
     assert(m.rows === 3 && m.scrolls && m.whole === 6, `the adventure’s eight chips: three to a row, two rows whole, the third scrolls (${JSON.stringify(m)})`);
+    await ctx.close();
+  }
+
+  section('1d. The adventure with a headline token (❤ HP 100): every name whole, nothing past its chip');
+  {
+    // A chip's parts against its edge and its name: what runs past the chip, and whether the name shows whole. And the
+    // chips' box never scrolls sideways.
+    /** @param {import('playwright-core').Page} page */
+    const chipFit = (page) =>
+      hostPanelIn(page)
+        .locator('.rh .side > [data-host-players]')
+        .evaluate((b) => {
+          const bad = [];
+          for (const c of b.querySelectorAll('[data-player-row]')) {
+            const r = c.getBoundingClientRect();
+            const who = /** @type {HTMLElement} */ (c.querySelector('.who'));
+            const past = [...c.children].some((k) => k.getBoundingClientRect().right > r.right + 1 || k.getBoundingClientRect().left < r.left - 1);
+            if (past || who.scrollWidth > who.clientWidth + 1 || who.clientWidth < 8)
+              bad.push(`${c.getAttribute('aria-label')}${past ? ' past its chip' : ` ${who.clientWidth} of ${who.scrollWidth} px`}`);
+          }
+          if (b.scrollWidth > b.clientWidth + 1) bad.push(`the box scrolls sideways (${b.scrollWidth} of ${b.clientWidth})`);
+          return bad.join(', ');
+        });
+    const hp = {
+      tag: 'hp',
+      /** @param {any} g */
+      change: (g) => {
+        g.statFields.push({ id: 'hp', name: 'HP', type: 'number', start: 100, min: 0, audience: 'sheet', symbol: '❤' });
+        g.rounds[1].headline = 'hp';
+      },
+    };
+    for (const [w, h, dual] of /** @type {[number, number, boolean][]} */ ([
+      [1280, 800, false],
+      [1920, 1080, false],
+      [1280, 800, true],
+      [1920, 1080, true],
+    ])) {
+      const where = `${w}×${h}${dual ? ', audience window' : ''}`;
+      const { ctx, page } = await start(8, w, h, dual, true, false, hp);
+      await nextRound(page, 'Adventure');
+      await hostPanelIn(page).locator('.rh .side > [data-host-players] [data-headline]').first().waitFor();
+      const bad = await chipFit(page);
+      assert(bad === '', `${where}: each of the eight chips shows its name whole and its ❤ 100 inside it (${bad})`);
+      await ctx.close();
+    }
+    // Four players at 1280×800, one window: all in sight, one line each (two to a row).
+    const { ctx, page } = await start(4, 1280, 800, false, true, false, hp);
+    await nextRound(page, 'Adventure');
+    await hostPanelIn(page).locator('.rh .side > [data-host-players] [data-headline]').first().waitFor();
+    assert((await chipsWhole(page, '.rh')) === '', `1280×800, four players: every chip is whole and in sight (${await chipsWhole(page, '.rh')})`);
+    // A long name: cut short (…), never past its chip.
+    await ctx.close();
+    const long = {
+      tag: 'hp-long',
+      /** @param {any} g */
+      change: (g) => {
+        hp.change(g);
+        g.players[0].name = 'Maximiliana Featherstonehaugh';
+      },
+    };
+    for (const dual of [false, true]) {
+      const { ctx, page } = await start(4, 1280, 800, dual, true, false, long);
+      await nextRound(page, 'Adventure');
+      await hostPanelIn(page).locator('.rh .side > [data-host-players] [data-headline]').first().waitFor();
+      const bad = (await chipFit(page))
+        .split(', ')
+        .filter((b) => b && !/^Maximiliana Featherstonehaugh \d+ of/.test(b))
+        .join(', ');
+      assert(bad === '', `1280×800${dual ? ', audience window' : ''}: a long name is cut short, nothing past its chip (${bad})`);
+      await ctx.close();
+    }
+  }
+
+  section('1e. 1920×1080, one window: the adventure’s chips have the room for “Player 1”, four in a row');
+  {
+    const { ctx, page } = await start(4, 1920, 1080, false, true, false, {
+      tag: 'default-names',
+      change: (g) => g.players.forEach((/** @type {any} */ p, /** @type {number} */ i) => (p.name = `Player ${i + 1}`)),
+    });
+    await nextRound(page, 'Adventure');
+    const m = await hostPanelIn(page)
+      .locator('.rh .side > [data-host-players]')
+      .evaluate((b) => {
+        const cs = [...b.querySelectorAll('[data-player-row]')];
+        return {
+          rows: new Set(cs.map((c) => Math.round(c.getBoundingClientRect().top))).size,
+          cut: cs
+            .map((c) => /** @type {HTMLElement} */ (c.querySelector('.who')))
+            .filter((w) => w.scrollWidth > w.clientWidth + 1)
+            .map((w) => `${w.textContent} ${w.clientWidth} of ${w.scrollWidth} px`),
+        };
+      });
+    assert(m.rows === 1 && m.cut.length === 0, `four chips in one row, every “Player N” whole (${JSON.stringify(m)})`);
     await ctx.close();
   }
 
