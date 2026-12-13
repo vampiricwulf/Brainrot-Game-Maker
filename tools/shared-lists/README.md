@@ -8,7 +8,8 @@ numbered and released with it.
 Svelte 5 and TypeScript, built by Vite into one self-contained file, `dist/index.html`, which Tauri wraps as a desktop
 app.
 
-Both are in every [release](../../../../releases/latest). Neither updates itself: download the newer file.
+Both are in every [release](../../../../releases/latest). Each says when a release with changes to it is out (ⓘ About
+can turn that off). The desktop app updates itself; the page offers the new file to download.
 
 - **The desktop app** (`shared-lists-portable.exe`, for Windows, no install) reads all three sites.
 - **The page** (`shared-lists.html`, opened in a browser) reads Kitsu and AniList. MyAnimeList sends no CORS headers,
@@ -99,21 +100,25 @@ Node 22.18 or newer. From this folder:
   (Rust and the WebView2 runtime needed; several minutes the first time).
 
 The repository's gate (`npm run gate` at the top folder) and CI run the type check, the unit tests and the page's build.
-CI also runs the Rust tests and builds the desktop app, as the release's `shared-lists-portable.exe`. The version is the
-release's: `scripts/version.mjs` at the top folder sets it in this folder's files too.
+CI also runs the Rust tests and builds the desktop app, as the release's `shared-lists-portable.exe`. CI signs the .exe
+with the app's update key. The version is the release's: `scripts/version.mjs` at the top folder sets it in this
+folder's files too.
 
 The code is formatted by the repository's Prettier (`npm run format` at the top folder covers this one too).
 
 - `src/lib/sources.ts`: reading the three sites. `merge.ts`: one row a title. `view.ts`: filters, order and the
-  charts' numbers. `charts.ts`: the charts' names, colours and orders. `store.ts`: the saved file. Tests beside
-  each (`*.test.ts`).
+  charts' numbers. `charts.ts`: the charts' names, colours and orders. `store.ts`: the saved file. `update.ts`: which
+  release is offered, from GitHub's list (plain, tested), and `update.svelte.ts`: when it asks, held until the hands
+  are still. Tests beside each (`*.test.ts`).
 - `src/App.svelte` (accounts, filters, tabs), `Overview.svelte` (the charts together, or one alone: the view's
   `focus`), `Bars`, `ByAccount`, `Columns`, `Matrix` (the charts, plain HTML and CSS, each bar a button; each takes
   `focused` and draws itself for the whole window), `Titles.svelte` (the table), `Matches.svelte` (titles matched by
-  name). A chart's colour is `--c-<its id>` in `src/app.css`.
+  name), `About.svelte` (ⓘ About) and `UpdateControls.svelte` (⬆ Update, ⬇ Download). A chart's colour is `--c-<its id>` in `src/app.css`.
 - `Side.svelte` (the titles beside a chart), `Tip.svelte` and `lib/tip.svelte.ts` (the charts' tips: `use:tip`).
 - The layout is checked from 360 px wide and 400 px tall up (the desktop window's least is 480 by 400). The window
   opens where it was closed, at the size it had (`tauri-plugin-window-state`). Its own handling of dropped files is
   off (`dragDropEnabled` in `tauri.conf.json`), so the page is given them, as in a browser.
 - `src-tauri/`: the desktop app. Its native fetch is allowed to reach MyAnimeList only
-  (`capabilities/default.json`).
+  (`capabilities/default.json`). `update.rs` (a copy of the app's): downloads a release's .exe, checks its signature
+  and name, and puts it in place. The update check is the page's own fetch (GitHub's API answers web pages) and the
+  download is Rust's: neither needs a capability.

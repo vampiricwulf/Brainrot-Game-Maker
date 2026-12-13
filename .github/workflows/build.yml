@@ -87,6 +87,9 @@ jobs:
       - name: Shared Lists, the page
         run: npm run build
         working-directory: tools/shared-lists
+        env:
+          # A published release: it checks for newer ones when it starts.
+          SHARED_LISTS_RELEASE: '1'
       - name: Every end-to-end file is in one e2e shard
         run: node scripts/e2e-shard.mjs --check
       - name: Install Chromium (headless shell) for the end-to-end test
@@ -317,8 +320,8 @@ jobs:
 
   shared-lists-windows:
     # Shared Lists' desktop app (Tauri), stamped with the release's version. A job of its own, beside the app's: neither
-    # waits for the other, and their caches stay apart (npm's by the lockfile named below, Rust's by the job's id). It
-    # isn't signed, and doesn't update itself.
+    # waits for the other, and their caches stay apart (npm's by the lockfile named below, Rust's by the job's id). It's
+    # signed with the app's key (the same secrets) and updates itself: shared-lists-portable.exe.sig.
     if: github.event_name != 'pull_request'
     needs: version
     runs-on: windows-latest
@@ -339,19 +342,39 @@ jobs:
       # (At the top folder: the script uses none of its packages.)
       - name: Stamp the version (${{ needs.version.outputs.version }})
         run: node scripts/version.mjs set "${{ needs.version.outputs.version }}"
-      # (It builds the page first: beforeBuildCommand in tauri.conf.json.)
+      # (It builds the page first: beforeBuildCommand in tauri.conf.json, in the same process, so the flag reaches Vite.)
       - run: npx tauri build
         working-directory: tools/shared-lists
+        env:
+          SHARED_LISTS_RELEASE: '1'
+          # The public half of the key releases are signed with (the app's: one key for both). Blank: it offers the download.
+          SHARED_LISTS_UPDATE_PUBKEY: ${{ vars.UPDATE_PUBKEY }}
       - name: Collect the .exe
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force out | Out-Null
           Copy-Item 'tools/shared-lists/src-tauri/target/release/Shared Lists.exe' out/shared-lists-portable.exe
           Get-ChildItem out
+      # With the app's key, as the app's .exe is: its update checks the signature, and the file's name, before it runs it.
+      # (From tools/shared-lists: this job installs only its packages, whose @tauri-apps/cli has `tauri signer`.)
+      - name: Sign the .exe for in-place updates
+        shell: bash
+        working-directory: tools/shared-lists
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.UPDATE_SIGNING_KEY_PASSWORD }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::notice title=Not signed::Shared Lists' .exe isn't signed: add the UPDATE_SIGNING_KEY secret (and UPDATE_PUBKEY variable) for in-place updates"
+            exit 0
+          fi
+          npx tauri signer sign ../../out/shared-lists-portable.exe
+          ls ../../out
+      # (One glob: the .exe, and its .sig when it was signed. Still an error without the .exe.)
       - uses: actions/upload-artifact@v6
         with:
           name: shared-lists-windows
-          path: out/shared-lists-portable.exe
+          path: out/shared-lists-portable.exe*
           if-no-files-found: error
 
   site:
@@ -418,7 +441,7 @@ jobs:
           name: release-notes
           path: out
       # A pattern that matches no artifact isn't an error to download-artifact, so a missing file is caught here, before
-      # anything is published. (The .sig isn't asked for: there is none without the UPDATE_SIGNING_KEY secret.)
+      # anything is published. (The .sig files aren't asked for: there are none without the UPDATE_SIGNING_KEY secret.)
       - name: Every file of the release is here
         run: |
           missing=0
@@ -446,8 +469,8 @@ jobs:
             echo '- `brainrot-game-maker-portable.exe`: Windows desktop app, no install needed (uses the WebView2 runtime that Windows 10/11 already have). It updates itself: ⬆ Update in the editor when a new version is out.'
             echo
             echo 'Shared Lists, a separate tool, compares accounts’ anime and manga lists from MyAnimeList, Kitsu and AniList:'
-            echo '- `shared-lists-portable.exe`: Windows desktop app, no install needed (uses WebView2 too). It reads all three sites. It doesn’t update itself: download it again for a newer one.'
-            echo '- `shared-lists.html`: the same in one file, to open in Chrome, Edge or Firefox. It reads Kitsu and AniList only (MyAnimeList answers the desktop app only).'
+            echo '- `shared-lists-portable.exe`: Windows desktop app, no install needed (uses WebView2 too). It reads all three sites. It updates itself: ⬆ Update in its notice, or in ⓘ About, when a release changes it.'
+            echo '- `shared-lists.html`: the same in one file, to open in Chrome, Edge or Firefox. It reads Kitsu and AniList only (MyAnimeList answers the desktop app only). It says when a newer one is out.'
             echo
             echo "Built from ${SHA:0:7}. Every push to \`main\` is released; see CHANGELOG.md for the whole history."
           } > notes.md

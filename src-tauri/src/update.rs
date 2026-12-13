@@ -3,6 +3,8 @@
 //! running file's place. Windows lets a running program's file be renamed (not overwritten): the old one moves aside
 //! to "<name>.old" and is deleted on the next start.
 
+// Shared Lists has a copy (tools/shared-lists/src-tauri/src/update.rs): a fix here, weigh it there.
+
 use base64::Engine;
 use std::fs;
 use std::path::{Path, PathBuf};

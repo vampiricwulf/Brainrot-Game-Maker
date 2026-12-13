@@ -164,6 +164,8 @@ which every file imports, points Chromium at `tests/e2e/fonts.conf` (this machin
 | `BRAINROT_RELEASE` | `npm run build` | `1`: a published release, which checks for newer versions when it starts. Only CI's release build sets it. |
 | `GITHUB_SHA` | `npm run build` | The commit shown in ℹ About (unset: the checkout's own). |
 | `BRAINROT_UPDATE_PUBKEY` | `npm run desktop:build` (compiled into the Rust app) | The public key desktop updates must be signed with (see below). Unset: the app offers the download instead of updating itself. |
+| `SHARED_LISTS_RELEASE` | `npm run build` in `tools/shared-lists` (and its `desktop:build`) | `1`: a published release, which checks for newer versions when it starts. Only CI's release builds set it. |
+| `SHARED_LISTS_UPDATE_PUBKEY` | `npm run desktop:build` in `tools/shared-lists` (compiled into its Rust app) | The public key its updates must be signed with: the same as `BRAINROT_UPDATE_PUBKEY`. Unset or blank: it offers the download instead of updating itself. |
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | the buzzer deploy, `buzzer/measure-files.mjs` | See [`buzzer/README.md`](../buzzer/README.md). |
 
 ## Where things are
@@ -248,18 +250,19 @@ The release notes are the changelog lines added since the last release. The same
 (https://vampiricwulf.github.io/Brainrot-Game-Maker/, the `site` job uploads it and the `pages` job deploys it); Pages must be on in the repository's
 Settings, Pages, with Source "GitHub Actions".
 
-Each release has five files, and CI publishes nothing while one of them is missing (but the `.sig`, which needs the
-signing key below):
+Each release has six files, and CI publishes nothing while one of them is missing (but the two `.sig` files, which need
+the signing key below):
 
 | File | What it is |
 |---|---|
 | `brainrot-game-maker.html` | The app in one file |
 | `brainrot-game-maker-portable.exe`, `brainrot-game-maker-portable.exe.sig` | The desktop app and its signature, for updates in place |
 | `shared-lists.html` | Shared Lists (`tools/shared-lists/`) in one file. It isn't on the Pages site |
-| `shared-lists-portable.exe` | Shared Lists' desktop app: not signed, and it doesn't update itself |
+| `shared-lists-portable.exe`, `shared-lists-portable.exe.sig` | Shared Lists' desktop app and its signature (the same key), for its updates in place |
 
 The app's update check finds its own files by their exact names (`ASSETS` in `src/lib/update.svelte.ts`), as every
-version released so far does: the other files never matter to it, and its own can't be renamed.
+version released so far does: the other files never matter to it, and its own can't be renamed. Shared Lists does the
+same with its own (`ASSETS` in `tools/shared-lists/src/lib/update.ts`).
 
 - `package.json`'s version is a floor. To make a deliberate jump, set it by hand: `node scripts/version.mjs set 2.0.0`.
 - `node scripts/version.mjs check` makes sure `package.json`, `package-lock.json`, `src-tauri/tauri.conf.json`,
@@ -315,3 +318,6 @@ The desktop app only installs updates signed with the project's key. To set this
    - variable `UPDATE_PUBKEY`: the public key it printed (also in `brainrot-update.key.pub`)
 
 Without them, CI still releases, but unsigned, and the desktop app offers the download instead of updating itself.
+
+Shared Lists' .exe is signed with the same key in its own job (`shared-lists-windows`), and its public key is built in
+as `SHARED_LISTS_UPDATE_PUBKEY`. A release with no change to Shared Lists isn't offered to it.

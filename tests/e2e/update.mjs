@@ -19,6 +19,7 @@ const release = (v) => ({
   // Shared Lists' files come out in the same release: never taken for the app's, whatever the order.
   assets: [
     'shared-lists-portable.exe',
+    'shared-lists-portable.exe.sig',
     'shared-lists.html',
     'brainrot-game-maker.html',
     'brainrot-game-maker-portable.exe',

@@ -52,11 +52,21 @@ covers it (`npm run format` and `format:check`); `npm run check`, `npm test` and
 - Each release has its `shared-lists-portable.exe` and `shared-lists.html` next to this app's files, and isn't published
   without them (`.github/workflows/build.yml`: the `shared-lists-windows` job builds the .exe; `shared-lists-rust` runs
   its Rust tests without holding the release up; `desktop.yml` builds it for pull requests). It is not on the GitHub
-  Pages site, isn't signed and has no update check. Keep its artifacts named `shared-lists*`: the release job takes them
-  by that name, and this app's by `brainrot-game-maker*`. This app's update finds its own files by their exact names
-  (`ASSETS` in `src/lib/update.svelte.ts`), in every version released: never rename those.
+  Pages site. It checks for updates as this app does, with its own code (`src/lib/update.ts`, `sl.*` storage keys), and
+  offers only releases whose notes have a "Shared Lists: " line. Its .exe is signed with this app's key
+  (`shared-lists-portable.exe.sig`) and updates itself in place. Keep its artifacts named `shared-lists*`: the release
+  job takes them by that name, and this app's by `brainrot-game-maker*`. This app's update finds its own files by their
+  exact names (`ASSETS` in `src/lib/update.svelte.ts`), in every version released: never rename those. Its update finds
+  its files by their exact names (`ASSETS` in its `src/lib/update.ts`): never rename those either.
+- The release parsing (`src/lib/release.ts`) and `src/lib/semver.ts` at the top folder are shared with it by relative
+  imports: keep both free of imports. A change to either is checked for Shared Lists by CI's build job (its check, tests
+  and page build) and the gate, not by `desktop.yml`, whose `paths` don't list them. Its Rust `update.rs` is a copy of
+  this app's on purpose (`docs/SHARED-LISTS-UPDATER-SPEC.md` 2.1).
 - Its version is this app's: `scripts/version.mjs` sets and checks its five files too (`scripts/version-files.mjs`).
-- Its lines in `CHANGELOG.md` go under the usual Added / Changed / Fixed, each starting "Shared Lists: ".
+- Every change to Shared Lists that its users would notice gets a line in `CHANGELOG.md`, under the usual Added /
+  Changed / Fixed, starting exactly `- Shared Lists: ` (not in bold). That includes a Tauri, WebView2 or crate bump that
+  changes what its .exe does. **Its update offers a release only when the release's notes have such a line**: a change
+  without one never reaches the copies already out there until a later release has one.
 - `npm run test:live`, about 30 s: reads real accounts from the three sites, to see they still answer as the code
   reads them. The one check that uses the network, by design: never part of `npm test`, and not to be made so.
   The accounts are listed in its git-ignored `live-accounts.txt` (without it, two are read); save what it read with
@@ -96,8 +106,8 @@ covers it (`npm run format` and `format:check`); `npm run check`, `npm test` and
   port don't reach WebView2's own zoom), and a file dragged in from Explorer.
 - In `src-tauri/tauri.conf.json`, `dragDropEnabled` is off so that the page is given dropped files (and its own
   drags), as in a browser; `zoomHotkeysEnabled` is on.
-- Still to do: e2e files for it, written as `tests/e2e/`'s are (`helpers.mjs`, with the sites routed to fakes: no test
-  contacts a real one).
+- Still to do: e2e files for it, written as `tests/e2e/`'s are (`helpers.mjs`, with the sites routed to fakes, and
+  `api.github.com` too: no test contacts a real one).
 
 ## Decided: don't change these
 

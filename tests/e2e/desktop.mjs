@@ -285,7 +285,13 @@ try {
     body: '',
     draft: false,
     prerelease: false,
-    assets: ['shared-lists-portable.exe', 'shared-lists.html', 'brainrot-game-maker-portable.exe', 'brainrot-game-maker-portable.exe.sig'].map((name) => ({
+    assets: [
+      'shared-lists-portable.exe',
+      'shared-lists-portable.exe.sig',
+      'shared-lists.html',
+      'brainrot-game-maker-portable.exe',
+      'brainrot-game-maker-portable.exe.sig',
+    ].map((name) => ({
       name,
       browser_download_url: `${DL}/${name}`,
     })),

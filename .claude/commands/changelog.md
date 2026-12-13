@@ -14,6 +14,9 @@ The rule is in `CLAUDE.md` ("Commits and CHANGELOG.md"); these are its steps.
    they see or do now, and what was wrong before for a fix. A change only people working on the app notice (a script,
    the tests, CI, the docs) gets a line too, in plain words for them, as the ones already there are; a change nobody
    would notice gets none. Ideally each line went in with its change; add any that are missing.
+   A change to Shared Lists (`tools/shared-lists/`) that its users would notice needs a line starting exactly
+   `- Shared Lists: `: its updater offers a release by those lines only. Look at `git log -- tools/shared-lists` for the
+   commits not pushed yet.
 2. **Hashes.** Add the short hashes of the commits each line covers at its end, e.g. `(abc1234)` or
    `(abc1234, def5678)`. A commit can't hold its own hash, so this always comes after.
 3. **Titles that say nothing.** A commit whose title doesn't say what it is goes in the "Notes on the history" table
