@@ -1,6 +1,7 @@
 // What a chart's bar, column or square says of itself when pointed at: shown at once (a browser's own `title` waits
 // a second, and never shows for the keyboard or a finger), with each account's numbers in columns. One is shown at a
 // time, by Tip.svelte, from what is kept here.
+import { untrack } from 'svelte';
 import type { Site } from './types';
 
 export interface Tip {
@@ -57,7 +58,9 @@ function show(node: HTMLElement, said: Tip | string, x?: number) {
 function put() {
   if (owner) hidden = Date.now();
   owner = null;
-  shown.tip = null;
+  // (A mark taken off the page while it has the focus loses it there and then, in the middle of the page's own
+  // update, which lets nothing be changed that it is following: this isn't.)
+  untrack(() => (shown.tip = null));
 }
 
 /** Hides the tip, and forgets one that was about to show (a mark's own only, when one is given). */

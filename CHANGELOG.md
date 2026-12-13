@@ -12,6 +12,12 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
+## Unreleased
+
+### Fixed
+
+- Shared Lists: going back to all the charts (Esc) from a chart shown alone, just after clicking one of its squares, no longer throws an error in the page: the square's tip was put away in the middle of the page's own update.
+
 ## 2026-12-12
 
 ### Added
