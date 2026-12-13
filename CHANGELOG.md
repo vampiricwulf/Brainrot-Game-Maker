@@ -17,6 +17,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 ### Fixed
 
 - Board game and adventure, with an audience window: selecting a player no longer wraps the Amount row onto a second line and moves the turn box up; in some fonts a long name on ＋ Give and − Take is cut short instead.
+- 💠 Tokens & stats: a token's row is one line again on a laptop (1280 px wide) in every font: One of a kind sits under On the plates, the two ticks in one column, instead of pushing ⋯ 🗑 onto a second line.
 
 ## 2026-12-12
 

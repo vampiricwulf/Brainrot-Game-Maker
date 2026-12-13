@@ -52,6 +52,12 @@
   }
 </script>
 
+{#snippet unique()}
+  <label class="check small" title="Only one in the whole game (a character, a crown): giving it to someone else moves it"
+    ><input type="checkbox" checked={!!f.unique} onchange={(e) => setUnique(game, f, e.currentTarget.checked)} data-unique /> One of a kind</label
+  >
+{/snippet}
+
 <div class="line">
   {@render before?.()}
   <!-- Its picture (or its emoji): a player's own token's drags onto a shop to sell it there. -->
@@ -86,12 +92,8 @@
     aria-label="Token name"
   />
   {@render middle?.()}
-  <StatShows {f} />
-  {#if own}
-    <label class="check small" title="Only one in the whole game (a character, a crown): giving it to someone else moves it"
-      ><input type="checkbox" checked={!!f.unique} onchange={(e) => setUnique(game, f, e.currentTarget.checked)} data-unique /> One of a kind</label
-    >
-  {/if}
+  <!-- (One of a kind under On the plates, in one column: the row stays one line on a laptop, whatever the font.) -->
+  <StatShows {f} ticks={own ? unique : undefined} />
   {@render after?.()}
 </div>
 
@@ -104,7 +106,6 @@
     flex-wrap: wrap;
   }
   /* Ticks, grips and small buttons sit on the fields' line (under the labels above them). */
-  .check,
   .line > :global(:is(.drag-grip, button.small, .row-tools)) {
     margin-bottom: 5px;
   }

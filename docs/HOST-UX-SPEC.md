@@ -473,7 +473,8 @@ token…` (show). Everywhere else: `＋ New token…`. These replace all seven w
   rest (price, ▶ Spend, limits, presets). It is the page's own row (`StatsItemsEditor.svelte`), taken out as
   `src/editor/TokenRow.svelte` and used in both places.
 - **One of a kind moves onto the row** on 💠 Tokens & stats, out of ▸ More (`:676-685`, its tick at `:744`,
-  `setUnique` at `:242`).
+  `setUnique` at `:242`). It sits under On the plates, the two ticks in one column (`StatShows`'s `ticks`), so the row
+  stays one line at 1280 px wide in any font.
 
 | Where | Words |
 | --- | --- |
