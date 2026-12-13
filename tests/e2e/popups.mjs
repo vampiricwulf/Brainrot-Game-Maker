@@ -407,6 +407,9 @@ try {
   {
     const page = await newPage(1280, 600);
     await page.getByRole('button', { name: '▶ Play' }).click();
+    // (With an audience window: in one window a player's picture comes from this computer, never the picker, which lists
+    // the game's pictures by name on stream. tokenfly.mjs checks that.)
+    await Promise.all([page.waitForEvent('popup'), page.locator('.mode', { hasText: 'Separate audience window' }).click()]);
     const pic = page.getByRole('button', { name: 'Picture for Player 8' });
     await pic.scrollIntoViewIfNeeded();
     await pic.click();
