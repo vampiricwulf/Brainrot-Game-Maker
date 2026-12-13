@@ -18,7 +18,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 - Board game and adventure, with an audience window: selecting a player no longer wraps the Amount row onto a second line and moves the turn box up; in some fonts a long name on ＋ Give and − Take is cut short instead (cf253216, 60065b7c).
 - 💠 Tokens & stats: a token's row is one line again on a laptop (1280 px wide) in every font: One of a kind sits under On the plates, the two ticks in one column, instead of pushing ⋯ 🗑 onto a second line (672a6bd7).
-- Adventure: the player chips in the round's box sit a little closer together, so three named like Player 1 fit in a row at 1280 px wide in wider fonts too (eight players: two rows show, the rest scroll), and with a round's headline token (❤ 100) two to a row where some fonts had one; each chip is still as wide as its name and score, so every name shows whole unless it is very long (c4f174c1, 56572f5a).
+- Adventure: the player chips in the round's box sit a little closer together, so three named like Player 1 fit in a row at 1280 px wide in wider fonts too (eight players: two rows show, the rest scroll), and with a round's headline token (❤ 100) two to a row where some fonts had one; each chip is still as wide as its name and score, so every name shows whole unless it is very long (c4f174c1, 56572f5a, 729a8bcc).
 
 ## 2026-12-12
 
