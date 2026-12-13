@@ -1,15 +1,19 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
+  import About from './About.svelte';
   import Matches from './Matches.svelte';
   import Overview from './Overview.svelte';
   import Tip from './Tip.svelte';
   import Titles from './Titles.svelte';
+  import UpdateControls from './UpdateControls.svelte';
   import { parseAccount } from './lib/accounts';
   import { hue } from './lib/charts';
   import { buildRows, wantDetails, type Decision } from './lib/merge';
   import { inTauri, makeNet, openUrl } from './lib/net';
   import { fetchAccount, kitsuDetails, SourceError, type Net } from './lib/sources';
   import { fileDate, keep, kept, parseSaved, pickFile, saveFile, toSaved, type Saved } from './lib/store';
+  import { offerKey } from './lib/update';
+  import { checkForUpdate, offered, recheckHourly, skipVersion, update } from './lib/update.svelte';
   import { ago, stale } from './lib/when';
   import {
     accountKey,
@@ -54,6 +58,8 @@
   /** The time, a minute at a time: how long ago each list was read is said against it. */
   let now = $state(Date.now());
   let showMatches = $state(false);
+  /** ⓘ About is open, and where it opened: at its top, on Updates, or on what's new. */
+  let showAbout = $state<false | 'top' | 'updates' | 'whats-new'>(false);
   /**
    * The accounts are laid out (the box to add one, each one's lists and buttons). Shut, the heading says how many there
    * are and how reading them goes, and the charts and the table have the room.
@@ -102,6 +108,9 @@
     ready = true;
     // Details a closed window left unread.
     void fill();
+    // Is a newer version out? (At once, then every hour: see lib/update.svelte.ts.)
+    void checkForUpdate();
+    recheckHourly();
   });
 
   // The page's own copy, a moment after anything changes.
@@ -110,6 +119,22 @@
     const saved = toSaved(lists, decisions, details, $state.snapshot(ui.view));
     const timer = setTimeout(() => void keep(saved), 500);
     return () => clearTimeout(timer);
+  });
+  /** Keeps the comparison now, not a moment after (before the app restarts into an update). */
+  async function saveNow() {
+    if (ready) await keep(toSaved(lists, decisions, details, $state.snapshot(ui.view)));
+  }
+
+  // A newer version: the notice under the header (unless Not now put it away), and the words screen readers hear.
+  const updateOut = $derived(offered() && offerKey(update.found) !== update.skipped ? (update.found?.latest ?? null) : null);
+  /** What the live region says: once for each offer (a release on top that changed Brainrot only says nothing). */
+  let spoken = $state('');
+  $effect(() => {
+    if (!updateOut) return;
+    const key = offerKey(update.found);
+    if (key === untrack(() => update.said)) return;
+    update.said = key;
+    spoken = `Shared Lists ${updateOut.version} is out. The notice under the header says how to get it.`;
   });
 
   // Each tab is found where it was left, not where the other was: going to the table and back doesn't lose the place.
@@ -396,10 +421,10 @@
       if (e.shiftKey || (key !== 's' && key !== 'o')) return;
       // (Never the browser's own Save and Open: they'd save or replace the page, not the comparison.)
       e.preventDefault();
-      if (showMatches || e.repeat) return;
+      if (showMatches || showAbout || e.repeat) return;
       if (key === 'o') void open();
       else if (lists.length) void save();
-    } else if (e.key === '/' && !typing && !showMatches && searchBox) {
+    } else if (e.key === '/' && !typing && !showMatches && !showAbout && searchBox) {
       e.preventDefault();
       searchBox.focus();
       searchBox.select();
@@ -476,7 +501,7 @@
     inside = 0;
     dropping = false;
     const file = e.dataTransfer?.files[0];
-    if (file && !showMatches) void openFile(file);
+    if (file && !showMatches && !showAbout) void openFile(file);
   }
 
   async function exportCsv() {
@@ -488,11 +513,22 @@
 
 <div class="app">
   <header class="top">
-    <h1>
-      <svg viewBox="0 0 64 44" width="29" height="20" aria-hidden="true"
-        ><circle cx="22" cy="22" r="20" fill="#5b8cff" fill-opacity=".9" /><circle cx="42" cy="22" r="20" fill="#ff8a5b" fill-opacity=".85" /></svg
-      ><span>Shared Lists</span>
-    </h1>
+    <!-- (ⓘ beside the name, without the header's gap: it takes no room from the accounts button.) -->
+    <span class="brand">
+      <h1>
+        <svg viewBox="0 0 64 44" width="29" height="20" aria-hidden="true"
+          ><circle cx="22" cy="22" r="20" fill="#5b8cff" fill-opacity=".9" /><circle cx="42" cy="22" r="20" fill="#ff8a5b" fill-opacity=".85" /></svg
+        ><span>Shared Lists</span>
+      </h1>
+      <button
+        class="icon about"
+        onclick={() => (showAbout = 'top')}
+        aria-label="About Shared Lists"
+        title="The version, updates (and whether it checks for them on its own), the source{offered() ? ' (a newer version is out)' : ''}"
+        data-test="about-open"
+        >ⓘ{#if offered()}<i class="changed" data-test="about-dot"></i>{/if}</button
+      >
+    </span>
     {#if lists.length}
       <button
         class="fold"
@@ -538,6 +574,28 @@
       <button onclick={exportCsv} disabled={!lines.length} title="The titles shown, as a spreadsheet">Export CSV</button>
     </div>
   </header>
+
+  {#if updateOut}
+    {@const latest = updateOut}
+    {@const whole = `Shared Lists ${latest.version} is out (this is ${__APP_VERSION__}).`}
+    <!-- One line at every size: the words are cut before anything wraps (the page's steps show in ⓘ About). -->
+    <div class="notice" data-test="update-notice">
+      <span class="words" class:bad={!!update.failed} title={update.failed ? `${whole} ${update.failed}` : whole}
+        >⬆ <span class="long">Shared Lists</span> {latest.version} is out<span class="long">{` (this is ${__APP_VERSION__})`}</span>.</span
+      >
+      <UpdateControls release={latest} notice busy={working || !!filling} {saveNow} {say} {go} showSteps={() => (showAbout = 'updates')} />
+      <button class="link" onclick={() => (showAbout = 'whats-new')} title="What changed in Shared Lists since this version" data-test="update-whats-new"
+        >What’s new</button
+      >
+      <button
+        class="icon x"
+        onclick={() => skipVersion(offerKey(update.found))}
+        aria-label="Not now"
+        title="Hide until a release changes Shared Lists again"
+        data-test="update-not-now">✕</button
+      >
+    </div>
+  {/if}
 
   <section class="accounts" id="accounts" hidden={!showAccounts && lists.length > 0}>
     <form onsubmit={add}>
@@ -749,15 +807,21 @@
       <Titles lists={active} {lines} total={merged.rows.length} {go} openMatches={() => (showMatches = true)} />
     {/if}
   </div>
+  <!-- (Screen readers hear a newer version from here: a notice that appears with its words isn't always read.) -->
+  <span class="sr-only" aria-live="polite" data-test="update-said">{spoken}</span>
 </div>
 
 {#if showMatches}
   <Matches matches={merged.matches} {answer} open={go} close={() => (showMatches = false)} />
 {/if}
 
+{#if showAbout}
+  <About start={showAbout} close={() => (showAbout = false)} {go} busy={working || !!filling} {saveNow} {say} />
+{/if}
+
 <Tip />
 
-{#if dropping}
+{#if dropping && !showAbout}
   <div class="drop" data-test="drop"><p>Drop a saved comparison (<code>.json</code>) to open it</p></div>
 {/if}
 
@@ -791,6 +855,12 @@
     align-items: center;
     gap: 6px 12px;
     flex-wrap: wrap;
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex: none;
   }
   h1 {
     margin: 0;
@@ -1011,6 +1081,53 @@
     background: none;
     color: var(--muted);
   }
+  /* ⓘ: its dot (a newer version is out) sits on its corner, so its width never changes. */
+  .icon.about {
+    position: relative;
+    padding: 1px 5px;
+  }
+  .about .changed {
+    position: absolute;
+    top: 1px;
+    right: 0;
+  }
+
+  /* A newer version is out: one line under the header, never wrapped. */
+  .notice {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+    min-width: 0;
+    padding: 4px 10px;
+    background: var(--raised);
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    font-size: 13px;
+    /* (One button row tall, about 30px.) */
+    line-height: 1.25;
+  }
+  .notice .words {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .notice .words.bad {
+    color: var(--bad);
+  }
+  .notice > button {
+    flex: none;
+    white-space: nowrap;
+    padding: 2px 8px;
+  }
+  .notice > .link {
+    padding: 2px 0;
+  }
+  .notice > .x {
+    margin-left: auto;
+  }
 
   .filters {
     display: flex;
@@ -1164,6 +1281,16 @@
     }
     .actions button {
       padding: 4px 8px;
+    }
+  }
+  /* A small window: the notice's short words. */
+  @media (max-width: 520px), (max-height: 520px) {
+    .notice {
+      padding: 3px 8px;
+      font-size: 12px;
+    }
+    .notice :global(.long) {
+      display: none;
     }
   }
   @media (max-height: 520px) {

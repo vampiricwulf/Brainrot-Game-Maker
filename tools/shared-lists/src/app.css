@@ -231,3 +231,15 @@ a {
   color: var(--hue, var(--accent));
   background: color-mix(in srgb, var(--hue, var(--accent)) 14%, var(--raised));
 }
+/* For screen readers only (a live region): takes no room, and isn't seen. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
