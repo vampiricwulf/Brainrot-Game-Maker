@@ -259,6 +259,29 @@
   :global(.panel.dual) .players.inround {
     max-height: 204px;
   }
+  /* Their columns come from the box's width, never the names' (HOST-UX-SPEC 4.2 items 5 and 7): three to a row at 1280
+     and one row at 1920 in one window, two to a row in the audience window's column at 1280 and four at 1920, whatever
+     the font. A chip fills its column; a name too long for it is cut short (…), its button a little narrower so a short
+     one rarely is. */
+  .players.inround {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  }
+  :global(.panel.dual) .players.inround {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+  .players.inround > .p {
+    flex-wrap: nowrap;
+  }
+  .players.inround .sel {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    padding-inline: 6px;
+  }
+  .players.inround .who {
+    min-width: 0;
+  }
   /* (Never wider than the panel: a chip too wide for it, on a 320px phone, folds its mark and ✔ / ✘ under its name and
      score. Their room is kept either way, so where it folds is set for the round: no ✔ / ✘ refolds it.) */
   .p {
