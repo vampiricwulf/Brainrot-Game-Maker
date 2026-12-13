@@ -21,7 +21,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
-- Desktop app: ℹ About's Check for updates, pressed while a new version is in place and waiting for its restart, keeps ⟳ Restart. It offered a newer version instead, whose ⬆ Update then failed, saying wrongly that the folder needs administrator rights.
+- Desktop app: ℹ About's Check for updates, pressed while a new version is in place and waiting for its restart, keeps ⟳ Restart. It offered a newer version instead, whose ⬆ Update then failed, saying wrongly that the folder needs administrator rights. (7a3c915)
 
 ## 2026-12-12
 
