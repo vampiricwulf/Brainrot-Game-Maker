@@ -90,7 +90,7 @@
   // Adjust starts folded (its eight sliders pushed the Draw and Sticker options out of sight), unless it's in use.
   let adjustOpen = $state(untrack(() => SLIDERS.some(([k, , , , def]) => edits[k] !== def)));
 
-  const fonts = $derived(fontChoices(game));
+  const fonts = $derived(fontChoices(game, quiet));
   const selText = $derived(edits.texts.find((t) => t.id === selectedId));
   const selSticker = $derived(edits.stickers.find((s) => s.id === selectedId));
   const out = $derived(img ? outputSize(img.naturalWidth, img.naturalHeight, edits) : { w: 0, h: 0 });

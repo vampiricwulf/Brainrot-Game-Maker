@@ -54,6 +54,7 @@
     aligns,
     card = false,
     naming = $bindable(null),
+    quiet = false,
   }: {
     el: SlideElement;
     game: Game;
@@ -92,6 +93,8 @@
     card?: boolean;
     /** The picture or text box whose 💠 Prize section has the New token box open (💠 Make this a token…). */
     naming?: string | null;
+    /** Viewers see this window (the slide editor's `quiet`): its Font list names no uploaded font's file. */
+    quiet?: boolean;
   } = $props();
   /** The words of the editor it's in (a screen's objects, a board's pictures, a slide's items). */
   const words = slideNouns();
@@ -188,7 +191,7 @@
     bottom: ['▁', 'Text at the bottom of the box'],
   } as const;
 
-  const fonts = $derived(fontChoices(game));
+  const fonts = $derived(fontChoices(game, quiet));
   const ENTRANCES: [EntranceType | '', string][] = $derived([
     ['', 'None'],
     ['fade', 'Fade in'],

@@ -1758,6 +1758,7 @@
         {objectsection}
         aligns={lineUp}
         bind:naming={tokenFor}
+        {quiet}
       />
       {#if picker && replacing === single.id}
         <MediaPicker kind={picker} anchor={pickerFrom} onpick={picked} onclose={() => ((picker = null), (replacing = null))} />

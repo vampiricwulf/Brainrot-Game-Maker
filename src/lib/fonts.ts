@@ -28,10 +28,14 @@ export function uploadedFamily(mediaId: string): string {
   return `jb-${mediaId.slice(0, 8)}`;
 }
 
-export function fontChoices(game: Game): FontChoice[] {
+/**
+ * The fonts a text box can have: the bundled ones, then the game's uploaded ones by their file's name. `quiet`: viewers
+ * see this window (one window, in play), so those are “Uploaded font 1”, “Uploaded font 2”…, never by their file.
+ */
+export function fontChoices(game: Game, quiet = false): FontChoice[] {
   const uploaded = game.media
     .filter((m) => m.kind === 'font')
-    .map((m) => ({ label: `${m.name.replace(/\.\w+$/, '')} (uploaded)`, css: `'${uploadedFamily(m.id)}', sans-serif` }));
+    .map((m, i) => ({ label: quiet ? `Uploaded font ${i + 1}` : `${m.name.replace(/\.\w+$/, '')} (uploaded)`, css: `'${uploadedFamily(m.id)}', sans-serif` }));
   return [...BUNDLED_FONTS, ...uploaded];
 }
 
