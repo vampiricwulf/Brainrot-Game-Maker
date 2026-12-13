@@ -2,10 +2,24 @@
 // the table's heading change the same thing.
 import { defaultView, type ChartId, type FacetId, type ViewState } from './view';
 
-export const ui = $state<{ view: ViewState; open: string }>({
+/** What the score distribution's plot is made of: either can be put away. */
+export interface Drawn {
+  /** The bars: each account's scores, counted. */
+  bars: boolean;
+  /** The curves: the distribution fitted to each account's scores. */
+  curves: boolean;
+}
+
+export const ui = $state<{ view: ViewState; open: string; hidden: string[]; draw: Drawn; pair: [string, string] | null }>({
   view: defaultView(),
   /** The title the table is to open on (its row's key), asked for from elsewhere; '' once it has. */
   open: '',
+  /** The accounts (their keys) the score distribution leaves out of its plot. Kept while the page is open, not saved. */
+  hidden: [],
+  /** Whether that plot draws the bars, and the curves. Kept while the page is open, not saved. */
+  draw: { bars: true, curves: true },
+  /** The two accounts (their keys) whose titles "On their own scales" lists; null: none picked. Not saved either. */
+  pair: null,
 });
 
 /** Goes to a title's row in the table, opened. */
@@ -60,6 +74,22 @@ export function filtersOn(): number {
 export function clearFilters(): void {
   const { tab, focus, side, lang, sortBy: by, sortDir } = ui.view;
   ui.view = { ...defaultView(), tab, focus, side, lang, sortBy: by, sortDir };
+}
+
+/** Hides an account in the score distribution's plot, or shows it again. */
+export function toggleHidden(key: string): void {
+  ui.hidden = ui.hidden.includes(key) ? ui.hidden.filter((k) => k !== key) : [...ui.hidden, key];
+}
+
+/** Puts the score distribution's bars or its curves away, or brings them back. */
+export function toggleDrawn(what: keyof Drawn): void {
+  ui.draw[what] = !ui.draw[what];
+}
+
+/** Picks the two accounts whose titles "On their own scales" lists (again: lets them go). */
+export function pickPair(a: string, b: string): void {
+  const same = ui.pair !== null && ui.pair.includes(a) && ui.pair.includes(b);
+  ui.pair = same ? null : [a, b];
 }
 
 /** Shows one chart alone, as large as the window (again, or with '': all of them). */

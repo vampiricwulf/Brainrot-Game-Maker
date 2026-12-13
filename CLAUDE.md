@@ -88,9 +88,13 @@ covers it (`npm run format` and `format:check`); `npm run check`, `npm test` and
   Themes, studios, magazines and age ratings are Kitsu's for every title, so one set of names counts them all.
 - The page: `App.svelte` (accounts, filters, tabs); `Overview.svelte` (every chart, or one alone as large as the
   window: the view's `focus`, with `Side.svelte`, the titles beside it: the view's `side`); the charts (`Bars`,
-  `ByAccount`, `Columns`, `Matrix`: each takes `focused`); `Titles.svelte` (the table). A chart's colour is
-  `--c-<its id>` in `src/app.css`. A chart's bar or square gets its tip with `use:tip` (`src/lib/tip.svelte.ts`),
-  not a `title`.
+  `ByAccount`, `Columns`, `Matrix`, `Distribution`, `Scale`: each takes `focused`); `Titles.svelte` (the table).
+  A chart's colour is `--c-<its id>` in `src/app.css`. A chart's bar or square gets its tip with `use:tip`
+  (`src/lib/tip.svelte.ts`), not a `title`.
+- The two score charts: `Distribution.svelte` (each account's scores and the distribution fitted to them:
+  `src/lib/fit.ts`, on `stats.ts`) and `Scale.svelte` (z-scores and how two accounts agree: `src/lib/scale.ts`).
+  What they are set to (accounts hidden, bars or curves put away, the two accounts picked) is in `ui`
+  (`src/lib/ui.svelte.ts`), kept while the page is open and not saved. README: "How the scores are fitted".
 - An account turned off (`AccountData.off`) is kept but not compared: the charts, the table and the CSV are made from
   `compared(lists)`, and ↻ Refresh all reads those accounts only.
 - The layout is to hold from 360 px wide and 400 px tall (the desktop window's least is 480 by 400): after a change

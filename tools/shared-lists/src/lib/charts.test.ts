@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { alikeColor, scoreColor, sortBars, type Bar } from './charts';
+import { alikeColor, CHART_NAMES, scoreColor, sortBars, whoColor, type Bar } from './charts';
+import { CHART_IDS } from './view';
 
 const bar = (value: string, count: number, avg: number | null, by: number[] = []): Bar => ({
   value,
@@ -60,5 +62,22 @@ describe('the colours', () => {
     expect(hueOf(alikeColor(-1))).toBe(0);
     expect(hueOf(alikeColor(1))).toBe(150);
     expect(hueOf(alikeColor(0.5))).toBeGreaterThan(hueOf(alikeColor(0)));
+  });
+
+  it('tell eight accounts apart, and come round again for the ninth', () => {
+    const eight = Array.from({ length: 8 }, (_, i) => whoColor(i));
+    expect(new Set(eight).size).toBe(8);
+    expect(whoColor(8)).toBe(whoColor(0));
+  });
+});
+
+describe('the charts', () => {
+  it('each have a name', () => {
+    expect(Object.keys(CHART_NAMES).sort()).toEqual([...CHART_IDS].sort());
+  });
+
+  it('each have a colour in app.css', () => {
+    const css = readFileSync(new URL('../app.css', import.meta.url), 'utf8');
+    for (const id of CHART_IDS) expect(css).toMatch(new RegExp(`--c-${id}: #[0-9a-f]{6};`));
   });
 });

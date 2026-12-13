@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildRows } from './merge';
-import { applyView, defaultView, facet, facetCounts, overlap, pairs, scoreText, toCsv, type ViewState } from './view';
+import { applyView, defaultView, facet, facetCounts, overlap, pairs, scoredBy, scoreText, toCsv, unfiltered, type ViewState } from './view';
 import { emptyInfo, type AccountData, type Entry, type Info, type Site, type Status } from './types';
 
 type Over = Partial<Omit<Entry, 'info'>> & { info?: Partial<Info> };
@@ -216,6 +216,56 @@ describe('pairs', () => {
     );
     expect(p[0][1].alike).toBeGreaterThan(0.9);
     expect(p[0][1].gap).toBeCloseTo(0.6);
+  });
+});
+
+describe('scoredBy', () => {
+  const scores = (v: ViewState) => scoredBy(rows, accounts, v).map((mine) => mine.map((s) => s.score).sort((a, b) => a - b));
+  const everyone = [
+    [6, 8, 9, 10],
+    [8.5, 9, 9],
+    [7, 8, 10],
+  ];
+
+  it('is each account’s scores, with a status that counts, whoever else has the title', () => {
+    // Ann's Mushishi is on her list alone; her planned Berserk and Bo's Monster have no score.
+    expect(scores(view())).toEqual(everyone);
+    expect(
+      scoredBy(rows, accounts, view())[1]
+        .map((s) => s.row.title)
+        .sort(),
+    ).toEqual(['Berserk', 'Cowboy Bebop', 'Vinland Saga']);
+  });
+
+  it('leaves “on at least” and the accounts picked out: the scores are each account’s own', () => {
+    expect(scores(view({ min: 0, need: { 'mal:ann': 'no' } }))).toEqual(everyone);
+  });
+
+  it('follows the other filters, and which statuses count', () => {
+    expect(scores(view({ kind: 'manga' }))).toEqual([[], [9], [10]]);
+    expect(scores(view({ search: 'bebop' }))).toEqual([[10], [8.5], [7]]);
+    expect(scores(view({ counted: ['completed'] }))).toEqual([
+      [8, 9, 10],
+      [8.5, 9, 9],
+      [7, 8],
+    ]);
+  });
+
+  it('with no filter on, is everything they have scored', () => {
+    const narrow = view({
+      kind: 'manga',
+      search: 'saga',
+      minAvg: 9,
+      pick: { genre: ['Action'] },
+      need: { 'mal:cy': 'yes' },
+      counted: ['completed', 'current'],
+    });
+    expect(unfiltered(narrow)).toEqual({ ...defaultView(), counted: ['completed', 'current'] });
+    expect(scores(unfiltered(narrow))).toEqual([
+      [8, 9, 10],
+      [8.5, 9, 9],
+      [7, 8, 10],
+    ]);
   });
 });
 

@@ -1,19 +1,38 @@
 <script lang="ts">
-  // What the accounts have in common, drawn: how widely titles are shared, who shares with whom, and what the shared
-  // titles are (genres, themes, studios…). Every chart counts the titles the filters leave, and every bar is a filter.
+  // What the accounts have in common, drawn: how widely titles are shared, who shares with whom, how each scores (and
+  // how two agree, each on its own scale), and what the shared titles are (genres, themes, studios…). Every chart
+  // counts the titles the filters leave, and every bar is a filter.
   //
   // The charts show together, as many across as the window is wide; or one alone (the view's `focus`), as large as
   // the window, where it shows everything it has. The row of names over them goes from one to another.
   import Bars from './Bars.svelte';
   import Columns from './Columns.svelte';
+  import Distribution from './Distribution.svelte';
   import Expand from './Expand.svelte';
   import Matrix from './Matrix.svelte';
+  import Scale from './Scale.svelte';
   import Side from './Side.svelte';
   import { CHART_NAMES, hue, type Bar, type Who } from './lib/charts';
+  import { fitScores } from './lib/fit';
   import type { Row } from './lib/merge';
-  import { focusChart, needOnly, togglePick, ui } from './lib/ui.svelte';
+  import { agreements, scaleOf } from './lib/scale';
+  import { focusChart, needOnly, pickPair, showInTable, toggleDrawn, toggleHidden, togglePick, ui } from './lib/ui.svelte';
   import { accountKey, type AccountData } from './lib/types';
-  import { chartsFor, facet, FACETS, facetCounts, overlap, pairs, scoreText, type ChartId, type FacetCount, type FacetId, type Line } from './lib/view';
+  import {
+    chartsFor,
+    facet,
+    FACETS,
+    facetCounts,
+    overlap,
+    pairs,
+    scoredBy,
+    scoreText,
+    unfiltered,
+    type ChartId,
+    type FacetCount,
+    type FacetId,
+    type Line,
+  } from './lib/view';
 
   let { rows, lists, lines, filling }: { rows: Row[]; lists: AccountData[]; lines: Line[]; filling: string } = $props();
 
@@ -55,6 +74,23 @@
   // Who shares with whom
   const grid = $derived(pairs(rows, accounts, view));
 
+  // How each scores: its scores among the titles shown, counted and fitted.
+  const scored = $derived(scoredBy(rows, accounts, view));
+  const fits = $derived(scored.map((mine) => fitScores(mine.map((s) => s.score))));
+  /** Showing one account alone in that plot: the others are left out. */
+  const showOnly = (key: string) => (ui.hidden = who.map((w) => w.key).filter((k) => k !== key));
+
+  // On their own scales. An account's scale is taken from everything it has scored, whatever the filters: it is the
+  // account's, not the titles'. The filters choose which titles the accounts are compared on.
+  const everything = $derived(unfiltered(view));
+  const scales = $derived(scoredBy(rows, accounts, everything).map((mine) => scaleOf(mine.map((s) => s.score))));
+  const agreed = $derived(agreements(scored, scales));
+  /** Picks two accounts, and shows the chart alone: their titles need the room. */
+  function compare(a: string, b: string) {
+    pickPair(a, b);
+    if (ui.pair) ui.view.focus = 'scale';
+  }
+
   // What the titles are
   const counts = $derived(Object.fromEntries(FACETS.map((f) => [f.id, facetCounts(rows, accounts, view, f)])) as Record<FacetId, FacetCount[]>);
 
@@ -92,7 +128,7 @@
 
   /** How many filters a chart has on: said beside its name. */
   function picks(id: ChartId): number {
-    if (id === 'spread') return 0;
+    if (id === 'spread' || id === 'scores' || id === 'scale') return 0;
     if (id === 'pairs') return Object.keys(view.need).length;
     return view.pick[id]?.length ?? 0;
   }
@@ -173,6 +209,33 @@
     </section>
   {:else if id === 'pairs'}
     <Matrix {lists} {grid} need={view.need} pick={needOnly} hue={hue(id)} {focused} expand={() => focusChart(id)} clear={() => (ui.view.need = {})} />
+  {:else if id === 'scores'}
+    <Distribution
+      {lists}
+      {fits}
+      hidden={ui.hidden}
+      toggle={toggleHidden}
+      only={showOnly}
+      showAll={() => (ui.hidden = [])}
+      draw={ui.draw}
+      toggleDraw={toggleDrawn}
+      hue={hue(id)}
+      {focused}
+      expand={() => focusChart(id)}
+    />
+  {:else if id === 'scale'}
+    <Scale
+      {lists}
+      {scales}
+      grid={agreed}
+      pair={ui.pair}
+      pick={compare}
+      open={showInTable}
+      lang={view.lang}
+      hue={hue(id)}
+      {focused}
+      expand={() => focusChart(id)}
+    />
   {:else if id === 'year'}
     <Columns
       title="Year started"

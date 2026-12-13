@@ -29,6 +29,8 @@ export interface Who {
 export const CHART_NAMES: Record<ChartId, string> = {
   spread: 'How widely shared',
   pairs: 'Who with whom',
+  scores: 'Score distribution',
+  scale: 'On their own scales',
   genre: 'Genres',
   theme: 'Themes',
   demo: 'Demographic',
@@ -41,6 +43,11 @@ export const CHART_NAMES: Record<ChartId, string> = {
 
 /** The colour a chart is drawn in: one of app.css's `--c-…`, so its bars, its chips and its name agree. */
 export const hue = (id: ChartId): string => `var(--c-${id})`;
+
+/** The colours accounts are told apart by, where a chart draws one over another. */
+const WHO_COLORS = ['#5b8cff', '#f5a524', '#ff7a90', '#2dd4bf', '#b78bff', '#a3e635', '#fb923c', '#38bdf8'];
+/** An account's colour, by its place among the accounts (past the eighth they come round again). */
+export const whoColor = (place: number): string => WHO_COLORS[place % WHO_COLORS.length];
 
 /** The orders a chart's bars can be in: the most titles first, the best average first, by name, or an account's count. */
 export type BarOrder = 'count' | 'avg' | 'name' | number;

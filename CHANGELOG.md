@@ -14,6 +14,11 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ## Unreleased
 
+### Added
+
+- Shared Lists: Score distribution, a chart of how each account scores: its scores counted as bars, and over them the curve of the distribution that fits them best, every account on one plot in its own colour. Bars and Curves put either away. The accounts under the plot are its switches: click one to hide it or show it (Shift-click: it alone), point at one to bring it to the front. Each says which distribution was chosen (of Gaussian, Student’s t, skew-normal, beta and gamma, by AICc), its parameters, and whether it fits, is close or is rough (a chi-square test; a rough curve is dashed). An account with under 10 scores, every score the same or only two different scores gets its bars and a line saying why it has no curve.
+- Shared Lists: On their own scales, a chart that measures each score from its own account’s usual (its mean, in its standard deviations), so a 7 from a harsh account and a 9 from a kind one can be the same praise. A grid says how far each two accounts agree on what both scored (100% the same, 0% unrelated, below 0 opposite); a square opens their titles, each where the one puts it (under, at or over its usual) and where the other does, as a plot and as a list, furthest apart first.
+
 ### Fixed
 
 - Shared Lists: going back to all the charts (Esc) from a chart shown alone, just after clicking one of its squares, no longer throws an error in the page: the square's tip was put away in the middle of the page's own update.

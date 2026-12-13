@@ -15,6 +15,8 @@
   /* A colour a chart: its bars, its name among the others, and its values where they show as chips. */
   --c-spread: #5b8cff;
   --c-pairs: #b78bff;
+  --c-scores: #facc15;
+  --c-scale: #34d399;
   --c-genre: #ff7a90;
   --c-theme: #f5a524;
   --c-demo: #e879f9;

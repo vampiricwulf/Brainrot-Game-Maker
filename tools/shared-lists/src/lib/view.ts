@@ -31,10 +31,13 @@ export const FACETS: Facet[] = [
 ];
 export const facet = (id: FacetId): Facet => FACETS.find((f) => f.id === id)!;
 
-/** A chart of the Overview: how widely titles are shared, who shares with whom, or what a facet's values count. */
-export type ChartId = 'spread' | 'pairs' | FacetId;
+/**
+ * A chart of the Overview: how widely titles are shared, who shares with whom, how each account scores (its scores'
+ * distribution), how two agree once each is measured on its own scale, or what a facet's values count.
+ */
+export type ChartId = 'spread' | 'pairs' | 'scores' | 'scale' | FacetId;
 /** The charts, in the Overview's order. */
-export const CHART_IDS: ChartId[] = ['spread', 'pairs', 'genre', 'theme', 'demo', 'studio', 'magazine', 'format', 'rating', 'year'];
+export const CHART_IDS: ChartId[] = ['spread', 'pairs', 'scores', 'scale', 'genre', 'theme', 'demo', 'studio', 'magazine', 'format', 'rating', 'year'];
 /** The charts there are for a kind: studios are anime's, magazines manga's. */
 export const chartsFor = (kind: ViewState['kind']): ChartId[] =>
   CHART_IDS.filter((id) => !(id === 'studio' && kind === 'manga') && !(id === 'magazine' && kind === 'anime'));
@@ -313,6 +316,32 @@ export function pairs(rows: Row[], accounts: Account[], view: ViewState): Pair[]
     }),
   );
 }
+
+/** A title an account has scored. */
+export interface Scored {
+  row: Row;
+  score: number;
+}
+
+/**
+ * Each account's scored titles, by the accounts' order, among those the filters leave (but for "on at least" and the
+ * accounts picked: these are each account's own scores, whoever else has the title).
+ */
+export function scoredBy(rows: Row[], accounts: Account[], view: ViewState): Scored[][] {
+  const keys = accounts.map(accountKey);
+  const counted = new Set(view.counted);
+  const out: Scored[][] = keys.map(() => []);
+  for (const { row } of filterLines(rows, accounts, view, { min: true, need: true })) {
+    for (let i = 0; i < keys.length; i++) {
+      const e = row.cells[keys[i]];
+      if (e && counted.has(e.status) && e.score !== null) out[i].push({ row, score: e.score });
+    }
+  }
+  return out;
+}
+
+/** The view with no filter on: every title, by the statuses that count. */
+export const unfiltered = (view: ViewState): ViewState => ({ ...defaultView(), counted: view.counted });
 
 /** A score as shown: "8", "7.5", an average "7.67". */
 export function scoreText(n: number | null, places = 1): string {

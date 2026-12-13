@@ -27,8 +27,9 @@ can turn that off). The desktop app updates itself; the page offers the new file
    list compared is, once it is a day old. An account's **⋮⋮** drags it among the others (or ← and → with the keys
    on it): the table's columns and the grid of accounts follow the accounts' order.
 2. **Overview** draws what the accounts share: how many lists each title is on, who shares with whom (and how alike
-   they score), and the shared titles' genres, themes, demographics, studios, magazines, formats and years. Every bar
-   is a filter: click it, and every chart and the table follow. The filters that are on show as chips.
+   they score), how each account scores and how two agree on their own scales, and the shared titles' genres, themes,
+   demographics, studios, magazines, formats and years. Every bar is a filter: click it, and every chart and the
+   table follow. The filters that are on show as chips.
    - **One chart alone**: a chart's **⤢**, or its name in the row over the charts, shows it by itself, as large as
      the window, with every value it has (in as many columns as fit), ordered by titles, by average or by name.
      **By account** turns it into a table: a row a value, a column an account, each square how many of that account's
@@ -38,6 +39,15 @@ can turn that off). The desktop app updates itself; the page offers the new file
    - Beside a chart shown alone are the **titles** the filters leave (under it in a narrow window), so a click on
      a bar shows at once which titles those are. A title opens to each account's score and status, and to its row
      in the table. **Titles N** in the row of charts hides and shows them.
+   - **Score distribution** is how each account scores: its scores counted (the bars) and the distribution that
+     fits them best (the curve), every account on one plot, each in its own colour. **Bars** and **Curves** put
+     either away. The accounts under the plot are its legend and its switches: click one to hide it or show it
+     (Shift-click: it alone), point at one to bring it to the front. Beside each is the distribution chosen, its
+     parameters and how well it fits; alone, also how far behind the others were. See "How the scores are fitted".
+   - **On their own scales** measures each score from its account's own usual: a 7 from an account that gives 6 on
+     average is praise, and from one that gives 8 it isn't. A square is how far two accounts agree on what both
+     scored; click it for their titles, each where the one puts it (under, at or over its usual) and where the other
+     does, as a plot and as a list (furthest apart first, or closest). See "Scores on an account's own scale".
    - A chart with something picked has a **Clear N** of its own, for its filters only.
    - Pointing at a bar, a year or a square shows what it counts, account by account (with the keys on it too; under
      a finger, when held).
@@ -65,6 +75,47 @@ row. Kitsu lists each title's MyAnimeList and AniList ids; AniList lists its MyA
 Names are compared only for what ids can't settle (mostly Korean and Chinese comics a site has no MyAnimeList id
 for): the same name with a start within a year and a like format is taken as the same title and marked **≈**; a near
 name is only suggested. "Matched by name" lists them, each answerable "Same" or "Different"; the answers are saved.
+
+## How the scores are fitted
+
+Score distribution counts each account's scores among the titles the filters leave (whoever else has the title: "on
+at least" and the accounts picked don't apply), and fits five distributions to them: Gaussian, Student's t,
+skew-normal, beta (stretched over the scale, end to end) and gamma.
+
+- Scores come in steps (whole numbers, halves, tenths, or stars: 1, 3, 5, 7, 9) and stop at 10. So a distribution is
+  fitted to what it expects of each score that can be given: its area from half a step under the score to half a step
+  over, with what lies beyond the scale's ends counted at the lowest and the highest score. The parameters are those
+  that make the scores seen the likeliest (maximum likelihood).
+- The one chosen has the lowest AICc: Akaike's criterion, which charges for each parameter, with its correction for
+  small samples. So the Gaussian wins unless a third parameter (Student's t's tails, the skew-normal's lean) earns its
+  place. Alone, the chart says how far behind each of the others was (under 2 is nearly as good).
+- "fits", "close" and "rough" say how well the chosen one does, by a chi-square test: "fits" when the scores differ
+  from it no more than chance would (p of 0.05 or more); with more than that, "close" for a small difference and
+  "rough" for a larger one (Cohen's w of 0.3 or more). "untested": too few scores to test. A rough or untested
+  curve is drawn dashed. Point at the word for the numbers.
+- The curve drawn passes through what the distribution expects of each bar, so the two compare as they stand. Heights
+  are shares of the account's scores for each point of score: a bar half a point wide is twice as tall for the same
+  share. An account that scores in tenths has five scores to a bar.
+- No curve is fitted to fewer than 10 scores, to scores that are all the same, or to only two different scores: the
+  bars are drawn, and the account says why. A bar taller than the plot (an account with every score the same, among
+  accounts with a curve) is cut off at the top, where its height is written.
+
+## Scores on an account's own scale
+
+On their own scales turns each score into a z-score: how far it is from its account's mean score, in that account's
+standard deviations. 0 is the account's usual; within half a standard deviation either way still counts as its
+usual, beyond that as over or under it.
+
+- An account's mean and standard deviation are taken from everything it has scored, whatever the filters: the scale
+  is the account's. The filters choose which titles two accounts are compared on. An account with fewer than 5
+  scores, or with every score the same, has no scale, and is compared with nobody.
+- **Agreement** between two accounts is the correlation of their z-scores for the titles both scored, taken about
+  each account's own usual: 100% when every title is as far over or under the one's usual as the other's, 0% when
+  one says nothing of the other, below 0 when what one puts over its usual the other puts under. It needs 5 titles
+  both scored. "Who with whom" measures alike from the middle of what the two share instead (Pearson's r), so it
+  can't tell that the titles two accounts share are one's favourites and the other's least liked; this can.
+- Beside it: how many titles both put the same way (under, at or over their own usual), and how far apart their
+  z-scores are on average.
 
 ## Where the data comes from
 
@@ -107,12 +158,15 @@ folder's files too.
 The code is formatted by the repository's Prettier (`npm run format` at the top folder covers this one too).
 
 - `src/lib/sources.ts`: reading the three sites. `merge.ts`: one row a title. `view.ts`: filters, order and the
-  charts' numbers. `charts.ts`: the charts' names, colours and orders. `store.ts`: the saved file. `update.ts`: which
-  release is offered, from GitHub's list (plain, tested), and `update.svelte.ts`: when it asks, held until the hands
-  are still. Tests beside each (`*.test.ts`).
+  charts' numbers. `charts.ts`: the charts' names, colours and orders. `fit.ts`: which distribution an account's
+  scores follow, on `stats.ts`'s mathematics (no package: the tails of the five distributions and a simplex
+  search, each checked against values known). `scale.ts`: z-scores, and how two accounts agree. `store.ts`: the
+  saved file. `update.ts`: which release is offered, from GitHub's list (plain, tested), and `update.svelte.ts`:
+  when it asks, held until the hands are still. Tests beside each (`*.test.ts`).
 - `src/App.svelte` (accounts, filters, tabs), `Overview.svelte` (the charts together, or one alone: the view's
-  `focus`), `Bars`, `ByAccount`, `Columns`, `Matrix` (the charts, plain HTML and CSS, each bar a button; each takes
-  `focused` and draws itself for the whole window), `Titles.svelte` (the table), `Matches.svelte` (titles matched by
+  `focus`), `Bars`, `ByAccount`, `Columns`, `Matrix`, `Distribution`, `Scale` (the charts, plain HTML and CSS,
+  each bar a button, but for `Distribution`'s plot, which is an SVG; each takes `focused` and draws itself for the
+  whole window), `Titles.svelte` (the table), `Matches.svelte` (titles matched by
   name), `About.svelte` (ⓘ About) and `UpdateControls.svelte` (⬆ Update, ⬇ Download). A chart's colour is `--c-<its id>` in `src/app.css`.
 - `Side.svelte` (the titles beside a chart), `Tip.svelte` and `lib/tip.svelte.ts` (the charts' tips: `use:tip`).
 - The layout is checked from 360 px wide and 400 px tall up (the desktop window's least is 480 by 400). The window
