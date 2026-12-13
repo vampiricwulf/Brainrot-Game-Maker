@@ -2,9 +2,9 @@
 // shows the dashed outline while a file is over it, stores the file with the game and uses it there, as one undo step.
 // A file of the wrong kind is refused with a toast (it isn't added to the game).
 import { editedGame, toast } from './app.svelte';
-import { isGameFile } from './fileio';
+import { isGameFile, pickFile } from './fileio';
 import { stepAsync } from './history.svelte';
-import { addMediaFile, mediaKind, mimeFor } from './media.svelte';
+import { ACCEPT, addMediaFile, canPlay, mediaKind, mimeFor } from './media.svelte';
 import type { MediaKind } from './model';
 import { checkAdded } from './shrink/checks.svelte';
 import { isThemeFile } from './themefile';
@@ -15,6 +15,11 @@ export interface MediaDrop {
   /** Use the stored file (awaited, so the file and its use are one step). */
   onpick: (id: string, kind: MediaKind) => unknown;
   disabled?: boolean;
+  /**
+   * Viewers see this window (one window, on stream): no toast names a file (a file name is often an answer), neither the
+   * one dropped nor one of the game's with the same bytes.
+   */
+  quiet?: boolean;
 }
 
 const WORD: Record<MediaKind, string> = { image: 'picture', video: 'video', audio: 'sound', font: 'font' };
@@ -57,21 +62,38 @@ export const isGameDrop = (e: DragEvent): boolean => Array.from(e.dataTransfer?.
 /** Store `file` and hand it to the slot, as one undo step. False when it can't go there (a toast says why). */
 export async function useFile(file: File, opts: MediaDrop): Promise<boolean> {
   const why = refusal(file, opts.kind);
+  // (On stream: the toast names no file.)
+  const nameless = `That file isn’t ${kindWords(kindsOf(opts.kind))}`;
   if (why) {
-    toast(why);
+    toast(opts.quiet ? `${nameless}.` : why);
     return false;
   }
   try {
     await stepAsync(null, async () => {
-      const ref = await addMediaFile(editedGame(), file);
-      checkAdded(ref);
+      const ref = await addMediaFile(editedGame(), file, file.name, {}, { quiet: opts.quiet });
+      if (!opts.quiet) checkAdded(ref);
+      else if ((ref.kind === 'video' || ref.kind === 'audio') && !canPlay(ref.mime))
+        toast('⚠ This browser may not play that file. Try converting it to MP4 (H.264) or MP3.');
       await opts.onpick(ref.id, ref.kind);
     });
     return true;
   } catch (e) {
-    toast((e as Error).message);
+    toast(opts.quiet ? `${nameless} that can be used here` : (e as Error).message);
     return false;
   }
+}
+
+/**
+ * On stream (one window): a file from this computer, in the computer's own window (never the picker, which lists the
+ * game's files by name), used as one dropped there is, its toasts naming no file.
+ */
+export async function pickOwnFile(opts: MediaDrop): Promise<boolean> {
+  const file = await pickFile(
+    kindsOf(opts.kind)
+      .map((k) => ACCEPT[k])
+      .join(','),
+  );
+  return file ? useFile(file, { ...opts, quiet: true }) : false;
 }
 
 /** use:mediaDrop={{ kind, onpick }} on a slot. */

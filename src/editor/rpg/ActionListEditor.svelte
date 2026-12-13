@@ -40,7 +40,8 @@
     type ShowHere,
   } from '../../lib/listedit';
   import { coveredItems } from '../../lib/usage';
-  import { allWorldsAsOne, classLabel, findIn } from '../../lib/rpg';
+  import { allWorldsAsOne, classLabel, findIn, screenVisited } from '../../lib/rpg';
+  import { objectHidden } from '../../lib/hidden';
   import { clone } from '../../lib/ops';
   import { dropMenu, menuItem, menuOf, showMenu, type MenuEntry } from '../../lib/menustate.svelte';
   import RowTools from '../RowTools.svelte';
@@ -70,7 +71,7 @@
   import { itemCard, typedSteps } from '../../lib/actions';
   import { layerLabel } from '../../lib/layerlabel';
   import MediaPicker from '../slide/MediaPicker.svelte';
-  import { mediaDrop } from '../../lib/mediadrop';
+  import { mediaDrop, pickOwnFile } from '../../lib/mediadrop';
   import { newQuestionButton } from './questionbutton';
   import ScreenPicker from './ScreenPicker.svelte';
   import ShopSelect from './ShopSelect.svelte';
@@ -1020,11 +1021,18 @@
             </optgroup>
           </select>
           {#if !a.cue}
+            <!-- (Masked: its file is never named, and a file comes from this computer, never the picker, which lists the game's
+                 sounds by name.) -->
             <div class="pop">
-              <button class="small" onclick={() => (pickingSound = a.id)} use:mediaDrop={{ kind: 'audio', onpick: (id) => (a.media = id) }}>
-                {a.media ? `🔊 ${game.media.find((m) => m.id === a.media)?.name ?? 'sound'}` : 'Choose sound…'}
+              <button
+                class="small"
+                onclick={() => (masked ? void pickOwnFile({ kind: 'audio', onpick: (id) => (a.media = id) }) : (pickingSound = a.id))}
+                use:mediaDrop={{ kind: 'audio', onpick: (id) => (a.media = id), quiet: masked }}
+                title={masked ? 'A sound file from this computer (viewers see this window, so the game’s files aren’t listed)' : undefined}
+              >
+                {a.media ? `🔊 ${masked ? 'A sound file' : (game.media.find((m) => m.id === a.media)?.name ?? 'sound')}` : 'Choose sound…'}
               </button>
-              {#if pickingSound === a.id}
+              {#if pickingSound === a.id && !masked}
                 <MediaPicker kind="audio" onpick={(id) => ((a.media = id), (pickingSound = null))} onclose={() => (pickingSound = null)} />
               {/if}
             </div>
@@ -1034,14 +1042,19 @@
           {#if world}
             <!-- (Another screen has other objects to arrive at: picking one clears it.) -->
             {@const there = findIn(world, a.to)}
-            <ScreenPicker {world} value={a.to} onchange={(r) => r && ((a.to = r), (a.arrive = undefined))} />
+            <!-- (Masked: a screen nobody has stood on, and a map viewers aren't shown, unnamed, as the panel says them.) -->
+            <ScreenPicker {world} value={a.to} onchange={(r) => r && ((a.to = r), (a.arrive = undefined))} hide={masked} />
             {#if there}
+              <!-- (Masked: an object hidden now, or any on a screen nobody has stood on, by its class and place in the list.) -->
+              {@const unseen = masked && !screenVisited(app.session?.worlds?.[world.id], there.screen)}
               <select bind:value={a.arrive} aria-label="Arrive at" title="Where on that screen the party arrives">
                 <option value={undefined}>The screen’s arrival point (or the middle)</option>
                 {#if a.arrive && !there.screen.slide.elements.some((e) => e.id === a.arrive)}<option value={a.arrive}>⚠ Deleted object — pick another</option
                   >{/if}
-                {#each there.screen.slide.elements.filter((e) => e.name || e.role) as o (o.id)}<option value={o.id}
-                    >{o.name || classLabel(o.role?.class)}</option
+                {#each there.screen.slide.elements.filter((e) => e.name || e.role) as o, i (o.id)}<option value={o.id}
+                    >{unseen || (masked && objectHidden(app.session?.reveals, world.id, o))
+                      ? `${classLabel(o.role?.class) || 'Object'} ${i + 1}`
+                      : o.name || classLabel(o.role?.class)}</option
                   >{/each}
               </select>
             {/if}
@@ -1070,7 +1083,8 @@
             {#if showHere.win}<option value="w">🏆 How to win</option>{/if}
             {#if objects.length}
               <optgroup label="Objects on this screen">
-                {#each objects as o (o.id)}<option value="o:{o.id}">{layerLabel(o, game)}</option>{/each}
+                <!-- (Masked: an unnamed picture, video or sound by what it is, never its file.) -->
+                {#each objects as o (o.id)}<option value="o:{o.id}">{layerLabel(o, game, false, masked)}</option>{/each}
               </optgroup>
             {/if}
             {#if board?.spaces.length}

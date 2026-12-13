@@ -9,6 +9,7 @@
   import type { MenuExtra } from '../../lib/layerlabel';
   import SlideEditor from '../slide/SlideEditor.svelte';
   import TokensAdd from '../TokensAdd.svelte';
+  import { maskedTokenLabel, panelViewer } from '../../lib/visibility';
   import { canGive, makeToken } from '../prizetoken';
   import { makePile, thingDraft, tokenItem } from '../tokenitem';
   import TokenPop from '../TokenPop.svelte';
@@ -49,8 +50,15 @@
     return clear(el);
   }
 
-  /** A pile of a token placed on the screen (its picture, or its emoji and name as text), ready to be picked up. */
-  const pile = (f: StatField): SlideElement => clear({ ...tokenItem(f), role: { class: 'item', item: f.id, qty: 1 } });
+  /**
+   * A pile of a token placed on the screen (its picture, or its emoji and name as text), ready to be picked up. In one
+   * window a 🔒 token's is its masked name as words (“💠 🔒 Token 2”), never its name or its picture.
+   */
+  function pile(f: StatField): SlideElement {
+    const said = maskedTokenLabel(game, f, panelViewer(oneWindow));
+    const look = said === f.name ? f : { ...f, name: said, symbol: '', icon: undefined };
+    return clear({ ...tokenItem(look), role: { class: 'item', item: f.id, qty: 1 } });
+  }
 
   /** A doorway or a character to place: a big emoji (swap it for a picture, or class any object with Class). */
   function placeholder(cls: 'doorway' | 'npc'): SlideElement {
@@ -181,6 +189,7 @@
     <button onclick={() => add(spawnPoint())} title="Where players appear when they arrive on this screen (never shown to viewers)">🚩 Arrival point</button>
     <TokensAdd
       {add}
+      viewer={panelViewer(oneWindow)}
       make={pile}
       onnew={(from) => newTokenHere(add, sel, from)}
       title="Put a pile of a token on this screen, for players to pick up"

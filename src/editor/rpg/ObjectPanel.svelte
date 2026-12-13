@@ -15,7 +15,7 @@
   import { classLabel, findIn, hiddenInPlay, OBJECT_CLASSES, setHiddenInPlay, setPileName, type PlayLook } from '../../lib/rpg';
   import ColorBox from '../../lib/ColorBox.svelte';
   import { playerTokens } from '../../lib/toolset';
-  import { panelViewer, tokenHeading } from '../../lib/visibility';
+  import { maskedTokenLabel, panelViewer, tokenHeading } from '../../lib/visibility';
   import ActionListEditor from './ActionListEditor.svelte';
   import ScreenPicker from './ScreenPicker.svelte';
   import SlideModal from './SlideModal.svelte';
@@ -249,7 +249,8 @@
         {#if leadsFor === el.id}
           <!-- (Scoped by its box: a Buttons row's screen list has the same label. Its Esc comes up from the list.) -->
           <!-- svelte-ignore a11y_no_static_element_interactions -->
-          <div bind:this={leadsBox} onkeydown={leadsKey}><ScreenPicker {world} value={undefined} onchange={(ref) => ref && addWay(ref)} /></div>
+          <div bind:this={leadsBox} onkeydown={leadsKey}><ScreenPicker {world} value={undefined} onchange={(ref) => ref && addWay(ref)} hide={oneWindow} /></div
+          >
         {:else}
           <div class="row">
             <button class="small" onclick={openLeads} data-add-leads title="Where it leads: a 🚪 Go to a screen in its buttons">＋ Add where it leads</button>
@@ -276,9 +277,11 @@
           aria-label="How many"
           disabled={!!r.nothing}
         />
+        <!-- (One window: a 🔒 token is “🔒 Token 2”, as the Buttons list's token lists say it.) -->
         <TokenSelect
           value={pile}
           {tokens}
+          labelOf={(f) => maskedTokenLabel(game, f, panelViewer(oneWindow), tokenHeading(f))}
           canMake={!oneWindow}
           edit={!oneWindow && !app.editGame}
           onpick={(v) => {
@@ -298,7 +301,7 @@
               {@const owned = game.statFields?.find((f) => f.id === r.item && f.type === 'number')}
               <option value={r.item}
                 >{owned
-                  ? `${tokenHeading(owned)} (adds to its one value)`
+                  ? `${maskedTokenLabel(game, owned, panelViewer(oneWindow), tokenHeading(owned))} (adds to its one value)`
                   : game.statFields?.some((f) => f.id === r.item)
                     ? '⚠ Not a token — pick another'
                     : '⚠ Deleted token — pick another'}</option

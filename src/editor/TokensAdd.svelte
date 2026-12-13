@@ -9,7 +9,7 @@
   import type { SlideElement, StatField } from '../lib/model';
   import { goTo } from '../lib/nav.svelte';
   import { playerTokens } from '../lib/toolset';
-  import { tokenHeading } from '../lib/visibility';
+  import { HOST_VIEWER, maskedTokenLabel, tokenHeading, type Viewer } from '../lib/visibility';
 
   export interface TokensAddProps {
     /** Puts an item on the slide (the slide editor's). */
@@ -22,14 +22,17 @@
     title: string;
     /** ＋ New token…'s tooltip. */
     hint: string;
+    /** Who reads the menu: in a show in one window (on stream) viewers too, so a 🔒 token is “🔒 Token 2” there. */
+    viewer?: Viewer;
   }
 
   /** Its menu. With no tokens yet, it makes one here, or goes to 💠 Tokens & stats. */
-  export function tokensMenu({ add, make, onnew, hint }: Omit<TokensAddProps, 'title'>): MenuEntry[] {
-    const list = playerTokens(editedGame());
+  export function tokensMenu({ add, make, onnew, hint, viewer = HOST_VIEWER }: Omit<TokensAddProps, 'title'>): MenuEntry[] {
+    const game = editedGame();
+    const list = playerTokens(game);
     return list.length
       ? [
-          ...list.map((f) => ({ label: tokenHeading(f), onclick: () => add(make(f)) })),
+          ...list.map((f) => ({ label: maskedTokenLabel(game, f, viewer, tokenHeading(f)), onclick: () => add(make(f)) })),
           { sep: true as const },
           { label: '＋ New token…', hint, onclick: () => onnew() },
         ]

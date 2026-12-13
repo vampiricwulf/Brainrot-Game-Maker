@@ -627,7 +627,8 @@ export function describeAction(game: Game, a: Action, on?: ActionOn, teams = fal
         return `${verb} ${masked}`;
       }
       const at = a.object ? game.worlds?.flatMap(objectsWhere).find((o) => o.el.id === a.object) : undefined;
-      return `${verb} ${at ? `${layerLabel(at.el, game)} (${at.screen.name})` : 'an object'}`;
+      // (One window: an unnamed picture, video or sound is named by what it is, never by its file.)
+      return `${verb} ${at ? `${layerLabel(at.el, game, false, hush)} (${at.screen.name})` : 'an object'}`;
     }
     case 'shop':
       return `Open ${game.shops?.find((s) => s.id === a.shop)?.name ?? 'shop'}`;

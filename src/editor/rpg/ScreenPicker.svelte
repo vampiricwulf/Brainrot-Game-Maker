@@ -1,7 +1,10 @@
 <!-- Pick a screen of a world: its map, then the screen. -->
 <script lang="ts">
   import { tick } from 'svelte';
-  import type { ScreenRef, World } from '../../lib/model';
+  import { app } from '../../lib/app.svelte';
+  import { objectSeen } from '../../lib/hidden';
+  import type { Screen, ScreenRef, World, WorldMap } from '../../lib/model';
+  import { mapSaid, screenSaid, UNSEEN_SCREEN } from '../../lib/rpg';
 
   let {
     world,
@@ -9,6 +12,7 @@
     onchange,
     label = 'Leads to',
     none = '— choose —',
+    hide = false,
   }: {
     world: World;
     value: ScreenRef | undefined;
@@ -16,7 +20,19 @@
     label?: string;
     /** The empty choice (e.g. what happens when none is chosen). */
     none?: string;
+    /**
+     * In a show in one window (on stream): a screen the party hasn't stood on is “? (not visited) 2” (its place on its
+     * map), a map viewers aren't shown “Map 2”, as the host panel says them.
+     */
+    hide?: boolean;
   } = $props();
+  /** The show's record of this world (none in the editor: every name is said). */
+  const st = $derived(hide ? app.session?.worlds?.[world.id] : undefined);
+  const screenName = (m: WorldMap, s: Screen): string => {
+    const said = screenSaid(st, m, s, hide);
+    return said === UNSEEN_SCREEN && s.name !== UNSEEN_SCREEN ? `${said} ${m.screens.indexOf(s) + 1}` : said;
+  };
+  const mapName = (m: WorldMap): string => (hide ? mapSaid(objectSeen(app.session ?? {}, world.id), st, world, m, true) : m.name);
   const map = $derived(world.maps.find((m) => m.id === value?.map) ?? world.maps[0]);
   // A screen (or map) deleted since says so (not a blank box).
   const screen = $derived(map?.screens.find((s) => s.id === value?.screen));
@@ -43,7 +59,7 @@
       pick(m?.screens[0] ? { map: m.id, screen: m.screens[0].id } : undefined);
     }}
   >
-    {#each world.maps as m (m.id)}<option value={m.id}>{m.name}</option>{/each}
+    {#each world.maps as m (m.id)}<option value={m.id}>{mapName(m)}</option>{/each}
   </select>
   <select
     aria-label={label ? `${label}: screen` : 'Screen'}
@@ -53,7 +69,7 @@
   >
     <option value="">{none}</option>
     {#if value && !screen}<option value={value.screen}>⚠ Deleted screen — pick another</option>{/if}
-    {#each map?.screens ?? [] as s (s.id)}<option value={s.id}>{s.name}</option>{/each}
+    {#each map?.screens ?? [] as s (s.id)}<option value={s.id}>{map ? screenName(map, s) : s.name}</option>{/each}
   </select>
 </div>
 
