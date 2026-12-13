@@ -83,20 +83,24 @@ function lastHeard(): { at: number; release: Release | null } | null {
 export async function checkForUpdate(manual = false): Promise<void> {
   if (update.status === 'checking' || update.status === 'installing') return;
   if (!manual && !checksOnItsOwn()) return;
+  // A version already put in place, waiting for its restart, stays the one offered: ⟳ Restart stays (an ⬆ Update to a
+  // newer one couldn't replace the program file before that restart).
+  const pending = update.installed && update.latest?.version === update.installed ? update.latest : null;
   // (A version held for a pause is known: this check goes on from it, and has the last word.)
   if (update.held) settle(takeHeld());
   update.status = 'checking';
   update.error = '';
   lastAsked = Date.now();
   try {
-    settle(await askGitHub());
+    const release = await askGitHub();
+    settle(pending ?? release);
   } catch (err) {
     // fetch's own failures (offline, blocked) are TypeErrors, worded differently in each browser.
     update.error = err instanceof Error && !(err instanceof TypeError) ? err.message : "Couldn't reach GitHub (offline?)";
     const heard = manual ? null : lastHeard();
     if (heard) {
       update.checkedAt = heard.at;
-      settle(heard.release);
+      settle(pending ?? heard.release);
     } else if (update.latest && isNewer(update.latest.version, __APP_VERSION__)) {
       // A newer version is still known from before: its notice and Update button stay (ℹ About says the check failed).
       update.status = 'available';

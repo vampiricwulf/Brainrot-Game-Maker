@@ -91,6 +91,9 @@ export const offered = (): boolean => update.status === 'available' || update.st
 export async function checkForUpdate(manual = false): Promise<void> {
   if (busy()) return;
   if (!manual && !checksOnItsOwn()) return;
+  // A version already put in place, waiting for its restart, stays the one offered: ⟳ Restart stays (an ⬆ Update to a
+  // newer one couldn't replace the program file before that restart).
+  const pending = update.installed && update.found?.latest?.version === update.installed ? update.found : null;
   // (What was held for a still moment is known: this check goes on from it, and has the last word.)
   if (update.held) settle(takeHeld());
   update.status = 'checking';
@@ -100,13 +103,13 @@ export async function checkForUpdate(manual = false): Promise<void> {
     const now = Date.now();
     const f = await askGitHub(pageFetch, store, __APP_VERSION__, now);
     update.checkedAt = now;
-    settle(f);
+    settle(pending ?? f);
   } catch (err) {
     update.error = networkError(err);
     const heard = manual ? null : lastHeard(store);
     if (heard) {
       update.checkedAt = heard.at;
-      settle(heard.found);
+      settle(pending ?? heard.found);
     } else if (offers(update.found, __APP_VERSION__)) {
       // A newer version is still known from before: its notice stays (ⓘ About says the check failed).
       update.status = 'available';

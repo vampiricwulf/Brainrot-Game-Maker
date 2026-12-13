@@ -19,6 +19,10 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 - Shared Lists: it says when a newer version with changes to it is out, under the header, with what changed (it checks when it starts and every hour; ⓘ About can turn that off). The desktop app updates itself in place: ⬆ Update checks the download is signed by the project, keeps the comparison and restarts. The page offers the new file to download. (0309786, 893ea4b, baa47b7)
 - Shared Lists: ⓘ About, beside its name: the version, Check for updates and what’s new. (893ea4b)
 
+### Fixed
+
+- Desktop app: ℹ About's Check for updates, pressed while a new version is in place and waiting for its restart, keeps ⟳ Restart. It offered a newer version instead, whose ⬆ Update then failed, saying wrongly that the folder needs administrator rights.
+
 ## 2026-12-12
 
 ### Added
