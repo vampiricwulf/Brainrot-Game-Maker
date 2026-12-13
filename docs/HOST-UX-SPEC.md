@@ -1030,7 +1030,9 @@ In every one of these the stage's box was the same before and after, to the pixe
    blue button's column above the button, where the check opens today, never over the chips.
 5. **Adventure, one window.** The chips are the first thing in the box's right half (`.side`,
    `RpgHost.svelte:653`), which is empty today: three to a row at 1280 (two rows for four players), one row at 1920.
-   Under them the "Objects here" line, which takes in the "Hidden here" row (the same hidden things are already on
+   These counts, and item 7's, are for names as long as the default "Player 1": a chip is as wide as its name and
+   score, so longer names sit fewer to a row and shorter ones more, a name never cut short unless it is longer than
+   14em. Under them the "Objects here" line, which takes in the "Hidden here" row (the same hidden things are already on
    it, dashed; 🙈 Hidden here's 👁 buttons become each dashed object's own). ✎ Improvise's fold button sits at the end
    of that line; open, its row is under the line. With four players the right half is 84 + 8 + 42 = 134 px in the
    box's 160: **the chips cost no height**, and with the Players line gone the box is 196 px, all in sight at

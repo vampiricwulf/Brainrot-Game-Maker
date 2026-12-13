@@ -69,7 +69,12 @@
 
   const sym = $derived(game.settings.currencySymbol);
   const head = $derived(headlineField(game, session));
-  const boxW = (id: string) => scoreBox?.(id) ?? `max(70px, ${formatPoints(score(session, id), sym).length + 1}ch + 16px)`;
+  /** The score button's least width (and its edit box's): a digit's room more than it shows, so a score that grows by a
+   *  digit rarely widens the chip. An adventure's chips (no ✔ / ✘, no marks) keep less room around it (see .inround). */
+  const boxW = (id: string) =>
+    inRound
+      ? `max(44px, ${formatPoints(score(session, id), sym).length + 1}ch + 12px)`
+      : (scoreBox?.(id) ?? `max(70px, ${formatPoints(score(session, id), sym).length + 1}ch + 16px)`);
 </script>
 
 <div
@@ -259,40 +264,28 @@
   :global(.panel.dual) .players.inround {
     max-height: 204px;
   }
-  /* Their columns come from the box's width, never the names' (HOST-UX-SPEC 4.2 items 5 and 7): three to a row at 1280
-     and one row at 1920 in one window, two to a row in the audience window's column at 1280 and four at 1920, whatever
-     the font. A chip fills its column; a name too long for it is cut short (…), its button a little narrower so a short
-     one rarely is. */
+  /* Each as wide as its name and score, never cut to a set column (a name too long for 14em is: see .who), and spaced a
+     little closer than Jeopardy's, so three chips of the default names ("Player 1"…) sit in a row of the box's right
+     half at 1280 in one window even in a wider font (CI's), as HOST-UX-SPEC 4.2 item 5 has it. The buttons keep their
+     height. */
   .players.inround {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 6px;
   }
-  :global(.panel.dual) .players.inround {
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  .players.inround > .p {
+    gap: 3px;
+    padding-inline: 2px;
   }
-  /* (A wide window, one window: wider columns, so the default "Player 1" is whole at 1920, four in a row.) */
-  @media (min-width: 1600px) {
-    :global(.panel:not(.dual)) .players.inround {
-      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-    }
-  }
-  /* A round with a headline token (its number on each chip): the columns as wide as such a chip, two to a row at 1280 as
-     before, and one too narrow for it folds the number under its name and score rather than cutting the name to nothing
-     or running past its edge. */
-  :global(.panel) .players.inround:has(.headnum) {
-    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  }
-  .players.inround > .p:not(:has(.headnum)) {
-    flex-wrap: nowrap;
-  }
+  /* (A flex box: no space between the number key and the name.) */
   .players.inround .sel {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    min-width: 0;
     padding-inline: 6px;
   }
-  .players.inround .who {
-    min-width: 0;
+  .players.inround .key {
+    margin-right: 3px;
+  }
+  .players.inround .score {
+    padding-inline: 6px;
   }
   /* (Never wider than the panel: a chip too wide for it, on a 320px phone, folds its mark and ✔ / ✘ under its name and
      score. Their room is kept either way, so where it folds is set for the round: no ✔ / ✘ refolds it.) */
