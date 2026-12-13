@@ -16,7 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
-- Board game and adventure, with an audience window: opening the Amount row with a player selected no longer moves the turn box, and the player's name stays whole on ＋ Give and − Take (the word Amount is the box's placeholder there, as on a phone on its side); only a long name is cut short (cf253216, 60065b7c).
+- Board game and adventure, with an audience window: opening the Amount row with a player selected no longer moves the turn box, and the player's name stays whole on ＋ Give and − Take (the word Amount is the box's placeholder there, as on a phone on its side); only a long name is cut short (cf253216, 60065b7c, c8b0f5ae).
 - 💠 Tokens & stats: a token's row is one line again on a laptop (1280 px wide) in every font: One of a kind sits under On the plates, the two ticks in one column, instead of pushing ⋯ 🗑 onto a second line (672a6bd7).
 - Adventure: the player chips in the round's box sit a little closer together, so three named like Player 1 fit in a row at 1280 px wide in wider fonts too (eight players: two rows show, the rest scroll), and with a round's headline token (❤ 100) two to a row where some fonts had one; each chip is still as wide as its name and score, so every name shows whole unless it is very long (c4f174c1, 56572f5a, 729a8bcc).
 
