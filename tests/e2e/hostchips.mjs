@@ -10,7 +10,9 @@
 //    Eight chips of the default names (Player 1 to 8), each as wide as its name: every name whole, three to a row at
 //    1280×800 in one window (two rows in sight, the rest scroll in their own box), every chip in sight at 1536×864 and
 //    1920×1080 (four or more in a row in one window) and in the audience window's column at 1920; with a headline token
-//    at 1920×1080, one line each and every row in sight.
+//    at 1920×1080, one line each and every row in sight. With the audience window at 1280×800 and 1100×700, a board
+//    game, the Amount row open (it has no ± Points… there) and Player 2 picked: the row is one line, ＋ Give and − Take
+//    show the name whole, and the turn box hasn't moved.
 // 2. One rule for "who" (4.3): an adventure that doesn't take turns, nobody selected: the Chest's "Host picks who"
 //    button reads → ? and asks on its card (2: Bob alone; 0: everyone here); with Bob selected it reads → Bob; a board
 //    game's space card reads whose turn it is; 🛒 Shop… with nobody selected and no turn asks who's buying.
@@ -547,6 +549,53 @@ try {
       `1920×1080, a headline token: every row of chips in sight (${JSON.stringify(m)}; ${await chipsWhole(page, '.rh')})`,
     );
     await ctx.close();
+  }
+
+  section('1f. With the audience window, a board game: Player 2 picked, the Amount row one line, the name whole');
+  {
+    for (const [w, h] of [
+      [1280, 800],
+      [1100, 700],
+    ]) {
+      const where = `${w}×${h}, audience window`;
+      const { ctx, page } = await start(4, w, h, true, true, false, defaultNames);
+      await nextRound(page, 'Adventure');
+      await nextRound(page, 'Board game');
+      /** The turn box's place and size. */
+      const turnBox = () => box(hostPanelIn(page).locator('.bh [data-turn-part]'));
+      // (In the audience window's column the Amount row is open from the start: no ± Points… to open it.)
+      await awardRowIn(page).waitFor();
+      assert(
+        (await hostPanelIn(page).getByRole('button', { name: '± Points…' }).count()) === 0,
+        `${where}: the Amount row is open, nobody picked (no ± Points…)`,
+      );
+      const before = await turnBox();
+      const chip = hostPanelIn(page).locator(':scope > [data-host-players] [data-player-row]').nth(1);
+      await chip.locator('.sel').click();
+      await until(async () => (await chip.locator('.sel').getAttribute('aria-pressed')) === 'true', `${where}: Player 2 picked`);
+      await sleep(300);
+      const row = await awardRowIn(page).evaluate((r) => {
+        const kids = [...r.children].filter((k) => k.getBoundingClientRect().width > 0);
+        const tops = kids.map((k) => Math.round(k.getBoundingClientRect().top));
+        return { h: Math.round(r.getBoundingClientRect().height), spread: Math.max(...tops) - Math.min(...tops), tops };
+      });
+      assert(row.spread <= 4 && row.h <= 40, `${where}: the Amount row is one line (${JSON.stringify(row)})`);
+      const names = await awardRowIn(page)
+        .locator('[data-award-give], [data-award-take]')
+        .evaluateAll((bs) =>
+          bs.map((b) => {
+            const who = /** @type {HTMLElement | null} */ (b.querySelector('.who'));
+            return { text: who?.textContent ?? '', shown: who?.clientWidth ?? 0, full: who?.scrollWidth ?? 0, past: b.scrollWidth > b.clientWidth + 1 };
+          }),
+        );
+      assert(
+        names.length === 2 && names.every((n) => n.text === 'Player 2' && n.full <= n.shown + 1 && !n.past),
+        `${where}: ＋ Give and − Take show “Player 2” whole (${JSON.stringify(names)})`,
+      );
+      const after = await turnBox();
+      assert(JSON.stringify(before) === JSON.stringify(after), `${where}: the turn box hasn't moved (${JSON.stringify({ before, after })})`);
+      await ctx.close();
+    }
   }
 
   section('2. "Host picks who": the selected player, else whose turn it is, else it asks; the shop’s buyer too');

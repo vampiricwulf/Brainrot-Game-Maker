@@ -2577,14 +2577,15 @@
         {:else}
           <div class="row award" data-award-row class:flowrow={session.phase === 'clue' || session.phase === 'tiebreaker'} data-flowrow>
             {#if session.phase === 'clue' && info}{@render putBack()}{/if}
-            <!-- (A phone on its side, in the column beside the stage: the word is the box's placeholder instead.) -->
+            <!-- (In the column beside the stage, a phone on its side's or the audience window's: the word is the box's
+               placeholder instead, still the box's name for screen readers.) -->
             <label class="check">
               <span class="amt">Amount</span>
               <input
                 type="number"
                 min="0"
                 bind:value={() => (ddHidden || amountMasked ? null : amount), typeAmount}
-                placeholder={ddHidden ? 'hidden' : amountMasked ? '?' : side && !dual ? 'Amount' : undefined}
+                placeholder={ddHidden ? 'hidden' : amountMasked ? '?' : side ? 'Amount' : undefined}
                 bind:this={amountBox}
                 onfocus={(e) => {
                   amountKeys = true;
@@ -3092,14 +3093,15 @@
     display: block;
   }
   /* (And the Amount row on one line there: the word Amount as the box's placeholder, narrower buttons, so the round's
-     box keeps that line.) */
+     box keeps that line. The placeholder and the buttons in the audience window's column too, so a picked player's name
+     on ＋ Give and − Take has the label's room: see .panel.rounds.side.dual .award.) */
   .panel.side:not(.dual) .award input {
     width: 72px;
   }
-  .panel.side:not(.dual) .award > label {
+  .panel.side .award > label {
     gap: 0;
   }
-  .panel.side:not(.dual) .award .amt {
+  .panel.side .award .amt {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -3107,7 +3109,7 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  .panel.side:not(.dual) .award > button {
+  .panel.side .award > button {
     padding-inline: 8px;
   }
   /* There the status line's how-to keeps to one line under the round's name (⋯ Tools up on the name's line), cut short
@@ -3776,10 +3778,12 @@
   }
   /* And in the audience window's column beside the stage the row never wraps, whatever the font: a player selected
      cuts the name on ＋ Award and − Deduct short (…) instead, so the turn box above it keeps its place (HOST-UX-SPEC 4.2
-     item 3). A narrower Amount box leaves the name the room in most fonts. (Not a phone on its side's column, which also
-     holds ✕ Close: there the row wraps, the names whole.) */
+     item 3). A narrower Amount box, the word Amount as its placeholder, narrower buttons (see .panel.side .award .amt)
+     and a narrower gap leave a name like Player 2 its room, from the narrowest column (a 1000px window) up, in CI's
+     font too. (Not a phone on its side's column, which also holds ✕ Close: there the row wraps, the names whole.) */
   .panel.rounds.side.dual .award {
     flex-wrap: nowrap;
+    gap: 4px;
   }
   .panel.rounds.side.dual .award input {
     width: 72px;
