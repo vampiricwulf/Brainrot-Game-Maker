@@ -19,6 +19,10 @@ tauri-plugin-http = "~2.7"
 rfd = "0.15"
 # The window opens where it was closed, at the size it had (it can be made small: see the README).
 tauri-plugin-window-state = "2"
+# In-place updates: a new version's signature is checked (minisign, as `tauri signer` makes it). update.rs relies on
+# 0.2.5's Signature::trusted_comment() (the signed file's name).
+minisign-verify = "0.2.5"
+base64 = "0.22"
 
 [profile.release]
 strip = true
