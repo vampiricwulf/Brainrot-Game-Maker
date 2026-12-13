@@ -12,14 +12,6 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
-## Unreleased
-
-### Fixed
-
-- Board game and adventure, with an audience window: selecting a player no longer wraps the Amount row and moves the turn box, and the player's name stays whole on ＋ Give and − Take (the word Amount is the box's placeholder there, as on a phone on its side); only a long name is cut short (cf253216, 60065b7c, c8b0f5ae).
-- 💠 Tokens & stats: a token's row is one line again on a laptop (1280 px wide) in every font: One of a kind sits under On the plates, the two ticks in one column, instead of pushing ⋯ 🗑 onto a second line (672a6bd7).
-- Adventure: the player chips in the round's box sit a little closer together, so three named like Player 1 fit in a row at 1280 px wide in wider fonts too (eight players: two rows show, the rest scroll), and with a round's headline token (❤ 100) two to a row where some fonts had one; each chip is still as wide as its name and score, so every name shows whole unless it is very long (c4f174c1, 56572f5a, 729a8bcc).
-
 ## 2026-12-12
 
 ### Added
@@ -60,6 +52,9 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
+- Board game and adventure, with an audience window: selecting a player no longer wraps the Amount row and moves the turn box, and the player's name stays whole on ＋ Give and − Take (the word Amount is the box's placeholder there, as on a phone on its side); only a long name is cut short (cf253216, 60065b7c, c8b0f5ae).
+- 💠 Tokens & stats: a token's row is one line again on a laptop (1280 px wide) in every font: One of a kind sits under On the plates, the two ticks in one column, instead of pushing ⋯ 🗑 onto a second line (672a6bd7).
+- Adventure: the player chips in the round's box sit a little closer together, so three named like Player 1 fit in a row at 1280 px wide in wider fonts too (eight players: two rows show, the rest scroll), and with a round's headline token (❤ 100) two to a row where some fonts had one; each chip is still as wide as its name and score, so every name shows whole unless it is very long (c4f174c1, 56572f5a, 729a8bcc).
 - Adventure, one window: ✎ Edit screen's lists no longer show what viewers mustn't see. A 👁 Show / 🙈 Hide button's list, and the object's card in play, named an unnamed picture by its file ("Hide secret.png (Field)"): it's "Picture" now. 🔊 Play a sound named its file, and its Choose sound… listed the game's sounds: it takes a file from this computer now, as a sound dropped on it does, and no toast names one. A 🚪 Go to a screen (and ＋ Add where it leads) listed screens nobody has stood on by name ("? (not visited) 2" now), and its Arrive at the hidden objects there. A pile's token list and 💠 Tokens ▾ named 🔒 tokens ("🔒 Token 2" now, and so is a pile of one put on the screen). (0c30525, f6c3bca)
 - Adventure, one window: an object's card no longer names a screen nobody has stood on, nor an object there, when its 👁 Show / 🙈 Hide button aims at an object on another screen (as a character copied from one screen to another keeps): "Hide an object (? (not visited))", "Show 🙈 Hidden object 1 (? (not visited))", in its toast, the 📜 Log and ↶ Undo too. (1fd86e3)
 - Adventure, one window: a file dropped on the stage is "a picture" (or a video, a sound) in its toast, the 📜 Log, ↶ Undo and its card, never named after its file, and no toast names a file of the game's with the same bytes. (c66915f, f6c3bca)
