@@ -16,8 +16,8 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Added
 
-- Shared Lists: it says when a newer version with changes to it is out, under the header, with what changed (it checks when it starts and every hour; ⓘ About can turn that off). The desktop app updates itself in place: ⬆ Update checks the download is signed by the project, keeps the comparison and restarts. The page offers the new file to download.
-- Shared Lists: ⓘ About, beside its name: the version, Check for updates and what’s new.
+- Shared Lists: it says when a newer version with changes to it is out, under the header, with what changed (it checks when it starts and every hour; ⓘ About can turn that off). The desktop app updates itself in place: ⬆ Update checks the download is signed by the project, keeps the comparison and restarts. The page offers the new file to download. (0309786, 893ea4b, baa47b7)
+- Shared Lists: ⓘ About, beside its name: the version, Check for updates and what’s new. (893ea4b)
 
 ## 2026-12-12
 
