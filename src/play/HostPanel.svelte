@@ -3774,6 +3774,15 @@
   .panel.rounds .clear .x {
     display: inline;
   }
+  /* And in the column beside the stage the row never wraps, whatever the font: a player selected cuts the name on
+     ＋ Award and − Deduct short (…) instead, so the turn box above it keeps its place (HOST-UX-SPEC 4.2 item 3). A
+     narrower Amount box leaves the name the room in most fonts. */
+  .panel.rounds.side .award {
+    flex-wrap: nowrap;
+  }
+  .panel.rounds.side .award input {
+    width: 72px;
+  }
   /* Up to 1280px wide under the stage: ＋ Award and − Deduct without their keys (they're in their tooltips) and Clear
      selection as ✕, so a picked player's name has the room on the Amount row. */
   @media (max-width: 1280px) {

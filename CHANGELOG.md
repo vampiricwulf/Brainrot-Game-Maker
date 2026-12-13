@@ -12,6 +12,12 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
+## Unreleased
+
+### Fixed
+
+- Board game and adventure, with an audience window: selecting a player no longer wraps the Amount row onto a second line and moves the turn box up; in some fonts a long name on ＋ Give and − Take is cut short instead.
+
 ## 2026-12-12
 
 ### Added
