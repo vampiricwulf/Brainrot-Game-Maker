@@ -6,6 +6,9 @@
 import { isNewer } from './semver';
 import { prefs } from './prefs.svelte';
 import { announce } from './announce';
+import { releaseFrom as parseRelease, toApi, type Release } from './release';
+
+export type { Release };
 
 export const REPO = 'vampiricwulf/Brainrot-Game-Maker';
 export const RELEASES_PAGE = `https://github.com/${REPO}/releases/latest`;
@@ -15,15 +18,6 @@ export const ASSETS = { html: 'brainrot-game-maker.html', exe: 'brainrot-game-ma
 
 const CACHE_KEY = 'jb.update';
 const SKIP_KEY = 'jb.updateSkip';
-
-export interface Release {
-  version: string;
-  /** The release's page (its notes). */
-  page: string;
-  notes: string;
-  /** Download links of its files, by name. */
-  files: Record<string, string>;
-}
 
 export const update = $state<{
   status: 'idle' | 'checking' | 'current' | 'available' | 'failed' | 'installing';
@@ -63,20 +57,7 @@ function readSkip(): string {
 }
 
 /** The release GitHub's answer describes (null when it isn't one). */
-export function releaseFrom(json: unknown): Release | null {
-  const r = json as { tag_name?: unknown; html_url?: unknown; body?: unknown; assets?: unknown; draft?: unknown; prerelease?: unknown };
-  if (!r || typeof r.tag_name !== 'string' || r.draft || r.prerelease) return null;
-  const files: Record<string, string> = {};
-  if (Array.isArray(r.assets))
-    for (const a of r.assets as { name?: unknown; browser_download_url?: unknown }[])
-      if (typeof a?.name === 'string' && typeof a.browser_download_url === 'string') files[a.name] = a.browser_download_url;
-  return {
-    version: r.tag_name.replace(/^v/, ''),
-    page: typeof r.html_url === 'string' ? r.html_url : RELEASES_PAGE,
-    notes: typeof r.body === 'string' ? r.body : '',
-    files,
-  };
-}
+const releaseFrom = (json: unknown) => parseRelease(json, RELEASES_PAGE);
 
 function settle(latest: Release | null): void {
   update.latest = latest;
@@ -92,16 +73,6 @@ function lastHeard(): { at: number; release: Release | null } | null {
   } catch {
     return null;
   }
-}
-
-/** A kept release, in GitHub's shape again (so it's checked the same way as a fresh answer). */
-function toApi(r: Release): unknown {
-  return {
-    tag_name: typeof r?.version === 'string' ? r.version : undefined,
-    html_url: r?.page,
-    body: r?.notes,
-    assets: Object.entries(r?.files ?? {}).map(([name, url]) => ({ name, browser_download_url: url })),
-  };
 }
 
 /**
