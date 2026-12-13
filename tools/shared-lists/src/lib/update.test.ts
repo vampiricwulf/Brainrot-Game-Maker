@@ -1,5 +1,5 @@
 // The update check, with GitHub faked: nothing here reaches the network (askGitHub has no fetch of its own).
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { API, askGitHub, ASSETS, changesIn, found, KEYS, lastHeard, networkError, offerKey, offers, PER_PAGE, pick, type Store } from './update';
 
 const CURRENT = '1.8.0';
@@ -159,7 +159,17 @@ describe('asking GitHub (faked)', () => {
   });
 
   it('has no fetch of its own', async () => {
-    await expect(askGitHub(undefined as unknown as typeof fetch, memory(), CURRENT, 0)).rejects.toThrow(TypeError);
+    // Node's own fetch is stubbed, so that even with a default given to it this never reaches GitHub (and fails the same
+    // way online or offline: the stub's failure isn't a TypeError).
+    const net = vi.fn(() => Promise.reject(new Error('network')));
+    vi.stubGlobal('fetch', net);
+    try {
+      expect(askGitHub.length).toBe(4);
+      await expect(askGitHub(undefined as unknown as typeof fetch, memory(), CURRENT, 0)).rejects.toThrow(TypeError);
+      expect(net).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('words what goes wrong', async () => {
