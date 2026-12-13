@@ -166,6 +166,11 @@ with the next release that does have a line. The habit is thin today: `CHANGELOG
 
 **TypeScript: shared.**
 
+> **Changed after the build (2026-12-13):** both shared files live in `src/shared/` (with `release.test.ts` and
+> `semver.test.ts`), beside a `tsconfig.json` of their own that extends nothing. In `src/lib/` the nearest tsconfig
+> extends `@tsconfig/svelte`, a package of the main app, so Shared Lists' Windows job, which installs only its own
+> packages, failed to build them. Read `src/lib/semver.ts` and `src/lib/release.ts` below as `src/shared/…`.
+
 - **`src/lib/semver.ts`, as it is.** Shared Lists imports `isNewer` from it by a relative path. It is plain TypeScript
   with no imports, and `scripts/version.mjs` already runs it under Node, so nothing about it changes.
 - **New `src/lib/release.ts`** at the top folder: the release parsing, moved out of Brainrot's `update.svelte.ts`
