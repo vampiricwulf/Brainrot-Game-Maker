@@ -11,7 +11,10 @@
 // In an adventure, a picture or words with no name viewers see has the line (a hidden one has none): made a token, it
 // stays on the map, as scenery, while an object with a name leaves it (Undo brings it back); in a board game, a
 // space viewers see (the box starts with its picture or emoji and name; a hidden one has none), and a picture or words
-// on the board.
+// on the board. One window names no file, 🔒 token or screen nobody has stood on: the pre-game screen's player picture
+// (from this computer), an adventure's object card (its Hide of an unnamed picture), the live ✎ Edit screen's button
+// lists (👁 Show / 🙈 Hide, 🔊 Play a sound, 🚪 Go to a screen and Arrive at), a pile's token list, 💠 Tokens ▾ and the
+// Font list, and a file dropped on the stage ("a picture"), with no toast naming one of the game's files.
 import { pathToFileURL } from 'node:url';
 import {
   addClassicRounds,
@@ -67,6 +70,8 @@ const madeUp = async () => /** @type {any[]} */ ((await stored(page))?.session?.
 
 /** The pictures the first tile's question shows: a boss in plain sight (its file "secret-boss.png") and one covered. */
 const PICS = { m_boss: png(200, 40, 40), m_hid: png(40, 200, 40) };
+/** Pictures of bytes of their own (none of the game's), so a name they're given could show. */
+const OWN = { scenery: png(40, 40, 200), drop: png(200, 200, 40) };
 /** A picture on a slide, as a game file has it. */
 const picture = (/** @type {string} */ id, /** @type {string} */ media, /** @type {number} */ x, more = {}) => ({
   id,
@@ -173,9 +178,13 @@ const space = (/** @type {string} */ id, /** @type {string} */ name, /** @type {
 /**
  * A game of one round `round` (an adventure on the world below, or a board game), Ann, Bob and Cy, no tokens: its one
  * screen has a picture with no name or class (its file "secret-boss.png"), words with none ("Magic Lamp"), a hidden
- * picture with none ("hidden-thing.png") and an object named "Sword", then ▶ Play and Start in one window.
+ * picture with none ("hidden-thing.png") and an object named "Sword", then ▶ Play and Start in one window. `tweak`
+ * changes the game first (with `files`, more files for it); `pregame` runs on the pre-game screen, one window picked.
  */
-async function playRound(/** @type {object} */ round) {
+async function playRound(
+  /** @type {object} */ round,
+  /** @type {{ tweak?: (game: any) => void, files?: Record<string, Buffer>, pregame?: () => Promise<void> }} */ { tweak, files = {}, pregame } = {},
+) {
   if (page.url().startsWith('file:')) page = await fresh();
   await page.goto(pathToFileURL(file).href);
   const game = {
@@ -245,7 +254,8 @@ async function playRound(/** @type {object} */ round) {
       },
     ],
   };
-  await openGameFile(page, { name: 'Things.brainrot', mimeType: 'application/zip', buffer: await packGame(game, PICS) });
+  tweak?.(game);
+  await openGameFile(page, { name: 'Things.brainrot', mimeType: 'application/zip', buffer: await packGame(game, { ...PICS, ...files }) });
   const anyway = page.getByRole('button', { name: 'Open anyway' });
   const opened = page.getByText(/^Opened “/);
   await anyway.or(opened).first().waitFor();
@@ -253,6 +263,7 @@ async function playRound(/** @type {object} */ round) {
   await opened.waitFor();
   await page.getByRole('button', { name: '▶ Play' }).click();
   await page.locator('.mode', { hasText: 'Single window' }).click();
+  await pregame?.();
   await page.getByRole('button', { name: 'Start game ▶' }).click();
   await plates().first().or(stageBoxIn(page).locator('[data-player-id]').first()).first().waitFor();
 }
@@ -535,7 +546,7 @@ try {
     page.waitForEvent('filechooser', { timeout: 5000 }),
     liveEditor.getByRole('button', { name: '🖼️ Picture' }).click(),
   ]);
-  await screenChooser.setFiles({ name: 'secret-scenery.png', mimeType: 'image/png', buffer: PICS.m_hid });
+  await screenChooser.setFiles({ name: 'secret-scenery.png', mimeType: 'image/png', buffer: OWN.scenery });
   await until(async () => (await layerRows().count()) === rowsBefore + 1, { what: 'the picture added' });
   assertEq(await pictureRows(), picturesBefore + 1, '🖼️ Picture: one from this computer, its layer reading Picture');
   assert(!/secret-boss|hidden-thing|secret-scenery/.test((await liveEditor.innerHTML()).replace(/src="[^"]*"/g, '')), 'the live editor names no file');
@@ -630,6 +641,185 @@ try {
   await sword.waitFor();
   assert(await holds('p2', 'mu_2', 0), 'Ctrl+Z: Bob no longer has it');
   assertEq((await objectState('el_obj'))?.taken, undefined, 'and the object is back on the map');
+
+  section('One window, the pre-game screen: a player’s picture comes from this computer, and no toast names a file');
+  /** What one window must never name: the game's files, a 🔒 token, a screen nobody has stood on and what's hidden on it. */
+  const secretWords = /secret-boss|hidden-thing|secret-sound|zz-secret-font|secret-drop|Skeleton Key Secret|Dragon Lair|Hidden Treasure/;
+  /** The page's HTML, its pictures' addresses left out (a picture's src isn't on stream as words). */
+  const pageHtml = async () => (await page.locator('body').innerHTML()).replace(/src="[^"]*"/g, '');
+  /** Every toast said since the page's toasts were last watched (watchToasts), as words: one put over by the next too. */
+  const allToasts = async () =>
+    page.evaluate(() => {
+      const w = /** @type {any} */ (window);
+      return (w.seenToasts ?? []).join(' | ');
+    });
+  /** Watch the page's toasts from now on (allToasts). */
+  const watchToasts = () =>
+    page.evaluate(() => {
+      const w = /** @type {any} */ (window);
+      w.seenToasts = [];
+      w.toastWatch?.disconnect();
+      const note = () => document.querySelectorAll('[data-toast]').forEach((t) => t.textContent?.trim() && w.seenToasts.push(t.textContent.trim()));
+      w.toastWatch = new MutationObserver(note);
+      w.toastWatch.observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
+  /** A file named `name`, of bytes `bytes`, dropped on `l` the way one dragged from the desktop arrives. */
+  async function dropFile(/** @type {import('playwright-core').Locator} */ l, /** @type {string} */ name, /** @type {Buffer} */ bytes) {
+    const dt = await page.evaluateHandle(
+      ([n, b64]) => {
+        const d = new DataTransfer();
+        d.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], n, { type: 'image/png' }));
+        return d;
+      },
+      [name, bytes.toString('base64')],
+    );
+    await l.dispatchEvent('dragover', { dataTransfer: dt });
+    await l.dispatchEvent('drop', { dataTransfer: dt });
+  }
+  const SOUND = Buffer.from('ID3 not really a sound, only bytes of its own '.repeat(8));
+  await playRound(
+    { id: 'r_rpg', name: 'Adventure', mode: 'rpg', world: 'w1' },
+    {
+      files: { m_snd: SOUND, m_font: Buffer.from('not really a font') },
+      tweak: (game) => {
+        game.statFields = [
+          { id: 'gem', name: 'Gem', type: 'number', start: 0, audience: 'sheet', display: 'counter' },
+          { id: 'skey', name: 'Skeleton Key Secret', type: 'number', start: 0, audience: 'hidden', display: 'counter' },
+        ];
+        game.media.push(
+          { id: 'm_snd', name: 'secret-sound.mp3', mime: 'audio/mpeg', size: SOUND.length, kind: 'audio' },
+          { id: 'm_font', name: 'zz-secret-font.ttf', mime: 'font/ttf', size: 17, kind: 'font' },
+        );
+        const map = game.worlds[0].maps[0];
+        map.cols = 2;
+        /** An object of words, as a game file has it. */
+        const object = (/** @type {string} */ id, /** @type {string} */ text, /** @type {number} */ x, /** @type {object} */ more) => ({
+          ...words1(id, text, x),
+          y: 20,
+          h: 200,
+          ...more,
+        });
+        map.screens[0].slide.elements.push(
+          object('el_npc', 'Guard', 300, {
+            name: 'Guard',
+            role: {
+              class: 'npc',
+              actions: [
+                { id: 'a_hide', do: 'hide', object: 'el_pic' },
+                { id: 'a_snd', do: 'sound', media: 'm_snd' },
+              ],
+            },
+          }),
+          object('el_door', '🚪', 900, {
+            name: 'Doorway',
+            role: { class: 'doorway', actions: [{ id: 'a_go', do: 'move', to: { map: 'm1', screen: 'sc_1' } }] },
+          }),
+          object('el_pile', '💠 Gem', 1500, { name: 'Gem pile', role: { class: 'item', item: 'gem', qty: 1 } }),
+        );
+        map.screens.push({
+          id: 'sc_1',
+          name: 'Dragon Lair',
+          col: 1,
+          row: 0,
+          slide: { background: { color: '#222222' }, elements: [{ ...words1('el_tr', 'Gold', 600), name: 'Hidden Treasure', secret: true }] },
+        });
+      },
+      pregame: async () => {
+        const avatar = page.getByRole('button', { name: 'Picture for Ann' });
+        await watchToasts();
+        const [chooser] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), avatar.click()]);
+        assert(true, 'Ann’s picture: from this computer, no picker listing the game’s pictures');
+        // (The same bytes as the boss picture: the game's file is used, and no toast names it.)
+        await chooser.setFiles({ name: 'ann.png', mimeType: 'image/png', buffer: PICS.m_boss });
+        await avatar.locator('img').waitFor();
+        await sleep(300);
+        assert(!/secret-boss/.test(await allToasts()), `no toast names the game’s file (${await allToasts()})`);
+        assert(!secretWords.test(await pageHtml()), 'nor does the page');
+      },
+    },
+  );
+
+  section('One window, an adventure: an object’s card and ✎ Edit screen’s button lists name no file, 🔒 token or unvisited screen');
+  await stageBoxIn(page).locator('[data-object="el_npc"]').click();
+  const guardCard = page.getByRole('dialog', { name: 'Object: Guard' });
+  await guardCard.waitFor();
+  const guardWords = await words(guardCard);
+  assert(guardWords.includes('Hide Picture (Field)') && !secretWords.test(guardWords), `its Hide names the picture by what it is (${guardWords})`);
+  await guardCard.getByRole('button', { name: 'Close' }).click();
+  await guardCard.waitFor({ state: 'detached' });
+  const fold2 = hostPanelIn(page).locator('[data-improvise-fold]');
+  if ((await fold2.getAttribute('aria-expanded')) === 'false') await fold2.click();
+  await hostPanelIn(page).getByRole('button', { name: '✎ Edit screen' }).click();
+  const live = page.getByRole('dialog', { name: / live$/ });
+  await live.waitFor();
+  /** Selects layer `id` in the live editor. */
+  const pickLayer = (/** @type {string} */ id) => live.locator(`.layers [data-layer="${id}"]`).click();
+  /** The live editor's HTML, its pictures' addresses left out. */
+  const liveHtml = async () => (await live.innerHTML()).replace(/src="[^"]*"/g, '');
+  await pickLayer('el_npc');
+  const target = live.locator('select[data-show-target]');
+  await target.waitFor();
+  const targets = await target.locator('option').allInnerTexts();
+  assert(
+    targets.includes('Picture') && !targets.some((t) => secretWords.test(t)),
+    `👁 Show / 🙈 Hide’s list: the picture by what it is (${targets.join(' | ')})`,
+  );
+  const soundButton = live.getByRole('button', { name: '🔊 A sound file' });
+  await soundButton.waitFor();
+  assert(!secretWords.test(await liveHtml()), '🔊 Play a sound names no file');
+  await watchToasts();
+  const [soundChooser] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), soundButton.click()]);
+  assert(true, '🔊 Play a sound’s button: a file from this computer, no picker listing the game’s sounds');
+  // (The same bytes as the game's sound: that one is used, and no toast names it.)
+  await soundChooser.setFiles({ name: 'other.mp3', mimeType: 'audio/mpeg', buffer: SOUND });
+  await sleep(500);
+  assert(!secretWords.test(await allToasts()), `no toast names a file (${await allToasts()})`);
+  assert(!secretWords.test(await liveHtml()), 'nor does the editor');
+
+  await pickLayer('el_door');
+  const leadsTo = live.getByRole('combobox', { name: 'Leads to: screen' });
+  await leadsTo.waitFor();
+  const screens = await leadsTo.locator('option').allInnerTexts();
+  assert(
+    screens.includes('? (not visited) 2') && !screens.includes('Dragon Lair'),
+    `🚪 Go to a screen: one nobody has stood on unnamed (${screens.join(' | ')})`,
+  );
+  const arrive = await live.getByRole('combobox', { name: 'Arrive at' }).locator('option').allInnerTexts();
+  assert(!arrive.some((t) => secretWords.test(t)), `Arrive at names nothing hidden there (${arrive.join(' | ')})`);
+  assert(!secretWords.test(await liveHtml()), 'nor does the editor');
+
+  await pickLayer('el_pile');
+  const pileTokens = await live.getByRole('combobox', { name: 'Token', exact: true }).locator('option').allInnerTexts();
+  assert(pileTokens.includes('Gem') && pileTokens.some((t) => t.startsWith('🔒 Token')), `a pile’s token list: a 🔒 one masked (${pileTokens.join(' | ')})`);
+  assert(!secretWords.test(await liveHtml()), 'the editor names no 🔒 token');
+  await live.getByRole('button', { name: '💠 Tokens ▾' }).click();
+  const tokenLines = await menuLines(page);
+  const locked = tokenLines.find((t) => t.startsWith('🔒 Token'));
+  assert(!!locked && !tokenLines.some((t) => secretWords.test(t)), `💠 Tokens ▾: a 🔒 one masked (${tokenLines.join(' | ')})`);
+  await openMenu(page)
+    .getByRole('menuitem', { name: locked ?? '🔒 Token' })
+    .click();
+  await sleep(300);
+  assert(!secretWords.test(await liveHtml()), 'its pile, put on the screen, names it neither');
+
+  await pickLayer('el_txt');
+  const fonts = await live.getByRole('combobox', { name: 'Font' }).locator('option').allInnerTexts();
+  assert(fonts.includes('Uploaded font 1') && !fonts.some((t) => secretWords.test(t)), `the Font list names no uploaded font’s file (${fonts.join(' | ')})`);
+  await live.getByRole('button', { name: 'Done' }).click();
+  await live.waitFor({ state: 'detached' });
+
+  section('One window, an adventure: a file dropped on the stage is “a picture”, never named by its file');
+  await watchToasts();
+  await dropFile(stageBoxIn(page), 'secret-drop.png', OWN.drop);
+  assertEq(await toasted(), 'Added a picture, hidden: reveal it from its card', 'its toast: a picture');
+  assert(!secretWords.test(await pageHtml()), 'nothing on the page names its file (its card, the hidden list, ↶ Undo, the 📜 Log)');
+  // (The same bytes as the boss picture: the game's file is used, and no toast names it.)
+  await watchToasts();
+  await dropFile(stageBoxIn(page), 'copy.png', PICS.m_boss);
+  await until(async () => (await allToasts()).includes('Added'), { what: 'the second toast' });
+  await sleep(300);
+  assert(!secretWords.test(await allToasts()), `no toast names the game’s file (${await allToasts()})`);
+  assert(!secretWords.test(await pageHtml()), 'nor does the page');
 
   section('One window, a board game: a space viewers see › 💠 Make it a token… (its picture and name); a hidden one offers nothing');
   await playRound({
