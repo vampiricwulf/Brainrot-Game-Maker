@@ -2,8 +2,8 @@
 // release is only offered when it, or one in between, has a "Shared Lists: " line in its notes: most change only
 // Brainrot Games Maker. Plain TypeScript, tested in Node: GitHub's fetch, the storage and the version are passed in
 // (update.svelte.ts passes the real ones), so no test reaches the network.
-import { isNewer } from '../../../../src/lib/semver';
-import { releaseFrom, toApi, type Release } from '../../../../src/lib/release';
+import { isNewer } from '../../../../src/shared/semver';
+import { releaseFrom, toApi, type Release } from '../../../../src/shared/release';
 
 export type { Release };
 
@@ -38,7 +38,7 @@ export type Store = Pick<Storage, 'getItem' | 'setItem'>;
 const UNREADABLE = "GitHub's answer couldn't be read: try again in a while";
 /** A line of a release's notes that is for Shared Lists, as the changelog writes it (or with the label in bold). */
 const OURS = /^- (?:\*\*|__)?Shared Lists:(?:\*\*|__)?\s+/;
-/** Commit hashes in brackets, as entryKey in src/lib/semver.ts finds them: "(abc1234)", "(abc1234, def5678)". */
+/** Commit hashes in brackets, as entryKey in src/shared/semver.ts finds them: "(abc1234)", "(abc1234, def5678)". */
 const HASHES = /\(\s*(?:[0-9a-f]{7,40}[,;\s]*)+\)/g;
 
 /** A change's words as they read: no commit hashes, backticks or bold, no space before a full stop. */

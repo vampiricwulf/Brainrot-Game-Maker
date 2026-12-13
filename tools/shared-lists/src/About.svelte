@@ -6,7 +6,7 @@
   import { inTauri } from './lib/net';
   import { pick, RELEASES, REPO } from './lib/update';
   import { checkForUpdate, setAuto, update } from './lib/update.svelte';
-  import { isNewer } from '../../../src/lib/semver';
+  import { isNewer } from '../../../src/shared/semver';
 
   let {
     start,

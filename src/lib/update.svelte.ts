@@ -3,10 +3,10 @@
 // when ℹ About is asked.
 // The desktop app can then update itself in place; the HTML file offers the new file to download (a page can't
 // replace the file it was opened from).
-import { isNewer } from './semver';
+import { isNewer } from '../shared/semver';
 import { prefs } from './prefs.svelte';
 import { announce } from './announce';
-import { releaseFrom as parseRelease, toApi, type Release } from './release';
+import { releaseFrom as parseRelease, toApi, type Release } from '../shared/release';
 
 export type { Release };
 

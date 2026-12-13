@@ -2,7 +2,7 @@
 // every hour (ⓘ About's box turns both off), and when ⓘ About is asked. Which release is offered is update.ts's (plain,
 // tested); this is the state the page shows, and the desktop app's side (it updates itself in place, src-tauri's
 // update.rs). Brainrot's src/lib/update.svelte.ts works the same way.
-import { isNewer } from '../../../../src/lib/semver';
+import { isNewer } from '../../../../src/shared/semver';
 import { inTauri } from './net';
 import { askGitHub, KEYS, lastHeard, networkError, offerKey, offers, type Found, type Release, type Store } from './update';
 

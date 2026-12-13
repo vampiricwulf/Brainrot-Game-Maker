@@ -19,7 +19,7 @@
 //                                              Does nothing (and says so) when Unreleased is empty.
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
-import { addedEntries, nextVersion, parseVersion, releaseNotes } from '../src/lib/semver.ts';
+import { addedEntries, nextVersion, parseVersion, releaseNotes } from '../src/shared/semver.ts';
 import { pacificDate, stampChangelog } from '../src/lib/changelog.ts';
 import { FILES } from './version-files.mjs';
 

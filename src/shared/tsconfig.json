@@ -1,0 +1,17 @@
+{
+  // Code both apps build: this app and Shared Lists (tools/shared-lists), which imports these files by a relative path.
+  // A tsconfig of its own, extending nothing: building them must not need this app's packages (Shared Lists' CI job has
+  // only its own), and the nearest tsconfig.json is the one a build reads for a file. The same options as the app's.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "verbatimModuleSyntax": true,
+    "sourceMap": true,
+    "strict": true,
+    "esModuleInterop": true,
+    "noEmit": true,
+    "skipLibCheck": true
+  },
+  "include": ["*.ts"]
+}

@@ -19,8 +19,8 @@ export default defineConfig(({ mode }) => ({
     __RELEASE__: JSON.stringify(process.env.SHARED_LISTS_RELEASE === '1'),
   },
   // The main app's dev server has 5173 (and insists on it). The release parsing and versions are the main app's
-  // (../../src/lib/release.ts and semver.ts), imported by a relative path: the dev server serves them from there.
-  server: { port: 5174, strictPort: true, fs: { allow: ['.', '../../src/lib'] } },
+  // (../../src/shared/release.ts and semver.ts), imported by a relative path: the dev server serves them from there.
+  server: { port: 5174, strictPort: true, fs: { allow: ['.', '../../src/shared'] } },
   build: { outDir: 'dist', assetsInlineLimit: 100_000_000 },
   test: {
     testTimeout: mode === 'live' ? 120_000 : 5_000,

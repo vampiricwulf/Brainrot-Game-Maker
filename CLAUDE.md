@@ -58,8 +58,11 @@ covers it (`npm run format` and `format:check`); `npm run check`, `npm test` and
   job takes them by that name, and this app's by `brainrot-game-maker*`. This app's update finds its own files by their
   exact names (`ASSETS` in `src/lib/update.svelte.ts`), in every version released: never rename those. Its update finds
   its files by their exact names (`ASSETS` in its `src/lib/update.ts`): never rename those either.
-- The release parsing (`src/lib/release.ts`) and `src/lib/semver.ts` at the top folder are shared with it by relative
-  imports: keep both free of imports. A change to either is checked for Shared Lists by CI's build job (its check, tests
+- The release parsing and versions (`src/shared/release.ts`, `src/shared/semver.ts`) are shared with it by relative
+  imports: keep them free of imports, and keep anything else it imports from the top folder in `src/shared/`, whose own
+  `tsconfig.json` extends nothing. Shared Lists' Windows job installs only its own packages, and a build reads a file's
+  nearest tsconfig: `src/lib`'s would need this app's (`tools/shared-lists/src/lib/shared.test.ts` checks it). A change
+  to either is checked for Shared Lists by CI's build job (its check, tests
   and page build) and the gate, not by `desktop.yml`, whose `paths` don't list them. Its Rust `update.rs` is a copy of
   this app's on purpose (`docs/SHARED-LISTS-UPDATER-SPEC.md` 2.1).
 - Its version is this app's: `scripts/version.mjs` sets and checks its five files too (`scripts/version-files.mjs`).
