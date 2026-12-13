@@ -30,7 +30,7 @@ import { actionProblem, objectsWhere } from './refs';
 import { coveredItems } from './usage';
 import { applyScore, askedUp, nameList } from './session';
 import { rpgTurns, upKind, whosUp } from './picker';
-import { activeParty, findIn, moveTo, objectIn, partyOn, screenHideable, screenSaid } from './rpg';
+import { activeParty, findIn, moveTo, objectIn, partyOn, screenHideable, screenNamed, screenSaid, UNSEEN_SCREEN } from './rpg';
 import { coverSlidesAgain, putShown, spaceSeen, startsHidden, type SpaceSeen } from './hidden';
 import { addStat, clampStat, logged, setStat, statFields, statNumber, statValue, holderName, uniqueHolder } from './toolset';
 import { floored, hurts, type ScoreSource } from './rules';
@@ -317,12 +317,21 @@ function screenOf(game: Game, ref: { map: string; screen: string }, first?: Worl
  * A 🚪 Go to a screen, or a 👁 Show / 🙈 Hide aimed at a map screen, in one window's words with the show at hand: the
  * screen's name once the party has stood on it (by the show's record of its world, whatever round is on: a world the
  * show hasn't entered has none), else "? (not visited)" (describeAction can't tell, so it says "a screen"): "Go to
- * ? (not visited)". Undefined for any other button.
+ * ? (not visited)". A Show / Hide aimed at an object on a screen nobody has stood on names neither: "Hide an object
+ * (? (not visited))". Undefined for any other button (and an object on a screen the party has stood on).
  */
 export function screenTargetWords(game: Game, session: Pick<Session, 'worlds'>, a: Action): string | undefined {
   if (a.do === 'move') {
     const found = screenOf(game, a.to);
     return `Go to ${found ? screenSaid(session.worlds?.[found.world.id], found.map, found.screen, true) : 'a screen'}`;
+  }
+  if ((a.do === 'reveal' || a.do === 'hide') && a.object) {
+    for (const world of game.worlds ?? []) {
+      const o = objectsWhere(world).find((x) => x.el.id === a.object);
+      if (o)
+        return screenNamed(session.worlds?.[world.id], o.map, o.screen) ? undefined : `${a.do === 'reveal' ? 'Show' : 'Hide'} an object (${UNSEEN_SCREEN})`;
+    }
+    return undefined;
   }
   const sc = showScreen(a);
   if (!sc || (a.do !== 'reveal' && a.do !== 'hide')) return undefined;

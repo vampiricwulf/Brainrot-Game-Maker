@@ -1242,6 +1242,25 @@ describe('👁 Show / 🙈 Hide aimed at a map screen (merges spec round 2, §M.
     expect(screenTargetWords(game, session, { ...show, object: 'chest' } as Action)).toBeUndefined();
   });
 
+  it('a Show / Hide aimed at an object on a screen nobody has stood on: one window names neither', () => {
+    const { game, session, cave } = rpg();
+    const chest = { ...newShapeEl('rect'), name: 'Lair chest' };
+    cave.slide.elements.push(chest);
+    const hide: Action = { id: '1', do: 'hide', object: chest.id };
+    const show: Action = { id: '2', do: 'reveal', object: chest.id };
+    expect(describeAction(game, hide)).toBe('Hide Lair chest (Cave)');
+    expect([screenTargetWords(game, session, hide), screenTargetWords(game, session, show)]).toEqual([
+      'Hide an object (? (not visited))',
+      'Show an object (? (not visited))',
+    ]);
+    expect(panelWords(game, session, hide, true)).toBe('Hide an object (? (not visited))');
+    expect(panelWords(game, session, hide, false)).toBe('Hide Lair chest (Cave)');
+    // Once the party has stood there: describeAction's words.
+    session.worlds![game.worlds![0].id].knowledge[cave.id] = 'visited';
+    expect(screenTargetWords(game, session, hide)).toBeUndefined();
+    expect(panelWords(game, session, hide, true)).toBe('Hide Lair chest (Cave)');
+  });
+
   it('runs as one step: on the viewers’ map, then off; one window’s step and words say “? (not visited)”', () => {
     const { session, map, cave, ctx, on } = rpg();
     const show: Action = { id: '1', do: 'reveal', screen: { map: map.id, screen: cave.id } };

@@ -744,16 +744,21 @@ export interface ObjectAct {
 }
 
 /**
- * A Reveal or Hide action pointing at an object whose name one window never says (nameSecret): the screen it's on and
- * what the host panel calls it there (hiddenNames: "🙈 Hidden object 1", when it has one). Null for any other action.
+ * A Reveal or Hide action pointing at an object whose name one window never says (nameSecret): the screen it's on, as
+ * one window may say it ("? (not visited)" until the party has stood on it), and what the host panel calls it there
+ * (hiddenNames: "🙈 Hidden object 1", when it has one). Null for any other action.
  */
 export function secretTarget(game: Game, session: Session, a: Action): { screen: string; alias?: string } | null {
   if ((a.do !== 'reveal' && a.do !== 'hide') || !a.object) return null;
   const t = objectAt(game, session, a.object);
-  if (t) return nameSecret(t.seen, t.st, t.screen, t.el) ? { screen: t.screen.name, alias: hiddenNames(t.st, t.screen, t.seen).get(t.el.id) } : null;
+  if (t)
+    return nameSecret(t.seen, t.st, t.screen, t.el)
+      ? { screen: screenSaid(t.st, t.map, t.screen, true), alias: hiddenNames(t.st, t.screen, t.seen).get(t.el.id) }
+      : null;
   // (On a look of its screen not up now: secret as its author made it.)
-  const o = game.worlds?.flatMap(objectsWhere).find((x) => x.el.id === a.object);
-  return o?.el.secret && !neverShown(o.el) ? { screen: o.screen.name } : null;
+  const world = game.worlds?.find((w) => objectsWhere(w).some((x) => x.el.id === a.object));
+  const o = world && objectsWhere(world).find((x) => x.el.id === a.object);
+  return world && o?.el.secret && !neverShown(o.el) ? { screen: screenSaid(session.worlds?.[world.id], o.map, o.screen, true) } : null;
 }
 
 /**

@@ -12,9 +12,11 @@
 // stays on the map, as scenery, while an object with a name leaves it (Undo brings it back); in a board game, a
 // space viewers see (the box starts with its picture or emoji and name; a hidden one has none), and a picture or words
 // on the board. One window names no file, 🔒 token or screen nobody has stood on: the pre-game screen's player picture
-// (from this computer), an adventure's object card (its Hide of an unnamed picture), the live ✎ Edit screen's button
-// lists (👁 Show / 🙈 Hide, 🔊 Play a sound, 🚪 Go to a screen and Arrive at), a pile's token list, 💠 Tokens ▾ and the
-// Font list, and a file dropped on the stage ("a picture"), with no toast naming one of the game's files.
+// (from this computer), an adventure's object card (its Hide of an unnamed picture, a Show / Hide of an object on a
+// screen nobody has stood on: "Hide an object (? (not visited))", in its toast and the Log too), the live ✎ Edit
+// screen's button lists (👁 Show / 🙈 Hide, 🔊 Play a sound, 🚪 Go to a screen and Arrive at), a pile's token list,
+// 💠 Tokens ▾ and the Font list, and a file dropped on the stage ("a picture"), with no toast naming one of the game's
+// files.
 import { pathToFileURL } from 'node:url';
 import {
   addClassicRounds,
@@ -677,10 +679,14 @@ try {
     await l.dispatchEvent('drop', { dataTransfer: dt });
   }
   const SOUND = Buffer.from('ID3 not really a sound, only bytes of its own '.repeat(8));
+  /** A picture of bytes of its own on Dragon Lair, the screen nobody has stood on: "Lair Chest", its file "lair-chest-secret.png". */
+  const CHEST = png(90, 30, 150);
+  /** What the Seer's card must never name: the unvisited screen, what's on it, and its picture's file. */
+  const lairWords = /Dragon Lair|Lair Chest|lair-chest-secret|Hidden Treasure/;
   await playRound(
     { id: 'r_rpg', name: 'Adventure', mode: 'rpg', world: 'w1' },
     {
-      files: { m_snd: SOUND, m_font: Buffer.from('not really a font') },
+      files: { m_snd: SOUND, m_font: Buffer.from('not really a font'), m_chest: CHEST },
       tweak: (game) => {
         game.statFields = [
           { id: 'gem', name: 'Gem', type: 'number', start: 0, audience: 'sheet', display: 'counter' },
@@ -689,6 +695,7 @@ try {
         game.media.push(
           { id: 'm_snd', name: 'secret-sound.mp3', mime: 'audio/mpeg', size: SOUND.length, kind: 'audio' },
           { id: 'm_font', name: 'zz-secret-font.ttf', mime: 'font/ttf', size: 17, kind: 'font' },
+          { id: 'm_chest', name: 'lair-chest-secret.png', mime: 'image/png', size: CHEST.length, kind: 'image' },
         );
         const map = game.worlds[0].maps[0];
         map.cols = 2;
@@ -715,13 +722,31 @@ try {
             role: { class: 'doorway', actions: [{ id: 'a_go', do: 'move', to: { map: 'm1', screen: 'sc_1' } }] },
           }),
           object('el_pile', '💠 Gem', 1500, { name: 'Gem pile', role: { class: 'item', item: 'gem', qty: 1 } }),
+          // (Its Hide and Show aim at objects on Dragon Lair, as a character copied there from another screen keeps them.)
+          object('el_seer', 'Seer', 1200, {
+            y: 800,
+            name: 'Seer',
+            role: {
+              class: 'npc',
+              actions: [
+                { id: 'a_hx', do: 'hide', object: 'el_chest' },
+                { id: 'a_sx', do: 'reveal', object: 'el_tr' },
+              ],
+            },
+          }),
         );
         map.screens.push({
           id: 'sc_1',
           name: 'Dragon Lair',
           col: 1,
           row: 0,
-          slide: { background: { color: '#222222' }, elements: [{ ...words1('el_tr', 'Gold', 600), name: 'Hidden Treasure', secret: true }] },
+          slide: {
+            background: { color: '#222222' },
+            elements: [
+              { ...words1('el_tr', 'Gold', 600), name: 'Hidden Treasure', secret: true },
+              picture('el_chest', 'm_chest', 1000, { name: 'Lair Chest' }),
+            ],
+          },
         });
       },
       pregame: async () => {
@@ -747,6 +772,32 @@ try {
   assert(guardWords.includes('Hide Picture (Field)') && !secretWords.test(guardWords), `its Hide names the picture by what it is (${guardWords})`);
   await guardCard.getByRole('button', { name: 'Close' }).click();
   await guardCard.waitFor({ state: 'detached' });
+
+  section('One window, an adventure: a Show / Hide aimed at an object on a screen nobody has stood on names neither');
+  await stageBoxIn(page).locator('[data-object="el_seer"]').click();
+  const seerCard = page.getByRole('dialog', { name: 'Object: Seer' });
+  await seerCard.waitFor();
+  const seerWords = await words(seerCard);
+  assert(
+    seerWords.includes('Hide an object (? (not visited))') && seerWords.includes('Show 🙈 Hidden object 1 (? (not visited))') && !lairWords.test(seerWords),
+    `its Hide and Show name neither the screen nor what's on it (${seerWords})`,
+  );
+  assert(!lairWords.test((await seerCard.innerHTML()).replace(/src="[^"]*"/g, '')), 'nor does its HTML');
+  await watchToasts();
+  await seerCard.getByRole('button', { name: 'Hide an object (? (not visited))' }).click();
+  await until(async () => (await allToasts()).length > 0, { what: 'its toast' });
+  await sleep(300);
+  assert(!lairWords.test(await allToasts()), `its toast names neither (${await allToasts()})`);
+  assert(!lairWords.test(await pageHtml()), 'nor does the page (↶ Undo, the 📜 Log)');
+  if (await seerCard.isVisible()) await seerCard.getByRole('button', { name: 'Close' }).click();
+  await seerCard.waitFor({ state: 'detached' });
+  const chestShown = async () => (await stored(page))?.session?.reveals?.['object:w1/el_chest'];
+  assert(await until(async () => (await chestShown()) === false, { what: 'the chest hidden' }), 'the press hid the chest');
+  await page.keyboard.press('Control+z');
+  assert(await until(async () => (await chestShown()) === undefined, { what: 'the chest back' }), 'Ctrl+Z: the chest is back');
+  assert(!lairWords.test(await allToasts()), `its Undid toast names neither (${await allToasts()})`);
+  // (Its toasts gone, so the next section's toast is the newest.)
+  await until(async () => (await toastsIn(page).count()) === 0, { what: 'the toasts gone', timeout: 20_000 });
   const fold2 = hostPanelIn(page).locator('[data-improvise-fold]');
   if ((await fold2.getAttribute('aria-expanded')) === 'false') await fold2.click();
   await hostPanelIn(page).getByRole('button', { name: '✎ Edit screen' }).click();
