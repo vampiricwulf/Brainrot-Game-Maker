@@ -1,6 +1,6 @@
 # Shared Lists checks for updates and updates itself, as Brainrot does: the build spec
 
-**Status:** revision 2 (2026-12-12), after a review of revision 1. Ready to build. Nothing here is built or run yet:
+**Status:** revision 2 (2026-12-12), after a review of revision 1. **Built** (2026-12-12): all four build steps, each in its own commit (e8b50c7, 0309786, 893ea4b, baa47b7). Still to do by hand: the self-update check in section 3, "After the change is released", once the first signed release is out. As written,
 every claim was read from the code in `main` at `7dc7ac5a`, and the layout figures in 2.5 were measured on the built page
 by that review. Each line number comes with a function's name or the words on that line, so **find the
 place by those**, not by the number. Paths are relative to the repository's top folder. `tools/shared-lists/` is written
