@@ -12,21 +12,12 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
-## Unreleased
+## 2026-12-12
 
 ### Added
 
 - Shared Lists: it says when a newer version with changes to it is out, under the header, with what changed (it checks when it starts and every hour; ⓘ About can turn that off). The desktop app updates itself in place: ⬆ Update checks the download is signed by the project, keeps the comparison and restarts. The page offers the new file to download. (0309786, 893ea4b, baa47b7)
 - Shared Lists: ⓘ About, beside its name: the version, Check for updates and what’s new. (893ea4b)
-
-### Fixed
-
-- Desktop app: ℹ About's Check for updates, pressed while a new version is in place and waiting for its restart, keeps ⟳ Restart. It offered a newer version instead, whose ⬆ Update then failed, saying wrongly that the folder needs administrator rights. (7a3c915)
-
-## 2026-12-12
-
-### Added
-
 - In a show, 💠 Make it a token… is on two more kinds of thing viewers can see: an adventure screen's picture or words that have no name (right-click it; made a token, it stays on the map, as scenery, while an object with a name leaves it), and in a board game a space (the box starts with its picture or emoji and its name) and a picture or words on the board. Nothing hidden offers it. (ff20f67, 109a042)
 - Any button can need a token ("Go through: needs 🗝 Old key"), one the players hold, with a tick to use it up: it runs for whoever holds it (the one holder among those it's for, else among everyone on the screen; in a board game only the one it names, the selected player or whose turn it is), its card asks which when two do (a button for Everyone or The party goes to them all, and the one picked pays), and "Nobody here holds 🗝 Old key" offers Run it anyway (or Shift+click, on a board game's space, zone and move buttons too). A door never moves anyone while it asks. The step says "Bob uses 🗝 Old key: …". In a board game ▶ Run all and the blue button run none of a list while a token stops one of it, and with Spaces act by themselves that list waits on the blue button. In one window a 🔒 token is "a token" there and nothing says who holds one, its tooltip included. (5cd07ed, ba42550, d58bb09, 94d6a08)
 - Board game: reaching the finish shows "🏁 Ann wins the race" on the stage, in the winner's colour, and the round's way out (Next: … ▶ or 🏆 Results ▶) wears the ring. It stays a click: the blue button's first press after the win says where to click, and a second press plays on. (6fd7d8b)
@@ -63,6 +54,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
+- Desktop app: ℹ About's Check for updates, pressed while a new version is in place and waiting for its restart, keeps ⟳ Restart. It offered a newer version instead, whose ⬆ Update then failed, saying wrongly that the folder needs administrator rights. (7a3c915)
 - Board game and adventure, with an audience window: selecting a player no longer wraps the Amount row and moves the turn box, and the player's name stays whole on ＋ Give and − Take (the word Amount is the box's placeholder there, as on a phone on its side); only a long name is cut short (cf253216, 60065b7c, c8b0f5ae).
 - 💠 Tokens & stats: a token's row is one line again on a laptop (1280 px wide) in every font: One of a kind sits under On the plates, the two ticks in one column, instead of pushing ⋯ 🗑 onto a second line (672a6bd7).
 - Adventure: the player chips in the round's box sit a little closer together, so three named like Player 1 fit in a row at 1280 px wide in wider fonts too (eight players: two rows show, the rest scroll), and with a round's headline token (❤ 100) two to a row where some fonts had one; each chip is still as wide as its name and score, so every name shows whole unless it is very long (c4f174c1, 56572f5a, 729a8bcc).
