@@ -13,7 +13,7 @@
   import { fetchAccount, kitsuDetails, SourceError, type Net } from './lib/sources';
   import { fileDate, keep, kept, parseSaved, pickFile, saveFile, toSaved, type Saved } from './lib/store';
   import { offerKey } from './lib/update';
-  import { checkForUpdate, offered, recheckHourly, skipVersion, update } from './lib/update.svelte';
+  import { checkForUpdate, noticeShown, notNow, offered, recheckHourly, update } from './lib/update.svelte';
   import { ago, stale } from './lib/when';
   import {
     accountKey,
@@ -126,7 +126,7 @@
   }
 
   // A newer version: the notice under the header (unless Not now put it away), and the words screen readers hear.
-  const updateOut = $derived(offered() && offerKey(update.found) !== update.skipped ? (update.found?.latest ?? null) : null);
+  const updateOut = $derived(noticeShown() ? (update.found?.latest ?? null) : null);
   /** What the live region says: once for each offer (a release on top that changed Brainrot only says nothing). */
   let spoken = $state('');
   $effect(() => {
@@ -587,13 +587,7 @@
       <button class="link" onclick={() => (showAbout = 'whats-new')} title="What changed in Shared Lists since this version" data-test="update-whats-new"
         >What’s new</button
       >
-      <button
-        class="icon x"
-        onclick={() => skipVersion(offerKey(update.found))}
-        aria-label="Not now"
-        title="Hide until a release changes Shared Lists again"
-        data-test="update-not-now">✕</button
-      >
+      <button class="icon x" onclick={notNow} aria-label="Not now" title="Hide until a release changes Shared Lists again" data-test="update-not-now">✕</button>
     </div>
   {/if}
 

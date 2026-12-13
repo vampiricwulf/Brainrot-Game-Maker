@@ -250,6 +250,16 @@ export function skipVersion(key: string): void {
   store.setItem(KEYS.skip, key);
 }
 
+/** The notice's ✕ Not now: puts away the offer shown (by its offerKey, so a release on top that changed Brainrot only keeps it away). */
+export function notNow(): void {
+  skipVersion(offerKey(update.found));
+}
+
+/** The notice under the header shows: a version is offered, and Not now didn't put its offer away. */
+export function noticeShown(): boolean {
+  return offered() && offerKey(update.found) !== update.skipped;
+}
+
 /** ⓘ About's box: check on its own (at start-up and every hour), or only when asked. */
 export function setAuto(on: boolean): void {
   update.auto = on;

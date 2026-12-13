@@ -23,8 +23,23 @@ export default defineConfig(({ mode }) => ({
   server: { port: 5174, strictPort: true, fs: { allow: ['.', '../../src/lib'] } },
   build: { outDir: 'dist', assetsInlineLimit: 100_000_000 },
   test: {
-    // `npm run test:live` also runs the checks that read real accounts from MyAnimeList, Kitsu and AniList.
-    include: mode === 'live' ? ['src/**/*.test.ts', 'src/**/*.live.ts'] : ['src/**/*.test.ts'],
     testTimeout: mode === 'live' ? 120_000 : 5_000,
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'unit',
+          // `npm run test:live` also runs the checks that read real accounts from MyAnimeList, Kitsu and AniList.
+          include: mode === 'live' ? ['src/**/*.test.ts', 'src/**/*.live.ts'] : ['src/**/*.test.ts'],
+          exclude: ['src/**/*.svelte.test.ts'],
+        },
+      },
+      // Runes code (*.svelte.test.ts), compiled for the browser as in the page (the main app's src/test/client-env.ts).
+      {
+        extends: true,
+        resolve: { conditions: ['browser'] },
+        test: { name: 'runes', include: ['src/**/*.svelte.test.ts'], environment: '../../src/test/client-env.ts' },
+      },
+    ],
   },
 }));
