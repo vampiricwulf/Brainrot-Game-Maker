@@ -1,7 +1,8 @@
 # Shared Lists checks for updates and updates itself, as Brainrot does: the build spec
 
-**Status:** revision 1 (2026-12-12). Ready to build. Nothing here is built or run yet: every claim was read from the
-code in `main` at `b1011060`. Each line number comes with a function's name or the words on that line, so **find the
+**Status:** revision 2 (2026-12-12), after a review of revision 1. Ready to build. Nothing here is built or run yet:
+every claim was read from the code in `main` at `7dc7ac5a`, and the layout figures in 2.5 were measured on the built page
+by that review. Each line number comes with a function's name or the words on that line, so **find the
 place by those**, not by the number. Paths are relative to the repository's top folder. `tools/shared-lists/` is written
 `SL/`.
 
@@ -10,7 +11,9 @@ place by those**, not by the number. Paths are relative to the repository's top 
 - It checks GitHub's newest release when it starts and every hour, and a setting turns that off.
 - A notice gives the new version and what changed in it.
 - The desktop app updates itself in place once the signature checks out. It is signed with **the same key** as
-  Brainrot's releases: the secrets and the variable already exist.
+  Brainrot's releases, with the same secrets (`UPDATE_SIGNING_KEY`, `UPDATE_SIGNING_KEY_PASSWORD`) and variable
+  (`UPDATE_PUBKEY`). That they exist on GitHub can't be read from the code and wasn't queried: without them the build
+  posts its "Not signed" notice and the app offers the download instead (2.8).
 - The HTML page offers the new file to download.
 - An About-like place has a manual check.
 
@@ -20,7 +23,8 @@ Shared Lists finds its own files in the shared release by their exact names: `sh
 **The rules every part keeps.**
 
 - No test contacts GitHub or any real site. Shared Lists' `npm test` stays off the network. `npm run test:live` stays the
-  only check that uses it, and nothing here is added to it.
+  only check that uses it, and nothing here is added to it. (It also runs `src/**/*.test.ts`, by `vite.config.ts`'s
+  `include`, so it runs the new update tests too: they stay faked there, and `askGitHub` has no default `fetch`, 2.3.)
 - The repository is public. In anything committed, name no real account but VampiricWulf and KanashiiWolf.
 - Shared Lists' artifacts keep their `shared-lists*` names. Brainrot's update keeps finding only its own files: its
   `ASSETS` and their lookup in `src/lib/update.svelte.ts` stay byte for byte as they are.
@@ -43,8 +47,9 @@ Shared Lists finds its own files in the shared release by their exact names: `sh
   - `releaseFrom` (:66-79) refuses drafts and prereleases, strips the tag's `v`, and maps asset names to their links.
   - `settle` (:81-84) uses `isNewer` from `src/lib/semver.ts:47-51`.
   - `lastHeard` and `toApi` (:87-105) let a start with no connection fall back on the cache.
-  - `checkForUpdate` (:112-134) and `askGitHub` (:141-160) word the errors: 404 means no release, 403 or 429 means
-    "GitHub is busy", and a `TypeError` means "Couldn't reach GitHub (offline?)".
+  - `checkForUpdate` (:112-134) and `askGitHub` (:141-160) word the errors: 404 means no release (`releases/latest`
+    answers 404 when there is none), 403 or 429 means "GitHub is busy", and a `TypeError` means "Couldn't reach GitHub
+    (offline?)".
   - `recheckHourly` (:173-204) asks again every hour, quietly. A newer version it finds waits for a pause
     (`holdForAPause`, `watchHands`, `atAPause`, :210-284).
   - `skipVersion` (:307-314) handles Not now.
@@ -67,7 +72,8 @@ Shared Lists finds its own files in the shared release by their exact names: `sh
   - The three tests are at :162-198.
 - **`src-tauri/src/main.rs`.**
   - `restart_app` (:266-271) calls `app.request_restart()`.
-  - `can_self_update` (:728-732) is `PUBLIC_KEY.is_some()`. A key set but blank still counts as a key there.
+  - `can_self_update` (:728-732) is `PUBLIC_KEY.is_some()`. A key set but blank still counts as a key there: a bug of
+    Brainrot's, filed under "Not in this build".
   - `install_update` (:734-739).
   - `.setup` calls `update::clean_up_after_update()` first (:1108).
 - **CI** (`.github/workflows/build.yml`).
@@ -75,11 +81,13 @@ Shared Lists finds its own files in the shared release by their exact names: `sh
   - Its step "Sign the .exe for in-place updates" (:298-310) runs `npx tauri signer sign` with
     `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, taken from the secrets `UPDATE_SIGNING_KEY`
     and `UPDATE_SIGNING_KEY_PASSWORD`. With no secret it posts a notice and skips signing.
-  - It uploads `out/*.exe` and `out/*.sig`.
+  - It uploads `out/*.exe` and `out/*.sig` (globs, with upload-artifact's default for no files).
 - **Tests.**
   - `tests/e2e/update.mjs` routes `https://api.github.com/**` to a fake. Its fake release lists Shared Lists' files
     first (:20-29).
   - `tests/e2e/desktop.mjs` fakes the Tauri side. Its fake release is at :279-293.
+  - `UpdateControls.svelte` (:26-28) takes the links as `release.files[ASSETS.*]`, by exact name, and `releaseFrom` and
+    `toApi` are used nowhere outside `update.svelte.ts`: moving them (2.1) changes no caller.
 
 ### 1.2 Shared Lists
 
@@ -99,6 +107,13 @@ Shared Lists finds its own files in the shared release by their exact names: `sh
   - The comparison is kept 500 ms after a change (the `$effect` at about :108-113, `keep()` in `SL/src/lib/store.ts`
     about :166-173).
   - `keys()` (about :391-407) runs Ctrl+O, Ctrl+S and `/`, and does nothing while `showMatches`.
+  - `dropped()` (about :473-480) opens a dropped `.json` unless `showMatches`.
+  - **Its styles are its own, not Brainrot's.** `SL/src/app.css` styles every `button` and `button.primary`, and has
+    the colours (`--raised`, `--accent`, `--muted`, `--warn`, `--bad`…) and `.seg.small`. It has no `small`, `ghost`,
+    `muted`, `bad` (outside `.toast.bad`) or `sr-only` class. `.icon`, `.link` and `.changed` (a 7px `--warn` dot,
+    inline) are scoped to `App.svelte` (about :863, :1008, :1095).
+  - `.top` is a wrapping flex row with `gap: 6px 12px` (about :789). A `@media (max-height: 520px)` rule (about :1169)
+    tightens `.app` for short windows.
 - **Storage.** It uses no localStorage. The one IndexedDB key is `shared-lists.state`. Settings saved with the
   comparison go into the user's `.json` file, so an update setting must not live there.
 - **Its one dialog** is `SL/src/Matches.svelte`: `showModal()` in an `$effect`, `onclose`, a click on the backdrop
@@ -136,6 +151,13 @@ lines under `### Added`, `### Changed` or `### Fixed`: `releaseNotes` in `src/li
 notes from the changelog's lines. **This spec uses those lines:** Shared Lists offers a release only when it, or a
 release in between, has a line for Shared Lists, and it shows those lines as what's new (2.3).
 
+**That line is the only signal.** Nothing else tells Shared Lists that a release changed it: not the commits, not the
+files, not its .exe's bytes. A change to Shared Lists that ships without a "Shared Lists: " line (a fix nobody wrote a
+line for, or a Tauri, WebView2 or crate bump in its .exe) is never offered to copies already out there; they get it only
+with the next release that does have a line. The habit is thin today: `CHANGELOG.md` has one such line (:155), while
+`git log -- tools/shared-lists` lists six commits. So this build makes the line a hard rule, in `CLAUDE.md` and in the
+`/changelog` steps (section 4), and `changesIn` also takes the line when it is written in bold (2.3).
+
 ---
 
 ## 2. What changes
@@ -156,7 +178,8 @@ release in between, has a line for Shared Lists, and it shows those lines as wha
     `node_modules` inside Shared Lists' build. Say so in a comment at its top, with why.
 - **In Brainrot's `src/lib/update.svelte.ts`:**
   - `import { releaseFrom as parseRelease, toApi, type Release } from './release';`
-  - `export type { Release };` keeps `UpdateControls.svelte`'s import working.
+  - `export type { Release };` keeps `UpdateControls.svelte`'s import working. (Both forms are valid under
+    `verbatimModuleSyntax`.)
   - `const releaseFrom = (json: unknown) => parseRelease(json, RELEASES_PAGE);`
   - Nothing else changes: not the keys, not `ASSETS`, not the behaviour. `update.mjs` and `desktop.mjs` show that it
     behaves as before.
@@ -200,6 +223,10 @@ define: {
 The new `SL/src/build-info.d.ts` has `declare const __APP_VERSION__: string;` and `declare const __RELEASE__: boolean;`.
 `SL/tsconfig.json` already includes `src/**/*.ts`.
 
+`SL/tsconfig.json` limits `types` to `["svelte", "vite/client"]` and includes `vite.config.ts`. `process.env` and
+`node:fs` there type-check only because Vite's own types pull in Node's (`@types/node` is in its `node_modules`). Don't
+add `node` to `types`: `npm run check` (`--fail-on-warnings`) says whether it is needed.
+
 The env names are Shared Lists' own: **`SHARED_LISTS_RELEASE`** and **`SHARED_LISTS_UPDATE_PUBKEY`**. They are never
 Brainrot's `BRAINROT_*`, so neither app's build can pick up the other's by accident.
 
@@ -214,8 +241,10 @@ import { releaseFrom, toApi, type Release } from '../../../../src/lib/release';
 
 export const REPO = 'vampiricwulf/Brainrot-Game-Maker';
 export const RELEASES = `https://github.com/${REPO}/releases`;
+/** How many recent releases it reads: about a week of pushes (each push to main is a release, 2-4 a day). */
+export const PER_PAGE = 15;
 /** Recent releases, newest first: each one's notes say whether it changed Shared Lists. */
-export const API = `https://api.github.com/repos/${REPO}/releases?per_page=30`;
+export const API = `https://api.github.com/repos/${REPO}/releases?per_page=${PER_PAGE}`;
 /** Shared Lists' files in each release, by their exact names (build.yml). Never rename them. */
 export const ASSETS = { html: 'shared-lists.html', exe: 'shared-lists-portable.exe', sig: 'shared-lists-portable.exe.sig' };
 /** Its own keys: never Brainrot's jb.* (two HTML files opened from file:// can share one storage). */
@@ -236,10 +265,15 @@ export interface Found {
 
 - **`changesIn(body)`** returns `{ section, text }[]`.
   - It reads the notes line by line and follows `### <Section>` headings.
-  - A line `- Shared Lists: <text>` starts a change. Lines after it that start with white space continue it, joined by a
+  - A line that matches `/^- (?:\*\*|__)?Shared Lists:(?:\*\*|__)?\s+/` starts a change: `- Shared Lists: ` as the
+    changelog writes it, or with the label in bold. Lines after it that start with white space continue it, joined by a
     space.
   - It stops at a line `**Downloads**`.
-  - From the text it strips the trailing hashes (` (abc1234)`, ` (abc1234, def5678)`), every `` ` ``, and `**`.
+  - From the text it strips the commit hashes with the regex `entryKey` already uses in `src/lib/semver.ts` (about
+    :107): `/\(\s*(?:[0-9a-f]{7,40}[,;\s]*)+\)/g`, anywhere in the line, `,` or `;` between them. Real lines end
+    `(…).`, with a full stop after the hashes (`CHANGELOG.md` :141, :155), so a pattern tied to the line's end would miss
+    them. Then every `` ` `` and `**`, then white space before `.`, `,`, `;` or `:` (`/\s+([.,;:])/g` to `$1`), and
+    runs of white space become one space. So `X (abc1234).` gives `X.`.
   - Lines for Brainrot are ignored.
 - **`found(list, current)`.**
   - `list` is GitHub's array. Each item goes through `releaseFrom(item, RELEASES)`, and the nulls (drafts and
@@ -247,13 +281,26 @@ export interface Found {
   - `latest` is the release with the highest version by `isNewer`, not simply the first item.
   - `changes` takes every release with `isNewer(r.version, current)`, from the highest version down, and maps
     `changesIn(r.notes)` with `version: r.version`.
-  - `complete` is true when some listed release is not newer than `current`, or the list is shorter than 30.
+  - `complete` is true when some listed release is not newer than `current`, or the list is shorter than `PER_PAGE`.
+  - An empty array (no release published) gives `{ latest: null, changes: [], complete: true }`.
   - A body that isn't an array throws `"GitHub's answer couldn't be read: try again in a while"`.
 - **`offers(f, current)`** is true when `f.latest` is newer than `current` **and** either `f.changes.length > 0` or
   `!f.complete`. When the list can't reach back to this copy, it offers the newest release: it can't tell what changed.
+- **`offerKey(f)`** is `f.changes[0]?.version ?? f.latest?.version ?? ''`: **the newest release with a Shared Lists
+  line**, or, when the list can't reach back and holds none, the newest release. Not now, the live region and the hourly
+  check's "is this new?" all go by this key (2.4, 2.5), never by `f.latest.version`. Why: every push is a release, and
+  most change only Brainrot. Keyed on `latest`, Not now on N would last only until the next Brainrot-only release N+1:
+  `changes` still holds N's lines there, so `offers` stays true, the notice would come back with the same lines, and the
+  screen reader would hear it again, on every push. Keyed on `offerKey`, it comes back only when a newer release changes
+  Shared Lists. (A copy too far behind for the list to reach back, with no line in it, still has `latest` as its key;
+  it is rare, and its Not now lasts a push.)
 - **`askGitHub(fetchFn, store, current, now)`** returns a `Found` and keeps it in the cache.
+  - `fetchFn: typeof fetch` is **required, with no default** to the global `fetch`. Shared Lists' Vitest runs in Node
+    22, which has `fetch`, so a default would let a test that forgot to pass one reach api.github.com. Only
+    `update.svelte.ts` passes the real `fetch`.
   - It calls `fetchFn(API, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' })`.
-  - A 404 gives `{ latest: null, changes: [], complete: true }`.
+  - No release at all is `200 []` from the list (handled by `found`). The list answers 404 only when the repository
+    itself is missing, so a 404 is an error like any other: `GitHub answered 404`.
   - 403 or 429 throws `GitHub is busy: try again in a while`. Any other status that isn't OK throws
     `GitHub answered <n>`.
   - JSON that can't be read throws `GitHub's answer couldn't be read: try again in a while`.
@@ -271,7 +318,9 @@ export interface Found {
 
 Why the list and not `releases/latest`: only the list lets a copy two or more releases behind see a Shared Lists change
 made in a release in between. It is one request either way, as often as Brainrot's (at start-up, then hourly). It is
-bigger, about 30 notes, but read once an hour.
+bigger: each release comes with its notes and about ten asset objects, so 30 a page would be a few hundred KB an hour.
+`PER_PAGE` is 15, about a week of releases. A copy older than that, with no line in its 15, is offered the newest
+release (`complete` is false), which is the safe side.
 
 ### 2.4 The state (`SL/src/lib/update.svelte.ts`)
 
@@ -281,10 +330,11 @@ export const update = $state<{
   found: Found | null;
   error: string;          // the last check's failure, worded
   failed: string;         // why ⬆ Update failed: said in the notice and ⓘ About until the next try
-  skipped: string;        // KEYS.skip
+  skipped: string;        // KEYS.skip: the offerKey (2.3) that Not now put away
   checkedAt: number;
   installed: string;      // the version already put in place (only the restart is left)
-  downloading: string;    // the page: the version whose download was just opened
+  downloading: string;    // the page: the version whose download was just opened (its steps show in ⓘ About)
+  said: string;           // the offerKey the live region last spoke for
   held: Found | null;     // found by the hourly check, waiting for the hands to be still
   auto: boolean;          // the setting: KEYS.off is not 'off'
 }>(…);
@@ -300,8 +350,11 @@ export const update = $state<{
   - It is quiet, and a failure changes nothing on screen.
   - An update under way (`downloading` or `installed` is the offered version) is left alone.
   - A version already known is only ever replaced by a newer one.
-  - A newly offered `Found` goes to `holdUntilStill` and doesn't show at once. When nothing is offered, it calls
-    `settle(f)`, which can only put a notice away.
+  - **New** means a new `offerKey` (2.3): offered now, and its key is not the one already offered. Such a `Found` goes
+    to `holdUntilStill` and doesn't show at once.
+  - The same key with a newer `latest` (a Brainrot-only release on top of the one already offered) calls `settle(f)` at
+    once: the notice, if it shows, changes its version in place, and a Not now'd one stays hidden.
+  - When nothing is offered, it calls `settle(f)`, which can only put a notice away.
 - **`holdUntilStill(f)`** is a smaller form of Brainrot's hold for a pause.
   - It sets `held = f` and shows it (`settle(takeHeld())`) once the page has had **4 s** with no `pointerdown`,
     `keydown`, `wheel` or `dragstart`, and no pointer held down.
@@ -310,67 +363,101 @@ export const update = $state<{
   - Why: the notice is a row under the header (2.5), so appearing pushes the charts down. It mustn't do that under a
     click. The start-up check shows at once, because nothing is under anyone's hands yet.
 - **`settleHeld()`** is for ⓘ About acting on the held version: the same as Brainrot's.
-- **`skipVersion(v)`** writes `KEYS.skip`, inside a try.
+- **`skipVersion(key)`** writes `KEYS.skip`, inside a try. Not now passes `offerKey(update.found)`.
 - **`setAuto(on)`** writes `KEYS.off`: `'off'`, or removes the key. Turning it on calls `checkForUpdate()`.
 - **The Tauri calls** live here, each with `const { invoke } = await import('@tauri-apps/api/core')`, as `store.ts` does:
   - `canSelfUpdate()`, which gives `inTauri() && invoke<boolean>('can_self_update')`, false on any error.
   - `installUpdate(exeUrl, signatureUrl)`.
   - `restartApp()`.
-- **What screen readers hear** is the page's own live region (2.5), once per version:
-  `Shared Lists <N> is out. The notice under the header says how to get it.`
+- **What screen readers hear** is the page's own live region (2.5), once per `offerKey`, and never for a key Not now
+  put away: `Shared Lists <N> is out. The notice under the header says how to get it.` (`<N>` is `latest`'s version.) It
+  fills when the notice first shows for a key that isn't `said`, then sets `said`. A Brainrot-only release on top changes
+  the notice's version but says nothing.
 
 ### 2.5 The UI: the notice row, ⓘ About, and its setting
 
 **Where things go at 360×400.** The header can't take another wide thing: `.actions` already wraps there. Shared Lists
-has no About place today. So:
+has no About place today. And every pixel of a new row comes out of `.main`, the charts and the table.
+
+**What revision 1's layout would have cost** (measured by the review on the built page in the tests' headless Chromium,
+with a notice and a 28px ⓘ put in as revision 1 described them, at 13px, the page's own button styles):
+
+| Window | The notice | `.main` before → after |
+|---|---|---|
+| 360×400, 3 accounts | 64px (two lines); 101px with the download steps | 170 → 100px; 63px with the steps |
+| 360×400, empty screen | 64px | 180 → 106px |
+| 480×400, 3 accounts | 76px | 208 → 126px |
+
+And the 28px ⓘ took 40px from the h1's row (its width and the header's 12px gap): the accounts button had fit beside the
+h1 up to about 183px wide, and then only up to about 143px. `▸ 3 accounts ●●●` (141px) just fits; `2 of 3 accounts`, or
+`1 couldn’t be read`, goes to a row of its own, about 38px more. **So this revision keeps the notice to one line at every
+size, puts the page's download steps in ⓘ About, and sets ⓘ beside the h1 without the header's gap.**
 
 - **An ⓘ button right after the `h1`**, in the header on both the empty and the filled screen.
-  - It is `class="icon about"`, with `aria-label="About Shared Lists"` and
+  - The `h1` and ⓘ go in a `<span class="brand">` (inline-flex, `gap: 2px`, `flex: none`), so ⓘ doesn't take the
+    header's 12px gap. The `h1` keeps its own styles.
+  - ⓘ is `class="icon about"` (App's `.icon`: no border, no background, `--muted`), with `padding: 1px 5px`: about 22px
+    wide, about 24px with the gap, not 40. It has `aria-label="About Shared Lists"` and
     `title="The version, updates (and whether it checks for them on its own), the source"`.
-  - It is about 28px wide.
-  - While a version is offered (`status === 'available'`, Not now'd or not), it carries the Options button's warning
-    dot (`.changed`). The dot is positioned absolutely at the button's top-right corner, so the button's width never
-    changes. The title gains ` (version <N> is out)`.
+  - While a version is offered (`status === 'available'`, Not now'd or not), it carries a warning dot like the Options
+    button's (`.changed`), but positioned absolutely at its top-right corner (`.about { position: relative }`), so its
+    width never changes. The title gains ` (a newer version is out)`: no version number, so it doesn't change with every
+    push. The dot is quiet (no announcement), and it stays after Not now: it is how a Not now'd version is found again.
+  - The hand-run check (section 3) measures where the accounts button wraps, with and without ⓘ. A label that wrapped
+    before ⓘ may wrap after; one that fit before should still fit at 360.
 - **The notice is a row right after `</header>`**, before `section.accounts`: `<div class="notice" data-test="update-notice">`.
-  - It shows while `found.latest` is offered (`'available'` or `'installing'`) and `found.latest.version !==
-    update.skipped`.
-  - It is a flex row that wraps: gap 6px 10px, padding 4px 10px, the `--raised` background, a 1px `--accent` border,
-    radius 8px, font 13px.
-  - Under `max-height: 520px` it uses padding 3px 8px and font 12px.
-  - At 360 wide the words take one line and the buttons the next: about 56px, taken from `.main`.
+  - It shows while a version is offered (`'available'` or `'installing'`) and `offerKey(update.found) !==
+    update.skipped` (2.3).
+  - **It is one line at every size, never wrapped:** `display: flex; flex-wrap: nowrap; align-items: center; gap: 8px;
+    flex: none`, padding 4px 10px, the `--raised` background, a 1px `--accent` border, radius 8px, font 13px. Its
+    buttons are `flex: none; white-space: nowrap` with `padding: 2px 8px`.
+  - **Under `max-width: 520px` or `max-height: 520px`:** padding 3px 8px and font 12px, and the short words (below).
+    The long parts are `<span class="long">`, hidden by that media rule: no width measured in script.
+  - Its words are a `<span class="words">` with `min-width: 0; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap`, and a `title` with the whole sentence, so if they still don't fit they're cut, never wrapped.
+  - So it is one button row tall, about 28px (12px text, 2px button padding, 3px row padding, borders), where revision 1
+    measured 64-76px. The hand-run check fails it if the notice is ever taller than one line.
   - The toast stays as it is: the notice is never a toast, because toasts close themselves.
 - **A live region for screen readers.** `<span class="sr-only" aria-live="polite" data-test="update-said">` sits in
   `.app`.
   - It is positioned absolutely, so it takes no flex gap.
-  - It is filled once per version when the notice first shows, in the words given in 2.4.
-  - Add `.sr-only` to `SL/src/app.css` if it isn't there: the usual clip-rect pattern.
+  - It is filled once per `offerKey`, as 2.4 says, and never for a key Not now put away.
+  - Add `.sr-only` to `SL/src/app.css`: it isn't there. The usual clip-rect pattern.
 
-**The notice's words, in order:**
+**The notice's parts, in order:**
 
-1. `⬆ Shared Lists <N> is out (this is <C>).`
-   - If `update.failed` is set, a `<span class="bad">` follows with that text.
-   - If the download steps are open (the page only), the steps take the place of the words, as in Brainrot.
-2. The controls (`<UpdateControls notice …/>`, below).
-3. `What’s new`: a `small ghost` button that opens ⓘ About, scrolled to its "What's new" list, with
-   `title="What changed in Shared Lists since this version"`.
-4. `✕`: `aria-label="Not now"` and `title="Hide until a newer version is out"`. It calls `skipVersion(N)`. In the page,
-   once the steps are open, it is `aria-label="Done"` and `title="Done: put these steps away"`, which clears
-   `downloading`.
+1. The words: `⬆ <span class="long">Shared Lists </span><N> is out<span class="long"> (this is <C>)</span>.`, so
+   `⬆ Shared Lists <N> is out (this is <C>).` in full and `⬆ <N> is out.` short.
+   - If `update.failed` is set, the words take the `--bad` colour and their `title` ends with that text. The failure
+     itself is said in the toast (`say(msg, true)`, as now) and stays in ⓘ About: a second line would make the notice
+     two lines tall.
+2. The controls (`<UpdateControls notice …/>`, below). In the notice their labels' versions are `.long` spans:
+   `⬆ Update<span class="long"> to <N></span>`, and the same for `⟳ Restart into <N>` and `⬇ Download <N>`.
+3. `What’s new`: a button styled as a link (the notice's own `.link`: no border, no background, `--accent`, underlined)
+   that opens ⓘ About scrolled to its "What's new" list, with `title="What changed in Shared Lists since this version"`.
+4. `✕`: `aria-label="Not now"` and `title="Hide until a release changes Shared Lists again"`. It calls
+   `skipVersion(offerKey(update.found))`. It is always Not now: the page's steps are in ⓘ About, not here.
 
 **`SL/src/UpdateControls.svelte`.**
 
-- **Props:** `{ release: Release; notice?: boolean; busy: boolean; saveNow: () => Promise<void>; say: (text: string, bad?: boolean) => void; go: (e: MouseEvent, url: string) => void }`.
+- **Props:** `{ release: Release; notice?: boolean; busy: boolean; saveNow: () => Promise<void>; say: (text: string, bad?: boolean) => void; go: (e: MouseEvent, url: string) => void; showSteps: () => void }`.
 - `busy` is App's `working || !!filling`. `saveNow` keeps the comparison right away (below). `say` and `go` are App's.
+  `showSteps` opens ⓘ About on its Updates row (`showAbout = 'updates'`; in About itself it does nothing more).
 - It takes the links with `pick(release)`.
+- **Its styles are its own** (scoped in the component). Brainrot's `small`, `ghost`, `muted` and `bad` classes don't
+  exist in Shared Lists (1.2): it uses `app.css`'s plain `button` and `button.primary` (⬆ Update is `primary`), and an
+  `<a>` that downloads is styled as a button here. A failure's colour is `var(--bad)`, muted text `var(--muted)`.
 - **The branches:**
 
 | Copy | Button | Its title |
 |---|---|---|
 | Desktop, `canSelfUpdate()`, exe and sig in the release | `⬆ Update to <N>`; while it runs `Updating…` (disabled); once in place `⟳ Restart into <N>` | `Downloads it, checks it’s the real thing, keeps the comparison and restarts the app`; once in place `Keeps the comparison and restarts into the new version` |
 | Desktop that can't update itself (no key built in: a PR or local build) | `⬇ Download <N>`, an `<a>` to the exe's link (else `release.page`), opened through `go` | `Put the downloaded .exe in place of this one` |
-| The page | `⬇ Download <N>`, `<a href={html ?? release.page} target="_blank" rel="noreferrer">`; on click `downloading = N` and the focus goes to ✕ Done | `Save it in place of this file (same name and folder) and open that: the comparison kept here comes along` |
+| The page | `⬇ Download <N>`, `<a href={html ?? release.page} target="_blank" rel="noreferrer">`; on click `downloading = N`, then `showSteps()`: the steps show in ⓘ About, and the focus goes to their Done | `Save it in place of this file (same name and folder) and open that: the comparison kept here comes along` |
 
-- **The page's steps** (`<span class="steps">`):
+- **The page's steps** (`<p class="steps" data-test="update-steps">`) show **in ⓘ About only**, in place of the
+  controls, while `update.downloading` is the offered version. Never in the notice: at 360 wide they made it 101px
+  tall. After them, a `Done` button clears `downloading`. They read:
   `Downloading <N> in a new tab. Then save it over your old Shared Lists file (same name, same folder) and open it. The comparison kept here comes along.`
   If the release has no `shared-lists.html`, they read:
   `<N>’s page is open in a new tab: download shared-lists.html there. Then save it over your old Shared Lists file (same name, same folder) and open it. The comparison kept here comes along.`
@@ -390,7 +477,9 @@ The 500 ms `$effect` stays as it is. A restart through `request_restart()` is a 
 window's place too.
 
 **`SL/src/About.svelte`**, a `<dialog>` built as `Matches.svelte` is: `showModal()` in an `$effect`, `onclose={close}`,
-a click on the backdrop closes it, Esc closes it, and `width: min(560px, calc(100vw - 24px))`. Its parts, in order:
+a click on the backdrop closes it, Esc closes it, `width: min(560px, calc(100vw - 24px))`, and
+`max-height: calc(100vh - 24px); overflow: auto`, so at 400 tall it scrolls. Its styles are its own, scoped (as
+`UpdateControls`'). Its parts, in order:
 
 - **Header:** `<h2>About Shared Lists</h2>` and `✕` with `aria-label="Close"` and `title="Close (Esc)"`.
 - **A `<dl>`:**
@@ -408,9 +497,11 @@ a click on the backdrop closes it, Esc closes it, and `width: min(560px, calc(10
       - `Not checked on its own (a test build).`
     - A muted `<error>.` beside `available` or `current`, as in Brainrot.
     - A muted `(checked <time>)` after it. `<time>` uses Brainrot's `checkedWhen`: a time today, else the date.
-    - If `update.failed` is set, it shows in a `bad` span.
-    - Then `<UpdateControls release={newest} …/>` when a version is offered (`newest` is `held ?? found.latest`).
-      Otherwise the link `Latest release ↗` to `${RELEASES}/latest`.
+    - If `update.failed` is set, it shows in its own span, coloured `var(--bad)`.
+    - Then, when a version is offered (`newest` is `held ?? found.latest`): the page's steps while
+      `downloading === newest.version`, else `<UpdateControls release={newest} …/>`. Otherwise the link
+      `Latest release ↗` to `${RELEASES}/latest`.
+    - This row is `id="updates"`.
     - Then the button `Check for updates`, which calls `checkForUpdate(true)`. It is disabled while checking or
       installing.
   - **On its own:** `<label><input type="checkbox" checked={update.auto} onchange={…setAuto} /> Check for updates when it starts, then every hour</label>`.
@@ -425,8 +516,14 @@ a click on the backdrop closes it, Esc closes it, and `width: min(560px, calc(10
     `https://github.com/vampiricwulf/Brainrot-Game-Maker/tree/main/tools/shared-lists`.
 - **Links** are `<a target="_blank" rel="noreferrer">`, whose `onclick` is App's `go` (passed as a prop). In the desktop
   app that hands them to the browser. `open_url` must allow them (2.6).
-- **Opening it.** App has `let showAbout = $state<false | 'top' | 'whats-new'>(false)`. On mount, `'whats-new'` scrolls
-  `#whats-new` into view. While it is open, `keys()` leaves Ctrl+O, Ctrl+S and `/` alone, as with `showMatches`.
+- **Opening it.** App has `let showAbout = $state<false | 'top' | 'updates' | 'whats-new'>(false)`. On mount,
+  `'updates'` and `'whats-new'` scroll `#updates` or `#whats-new` into view; with the steps showing, the focus goes to
+  their Done.
+- **While it is open, nothing under it acts**, as with `showMatches`:
+  - `keys()` leaves Ctrl+O, Ctrl+S and `/` alone.
+  - `dropped()` doesn't open a dropped file: its check becomes `!showMatches && !showAbout`. (Today only `showMatches`
+    is checked there, so a file dropped while About was open would open a comparison under the modal.) The drop overlay
+    doesn't show either.
 
 **Started from App.svelte's `onMount`, after `kept()`:** `void checkForUpdate(); recheckHourly();`.
 
@@ -436,12 +533,17 @@ a click on the backdrop closes it, Esc closes it, and `width: min(560px, calc(10
 
 ```toml
 # In-place updates: a new version's signature is checked (minisign, as `tauri signer` makes it).
-minisign-verify = "0.2"
+minisign-verify = "0.2.5"
 base64 = "0.22"
 ```
 
-`Cargo.lock` gains minisign-verify. `base64 0.22.1` is already there. Commit the lock, then check
-`cargo test --locked`. **No new plugin and no capability.** The check is the page's own `fetch`, because GitHub's API
+Add it with `cargo add minisign-verify@0.2.5` (in `SL/src-tauri/`). `"0.2.5"` still lets Cargo pick a newer 0.2.x, and
+this spec relies on 0.2.5's `trusted_comment()`. So check the lock: if it took a newer one, either
+`cargo update -p minisign-verify --precise 0.2.5` (Brainrot's lock has 0.2.5), or keep the newer one once the tests that
+read the trusted comment (section 3) pass with it. `base64 0.22.1` is already there. Commit the lock, then check
+`cargo test --locked`. **No new plugin and no capability.** `SL/src-tauri/build.rs` is a plain `tauri_build::build()` with no command list,
+so the app's own commands are allowed without one: `open_url` and `save_file` already work that way, with only
+`core:default` and `http:default`. The check is the page's own `fetch`, because GitHub's API
 sends `Access-Control-Allow-Origin: *` and the CSP is null. The download is Rust's `tauri_plugin_http::reqwest`, which
 capabilities don't limit. `capabilities/default.json` stays as it is.
 
@@ -460,10 +562,10 @@ capabilities don't limit. `capabilities/default.json` stays as it is.
   - It must end with `/` + `name`, compared exactly.
   - `download(client, url, name)` refuses anything else with `Updates only come from Shared Lists’ own files in the project’s GitHub releases.`
 - **`verify(bytes, signature, key, name)`** checks the signature as Brainrot's does, then the signed file's name.
-  - minisign-verify 0.2.5's `Signature::trusted_comment()` returns the trusted comment, and it is covered by the
-    signature (`PublicKey::verify` adds it to the signed message).
-  - `tauri signer` writes it as `timestamp:<n>\tfile:<name>`: Brainrot's test signature reads
-    `timestamp:1790888655\tfile:hello.bin`.
+  - minisign-verify 0.2.5's `Signature::trusted_comment()` (its lib.rs about :277) returns the trusted comment, and it
+    is covered by the signature (`PublicKey::verify` adds it to the signed message, about :338-341).
+  - `tauri signer` writes it as `timestamp:<n>\tfile:<name>` (seen in Shared Lists' own `@tauri-apps/cli` binary):
+    Brainrot's test signature reads `timestamp:1790888655\tfile:hello.bin`.
   - Take the part after `file:` and keep its last piece after any `/` or `\`. It must equal `name`.
   - So a Brainrot .exe, signed with the same key, can never be installed as Shared Lists, even if a link is mixed up.
 - **Errors**, in Shared Lists' words:
@@ -527,6 +629,8 @@ Every change here is additive.
     # A published release: it checks for newer ones when it starts.
     SHARED_LISTS_RELEASE: '1'
   ```
+  It runs after "Stamp the version", so the page carries the release's number. It also runs on pull requests, as
+  Brainrot's `BRAINROT_RELEASE` already does: harmless, as that page is never published.
 - **`shared-lists-windows`:**
   - Its comment's last sentence becomes:
     `It's signed with the app's key (the same secrets) and updates itself: shared-lists-portable.exe.sig.`
@@ -556,15 +660,23 @@ Every change here is additive.
     ```
     It runs from `tools/shared-lists` because that job installs only that folder's packages, whose `@tauri-apps/cli`
     has `tauri signer`.
-  - The upload's `path` becomes two lines, `out/shared-lists-portable.exe` and `out/shared-lists-portable.exe.sig`.
-    The artifact keeps its name, `shared-lists-windows`, so the release job's `shared-lists*` pattern still takes it.
+  - The upload's `path` becomes the one glob `out/shared-lists-portable.exe*`, which takes the .exe and, when it was
+    signed, the `.sig`. `if-no-files-found: error` stays: it still fails when the .exe is missing. Two literal paths
+    would make the `.sig` line match nothing on a run without the secret, and whether upload-artifact then fails with
+    `error` wasn't confirmed; one glob has no such question. (Brainrot's job uses globs too: `out/*.exe`, `out/*.sig`.)
+    The artifact keeps its name, `shared-lists-windows`, so the release job's `shared-lists*` pattern still takes it,
+    and its `out/*` upload takes the `.sig`.
+  - The job doesn't run on pull requests (`if: github.event_name != 'pull_request'`), where the secrets are missing.
 - **`release`:**
   - The file check keeps its four names. Its comment becomes `(The .sig files aren't asked for: there are none without the UPDATE_SIGNING_KEY secret.)`
   - In the notes, the Shared Lists .exe line becomes:
     `- \`shared-lists-portable.exe\`: Windows desktop app, no install needed (uses WebView2 too). It reads all three sites. It updates itself: ⬆ Update in its notice, or in ⓘ About, when a release changes it.`
   - The html line gains at its end: ` It says when a newer one is out.`
   - The title stays `Brainrot Games Maker $VERSION`.
-- **`desktop.yml`:** no change. Its PR build has no key, so it offers the download path.
+- **`desktop.yml`:** no change. Its PR build has no key, so it offers the download path. Its `paths` don't list
+  `src/lib/semver.ts`, `src/lib/release.ts` or `tools/shared-lists/src/**`, so a pull request that changes only those
+  doesn't build the exe. A change there that breaks Shared Lists is still caught on pull requests by build.yml's `build`
+  job, which runs Shared Lists' check, test and page build, and by the gate. `CLAUDE.md` says so (section 4).
 - **Brainrot's update keeps finding only its own files.** Its exact-name lookup can't take
   `shared-lists-portable.exe.sig` for `brainrot-game-maker-portable.exe.sig`. The two e2e fakes get the new name
   (section 3) to show it.
@@ -584,21 +696,35 @@ Every change here is additive.
 
 - **`changesIn`:**
   - It takes `- Shared Lists: X (abc1234)` under `### Fixed` as `{ section: 'Fixed', text: 'X' }`.
+  - It takes `- Shared Lists: X (abc1234).` as `X.`: the hashes go even with a full stop after them.
+  - It strips `(569eefca, 7217631f, 39113098)` and `(abc1234; def5678)`, and keeps a parenthesis that isn't hashes,
+    such as `(Windows, no install)`.
+  - It takes `- **Shared Lists:** X` as `X`.
   - It joins an indented continuation line.
-  - It strips two hashes, backticks and `**`.
+  - It strips backticks and `**`.
   - It ignores Brainrot's lines and everything after `**Downloads**`. The Downloads bullets that name
     `shared-lists-portable.exe` are not taken.
 - **`found` and `offers`.** Use made-up versions, with the current version at 1.8.0:
   - The newest release, 1.9.0, has only Brainrot lines, and 1.8.0 is in the list. Nothing is offered: `complete` is
     true and `changes` is empty.
   - 1.9.0 has none, but 1.8.5 has a Shared Lists line. 1.9.0 is offered, with 1.8.5's line.
-  - Thirty releases, all newer, none with a line. It is offered (`complete` is false).
+  - Fifteen releases (`PER_PAGE`), all newer, none with a line. It is offered (`complete` is false). Fourteen, all
+    newer, none with a line: `complete` is true and nothing is offered.
   - A draft or prerelease that is newer is never `latest`.
   - The order isn't trusted: an older release listed first doesn't win.
   - This copy is the newest. Nothing is offered.
+  - An empty list: `latest` is null, nothing is offered.
+- **`offerKey`, and Not now across pushes** (the reason for the key):
+  - 1.9.0 has a Shared Lists line. Its key is `1.9.0`.
+  - Then 1.9.1 comes out with only Brainrot lines. `latest` is 1.9.1, `offers` is still true, and the key is still
+    `1.9.0`: with `1.9.0` skipped, the notice stays hidden.
+  - Then 1.9.2 has a Shared Lists line. The key is `1.9.2`: the notice is back.
+  - Fifteen releases, all newer, none with a line: the key is `latest`'s version.
 - **`askGitHub`:**
-  - It asks `API` with `cache: 'no-store'`.
-  - A 404 means no release.
+  - It asks `API` with `cache: 'no-store'`, and `API` has `per_page=15`.
+  - It has no default `fetch`: called without one, it throws (the test passes `undefined` on purpose, with a cast) and
+    nothing reaches the network.
+  - `200 []` means no release. A 404 throws `GitHub answered 404`.
   - 403 and 429 throw `GitHub is busy: try again in a while`, and 500 throws `GitHub answered 500`.
   - Bad JSON throws `GitHub's answer couldn't be read: try again in a while`.
   - A success writes `sl.update`, and nothing under `jb.*`.
@@ -650,13 +776,19 @@ committed.
     `- Shared Lists: A made-up change (abc1234)` and its assets include Brainrot's files.
   - `addInitScript(() => localStorage.setItem('sl.updateCheck', 'on'))`.
   - Stub `window.open` or catch the popup, so nothing is opened for real.
-- **Check, at 360×400 and at 1280×800, with no lists and with a made-up comparison (Open…):**
-  - The notice's words and buttons, with nothing cut off and nothing overlapping.
-  - The ⓘ dot.
-  - What's new opens ⓘ About on the list.
+- **Check, at 360×400, 480×400 and 1280×800, with no lists and with a made-up comparison (Open…) of 3 accounts:**
+  - The notice is one line: its height is no more than one button row, about 28px, and never wraps. Measure `.main`
+    with and without it (revision 1's figures are in 2.5): it loses only the notice's height and the row gap.
+  - The notice's words and buttons, with nothing overlapping; at 360 the short words, at 1280 the long ones.
+  - With ⓘ, where the accounts button wraps: `▸ 3 accounts ●●●` stays beside the h1 at 360, and a longer label wraps
+    only if it wrapped before ⓘ too (measure both).
+  - The ⓘ dot, and ⓘ's width not changing with it.
+  - What's new opens ⓘ About on the list. About scrolls at 360×400.
   - ⬇ Download's `href` is the fake's `shared-lists.html` link, never Brainrot's.
-  - The steps and ✕ Done.
-  - Not now hides the notice, and it stays hidden after a reload.
+  - ⬇ Download opens ⓘ About on the steps, the focus on Done; Done puts them away. The notice doesn't change height.
+  - With About open, a `.json` dropped on the page isn't opened.
+  - Not now hides the notice, and it stays hidden after a reload, and after a newer list whose new releases have only
+    Brainrot lines. A newer list with a Shared Lists line brings it back, and the live region speaks once.
   - With the box off, no request is made.
   - A start with the route aborting falls back on `sl.update`.
   - A list whose newest release has only Brainrot lines shows no notice, and ⓘ About says
@@ -681,9 +813,18 @@ committed.
     .exe is signed with this app's key (`shared-lists-portable.exe.sig`) and updates itself in place. Its update finds
     its files by their exact names (`ASSETS` in its `src/lib/update.ts`): never rename those either."
   - A new point: "The release parsing (`src/lib/release.ts`) and `src/lib/semver.ts` at the top folder are shared with
-    it by relative imports: keep both free of imports. Its Rust `update.rs` is a copy of this app's on purpose
-    (docs/SHARED-LISTS-UPDATER-SPEC.md 2.1)."
+    it by relative imports: keep both free of imports. A change to either is checked for Shared Lists by CI's build job
+    (its check, tests and page build) and the gate, not by `desktop.yml`, whose `paths` don't list them. Its Rust
+    `update.rs` is a copy of this app's on purpose (docs/SHARED-LISTS-UPDATER-SPEC.md 2.1)."
+  - The point "Its lines in `CHANGELOG.md` go under the usual Added / Changed / Fixed, each starting "Shared Lists: ""
+    becomes a hard rule: "Every change to Shared Lists that its users would notice gets a line in `CHANGELOG.md`,
+    under the usual Added / Changed / Fixed, starting exactly `- Shared Lists: ` (not in bold). That includes a Tauri,
+    WebView2 or crate bump that changes what its .exe does. **Its update offers a release only when the release's notes
+    have such a line**: a change without one never reaches the copies already out there until a later release has one."
   - In "Still to do": e2e files must also route `api.github.com` to a fake.
+- **`.claude/commands/changelog.md`**, step 1, gains: "A change to Shared Lists (`tools/shared-lists/`) that its users
+  would notice needs a line starting exactly `- Shared Lists: `: its updater offers a release by those lines only. Look
+  at `git log -- tools/shared-lists` for the commits not pushed yet."
 - **`docs/development.md`.**
   - "Each release has five files" becomes six, and "(but the `.sig`" becomes "(but the two `.sig` files".
   - The table row becomes `shared-lists-portable.exe`, `shared-lists-portable.exe.sig` | "Shared Lists' desktop app and
@@ -693,6 +834,12 @@ committed.
   - "Signing the desktop app's updates" gains: "Shared Lists' .exe is signed with the same key in its own job
     (`shared-lists-windows`), and its public key is built in as `SHARED_LISTS_UPDATE_PUBKEY`. A release with no change to
     Shared Lists isn't offered to it."
+  - The environment variable table (about :158-168) gains two rows after `BRAINROT_UPDATE_PUBKEY`:
+    - `SHARED_LISTS_RELEASE` | `npm run build` in `tools/shared-lists` (and its `desktop:build`) | "`1`: a published
+      release, which checks for newer versions when it starts. Only CI's release builds set it."
+    - `SHARED_LISTS_UPDATE_PUBKEY` | `npm run desktop:build` in `tools/shared-lists` (compiled into its Rust app) | "The
+      public key its updates must be signed with: the same as `BRAINROT_UPDATE_PUBKEY`. Unset or blank: it offers the
+      download instead of updating itself."
 - **`SL/README.md`.**
   - :11 becomes: "Both are in every release. Each says when a release with changes to it is out (ⓘ About can turn
     that off). The desktop app updates itself; the page offers the new file to download."
@@ -741,10 +888,11 @@ Run `npm run gate` once at the end, in the background. Never push, stamp or bump
 3. **Shared Lists' page.**
    - `vite.config.ts` (`define`, `server.fs.allow`) and `build-info.d.ts`.
    - `update.ts` and `update.test.ts`, then `update.svelte.ts`.
-   - `UpdateControls.svelte`, `About.svelte`, and App.svelte's ⓘ, notice, live region, `saveNow`, `showAbout` and the
+   - `UpdateControls.svelte`, `About.svelte` (each with its own styles), `.sr-only` in `app.css`, and App.svelte's
+     ⓘ in `.brand`, the one-line notice, the live region, `saveNow`, `showAbout` (in `keys()` and `dropped()`) and the
      start-up calls.
    - Check that `npm run dev` loads the page through the allow list.
-   - Run the hand-run page check (section 3) at 360×400 and 1280×800. Rebuild the exe, then drive it over CDP.
+   - Run the hand-run page check (section 3) at 360×400, 480×400 and 1280×800. Rebuild the exe, then drive it over CDP.
    - Commit both changelog lines.
    - Title: `Shared Lists: says when a newer version is out and updates to it, with ⓘ About`.
 4. **CI, the e2e fakes and the docs.**
@@ -752,11 +900,17 @@ Run `npm run gate` once at the end, in the background. Never push, stamp or bump
      notes.
    - `update.mjs` and `desktop.mjs` get `shared-lists-portable.exe.sig`. Run
      `node scripts/e2e-shard.mjs update desktop --quiet`.
-   - `CLAUDE.md`, `docs/development.md`, `SL/README.md`, and the note in Brainrot's `update.rs`.
+   - `CLAUDE.md`, `.claude/commands/changelog.md`, `docs/development.md` (with its two new variable rows),
+     `SL/README.md`, and the note in Brainrot's `update.rs`.
    - Title: `Shared Lists: its .exe is signed with the app's key, and the release says it updates itself`.
 5. **The gate**, `npm run gate`, in the background. Fix what it finds, each fix in its own commit.
 
 **Not in this build**, to file:
+
+- **Brainrot's blank-key bug.** Its `can_self_update` (`src-tauri/src/main.rs` :728-732) is `PUBLIC_KEY.is_some()`. With
+  the `UPDATE_PUBKEY` variable unset, Actions passes `${{ vars.UPDATE_PUBKEY }}` as an empty string, `option_env!` gives
+  `Some("")`, and ⬆ Update shows, then fails with "key isn't readable". The fix is Shared Lists' `key()` rule (a blank key
+  is no key), but it is a change to Brainrot's update code and goes in a commit of its own.
 
 - Brainrot's own URL guard (`update.rs` :109) takes any GitHub release download, and its signature check doesn't look at
   the file's name. With one key for both apps, a mixed-up link could install Shared Lists as Brainrot. Fixing it is a
