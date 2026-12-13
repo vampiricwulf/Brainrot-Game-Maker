@@ -30,7 +30,7 @@
   import Avatar from '../lib/rpg/Avatar.svelte';
   import ColorBox from '../lib/ColorBox.svelte';
   import MediaPicker from './slide/MediaPicker.svelte';
-  import { mediaDrop } from '../lib/mediadrop';
+  import { mediaDrop, pickOwnFile } from '../lib/mediadrop';
   import type { Snippet } from 'svelte';
 
   interface P {
@@ -47,6 +47,7 @@
     inGame = false,
     onremove,
     avatars = false,
+    quiet = false,
     record = (_label, fn) => fn(),
     rowMenu = false,
     onraise,
@@ -77,6 +78,11 @@
     onremove?: (id: string) => void;
     /** Offer a picture per player (RPG avatars, player sheets). */
     avatars?: boolean;
+    /**
+     * Viewers see this window (the pre-game screen in one window): a player's picture comes from this computer, never
+     * the picker, which lists the game's pictures by name, and no toast names a file.
+     */
+    quiet?: boolean;
     /** Makes a change one named step (the editor's undo history). */
     record?: (label: string, fn: () => void) => void;
     /** Right-click a row for its menu (the pre-game screen). */
@@ -151,6 +157,11 @@
   let list = $state<HTMLElement>();
   /** The player whose avatar picker is open. */
   let picking = $state<string | null>(null);
+  /** A player's picture to pick: the picker, or on stream (`quiet`) a file from this computer. */
+  function pickPicture(p: P): void {
+    if (quiet) void pickOwnFile({ kind: 'image', onpick: (id) => (p.avatar = id) });
+    else picking = p.id;
+  }
 
   /** The start score column (rare: a new host takes it for the live score), behind ± Start scores. */
   const scoreFold = new RememberedFold('jb.startScoresOpen');
@@ -306,7 +317,7 @@
       rename: () => void editName(p),
       // (Its color box opens the app's color picker on a click: folded, once the tools are back.)
       color: () => withTools(() => rowBox<HTMLInputElement>(p, 'input[type="color"]')?.click()),
-      picture: avatars ? () => withTools(() => (picking = p.id)) : undefined,
+      picture: avatars ? () => withTools(() => pickPicture(p)) : undefined,
       startScore: showScores
         ? () => {
             // (The column opens first, when it's folded away.)
@@ -505,8 +516,8 @@
             <div class="pop">
               <button
                 class="ghost av-btn"
-                onclick={() => (picking = p.id)}
-                use:mediaDrop={{ kind: 'image', onpick: (id) => (p.avatar = id) }}
+                onclick={() => pickPicture(p)}
+                use:mediaDrop={{ kind: 'image', onpick: (id) => (p.avatar = id), quiet }}
                 aria-label="Picture for {p.name}"
                 title="Avatar picture (RPG rounds, player sheets): click, or drop a picture here"
               >
@@ -519,7 +530,7 @@
                   aria-label="Clear {p.name}'s picture"
                   title="Clear the picture: the colored disc shows instead (it stays in 🖼️ Media)">⌫</button
                 >{/if}
-              {#if picking === p.id}
+              {#if picking === p.id && !quiet}
                 <MediaPicker kind="image" onpick={(id) => ((p.avatar = id), (picking = null))} onclose={() => (picking = null)} />
               {/if}
             </div>

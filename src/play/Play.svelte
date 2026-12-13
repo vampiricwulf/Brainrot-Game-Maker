@@ -7842,6 +7842,7 @@
             max={game.settings.maxPlayers}
             showScores
             avatars={!app.playerOnly}
+            quiet={!wantAudience}
             rowMenu
             phone={rowPhone}
             phoneActs={pregame.rowActs}
