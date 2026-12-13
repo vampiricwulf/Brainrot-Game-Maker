@@ -101,6 +101,7 @@ import {
   wornCount,
 } from '../../lib/tokens';
 import { addMediaFile } from '../../lib/media.svelte';
+import { QUIET_NAME } from '../../lib/layerlabel';
 import { tokenFrom, type TokenDraft } from '../../lib/newtoken';
 import { app, toast } from '../../lib/app.svelte';
 import { keepItem } from '../host/keeptonight';
@@ -1407,13 +1408,20 @@ export function liveText(game: Game, session: Session, text: string): SlideEleme
   return el;
 }
 
-/** A file dropped on the stage: added to the game being played, then shown where it was dropped. */
-export async function droppedFile(game: Game, file: File, at: { x: number; y: number }): Promise<SlideElement> {
-  const ref = await addMediaFile(game, file);
+/**
+ * A file dropped on the stage: added to the game being played, then shown where it was dropped. `quiet`: viewers see
+ * this window (one window), so it's named by what it is (Picture, Video, Sound), never by its file, and nothing it
+ * throws names a file (nor does a toast for one of the game's with the same bytes).
+ */
+export async function droppedFile(game: Game, file: File, at: { x: number; y: number }, quiet = false): Promise<SlideElement> {
+  const refused = quiet ? 'That file can’t go on a screen' : `“${file.name}” can’t go on a screen`;
+  const ref = await addMediaFile(game, file, file.name, {}, { quiet }).catch((e: unknown) => {
+    throw quiet ? new Error(refused) : e;
+  });
   const el = ref.kind === 'image' ? newImageEl(ref.id, 480, 480) : ref.kind === 'video' ? newVideoEl(ref.id) : ref.kind === 'audio' ? newAudioEl(ref.id) : null;
-  if (!el) throw new Error(`“${file.name}” can’t go on a screen`);
+  if (!el) throw new Error(refused);
   if (el.kind !== 'audio') Object.assign(el, centredOn(at, el.w, el.h));
-  el.name = ref.name;
+  el.name = quiet ? QUIET_NAME[el.kind] : ref.name;
   return el;
 }
 

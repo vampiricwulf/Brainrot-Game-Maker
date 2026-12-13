@@ -4969,10 +4969,12 @@
     const at = stagePoint(e);
     for (const file of Array.from(e.dataTransfer.files)) {
       try {
-        const el = await droppedFile(game, file, at);
-        if (addLive(game, session, el, `Added ${el.name}`, at.screen)) {
+        // (One window: named by what it is, “Added a picture”, never by its file.)
+        const el = await droppedFile(game, file, at, !dual);
+        const said = dual ? el.name : `a ${el.name?.toLowerCase()}`;
+        if (addLive(game, session, el, `Added ${said}`, at.screen)) {
           rpgObject = el.id;
-          toast(`Added ${el.name}, hidden: reveal it from its card`, 3000);
+          toast(`Added ${said}, hidden: reveal it from its card`, 3000);
         }
       } catch (err) {
         toast(err instanceof Error ? err.message : String(err), 4000);
