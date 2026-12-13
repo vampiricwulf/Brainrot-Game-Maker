@@ -3774,13 +3774,14 @@
   .panel.rounds .clear .x {
     display: inline;
   }
-  /* And in the column beside the stage the row never wraps, whatever the font: a player selected cuts the name on
-     ＋ Award and − Deduct short (…) instead, so the turn box above it keeps its place (HOST-UX-SPEC 4.2 item 3). A
-     narrower Amount box leaves the name the room in most fonts. */
-  .panel.rounds.side .award {
+  /* And in the audience window's column beside the stage the row never wraps, whatever the font: a player selected
+     cuts the name on ＋ Award and − Deduct short (…) instead, so the turn box above it keeps its place (HOST-UX-SPEC 4.2
+     item 3). A narrower Amount box leaves the name the room in most fonts. (Not a phone on its side's column, which also
+     holds ✕ Close: there the row wraps, the names whole.) */
+  .panel.rounds.side.dual .award {
     flex-wrap: nowrap;
   }
-  .panel.rounds.side .award input {
+  .panel.rounds.side.dual .award input {
     width: 72px;
   }
   /* Up to 1280px wide under the stage: ＋ Award and − Deduct without their keys (they're in their tooltips) and Clear

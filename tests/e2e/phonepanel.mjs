@@ -14,8 +14,8 @@
 // the host panel is a column beside the stage at every moment, the stage far wider than under it was and one size and
 // place all game; the tools row folds behind ⋯ Tools there too, the status line's how-to keeps to one line, and with
 // nothing scrolled the fixed bar's 🚪 Exit, the RPG's pad and the board game's 🎲 Roll are in sight where a tap reaches
-// them (with the controls hidden there's no column: ⛶ Stage only's note stays at the stage's foot, off the Show controls
-// pill). A laptop (1280×720, 1920×1080), a mouse (768×1024, 844×390), a short touch window too narrow for the column
+// them, and in the board game a player picked with ± Points… open shows ＋ Give and − Take with the name whole (with the
+// controls hidden there's no column: ⛶ Stage only's note stays at the stage's foot, off the Show controls pill). A laptop (1280×720, 1920×1080), a mouse (768×1024, 844×390), a short touch window too narrow for the column
 // (480×320) and a phone with an audience window (upright or on its side) keep the panel under the stage, its height as
 // it was, and so does a window held upright that's too short for the stage and more (320×454, 360×380, 600×600): its
 // panel ends at the window's foot, the fixed bar in reach. On these phones ⋯ Tools, the clock's buttons and the 🎲 Dice
@@ -27,6 +27,7 @@ import { pathToFileURL } from 'node:url';
 import {
   appFile,
   assert,
+  awardRowIn,
   boardIn,
   boardTilesIn,
   confirmStrip,
@@ -529,6 +530,37 @@ try {
     await roomy(page, where, 'the board game, rolled', stage0);
     await tapIt(move, `${where}: ▶ Move`);
     assert(await until(async () => (await move.count()) === 0, 10000), `${where}: ▶ Move took the tap: the piece moved`);
+    if (sideways) {
+      // A player picked and ± Points… open: ＋ Give and − Take keep their name whole in the column (the row wraps
+      // instead). Then ✕ Close folds it and the player is let go (clicked where they are: on a short column the row
+      // can be scrolled under the round's box; focused first, as a tap does, so the keys leave the Amount box).
+      const chip = hostPanelIn(page).locator(':scope > [data-host-players] [data-player-row]').nth(1);
+      await chip.locator('.sel').tap();
+      await toolsOut(page);
+      await toolsRowIn(page).getByRole('button', { name: '± Points…' }).tap();
+      await awardRowIn(page).waitFor();
+      const cut = await awardRowIn(page)
+        .locator('[data-award-give], [data-award-take]')
+        .evaluateAll((bs) =>
+          bs
+            .filter((b) => {
+              const who = b.querySelector('.who');
+              return !who || who.scrollWidth > who.clientWidth + 1 || b.scrollWidth > b.clientWidth + 1;
+            })
+            .map((b) => `${b.textContent?.trim()} (${Math.round(b.getBoundingClientRect().width)} px)`),
+        );
+      assert(cut.length === 0, `${where}, the board game, a player picked: ＋ Give and − Take show the name whole (cut: ${cut.join(', ')})`);
+      await awardRowIn(page)
+        .getByRole('button', { name: /Close/ })
+        .evaluate((el) => {
+          const b = /** @type {HTMLElement} */ (el);
+          b.focus();
+          b.click();
+        });
+      await awardRowIn(page).waitFor({ state: 'detached' });
+      await chip.locator('.sel').evaluate((b) => /** @type {HTMLElement} */ (b).click());
+      await until(async () => (await chip.locator('.sel').getAttribute('aria-pressed')) === 'false', `${where}: the player let go`);
+    }
 
     // The Final's title card: Skip intro in sight and tapped.
     await nextRound(page);
