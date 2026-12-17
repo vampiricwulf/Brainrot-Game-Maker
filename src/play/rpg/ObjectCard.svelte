@@ -314,7 +314,12 @@
         <button
           class:small={a.small}
           disabled={a.disabled}
-          title={a.quietNeeds ? 'Needs a token · Shift+click runs it anyway' : a.needs ? `${a.needs} · Shift+click runs it anyway` : a.title}
+          title={[
+            a.quietNeeds ? 'Needs a token · Shift+click runs it anyway' : a.needs ? `${a.needs} · Shift+click runs it anyway` : a.title,
+            a.who && `For ${a.who}`,
+          ]
+            .filter(Boolean)
+            .join(' · ') || undefined}
           onclick={(e) => press(a, false, e.shiftKey)}>{a.label}</button
         >
       {/each}

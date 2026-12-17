@@ -469,8 +469,15 @@ describe('objects and token piles on the RPG stage', () => {
       ['▶ Run all', 'who'],
     ]);
     const acts = objectActs(game, session, cat.id, { live, selected: [] }, ['p0', 'p1', 'p2']);
-    expect(acts.map((a) => a.label)).toEqual(['💬 Talk', '🛒 Shop', 'HP −1 → Ann, Bob, Cat', '+$500 → Ann, Bob, Cat', '▶ Run all']);
+    // (Past two names, the label keeps two and a count; who has them all, for its tooltip: only on those.)
+    expect(acts.map((a) => a.label)).toEqual(['💬 Talk', '🛒 Shop', 'HP −1 → Ann, Bob +1', '+$500 → Ann, Bob +1', '▶ Run all']);
+    expect(acts.map((a) => a.who)).toEqual([undefined, undefined, 'Ann, Bob & Cat', 'Ann, Bob & Cat', undefined]);
     expect(acts.some((a) => a.asks)).toBe(false);
+    const two = objectActs(game, session, cat.id, { live, selected: [] }, ['p0', 'p1']);
+    expect(two.map((a) => [a.label, a.who])[2]).toEqual(['HP −1 → Ann, Bob', undefined]);
+    // The object's menu: the line's hint ends with every name.
+    const many = objectMenu(game, session, cat.id, { run: { live, selected: ['p0', 'p1', 'p2'] }, open: () => {}, removed: () => {} });
+    expect((many.find((i) => 'label' in i && i.label === 'HP −1 → Ann, Bob +1') as { hint?: string }).hint).toBe('For Ann, Bob & Cat');
     // Pressed, they say what they did, as any button does (in one window a secret one's are “A hidden object: …”).
     expect(acts[0].run().text).toBe('Old Man: 💬 Talk');
     expect(live.overlay).toMatchObject({ kind: 'popup', title: 'Old Man', from: { el: cat.id } });
