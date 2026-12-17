@@ -439,77 +439,81 @@
       {/key}
     </div>
   {/if}
-  {#if holder}
-    <div class="holds" data-bank-holds>
-      <span class="muted">{holds.length ? `What ${holder.name} holds:` : `${holder.name} holds no tokens`}</span>
-      {#each holds as l (l.id)}
-        <span class="chip" data-holds-token={l.id}>
-          <button class="tok line" title={TOKEN_LINE_HINT} onclick={(e) => dropMenu(e, l.menu())}>{l.label}</button>
-          {#if l.spend}
-            {@const sp = l.spend}
-            <button class="tok line" title={sp.hint} disabled={sp.disabled} onclick={sp.onclick}>{sp.label}</button>
-          {/if}
-        </span>
-      {/each}
+  <!-- One window, the 💠 New token box open: it takes the list's place (the names row above picks who gets it), so the
+       menu doesn't scroll; made or cancelled, the list is back. (A token question in its place keeps the list.) -->
+  {#if !(making && !asked && !dual)}
+    {#if holder}
+      <div class="holds" data-bank-holds>
+        <span class="muted">{holds.length ? `What ${holder.name} holds:` : `${holder.name} holds no tokens`}</span>
+        {#each holds as l (l.id)}
+          <span class="chip" data-holds-token={l.id}>
+            <button class="tok line" title={TOKEN_LINE_HINT} onclick={(e) => dropMenu(e, l.menu())}>{l.label}</button>
+            {#if l.spend}
+              {@const sp = l.spend}
+              <button class="tok line" title={sp.hint} disabled={sp.disabled} onclick={sp.onclick}>{sp.label}</button>
+            {/if}
+          </span>
+        {/each}
+      </div>
+    {/if}
+    {#if gameTokens.length}
+      {#if headed}<div class="head">The game</div>{/if}
+      <GameTokens {game} {session} hide={!dual && !peek} lead="" />
+    {/if}
+    {#each groups as g (g.kind)}
+      {#if headed}<div class="head" data-bank-group={g.kind}>{g.kind === 'prizes' ? `＋ ${g.heading}` : g.heading}</div>{/if}
+      <div class="chips">
+        {#each g.rows as r (r.id)}
+          <span class="chip" data-bank-token={r.id}>
+            {#if r.masked}
+              <button
+                class="tok"
+                aria-disabled={!here.length}
+                title={tip(r)}
+                draggable={touchScreen.on ? undefined : 'true'}
+                ondragstart={(e) => dragStart(e, r)}
+                ondragend={dragDone}
+                onclick={(e) => give(r, e.shiftKey && e.detail >= 1)}><span class="nm">{r.label}</span></button
+              >
+            {:else}
+              {@const pic = r.icon ? mediaUrls[r.icon] : undefined}
+              {@const emoji = !pic && r.symbol && !/^[\p{L}\p{N}\p{Sc}]/u.test(r.symbol) ? r.symbol : undefined}
+              {@const words = emoji && r.label.startsWith(`${emoji} `) ? r.label.slice(emoji.length + 1) : r.label}
+              <button
+                class="tok"
+                aria-disabled={!here.length}
+                title={tip(r)}
+                draggable={touchScreen.on ? undefined : 'true'}
+                ondragstart={(e) => dragStart(e, r)}
+                ondragend={dragDone}
+                onclick={(e) => give(r, e.shiftKey && e.detail >= 1)}
+                >{#if pic}<img src={pic} alt="" draggable="false" />{:else if emoji}<span class="sym">{emoji}</span>{/if}<span class="nm"
+                  >{cut(words, 16)}{r.locked ? ' 🔒' : ''}</span
+                >{#if bankAfter(r)}<span class="muted">{bankAfter(r)}</span>{/if}</button
+              ><button class="tok more" aria-label="{r.label}: who has it" title={bankHolders(r) || 'Nobody has any'} onclick={(e) => whoMenu(e, r)}>▾</button>
+            {/if}
+          </span>
+        {/each}
+      </div>
+    {/each}
+    {#if findShown && find.trim() && !found.length}
+      <div class="muted none">No token called “{find.trim()}”</div>
+    {/if}
+    {#if list.prizesHeld}
+      <div class="muted prizes" data-bank-prizes title="Prizes viewers haven’t seen yet: 🫣 Peek shows them (viewers see them too)">＋ Prizes not out yet</div>
+    {/if}
+    <div>
+      <button
+        class="tiny new"
+        title="A token for tonight (💾 Keep for next time is on its menu)"
+        onclick={() => {
+          setAsk(null);
+          waiting = null;
+          setMake({ draft: tokenDraft() });
+        }}>＋ New token…</button
+      >
     </div>
   {/if}
-  {#if gameTokens.length}
-    {#if headed}<div class="head">The game</div>{/if}
-    <GameTokens {game} {session} hide={!dual && !peek} lead="" />
-  {/if}
-  {#each groups as g (g.kind)}
-    {#if headed}<div class="head" data-bank-group={g.kind}>{g.kind === 'prizes' ? `＋ ${g.heading}` : g.heading}</div>{/if}
-    <div class="chips">
-      {#each g.rows as r (r.id)}
-        <span class="chip" data-bank-token={r.id}>
-          {#if r.masked}
-            <button
-              class="tok"
-              aria-disabled={!here.length}
-              title={tip(r)}
-              draggable={touchScreen.on ? undefined : 'true'}
-              ondragstart={(e) => dragStart(e, r)}
-              ondragend={dragDone}
-              onclick={(e) => give(r, e.shiftKey && e.detail >= 1)}><span class="nm">{r.label}</span></button
-            >
-          {:else}
-            {@const pic = r.icon ? mediaUrls[r.icon] : undefined}
-            {@const emoji = !pic && r.symbol && !/^[\p{L}\p{N}\p{Sc}]/u.test(r.symbol) ? r.symbol : undefined}
-            {@const words = emoji && r.label.startsWith(`${emoji} `) ? r.label.slice(emoji.length + 1) : r.label}
-            <button
-              class="tok"
-              aria-disabled={!here.length}
-              title={tip(r)}
-              draggable={touchScreen.on ? undefined : 'true'}
-              ondragstart={(e) => dragStart(e, r)}
-              ondragend={dragDone}
-              onclick={(e) => give(r, e.shiftKey && e.detail >= 1)}
-              >{#if pic}<img src={pic} alt="" draggable="false" />{:else if emoji}<span class="sym">{emoji}</span>{/if}<span class="nm"
-                >{cut(words, 16)}{r.locked ? ' 🔒' : ''}</span
-              >{#if bankAfter(r)}<span class="muted">{bankAfter(r)}</span>{/if}</button
-            ><button class="tok more" aria-label="{r.label}: who has it" title={bankHolders(r) || 'Nobody has any'} onclick={(e) => whoMenu(e, r)}>▾</button>
-          {/if}
-        </span>
-      {/each}
-    </div>
-  {/each}
-  {#if findShown && find.trim() && !found.length}
-    <div class="muted none">No token called “{find.trim()}”</div>
-  {/if}
-  {#if list.prizesHeld}
-    <div class="muted prizes" data-bank-prizes title="Prizes viewers haven’t seen yet: 🫣 Peek shows them (viewers see them too)">＋ Prizes not out yet</div>
-  {/if}
-  <div>
-    <button
-      class="tiny new"
-      title="A token for tonight (💾 Keep for next time is on its menu)"
-      onclick={() => {
-        setAsk(null);
-        waiting = null;
-        setMake({ draft: tokenDraft() });
-      }}>＋ New token…</button
-    >
-  </div>
 </div>
 
 <style>

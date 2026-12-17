@@ -331,25 +331,20 @@ try {
     await box().getByRole('button', { name: 'Sticker: who has it' }).click();
     await openMenu(page).getByRole('menuitem', { name: 'Hide from the plates' }).click();
   }
-  // The name line opens above the tokens, moving them down where the box can't grow: the rest of the double-click that
-  // opened it, landing on another token, gives nothing (as here, on 🧪 Potion, wherever it lies now).
+  // In one window the name line takes the list's place while it's open (the names row above it picks who gets it): the
+  // rest of the double-click that opened it has no token to land on, and the name box keeps the focus. Closed, the list
+  // is back as it was.
   const potionWas = await chipWords('f_potion');
   await box().getByRole('button', { name: '＋ New token…' }).click();
   await naming.waitFor();
-  const potion = await token('f_potion').boundingBox();
-  if (!potion) throw new Error('🧪 Potion has no box');
-  // (Only the second press of the double-click: its click's detail is 2.)
-  await page.mouse.move(potion.x + potion.width / 2, potion.y + potion.height / 2);
-  await page.mouse.down({ clickCount: 2 });
-  await page.mouse.up({ clickCount: 2 });
-  await sleep(400);
   assert(
-    (await chipWords('f_potion')) === potionWas && (await naming.evaluate((el) => el === document.activeElement)),
-    `the rest of the double-click that opened the name line gives nothing, and the name box keeps the focus (${await chipWords('f_potion')})`,
+    (await box().locator('[data-bank-token]').count()) === 0 && (await naming.evaluate((el) => el === document.activeElement)),
+    'in one window the name line takes the list’s place while it’s open, and has the focus',
   );
   await page.keyboard.press('Escape');
   await naming.waitFor({ state: 'detached' });
   await sleep(600);
+  assertEq(await chipWords('f_potion'), potionWas, 'closed, the list is back as it was');
   const bobTix = Number((await stored(page))?.session?.stats?.p2?.f_tix ?? 0);
   await token('f_tix').dblclick();
   assert(await holds('p2', 'f_tix', bobTix + 2), 'a double-click on 🎟 Tickets with no line opening still gives two');
@@ -674,16 +669,19 @@ try {
   section('Drag a one of a kind: onto a name held by another asks in the Bank; Shift held at the drop moves it at once');
   await dragBy(page, token('f_mario'), name('p1'));
   assertEq(await toasted(), 'Ann: Mario +1', 'Mario dropped on Ann’s name: hers');
+  // (In one window ＋ New token…'s box takes the list's place, so no token can be dragged while it's open: Esc closes it.)
   await box().getByRole('button', { name: '＋ New token…' }).click();
   const newName = box().getByRole('textbox', { name: 'Name', exact: true });
   await newName.fill('Half typed');
+  assert(!(await box().locator('[data-bank-token]').count()), '＋ New token…’s box open in one window: the list is put away');
+  await page.keyboard.press('Escape');
+  await newName.waitFor({ state: 'detached' });
   await dragBy(page, token('f_mario'), plates().nth(1));
   const dropAsk = box().locator('[data-bank-ask]');
   await until(async () => (await words(dropAsk)).startsWith('Ann has Mario: move to Bob?'), { what: 'the move asked' });
-  assert(true, 'dropped on Bob’s plate, ＋ New token…’s box open: the move asked in the Bank');
+  assert(true, 'dropped on Bob’s plate: the move asked in the Bank');
   await dropAsk.getByRole('button', { name: 'Cancel' }).click();
   await dropAsk.waitFor({ state: 'detached' });
-  assert(!(await newName.count()), 'Cancel: the New token box from before doesn’t come back (the question closed it)');
   {
     const a = await token('f_mario').boundingBox();
     const b = await name('p2').boundingBox();
@@ -864,6 +862,8 @@ try {
   await stageBoxIn(page).locator('.rpg .hit[data-object="el_goblin"]').click();
   const goblin = page.getByRole('dialog', { name: 'Object: Goblin' });
   await goblin.waitFor();
+  // (⚖ Compare is folded at the end of the stats row: open it.)
+  await goblin.locator('[data-compare-fold]').click();
   const compare = (await goblin.getByRole('combobox', { name: 'Player stat' }).locator('option').allInnerTexts()).map((o) => o.trim());
   const onCard = await goblin.evaluate((b) =>
     [/** @type {HTMLElement} */ (b).innerText, ...[...b.querySelectorAll('*')].flatMap((e) => [...e.attributes].map((a) => a.value))].join(' '),

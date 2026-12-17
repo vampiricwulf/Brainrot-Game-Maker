@@ -4,7 +4,7 @@
 // 1. Nothing scrolls sideways: under the host panel and the boxes opened from it, no element that clips or scrolls
 //    across is narrower than what it holds, in every state walked (the base; all players selected; a screen picked on
 //    the minimap; ✎ Improvise open; the character's card open with all players selected; a player's menu; the
-//    character's menu; 📝 Notes' box in one window).
+//    character's menu; the 🏦 Bank with ＋ New token… open; 📝 Notes' box in one window).
 // 2. No words cut: in the same states, nothing is cut to "…" but a chip's name past 14em and a minimap cell's name.
 // 5. The stage keeps its size: its rectangle is the same in every state as at the round's start, at each size. With the
 //    audience window, while the panel is beside the stage copy (under it, at 1024×768, the copy gives the panel room as
@@ -16,6 +16,8 @@
 // 7. Menus, one window: a player's menu and the character's menu never scroll, lie inside the panel and never over the
 //    stage, at every size; at 1280×720 they're in two or three columns, ↓ from the first line reaches the second and →
 //    reaches a line further right.
+// 9. New token, one window at 1280×720: 🏦 Bank, ＋ New token…: the box's ＋ Make token and Cancel are whole in the
+//    Bank's menu, the menu doesn't scroll and no token of the list is drawn; Cancel brings them back.
 import { pathToFileURL } from 'node:url';
 import {
   appFile,
@@ -292,6 +294,7 @@ const ROOTS = [
   '[data-chips-more-list]',
   '[data-objects-more-list]',
   '[data-screen-notes-box]',
+  '[role="dialog"][aria-label="Bank"]',
   '[data-host-info]',
 ].join(', ');
 
@@ -398,6 +401,50 @@ async function checkState(page, label, stage) {
   assert(cut.length === 0, `${label}: no words cut to “…”${cut.length ? ` (${cut.join(' | ')})` : ''}`);
   const now = await stageNow(page);
   assert(now === stage, `${label}: the stage keeps its size and place (${now} at the start ${stage})`);
+}
+
+/**
+ * The 🏦 Bank with ＋ New token… open: checks 1, 2 and 5; `nine`, check 9 (one window, 1280×720): the box's buttons
+ * whole in the Bank's menu, which doesn't scroll, the list put away while it's open, back on Cancel.
+ * @param {import('playwright-core').Page} page
+ * @param {string} at
+ * @param {string} stage
+ * @param {boolean} nine
+ */
+async function bank(page, at, stage, nine) {
+  const tools = hostPanelIn(page);
+  await tools.locator('[data-bank-chip]').click();
+  const menu = page.getByRole('dialog', { name: 'Bank' });
+  await menu.waitFor();
+  assert(await until(async () => (await menu.locator('[data-bank-token]').count()) > 0), `${at}: the Bank lists the game's tokens`);
+  await menu.getByRole('button', { name: '＋ New token…' }).click();
+  const tb = menu.locator('[data-token-box]');
+  await tb.waitFor();
+  await checkState(page, `${at}, the Bank with ＋ New token… open`, stage);
+  if (nine) {
+    const got = await menu.evaluate((m) => {
+      const r = m.getBoundingClientRect();
+      const whole = [...m.querySelectorAll('[data-token-box] .row button')].map((b) => {
+        const q = b.getBoundingClientRect();
+        return q.top >= r.top - 0.5 && q.bottom <= r.bottom + 0.5 && q.left >= r.left - 0.5 && q.right <= r.right + 0.5;
+      });
+      // (The menu or the scroller in it.)
+      const scrolls = [m, ...m.querySelectorAll('*')]
+        .filter((e) => e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY))
+        .map((e) => `${e.className} ${e.clientHeight}/${e.scrollHeight}`)
+        .join(' ');
+      return { whole, scrolls, tokens: m.querySelectorAll('[data-bank-token]').length };
+    });
+    assert(
+      got.whole.length >= 2 && got.whole.every(Boolean) && !got.scrolls && got.tokens === 0,
+      `${at}: ＋ Make token and Cancel whole in the Bank's menu, which doesn't scroll, the list put away (${JSON.stringify(got)})`,
+    );
+  }
+  await tb.getByRole('button', { name: 'Cancel' }).click();
+  await tb.waitFor({ state: 'detached' });
+  if (nine) assert((await menu.locator('[data-bank-token]').count()) > 0, `${at}: Cancel brings the list back`);
+  await page.keyboard.press('Escape');
+  await menu.waitFor({ state: 'detached' });
 }
 
 /**
@@ -584,6 +631,9 @@ async function walk(page, tag, n) {
     // A player's menu and the character's menu (check 7 in one window).
     await menu(page, `${at}, a player's menu`, stage, box.locator('[data-host-players] > [data-player-row]').first(), w === 1280 && h === 720);
     await menu(page, `${at}, the character's menu`, stage, box.locator('[data-objects-line] .obj', { hasText: 'Merchant' }), w === 1280 && h === 720);
+
+    // 🏦 Bank, ＋ New token… open (check 9 in one window at 1280×720).
+    await bank(page, at, stage, !audience && w === 1280 && h === 720);
 
     // Back to nothing selected, by the keys again (Esc would offer “↩ Select them again” for 5 s, at the next size).
     for (let i = 1; i <= n; i++) await page.keyboard.press(String(i));
