@@ -420,9 +420,9 @@ try {
     await ctx.close();
   }
 
-  section('1c. Eight players named Player 1 to 8, one window: three to a row, never a scrolling box of their own');
+  section('1c. Eight players named Player 1 to 8, one window, walking (no turns, so no blue button): three to a row, never a scrolling box of their own');
   {
-    const { ctx, page } = await start(8, 1280, 800, false, true, false, defaultNames);
+    const { ctx, page } = await start(8, 1280, 800, false, false, false, defaultNames);
     await nextRound(page, 'Adventure');
     const rpgChips = hostPanelIn(page).locator('.rh .side > [data-host-players]');
     await rpgChips.waitFor();

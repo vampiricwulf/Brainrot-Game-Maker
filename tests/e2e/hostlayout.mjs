@@ -3356,6 +3356,8 @@ try {
           h: Math.round(r.height),
           whole: r.top >= 0 && r.bottom <= innerHeight + 0.5,
           free: !!hit && e.contains(hit),
+          // (What covers it, when something does.)
+          ...(hit && !e.contains(hit) ? { by: `${hit.tagName} ${hit.className}`.trim() } : {}),
         };
       }, sel);
     /** Every chip whole, inside its box and the window. @param {import('playwright-core').Page} pg */

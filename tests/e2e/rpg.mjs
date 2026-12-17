@@ -1074,22 +1074,30 @@ async function bigWorld() {
   await host.keyboard.press('ArrowUp');
   await host.waitForTimeout(800);
   assert(!southOf.includes('Village') && (await there()).includes('Village'), `the arrow keys move the party (↓ to ${southOf}, ↑ back)`);
-  // The RPG box, the pad first: the selection line, then the pad and the minimap with the box's right half beside them:
-  // the players' chips first, then the Objects here line with ✎ Improvise's button at its end, then its tools (open until
-  // the host folds them, so ✎ Edit screen is in sight) (HOST-UX-SPEC 4.2).
+  // The RPG box, the pad first: the pad and the minimap (first in the markup, so first in Tab's order), then the rest
+  // (the selection line among it), the players' chips, then the Objects here line with ✎ Improvise's button at its end,
+  // then its tools (open until the host folds them, so ✎ Edit screen is in sight) (HOST-UX-SPEC 4.2).
   const rhParts = await host
-    .locator('.rh')
-    .evaluate((r) => [...r.children].flatMap((c) => ('rpgSel' in c.dataset ? ['sel'] : c.classList.contains('main') ? ['pad'] : [])));
+    .locator('.rh > .lay')
+    .evaluate((r) =>
+      [...r.children].flatMap((c) =>
+        c.classList.contains('nav') ? ['pad'] : c.classList.contains('rest') ? (c.querySelector('[data-rpg-sel]') ? ['rest+sel'] : ['rest']) : [],
+      ),
+    );
   const sideParts = await host
     .locator('.rh .side')
     .evaluate((r) =>
       [...r.children].flatMap((c) =>
-        'hostPlayers' in c.dataset ? ['chips'] : 'objectsLine' in c.dataset ? ['objects'] : 'improvise' in c.dataset ? ['improvise'] : [],
+        'hostPlayers' in c.dataset
+          ? ['chips']
+          : c.classList.contains('things')
+            ? [...c.children].flatMap((t) => ('objectsLine' in t.dataset ? ['objects'] : 'improvise' in t.dataset ? ['improvise'] : []))
+            : [],
       ),
     );
   const improvToggle = host.locator('.rh [data-objects-line]').getByRole('button', { name: /✎ Improvise/ });
   assert(
-    rhParts.join() === 'sel,pad' && sideParts.join() === 'chips,objects,improvise' && (await improvToggle.getAttribute('aria-expanded')) === 'true',
+    rhParts.join() === 'pad,rest+sel' && sideParts.join() === 'chips,objects,improvise' && (await improvToggle.getAttribute('aria-expanded')) === 'true',
     `the RPG box: the pad first, the chips, Objects here with ✎ Improvise at its end, its tools open (${rhParts.join()} · ${sideParts.join()})`,
   );
   // Folded, one line (its ✎ Edit screen gone); a click opens it again, in the same place.
