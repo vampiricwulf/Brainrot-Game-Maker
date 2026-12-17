@@ -26,6 +26,9 @@ import {
   moverSliceNoNumber,
   moverSliceWords,
   moverUp,
+  moverDiceName,
+  putMoverAway,
+  setMover,
   offBoard,
   markPassRan,
   passOwed,
@@ -1480,5 +1483,112 @@ describe('board game: a token’s ▶ Spend that moves keeps the turn’s roll (
     bs().last = { playerId: 'a', passed: [], landed: round.spaces[1].id, turn: 0, extra: 1 as unknown as true };
     migrateSession(session, game);
     expect(bs().last?.extra).toBeUndefined();
+  });
+});
+
+describe('board game: Move by while hosting (setMover)', () => {
+  function board() {
+    const game = newGame();
+    game.players = [{ id: 'a', name: 'Ann', color: '#e6194b' }];
+    const wheel = newWheel('Steps wheel', ['1', '2', '3']);
+    const prizes = newWheel('Prizes', ['Cake', 'Pie']);
+    game.wheels.push(wheel, prizes);
+    const round = newBoardGameRound('Board');
+    game.rounds.push(round);
+    const session = newSession(game);
+    goToRound(session, game, 0);
+    const live = newLive();
+    return { game, round, session, live, wheel, prizes };
+  }
+  /** The roll or spin on screen, landed. */
+  function land(live: ReturnType<typeof newLive>): void {
+    const o = live.overlay?.kind === 'scoreboard' ? live.overlay.under : live.overlay;
+    if (o?.kind === 'dice') o.startedAt -= o.duration;
+    if (o?.kind === 'wheel' && o.spin) o.spin.startedAt -= o.spin.duration;
+  }
+
+  it('one named step; the same mover is no step; the new dice roll; Undo puts it back', () => {
+    const { game, round, session, live } = board();
+    expect(setMover(game, session, live, { kind: 'dice', dice: '2d6' })).toBeNull();
+    expect(session.actionLog?.map((a) => a.text)).toEqual(['Move by: 🎲 2d6 (was 🎲 d6)']);
+    expect(setMover(game, session, live, { kind: 'dice', dice: '2d6' })).toBeNull();
+    expect(session.actionLog).toHaveLength(1);
+    expect(moverDiceName(game, round)).toBe('2d6');
+    rollMover(game, session, live);
+    expect(live.overlay?.kind === 'dice' && live.overlay.roll?.dice.length).toBe(2);
+    undoAction(session, game);
+    expect(round.mover).toEqual({ kind: 'dice', dice: 'd6' });
+  });
+
+  it('not while the round’s own dice roll', () => {
+    const { game, round, session, live } = board();
+    rollMover(game, session, live);
+    expect(setMover(game, session, live, { kind: 'dice', dice: 'd20' })).toBe('Still rolling: wait for it to land');
+    expect([round.mover, session.actionLog ?? []]).toEqual([{ kind: 'dice', dice: 'd6' }, []]);
+  });
+
+  it('a landed roll of the round’s own is put away, whatever changed', () => {
+    const { game, round, session, live, wheel } = board();
+    rollMover(game, session, live);
+    land(live);
+    setMover(game, session, live, { kind: 'dice', dice: 'd20' });
+    expect(live.overlay).toBeNull();
+    rollMover(game, session, live);
+    land(live);
+    setMover(game, session, live, { kind: 'wheel', wheel: wheel.id });
+    expect(live.overlay).toBeNull();
+    expect(round.mover).toEqual({ kind: 'wheel', wheel: wheel.id });
+  });
+
+  it('under the scores: the roll goes from under them, the scores stay', () => {
+    const { game, session, live, wheel } = board();
+    rollMover(game, session, live);
+    land(live);
+    toggleScoreboard(live);
+    setMover(game, session, live, { kind: 'wheel', wheel: wheel.id });
+    expect(live.overlay?.kind).toBe('scoreboard');
+    expect(live.overlay?.kind === 'scoreboard' && live.overlay.under).toBeUndefined();
+  });
+
+  it('a movement wheel landed, then dice: it goes, and nothing waits for it', () => {
+    const { game, session, live, wheel } = board();
+    setMover(game, session, live, { kind: 'wheel', wheel: wheel.id });
+    rollMover(game, session, live);
+    land(live);
+    setMover(game, session, live, { kind: 'dice', dice: 'd6' });
+    expect(live.overlay).toBeNull();
+    expect(sideWaits(game, session, live)).toBeNull();
+  });
+
+  it('a side roll stays through dice for other dice and dice for a wheel', () => {
+    const { game, session, live, wheel } = board();
+    rollDice(live, session, quickDice(6, 1));
+    land(live);
+    const side = live.overlay;
+    setMover(game, session, live, { kind: 'dice', dice: 'd20' });
+    setMover(game, session, live, { kind: 'wheel', wheel: wheel.id });
+    expect(live.overlay).toBe(side);
+  });
+
+  it('one space a turn: D says so', () => {
+    const { game, session, live } = board();
+    setMover(game, session, live, { kind: 'step' });
+    expect(rollMover(game, session, live)).toMatch(/^This board moves one space at a time/);
+  });
+
+  it('putMoverAway alone: a side wheel and a side roll stay; the round’s own wheel goes only while the round moves by it', () => {
+    const { round, session, live, wheel, prizes } = board();
+    openWheel(live, session, prizes);
+    putMoverAway(round, live);
+    expect(live.overlay?.kind).toBe('wheel');
+    rollDice(live, session, quickDice(6, 1));
+    putMoverAway(round, live);
+    expect(live.overlay?.kind).toBe('dice');
+    openWheel(live, session, wheel);
+    putMoverAway(round, live);
+    expect(live.overlay?.kind).toBe('wheel');
+    round.mover = { kind: 'wheel', wheel: wheel.id };
+    putMoverAway(round, live);
+    expect(live.overlay).toBeNull();
   });
 });

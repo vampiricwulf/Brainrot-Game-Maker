@@ -37,6 +37,8 @@ import {
   goOnCheck,
   hostPanelIn,
   launchChromium,
+  logIn,
+  logRowsIn,
   mainButton,
   mainLabel,
   openGameFile,
@@ -230,6 +232,27 @@ writeFileSync(
   }),
 );
 
+// Move by while hosting (flow 10): the ring, moving by a typed d6, with a Steps wheel of 1 to 3 that lands in a second.
+const moveByFile = resultsPath('boardturn-moveby.json');
+writeFileSync(
+  moveByFile,
+  JSON.stringify({
+    ...game,
+    id: 'g_boardturn_moveby',
+    title: 'Board Move by',
+    rounds: [{ ...game.rounds[0], mover: { kind: 'dice', dice: 'd6' } }],
+    dice: [],
+    wheels: [
+      {
+        id: 'w_steps',
+        name: 'Steps wheel',
+        segments: ['1', '2', '3'].map((label, i) => ({ id: `ws${i}`, label, color: ['#e6194b', '#3cb44b', '#4363d8'][i], weight: 1 })),
+        spinDurationMs: 1000,
+        removeAfterLanding: false,
+      },
+    ],
+  }),
+);
 const browser = await launchChromium();
 const errors = [];
 
@@ -706,6 +729,161 @@ try {
     await page.keyboard.press('d');
     await mainButton(page, /^▶ Move Bob: 2$/).waitFor();
     assert(true, 'Boots’ ▶ Spend 1 on Bob’s menu moves him, then D still rolls: ▶ Move Bob: 2');
+    assert(errors.length === 0, `no page errors (${errors.join(' | ')})`);
+    await ctx.close();
+  }
+  {
+    section('Move by while hosting: other dice, your own, one space a turn, a wheel; Ctrl+Z; nothing else moves');
+    const { ctx, page } = await host('moveby', moveByFile);
+    const banner = stageBoxIn(page).locator('.turn-banner');
+    await banner.filter({ hasText: 'Ann' }).waitFor();
+    const box = hostPanelIn(page).locator('[data-move-by]');
+    const moveBy = box.getByRole('combobox', { name: 'Move by' });
+    const says = () => moveBy.evaluate((s) => /** @type {HTMLSelectElement} */ (s).selectedOptions[0]?.text);
+    const slot = hostPanelIn(page).locator('.bh [data-step]');
+    const slotSays = () => slot.innerText().then((t) => t.replace(/\s+/g, ' ').trim());
+    const dice = stageBoxIn(page).locator('.die');
+    const wheelUp = stageBoxIn(page).locator('.wheel');
+    const undoSays = () => hostPanelIn(page).locator('.fixed').getByRole('button', { name: /Undo/ }).first().getAttribute('title');
+    const pieces = () =>
+      stageBoxIn(page)
+        .locator('.tok.on-board')
+        .evaluateAll((ts) =>
+          ts.map((t) => `${t.getAttribute('data-player-id')}@${/** @type {HTMLElement} */ (t).style.left},${/** @type {HTMLElement} */ (t).style.top}`).join(),
+        );
+    const stageBox = () => stageBoxIn(page).evaluate((s) => JSON.stringify(s.getBoundingClientRect()));
+    const stageAtFirst = await stageBox();
+
+    assert((await says()) === '🎲 d6', `the turn box has Move by, saying 🎲 d6 (${await says()})`);
+    await moveBy.selectOption('std:2d6');
+    await until(async () => (await slotSays()).startsWith('🎲 Roll 2d6'));
+    const told = await toastsIn(page).allInnerTexts();
+    assert(
+      told.some((t) => t.includes('Move by: 🎲 2d6 (was 🎲 d6)') && t.includes('tonight only')),
+      `🎲 2d6: the slot says 🎲 Roll 2d6, and a toast says tonight only (${told.join(' | ')})`,
+    );
+    await page.keyboard.press('l');
+    await logRowsIn(logIn(page)).first().waitFor();
+    const lastStep = await logRowsIn(logIn(page)).first().locator('.words').innerText();
+    assert(lastStep.includes('Move by: 🎲 2d6 (was 🎲 d6)'), `📜 Log's last step is the change (${lastStep})`);
+    await page.keyboard.press('l');
+    await logIn(page).waitFor({ state: 'detached' });
+
+    await page.keyboard.press('d');
+    await until(async () => (await dice.count()) === 2);
+    assert(true, 'D rolls two dice');
+    await until(async () => (await slotSays()).startsWith('▶ Move'), 6000);
+    // (The roll put away for what follows: Move by puts the round's own landed roll away.)
+    await moveBy.selectOption('std:d6');
+    await until(async () => (await dice.count()) === 0);
+    await page.getByLabel('Steps').fill('');
+    await page.getByLabel('Steps').blur();
+
+    // Your own dice: refused text stays in the box with the reason; good dice are taken; typing is never the show's keys.
+    const stepsBefore = await undoSays();
+    const at = await pieces();
+    await moveBy.selectOption('type');
+    const own = box.getByLabel('Your own dice');
+    await own.waitFor();
+    await own.pressSequentially('banana');
+    await own.press('Enter');
+    await box.locator('[role="status"]', { hasText: 'Use dice like d20 or 2d6: 1–20 dice of 2–1000 sides' }).waitFor();
+    assert(
+      (await slotSays()).startsWith('🎲 Roll d6') && (await undoSays()) === stepsBefore,
+      '“banana” is refused, with the reason: the slot unchanged, no step',
+    );
+    const stageTyping = await stageBox();
+    await own.fill('');
+    await own.pressSequentially('3d4');
+    await own.press('Enter');
+    await until(async () => (await slotSays()).startsWith('🎲 Roll 3d4'));
+    assert(
+      (await says()) === '🎲 3d4' && (await own.count()) === 0 && (await dice.count()) === 0 && (await pieces()) === at,
+      `“3d4” and Enter: 🎲 Roll 3d4, Move by says 🎲 3d4; typing it rolled nothing and moved nobody (${await says()})`,
+    );
+    assert(!(await hostPanelIn(page).locator('[data-host-players] [aria-pressed="true"]').count()), 'and selected nobody');
+
+    // One space a turn, then a wheel, then back to a d6.
+    await moveBy.selectOption('step');
+    await until(async () => !(await slot.count()));
+    const bannerStep = await banner.innerText();
+    assert(
+      !bannerStep.includes('🎲') && !(await page.getByLabel('Steps').count()),
+      `👣 One space a turn: no slot, no Steps, no 🎲 on the banner (${bannerStep})`,
+    );
+    await moveBy.selectOption({ label: '🎡 Steps wheel' });
+    await until(async () => (await slotSays()).startsWith('🎡 Spin'));
+    assert(true, '🎡 Steps wheel: the slot says 🎡 Spin');
+    await moveBy.selectOption('std:d6');
+    await until(async () => (await says()) === '🎲 d6');
+
+    // Ctrl+Z, a step at a time: each Move by back in turn, to the first.
+    const back = [];
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.press('Control+z');
+      await sleep(150);
+      back.push(await says());
+    }
+    assert(
+      back.join(' | ') === '🎡 Steps wheel | 👣 One space a turn (pick the way) | 🎲 3d4 | 🎲 d6 | 🎲 2d6 | 🎲 d6',
+      `Ctrl+Z takes each back in turn, to the first (${back.join(' | ')})`,
+    );
+
+    // While the round's dice roll, Move by can't be changed.
+    await page.keyboard.press('d');
+    await until(async () => (await dice.count()) === 1);
+    assert(await moveBy.isDisabled(), 'while the dice roll, Move by is greyed');
+    await until(async () => (await moveBy.isEnabled()) && (await slotSays()).startsWith('▶ Move Ann'), 6000);
+    const rolled = (await slotSays()).match(/: (\d+)/)?.[1];
+    await moveBy.selectOption({ label: '🎡 Steps wheel' });
+    await until(async () => (await dice.count()) === 0);
+    assert((await page.getByLabel('Steps').inputValue()) === rolled, `a landed d6, then 🎡 Steps wheel: the dice go, Steps keeps ${rolled}`);
+    await page.getByLabel('Steps').fill('9');
+    await page.getByLabel('Steps').blur();
+    await moveBy.selectOption('std:d20');
+    assert((await slotSays()).startsWith('▶ Move Ann: 9'), `then 🎲 d20 with 9 typed: the slot still moves Ann 9 (${await slotSays()})`);
+    await moveBy.selectOption('step');
+    await until(async () => !(await page.getByLabel('Steps').count()));
+    await hostPanelIn(page).locator('[data-next]').click({ button: 'right' });
+    await page.getByRole('menu').getByRole('menuitem').first().waitFor();
+    const menu = (await page.getByRole('menu').getByRole('menuitem').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+    await page.keyboard.press('Escape');
+    // (The blue button's one space is “▶ Move Ann: 1”: what's gone is the 9 typed.)
+    assert(
+      menu.some((t) => t.startsWith('▶ Move')) && !menu.some((t) => t.includes('Ann: 9')),
+      `then one space a turn: Steps goes, and the keys no longer say the count typed (${menu.join(' | ')})`,
+    );
+
+    // A d6, then a wheel spun, then Ctrl+Z: the wheel goes with the step, and D rolls the d6 again.
+    await moveBy.selectOption('std:d6');
+    await until(async () => (await says()) === '🎲 d6');
+    await moveBy.selectOption({ label: '🎡 Steps wheel' });
+    await until(async () => (await says()) === '🎡 Steps wheel');
+    await page.keyboard.press('w');
+    await wheelUp.first().waitFor();
+    await until(async () => (await slotSays()).startsWith('▶ Move Ann'), 6000);
+    await page.keyboard.press('Control+z');
+    await until(async () => (await says()) === '🎲 d6');
+    assert(
+      await until(async () => !(await wheelUp.count()), 3000),
+      `Ctrl+Z after the wheel landed: back to 🎲 d6, and the wheel is gone from the stage (${await wheelUp.count()})`,
+    );
+    await page.keyboard.press('d');
+    await until(async () => (await dice.count()) === 1);
+    const waits = await toastsIn(page).allInnerTexts();
+    assert(!waits.some((t) => t.includes('away first')), `and D rolls the d6, nothing waiting on a wheel (${waits.join(' | ')})`);
+    await until(async () => (await slotSays()).startsWith('▶ Move Ann'), 6000);
+
+    // The select focused: Enter and → are its, not the show's.
+    const still = await pieces();
+    await moveBy.focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowRight');
+    await sleep(600);
+    assert((await pieces()) === still, 'with Move by focused, Enter and → move nobody');
+
+    const stageAfter = await stageBox();
+    assert(stageAtFirst === stageTyping && stageTyping === stageAfter, `the stage keeps its size (${stageAtFirst} · ${stageTyping} · ${stageAfter})`);
     assert(errors.length === 0, `no page errors (${errors.join(' | ')})`);
     await ctx.close();
   }

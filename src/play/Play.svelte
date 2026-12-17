@@ -405,6 +405,7 @@
     moverResult,
     moverSliceNoNumber,
     moverSliceWords,
+    putMoverAway,
     rollMover,
     setSpaceShown,
     runSpace,
@@ -4750,6 +4751,20 @@
    * One Undo: whichever came last, a score change or a step (an RPG or board-game move, an item, a tile marked played, the
    * picker, a Players or Final change). Returns what it took back, or null with nothing to undo.
    */
+  /**
+   * An Undo or Redo of a step that changes what the board moves by (its `mover:` part): the round's own roll or spin on
+   * screen goes first, as Move by's change puts it away (a movement wheel left up would be a side wheel blocking D).
+   */
+  function moverStepFollow(json: string | undefined): void {
+    const { round } = boardNow(game, session);
+    if (!round || !json) return;
+    try {
+      if (Object.keys(JSON.parse(json) as Record<string, unknown>).some((k) => k.startsWith('mover:'))) putMoverAway(round, app.live);
+    } catch {
+      // (Not a step's parts: nothing to follow.)
+    }
+  }
+
   function undoOnce(): string | null {
     // (An item being dragged: the drag ends first, as its own step, and that's the one taken back.)
     endStageDrag();
@@ -4759,6 +4774,7 @@
     if (next?.log === 'action') {
       const was = session.partner?.stage;
       const clueWas = openNow();
+      moverStepFollow(session.actionLog?.at(-1)?.before);
       const a = undoAction(session, game)!;
       // (A board game's landing it brings back is never run by itself: HOST-UX-SPEC 3.3.)
       midgame.seeLanding();
@@ -4818,6 +4834,7 @@
     if (redoFrom(session, undone) === 'action') {
       const was = session.partner?.stage;
       const clueWas = openNow();
+      moverStepFollow(session.actionRedo?.at(-1)?.after);
       const a = redoAction(session, game);
       midgame.seeLanding();
       pairClockFollow(was);

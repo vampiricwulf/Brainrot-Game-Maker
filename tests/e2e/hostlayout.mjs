@@ -1033,6 +1033,15 @@ try {
     reachSide <= 96 && reachSide >= -40,
     `beside the stage at 1280×720, the turn box's slot is within 96 px of the blue button, above it (${reachSide} px)`,
   );
+  // Move by's typing box open (✎ Type your own dice…): it adds a line before the slot, so the slot stays where it was.
+  await p2.locator('.bh [data-move-by] select').selectOption('type');
+  await p2.getByLabel('Your own dice').waitFor();
+  const reachTyping = await turnReach(p2);
+  assert(
+    reachTyping <= 96 && reachTyping >= -40,
+    `beside the stage, with Move by's typing box open, the slot is still within 96 px of the blue button (${reachTyping} px)`,
+  );
+  await p2.locator('.bh [data-move-by]').getByRole('button', { name: 'Cancel' }).click();
   assert(inRpg.x === inBg.x && inRpg.y === inBg.y, `🚪 Exit is in the same place in RPG and board-game rounds (${inRpg.x},${inRpg.y})`);
   assert(inBg.right - inBg.x < 4 && inBg.bottom - inBg.y < 4, 'in the fixed bar’s bottom-right cell');
   // The bar beside the stage, the scores window open (its ●), at 1280×720 and 1093×526: ↶ Undo and ↷ Redo keep their

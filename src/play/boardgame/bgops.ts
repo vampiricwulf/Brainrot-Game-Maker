@@ -8,6 +8,7 @@ import {
   movePlayer,
   moverPreset,
   moverWheelNoNumbers,
+  moverWords,
   nextTurn,
   markByHand,
   sendTo,
@@ -18,7 +19,17 @@ import {
   turnPlayed,
   unrevealed,
 } from '../../lib/boardgame';
-import { isBoardGame, type Action, type BoardGameRound, type BoardGameState, type BoardSpace, type BoardZone, type Game, type Session } from '../../lib/model';
+import {
+  isBoardGame,
+  type Action,
+  type BoardGameRound,
+  type BoardGameState,
+  type BoardSpace,
+  type BoardZone,
+  type Game,
+  type Mover,
+  type Session,
+} from '../../lib/model';
 import { askedUp, nameList, stepOf } from '../../lib/session';
 import { logged } from '../../lib/toolset';
 import { setShown, spaceSeen, winHidden, type SpaceSeen } from '../../lib/hidden';
@@ -746,6 +757,33 @@ export function rollMover(game: Game, session: Session, live: Live): string | nu
     rollDice(live, session, quickDice(d.sides, d.count, moverDiceName(game, round)), true);
   }
   return forTurn(session, live, bs);
+}
+
+/** The round's own roll or spin on screen (under the scores too) put away: Move by changed what it was rolled for. */
+export function putMoverAway(round: BoardGameRound, live: Live): void {
+  const o = toolOverlay(live);
+  if (!isMover(round, o)) return;
+  if (live.overlay === o) live.overlay = null;
+  else if (live.overlay?.kind === 'scoreboard') live.overlay.under = undefined;
+}
+
+/**
+ * The host's Move by, mid-game (SEVEN-CHANGES-SPEC §1.5): what the round moves by from now to its end (tonight only),
+ * one step. The round's own roll or spin on screen is put away, as a move puts it away (a side roll stays). Why not, or
+ * null.
+ */
+export function setMover(game: Game, session: Session, live: Live, mover: Mover): string | null {
+  const { round } = boardNow(game, session);
+  if (!round) return 'No board';
+  if (JSON.stringify(mover) === JSON.stringify(round.mover)) return null;
+  const o = toolOverlay(live);
+  if (isMover(round, o) && o && Date.now() < overlayDoneAt(o)) return `Still ${o.kind === 'wheel' ? 'spinning' : 'rolling'}: wait for it to land`;
+  const text = `Move by: ${moverWords(game, mover)} (was ${moverWords(game, round.mover)})`;
+  // (Read with the round's mover as it is now: after the change a roll on screen would count as something else.)
+  putMoverAway(round, live);
+  logged(session, text, () => (round.mover = mover), game);
+  announce(text);
+  return null;
 }
 
 /** The move's roll (or spin) is the turn player's: the roll log says so, as "This was for" would (null, for rollMover). */
