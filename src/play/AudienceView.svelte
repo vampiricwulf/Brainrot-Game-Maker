@@ -6,7 +6,7 @@
 <script lang="ts">
   import { calmHere, fade as fadeIn, fly as flyIn, scale as scaleIn } from '../lib/motion.svelte';
   import { ScoreTicker } from './scoretick.svelte';
-  import { buzzersReopened } from './stagewords';
+  import { buzzersReopened, passedLine } from './stagewords';
   import type { ScaleParams, TransitionConfig } from 'svelte/transition';
   import { textOn } from '../lib/colors';
   import { followClueLook } from '../lib/cluetext';
@@ -464,8 +464,14 @@
    */
   const reopened = $derived.by(() => {
     const r = own ? null : buzzersReopened(session, live);
-    return r?.flatMap((x) => (byId[x.id] ? [{ p: byId[x.id], out: x.out }] : [])) ?? null;
+    return r?.flatMap((x) => (byId[x.id] ? [{ p: byId[x.id], out: x.out, passed: !!x.passed }] : [])) ?? null;
   });
+  /**
+   * Phone buzzers: who passed on the open clue, a line in the top band ("⏭ Passed" and their chips; more than 8, the
+   * count; "⏭ Everyone passed"). It gives way to "Ann is answering", and inside "🔔 Buzzers open" a passed player is dimmed.
+   */
+  const passedNow = $derived(own ? null : passedLine(session, live));
+  const passedChips = $derived(passedNow && passedNow.ids.length <= 8 ? passedNow.ids.flatMap((id) => (byId[id] ? [byId[id]] : [])) : []);
   // (Not once the answer is on screen: the host picking who gets the points isn't someone answering.)
   // (The tiebreaker's too: a tied player who buzzed in on their phone, or was picked.)
   const answering = $derived(
@@ -518,6 +524,7 @@
     const pill =
       answering ||
       reopened ||
+      passedNow ||
       buzzNow ||
       (session.phase === 'clue' && session.dd?.stage === 'question' && ddPlayer) ||
       ptBadge ||
@@ -1020,6 +1027,7 @@
               {game}
               {session}
               phones={live.phones}
+              passed={live.passed}
               onpicker={shopBuyer === undefined ? onpicker : undefined}
               host={!!onact}
               reserve={barReserve}
@@ -1196,7 +1204,17 @@
           <div class="final-sub">Make your wagers…</div>
           <!-- The scores stay up while players decide what to wager (a ✔ once a wager is in). -->
           {#if bar !== 'hidden'}<div class="score-area"
-              ><ScoreBar {game} {session} phones={live.phones} host={!!onact} lit={null} {ticks} pops={live.pops} top={bar === 'top'} /></div
+              ><ScoreBar
+                {game}
+                {session}
+                phones={live.phones}
+                passed={live.passed}
+                host={!!onact}
+                lit={null}
+                {ticks}
+                pops={live.pops}
+                top={bar === 'top'}
+              /></div
             >{/if}
         {:else if session.finalStep === 'question'}
           {#if finalRound}
@@ -1290,6 +1308,7 @@
                 {game}
                 {session}
                 phones={live.phones}
+                passed={live.passed}
                 onpicker={onspotlight}
                 hint="Click to spotlight this player (right-click: judge them)"
                 host={!!onact}
@@ -1397,17 +1416,32 @@
 
   {#if answering}
     <AnsweringPlate player={answering} by={live.buzz?.by} />
+  {:else if passedNow?.all}
+    <!-- Every player still able to buzz passed (on their phones): nobody will take it. -->
+    <div class="everyone passedline" data-passed-line="all" in:fly={{ y: -60, duration: 250 }}>⏭ Everyone passed</div>
   {:else if reopened}
-    <!-- The buzzers open again after a miss: who may still buzz, and who missed it (struck through, in words too). -->
+    <!-- The buzzers open again after a miss: who may still buzz, and who missed it (struck through, in words too); one who
+         passed on their phone, dimmed. -->
     <div class="everyone reopened" data-buzzers-open in:fly={{ y: -60, duration: 250 }}>
       <span>🔔 Buzzers open</span>
-      {#each reopened as { p, out } (p.id)}
-        {#if out}<s class="who out" style:background={p.color} style:color={textOn(p.color)} title="{p.name} missed it">{p.name}</s>{:else}<span
-            class="who"
+      {#each reopened as { p, out, passed } (p.id)}
+        {#if out}<s class="who out" style:background={p.color} style:color={textOn(p.color)} title="{p.name} missed it">{p.name}</s>{:else if passed}<span
+            class="who passed"
             style:background={p.color}
-            style:color={textOn(p.color)}>{p.name}</span
-          >{/if}
+            style:color={textOn(p.color)}
+            title="{p.name} passed">⏭ {p.name}</span
+          >{:else}<span class="who" style:background={p.color} style:color={textOn(p.color)}>{p.name}</span>{/if}
       {/each}
+    </div>
+  {:else if passedNow}
+    <!-- Who passed on their phones while the clue is open: their chips (more than 8: the count alone). -->
+    <div class="everyone reopened passedline" data-passed-line in:fly={{ y: -60, duration: 250 }}>
+      {#if passedNow.ids.length <= 8}
+        <span>⏭ Passed</span>
+        {#each passedChips as p (p.id)}<span class="who" style:background={p.color} style:color={textOn(p.color)}>{p.name}</span>{/each}
+      {:else}
+        <span>⏭ Passed {passedNow.ids.length} of {passedNow.of}</span>
+      {/if}
     </div>
   {:else if baseRound}
     <!-- A ✍ clue (everyone answers) or the ✍ tiebreaker (its tied players, by name): who answers on their phone; a dot per
@@ -1577,7 +1611,7 @@
   {#if buzzNow}
     <div class="buzz-now" data-buzz-now aria-hidden="true">
       <!-- (Not after a miss: "🔔 Buzzers open" says it there, with who may still buzz.) -->
-      {#if !reopened}{#key live.buzz?.armId}<div class="bn-pill" in:scale={{ start: 0.6, duration: 250 }}>🔔 Buzz now!</div>{/key}{/if}
+      {#if !reopened && !passedNow}{#key live.buzz?.armId}<div class="bn-pill" in:scale={{ start: 0.6, duration: 250 }}>🔔 Buzz now!</div>{/key}{/if}
     </div>
   {/if}
 
@@ -2142,6 +2176,9 @@
     opacity: 0.45;
     text-decoration: line-through;
     text-decoration-thickness: 5px;
+  }
+  .everyone .who.passed {
+    opacity: 0.45;
   }
   .everyone .dots,
   .partner-badge .dots {

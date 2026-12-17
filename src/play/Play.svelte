@@ -1128,6 +1128,19 @@
       else delete app.live.phones;
     });
   });
+  // Who passed on the open clue (phone buzzers): their plates wear ⏭, and the stage says so while the clue is open. Not
+  // once the answer is up or the clue is answered right (the room's passes outlive both).
+  $effect(() => {
+    const ids =
+      session.revealed || (buzz.phase === 'closed' && buzz.done) ? [] : session.players.map((p) => p.id).filter((id) => passed.some((x) => x.seatId === id));
+    void app.live;
+    untrack(() => {
+      const was = app.live.passed ?? [];
+      if (ids.length === was.length && ids.every((x, i) => x === was[i])) return;
+      if (ids.length) app.live.passed = ids;
+      else delete app.live.passed;
+    });
+  });
   // 🎭 A place the room no longer lists (a seat freed or kicked, Change player on its phone, someone off their team) goes
   // from the deal's phones when its cards went: a phone there next is new, counted as one that came after, a part or
   // not. Only from a list the room sent since its welcome (until then it's the one before a reconnect, or none).

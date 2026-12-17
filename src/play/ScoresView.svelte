@@ -59,6 +59,7 @@
           reserve={live.timer && !clear ? CLOCK : 0}
           ticks={wagersIn(session)}
           phones={live.phones}
+          passed={live.passed}
           pops={live.pops}
           lit={session.phase === 'final'
             ? session.finalStep === 'reveal'

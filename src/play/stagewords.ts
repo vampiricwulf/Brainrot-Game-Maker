@@ -66,11 +66,32 @@ export function stageWords(session: Session, game: Game, live: Live): { key: str
  * while they're open and nobody is answering, its answer not up and nothing over the stage. null: not now (a clue just
  * opened, a Daily Double, a partner clue's steal, which says it its own way, ✍ Everyone answers).
  */
-export function buzzersReopened(session: Session, live: Live): { id: string; out: boolean }[] | null {
+export function buzzersReopened(session: Session, live: Live): { id: string; out: boolean; passed?: true }[] | null {
   const b = live.buzz;
   if (session.phase !== 'clue' || session.revealed || session.dd || session.partner || live.answers || live.overlay || live.cover) return null;
   if (!b || b.phase !== 'armed' || b.answering || !b.lockedOut.length) return null;
-  return session.players.map((p) => ({ id: p.id, out: b.lockedOut.includes(p.id) }));
+  // (Passed, on phones: only for one still able to buzz; a miss stays a miss.)
+  const passed = live.passed ?? [];
+  return session.players.map((p) => {
+    const out = b.lockedOut.includes(p.id);
+    return !out && passed.includes(p.id) ? { id: p.id, out, passed: true as const } : { id: p.id, out };
+  });
+}
+
+/**
+ * Who passed on the open clue, for the stage's line: the players who did (in their order), `of` how many players, and
+ * `all` once every player still able to buzz has (as the panel's everyonePassed: goon.ts). null: nobody passed, or
+ * not now (someone is answering, the answer is up, something is over the stage, a Daily Double, a partner clue, ✍).
+ */
+export function passedLine(session: Session, live: Live): { ids: string[]; of: number; all: boolean } | null {
+  const b = live.buzz;
+  if (session.phase !== 'clue' || session.revealed || session.dd || session.partner || live.answers || live.overlay || live.cover) return null;
+  if (!b || b.phase === 'lobby' || b.phase === 'answering' || b.answering || (b.phase === 'closed' && b.done)) return null;
+  const passed = live.passed ?? [];
+  const ids = session.players.map((p) => p.id).filter((id) => passed.includes(id));
+  if (!ids.length) return null;
+  const all = ids.some((id) => !b.lockedOut.includes(id)) && session.players.every((p) => passed.includes(p.id) || b.lockedOut.includes(p.id));
+  return { ids, of: session.players.length, all };
 }
 
 /**
