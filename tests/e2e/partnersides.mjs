@@ -205,6 +205,20 @@ try {
     0,
     'no split tick with each for themselves and partners picked',
   );
+  // (Buzzing, each for themselves: the hint says who buzzes, whichever part the picker plays.)
+  await buzzTick.check();
+  const hint = page.locator('.partner-opts > .hint');
+  await page.getByRole('radio', { name: 'the partner' }).check();
+  assert(
+    await until(async () => (await hint.innerText()).includes('for themselves and the picker buzzes in to guess')),
+    `the others describing: the picker buzzes (${await hint.innerText()})`,
+  );
+  await page.getByRole('radio', { name: 'the picker' }).check();
+  assert(
+    await until(async () => (await hint.innerText()).includes('the others race to buzz in and guess')),
+    `the picker describing: the others buzz (${await hint.innerText()})`,
+  );
+  await buzzTick.uncheck();
   await page.locator('[data-partner-rivals]').selectOption('side');
   await sides.selectOption('one');
   await page.getByRole('button', { name: 'Done' }).click();

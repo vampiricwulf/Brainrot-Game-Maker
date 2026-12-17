@@ -28,6 +28,7 @@
   } from '../lib/model';
   import {
     lowerWord,
+    manyVerb,
     manyWord,
     partnerPart,
     partnerRules,
@@ -569,7 +570,9 @@
     {race
       ? 'When it’s picked, the picker races everyone else to answer: nobody describes, everyone buzzes, and the side of whoever gets it wins.'
       : buzzes && rules.rivals && sides !== 'one'
-        ? `When it’s picked, the picker ${rules.giver === 'picker' ? game.verb : 'guesses'} and the others race to buzz in and guess. Only whoever gets it scores.`
+        ? rules.giver === 'picker'
+          ? `When it’s picked, the picker ${game.verb} and the others race to buzz in and guess. Only whoever gets it scores.`
+          : `When it’s picked, the others each ${manyVerb(game.verb, true)} for themselves and the picker buzzes in to guess. Only whoever’s clue gets it scores.`
         : buzzes
           ? `When it’s picked, you send the 🤫 cards after the question shows; then the buzzers open for the ${guesserWord}, and whoever buzzes answers.`
           : sides === 'pick' && rules.rivals
