@@ -24,6 +24,9 @@ import {
   FINAL_GOES_TO,
   finalGoesToLabel,
   goesToLabel,
+  buzzVerb,
+  partsLine,
+  raceLine,
   moveCard,
   partnerRules,
   partnerSpot,
@@ -504,5 +507,25 @@ describe('who picked it, at the close', () => {
     setPartnerPicker(session, session.partner!, 'c');
     closeClue(session, g);
     expect(session.currentPickerId).toBe('d');
+  });
+});
+
+describe('the words of a clue whose guessers buzz in, and of a race', () => {
+  it('partsLine with buzz: 🔔 and "buzz to guess"; past as ever', () => {
+    const r = gameRules('describe');
+    expect(partsLine(r, { giver: 'Ann', guesser: 'Bob, Cat & Dan', guessers: true }, { icons: true, buzz: true })).toBe(
+      '🗣️ Ann describes → 🔔 Bob, Cat & Dan buzz to guess',
+    );
+    expect(partsLine(r, { giver: 'everyone else', guesser: 'Ann' }, { buzz: true })).toBe('everyone else describes → Ann buzzes to guess');
+    expect(partsLine(r, { giver: 'Ann', guesser: 'everyone', race: 'guesser' }, { icons: true, buzz: true })).toBe(
+      '🗣️ Ann describes → 🔔 everyone buzzes to guess',
+    );
+    expect(partsLine(r, { giver: 'Ann', guesser: 'Bob' }, { past: true, buzz: true })).toBe('Ann described → Bob guessed');
+    expect(buzzVerb(true)).toBe('buzz to guess');
+  });
+
+  it('raceLine', () => {
+    expect(raceLine({ picker: 'Ann', partner: 'everyone else' })).toBe('⚔ Ann vs everyone else: first right answer wins');
+    expect(raceLine({ picker: 'Ann', partner: 'everyone else' }, { past: true })).toBe('⚔ Ann vs everyone else: a race');
   });
 });

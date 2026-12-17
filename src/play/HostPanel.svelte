@@ -51,6 +51,7 @@
     answerShowing,
     awardOpen,
     clueMarks,
+    togetherLost,
     clueNameHere,
     clueScored,
     currentClueInfo,
@@ -106,6 +107,7 @@
     sidesOn,
     rivalsOn,
     sidesText,
+    raceOn,
     toName,
   } from '../lib/partner';
   import FinalControls from './host/FinalControls.svelte';
@@ -212,6 +214,7 @@
     onpartnertakeback = () => {},
     onpartnermemberspin = () => {},
     onpartnerjudge = () => {},
+    onpartnerwrong = () => {},
     oncardtakeback = () => {},
     onfinalstep,
     ontiebreaker,
@@ -396,6 +399,8 @@
     onpartnermemberspin?: () => void;
     /** ✔ Got it (true) or ✘ Missed (false) on a partner clue: both of the two in one step. */
     onpartnerjudge?: (got: boolean, winner?: string) => void;
+    /** ✘ Wrong guess on a partner clue whose guessers buzz in: that guesser alone (partner.svelte.ts partnerWrong). */
+    onpartnerwrong?: (id: string) => void;
     /** ↩ Take back a card sent with 🤫 Send a card… or from a tile's or the Final's panel. */
     oncardtakeback?: (id: string) => void;
     onfinalstep: () => void;
@@ -1301,6 +1306,8 @@
           ? clueMarks(session, info.clue.id, partner?.at ?? markSince)
           : {},
   );
+  /** The guessers lose together: what each lost on the open partner clue to others' wrong guesses (no mark of their own). */
+  const sharedLost = $derived(partner && info ? togetherLost(session, partner.clue, partner.at ?? 0) : {});
   /** The tiebreaker's marks this play (`tb:<tbAt>`: ✘ Wrong's 0 marks, points given there), with its winner's ✔. */
   function tbMarks(): Record<string, { right: boolean; delta: number }> {
     const m = clueMarks(session, tbTag(session), session.tbAt ?? 0);
@@ -1849,7 +1856,9 @@
       {#if partner}
         {@const named = (id: string | undefined) => session.players.find((p) => p.id === id)?.name}
         <span class="ddtag partnertag" data-partner-tag
-          >🤝 {sidesOn(partner) && partner.partnerId ? sidesText(session, partner) : (named(partner.pickerId) ?? '?')}{sidesOn(partner) && partner.partnerId
+          >🤝 {sidesOn(partner) && partner.partnerId
+            ? `${sidesText(session, partner)}${raceOn(partner) ? ' · race' : ''}`
+            : (named(partner.pickerId) ?? '?')}{sidesOn(partner) && partner.partnerId
             ? ''
             : partner.partnerId
               ? partner.partnerId === partner.pickerId
@@ -2013,10 +2022,23 @@
         <!-- (A question pop-up's ✔ / ✘ too, once marked, in any round; a tied player's in the tiebreaker.) -->
         {#if chipSlots || popQ || tbChip(p.id)}
           {@const m = marks[p.id]}
-          {@const gone = !m && !popQ && passedIds.includes(p.id)}
+          <!-- (The guessers lose together: what others' wrong guesses cost them, muted, while they have no mark.) -->
+          {@const shared = !m && !popQ ? (sharedLost[p.id] ?? 0) : 0}
+          {@const gone = !m && !shared && !popQ && passedIds.includes(p.id)}
           <!-- (Passed from their phone: "passed" in the mark's own place, so the chip keeps its width.) -->
-          <span class="mark" class:right={m?.right} class:wrong={m && !m.right} class:gone class:empty={!m && !gone} style:min-width="{markCh}ch">
-            {#if m}{m.right ? '✔' : '✘'}{m.delta ? ` ${m.delta > 0 ? '+' : ''}${formatPoints(m.delta, sym)}` : ''}{:else if gone}passed{/if}
+          <span
+            class="mark"
+            class:right={m?.right}
+            class:wrong={m && !m.right}
+            class:gone={gone || !!shared}
+            class:empty={!m && !gone && !shared}
+            data-shared-lost={shared || undefined}
+            style:min-width="{markCh}ch"
+          >
+            {#if m}{m.right ? '✔' : '✘'}{m.delta ? ` ${m.delta > 0 ? '+' : ''}${formatPoints(m.delta, sym)}` : ''}{:else if shared}{formatPoints(
+                shared,
+                sym,
+              )}{:else if gone}passed{/if}
           </span>
         {/if}
         {#if quickFor(p.id)}
@@ -2302,6 +2324,7 @@
             {oncardtakeback}
             onmemberspin={onpartnermemberspin}
             onjudge={onpartnerjudge}
+            onwrong={onpartnerwrong}
             ring={goon?.ring}
             {clockSecs}
             {selected}

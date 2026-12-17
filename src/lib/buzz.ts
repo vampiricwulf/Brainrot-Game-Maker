@@ -44,6 +44,7 @@ import {
   type Game,
   type Id,
   type PartnerState,
+  type PartnerRules,
   type Session,
   type Slide,
   type SlideElement,
@@ -76,6 +77,10 @@ import {
   rivalIds,
   rivalPart,
   rivalsOn,
+  raceOn,
+  guessOn,
+  raceLine,
+  type PartNames,
 } from './partner';
 import { ANY_SERVER, cardWords, phoneCard, type PhoneCan } from './phonecard';
 import { cardsOut, sentSlide, sentState, wireId } from './sentcards';
@@ -498,7 +503,7 @@ function partnerStatus(game: Game, session: Session, s: PartnerState, wheel = fa
   const marks = clueMarks(session, s.clue, s.at ?? 0);
   if (!session.revealed && partnerVerdict(s, marks).judged)
     return { text: line(resultLine(s, marks, (id) => nameOf(id) ?? '?', game.settings.currencySymbol)) };
-  const text = line(`🤝 ${partsLine(rules, names, { past: session.revealed })}`);
+  const text = line(bigLine(session, s, rules, names));
   if (session.revealed || solo || !here(giver)) return { text };
   // (Each for themselves: the others racing to guess get the race, those judged already left out (their phone says how
   // it went); the picker their own "You're describing!". Giving, each their own "You're describing!".)
@@ -510,6 +515,18 @@ function partnerStatus(game: Game, session: Session, s: PartnerState, wheel = fa
     seats: partSides(s).givers.filter((id) => here(id) && !(rivalsOn(s) && marks[id])),
     seatsText: line(giverLine(rules, team || (!rivalsOn(s) && partSides(s).givers.length > 1))),
   };
+}
+
+/**
+ * A partner clue's big line on the phones: who plays which part ("🤝 Ann describes → Bob, Cat & Dan buzz to guess", the
+ * guessers' verb "buzz to guess" when they buzz in), or a race's ("⚔ Ann vs everyone else: first right answer wins").
+ */
+function bigLine(session: Session, s: PartnerState, rules: PartnerRules, names: PartNames): string {
+  if (raceOn(s)) {
+    const [picker, partner] = sidesText(session, s).split(' vs ');
+    return raceLine({ picker, partner: partner ?? '?' }, { past: session.revealed });
+  }
+  return `🤝 ${partsLine(rules, names, { past: session.revealed, buzz: guessOn(s) })}`;
 }
 
 /** Each for themselves, the others guessing: their phones' line. */
@@ -571,7 +588,7 @@ function partnerStatusOff(game: Game, session: Session, s: PartnerState, wheel =
     const marks = clueMarks(session, s.clue, s.at ?? 0);
     if (s.stage !== 'pick' && !session.revealed && partnerVerdict(s, marks).judged)
       return off(resultLine(s, marks, (id) => nameOf(id) ?? '?', game.settings.currencySymbol));
-    const text = `🤝 ${partsLine(rules, names, { past: session.revealed })}`;
+    const text = bigLine(session, s, rules, names);
     if (session.revealed) return off(text);
     const then = s.stage === 'pick' ? 'wait for the question' : rules.typeGuess ? 'type your guess' : 'say it out loud';
     return off(text, 'Nobody buzzes on this one', { ids: [picker], text: '🤝 Your team plays this one!', sub: `${m.name} ${DOING_NOW[rules.game]}: ${then}` });
@@ -604,7 +621,7 @@ function partnerStatusOff(game: Game, session: Session, s: PartnerState, wheel =
   const names = partNames(session, s, solo);
   const marks = clueMarks(session, s.clue, s.at ?? 0);
   if (!session.revealed && partnerVerdict(s, marks).judged) return off(resultLine(s, marks, (id) => nameOf(id) ?? '?', game.settings.currencySymbol));
-  const text = `🤝 ${partsLine(rules, names, { past: session.revealed })}`;
+  const text = bigLine(session, s, rules, names);
   if (session.revealed) return off(text);
   if (solo || !here(guesser) || !here(giver)) return off(text, 'Nobody buzzes on this one');
   const typed = !!rules.typeGuess;

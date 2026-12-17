@@ -49,7 +49,21 @@
     valueSaid,
     wagerTile,
   } from '../lib/session';
-  import { everyoneElse, manyVerb, partnerRoles, partnerRules, partSides, raceVerb, rivalPart, rivalsOn, sideIds, sidesOn } from '../lib/partner';
+  import {
+    buzzVerb,
+    everyoneElse,
+    guessOn,
+    manyVerb,
+    partnerRoles,
+    partnerRules,
+    partSides,
+    raceOn,
+    raceVerb,
+    rivalPart,
+    rivalsOn,
+    sideIds,
+    sidesOn,
+  } from '../lib/partner';
   import { onMount, untrack } from 'svelte';
   import { BADGE_FULL, clearOf, joinSpot, type Ink, type Rect } from '../lib/joinspot';
   import { holdWhile, provideCover } from '../lib/hold';
@@ -287,8 +301,14 @@
       guesserRest: rest && guessers.length > 1,
     };
   });
+  /** A race (PartnerRules.race): nobody describes, "⚔ Ann vs everyone else: first right answer wins". */
+  const ptRace = $derived(!!pt && raceOn(pt));
+  /** The guessers buzz in (or a race): 🔔 before them, and their verb "buzz to guess". */
+  const ptBuzz = $derived(!!pt && guessOn(pt));
+  /** The guessers lose together: the badge ends " · they lose together". */
+  const ptTogether = $derived(!!pt && !!info && guessOn(pt) && !!partnerRules(info.clue).together);
   /** The parts badge over the question: "🗣️ Bob describes → 🎯 Ann guesses" (Solo: "🤝 Ann · Solo!"). */
-  const ptBadge = $derived(!!pt && pt.stage !== 'pick' && (ptSolo || (!!ptGiver && !!ptGuesser)));
+  const ptBadge = $derived(!!pt && pt.stage !== 'pick' && (ptSolo || (!!ptGiver && !!ptGuesser) || (ptRace && !!ptSides?.partner.length)));
   /**
    * Each for themselves, the others typing their guesses on phones (Live.guesses): the racers, for the badge's ✍ dots,
    * and whose guess is in. Names and colours only.
@@ -1081,6 +1101,7 @@
         <div class="pu-in" in:scale|global={{ start: 0.05, duration: 700 }}>
           <div class="pu-text">PARTNER<br />UP!</div>
           {@render pairPlates(true)}
+          {#if ptRace}<div class="pu-race" data-partner-race>A race: nobody describes</div>{/if}
         </div>
       </div>
     {:else}
@@ -1140,16 +1161,22 @@
           <span class="pt-words">
             {#if ptStealOut}
               🔔 Steal! {#each ptStealOut as p, i (p.id)}{i ? ' and ' : ''}<span style:color={p.color}>{p.name}</span>{/each} missed it
+            {:else if ptRace && ptSides}
+              ⚔ {@render sideNames(ptSides.picker, false)} vs {@render sideNames(ptSides.partner, ptSides.rest)}: first right answer wins{ptTogether
+                ? ' · they lose together'
+                : ''}
             {:else if ptSides}
               {ptGame.icon}
               {@render sideNames(ptSides.givers, ptSides.giverRest, ptSides.race === 'giver')}
               {ptSides.race === 'giver'
                 ? raceVerb(ptGame, 'giver', ptSides.givers.length > 1 && !ptSides.giverRest)
-                : manyVerb(ptGame.verb, ptSides.givers.length > 1 && !ptSides.giverRest)} → 🎯
+                : manyVerb(ptGame.verb, ptSides.givers.length > 1 && !ptSides.giverRest)} → {ptBuzz ? '🔔' : '🎯'}
               {@render sideNames(ptSides.guessers, ptSides.guesserRest, ptSides.race === 'guesser')}
-              {ptSides.race === 'guesser'
-                ? raceVerb(ptGame, 'guesser', ptSides.guessers.length > 1 && !ptSides.guesserRest)
-                : manyVerb(ptGame.guessVerb, ptSides.guessers.length > 1 && !ptSides.guesserRest)}
+              {ptBuzz
+                ? buzzVerb(ptSides.guessers.length > 1 && !ptSides.guesserRest, ptGame)
+                : ptSides.race === 'guesser'
+                  ? raceVerb(ptGame, 'guesser', ptSides.guessers.length > 1 && !ptSides.guesserRest)
+                  : manyVerb(ptGame.guessVerb, ptSides.guessers.length > 1 && !ptSides.guesserRest)}{ptTogether ? ' · they lose together' : ''}
             {:else if ptSolo && ptPicker && ptMember}
               {ptGame.icon} <span style:color={ptPicker.color}>{ptMember.name}</span>
               {ptGame.verb} → 🎯 <span style:color={ptPicker.color}>{ptPicker.name}</span>
@@ -1158,8 +1185,8 @@
               🤝 <span style:color={ptPicker.color}>{ptPicker.name}</span> · Solo!
             {:else if ptGiver && ptGuesser}
               {ptGame.icon} <span style:color={ptGiver.color}>{ptGiver.name}</span>
-              {ptGame.verb} → 🎯 <span style:color={ptGuesser.color}>{ptGuesser.name}</span>
-              {ptGame.guessVerb}
+              {ptGame.verb} → {ptBuzz ? '🔔' : '🎯'} <span style:color={ptGuesser.color}>{ptGuesser.name}</span>
+              {ptBuzz ? buzzVerb(false, ptGame) : ptGame.guessVerb}{ptTogether ? ' · they lose together' : ''}
             {/if}
           </span>
           {#if raceDots}
@@ -2319,6 +2346,12 @@
   }
   .pu-text.small {
     font-size: 150px;
+  }
+  .pu-race {
+    margin-top: 18px;
+    font-size: 44px;
+    font-weight: 700;
+    text-align: center;
   }
   .pu-pair {
     display: flex;

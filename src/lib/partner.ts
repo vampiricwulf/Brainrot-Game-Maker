@@ -903,15 +903,16 @@ const DOING: Record<PartnerGame, { doing: string; did: string; guessed: string }
  * Who plays which part, as one line: "Bob describes → Ann guesses" (`icons`: "🗣️ Bob describes → 🎯 Ann guesses";
  * `past`: "Bob described → Ann guessed"). Solo: "Ann · Solo!".
  */
-export function partsLine(rules: PartnerRules, names: PartNames, { icons = false, past = false } = {}): string {
+export function partsLine(rules: PartnerRules, names: PartNames, { icons = false, past = false, buzz = false } = {}): string {
   if (names.solo) return `${names.guesser ?? '?'} · Solo!`;
   const g = PARTNER_GAMES[rules.game];
-  const [giverIcon, guesserIcon] = icons ? [`${g.icon} `, '🎯 '] : ['', ''];
+  // (The guessers buzz in: 🔔 and "buzzes to guess", for each for themselves too.)
+  const [giverIcon, guesserIcon] = icons ? [`${g.icon} `, buzz ? '🔔 ' : '🎯 '] : ['', ''];
   const [does, guesses] = past
     ? [DOING[rules.game].did, DOING[rules.game].guessed]
     : [
         names.race === 'giver' ? raceVerb(g, 'giver', !!names.givers) : manyVerb(g.verb, !!names.givers),
-        names.race === 'guesser' ? raceVerb(g, 'guesser', !!names.guessers) : manyVerb(g.guessVerb, !!names.guessers),
+        buzz ? buzzVerb(!!names.guessers, g) : names.race === 'guesser' ? raceVerb(g, 'guesser', !!names.guessers) : manyVerb(g.guessVerb, !!names.guessers),
       ];
   return `${giverIcon}${names.giver ?? '?'} ${does} → ${guesserIcon}${names.guesser ?? '?'} ${guesses}`;
 }
@@ -928,6 +929,19 @@ export type PartNames = { giver?: string; guesser?: string; solo?: boolean; give
  */
 export function raceVerb(g: { verb: string; guessVerb: string }, part: PartnerRole, many: boolean): string {
   return part === 'guesser' ? `${many ? 'race' : 'races'} to ${manyVerb(g.guessVerb, true)}` : `${manyVerb(g.verb, many)}, each for themselves`;
+}
+
+/** The guessers' verb on a clue whose guessers buzz in: "buzzes to guess" ("buzz to guess" for several). */
+export function buzzVerb(many: boolean, g: { guessVerb: string } = PARTNER_GAMES.describe): string {
+  return `${many ? 'buzz' : 'buzzes'} to ${manyVerb(g.guessVerb, true)}`;
+}
+
+/**
+ * A race, as one line (the phones' big line): "⚔ Ann vs everyone else: first right answer wins"; `past`: "⚔ Ann vs
+ * everyone else: a race". `names`: sidesText's two halves.
+ */
+export function raceLine(names: { picker: string; partner: string }, { past = false } = {}): string {
+  return `⚔ ${names.picker} vs ${names.partner}: ${past ? 'a race' : 'first right answer wins'}`;
 }
 
 /** A part's verb for several ("describes" → "describe", "guesses" → "guess", "has half A" → "have half A"). */

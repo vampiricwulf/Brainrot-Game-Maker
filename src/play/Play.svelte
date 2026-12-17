@@ -3336,6 +3336,18 @@
     clueTimer,
     clockKey,
     autoTimer,
+    get buzzing() {
+      return buzzing;
+    },
+    get buzzWhat() {
+      return buzzWhat;
+    },
+    buzzSteps,
+    get allPassed() {
+      return allPassed;
+    },
+    setBuzz,
+    passOn,
   });
   const partner = $derived(partners.partner);
   const phoneCards = $derived(partners.phoneCards);
@@ -3358,6 +3370,7 @@
     partnerEnter,
     partnerHandOut,
     partnerJudge,
+    partnerWrong,
     partnerLanded,
     partnerNumber,
     partnerPicker,
@@ -8376,6 +8389,7 @@
         oncardtakeback={cardTakeBack}
         onpartnermemberspin={memberSpin}
         onpartnerjudge={partnerJudge}
+        onpartnerwrong={partnerWrong}
         onfinalstep={finalStep}
         ontiebreaker={tiebreaker}
         ontiebreakerdone={tiebreakerDone}
