@@ -40,6 +40,7 @@ import {
   resultsPath,
   keepAndLeave,
   until,
+  sleep,
 } from './helpers.mjs';
 
 const file = appFile();
@@ -416,26 +417,63 @@ try {
   const slices = await wheelPop.getByLabel(/^Slice \d+ label$/).evaluateAll((els) => els.map((e) => e.value));
   assert(slices.join() === '1,2,3,4,5,6', `Move by › ＋ Add wheel… makes a wheel of 1 to 6 (${slices.join(', ')})`);
   await wheelPop.getByRole('button', { name: 'Close' }).click();
-  // Move by › ＋ Add dice…: the box says Dice (not "＋ Add dice…"), and the dice stay linked when renamed.
-  await page.getByLabel('Move by').selectOption('new-dice');
+  // Move by › ＋ Add dice…: the list says the new dice (not "＋ Add dice…"), and the dice stay linked when renamed.
+  const moveBy = page.getByLabel('Move by');
+  const moveByText = () => moveBy.evaluate((s) => s.selectedOptions[0]?.text);
+  await moveBy.selectOption('new-dice');
   const dicePop = page.getByRole('dialog', { name: 'Dice' });
   await dicePop.waitFor();
   await dicePop.getByLabel('Dice name').fill('Big dice');
   await dicePop.getByRole('button', { name: 'Close' }).click();
-  const diceBox = page.locator('.bge input[list="bg-dice"]');
   assert(
-    (await page.getByLabel('Move by').inputValue()) === 'dice' && (await diceBox.inputValue()) === 'Big dice',
-    'after ＋ Add dice…, Move by says Dice and the new dice are the ones rolled',
+    (await moveBy.inputValue()).startsWith('id:') && (await moveByText()) === '🎲 Big dice',
+    `after ＋ Add dice…, Move by says the new dice, the ones rolled (${await moveByText()})`,
   );
+  assert((await page.locator('.bge input[list="bg-dice"]').count()) === 0, 'no Dice text box beside Move by any more');
   await page.getByRole('button', { name: '✎ Edit dice' }).click();
   await dicePop.getByLabel('Dice name').fill('Huge dice');
   await dicePop.getByRole('button', { name: 'Close' }).click();
   assert(
-    (await diceBox.inputValue()) === 'Huge dice' && (await page.getByRole('button', { name: '✎ Edit dice' }).count()) === 1,
+    (await moveByText()) === '🎲 Huge dice' && (await page.getByRole('button', { name: '✎ Edit dice' }).count()) === 1,
     'renaming the dice keeps them (they are linked by id, not name)',
   );
-  await diceBox.fill('d6');
-  assert(!(await page.getByRole('button', { name: '✎ Edit dice' }).count()), 'typing standard dice rolls those instead');
+  await moveBy.selectOption('std:d6');
+  assert(!(await page.getByRole('button', { name: '✎ Edit dice' }).count()), 'picking standard dice rolls those instead');
+  // Standard dice, then your own: half-typed dice are refused and never the round's; good ones are one named step.
+  await moveBy.selectOption('std:d20');
+  assert((await moveBy.inputValue()) === 'std:d20', 'Move by › 🎲 d20');
+  await moveBy.selectOption('type');
+  const ownDice = page.getByLabel('Your own dice');
+  assert(await until(() => ownDice.evaluate((e) => e === document.activeElement)), 'Type your own dice… opens a box, focused');
+  assert((await moveBy.inputValue()) === 'std:d20', 'and Move by still says what the round moves by');
+  await ownDice.fill('2d');
+  await ownDice.press('Enter');
+  assert(
+    (await page.locator('.bge [role="status"]', { hasText: 'Use dice like d20 or 2d6' }).count()) === 1 &&
+      (await moveBy.inputValue()) === 'std:d20' &&
+      (await ownDice.inputValue()) === '2d',
+    '“2d” is refused with the reason, the round still rolls a d20, and the box keeps the text',
+  );
+  await ownDice.fill('3d4');
+  await page.getByRole('button', { name: 'Use these dice' }).click();
+  assert(
+    (await ownDice.count()) === 0 && (await moveBy.inputValue()) === 'own' && (await moveByText()) === '🎲 3d4',
+    `“3d4” is taken: Move by says 🎲 3d4 (${await moveByText()})`,
+  );
+  const editorUndo = page.locator('.editor > header').getByRole('button', { name: 'Undo (Ctrl+Z)' });
+  assert((await editorUndo.getAttribute('title'))?.startsWith('Undo: Move by: 🎲 3d4'), `one named step (${await editorUndo.getAttribute('title')})`);
+  // At 360 px wide the settings row wraps, it doesn't scroll sideways.
+  const wide = page.viewportSize();
+  await page.setViewportSize({ width: 360, height: wide.height });
+  await sleep(200);
+  const sideways = await page
+    .locator('.bge .settings')
+    .first()
+    .evaluate((r) => r.scrollWidth - r.clientWidth);
+  assert(sideways <= 1, `at 360 px the settings row doesn't scroll sideways (${sideways}px)`);
+  await page.setViewportSize(wide);
+  // (Back to a d6, what the show below rolls.)
+  await moveBy.selectOption('std:d6');
 
   // ↺ Reset background on the board's backdrop (and a zone's screen): the editor shows the color viewers will see, not
   // the theme's tile color.
