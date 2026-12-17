@@ -75,7 +75,7 @@
    * viewers see on the cover). Never its words or its file's name: in one window they'd tell what's covered.
    */
   const named = (el: SlideElement): string => {
-    const noun = el.kind === 'text' ? 'Text box' : 'Picture';
+    const noun = el.kind === 'text' ? 'Text box' : el.kind === 'video' ? 'Video' : el.kind === 'audio' ? 'Sound' : 'Picture';
     const n = items.filter((e) => e.kind === el.kind).findIndex((e) => e.id === el.id) + 1;
     const where = kind === 'stage' ? 'on the stage' : 'placed in the editor';
     const cover = isCovered(el, reveals) ? ` (covered: ${coverLabel(el, among ?? items)})` : '';

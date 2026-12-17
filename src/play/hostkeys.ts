@@ -224,13 +224,14 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
     ],
   },
   {
-    title: 'Pictures and text on the stage',
+    title: 'Pictures, videos and text on the stage',
     keys: [
       [
         'Right-click the stage or a tile',
-        '🔤 Text here…, 🖼️ Picture here…, 📋 Paste a picture; a picture or text box put there: its menu (cover, duplicate, delete…)',
+        '🔤 Text here…, 🖼️ Picture here…, 🎞️ Video here…, 📋 Paste a picture; a picture, video or text box put there: its menu (cover, duplicate, delete…)',
       ],
-      ['Ctrl+V', 'Put a copied picture on the stage (a picture file dropped on it goes on too), or a copy of an item copied with Ctrl+C'],
+      ['Ctrl+V', 'Put a copied picture or video file on the stage (one dropped on it goes on too), or a copy of an item copied with Ctrl+C'],
+      ['Space', 'A video on the stage, picked: play or pause it (← → seek it, M mutes it). Nothing picked: the slide’s own video or sound first'],
       ['Q', '👁 Show next: the next hidden thing in 🙈 Hidden here, in its order (the cards 1, 2, 3…; on an RPG screen, its hidden objects)'],
       ['V', "👁 Show value: the open tile's hidden value, or on the board the tile the keys are on (again: 🙈 Hide value, until points are given)"],
       ['Tab to one', 'Picks it, as a click does (Tab on past it puts it down)'],

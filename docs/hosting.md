@@ -202,11 +202,11 @@ Right-click (or `Shift+F10`, or a long press) for a menu.
 - **A game's or an opponent's token** on its own score plate: **− 1**, **＋ 1**, **✎ Set…** and **Hide from the
   plates**.
 - **The stage**: the blue button's step, then the moment's own actions, each with its key, then **🔤 Text here…**,
-  **🖼️ Picture here…** and **📋 Paste a picture** (see [Pictures and text on the stage](#pictures-and-text-on-the-stage)).
+  **🖼️ Picture here…**, **🎞️ Video here…** and **📋 Paste a picture** (see [Pictures and text on the stage](#pictures-and-text-on-the-stage)).
   A tile's menu has them too.
 - **A tile or a board-game space**: its own lines first (▶ Open, ✓ Mark as played, ↩ Put back on the board; a space's
   🗂 Open its card, ✎ Edit this space, 📍 Move … here), then the stage's menu, with ↶ Undo · ↷ Redo and ⬛ Be right back.
-- **A picture or text box you put on the stage**: edit, duplicate, lock, cover, delete.
+- **A picture, video or text box you put on the stage**: edit, duplicate, lock, cover, delete (a video's: play it too).
 
 ## Playing a clue
 
@@ -262,17 +262,21 @@ At any moment of the game (the board, a clue's slide or its answer, the Final, t
 words on the stage, say to show a meme or write who's winning a side bet. Not in RPG or board-game rounds, which have
 **✎ Improvise** and their own objects.
 
-- **Add one**: right-click the stage (or a tile) for **🔤 Text here…** or **🖼️ Picture here…**. Text is typed in the
-  panel's strip, then **🔤 Add text**. You can also drop a picture file on the stage, or copy a picture and press
-  `Ctrl+V` (or **📋 Paste a picture**). It goes on where you clicked or dropped it.
+- **Add one**: right-click the stage (or a tile) for **🔤 Text here…**, **🖼️ Picture here…** or **🎞️ Video here…**. Text
+  is typed in the panel's strip, then **🔤 Add text**. You can also drop a picture or video file on the stage, or copy
+  one and press `Ctrl+V` (a picture: **📋 Paste a picture** too). It goes on where you clicked or dropped it. A video
+  goes on at its own shape and waits paused on its first frame: with it picked, press `Space`, or use its **Stage
+  video** row in Playing now. Drag it to move it (the arrows seek). If this browser may not play it, a warning says
+  so: converting it to MP4 (H.264) helps.
 - **Move it**: click it to pick it, then drag it. Drag its handles to resize it and the round knob above it to turn
   it. Hold `Shift` to move in a straight line, to stretch a picture out of shape (or keep a text box's shape), or to
   turn in 15° steps. As you drag, it snaps to the middle and edges of the stage and of the other items, with a pink
   guide line (hold `Alt` to move it freely). The arrow keys move the picked one too (`Shift`: further). Click beside
   it, or press `Esc`, to put it down: that click does nothing else, so it won't open a tile by accident. Without a
   mouse, `Tab` picks each one in turn and `Shift+F10` opens its menu; on a touch screen, a long press opens it.
-- **Its menu** (right-click it): ✎ Edit its words… or 🎨 Edit the picture… (also a double-click or `Enter`), a text
-  box's 🔠 Bigger text and 🔡 Smaller text, ⚙ Advanced edit… (style, size, layers: the slide editor), 📋 Copy
+- **Its menu** (right-click it): a video's **▶ Play** / **⏸ Pause** (`Space`) and **⏮ From the start** first; ✎ Edit
+  its words… or 🎨 Edit the picture… (also a double-click or `Enter`; on a video, `Enter` opens ⚙ Edit the video…), a
+  text box's 🔠 Bigger text and 🔡 Smaller text, ⚙ Advanced edit… (style, size, layers: the slide editor), 📋 Copy
   (`Ctrl+C`), ⧉ Duplicate (`Ctrl+D`), ⬆ Bring to front, ⬇ Send to back,
   🔒 Lock where it is, 📌 On every screen (it stays on every screen until you choose 📍 Only on this screen), a cover,
   and 🗑 Delete (`Delete`). While viewers can see it, **💠 Make it a token…** too (see below).
@@ -295,8 +299,8 @@ words on the stage, say to show a meme or write who's winning a side bet. Not in
   It's only for this game; the game file doesn't change. Each change is one step for `Ctrl+Z`.
 
 In a single window viewers see everything you do, the frame and handles too, and the advanced editor says so. There
-**🖼️ Picture here…** opens a file from your computer instead of the game's pictures (whose names could give an answer
-away), and undo steps say "a picture", never its name or words. The advanced editor takes pictures, videos and
+**🖼️ Picture here…** and **🎞️ Video here…** open a file from your computer instead of the game's pictures and videos
+(whose names could give an answer away), and undo steps say "a picture", never its name or words. The advanced editor takes pictures, videos and
 sounds from your computer there too, and doesn't open while something on that screen is still covered.
 
 ### Pictures you placed in the editor

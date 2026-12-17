@@ -819,9 +819,8 @@ try {
     const sp = await svCtx.newPage();
     sp.on('pageerror', (e) => errors.push('[stage video] ' + e.message));
     sp.on('dialog', (d) => d.accept());
-    const vid = (id, media, x, name) => ({
+    const vid = (id, media, x) => ({
       id,
-      name,
       x,
       y: 300,
       w: 640,
@@ -870,14 +869,14 @@ try {
                   id: 'q1',
                   value: null,
                   type: 'standard',
-                  questionSlide: { background: {}, elements: [vid('v_clue', 'm_clue', 100, undefined)] },
+                  questionSlide: { background: {}, elements: [vid('v_clue', 'm_clue', 100)] },
                   answerSlide: { background: {}, elements: [] },
                 },
                 {
                   id: 'q2',
                   value: null,
                   type: 'standard',
-                  questionSlide: { background: {}, elements: [vid('v_copy', 'm_stage', 1100, 'Copy me')] },
+                  questionSlide: { background: { color: '#334455' }, elements: [] },
                   answerSlide: { background: {}, elements: [] },
                 },
               ],
@@ -885,25 +884,17 @@ try {
           ],
         },
       ],
-      media: [
-        { id: 'm_clue', name: 'clue-zqxw.webm', mime: 'video/webm', size: clip.length, kind: 'video' },
-        { id: 'm_stage', name: 'stage-zqxw.webm', mime: 'video/webm', size: long.length, kind: 'video' },
-      ],
+      media: [{ id: 'm_clue', name: 'clue-zqxw.webm', mime: 'video/webm', size: clip.length, kind: 'video' }],
       audio: {},
       wheels: [],
       dice: [],
       theme: {},
     };
     const svPack = resultsPath('stagemedia-stagevideo.brainrot');
-    writeFileSync(svPack, await packGame(svGame, { m_clue: clip, m_stage: long }));
+    writeFileSync(svPack, await packGame(svGame, { m_clue: clip }));
     await sp.goto(pathToFileURL(file).href);
     await openGameFile(sp, svPack);
     await sp.getByText(/^Opened “/).waitFor();
-    // The stage video, copied in the editor (its autoplay off), to paste on the clue with Ctrl+V.
-    await sp.locator('.tile').nth(1).click();
-    await sp.locator('.layers-box .row', { hasText: 'Copy me' }).locator('.name').click();
-    await sp.keyboard.press('Control+c');
-    await sp.getByRole('button', { name: 'Done' }).click();
     await sp.getByRole('button', { name: '▶ Play' }).click();
     await sp.getByRole('button', { name: 'Start game ▶' }).click();
     await boardTilesIn(boardIn(sp)).first().click();
@@ -911,8 +902,20 @@ try {
     const stageVideo = '.stage-box [data-stage-items] video';
     await sp.locator(clueVideo).waitFor();
     await sp.waitForFunction((s) => (document.querySelector(s)?.readyState ?? 0) >= 1, clueVideo);
-    await sp.evaluate(() => document.activeElement?.blur());
-    await sp.keyboard.press('Control+v');
+    // The stage video dropped on the clue, beside its own.
+    await sp.evaluate((b64) => {
+      const bin = atob(b64);
+      const u = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      const dt = new DataTransfer();
+      dt.items.add(new File([u], 'stage-zqxw.webm', { type: 'video/webm' }));
+      const t = document.querySelector('[data-stage-box]');
+      const r = t.querySelector('.stage').getBoundingClientRect();
+      for (const type of ['dragover', 'drop'])
+        t.dispatchEvent(
+          new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt, clientX: r.left + r.width * 0.72, clientY: r.top + r.height * 0.5 }),
+        );
+    }, long.toString('base64'));
     await sp.locator(stageVideo).waitFor();
     await sp.waitForFunction((s) => (document.querySelector(s)?.readyState ?? 0) >= 1, stageVideo);
     const stageRow = sp.locator('.mc .item[aria-label="Stage video"]');
@@ -932,6 +935,86 @@ try {
     await sp.keyboard.press(' ');
     await waitPaused(sp, clueVideo, false);
     assert(await paused(sp, stageVideo), "nothing picked: Space plays the clue's own video, not the stage's");
+    await sp.locator('.mc .item[aria-label="Video"]').getByRole('button', { name: 'Pause' }).waitFor();
+    await sp.keyboard.press(' ');
+    await waitPaused(sp, clueVideo, true);
+
+    // Two windows: the audience window shows its first frame, paused; its row is the Stage video's (not a missing file's).
+    const [sa] = await Promise.all([sp.waitForEvent('popup'), sp.getByRole('button', { name: '📺 Audience', exact: true }).click()]);
+    sa.on('pageerror', (e) => errors.push('[stage video audience] ' + e.message));
+    const audStage = '[data-stage-items] video';
+    await sa.waitForFunction((s) => (document.querySelector(s)?.readyState ?? 0) >= 2, audStage);
+    assert(await paused(sa, audStage), 'the audience window has the stage video on its first frame, paused');
+    await stageRow.locator('.time', { hasText: '/ 0:08' }).waitFor();
+    // Picked (a click on it), Space plays it in the audience window, with sound there; the host's copy stays silent.
+    const stageItem = sp.locator('.stage-box [data-stage-item]');
+    await stageItem.click();
+    await sp.keyboard.press(' ');
+    await waitPaused(sa, audStage, false);
+    assert(
+      !(await sa.locator(audStage).evaluate((v) => v.muted)) && (await sp.locator(stageVideo).evaluate((v) => v.muted)),
+      "two windows: Space plays it in the audience window with sound, the host's copy muted",
+    );
+    // Its menu: ⏸ Pause pauses it in both windows; ⏮ From the start plays it again from its start.
+    await stageRow.getByRole('button', { name: 'Pause' }).waitFor();
+    await sa.waitForFunction((s) => document.querySelector(s).currentTime > 1, audStage);
+    await stageItem.click({ button: 'right' });
+    await sp
+      .getByRole('menu')
+      .getByRole('menuitem', { name: /⏸ Pause/ })
+      .click();
+    await waitPaused(sa, audStage, true);
+    await waitPaused(sp, stageVideo, true);
+    assert(true, 'its menu’s ⏸ Pause pauses it in both windows');
+    await stageRow.getByRole('button', { name: 'Play' }).waitFor();
+    await stageItem.click({ button: 'right' });
+    await sp
+      .getByRole('menu')
+      .getByRole('menuitem', { name: /From the start/ })
+      .click();
+    await waitPaused(sa, audStage, false);
+    const fromStart = await sa.locator(audStage).evaluate((v) => v.currentTime);
+    assert(fromStart < 1, `⏮ From the start plays it again from its start (${fromStart.toFixed(2)} s)`);
+    // 📌 On every screen, playing: back on the board and on another clue, it goes on playing (the same player).
+    await stageItem.click({ button: 'right' });
+    await sp
+      .getByRole('menu')
+      .getByRole('menuitem', { name: /On every screen/ })
+      .click();
+    await sa.locator(audStage).evaluate((v) => (v.dataset.mark = '1'));
+    await sp.keyboard.press('Escape');
+    await sp.keyboard.press('Shift+Escape');
+    await boardIn(stageBoxIn(sp)).waitFor();
+    await sp.waitForTimeout(500);
+    await boardTilesIn(boardIn(stageBoxIn(sp)))
+      .nth(1)
+      .click();
+    await sp.locator('.stage-box [data-slide]').waitFor();
+    const t0 = await sa.locator(audStage).evaluate((v) => v.currentTime);
+    await sa.waitForTimeout(700);
+    const pinned = await sa.locator(audStage).evaluate((v) => ({ mark: v.dataset.mark, paused: v.paused, t: v.currentTime }));
+    assert(
+      pinned.mark === '1' && !pinned.paused && pinned.t > t0,
+      `a 📌 pinned stage video playing goes on playing as a clue opens, the same player (${JSON.stringify({ t0, ...pinned })})`,
+    );
+    // Dropped with the audience window open (the new item can reach it before its file): its row there ends up a
+    // player's, not a missing file's.
+    await sp.evaluate((b64) => {
+      const bin = atob(b64);
+      const u = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      const dt = new DataTransfer();
+      dt.items.add(new File([u, new Uint8Array(16)], 'other-zqxw.webm', { type: 'video/webm' }));
+      const t = document.querySelector('[data-stage-box]');
+      const r = t.querySelector('.stage').getBoundingClientRect();
+      for (const type of ['dragover', 'drop'])
+        t.dispatchEvent(
+          new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt, clientX: r.left + r.width * 0.3, clientY: r.top + r.height * 0.5 }),
+        );
+    }, long.toString('base64'));
+    await sa.locator(audStage).nth(1).waitFor();
+    await sp.locator('.mc .item[aria-label="Stage video 2"] .time', { hasText: '/ 0:08' }).waitFor();
+    assert(!(await sp.locator('.mc').innerText()).includes('missing'), 'a video dropped in two windows: its row is a player’s, not a missing file’s');
     await svCtx.close();
   }
 

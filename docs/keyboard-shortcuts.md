@@ -77,7 +77,7 @@ See [Hosting a game](hosting.md) for how the show runs.
 | `Y` | Open YouTube or online media in its own window |
 | `?` | Every key, with a filter |
 
-## A picture or text box on the stage
+## A picture, video or text box on the stage
 
 With one you put on the stage picked (click it, or `Tab` to it), these keys act on it first (it's put down when the moment changes or
 you click the host panel; `Enter` still awards with players picked, and the arrows still seek a video or sound on
@@ -88,12 +88,13 @@ screen):
 | `Tab` | Pick the next one (on past the last, it's put down) |
 | `Shift+F10` | Its menu (cover, duplicate, delete…) |
 | `Esc` | Put it down |
+| `Space` | A video: play or pause it; nothing picked, the slide's own video or sound first |
 | `Delete` or `Backspace` | Take it off the stage |
-| `Enter` | Edit it: a text box's words, or the picture editor |
+| `Enter` | Edit it: a text box's words, the picture editor, or ⚙ Advanced edit for a video |
 | `Ctrl+D` | Duplicate it |
 | `Ctrl+C` | Copy it: `Ctrl+V` on another screen (the answer, the board…) puts a copy there |
 | Arrow keys / `Shift`+arrows | Move it 10 / 50 pixels |
-| `Ctrl+V` | Put a copied picture, or an item copied with `Ctrl+C`, on the stage (nothing needs to be picked) |
+| `Ctrl+V` | Put a copied picture or video file, or an item copied with `Ctrl+C`, on the stage (nothing needs to be picked) |
 | `Q` | 👁 Show next: the next hidden thing in the 🙈 Hidden here row, in its order (a slide's cards 1, 2, 3…, a question pop-up's when one is up; on an RPG screen, its hidden objects; nothing needs to be picked) |
 | `V` | 👁 Show value, for a tile whose value is hidden: the open tile, or the one the keys are on. `V` again hides it |
 | `Shift` while dragging | Move in a straight line; turn in 15° steps; a picture's corner stretches it (a text box's keeps its shape) |

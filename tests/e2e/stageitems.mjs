@@ -15,6 +15,7 @@
 // window: the Covered row uncovers it.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { clip as makeClip, fixturePage, wav } from './mediafixtures.mjs';
 import {
   appFile,
   assert,
@@ -168,6 +169,10 @@ writeFileSync(packPath, await packGame(game, files));
 const browser = await launchChromium();
 const errors = [];
 try {
+  // (A 320×240 WebM, made in a page of its own: it goes on the stage at 1.5×, 480×360.)
+  const fixtures = await browser.newContext();
+  const clipBytes = await makeClip(await fixturePage(fixtures));
+  await fixtures.close();
   const page = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('dialog', (d) => (errors.push(`dialog: ${d.message()}`), d.accept()));
@@ -193,11 +198,45 @@ try {
     );
   };
 
+  /**
+   * A file dropped on the stage at a share of its size (`fx`, `fy`).
+   * @param {string} name @param {string} type @param {Buffer} bytes @param {number} fx @param {number} fy
+   */
+  const dropFile = (name, type, bytes, fx, fy) =>
+    page.evaluate(
+      ([name, type, b64, fx, fy]) => {
+        const bin = atob(String(b64));
+        const u = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+        const dt = new DataTransfer();
+        dt.items.add(new File([u], String(name), { type: String(type) }));
+        const t = /** @type {HTMLElement} */ (document.querySelector('[data-stage-box]'));
+        const r = /** @type {HTMLElement} */ (t.querySelector('.stage')).getBoundingClientRect();
+        for (const kind of ['dragover', 'drop'])
+          t.dispatchEvent(
+            new DragEvent(kind, {
+              bubbles: true,
+              cancelable: true,
+              dataTransfer: dt,
+              clientX: r.left + r.width * Number(fx),
+              clientY: r.top + r.height * Number(fy),
+            }),
+          );
+      },
+      [name, type, bytes.toString('base64'), fx, fy],
+    );
+  const videos = stage.locator('[data-stage-items] video');
+  const stageRow = panel.locator('.mc .item[aria-label="Stage video"]');
+  /** The stage's box (the hook helper's, not a class), to see it keeps its size. */
+  const stageSize = async () => JSON.stringify(await stageBoxIn(page).boundingBox());
+  const toasted = (/** @type {string} */ t) => until(async () => (await toastsIn(page).allInnerTexts()).some((x) => x.includes(t)), `the toast “${t}”`);
+
   section('One window: text from a tile’s menu, a picture dropped on the board');
   await boardTilesIn(page).nth(1).click({ button: 'right' });
   const lines = await menuLines(page);
   assert(
-    ['🔤 Text here…', '🖼️ Picture here…', '📋 Paste a picture · Ctrl+V'].every((l) => lines.includes(l)),
+    ['🔤 Text here…', '🖼️ Picture here…', '🎞️ Video here…', '📋 Paste a picture · Ctrl+V'].every((l) => lines.includes(l)) &&
+      lines.indexOf('🎞️ Video here…') === lines.indexOf('🖼️ Picture here…') + 1,
     `a tile's menu adds text and pictures to the board: ${JSON.stringify(lines)}`,
   );
   await openMenu(page)
@@ -232,6 +271,111 @@ try {
     `the picture is centred where it was dropped (${JSON.stringify(mid)})`,
   );
   await noNames('after the drop');
+
+  section('One window: a video dropped, pasted or picked goes on the stage, paused');
+  await page.keyboard.press('Escape');
+  const sizeBefore = await stageSize();
+  await dropFile('clip-zqxw.webm', 'video/webm', clipBytes, 0.3, 0.4);
+  await until(async () => (await items.count()) === 3, 'the dropped video on the stage');
+  await videos.first().waitFor();
+  const vb = /** @type {{ x: number, y: number, width: number, height: number }} */ (await items.nth(2).boundingBox());
+  const vmid = { x: vb.x + vb.width / 2, y: vb.y + vb.height / 2 };
+  assert(
+    Math.abs(vmid.x - (sb.x + sb.width * 0.3)) < 4 && Math.abs(vmid.y - (sb.y + sb.height * 0.4)) < 4,
+    `the video is centred where it was dropped (${JSON.stringify(vmid)})`,
+  );
+  const scale = 1920 / sb.width;
+  assert(
+    Math.abs(vb.width * scale - 480) < 3 && Math.abs(vb.height * scale - 360) < 3,
+    `at the clip's shape, 1.5× its 320×240 (${Math.round(vb.width * scale)}×${Math.round(vb.height * scale)})`,
+  );
+  await page.waitForFunction(
+    () =>
+      (document.querySelector('[data-stage-items] video') instanceof HTMLVideoElement
+        ? /** @type {HTMLVideoElement} */ (document.querySelector('[data-stage-items] video')).readyState
+        : 0) >= 1,
+  );
+  await page.waitForTimeout(1000);
+  const waits = await videos
+    .first()
+    .evaluate((v) => ({ paused: /** @type {HTMLVideoElement} */ (v).paused, t: /** @type {HTMLVideoElement} */ (v).currentTime }));
+  assert(waits.paused && waits.t === 0, `it waits, paused at its start (${JSON.stringify(waits)})`);
+  await stageRow.waitFor();
+  assert(true, 'Playing now has a Stage video row');
+  await toasted('Video on the stage, paused: Space plays it');
+  await noNames('after a video is dropped');
+  assertEq(await stageSize(), sizeBefore, 'the stage keeps its size with the video and its row up');
+  // Covered, viewers (one window: the stage) have no player and the panel no row; shown, it's there, paused.
+  await items.nth(2).click({ button: 'right', position: { x: 3, y: 3 } });
+  assert((await menuLines(page)).includes('# 🎞️ Video on the stage'), 'its menu is a video’s');
+  await openMenu(page)
+    .getByRole('menuitem', { name: /numbered card/ })
+    .click();
+  await until(async () => (await videos.count()) === 0 && (await stageRow.count()) === 0, 'covered: no player, no row');
+  await items.nth(2).click({ button: 'right', position: { x: 3, y: 3 } });
+  await openMenu(page)
+    .getByRole('menuitem', { name: /Show to viewers/ })
+    .click();
+  await videos.first().waitFor();
+  await stageRow.waitFor();
+  assert(await videos.first().evaluate((v) => /** @type {HTMLVideoElement} */ (v).paused), 'shown again: it is there, paused');
+  await page.keyboard.press('Escape');
+  // A file that isn't a picture or a video: the nameless refusal (a sound too).
+  await dropFile('notes-zqxw.txt', 'text/plain', Buffer.from('hello'), 0.5, 0.5);
+  await toasted('That file isn’t a picture or video that can go on the stage');
+  await page.waitForTimeout(300);
+  await dropFile('beep-zqxw.wav', 'audio/wav', wav(1), 0.5, 0.5);
+  await page.waitForTimeout(500);
+  assertEq(await items.count(), 3, 'a text file and a sound are refused');
+  await noNames('after the refusals');
+  // Ctrl+V with a video file copied: one more.
+  await page.evaluate((b64) => {
+    const bin = atob(b64);
+    const u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    const dt = new DataTransfer();
+    dt.items.add(new File([u], 'copied-zqxw.webm', { type: 'video/webm' }));
+    document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  }, clipBytes.toString('base64'));
+  await until(async () => (await videos.count()) === 2, 'Ctrl+V with a video file copied put it on the stage');
+  await noNames('after a video is pasted');
+  await page.keyboard.press('Escape');
+  // 🎞️ Video here…: the computer's own file window, the video where it was asked for.
+  const [vc] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    (async () => {
+      await page.mouse.click(sb.x + sb.width * 0.8, sb.y + sb.height * 0.75, { button: 'right' });
+      await openMenu(page)
+        .getByRole('menuitem', { name: /Video here/ })
+        .click();
+    })(),
+  ]);
+  await vc.setFiles({ name: 'chosen-zqxw.webm', mimeType: 'video/webm', buffer: clipBytes });
+  await until(async () => (await videos.count()) === 3, '🎞️ Video here… put the chosen file on the stage');
+  const cb = /** @type {{ x: number, y: number, width: number, height: number }} */ (await items.last().boundingBox());
+  assert(
+    Math.abs(cb.x + cb.width / 2 - (sb.x + sb.width * 0.8)) < 4 && Math.abs(cb.y + cb.height / 2 - (sb.y + sb.height * 0.75)) < 4,
+    'it lands where the menu was opened',
+  );
+  await noNames('after 🎞️ Video here…');
+  // Ctrl+Z takes one off, its row going; Ctrl+Y brings it back, paused.
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+z');
+  await until(
+    async () => (await videos.count()) === 2 && (await panel.locator('.mc .item[aria-label^="Stage video"]').count()) === 2,
+    'Ctrl+Z took the video off, and its row',
+  );
+  await page.keyboard.press('Control+y');
+  await until(async () => (await videos.count()) === 3, 'Ctrl+Y brought it back');
+  assert(await videos.last().evaluate((v) => /** @type {HTMLVideoElement} */ (v).paused), 'paused');
+  for (const n of [2, 1, 0]) {
+    await page.keyboard.press('Control+z');
+    await until(async () => (await videos.count()) === n, `Ctrl+Z took a video off (${n} left)`);
+  }
+  // (Its cover and its showing were steps too: the last Ctrl+Z covered it again. Two more: back as it was before.)
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  await until(async () => (await items.count()) === 2, 'the board back to its text box and picture');
 
   section('Drag, resize, its menu, and a press beside it');
   await page.mouse.move(mid.x, mid.y);
@@ -483,6 +627,7 @@ try {
     const b = /** @type {{ x: number, y: number }} */ (await item.boundingBox());
     return { x: (b.x - st.x) / st.width, y: (b.y - st.y) / st.height };
   };
+  const draggedItem = stage.locator(`[data-stage-item="${await items.last().getAttribute('data-stage-item')}"]`);
   const before = /** @type {{ x: number, y: number, width: number, height: number }} */ (await items.last().boundingBox());
   await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
   await page.mouse.down();
@@ -519,15 +664,29 @@ try {
   await until(async () => (await placeOf(nudgedItem)).y > unmoved.y + 0.02, 'the arrows moved an item reached with Tab');
   const nudged = await placeOf(nudgedItem);
   await page.keyboard.press('Escape');
+  // And a video dropped: it's there after the reload too, its file with it.
+  await dropFile('kept-zqxw.webm', 'video/webm', clipBytes, 0.2, 0.8);
+  await until(async () => (await videos.count()) === 1, 'a video dropped before the reload');
+  await page.keyboard.press('Escape');
   await page.waitForTimeout(1500);
   const coversBefore = await stage.locator('[data-stage-items] .cover-card').count();
   await page.reload();
   await page.getByRole('button', { name: 'Resume game' }).click();
   await page.locator('.mode-ask .mode', { hasText: 'Single window' }).click();
   await boardTilesIn(page).first().waitFor();
-  await until(async () => (await items.count()) === 3, 'the items after a reload');
+  await until(async () => (await items.count()) === 4, 'the items after a reload');
   assertEq(await stage.locator('[data-stage-items] .cover-card').count(), coversBefore, 'a reload mid-show keeps what was shown: nothing comes back hidden');
-  const after = await placeOf();
+  await until(async () => (await videos.count()) === 1 && !!(await videos.first().getAttribute('src')), 'the video is back after the reload, with its file');
+  await stageRow.waitFor();
+  assertEq(
+    await panel
+      .locator('.mc')
+      .innerText()
+      .then((t) => t.includes('missing')),
+    false,
+    'its row is a Stage video’s, not a missing file’s',
+  );
+  const after = await placeOf(draggedItem);
   assert(
     Math.abs(after.x - dragged.x) < 0.005 && Math.abs(after.y - dragged.y) < 0.005,
     `the dragged item is where it was let go after a reload (${JSON.stringify({ dragged, after })})`,
@@ -537,6 +696,10 @@ try {
     Math.abs(kept.x - nudged.x) < 0.005 && Math.abs(kept.y - nudged.y) < 0.005,
     `a move made after a drag was cut short by Undo is saved too (${JSON.stringify({ unmoved, nudged, kept })})`,
   );
+  // (The video off again: what follows counts the others.)
+  await stage.locator('[data-stage-item][aria-label^="Video"]').click();
+  await page.keyboard.press('Delete');
+  await until(async () => (await items.count()) === 3, 'the video taken off again');
 
   section('One window: a hidden covered item has nothing to press, and comes back from the 🙈 Hidden here row');
   const hiddenId = await items.last().getAttribute('data-stage-item');
@@ -847,6 +1010,16 @@ try {
     await until(filesNamed, '🖼️ Picture here… lists the game’s files');
     await close();
     await until(async () => !(await filesNamed()), 'the list of 🖼️ Picture here… goes');
+    await open('Reopen (A)');
+    // 🎞️ Video here…: the picker, listing the game's videos (two windows may name files); gone as that window closes.
+    await stage.locator('[data-clue="q4"]').click({ button: 'right' });
+    await openMenu(page)
+      .getByRole('menuitem', { name: /Video here/ })
+      .click();
+    await until(filesNamed, '🎞️ Video here… lists the game’s videos');
+    assert(await page.evaluate(() => /clip-zqxw\.webm/.test(document.body.innerText)), 'the dropped clip among them, by its name');
+    await close();
+    await until(async () => !(await filesNamed()), 'the list of 🎞️ Video here… goes');
     await open('Reopen (A)');
 
     await menuOn(photo, /Show to viewers/);
