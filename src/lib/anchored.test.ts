@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { placePopup } from './anchored';
+import { menuCols, placeInside, placePopup } from './anchored';
 
 const view = { width: 1280, height: 600 };
 const btn = (left: number, top: number, w = 100, h = 30) => ({ left, top, right: left + w, bottom: top + h });
@@ -88,5 +88,36 @@ describe('placePopup', () => {
   it('stays on screen when its button has scrolled out of sight', () => {
     const p = placePopup({ anchor: btn(100, -200), width: 300, height: 200, view });
     expect(p.top).toBeGreaterThanOrEqual(8);
+  });
+});
+
+describe('menuCols: the columns a menu too tall for its room is laid out in', () => {
+  it('one when it fits, else as many as it needs, three at most, and no more than fit across', () => {
+    expect(menuCols(200, 300, 240, 1200)).toBe(1);
+    expect(menuCols(480, 209, 240, 1200)).toBe(3);
+    expect(menuCols(480, 294, 240, 1200)).toBe(2);
+    expect(menuCols(2000, 200, 240, 1200)).toBe(3);
+    expect(menuCols(480, 209, 240, 400)).toBe(1);
+    expect(menuCols(480, 209, 240, 500)).toBe(2);
+  });
+});
+
+describe('placeInside: a menu in columns, whole inside its bounds', () => {
+  const bounds = { left: 14, top: 400, right: 1266, bottom: 716 };
+  it('right of the pointer, its top at the pointer’s, the bounds’ height its limit', () => {
+    const p = placeInside({ width: 500, height: 200 }, { x: 100, y: 420 }, bounds);
+    expect(p).toMatchObject({ left: 102, top: 420, maxHeight: 316 });
+  });
+  it('left of the pointer when the right edge is too near, and moved up at the foot', () => {
+    const p = placeInside({ width: 500, height: 250 }, { x: 1000, y: 650 }, bounds);
+    expect(p.left).toBe(1000 - 2 - 500);
+    expect(p.top).toBe(716 - 250);
+    expect(p.top + 250).toBeLessThanOrEqual(bounds.bottom);
+  });
+  it('never outside the bounds: clamped at the left, and a taller menu starts at the top', () => {
+    const p = placeInside({ width: 900, height: 600 }, { x: 600, y: 500 }, bounds);
+    expect(p.left).toBe(14);
+    expect(p.top).toBe(400);
+    expect(p.maxHeight).toBe(316);
   });
 });

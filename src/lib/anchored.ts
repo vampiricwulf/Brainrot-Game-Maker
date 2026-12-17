@@ -232,3 +232,32 @@ export function anchored(node: HTMLElement, options: AnchoredOptions = {}): { up
     },
   };
 }
+
+/**
+ * The columns a right-click menu `height` tall needs to fit `room` (1 to 3), no more than `across` has room for at
+ * `width` each: a menu that would scroll is laid out in two or three columns instead (ContextMenu.svelte).
+ */
+export function menuCols(height: number, room: number, width: number, across: number): number {
+  const most = Math.min(3, Math.max(1, Math.floor(across / Math.max(1, width))));
+  return clamp(Math.ceil(height / Math.max(1, room)), 1, most);
+}
+
+/**
+ * Where a menu in columns goes, whole inside `bounds` (in a single window, the host panel's rectangle 4 px in: never
+ * over the stage): its top at the pointer's, moved up as far as it must be; its left just right of the pointer, or left
+ * of it when that would run past the right edge; clamped to the bounds. It may cover what was right-clicked.
+ */
+export function placeInside(size: { width: number; height: number }, at: { x: number; y: number }, bounds: Rect): Placement {
+  const tall = bounds.bottom - bounds.top;
+  const h = Math.min(size.height, tall);
+  const top = clamp(at.y, bounds.top, bounds.bottom - h);
+  const right = at.x + 2;
+  const left = right + size.width > bounds.right ? at.x - 2 - size.width : right;
+  return {
+    left: Math.round(clamp(left, bounds.left, Math.max(bounds.left, bounds.right - size.width))),
+    top: Math.round(top),
+    maxHeight: Math.max(0, Math.floor(tall)),
+    maxWidth: Math.max(0, bounds.right - bounds.left),
+    side: 'beside',
+  };
+}

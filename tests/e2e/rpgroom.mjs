@@ -3,12 +3,28 @@
 // 2 and with 8 players (and a second pass of the 8-player shows with long names): docs/SEVEN-CHANGES-SPEC.md section 2.
 // 1. Nothing scrolls sideways: under the host panel and the boxes opened from it, no element that clips or scrolls
 //    across is narrower than what it holds, in every state walked (the base; all players selected; a screen picked on
-//    the minimap; ✎ Improvise open).
+//    the minimap; ✎ Improvise open; a player's menu; the character's menu).
 // 5. The stage keeps its size: its rectangle is the same in every state as at the round's start, at each size. With the
 //    audience window, while the panel is beside the stage copy (under it, at 1024×768, the copy gives the panel room as
 //    it always has: it isn't what viewers see, the audience window is).
+// 7. Menus, one window: a player's menu and the character's menu never scroll, lie inside the panel and never over the
+//    stage, at every size; at 1280×720 they're in two or three columns, ↓ from the first line reaches the second and →
+//    reaches a line further right.
 import { pathToFileURL } from 'node:url';
-import { appFile, assert, editorReady, failureShots, hostPanelIn, launchChromium, openGameFile, rpgBoxIn, section, stageBoxIn, until } from './helpers.mjs';
+import {
+  appFile,
+  assert,
+  editorReady,
+  failureShots,
+  hostPanelIn,
+  launchChromium,
+  openGameFile,
+  openMenu,
+  rpgBoxIn,
+  section,
+  stageBoxIn,
+  until,
+} from './helpers.mjs';
 
 const file = appFile();
 const browser = await launchChromium();
@@ -351,6 +367,53 @@ async function checkState(page, label, stage) {
 }
 
 /**
+ * A right-click menu opened from `from`: checks 1 and 5, and in one window check 7 (`cols`: it's in columns there).
+ * @param {import('playwright-core').Page} page
+ * @param {string} label
+ * @param {string} stage
+ * @param {import('playwright-core').Locator} from
+ * @param {boolean} cols
+ */
+async function menu(page, label, stage, from, cols) {
+  await from.click({ button: 'right' });
+  const m = openMenu(page);
+  await m.waitFor();
+  // (Placed in the frame after it's drawn, and a second time once in columns.)
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await checkState(page, label, stage);
+  if (!audience) {
+    const at = await m.evaluate((el, panelSel) => {
+      const r = el.getBoundingClientRect();
+      const p = /** @type {Element} */ (document.querySelector(panelSel)).getBoundingClientRect();
+      const s = /** @type {Element} */ (document.querySelector('[data-stage-box]')).getBoundingClientRect();
+      const c = /** @type {Element} */ (el.querySelector('.cols'));
+      return {
+        scrolls: el.scrollHeight > el.clientHeight + 1,
+        inside: r.left >= p.left - 1 && r.right <= p.right + 1 && r.top >= p.top - 1 && r.bottom <= p.bottom + 1,
+        overStage: r.left < s.right && r.right > s.left && r.top < s.bottom && r.bottom > s.top,
+        cols: Number(getComputedStyle(c).columnCount) || 1,
+        rect: [r.left, r.top, r.width, r.height].map(Math.round).join(','),
+      };
+    }, '[data-host-panel]');
+    assert(!at.scrolls && at.inside && !at.overStage, `${label}: whole, inside the panel, never over the stage (${JSON.stringify(at)})`);
+    if (cols) {
+      assert(at.cols === 2 || at.cols === 3, `${label}: in ${at.cols} columns`);
+      const focused = () => m.evaluate((el) => [...el.querySelectorAll('button:not(:disabled)')].indexOf(/** @type {Element} */ (document.activeElement)));
+      assert(await until(async () => (await focused()) === 0), `${label}: its first line has the keys`);
+      await page.keyboard.press('ArrowDown');
+      assert((await focused()) === 1, `${label}: ↓ from the first line reaches the second`);
+      const left = async () => m.evaluate(() => /** @type {Element} */ (document.activeElement).getBoundingClientRect().left);
+      const before = await left();
+      await page.keyboard.press('ArrowRight');
+      const after = await left();
+      assert(after > before + 20, `${label}: → reaches a line further right (${Math.round(before)} → ${Math.round(after)})`);
+    }
+  }
+  await page.keyboard.press('Escape');
+  await m.waitFor({ state: 'detached' });
+}
+
+/**
  * Walks the states at each size.
  * @param {import('playwright-core').Page} page
  * @param {string} tag
@@ -389,6 +452,10 @@ async function walk(page, tag, n) {
     await checkState(page, `${at}, ✎ Improvise open`, stage);
     await box.locator('[data-improvise-fold]').click();
     await box.locator('[data-improvise]').waitFor({ state: 'detached' });
+
+    // A player's menu and the character's menu (check 7 in one window).
+    await menu(page, `${at}, a player's menu`, stage, box.locator('[data-host-players] > [data-player-row]').first(), w === 1280 && h === 720);
+    await menu(page, `${at}, the character's menu`, stage, box.locator('[data-objects-line] .obj', { hasText: 'Merchant' }), w === 1280 && h === 720);
 
     // Back to nothing selected, by the keys again (Esc would offer “↩ Select them again” for 5 s, at the next size).
     for (let i = 1; i <= n; i++) await page.keyboard.press(String(i));
