@@ -996,6 +996,7 @@ try {
       await sp.evaluate(() => {
         const tile = document.querySelector('[data-stage-box] .tile[data-clue]:not(.used)');
         tile?.focus();
+        if (tile) tile.dataset.keys = '1';
         return !!tile && document.activeElement === tile;
       }),
       'the keys are on an unplayed tile, the dropped video picked',
@@ -1006,6 +1007,14 @@ try {
       (await boardIn(stageBoxIn(sp)).count()) === 1 && (await sp.locator('.stage-box [data-slide]').count()) === 0,
       'Space with the keys on a tile plays the picked stage video, and opens no tile',
     );
+    // ← there seeks it back, and the keys stay on that tile (the board doesn't take the arrow while it's picked).
+    await sp.keyboard.press('ArrowLeft');
+    await sp.waitForFunction((s) => document.querySelector(s).currentTime < 1.5, stageVideo);
+    assert(
+      await sp.evaluate(() => document.activeElement?.matches('.tile[data-keys="1"]') ?? false),
+      '← with the keys on a tile seeks the picked stage video, and the keys stay on the tile',
+    );
+    await sp.waitForFunction((s) => document.querySelector(s).currentTime > 2, stageVideo);
     await sp.keyboard.press('Escape');
     const leftAt = await sp.locator(stageVideo).evaluate((v) => v.currentTime);
     await boardTilesIn(boardIn(stageBoxIn(sp)))

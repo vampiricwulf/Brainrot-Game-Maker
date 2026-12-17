@@ -272,7 +272,7 @@ words on the stage, say to show a meme or write who's winning a side bet. Not in
 - **Move it**: click it to pick it, then drag it. Drag its handles to resize it and the round knob above it to turn
   it. Hold `Shift` to move in a straight line, to stretch a picture out of shape (or keep a text box's shape), or to
   turn in 15° steps. As you drag, it snaps to the middle and edges of the stage and of the other items, with a pink
-  guide line (hold `Alt` to move it freely). The arrow keys move the picked one too (`Shift`: further). Click beside
+  guide line (hold `Alt` to move it freely). The arrow keys move the picked one too (`Shift`: further), except while a video or sound is on screen: they seek it then, so drag it instead. Click beside
   it, or press `Esc`, to put it down: that click does nothing else, so it won't open a tile by accident. Without a
   mouse, `Tab` picks each one in turn and `Shift+F10` opens its menu; on a touch screen, a long press opens it.
 - **Its menu** (right-click it): a video's **▶ Play** / **⏸ Pause** (`Space`) and **⏮ From the start** first; ✎ Edit
