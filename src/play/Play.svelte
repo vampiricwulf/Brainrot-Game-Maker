@@ -3728,6 +3728,15 @@
         : {}),
       // (Play's own values, not allPassed: that reads this back.)
       passed: !!partnerBuzz(session) && everyonePassed({ session, buzzing, buzz, selected, passed: passed.map((x) => x.seatId) }),
+      // (The guessers buzz in on phones, the cards being handed out: the step says who the buzzers open for.)
+      ...(buzzing && s.stage === 'distribute' && pbNow
+        ? {
+            buzzers: {
+              who: nameList([...pbNow.can, ...pbNow.wrong].map((id) => playerName(session, id))),
+              host: game.settings.buzzArm === 'host' || buzzOpensShut(info?.clue),
+            },
+          }
+        : {}),
     };
   });
 

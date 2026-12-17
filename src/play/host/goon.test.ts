@@ -1189,6 +1189,23 @@ describe('a 🤝 partner clue (3.4 H)', () => {
     expect(JSON.stringify(items)).not.toMatch(/words|clue text/i);
   });
 
+  it('the hand-out on a clue whose guessers buzz in: 📤 Send and start says the buzzers open for them (or U opens them)', () => {
+    const { g, s } = question('distribute');
+    const send = [{ name: 'Card 1', to: ['c'] }];
+    const st = mainStep(ctx(g, s, { partner: pnow({ send }) }))!;
+    const q = (buzzers?: { who: string; host: boolean }) => leftNow(ctx(g, s, { partner: pnow({ send, ...(buzzers ? { buzzers } : {}) }) }), st)[0].quick[0];
+    expect([q({ who: 'Bob, Cat & Dan', host: false }).aria, q({ who: 'Bob, Cat & Dan', host: false }).after]).toEqual([
+      'Send Card 1 to their phones and start the countdown and the buzzers open for Bob, Cat & Dan',
+      'Card sent, countdown running, buzzers open for Bob, Cat & Dan: ✔ Got it (Enter) or ✘ Missed (Shift+Enter) once they’ve played',
+    ]);
+    expect(q({ who: 'Bob', host: true }).aria).toBe('Send Card 1 to their phones and start the countdown; U opens the buzzers');
+    // (No cards: ⏱️ Start the countdown says it too.)
+    const clock = leftNow(ctx(g, s, { partner: pnow({ buzzers: { who: 'Bob & Cat', host: false } }) }), st)[0].quick[0];
+    expect(clock.aria).toBe('Start the countdown and the buzzers open for Bob & Cat');
+    // (Nobody buzzes: as before.)
+    expect(q().aria).toBe('Send Card 1 to their phones and start the countdown');
+  });
+
   it('the hand-out copied by hand: ⏱️ Start the countdown (⏎) and 📋 Copy; no cards to hand out: the clock', () => {
     const { g, s } = question('distribute');
     const copy = [{ id: 'k1', name: 'Card 1', to: ['c'], phoneless: true, what: 'words' as const }];

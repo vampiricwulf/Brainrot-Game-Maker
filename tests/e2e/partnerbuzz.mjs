@@ -327,6 +327,8 @@ try {
     const [ann, bob, cat, dan] = phones;
     const hrows = async () => (await playerRowsIn(hp).allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
     const htotals = async () => (await hrows()).map(money);
+    const buzzWords = async (/** @type {import('playwright-core').Locator} */ panel) =>
+      (await panel.locator('[data-partner-buzzers]').count()) ? (await panel.locator('[data-partner-buzzers]').innerText()).trim() : '';
 
     section('(b) On phones: the racers buzz in, the describer can’t');
     await openTile(0);
@@ -345,6 +347,10 @@ try {
         .innerText()})`,
     );
     assert(await until(async () => (await bob.locator('#pass').isVisible()) === true), 'a racer can pass');
+    assert(
+      await until(async () => (await buzzWords(hpanel)) === 'Buzzers open for Bob, Cat & Dan:'),
+      `the 🤝 box's foot says who the buzzers are open for (${await buzzWords(hpanel)})`,
+    );
     await bob.locator('#buzz').dispatchEvent('pointerdown');
     await until(async () => (await hpanel.locator('[data-partner-answering]').count()) === 1, 'Bob’s buzz: he is answering');
     assertEq((await hpanel.locator('[data-partner-answering]').innerText()).trim(), 'Bob is answering:', 'the 🤝 box says so');
@@ -361,6 +367,10 @@ try {
     await until(async () => (await cat.locator('#buzz.armed').count()) === 1, 'the others’ buzzers open again');
     await sleep(300);
     assertEq(await bob.locator('#buzz.armed').count(), 0, 'Bob can’t buzz again');
+    assert(
+      await until(async () => (await buzzWords(hpanel)) === 'Buzzers open for Cat & Dan:'),
+      `the foot: open for the two left (${await buzzWords(hpanel)})`,
+    );
     await cat.locator('#buzz').dispatchEvent('pointerdown');
     await until(async () => (await hpanel.locator('[data-partner-answering]').innerText()).includes('Cat'), 'Cat is answering');
     await hp.keyboard.press('Enter');
@@ -384,6 +394,9 @@ try {
     // (A card to send: the buzzers open with the countdown, 📤 Send and start.)
     await sleep(500);
     assertEq(await armedOf(phones), [], 'nobody buzzes while the cards are handed out');
+    assertEq(await buzzWords(hpanel), 'Buzzers open with the countdown:', 'the foot says when the buzzers open');
+    const sendTitle = (await hpanel.locator('[data-partner-foot] button', { hasText: '📤 Send and start' }).getAttribute('title')) ?? '';
+    assert(sendTitle.endsWith('the countdown starts and the buzzers open for Ann'), `📤 Send and start's tooltip says so (${sendTitle})`);
     await hp.keyboard.press('Enter');
     await until(async () => (await ann.locator('#buzz.armed').count()) === 1, 'Ann’s buzzer opens with the countdown');
     await until(async () => (await ann.locator('#s-buzz.cards-aside').count()) === 1, 'Ann holds the card, put aside');
@@ -445,6 +458,7 @@ try {
       (await hpanel.locator('.passed-all').innerText()).startsWith('Everyone passed: ✘ Missed in the 🤝 box'),
       `the buzz row says so (${await hpanel.locator('.passed-all').innerText()})`,
     );
+    assertEq(await buzzWords(hpanel), 'Everyone passed:', 'the foot says so first');
     await hp.keyboard.press('Shift+Enter');
     await until(async () => (await hpanel.locator('[data-judged]').count()) === 1, 'Shift+Enter: ✘ Missed');
     await hp.keyboard.press('r');
@@ -456,6 +470,7 @@ try {
     await late.openTile(0);
     await sleep(800);
     assertEq(await armedOf(late.phones), [], 'the buzzers stay closed after the question');
+    assertEq(await buzzWords(late.hpanel), 'U opens the buzzers:', 'the foot says U opens them');
     await late.hp.keyboard.press('u');
     await until(async () => (await late.phones[0].locator('#buzz.armed').count()) === 1, 'U opens Ann’s');
     assertEq(await armedOf(late.phones), ['Ann'], 'only the guesser’s');

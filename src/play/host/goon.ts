@@ -365,6 +365,11 @@ export type PartnerNow = {
   rivalWon?: boolean;
   /** The guessers buzz in, and every one of them left has passed (at least one passed): ✘ Missed is next. */
   passed?: boolean;
+  /**
+   * The guessers buzz in on their phones (partnerBuzz, phone buzzers on): who the buzzers open for as the countdown
+   * starts ("Bob, Cat & Dan"), or `host` when ⚖ Buzzers open is on the host's key (U opens them).
+   */
+  buzzers?: { who: string; host: boolean };
 };
 
 /** A score card waiting under the landing box, as the check reads it (GoCtx.landScores). */
@@ -1478,13 +1483,18 @@ function partnerPlayItems(c: GoCtx): LeftItem[] {
     ];
   }
   // (T too, as outside: it starts the clock and makes the clue live. Never on 📤 Send and start: T there isn't a send.)
+  // (The guessers buzz in: the step says when the buzzers open, "…the countdown starts and the buzzers open for Bob,
+  // Cat & Dan", on the host's key "…the countdown starts; U opens the buzzers".)
+  const buzzersOpen = !p.buzzers ? '' : p.buzzers.host ? '; U opens the buzzers' : ` and the buzzers open for ${p.buzzers.who}`;
+  const buzzersAfter = !p.buzzers ? '' : p.buzzers.host ? ' (U opens the buzzers)' : `, buzzers open for ${p.buzzers.who}`;
   const clockQ = (): Quick => ({
     label: VERBS.startClock(p.secs).label,
     key: 'T',
     enter: true,
     then: 'close',
     run: c.act.partnerClock,
-    after: `Countdown running: ${PLAYING()}`,
+    after: `Countdown running${buzzersAfter}: ${PLAYING()}`,
+    ...(p.buzzers ? { aria: `Start the countdown${buzzersOpen}` } : {}),
   });
   // (A ✓ once it was copied, for who gets it now.)
   const copyQ = p.copy.flatMap((k): Quick[] =>
@@ -1522,9 +1532,9 @@ function partnerPlayItems(c: GoCtx): LeftItem[] {
               enter: true,
               then: 'close',
               run: c.act.partnerClock,
-              after: `${many ? 'Cards' : 'Card'} sent, countdown running: ${PLAYING()}`,
+              after: `${many ? 'Cards' : 'Card'} sent, countdown running${buzzersAfter}: ${PLAYING()}`,
               ...(p.full ? { why: p.full } : {}),
-              aria: running ? `Send ${cards} to their phones (the countdown goes on)` : `Send ${cards} to their phones and start the countdown`,
+              aria: running ? `Send ${cards} to their phones (the countdown goes on)` : `Send ${cards} to their phones and start the countdown${buzzersOpen}`,
             },
             ...copyQ,
           ],

@@ -2338,6 +2338,7 @@
             {selected}
             onpick={(id) => (selected = [id])}
             {answerPhones}
+            {allPassed}
           />
         {/key}
       {/if}

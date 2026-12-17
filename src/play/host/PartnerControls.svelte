@@ -103,10 +103,10 @@
     signed,
   } from '../../lib/partner';
   import { cardItems, cardLinks, cardWords, phoneCard } from '../../lib/phonecard';
-  import { clueNameSeen, nameList, partnerSteal, questionNext, stealersLeft } from '../../lib/session';
+  import { clueNameSeen, nameList, partnerBuzz, partnerSteal, questionNext, stealersLeft } from '../../lib/session';
   import { buzzerOn, remote, roomHasAnswers, roomHasCards, roomHasFiles, roomMembers } from '../../lib/remote.svelte';
   import { cardFileCounts, filesCounted, phoneCan, retryFiles, unputGone } from '../../lib/cardfiles.svelte';
-  import { cardsFullText, partnerAnswerId, roomCardsFull, sendOf, teamsOn } from '../../lib/buzz';
+  import { buzzOpensShut, cardsFullText, partnerAnswerId, roomCardsFull, sendOf, teamsOn } from '../../lib/buzz';
   import { cardWindow } from '../../lib/cardwindow.svelte';
   import { cardsOut, sendCard, wireId } from '../../lib/sentcards';
   import { missesFreeNow } from '../../lib/rules';
@@ -142,6 +142,7 @@
     clockSecs = 30,
     ring = null,
     answerPhones = [],
+    allPassed = false,
   }: {
     game: Game;
     session: Session;
@@ -179,6 +180,8 @@
     ring?: string | null;
     /** The players (or teams) with a phone connected now, as every ✍ answers box counts them. */
     answerPhones?: string[];
+    /** Every guesser left has passed (the buzz row's "Everyone passed"): the foot says so first. */
+    allPassed?: boolean;
   } = $props();
 
   // (Mounted only while there's one; a stand-in for the moment it goes, before this part does.)
@@ -405,6 +408,27 @@
   const answering = $derived(
     guess && s.stage === 'live' && !verdict.judged && selected.length === 1 && guessersNow(s).includes(selected[0]) && !marks[selected[0]] ? selected[0] : null,
   );
+  /** The guessers buzz in on their phones (partnerBuzz, phone buzzers on): who may buzz and who can't. */
+  const pb = $derived(buzzerOn(game.settings) && !roles.solo ? partnerBuzz(session) : null);
+  /** ⚖ Buzzers open on the host's key (or a tile with no answer step): U opens them, not the countdown. */
+  const onU = $derived(game.settings.buzzArm === 'host' || buzzOpensShut(clue));
+  /** Who the buzzers are open for (or open for as the countdown starts): the guessers not locked out. */
+  const buzzFor = $derived.by(() => {
+    if (!pb) return '';
+    const b = app.live.buzz;
+    const locked = b && b.phase !== 'lobby' ? b.lockedOut : [];
+    return nameList([...pb.can, ...pb.wrong].filter((id) => !locked.includes(id)).map(name));
+  });
+  /**
+   * The foot's first words with nobody answering, on a clue whose guessers buzz in: where the buzzers are ("Buzzers open
+   * for Bob, Cat & Dan:", "U opens the buzzers:", "Buzzers open with the countdown:"), or "Everyone passed:".
+   */
+  const buzzWords = $derived.by(() => {
+    if (!pb || verdict.judged || answering) return '';
+    if (pb.live && allPassed) return 'Everyone passed:';
+    if (!pb.live) return onU ? 'U opens the buzzers:' : 'Buzzers open with the countdown:';
+    return app.live.buzz?.phase === 'armed' && buzzFor ? `Buzzers open for ${buzzFor}:` : 'U opens the buzzers:';
+  });
   /** What ✔ gives with `id` answering: "Cat +$200 · Ann +$400". */
   const answerShares = (id: Id) => sharesText(partnerShares(worth, rules, s, true, marks, [id]), name, sym, worthHidden);
   /** What ✘ Wrong guess costs: "Cat −$200", with the guessers losing together "Cat, Bob & Dan −$200 each". */
@@ -843,6 +867,11 @@
    * The cards handed out (until the clock runs, it's judged, or the answer shows): 📤 Send and start when phones get cards
    * not sent yet, else ⏱️ Start the countdown: Enter's too (⏎). A click within a second of the question waits, as Enter does.
    */
+  /**
+   * The guessers buzz in on phones: when the buzzers open, for 📤 Send and start's tooltip ("…the countdown starts and
+   * the buzzers open for Bob, Cat & Dan"; on the host's key "…the countdown starts; U opens the buzzers").
+   */
+  const opensWith = $derived(!pb || pb.live ? '' : onU ? '; U opens the buzzers' : ` and the buzzers open for ${buzzFor}`);
   const handStep = $derived.by((): NextAction | null => {
     if (s.stage !== 'distribute' || verdict.judged || session.revealed) return null;
     // (Never more cards than the buzzer room takes: ↩ Take one back first. The clock started by T: the cards only.)
@@ -850,10 +879,12 @@
       return nextStep(
         clockRuns ? VERBS.sendCards : VERBS.sendAndStart,
         onclock,
-        allFull ? { title: cardsFullText(game, session, sendAll), disabled: true } : { disabled: false, final: handSoon },
+        allFull
+          ? { title: cardsFullText(game, session, sendAll), disabled: true }
+          : { disabled: false, final: handSoon, ...(opensWith && !clockRuns ? { title: `${VERBS.sendAndStart.title}${opensWith}` } : {}) },
       );
     return nextStep(VERBS.startClock(clockSecs), onclock, {
-      title: cardsOn ? 'Enter: the countdown starts' : 'Enter: the countdown starts (copy the cards to their players first)',
+      title: `${cardsOn ? 'Enter: the countdown starts' : 'Enter: the countdown starts (copy the cards to their players first)'}${opensWith}`,
       final: handSoon,
     });
   });
@@ -900,7 +931,7 @@
       // (The pair set: the next step is the show's, the blue button's.)
       if (pickStepIs === 'show')
         return {
-          text: `${rivalsOn(s) ? 'Ready' : 'Pair set'}: ${FLOW.showQuestion.label} (the blue button${keyNote('N', ', or ')}) puts the question up`,
+          text: `${rivalsOn(s) || raceOn(s) ? 'Ready' : 'Pair set'}: ${FLOW.showQuestion.label} (the blue button${keyNote('N', ', or ')}) puts the question up`,
         };
       return { text: `Next: ${VERBS.partnerSpin.label}, or choose one` };
     }
@@ -1523,6 +1554,7 @@
         {:else if rivals && !verdict.judged}
           <!-- Each for themselves (or a race, or only whoever answered scores): who got it (a press, or their number and
                Enter): they alone score. In a race, the picker's side first, then the other side. -->
+          {#if buzzWords}<span class="small buzzwords" data-partner-buzzers title={buzzWords}>{buzzWords}</span>{/if}
           {#if answering}
             <span class="small" data-partner-answering>{name(answering)} is answering:</span>
             <span class="small" data-partner-who>whose clue got it?</span>
@@ -1563,6 +1595,7 @@
             >
           {/if}
         {:else}
+          {#if buzzWords}<span class="small buzzwords" data-partner-buzzers title={buzzWords}>{buzzWords}</span>{/if}
           <button
             class:good={!handStep}
             class:ghost={!!handStep}
@@ -1789,5 +1822,12 @@
   }
   .shares {
     margin-right: 8px;
+  }
+  /* Where the buzzers are (a clue whose guessers buzz in): the names give way (…), whole in its tooltip. */
+  .buzzwords {
+    max-width: 28ch;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 </style>
