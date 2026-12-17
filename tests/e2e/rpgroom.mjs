@@ -6,6 +6,12 @@
 //    the minimap; ✎ Improvise open; the character's card open with all players selected; a player's menu; the
 //    character's menu; the 🏦 Bank with ＋ New token… open; 📝 Notes' box in one window).
 // 2. No words cut: in the same states, nothing is cut to "…" but a chip's name past 14em and a minimap cell's name.
+// 3. The basic controls in sight (the base state): the box doesn't scroll, and the pad, the map, every chip in sight (the
+//    rest behind "＋N more ▾", whole too), the Objects line's lead, its first object and ✎ Improvise are whole in it. With
+//    long names, in one window the box doesn't scroll, and in both the pad and the map are whole in it.
+// 4. The folds work (one window, 1024×768, 8 players): "＋N more ▾" opens the folded chips inside the panel, a click on
+//    one selects them (the button ringed), Esc closes it and keeps the selection; at 1920×1080 none is folded. The
+//    objects' list (long names) opens a card from it and closes.
 // 5. The stage keeps its size: its rectangle is the same in every state as at the round's start, at each size. With the
 //    audience window, while the panel is beside the stage copy (under it, at 1024×768, the copy gives the panel room as
 //    it always has: it isn't what viewers see, the audience window is).
@@ -16,6 +22,8 @@
 // 7. Menus, one window: a player's menu and the character's menu never scroll, lie inside the panel and never over the
 //    stage, at every size; at 1280×720 they're in two or three columns, ↓ from the first line reaches the second and →
 //    reaches a line further right.
+// 8. One window keeps its secrets: the two hidden objects' names are nowhere in the panel, the objects' list, or a hidden
+//    one's card before 🫣 Peek (and the notes' box holds the notes).
 // 9. New token, one window at 1280×720: 🏦 Bank, ＋ New token…: the box's ＋ Make token and Cancel are whole in the
 //    Bank's menu, the menu doesn't scroll and no token of the list is drawn; Cancel brings them back.
 import { pathToFileURL } from 'node:url';
@@ -404,6 +412,166 @@ async function checkState(page, label, stage) {
 }
 
 /**
+ * An object's button: on the Objects here line, or (folded) in the list "＋N more ▾" opens.
+ * @param {import('playwright-core').Page} page
+ * @param {import('playwright-core').Locator} box
+ * @param {string} name
+ */
+async function objectIn(page, box, name) {
+  // (After the frames a fold takes: the box fits itself in the frame after a change.)
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const onLine = box.locator('[data-objects-line] > [data-fold-item]:not([data-folded]) .obj', { hasText: name });
+  if (await onLine.count()) return onLine.first();
+  await box.locator('[data-objects-more]').click();
+  const list = page.locator('[data-objects-more-list]');
+  await list.waitFor();
+  const inList = list.locator('.obj', { hasText: name });
+  // (The list is the one way to it, unless the box has fitted itself again meanwhile.)
+  await until(async () => (await inList.count()) > 0 || (await onLine.count()) > 0, { what: `${name} on the line or in its list` });
+  return (await inList.count()) ? inList.first() : onLine.first();
+}
+
+/** Closes a "＋N more ▾" list left open (Esc closes it and nothing else). @param {import('playwright-core').Page} page */
+async function closeLists(page) {
+  const lists = page.locator('[data-chips-more-list], [data-objects-more-list]');
+  if (await lists.count()) {
+    await page.keyboard.press('Escape');
+    await lists.first().waitFor({ state: 'detached' });
+  }
+}
+
+/**
+ * Check 3: the basic controls in sight in the base state. Returns what it found; `strict`: the box mustn't scroll
+ * either (else only the pad and the map, whole with the box scrolled to its top).
+ * @param {import('playwright-core').Page} page
+ * @param {number} n
+ */
+const basics = (page, n) =>
+  page.evaluate((n) => {
+    const box = /** @type {HTMLElement} */ (document.querySelector('[data-rpg-box]'));
+    box.scrollTop = 0;
+    const b = box.getBoundingClientRect();
+    /** @param {Element | null} e */
+    const whole = (e) => {
+      if (!e) return false;
+      const r = e.getBoundingClientRect();
+      return r.width > 0 && r.left >= b.left - 1 && r.right <= b.right + 1 && r.top >= b.top - 1 && r.bottom <= b.bottom + 1;
+    };
+    const chips = [...box.querySelectorAll('.side > [data-host-players] > [data-player-row]')];
+    const more = box.querySelector('[data-chips-more]');
+    const moreShown = !!more && !(/** @type {HTMLElement} */ (more).hidden);
+    const count = moreShown ? Number((more?.textContent ?? '').match(/\d+/)?.[0] ?? 0) : 0;
+    const shown = chips.filter((c) => !c.hasAttribute('data-folded'));
+    const line = box.querySelector('[data-objects-line]');
+    return {
+      scrolls: box.scrollHeight > box.clientHeight + 1,
+      pad: whole(box.querySelector('[role="group"][aria-label="Move the party"]')),
+      map: whole(box.querySelector('[data-minimap]')),
+      chips: shown.every(whole) && (!moreShown || whole(more)) && shown.length + count === n,
+      chipsSaid: `${shown.length} in sight (${shown.filter(whole).length} whole) + ${count}`,
+      line:
+        whole(line?.querySelector('.lead') ?? null) &&
+        whole(line?.querySelector('[data-fold-item]:not([data-folded]) .obj') ?? null) &&
+        whole(box.querySelector('[data-improvise-fold]')),
+    };
+  }, n);
+
+/**
+ * Check 4, the chips: "＋N more ▾" opens N chips inside the panel; a click on one selects that player (the button
+ * ringed, the count one more); Esc closes the list and keeps the selection. Then nothing selected again.
+ * @param {import('playwright-core').Page} page
+ * @param {import('playwright-core').Locator} box
+ * @param {string} at
+ * @param {string} stage
+ */
+async function chipFolds(page, box, at, stage) {
+  const more = box.locator('[data-chips-more]');
+  assert(await more.isVisible(), `${at}: some chips are folded behind ＋N more ▾`);
+  const count = Number(((await more.innerText()).match(/\d+/) ?? ['0'])[0]);
+  await more.click();
+  const list = page.locator('[data-chips-more-list]');
+  await list.waitFor();
+  await checkState(page, `${at}, the chips' list`, stage);
+  const inList = list.locator('[data-player-row]');
+  const where = await list.evaluate((l) => {
+    const r = l.getBoundingClientRect();
+    const p = /** @type {Element} */ (document.querySelector('[data-host-panel]')).getBoundingClientRect();
+    return r.left >= p.left - 1 && r.right <= p.right + 1 && r.top >= p.top - 1 && r.bottom <= p.bottom + 1;
+  });
+  assert(where && (await inList.count()) === count, `${at}: the list holds the ${count} folded chips, inside the panel`);
+  const id = await inList.first().getAttribute('data-player-id');
+  await inList.first().locator('.sel').click();
+  assert(
+    await until(
+      async () => (await box.locator('[data-rpg-sel] .words').innerText()).includes('1 player') && (await more.evaluate((b) => b.classList.contains('has-on'))),
+    ),
+    `${at}: a click on one in the list selects them (the line counts 1 player, ＋N more ringed)`,
+  );
+  await page.keyboard.press('Escape');
+  await list.waitFor({ state: 'detached' });
+  assert(
+    (await box.locator(`.side > [data-host-players] > [data-player-row][data-player-id="${id}"] .sel`).getAttribute('aria-pressed')) === 'true',
+    `${at}: Esc closes the list and keeps the selection`,
+  );
+  await page.keyboard.press(String(Number(id?.replace(/\D/g, '')) || 1));
+}
+
+/**
+ * Check 4, the objects (one window, 1024×768, long names): their "＋N more ▾" is shown; a click on an object in its
+ * list opens that object's card and closes the list.
+ * @param {import('playwright-core').Page} page
+ * @param {import('playwright-core').Locator} box
+ * @param {string} at
+ * @param {string} stage
+ */
+async function objectFolds(page, box, at, stage) {
+  const more = box.locator('[data-objects-more]');
+  assert(await more.isVisible(), `${at}: some objects are folded behind ＋N more ▾`);
+  await more.click();
+  const list = page.locator('[data-objects-more-list]');
+  await list.waitFor();
+  await checkState(page, `${at}, the objects' list`, stage);
+  const first = list.locator('.obj').first();
+  const name = ((await first.innerText()).split(' · ')[0] ?? '').trim();
+  await first.click();
+  const card = page.locator('[data-over-tools]');
+  await card.waitFor();
+  assert((await list.count()) === 0, `${at}: a click on one in the list opens its card (${name}) and closes the list`);
+  await page.keyboard.press('Escape');
+  await card.waitFor({ state: 'detached' });
+}
+
+/**
+ * Check 8: in one window the hidden objects' names are nowhere in the panel's text, the objects' list, or a hidden
+ * one's card before 🫣 Peek.
+ * @param {import('playwright-core').Page} page
+ * @param {import('playwright-core').Locator} box
+ * @param {string} at
+ * @param {boolean} long
+ */
+async function secrets(page, box, at, long) {
+  const names = long ? ['Secret Assassin of the Guild', 'Mysterious locked treasure chest'] : ['Assassin', 'Chest'];
+  const said = async () => (await page.locator('[data-host-panel], [data-objects-more-list], [data-over-tools]').allInnerTexts()).join(' ');
+  const leak = (t) => names.filter((x) => t.includes(x));
+  assert(leak(await said()).length === 0, `${at}: the hidden objects' names aren't in the panel (${leak(await said())})`);
+  const more = box.locator('[data-objects-more]');
+  if (await more.isVisible()) {
+    await more.click();
+    await page.locator('[data-objects-more-list]').waitFor();
+    assert(leak(await said()).length === 0, `${at}: nor in the objects' list`);
+  }
+  // (One in the list if it's open: it lies over the line.)
+  const inList = page.locator('[data-objects-more-list] .obj.secret');
+  const hidden = (await inList.count()) ? inList.first() : box.locator('[data-objects-line] > [data-fold-item]:not([data-folded]) .obj.secret').first();
+  await hidden.click();
+  await page.locator('[data-over-tools]').waitFor();
+  assert(leak(await said()).length === 0, `${at}: nor on a hidden one's card before 🫣 Peek`);
+  await page.keyboard.press('Escape');
+  await page.locator('[data-over-tools]').waitFor({ state: 'detached' });
+  await closeLists(page);
+}
+
+/**
  * The 🏦 Bank with ＋ New token… open: checks 1, 2 and 5; `nine`, check 9 (one window, 1280×720): the box's buttons
  * whole in the Bank's menu, which doesn't scroll, the list put away while it's open, back on Cancel.
  * @param {import('playwright-core').Page} page
@@ -507,7 +675,7 @@ async function menu(page, label, stage, from, cols) {
 async function card(page, at, stage, box, six, big) {
   const boxHeight = () => box.evaluate((b) => b.scrollHeight);
   const before = await boxHeight();
-  await box.locator('[data-objects-line] .obj', { hasText: 'Merchant' }).click();
+  await (await objectIn(page, box, 'Merchant')).click();
   const c = page.locator('[data-over-tools]');
   await c.locator('[data-who-row]').waitFor();
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
@@ -587,6 +755,50 @@ async function walk(page, tag, n) {
     const stage = await stageNow(page);
     await checkState(page, `${at}, the base`, stage);
 
+    // 3. The basic controls in sight. (The Amount row a selection opened at the last size closed first: it takes the
+    // box's room, and isn't the base state.)
+    const closeAward = awardRowIn(page).getByRole('button', { name: '✕ Close' });
+    if (await closeAward.count()) {
+      await closeAward.click();
+      await closeAward.waitFor({ state: 'detached' });
+    }
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const long = tag.includes('long');
+    const got = await basics(page, n);
+    // (With the audience window at 1280×720 the column's 353px are 13px short of the top row's two lines, the selection
+    // line, the pad and the map, one chip and one object's line: the last-resort scroll, with what folding doesn't help
+    // given back.)
+    const short = audience && w === 1280 && h === 720;
+    if (!long && short)
+      assert(
+        got.pad && got.map && (got.scrolls || (got.chips && got.line)),
+        `${at}: the pad and the map whole in the box (it may scroll, its last resort) (${JSON.stringify(got)})`,
+      );
+    else if (!long)
+      assert(
+        !got.scrolls && got.pad && got.map && got.chips && got.line,
+        `${at}: the box doesn't scroll, the pad, the map, the chips (or ＋N more), the Objects line's lead, first object and ✎ Improvise whole in it (${JSON.stringify(got)})`,
+      );
+    else
+      assert(
+        (audience || !got.scrolls) && got.pad && got.map,
+        `${at}: ${audience ? '' : "the box doesn't scroll, "}the pad and the map whole in it (${JSON.stringify(got)})`,
+      );
+
+    // 4. The folds work (one window, 1024×768, 8 players; none folded at 1920×1080).
+    if (!audience && n === 8 && !long && w === 1024) await chipFolds(page, box, at, stage);
+    if (!audience && n === 8 && w === 1920 && !long) {
+      const none = await box.evaluate((b) => ({
+        folded: b.querySelectorAll('.side > [data-host-players] > [data-player-row][data-folded]').length,
+        hidden: /** @type {HTMLElement} */ (b.querySelector('[data-chips-more]')).hidden,
+      }));
+      assert(none.folded === 0 && none.hidden, `${at}: no chip folded, ＋N more hidden (${JSON.stringify(none)})`);
+    }
+    if (!audience && long && w === 1024) await objectFolds(page, box, at, stage);
+
+    // 8. One window keeps its secrets: the hidden objects' names nowhere in the panel (nor in the objects' list).
+    if (!audience) await secrets(page, box, at, long);
+
     // All players selected (by their number keys: Play's keys, whatever is in sight).
     for (let i = 1; i <= n; i++) await page.keyboard.press(String(i));
     const chips = box.locator('[data-host-players] > [data-player-row] .sel');
@@ -630,7 +842,8 @@ async function walk(page, tag, n) {
 
     // A player's menu and the character's menu (check 7 in one window).
     await menu(page, `${at}, a player's menu`, stage, box.locator('[data-host-players] > [data-player-row]').first(), w === 1280 && h === 720);
-    await menu(page, `${at}, the character's menu`, stage, box.locator('[data-objects-line] .obj', { hasText: 'Merchant' }), w === 1280 && h === 720);
+    await menu(page, `${at}, the character's menu`, stage, await objectIn(page, box, 'Merchant'), w === 1280 && h === 720);
+    await closeLists(page);
 
     // 🏦 Bank, ＋ New token… open (check 9 in one window at 1280×720).
     await bank(page, at, stage, !audience && w === 1280 && h === 720);

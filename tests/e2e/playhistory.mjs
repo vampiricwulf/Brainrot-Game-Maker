@@ -576,9 +576,12 @@ try {
   await nextRound();
   await page.locator('.rh').waitFor();
   await page.keyboard.press('Numpad6');
+  // (Taller for this: Last: is the first thing the box folds away when it's short, the 📜 Log having it.)
+  await page.setViewportSize({ width: 1280, height: 1000 });
   await page.locator('.rh .last').click();
   assert((await history())[0] === 'Party east', "the RPG's Last: line opens the history, where the move is");
   await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1280, height: 720 });
   // A player's sheet on the stage is for this round.
   await page.keyboard.press('Shift+I');
   await stageBoxIn(page).locator('.sheet').waitFor();

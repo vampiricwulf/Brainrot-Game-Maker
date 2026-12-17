@@ -2080,7 +2080,9 @@
         {/if}
       </span>{/if}
   {/snippet}
-  {#snippet chips(inRound: boolean)}
+  <!-- (`opts.only`: an adventure's "＋N more ▾" list, a copy of some chips, never bound to playersEl; `opts.more`: that
+       button, the block's last child.) -->
+  {#snippet chips(inRound: boolean, opts?: { only?: string[]; more?: Snippet })}
     <PlayerChips
       {game}
       {session}
@@ -2100,10 +2102,12 @@
       draggable={session.phase === 'rpg'}
       {inRound}
       minHeight={inRound ? 0 : foldedH}
-      bind:el={playersEl}
+      bind:el={() => playersEl, (e) => !opts?.only && (playersEl = e)}
+      only={opts?.only}
+      more={opts?.more}
     />
   {/snippet}
-  {#snippet rpgChips()}{@render chips(true)}{/snippet}
+  {#snippet rpgChips(opts?: { only?: string[]; more?: Snippet })}{@render chips(true, opts)}{/snippet}
   {#if showPlayers}{@render chips(false)}{/if}
 
   <!-- ↩ Put back (keep tile): at the far left of a clue's flow row (the row level with the blue button), quiet, the row's

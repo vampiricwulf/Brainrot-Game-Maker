@@ -260,7 +260,8 @@ async function chipsWhole(page, where) {
     if (!boxEl) return 'no chips box';
     const b = boxEl.getBoundingClientRect();
     const bad = [];
-    for (const c of boxEl.querySelectorAll('[data-player-row]')) {
+    // (Folded behind an adventure's "＋N more ▾" is fine: whole or folded.)
+    for (const c of boxEl.querySelectorAll('[data-player-row]:not([data-folded])')) {
       const r = c.getBoundingClientRect();
       if (r.top < b.top - 3 || r.bottom > b.bottom + 3 || r.left < b.left - 3 || r.right > b.right + 3 || r.bottom > innerHeight)
         bad.push(c.getAttribute('aria-label'));
@@ -286,7 +287,7 @@ const chipFit = (page) =>
     .locator('.rh .side > [data-host-players]')
     .evaluate((b) => {
       const bad = [];
-      for (const c of b.querySelectorAll('[data-player-row]')) {
+      for (const c of b.querySelectorAll('[data-player-row]:not([data-folded])')) {
         const r = c.getBoundingClientRect();
         const who = /** @type {HTMLElement} */ (c.querySelector('.who'));
         const past = [...c.children].some((k) => k.getBoundingClientRect().right > r.right + 1 || k.getBoundingClientRect().left < r.left - 1);
@@ -807,7 +808,8 @@ try {
 
   section('5. Needs a token: a Gate opens for the key’s holder and takes it; one window never names a 🔒 token');
   {
-    const { ctx, page } = await start(4, 1280, 800, false, false, true);
+    // (1000px tall: every object on the line, none folded behind “＋N more ▾”.)
+    const { ctx, page } = await start(4, 1280, 1000, false, false, true);
     await nextRound(page, 'Adventure');
     const rpgChips = hostPanelIn(page).locator('.rh .side > [data-host-players]');
     await rpgChips.waitFor();

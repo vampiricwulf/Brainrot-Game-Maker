@@ -129,8 +129,9 @@
     dual: boolean;
     /** The box of the tool on the stage (a shop, a wheel or dice, a question): it goes beside the pad, with the object's card. */
     tools?: Snippet;
-    /** The players' chips (HostPanel's PlayerChips): the first thing in the box's right half (HOST-UX-SPEC 4.2). */
-    chips?: Snippet;
+    /** The players' chips (HostPanel's PlayerChips): the first thing in the box's right half (HOST-UX-SPEC 4.2). `only`:
+     *  just those (the "＋N more ▾" list's copy); `more`: the block's last child (that button). */
+    chips?: Snippet<[{ only?: string[]; more?: Snippet }?]>;
     /** Open the 📜 Log's history. */
     onhistory?: () => void;
   } = $props();
@@ -229,6 +230,14 @@
    */
   let pop = $state<'notes' | 'chips' | 'objects' | null>(null);
   let notesBtn = $state<HTMLElement>();
+  let chipsMoreBtn = $state<HTMLElement>();
+  let objsMoreBtn = $state<HTMLElement>();
+  /** What boxfit.ts folded behind the two "＋N more ▾": the players' ids and the objects' ids. */
+  let folded = $state<{ chips: string[]; objects: string[] }>({ chips: [], objects: [] });
+  // A list closes once nothing of its own is folded any more.
+  $effect(() => {
+    if ((pop === 'chips' && !folded.chips.length) || (pop === 'objects' && !folded.objects.length)) pop = null;
+  });
   const openPop = (k: 'notes' | 'chips' | 'objects') => (pop = pop === k ? null : k);
   /** A press outside what's open (and its button) closes it, and still does its own job; one in an open menu doesn't. */
   function popPressed(e: PointerEvent): void {
@@ -520,6 +529,58 @@
 <!-- What's selected, players and objects, with one Clear selection for both: one line (the stage keeps its size as it
      changes), in sight with a card open too. ↩ Select them again sits apart from it, so a double-click can't undo a
      clear. -->
+{#snippet objButton(el: (typeof objects)[number], fromList: boolean)}
+  {@const on = selectedObjects.includes(el.id)}
+  <button
+    class="small obj"
+    class:secret={el.secret}
+    class:picked={on}
+    aria-pressed={on}
+    title="{el.secret ? 'Hidden from viewers. ' : ''}Click for its card, Shift+click to select it (selected players and objects drag together on the stage)"
+    onclick={(e) => (e.shiftKey || e.ctrlKey || e.metaKey ? toggleObject(el.id) : ((object = el.id), fromList && (pop = null)))}
+    oncontextmenu={(e) =>
+      showMenu(
+        e,
+        objectMenu(game, session, el.id, {
+          oneWindow: !dual,
+          alias: aliases.get(el.id),
+          cardOpen: object === el.id,
+          run: ctx,
+          open: () => (object = el.id),
+          edit: () => editObject(here!.screen),
+          closed: () => object === el.id && (object = null),
+          removed: (text) => {
+            toast(text, 3000);
+            if (object === el.id) object = null;
+          },
+        }),
+      )}
+  >
+    <!-- (Its kind after its name, unless the name says it already: "Arrival point", not "Arrival point · Arrival point".
+           One window: a secret one is numbered, never named.) -->
+    {#if aliases.has(el.id)}{aliases.get(el.id)}{:else}{el.name || classLabel(el.role?.class)}{el.role &&
+      el.name &&
+      el.name.trim().toLowerCase() !== classLabel(el.role.class).toLowerCase()
+        ? ` · ${classLabel(el.role.class)}`
+        : ''}{/if}
+  </button>
+{/snippet}
+
+{#snippet objEye(el: (typeof objects)[number])}
+  {@const h = hiddenHere.get(el.id)}
+  {#if h}
+    {@const shut = hiddenNow(session, h)}
+    {@const label = objectRowLabel(game, session, el.id, !dual)}
+    <button
+      class="small eye"
+      data-hidden-object={el.id}
+      aria-label={shut ? `Show ${label} to viewers` : `Hide ${label} again`}
+      title={shut ? 'Show it to viewers (Q shows the next one, in order)' : 'Hide it from viewers again'}
+      onclick={() => setObjectShown(game, session, el.id, shut)}>{shut ? '👁' : '🙈'}</button
+    >
+  {/if}
+{/snippet}
+
 {#snippet selLine()}
   {#if again}<button class="link again" onclick={again} title="Bring back what was selected">↩ Select them again</button>{/if}
   {#if selCount}
@@ -551,7 +612,7 @@
 <svelte:window onpointerdowncapture={popPressed} onkeydowncapture={popKey} />
 
 {#if world && st}
-  <div class="rh" bind:this={rhEl} use:boxFit>
+  <div class="rh" bind:this={rhEl} use:boxFit={{ onfit: (f) => (folded = f) }}>
     <div class="lay">
       <!-- The pad and the map: the box's left column, the box's height, where it's wide (900px and up); else under the top
            row, as before. First in the markup, so first in Tab's order too. -->
@@ -735,7 +796,33 @@
         <div class="side">
           <!-- The players' chips first (HOST-UX-SPEC 4.2): a click selects, a right-click or a long press opens their menu,
                whose turn it is wears the ★; one can be dragged onto a party to join it. -->
-          {@render chips?.()}
+          {@render chips?.({ more: chipsMore })}
+          {#snippet chipsMore()}
+            <!-- The chips that don't fit, folded behind this (boxfit.ts writes its count and shows it). Ringed while a folded
+                 player is selected: never lost from sight. -->
+            <button
+              class="small more"
+              data-chips-more
+              hidden
+              aria-label="{folded.chips.length} more players"
+              aria-expanded={pop === 'chips'}
+              class:has-on={folded.chips.some((id) => selected.includes(id))}
+              title={nameList(folded.chips.map((id) => session.players.find((pl) => pl.id === id)?.name ?? '?'))}
+              bind:this={chipsMoreBtn}
+              onclick={() => openPop('chips')}><span data-more-count></span></button
+            >
+          {/snippet}
+          {#if pop === 'chips' && folded.chips.length}
+            <div
+              class="morebox"
+              role="group"
+              aria-label="More players"
+              data-chips-more-list
+              use:anchored={{ anchor: chipsMoreBtn, side: 'below', align: 'start', within: dual ? undefined : '.panel', gap: 4, minHeight: 64 }}
+            >
+              {@render chips?.({ only: folded.chips })}
+            </div>
+          {/if}
           <!-- The tool on the stage (a shop, a wheel, a question): beside the pad, over the object's card it came from (in one
                window, at the top of that card's box over the tools row). -->
           {#if !obj || dual}{@render tools?.()}{/if}
@@ -772,57 +859,35 @@
             <div class="objs" data-objects-line>
               <span class="muted small lead">Objects here (or {clickWord()} one on the stage):</span>
               {#each objects as el (el.id)}
-                {@const on = selectedObjects.includes(el.id)}
-                <button
-                  class="small obj"
-                  class:secret={el.secret}
-                  class:picked={on}
-                  aria-pressed={on}
-                  title="{el.secret
-                    ? 'Hidden from viewers. '
-                    : ''}Click for its card, Shift+click to select it (selected players and objects drag together on the stage)"
-                  onclick={(e) => (e.shiftKey || e.ctrlKey || e.metaKey ? toggleObject(el.id) : (object = el.id))}
-                  oncontextmenu={(e) =>
-                    showMenu(
-                      e,
-                      objectMenu(game, session, el.id, {
-                        oneWindow: !dual,
-                        alias: aliases.get(el.id),
-                        cardOpen: object === el.id,
-                        run: ctx,
-                        open: () => (object = el.id),
-                        edit: () => editObject(here!.screen),
-                        closed: () => object === el.id && (object = null),
-                        removed: (text) => {
-                          toast(text, 3000);
-                          if (object === el.id) object = null;
-                        },
-                      }),
-                    )}
-                >
-                  <!-- (Its kind after its name, unless the name says it already: "Arrival point", not "Arrival point · Arrival point".
-                         One window: a secret one is numbered, never named.) -->
-                  {#if aliases.has(el.id)}{aliases.get(el.id)}{:else}{el.name || classLabel(el.role?.class)}{el.role &&
-                    el.name &&
-                    el.name.trim().toLowerCase() !== classLabel(el.role.class).toLowerCase()
-                      ? ` · ${classLabel(el.role.class)}`
-                      : ''}{/if}
-                </button>
-                {@const h = hiddenHere.get(el.id)}
-                {#if h}
-                  {@const shut = hiddenNow(session, h)}
-                  {@const label = objectRowLabel(game, session, el.id, !dual)}
-                  <button
-                    class="small eye"
-                    data-hidden-object={el.id}
-                    aria-label={shut ? `Show ${label} to viewers` : `Hide ${label} again`}
-                    title={shut ? 'Show it to viewers (Q shows the next one, in order)' : 'Hide it from viewers again'}
-                    onclick={() => setObjectShown(game, session, el.id, shut)}>{shut ? '👁' : '🙈'}</button
-                  >
-                {/if}
+                <span class="objwrap" data-fold-item={el.id}>{@render objButton(el, false)}{@render objEye(el)}</span>
               {:else}
                 <span class="muted small">None on this screen.</span>
               {/each}
+              <!-- The objects that don't fit, folded behind this (boxfit.ts writes its count and shows it). -->
+              <button
+                class="small more"
+                data-objects-more
+                hidden
+                aria-label="{folded.objects.length} more objects here"
+                aria-expanded={pop === 'objects'}
+                class:has-on={folded.objects.some((id) => selectedObjects.includes(id))}
+                title="The rest of the objects here"
+                bind:this={objsMoreBtn}
+                onclick={() => openPop('objects')}><span data-more-count></span></button
+              >
+              {#if pop === 'objects' && folded.objects.length}
+                <div
+                  class="morebox"
+                  role="group"
+                  aria-label="More objects here"
+                  data-objects-more-list
+                  use:anchored={{ anchor: objsMoreBtn, side: 'below', align: 'start', within: dual ? undefined : '.panel', gap: 4, minHeight: 64 }}
+                >
+                  {#each objects.filter((o) => folded.objects.includes(o.id)) as el (el.id)}
+                    <span class="objwrap">{@render objButton(el, true)}{@render objEye(el)}</span>
+                  {/each}
+                </div>
+              {/if}
               {#if lineHidden.filter((h) => hiddenNow(session, h)).length > 1}
                 <button class="small" onclick={showAllHere}>✨ Show all</button>
               {/if}
@@ -1174,6 +1239,10 @@
       gap: 8px;
       min-width: 0;
     }
+    /* (The narrow layout's flex sizes are widths: in this column they'd be heights.) */
+    .rest > * {
+      flex: none;
+    }
     .side {
       display: grid;
       grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
@@ -1202,6 +1271,37 @@
   }
   .objs > .lead {
     overflow-wrap: anywhere;
+  }
+  /* An object with its own 👁, folded as one. */
+  .objwrap {
+    display: inline-flex;
+    gap: 2px;
+    max-width: 100%;
+  }
+  /* "＋N more ▾": ringed (the selected look) while one it holds is selected. */
+  .more.has-on {
+    border-color: #ffcc00;
+    box-shadow: 0 0 0 1px #ffcc00;
+    background: rgba(255, 204, 0, 0.12);
+  }
+  /* (The chips' copy takes the list's width and wraps in it.) */
+  .morebox > :global([data-chips-copy]) {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  /* What "＋N more ▾" holds, over the box (as an object's card's background). */
+  .morebox {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px;
+    width: min(520px, calc(100vw - 32px));
+    max-height: 60vh;
+    overflow: hidden auto;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
   }
   .obj.secret {
     opacity: 0.6;

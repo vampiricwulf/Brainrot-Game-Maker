@@ -813,3 +813,9 @@ html.reduce-stream [data-stage] .timesup {
     outline-offset: 2px;
   }
 }
+
+/* Folded behind a "＋N more ▾" (an adventure's host box: src/play/rpg/boxfit.ts). Over any display a thing has of its
+   own (a chip is display: flex, which would win over hidden). */
+[data-folded] {
+  display: none !important;
+}

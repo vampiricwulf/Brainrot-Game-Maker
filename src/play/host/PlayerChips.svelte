@@ -35,6 +35,8 @@
     inRound = false,
     minHeight = 0,
     el = $bindable(),
+    only,
+    more,
   }: {
     game: Game;
     session: Session;
@@ -65,6 +67,11 @@
     inRound?: boolean;
     minHeight?: number;
     el?: HTMLElement;
+    /** Just these players (an adventure's "＋N more ▾" list), each with the number key it has among all of them: a copy
+     *  of the block (data-chips-copy), not bound to `el`. */
+    only?: string[];
+    /** The block's last child (an adventure's "＋N more ▾" button). */
+    more?: Snippet;
   } = $props();
 
   const sym = $derived(game.settings.currencySymbol);
@@ -77,101 +84,115 @@
       : (scoreBox?.(id) ?? `max(70px, ${formatPoints(score(session, id), sym).length + 1}ch + 16px)`);
 </script>
 
-<div
-  class="players"
-  class:inround={inRound}
-  data-host-players
-  class:marking
-  bind:this={el}
-  style:min-height={minHeight ? `${minHeight}px` : undefined}
-  use:scrollMore
->
+{#snippet rows()}
   {#each session.players as p, i (p.id)}
-    {@const on = selected.includes(p.id)}
-    {@const up = star === p.id && session.phase !== 'end'}
-    <div
-      class="p"
-      data-player-row
-      class:on
-      class:picker={up && !turns}
-      class:turn={up && turns}
-      data-turn={up && turns ? '' : undefined}
-      class:passed={passed.includes(p.id)}
-      style:--c={p.color}
-      role="group"
-      aria-label={p.name}
-      data-player-id={p.id}
-      {draggable}
-      ondragstart={draggable ? (e) => e.dataTransfer?.setData('text/x-player', p.id) : undefined}
-    >
-      {#if scoring}
-        <button
-          class="sel"
-          onclick={() => ontoggle(p.id)}
-          style:background={on ? p.color : undefined}
-          style:color={on ? textOn(p.color) : undefined}
-          aria-pressed={on}
-          title={inRound
-            ? `Select (key ${i + 1}) · ${touchScreen.on ? 'long-press' : 'right-click'} for their menu${draggable ? ' · drag onto a party to join it' : ''}`
-            : `Toggle (key ${i + 1})`}
-        >
-          <!-- (Its number key: none on a touch screen, and the chip's room is better spent there, a 320px phone's
+    {#if !only || only.includes(p.id)}
+      {@const on = selected.includes(p.id)}
+      {@const up = star === p.id && session.phase !== 'end'}
+      <div
+        class="p"
+        data-player-row
+        class:on
+        class:picker={up && !turns}
+        class:turn={up && turns}
+        data-turn={up && turns ? '' : undefined}
+        class:passed={passed.includes(p.id)}
+        style:--c={p.color}
+        role="group"
+        aria-label={p.name}
+        data-player-id={p.id}
+        {draggable}
+        ondragstart={draggable ? (e) => e.dataTransfer?.setData('text/x-player', p.id) : undefined}
+      >
+        {#if scoring}
+          <button
+            class="sel"
+            onclick={() => ontoggle(p.id)}
+            style:background={on ? p.color : undefined}
+            style:color={on ? textOn(p.color) : undefined}
+            aria-pressed={on}
+            title={inRound
+              ? `Select (key ${i + 1}) · ${touchScreen.on ? 'long-press' : 'right-click'} for their menu${draggable ? ' · drag onto a party to join it' : ''}`
+              : `Toggle (key ${i + 1})`}
+          >
+            <!-- (Its number key: none on a touch screen, and the chip's room is better spent there, a 320px phone's
                chips on one line.) -->
-          <span class="key not-touch" class:gone={keysGone}>{i + 1}</span>
-          <span class="who" dir="auto" title={p.name}>{p.name}</span>{@render away?.(p.id, p.name)}
-        </button>
-      {:else}
-        <span class="sel name"><span class="who" dir="auto" title={p.name}>{p.name}</span>{@render away?.(p.id, p.name)}</span>
-      {/if}
-      {#if editingScore === p.id}
-        <!-- svelte-ignore a11y_autofocus -->
-        <!-- (As wide as the score button it stands in for: opening it moves no other chip.) -->
-        <input
-          class="score-edit"
-          style:width={boxW(p.id)}
-          type="text"
-          inputmode="text"
-          autocomplete="off"
-          spellcheck="false"
-          autofocus
-          aria-label="{p.name}’s score"
-          value={score(session, p.id)}
-          onfocus={(e) => e.currentTarget.select()}
-          onkeydown={(e) => {
-            if (e.key === 'Enter') oncommit(p.id, e.currentTarget.value);
-            // Cancel: stop editing first, so the blur that follows doesn't commit the typed value.
-            if (e.key === 'Escape') editingScore = null;
-          }}
-          onblur={(e) => {
-            if (editingScore !== p.id) return;
-            oncommit(p.id, e.currentTarget.value);
-            // (Clicked away from something that isn't a number: oncommit said so, and the box closes rather than
-            // staying open, unfocused, over the score.)
-            if (editingScore === p.id) editingScore = null;
-          }}
-        />
-      {:else}
-        <!-- (Named for whose it is: on its own, a screen reader would say only "$0".) -->
-        <button
-          class="score ghost"
-          onclick={() => (editingScore = p.id)}
-          title="Set this score"
-          aria-label="{p.name}’s score: {formatPoints(score(session, p.id), sym)}"
-          style:min-width={boxW(p.id)}
-        >
-          {formatPoints(score(session, p.id), sym)}
-        </button>
-      {/if}
-      {#if head}
-        {@const v = formatStat(head, statValue(game, session, p.id, head))}
-        {@const words = head.symbol ? v : `${head.name} ${v}`}
-        <!-- (A digit's room more than it needs: 9 to 10 mid-clue doesn't widen the chip and wrap the row.) -->
-        <span class="headnum" data-headline style:min-width="{words.length + 1}ch" title="{head.name}: the plates' big number this round">{words}</span>
-      {/if}
-      {@render judge?.(p, i)}
-    </div>
+            <span class="key not-touch" class:gone={keysGone}>{i + 1}</span>
+            <span class="who" dir="auto" title={p.name}>{p.name}</span>{@render away?.(p.id, p.name)}
+          </button>
+        {:else}
+          <span class="sel name"><span class="who" dir="auto" title={p.name}>{p.name}</span>{@render away?.(p.id, p.name)}</span>
+        {/if}
+        {#if editingScore === p.id}
+          <!-- svelte-ignore a11y_autofocus -->
+          <!-- (As wide as the score button it stands in for: opening it moves no other chip.) -->
+          <input
+            class="score-edit"
+            style:width={boxW(p.id)}
+            type="text"
+            inputmode="text"
+            autocomplete="off"
+            spellcheck="false"
+            autofocus
+            aria-label="{p.name}’s score"
+            value={score(session, p.id)}
+            onfocus={(e) => e.currentTarget.select()}
+            onkeydown={(e) => {
+              if (e.key === 'Enter') oncommit(p.id, e.currentTarget.value);
+              // Cancel: stop editing first, so the blur that follows doesn't commit the typed value.
+              if (e.key === 'Escape') editingScore = null;
+            }}
+            onblur={(e) => {
+              if (editingScore !== p.id) return;
+              oncommit(p.id, e.currentTarget.value);
+              // (Clicked away from something that isn't a number: oncommit said so, and the box closes rather than
+              // staying open, unfocused, over the score.)
+              if (editingScore === p.id) editingScore = null;
+            }}
+          />
+        {:else}
+          <!-- (Named for whose it is: on its own, a screen reader would say only "$0".) -->
+          <button
+            class="score ghost"
+            onclick={() => (editingScore = p.id)}
+            title="Set this score"
+            aria-label="{p.name}’s score: {formatPoints(score(session, p.id), sym)}"
+            style:min-width={boxW(p.id)}
+          >
+            {formatPoints(score(session, p.id), sym)}
+          </button>
+        {/if}
+        {#if head}
+          {@const v = formatStat(head, statValue(game, session, p.id, head))}
+          {@const words = head.symbol ? v : `${head.name} ${v}`}
+          <!-- (A digit's room more than it needs: 9 to 10 mid-clue doesn't widen the chip and wrap the row.) -->
+          <span class="headnum" data-headline style:min-width="{words.length + 1}ch" title="{head.name}: the plates' big number this round">{words}</span>
+        {/if}
+        {@render judge?.(p, i)}
+      </div>
+    {/if}
   {/each}
-</div>
+  {@render more?.()}
+{/snippet}
+
+{#if only}
+  <!-- (A copy of some of the chips: the real ones all the same, a click selects, a right-click opens their menu.) -->
+  <div class="players" class:inround={inRound} data-chips-copy class:marking>
+    {@render rows()}
+  </div>
+{:else}
+  <div
+    class="players"
+    class:inround={inRound}
+    data-host-players
+    class:marking
+    bind:this={el}
+    style:min-height={minHeight ? `${minHeight}px` : undefined}
+    use:scrollMore
+  >
+    {@render rows()}
+  </div>
+{/if}
 
 <style>
   .players {
