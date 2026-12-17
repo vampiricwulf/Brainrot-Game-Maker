@@ -223,253 +223,257 @@
   </div>
 {/snippet}
 
-<div class="info selectable">
-  {#if ask}
-    <div class="label">Pop-up question{ask.value ? ` · worth ${formatPoints(ask.value, sym)}` : ''}</div>
-    <div class="q">{slideText(ask.q) || '—'}</div>
-    <div class="label">Answer {ask.revealed ? '(on screen)' : '(hidden from viewers)'}</div>
-    <div class="a">{slideText(ask.a) || '—'}</div>
-    {#if ask.choices.length}
-      <!-- (Lettered as the phones letter them: those with words only.) -->
-      <div class="notes" data-choices-info>{choicesWords(ask.choices)}</div>
-    {/if}
-    {@render hostNote('📝 Host notes', ask.notes)}
-  {/if}
-  {#if deal}
-    <div class="group" data-deal-info>
-      <div class="label">🎭 {deal.name} · {dealWhere()}{deal.shown ? ' · Who was who on screen' : ''}</div>
-      <!-- (A player taken out keeps their part in the deal, for a restore: not listed while they're out.) -->
-      {#each deal.hands.filter((x) => session.players.some((p) => p.id === x.to.seat)) as h (toKey(h.to))}
-        <div class="small"
-          ><b>{h.to.member ? `${h.to.member.name} (${ptName(h.to.seat)})` : ptName(h.to.seat)}</b> → {h.part}{h.slice ? ` · ${h.slice}` : ''}{phones &&
-          handSeen(h.to)
-            ? ' · ✓ seen'
-            : ''}</div
-        >
-      {/each}
-    </div>
-  {/if}
-  {#if session.phase === 'clue' && info}
-    <div class="meta">
-      <span class="cat">{categoryLabel(info.category)}</span>
-      {#if valueHidden(session, info.round.id, info.clue)}
-        <span class="val" title={valueAway(info.clue)}>{formatPoints(info.value, sym)} 🙈</span>
-      {:else}
-        <span class="val">{formatPoints(info.value, sym)}</span>
+<!-- (data-host-info: the strip under the stage copy with the audience window, the hook an adventure's card and the
+     tests find it by. .flow: one wrapper, so that strip's columns flow down, never sideways: Play.svelte.) -->
+<div class="info selectable" data-host-info>
+  <div class="flow">
+    {#if ask}
+      <div class="label">Pop-up question{ask.value ? ` · worth ${formatPoints(ask.value, sym)}` : ''}</div>
+      <div class="q">{slideText(ask.q) || '—'}</div>
+      <div class="label">Answer {ask.revealed ? '(on screen)' : '(hidden from viewers)'}</div>
+      <div class="a">{slideText(ask.a) || '—'}</div>
+      {#if ask.choices.length}
+        <!-- (Lettered as the phones letter them: those with words only.) -->
+        <div class="notes" data-choices-info>{choicesWords(ask.choices)}</div>
       {/if}
-    </div>
-    {#if session.dd}
-      <!-- (Before the question, the wager in the host's box, typed or sent from a phone: this column is never on stream.) -->
-      {@const ddName = session.players.find((p) => p.id === session.dd?.playerId)?.name ?? ''}
-      {@const ddIn = session.dd.draft ?? session.dd.wager}
-      <div class="dd">
-        ⭐ Daily Double{session.dd.stage === 'question'
-          ? ` · ${ddName} wagered ${formatPoints(session.dd.wager ?? 0, sym)}`
-          : ddIn != null
-            ? ` · ${ddName ? `${ddName}’s` : 'the'} wager is in (${formatPoints(ddIn, sym)})`
-            : ' · waiting for the wager'}
+      {@render hostNote('📝 Host notes', ask.notes)}
+    {/if}
+    {#if deal}
+      <div class="group" data-deal-info>
+        <div class="label">🎭 {deal.name} · {dealWhere()}{deal.shown ? ' · Who was who on screen' : ''}</div>
+        <!-- (A player taken out keeps their part in the deal, for a restore: not listed while they're out.) -->
+        {#each deal.hands.filter((x) => session.players.some((p) => p.id === x.to.seat)) as h (toKey(h.to))}
+          <div class="small"
+            ><b>{h.to.member ? `${h.to.member.name} (${ptName(h.to.seat)})` : ptName(h.to.seat)}</b> → {h.part}{h.slice ? ` · ${h.slice}` : ''}{phones &&
+            handSeen(h.to)
+              ? ' · ✓ seen'
+              : ''}</div
+          >
+        {/each}
       </div>
     {/if}
-    {#if pt}
-      <div class="dd partner" data-partner-info>
-        🤝 Partner clue{sidesOn(pt) && pt.partnerId ? ` · ${sidesText(session, pt)}` : pt.pickerId ? ` · ${ptName(pt.pickerId)}` : ''}{sidesOn(pt) &&
-        pt.partnerId
+    {#if session.phase === 'clue' && info}
+      <div class="meta">
+        <span class="cat">{categoryLabel(info.category)}</span>
+        {#if valueHidden(session, info.round.id, info.clue)}
+          <span class="val" title={valueAway(info.clue)}>{formatPoints(info.value, sym)} 🙈</span>
+        {:else}
+          <span class="val">{formatPoints(info.value, sym)}</span>
+        {/if}
+      </div>
+      {#if session.dd}
+        <!-- (Before the question, the wager in the host's box, typed or sent from a phone: this column is never on stream.) -->
+        {@const ddName = session.players.find((p) => p.id === session.dd?.playerId)?.name ?? ''}
+        {@const ddIn = session.dd.draft ?? session.dd.wager}
+        <div class="dd">
+          ⭐ Daily Double{session.dd.stage === 'question'
+            ? ` · ${ddName} wagered ${formatPoints(session.dd.wager ?? 0, sym)}`
+            : ddIn != null
+              ? ` · ${ddName ? `${ddName}’s` : 'the'} wager is in (${formatPoints(ddIn, sym)})`
+              : ' · waiting for the wager'}
+        </div>
+      {/if}
+      {#if pt}
+        <div class="dd partner" data-partner-info>
+          🤝 Partner clue{sidesOn(pt) && pt.partnerId ? ` · ${sidesText(session, pt)}` : pt.pickerId ? ` · ${ptName(pt.pickerId)}` : ''}{sidesOn(pt) &&
+          pt.partnerId
+            ? ''
+            : pt.partnerId
+              ? pt.partnerId === pt.pickerId
+                ? pt.member
+                  ? ` · ${pt.member.name} describes to the rest of the team`
+                  : ' · Solo'
+                : ` + ${ptName(pt.partnerId)}`
+              : pt.pickerId
+                ? ' · choosing a partner'
+                : ''}
+        </div>
+      {/if}
+      <!-- A clue with several question slides: the one on screen, and the next one coming. -->
+      {@const slides = questionSlides(info.clue)}
+      {@const at = clueSlideIndex(session, info.clue)}
+      <!-- (A tile with no answer step is its slides: no Answer here, and nothing of the one it keeps. One already up, the tile
+           made Just slides in the editor since, is on screen, so it's said.) -->
+      {@const stepless = playsNoAnswer(info.clue)}
+      <!-- (A wheel or dice tile's question comes up once its tool closes. One with nothing to ask is just its tool: no word.) -->
+      <div class="label">
+        {stepless
+          ? `Slide${slides.length > 1 ? ` ${at + 1} of ${slides.length}` : ''}`
+          : `Question${slides.length > 1 ? ` · slide ${at + 1} of ${slides.length}` : ''}`}
+        {session.revealed || toolOnlyClue(info.clue)
           ? ''
-          : pt.partnerId
-            ? pt.partnerId === pt.pickerId
-              ? pt.member
-                ? ` · ${pt.member.name} describes to the rest of the team`
-                : ' · Solo'
-              : ` + ${ptName(pt.partnerId)}`
-            : pt.pickerId
-              ? ' · choosing a partner'
-              : ''}
+          : ownPlayers(session)?.setup
+            ? '(not shown yet)'
+            : tileToolUp(app.live, info.clue)
+              ? `(after the ${info.clue.type === 'dice' ? 'dice' : 'wheel'})`
+              : '(on screen)'}
       </div>
-    {/if}
-    <!-- A clue with several question slides: the one on screen, and the next one coming. -->
-    {@const slides = questionSlides(info.clue)}
-    {@const at = clueSlideIndex(session, info.clue)}
-    <!-- (A tile with no answer step is its slides: no Answer here, and nothing of the one it keeps. One already up, the tile
-         made Just slides in the editor since, is on screen, so it's said.) -->
-    {@const stepless = playsNoAnswer(info.clue)}
-    <!-- (A wheel or dice tile's question comes up once its tool closes. One with nothing to ask is just its tool: no word.) -->
-    <div class="label">
-      {stepless
-        ? `Slide${slides.length > 1 ? ` ${at + 1} of ${slides.length}` : ''}`
-        : `Question${slides.length > 1 ? ` · slide ${at + 1} of ${slides.length}` : ''}`}
-      {session.revealed || toolOnlyClue(info.clue)
-        ? ''
-        : ownPlayers(session)?.setup
-          ? '(not shown yet)'
-          : tileToolUp(app.live, info.clue)
-            ? `(after the ${info.clue.type === 'dice' ? 'dice' : 'wheel'})`
-            : '(on screen)'}
-    </div>
-    <div class="q">{slideText(slides[at]) || '—'}</div>
-    {#if !session.revealed && slides[at + 1]}
-      <div class="label">Next slide</div>
-      <div class="notes">{slideText(slides[at + 1]) || '—'}</div>
-    {/if}
-    {#if !stepless || session.revealed}
-      <div class="label">Answer {session.revealed ? '(on screen)' : '(hidden from viewers)'}</div>
-      <div class="a">{slideText(info.clue.answerSlide) || '—'}</div>
-    {/if}
-    {#if takesTyped(info.clue) && usableChoices(info.clue.choices).length}
-      <!-- (Lettered as the phones letter them: those with words only.) -->
-      <div class="notes" data-choices-info>
-        {choicesWords(usableChoices(info.clue.choices))}
-      </div>
-    {/if}
-    {#if info.clue.hostNotes}
-      <div class="label">Notes</div>
-      <div class="notes">{info.clue.hostNotes}</div>
-    {/if}
-    <!-- (Not a partner clue played as a normal one tonight, 🤝 Make them normal clues: its cards go to nobody.) -->
-    {#if cardSlides(info.clue).length && !(info.clue.type === 'partner' && session.plainPartners)}
-      {@const clue = info.clue}
-      {@const rules = partnerRules(clue)}
-      <div class="group" data-partner-cards-info>
-        <div class="label">🤫 Cards {phones ? '(only the phones you send them to get them)' : '(you copy them to their players)'}</div>
-        {@render cardsInfo(
-          cardSlides(clue),
-          (c) => (pt ? `${recipientsText(session, pt, rules, c)}${cardOut(c)}` : heldOut(clue.id, c, tileGoesToLabel(clue.type, c.to, false))),
-          (c) => !stepless && sameAsAnswer(clue, c),
-        )}
-      </div>
-    {/if}
-  {:else if session.phase === 'final' && finalRound}
-    <div class="meta"
-      ><span class="cat"
-        >{wager ? wagerTitle(game, session, wager.ref, true) : `${finalName(finalRound)}${finalRound.category ? ` · ${finalRound.category}` : ''}`}</span
-      ></div
-    >
-    {@const slides = questionSlides(finalRound)}
-    {@const at = clueSlideIndex(session, finalRound)}
-    <div class="label">Question{slides.length > 1 && session.finalStep === 'question' ? ` · slide ${at + 1} of ${slides.length}` : ''}</div>
-    <div class="q">{slideText(session.finalStep === 'question' ? slides[at] : slides[0]) || '—'}</div>
-    {#if session.finalStep === 'question' && slides[at + 1]}
-      <div class="label">Next slide</div>
-      <div class="notes">{slideText(slides[at + 1]) || '—'}</div>
-    {:else if session.finalStep !== 'question' && slides.length > 1}
-      {#each slides.slice(1) as s, i (i)}
-        <div class="label">Question slide {i + 2}</div>
-        <div class="notes">{slideText(s) || '—'}</div>
-      {/each}
-    {/if}
-    <div class="label">Answer</div>
-    <div class="a">{slideText(finalRound.answerSlide) || '—'}</div>
-    {#if !finalRound.phoneAnswersOff && usableChoices(finalRound.choices).length}
-      <!-- (Lettered as the phones letter them: those with words only.) -->
-      <div class="notes" data-choices-info>
-        {choicesWords(usableChoices(finalRound.choices))}
-      </div>
-    {/if}
-    {#if finalRound.hostNotes}
-      <div class="label">Notes</div>
-      <div class="notes">{finalRound.hostNotes}</div>
-    {/if}
-    {#if cardSlides(finalRound).length}
-      {@const fr = finalRound}
-      <div class="group" data-final-cards-info>
-        <div class="label"
-          >🤫 This {wager ? 'tile' : 'Final'}’s cards {phones ? '(only the phones you send them to get them)' : '(you copy them to their players)'}</div
-        >
-        {@render cardsInfo(
-          cardSlides(fr),
-          (c) => heldOut(fr.id, c, finalGoesToLabel(c.to, false)),
-          (c) => sameAsAnswer(fr, c),
-        )}
-      </div>
-    {/if}
-    {#if session.final}
-      <!-- While wagers are taken, in the players' own order (as the wager boxes); then in the reveal order. -->
-      {@const taking = (session.finalStep ?? 'wagers') === 'wagers'}
-      {@const fp = session.final.players}
-      <!-- The heading and its list together (in columns, the heading never ends a column alone). -->
-      <div class="group">
-        <div class="label">Wagers</div>
-        <ol>
-          {#each taking ? session.players.map((x) => x.id).filter((x) => fp.includes(x)) : session.final.order as id (id)}
-            {@const p = session.players.find((x) => x.id === id)}
-            <li>
-              <span class="dot" style:background={p?.color}></span>{p?.name}
-              <b>{session.final.wagers[id] !== undefined ? formatPoints(session.final.wagers[id], sym) : taking ? 'waiting…' : '—'}</b
-              >{#if session.final.wagerFrom?.[id] === 'phone'}<span title="Sent from their phone">{' '}📱</span>{/if}
-              {session.final.results[id] === 'right' ? '✔' : session.final.results[id] === 'wrong' ? '✘' : ''}
-            </li>
-          {/each}
-        </ol>
-      </div>
-    {/if}
-  {:else if session.phase === 'tiebreaker' && game.tiebreaker}
-    <div class="meta"><span class="cat">Tiebreaker</span></div>
-    {@const slides = questionSlides(game.tiebreaker)}
-    {@const at = clueSlideIndex(session, game.tiebreaker)}
-    <div class="label">Question{slides.length > 1 ? ` · slide ${at + 1} of ${slides.length}` : ''}</div>
-    <div class="q">{slideText(slides[at]) || '—'}</div>
-    {#if !session.tiebreakerRevealed && slides[at + 1]}
-      <div class="label">Next slide</div>
-      <div class="notes">{slideText(slides[at + 1]) || '—'}</div>
-    {/if}
-    <div class="label">Answer</div>
-    <div class="a">{slideText(game.tiebreaker.answerSlide) || '—'}</div>
-    {#if usableChoices(game.tiebreaker.choices).length}
-      <!-- (Lettered as the phones letter them: those with words only.) -->
-      <div class="notes" data-choices-info>{choicesWords(usableChoices(game.tiebreaker.choices))}</div>
-    {/if}
-    {@render hostNote('Notes', game.tiebreaker.hostNotes?.trim() ? game.tiebreaker.hostNotes : undefined)}
-  {:else if session.phase === 'rpg' && rpg.round}
-    <div class="meta"><span class="cat">{rpg.round.name}</span></div>
-    {#if here && rpg.st}
-      <div class="label">On screen</div>
-      <div class="q">🗺️ {here.map.name} · {here.screen.name}</div>
-      {@render hostNote('Screen notes', here.screen.hostNotes)}
-      {#if rpg.st.parties.length > 1}
-        <div class="label">Parties</div>
-        <ul>
-          {#each rpg.st.parties as pt (pt.id)}<li>{pt.name}: {nameList(pt.members.map((m) => playerName(session, m)))}</li>{/each}
-        </ul>
+      <div class="q">{slideText(slides[at]) || '—'}</div>
+      {#if !session.revealed && slides[at + 1]}
+        <div class="label">Next slide</div>
+        <div class="notes">{slideText(slides[at + 1]) || '—'}</div>
       {/if}
-    {/if}
-    {@render hostNote('Round notes', rpg.round.hostNotes)}
-    {@render standingsList()}
-  {:else if session.phase === 'boardgame' && board.round && board.bs}
-    {@const turn = currentPlayer(board.bs)}
-    <div class="meta"><span class="cat">{board.round.name}</span></div>
-    <div class="label">Turn</div>
-    <div class="q">🎲 {turn ? playerName(session, turn) : 'Nobody'}</div>
-    {#if landed}{@render hostNote(`Landed on ${landed.name}`, landed.hostNotes)}{/if}
-    {#each busyZones(board.round, board.bs) as z (z.id)}{@render hostNote(`🌀 ${z.name}`, z.hostNotes)}{/each}
-    {@render hostNote('Round notes', board.round.hostNotes)}
-    {@render standingsList()}
-  {:else}
-    {#if session.phase === 'end'}
-      <div class="meta"><span class="cat">Game over</span></div>
-      {#if ties.length}
-        <div class="label">Tie for first</div>
-        <div class="q">{nameList(ties.map((p) => p.name))}: settle it in the panel below</div>
+      {#if !stepless || session.revealed}
+        <div class="label">Answer {session.revealed ? '(on screen)' : '(hidden from viewers)'}</div>
+        <div class="a">{slideText(info.clue.answerSlide) || '—'}</div>
       {/if}
-    {:else}
-      <div class="meta"><span class="cat">{game.rounds[session.currentRound]?.name ?? ''}</span></div>
-      {#if session.phase === 'board'}
-        <div class="label">Picking next</div>
-        <div class="q"
-          >{picker ? picker.name : touchScreen.on ? 'Nobody set (tap a name plate)' : 'Nobody set (press P then a number, or click a name plate)'}</div
-        >
-      {:else if session.phase === 'slides'}
-        {@const sr = slidesRound(session, game)}
-        {#if sr}
-          {@const all = questionSlides(sr)}
-          {@const at = clueSlideIndex(session, sr)}
-          <div class="label">On screen{all.length > 1 ? `: slide ${at + 1} of ${all.length}` : ''}</div>
-          <div class="q">{slideText(all[at]) || '(no text)'}</div>
-          {#if all[at + 1]}<div class="label">Next slide</div><div class="q muted">{slideText(all[at + 1]) || '(no text)'}</div>{/if}
-          {@render hostNote('Notes', sr.hostNotes?.trim() ? sr.hostNotes : undefined)}
+      {#if takesTyped(info.clue) && usableChoices(info.clue.choices).length}
+        <!-- (Lettered as the phones letter them: those with words only.) -->
+        <div class="notes" data-choices-info>
+          {choicesWords(usableChoices(info.clue.choices))}
+        </div>
+      {/if}
+      {#if info.clue.hostNotes}
+        <div class="label">Notes</div>
+        <div class="notes">{info.clue.hostNotes}</div>
+      {/if}
+      <!-- (Not a partner clue played as a normal one tonight, 🤝 Make them normal clues: its cards go to nobody.) -->
+      {#if cardSlides(info.clue).length && !(info.clue.type === 'partner' && session.plainPartners)}
+        {@const clue = info.clue}
+        {@const rules = partnerRules(clue)}
+        <div class="group" data-partner-cards-info>
+          <div class="label">🤫 Cards {phones ? '(only the phones you send them to get them)' : '(you copy them to their players)'}</div>
+          {@render cardsInfo(
+            cardSlides(clue),
+            (c) => (pt ? `${recipientsText(session, pt, rules, c)}${cardOut(c)}` : heldOut(clue.id, c, tileGoesToLabel(clue.type, c.to, false))),
+            (c) => !stepless && sameAsAnswer(clue, c),
+          )}
+        </div>
+      {/if}
+    {:else if session.phase === 'final' && finalRound}
+      <div class="meta"
+        ><span class="cat"
+          >{wager ? wagerTitle(game, session, wager.ref, true) : `${finalName(finalRound)}${finalRound.category ? ` · ${finalRound.category}` : ''}`}</span
+        ></div
+      >
+      {@const slides = questionSlides(finalRound)}
+      {@const at = clueSlideIndex(session, finalRound)}
+      <div class="label">Question{slides.length > 1 && session.finalStep === 'question' ? ` · slide ${at + 1} of ${slides.length}` : ''}</div>
+      <div class="q">{slideText(session.finalStep === 'question' ? slides[at] : slides[0]) || '—'}</div>
+      {#if session.finalStep === 'question' && slides[at + 1]}
+        <div class="label">Next slide</div>
+        <div class="notes">{slideText(slides[at + 1]) || '—'}</div>
+      {:else if session.finalStep !== 'question' && slides.length > 1}
+        {#each slides.slice(1) as s, i (i)}
+          <div class="label">Question slide {i + 2}</div>
+          <div class="notes">{slideText(s) || '—'}</div>
+        {/each}
+      {/if}
+      <div class="label">Answer</div>
+      <div class="a">{slideText(finalRound.answerSlide) || '—'}</div>
+      {#if !finalRound.phoneAnswersOff && usableChoices(finalRound.choices).length}
+        <!-- (Lettered as the phones letter them: those with words only.) -->
+        <div class="notes" data-choices-info>
+          {choicesWords(usableChoices(finalRound.choices))}
+        </div>
+      {/if}
+      {#if finalRound.hostNotes}
+        <div class="label">Notes</div>
+        <div class="notes">{finalRound.hostNotes}</div>
+      {/if}
+      {#if cardSlides(finalRound).length}
+        {@const fr = finalRound}
+        <div class="group" data-final-cards-info>
+          <div class="label"
+            >🤫 This {wager ? 'tile' : 'Final'}’s cards {phones ? '(only the phones you send them to get them)' : '(you copy them to their players)'}</div
+          >
+          {@render cardsInfo(
+            cardSlides(fr),
+            (c) => heldOut(fr.id, c, finalGoesToLabel(c.to, false)),
+            (c) => sameAsAnswer(fr, c),
+          )}
+        </div>
+      {/if}
+      {#if session.final}
+        <!-- While wagers are taken, in the players' own order (as the wager boxes); then in the reveal order. -->
+        {@const taking = (session.finalStep ?? 'wagers') === 'wagers'}
+        {@const fp = session.final.players}
+        <!-- The heading and its list together (in columns, the heading never ends a column alone). -->
+        <div class="group">
+          <div class="label">Wagers</div>
+          <ol>
+            {#each taking ? session.players.map((x) => x.id).filter((x) => fp.includes(x)) : session.final.order as id (id)}
+              {@const p = session.players.find((x) => x.id === id)}
+              <li>
+                <span class="dot" style:background={p?.color}></span>{p?.name}
+                <b>{session.final.wagers[id] !== undefined ? formatPoints(session.final.wagers[id], sym) : taking ? 'waiting…' : '—'}</b
+                >{#if session.final.wagerFrom?.[id] === 'phone'}<span title="Sent from their phone">{' '}📱</span>{/if}
+                {session.final.results[id] === 'right' ? '✔' : session.final.results[id] === 'wrong' ? '✘' : ''}
+              </li>
+            {/each}
+          </ol>
+        </div>
+      {/if}
+    {:else if session.phase === 'tiebreaker' && game.tiebreaker}
+      <div class="meta"><span class="cat">Tiebreaker</span></div>
+      {@const slides = questionSlides(game.tiebreaker)}
+      {@const at = clueSlideIndex(session, game.tiebreaker)}
+      <div class="label">Question{slides.length > 1 ? ` · slide ${at + 1} of ${slides.length}` : ''}</div>
+      <div class="q">{slideText(slides[at]) || '—'}</div>
+      {#if !session.tiebreakerRevealed && slides[at + 1]}
+        <div class="label">Next slide</div>
+        <div class="notes">{slideText(slides[at + 1]) || '—'}</div>
+      {/if}
+      <div class="label">Answer</div>
+      <div class="a">{slideText(game.tiebreaker.answerSlide) || '—'}</div>
+      {#if usableChoices(game.tiebreaker.choices).length}
+        <!-- (Lettered as the phones letter them: those with words only.) -->
+        <div class="notes" data-choices-info>{choicesWords(usableChoices(game.tiebreaker.choices))}</div>
+      {/if}
+      {@render hostNote('Notes', game.tiebreaker.hostNotes?.trim() ? game.tiebreaker.hostNotes : undefined)}
+    {:else if session.phase === 'rpg' && rpg.round}
+      <div class="meta"><span class="cat">{rpg.round.name}</span></div>
+      {#if here && rpg.st}
+        <div class="label">On screen</div>
+        <div class="q">🗺️ {here.map.name} · {here.screen.name}</div>
+        {@render hostNote('Screen notes', here.screen.hostNotes)}
+        {#if rpg.st.parties.length > 1}
+          <div class="label">Parties</div>
+          <ul>
+            {#each rpg.st.parties as pt (pt.id)}<li>{pt.name}: {nameList(pt.members.map((m) => playerName(session, m)))}</li>{/each}
+          </ul>
         {/if}
       {/if}
+      {@render hostNote('Round notes', rpg.round.hostNotes)}
+      {@render standingsList()}
+    {:else if session.phase === 'boardgame' && board.round && board.bs}
+      {@const turn = currentPlayer(board.bs)}
+      <div class="meta"><span class="cat">{board.round.name}</span></div>
+      <div class="label">Turn</div>
+      <div class="q">🎲 {turn ? playerName(session, turn) : 'Nobody'}</div>
+      {#if landed}{@render hostNote(`Landed on ${landed.name}`, landed.hostNotes)}{/if}
+      {#each busyZones(board.round, board.bs) as z (z.id)}{@render hostNote(`🌀 ${z.name}`, z.hostNotes)}{/each}
+      {@render hostNote('Round notes', board.round.hostNotes)}
+      {@render standingsList()}
+    {:else}
+      {#if session.phase === 'end'}
+        <div class="meta"><span class="cat">Game over</span></div>
+        {#if ties.length}
+          <div class="label">Tie for first</div>
+          <div class="q">{nameList(ties.map((p) => p.name))}: settle it in the panel below</div>
+        {/if}
+      {:else}
+        <div class="meta"><span class="cat">{game.rounds[session.currentRound]?.name ?? ''}</span></div>
+        {#if session.phase === 'board'}
+          <div class="label">Picking next</div>
+          <div class="q"
+            >{picker ? picker.name : touchScreen.on ? 'Nobody set (tap a name plate)' : 'Nobody set (press P then a number, or click a name plate)'}</div
+          >
+        {:else if session.phase === 'slides'}
+          {@const sr = slidesRound(session, game)}
+          {#if sr}
+            {@const all = questionSlides(sr)}
+            {@const at = clueSlideIndex(session, sr)}
+            <div class="label">On screen{all.length > 1 ? `: slide ${at + 1} of ${all.length}` : ''}</div>
+            <div class="q">{slideText(all[at]) || '(no text)'}</div>
+            {#if all[at + 1]}<div class="label">Next slide</div><div class="q muted">{slideText(all[at + 1]) || '(no text)'}</div>{/if}
+            {@render hostNote('Notes', sr.hostNotes?.trim() ? sr.hostNotes : undefined)}
+          {/if}
+        {/if}
+      {/if}
+      {@render standingsList()}
     {/if}
-    {@render standingsList()}
-  {/if}
+  </div>
 </div>
 
 <style>
@@ -479,6 +483,11 @@
     padding: 12px 14px;
     background: var(--panel);
     border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .flow {
     display: flex;
     flex-direction: column;
     gap: 4px;

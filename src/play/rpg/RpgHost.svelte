@@ -1004,6 +1004,14 @@
   .party {
     border-width: 2px;
   }
+  /* A party's or an object's long name wraps instead of making the box scroll sideways (a button is one line app-wide). */
+  .party,
+  .obj {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
   /* A dragged player (or avatar) would join this party. */
   .party.drop-on {
     outline: 2px dashed var(--accent);

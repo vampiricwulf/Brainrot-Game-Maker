@@ -420,7 +420,7 @@ try {
     await ctx.close();
   }
 
-  section('1c. Eight players named Player 1 to 8, one window: three to a row, two rows in sight, the rest scroll in their own box');
+  section('1c. Eight players named Player 1 to 8, one window: three to a row, never a scrolling box of their own');
   {
     const { ctx, page } = await start(8, 1280, 800, false, true, false, defaultNames);
     await nextRound(page, 'Adventure');
@@ -432,9 +432,10 @@ try {
       const whole = [...b.querySelectorAll('[data-player-row]')].filter((c) => c.getBoundingClientRect().bottom <= r.bottom + 1).length;
       return { rows: new Set(tops).size, first: tops.filter((t) => t === tops[0]).length, scrolls: b.scrollHeight > b.clientHeight, whole };
     });
+    // (No box of their own to scroll: the round's box folds what doesn't fit behind “＋N more ▾”.)
     assert(
-      m.rows === 3 && m.first === 3 && m.scrolls && m.whole === 6,
-      `the adventure’s eight chips: three to a row, two rows whole, the third scrolls (${JSON.stringify(m)})`,
+      m.rows === 3 && m.first === 3 && !m.scrolls && m.whole === 8,
+      `the adventure’s eight chips: three to a row, all whole in their block, which doesn't scroll (${JSON.stringify(m)})`,
     );
     const bad = await chipFit(page);
     assert(bad === '', `1280×800: every “Player N” whole, nothing past its chip (${bad})`);

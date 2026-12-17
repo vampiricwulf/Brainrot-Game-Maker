@@ -2392,7 +2392,7 @@
       {/if}
 
       {#if session.phase === 'rpg'}
-        <div class="mode-host" use:scrollMore>
+        <div class="mode-host rpg" data-rpg-box use:scrollMore>
           <RpgHost
             {game}
             {session}
@@ -3035,6 +3035,11 @@
   .mode-host {
     min-height: 0;
     overflow: auto;
+  }
+  /* An adventure's box never scrolls sideways (a backstop: nothing in it is wider than it; the e2e rpgroom.mjs fails on
+     any box whose content is). */
+  .mode-host.rpg {
+    overflow: hidden auto;
   }
   /* Under the stage, an RPG or board-game round's box is short and scrolls: while there's more below, its last rows
      fade out (data-more: see scrollmore.ts), so a row cut at its foot reads as "more below". (Beside the stage the

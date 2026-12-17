@@ -448,6 +448,15 @@
     padding: 1px 8px;
     font-size: 12px;
   }
+  /* A button is one line app-wide (app.css): here a long name or label wraps instead, so one long word never makes the
+     card scroll sideways. */
+  .btns > button,
+  .chip {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
   .chip.auto {
     border-style: dashed;
   }

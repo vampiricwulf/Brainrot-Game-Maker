@@ -196,7 +196,6 @@
      players below. A mask: it takes no room (no row of its own in the wrapping chips) and never takes a click. Scrolled
      to the end, it goes, and the last chip shows whole. */
   :global(.panel:not(.side)) > .players:global([data-more]),
-  .players.inround:global([data-more]),
   :global(.panel.rounds) > .players:global([data-more]) {
     mask-image: linear-gradient(#000 calc(100% - 18px), transparent);
   }
@@ -252,17 +251,12 @@
       min-height: 32px;
     }
   }
-  /* An adventure's chips, the first thing in its box's right half: two rows in sight (four in the audience window's
-     column), the rest scroll. */
+  /* An adventure's chips, in its box beside the pad and the map: never a scrolling box of their own (the box folds the
+     ones that don't fit behind "＋N more ▾"), and no negative margin, which made the box scroll sideways by 2px. The
+     padding is room for a selected chip's ring. */
   .players.inround {
-    overflow: auto;
     padding: 2px;
-    margin: -2px;
-    max-height: 100px;
     flex-shrink: 0;
-  }
-  :global(.panel.dual) .players.inround {
-    max-height: 204px;
   }
   /* Each as wide as its name and score, never cut to a set column (a name too long for 14em is: see .who), and spaced a
      little closer than Jeopardy's, so three chips of the default names ("Player 1"…) sit in a row of the box's right
