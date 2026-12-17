@@ -2141,3 +2141,66 @@ describe('Undo and the record of what the host showed (Session.reveals, by slice
     expect(s.reveals).toBeUndefined();
   });
 });
+
+describe('Undo: what a board-game round moves by (mover:)', () => {
+  function bg() {
+    const game = newGame();
+    game.rounds = [newRound('Board'), newBoardGameRound('Race')];
+    game.players = [{ id: 'a', name: 'Ann', color: '#e6194b' }];
+    const session = newSession(game);
+    return { game, session, board: game.rounds[0] as BoardRound, round: game.rounds[1] as BoardGameRound };
+  }
+  const parts = (json: string | undefined) => Object.keys(JSON.parse(json ?? '{}') as Record<string, unknown>);
+
+  it('a mover part is kept for a board-game round, and no other; only with the game', () => {
+    const { game, session, board, round } = bg();
+    logged(session, 'Move by: 🎲 2d6', () => (round.mover = { kind: 'dice', dice: '2d6' }), game);
+    const a = session.actionLog!.at(-1)!;
+    expect(parts(a.before)).toEqual([`mover:${round.id}`]);
+    expect(a.before).not.toContain(`mover:${board.id}`);
+    // Without the game no mover part is taken (and so no step).
+    logged(session, 'Move by: 🎲 d20', () => (round.mover = { kind: 'dice', dice: 'd20' }));
+    expect(session.actionLog!.length).toBe(1);
+  });
+
+  it('one step, whose Undo and Redo put the mover back and forth (a diceId too)', () => {
+    const { game, session, round } = bg();
+    game.dice = [{ id: 'big', name: 'Big Dice', dice: [{ id: 'x', sides: 12, count: 2 }], showTotal: true }];
+    logged(session, 'Move by: 🎲 Big Dice', () => (round.mover = { kind: 'dice', dice: 'Big Dice', diceId: 'big' }), game);
+    logged(session, 'Move by: 👣 One space a turn', () => (round.mover = { kind: 'step' }), game);
+    expect(session.actionLog!.map((a) => a.text)).toEqual(['Move by: 🎲 Big Dice', 'Move by: 👣 One space a turn']);
+    undoAction(session, game);
+    expect(round.mover).toEqual({ kind: 'dice', dice: 'Big Dice', diceId: 'big' });
+    undoAction(session, game);
+    expect(round.mover).toEqual({ kind: 'dice', dice: 'd6' });
+    redoAction(session, game);
+    expect(round.mover).toEqual({ kind: 'dice', dice: 'Big Dice', diceId: 'big' });
+    redoAction(session, game);
+    expect(round.mover).toEqual({ kind: 'step' });
+  });
+
+  it('a step that changed something else leaves the mover alone', () => {
+    const { game, session, round } = bg();
+    logged(session, 'Rules', () => (game.settings.deductOnWrong = !game.settings.deductOnWrong), game);
+    expect(parts(session.actionLog!.at(-1)!.before).some((k) => k.startsWith('mover:'))).toBe(false);
+    round.mover = { kind: 'step' };
+    undoAction(session, game);
+    expect(round.mover).toEqual({ kind: 'step' });
+  });
+
+  it('a mover part for a round that is gone, or that is not a mover, does nothing', () => {
+    const { game, session, round } = bg();
+    logged(session, 'Move by: 🎲 2d6', () => (round.mover = { kind: 'dice', dice: '2d6' }), game);
+    const a = session.actionLog!.at(-1)!;
+    a.before = JSON.stringify({ [`mover:${round.id}`]: { kind: 'banana' }, 'mover:gone': { kind: 'step' } });
+    undoAction(session, game);
+    expect(round.mover).toEqual({ kind: 'dice', dice: '2d6' });
+  });
+
+  it('Resume with my edits forgets it, as a board edit', () => {
+    const { game, session, round } = bg();
+    logged(session, 'Move by: 🎲 2d6', () => (round.mover = { kind: 'dice', dice: '2d6' }), game);
+    forgetGameParts(session);
+    expect(session.actionLog ?? []).toEqual([]);
+  });
+});

@@ -32,6 +32,7 @@ import {
   type FinalState,
   type Game,
   type GameSettings,
+  type Mover,
   type OpenClue,
   type PartnerState,
   type PlayedWager,
@@ -1201,6 +1202,8 @@ function capture(session: Session, game?: Game): Record<string, string> {
         start: r.start ?? null,
         zones: r.zones.map((z) => ({ id: z.id, actions: z.actions ?? null })),
       });
+  // What each board moves by (the host's Move by, mid-game): a part of its own, so a dice change copies no spaces.
+  for (const r of game?.rounds ?? []) if (r.mode === 'boardgame') out[`mover:${r.id}`] = JSON.stringify(r.mover);
   // Slides (and boards' pictures) the host changed during play: each one's items.
   if (game) for (const k of session.liveSlides ?? []) out[`slide:${k}`] = JSON.stringify(slideHolder(game, k)?.get() ?? null);
   // What the host showed or hid (Session.reveals), slice by slice: the items, each world's objects, each board's
@@ -1238,6 +1241,7 @@ function restore(session: Session, json: string, game?: Game): void {
     else if (k.startsWith('pair:')) putPair(session, k.slice(5), v as Pair | null);
     else if (k.startsWith('map:') || k.startsWith('screen:')) putBack(game, k, v as WorldMap | Screen | null);
     else if (k.startsWith('board:')) putBoard(game, k.slice(6), v as BoardPart | null);
+    else if (k.startsWith('mover:')) putMover(game, k.slice(6), v as Mover | null);
     else if (k.startsWith('setting:')) putSetting(game, k.slice(8), v);
     else if (k.startsWith('rules:')) putRoundRules(game, k.slice(6), v as Record<string, unknown> | null);
     else if (k.startsWith('slide:') && game && Array.isArray(v)) slideHolder(game, k.slice(6))?.set(v as SlideElement[]);
@@ -1381,6 +1385,13 @@ function putBoard(game: Game | undefined, roundId: string, v: BoardPart | null):
   }
 }
 
+/** What a board-game round moved by (Move by), as it was; anything that isn't a mover is left alone. */
+function putMover(game: Game | undefined, roundId: string, v: Mover | null): void {
+  const r = game?.rounds.find((x) => x.id === roundId);
+  if (r?.mode !== 'boardgame' || !v || typeof v !== 'object' || !['dice', 'wheel', 'step'].includes((v as { kind?: unknown }).kind as string)) return;
+  r.mover = v;
+}
+
 /** Every round rule (RoundRules, and a board's picker): what a round can set apart from the game's settings. */
 const ROUND_RULE_KEYS = ['missesFree', 'nonPositive', 'placement', 'headline', 'plates', 'picker'] as const;
 
@@ -1472,7 +1483,7 @@ export function logged(session: Session, text: string, change: () => void, game?
 export const stepText = (a: Pick<ActionEvent, 'text' | 'quiet'>, hide: boolean): string => (hide && a.quiet) || a.text;
 
 /** The parts of a step kept only with `game` (capture): its maps and screens, boards, slides, settings and round rules. */
-const GAME_PART = /^(board|screen|map|slide|setting|rules):/;
+const GAME_PART = /^(board|mover|screen|map|slide|setting|rules):/;
 /** The `before`s of steps under way that keep the game's parts too (started with `game`). */
 const withGame = new WeakSet<Record<string, string>>();
 
