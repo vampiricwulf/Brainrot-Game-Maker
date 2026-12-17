@@ -934,6 +934,9 @@
     // (The verdict due: ✔ Got it and ✘ Missed an equal pair at the foot, neither blue, the keys where they were.)
     // (Each for themselves: the foot has the others' chips, not a ✔ Got it, until one is marked.)
     if (answering) return { text: `${name(answering)} is answering: ✔ got it (Enter) or ✘ wrong guess (Shift+Enter)` };
+    // (Teams, one of the picker's own team describing to the rest: the room locks out by seat, so that play is marked by
+    // hand: partnerBuzz is null.)
+    if (guessOn(s) && describer(s) && buzzerOn(game.settings)) return { text: 'Your team’s describer shares its buzzer: mark who got it' };
     if (rivals && !rivalWon) return { text: `${app.live.timer?.expired ? 'Time’s up: who' : 'Who'} got it first? Click them (✘ Missed if nobody)` };
     return { text: app.live.timer?.expired ? 'Time’s up: did they get it?' : 'Did they get it? ✔ Got it or ✘ Missed' };
   });

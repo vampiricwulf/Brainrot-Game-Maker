@@ -11,6 +11,7 @@ import {
   type BoardRound,
   type FinalRound,
   type PartnerGame,
+  type PartnerRules,
   type SavedCard,
   type StatField,
 } from './model';
@@ -2659,5 +2660,124 @@ describe('📱 each phone’s own tokens and stats (phoneSheet, sheetsFor, HostS
     expect(setShown(game, session, 'ring', false)).toBe(true);
     delete session.remote;
     expect(lockSeatsHint(game, session, true)).toBe(false);
+  });
+});
+
+describe('phoneStatus: a 🤝 partner clue whose guessers buzz in (docs/SEVEN-CHANGES-SPEC.md 3.9), each seat’s line', () => {
+  const SECRET = 'Zorbu-card-only';
+  /** Ann (a), Bob (b), Cat (c), Dan (d) and, with `n` 5, Eve (e); Ann picking a partner clue, its card's words secret. */
+  function buzzPlay(more: Partial<PartnerRules>, partners = '', n = 4) {
+    const g = jeopardyGame();
+    g.players = ['Ann', 'Bob', 'Cat', 'Dan', 'Eve']
+      .slice(0, n)
+      .map((name, i) => ({ id: name[0].toLowerCase(), name, color: ['#e6194b', '#3cb44b', '#4363d8', '#f58231', '#911eb4'][i] }));
+    const clue = (g.rounds[0] as BoardRound).categories[0].clues[1];
+    clue.type = 'partner';
+    setPartnerGame(clue, 'describe');
+    Object.assign(clue.partner!, more);
+    setSlideText(clue.answerSlide, 'Shrek');
+    setSlideText(clue.cards![0], SECRET);
+    const session = newSession(g);
+    session.currentPickerId = 'a';
+    openClue(session, { round: 0, cat: 0, row: 1 }, g);
+    const s = session.partner!;
+    for (const id of partners) setPartner(session, s, id, 'host');
+    s.stage = 'live';
+    return { g, session, s };
+  }
+  /** The lines for a room that takes cards and for one that doesn't. */
+  const both = (t: ReturnType<typeof buzzPlay>) => [phoneStatus(t.g, t.session, false, { cards: true }), phoneStatus(t.g, t.session)];
+
+  it('a guesser, each for themselves (the racers), and the picker describing (today’s line, in `also`)', () => {
+    const [cards, plain] = both(buzzPlay({ sides: 'everyone', rivals: true, giver: 'picker', buzz: true }));
+    expect(cards).toMatchObject({
+      seats: ['b', 'c', 'd'],
+      seatsText: '🎯 Race to guess! First right answer scores',
+      seatsSub: 'Ann is describing: buzz when you know it',
+      also: { seats: ['a'], text: '🗣️ You’re describing!', sub: 'You’re the describer: the others race to guess' },
+    });
+    expect(plain).toMatchObject({
+      seats: ['b', 'c', 'd'],
+      seatsText: '🎯 Race to guess! First right answer scores',
+      also: { seats: ['a'], text: '🗣️ You’re describing!' },
+    });
+  });
+
+  it('a guesser on a side of several, and the one describing: "The others buzz in to guess"', () => {
+    const [cards, plain] = both(buzzPlay({ sides: 'everyone', giver: 'picker', buzz: true }));
+    expect(cards).toMatchObject({
+      seats: ['b', 'c', 'd'],
+      seatsText: '🎯 Your side is guessing!',
+      seatsSub: 'Ann is describing: buzz when you know it',
+      also: { seats: ['a'], text: '🗣️ You’re describing!', sub: 'The others buzz in to guess' },
+    });
+    expect(plain).toMatchObject({ seats: ['b', 'c', 'd'], seatsText: '🎯 Your side is guessing!', also: { seats: ['a'], text: '🗣️ You’re describing!' } });
+  });
+
+  it('the one guesser, the describers several: "Bob & Cat are describing", "Ann buzzes in to guess"; Eve left out', () => {
+    const [cards, plain] = both(buzzPlay({ sides: 'pick', giver: 'partner', buzz: true }, 'bc', 5));
+    expect(cards).toMatchObject({
+      text: '🤝 Bob & Cat describe → Ann buzzes to guess',
+      sub: 'You’re not in this one',
+      seats: ['a'],
+      seatsText: '🎯 You’re guessing!',
+      seatsSub: 'Bob & Cat are describing: buzz when you know it',
+      also: { seats: ['b', 'c'], sub: 'Ann buzzes in to guess' },
+    });
+    expect(plain).toMatchObject({
+      text: '🤝 Bob & Cat describe → Ann buzzes to guess',
+      seats: ['a'],
+      seatsText: '🎯 You’re guessing!',
+      also: { seats: ['b', 'c'] },
+    });
+  });
+
+  it('everyone in a race, no `also`', () => {
+    const [cards, plain] = both(buzzPlay({ sides: 'everyone', race: true, giver: 'partner' }));
+    expect(cards).toMatchObject({
+      text: '⚔ Ann vs everyone else: first right answer wins',
+      seats: ['a', 'b', 'c', 'd'],
+      seatsText: '⚔ Race! First right answer wins',
+      seatsSub: 'Ann vs everyone else: buzz when you know it',
+    });
+    expect(cards?.also).toBeUndefined();
+    expect(plain).toMatchObject({ seats: ['a', 'b', 'c', 'd'], seatsText: '⚔ Race! First right answer wins' });
+  });
+
+  it('the describers each for themselves, the picker buzzing: today’s small line', () => {
+    const [cards, plain] = both(buzzPlay({ sides: 'everyone', rivals: true, giver: 'partner', buzz: true }));
+    expect(cards).toMatchObject({
+      seats: ['a'],
+      seatsText: '🎯 You’re guessing!',
+      also: { seats: ['b', 'c', 'd'], text: '🗣️ You’re describing!', sub: 'Each for themselves: you score if Ann gets it from you' },
+    });
+    expect(plain).toMatchObject({ seats: ['a'], also: { seats: ['b', 'c', 'd'], text: '🗣️ You’re describing!' } });
+  });
+
+  it('anyone on no side: the badge’s words over "You’re not in this one"', () => {
+    const [cards, plain] = both(buzzPlay({ sides: 'pick', giver: 'picker', buzz: true }, 'bc', 5));
+    expect(cards).toMatchObject({
+      text: '🤝 Ann describes → Bob & Cat buzz to guess',
+      sub: 'You’re not in this one',
+      seats: ['b', 'c'],
+      also: { seats: ['a'] },
+    });
+    expect(plain).toMatchObject({ text: '🤝 Ann describes → Bob & Cat buzz to guess', seats: ['b', 'c'] });
+    expect([...(cards?.seats ?? []), ...(cards?.also?.seats ?? [])]).not.toContain('d');
+  });
+
+  it('no `off` while the buzzers are out, `off` before the question and once judged; never a card’s words', () => {
+    const t = buzzPlay({ sides: 'everyone', giver: 'partner', buzz: true });
+    for (const st of both(t)) expect(st?.off).toBeUndefined();
+    t.s.stage = 'pick';
+    expect(phoneStatus(t.g, t.session, false, { cards: true })?.off).toBe(true);
+    t.s.stage = 'live';
+    judgePartner(t.session, t.g, true, 400);
+    expect(phoneStatus(t.g, t.session, false, { cards: true })?.off).toBe(true);
+    for (const r of [
+      { sides: 'everyone', rivals: true, giver: 'picker', buzz: true },
+      { sides: 'everyone', race: true, giver: 'partner' },
+    ] as const)
+      expect(JSON.stringify(both(buzzPlay(r)))).not.toContain(SECRET);
   });
 });

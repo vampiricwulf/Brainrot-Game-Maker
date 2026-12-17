@@ -4,9 +4,9 @@
 import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from './testgame';
 import { setSlideText, type BoardRound, type PartnerRules } from './model';
-import { setPartnerGame } from './partner';
-import { judgePartner, newSession, openClue, partnerBuzz, wrongGuess } from './session';
-import { buzzReset, buzzResetOut, buzzVerdicts, newBuzz, partnerAnswerAsk, passAsk, phoneStatus } from './buzz';
+import { setPartner, setPartnerGame } from './partner';
+import { judgePartner, newSession, openClue, partnerBuzz, partnerSteal, undo, wrongGuess } from './session';
+import { buzzArm, buzzMissed, buzzReset, buzzResetOut, buzzTake, buzzVerdicts, newBuzz, partnerAnswerAsk, passAsk, phoneStatus } from './buzz';
 
 const REF = { round: 0, cat: 0, row: 1 };
 
@@ -55,8 +55,51 @@ describe('partnerBuzz', () => {
     expect(partnerBuzz(race().session)).toMatchObject({ can: ['a', 'b', 'c', 'd'], out: [] });
   });
 
+  it('null with a team’s own describer: the room locks out by seat, so that play is marked by hand', () => {
+    const t = play({ giver: 'partner', buzz: true });
+    setPartner(t.session, t.s, 'b', 'host');
+    expect(partnerBuzz(t.session)).toMatchObject({ can: ['a'], out: ['b', 'c', 'd'] });
+    // (Teams: the picker's own team plays it, one of them describing to the rest.)
+    t.s.partnerId = 'a';
+    t.s.member = { id: 'm1', name: 'Mia' };
+    expect(partnerBuzz(t.session)).toBeNull();
+  });
+
+  it('null while a steal is open', () => {
+    const t = play({ giver: 'partner', buzz: true, steal: true });
+    setPartner(t.session, t.s, 'b', 'host');
+    expect(partnerBuzz(t.session)).not.toBeNull();
+    judgePartner(t.session, t.g, false, 400);
+    expect(partnerSteal(t.session)).not.toBeNull();
+    expect(partnerBuzz(t.session)).toBeNull();
+  });
+
+  it('after an Undo: a wrong guess taken back, then a verdict taken back, the guessers can buzz again', () => {
+    const t = b();
+    wrongGuess(t.session, t.g, 'c', 400);
+    undo(t.session);
+    expect(partnerBuzz(t.session)).toEqual({ can: ['b', 'c', 'd'], wrong: [], out: ['a'], live: true });
+    wrongGuess(t.session, t.g, 'c', 400);
+    judgePartner(t.session, t.g, true, 400, undefined, 'b');
+    expect(partnerBuzz(t.session)).toBeNull();
+    undo(t.session);
+    expect(partnerBuzz(t.session)).toEqual({ can: ['b', 'd'], wrong: ['c'], out: ['a'], live: true });
+  });
+
   it('null on a clue whose guessers don’t buzz', () => {
     expect(partnerBuzz(play({ sides: 'everyone', giver: 'partner' }).session)).toBeNull();
+  });
+});
+
+describe('the others kept out', () => {
+  it('`out` stays locked out through buzzArm and buzzMissed', () => {
+    const { out, can } = partnerBuzz(b().session)!;
+    const start = { ...newBuzz(1), lockedOut: [...out] };
+    const armed = buzzArm(start, [...can, ...out]);
+    expect(armed).toMatchObject({ phase: 'armed', lockedOut: ['a'] });
+    const missed = buzzMissed(buzzTake(armed, 'c')!, 'c', [...can, ...out]);
+    expect(missed.lockedOut).toEqual(['a', 'c']);
+    expect(buzzArm(missed, [...can, ...out]).lockedOut).toEqual(['a', 'c']);
   });
 });
 
@@ -74,6 +117,14 @@ describe('Pass, verdicts and typed guesses on a clue that buzzes', () => {
     expect(passAsk(t.g, t.session, armed)).not.toBeNull();
     const no = play({ sides: 'everyone', giver: 'partner' });
     expect(passAsk(no.g, no.session, armed)).toBeNull();
+  });
+
+  it('no Pass on a clue everyone must play', () => {
+    const armed = { ...newBuzz(1), phase: 'armed' as const };
+    const t = b();
+    t.clue.mustPlay = true;
+    expect(partnerBuzz(t.session)).not.toBeNull();
+    expect(passAsk(t.g, t.session, armed)).toBeNull();
   });
 
   it('each guesser’s own verdict', () => {

@@ -1305,7 +1305,19 @@ describe('a 🤝 partner clue (3.4 H)', () => {
       const items = leftNow(c, mainStep(c)!);
       expect(lines(items)[0][0]).toBe('first: Everyone passed: not judged yet.');
       expect(ringOf(items)).toBe('partnermissed');
+      expect(ringNow(c, mainStep(c)!, items)).toBe('partnermissed');
     }
+  });
+
+  it('everyonePassed with the non-guessers locked out: two guessers passed, one wrong', () => {
+    const { g, s } = question('live');
+    s.players.push({ ...s.players[0], id: 'd', name: 'Dan' });
+    // (Ann describes: out from the start; Dan guessed wrong; Bob and Cat passed.)
+    const b = { ...buzzArm(newBuzz(1), ['a', 'b', 'c', 'd']), lockedOut: ['a', 'd'] };
+    expect(everyonePassed(ctx(g, s, { buzzing: true, buzz: b, passed: ['b', 'c'] }))).toBe(true);
+    expect(everyonePassed(ctx(g, s, { buzzing: true, buzz: b, passed: ['b'] }))).toBe(false);
+    // (Nobody passed, only locked out: not "everyone passed".)
+    expect(everyonePassed(ctx(g, s, { buzzing: true, buzz: { ...b, lockedOut: ['a', 'b', 'c', 'd'] }, passed: [] }))).toBe(false);
   });
 
   it('at ▦ Done ▶ board: not judged loses their points (✔ / ✘ ▶ board); judged, nothing', () => {
