@@ -7,6 +7,7 @@
   import { MUSIC_VOLUME, setMusic } from '../lib/live';
   import { musicAt } from '../lib/rpg';
   import type { Game, Session } from '../lib/model';
+  import { stageSel } from './stagepick.svelte';
 
   let { dual, game, session }: { dual: boolean; game: Game; session: Session } = $props();
 
@@ -36,7 +37,7 @@
 
   const icon = { video: '🎞️', audio: '🔊', youtube: '▶️', remote: '🌐', external: '▶️', cue: '🔊', music: '🎵' } as const;
   /** The row the keys reach (Space, ← →, M, Y): only its tooltips name them. */
-  const keyed = $derived(keyTarget(items)?.[0]);
+  const keyed = $derived(keyTarget(items, stageSel.id)?.[0]);
   /** A key's name in the tooltip of row `id`'s button ("Mute (M)"), on the row the keys reach. */
   const key = (id: string, k: string): string => (id === keyed ? ` (${k})` : '');
 

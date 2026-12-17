@@ -1579,7 +1579,7 @@
 
   /** The media element on screen the Space / ← → / M / Y shortcuts reach (keyTarget: MediaControls marks its row). */
   function firstMedia(): [string, { paused: boolean; muted: boolean; openUrl?: string }] | undefined {
-    return keyTarget(dual ? Object.entries(remoteMedia) : Object.entries(localMedia).filter(([, s]) => s.role !== 'mirror'));
+    return keyTarget(dual ? Object.entries(remoteMedia) : Object.entries(localMedia).filter(([, s]) => s.role !== 'mirror'), stageSel.id);
   }
 
   /** Open the audience window, or bring it to the front if it's already open. Never closes it. */

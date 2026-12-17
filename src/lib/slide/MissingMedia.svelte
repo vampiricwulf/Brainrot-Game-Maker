@@ -5,7 +5,7 @@
   import { onMount, untrack } from 'svelte';
   import { registerMedia, setMediaRole, unregisterMedia, type MediaRole } from '../mediactl.svelte';
 
-  let { id, kind, role, label }: { id: string; kind: 'video' | 'audio'; role: MediaRole; label: string } = $props();
+  let { id, kind, role, label, stage = false }: { id: string; kind: 'video' | 'audio'; role: MediaRole; label: string; stage?: boolean } = $props();
 
   const none = () => {};
   onMount(() => {
@@ -24,6 +24,7 @@
         loop: false,
         failed: true,
         missing: true,
+        stage: untrack(() => stage) || undefined,
       },
     );
     return () => unregisterMedia(id);

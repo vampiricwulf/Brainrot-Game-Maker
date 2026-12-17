@@ -36,7 +36,7 @@
 
 <div class="stage-items" class:host data-stage-items>
   <!-- (Each item's own cover and uncovering: SlideView, as on a slide.) -->
-  <SlideView {slide} {role} fallbackBg="transparent" {reveals} />
+  <SlideView {slide} {role} fallbackBg="transparent" {reveals} stage />
   {#if host}<ItemHandles {items} {role} {reveals} {onstart} {onuncover} {onedit} />{/if}
 </div>
 

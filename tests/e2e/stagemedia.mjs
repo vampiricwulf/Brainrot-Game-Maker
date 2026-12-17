@@ -11,6 +11,7 @@
 // in sight with the stage its size; files missing from this computer get a row each saying so.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { clip as makeClip, fixturePage } from './mediafixtures.mjs';
 import {
   appFile,
   addClassicRounds,
@@ -806,6 +807,132 @@ try {
     assert((await stageBoxIn(lp).locator('.full .missing').count()) === 0, 'and the stage (what the stream shows) has no box for them');
     assert((await lp.locator('.toolsfold').count()) === 0 && (await toolsRowIn(lp).isVisible()), 'two thin rows leave room for all: the tools row stays out');
     await lapCtx.close();
+  }
+
+  // A video the host put on the stage over a clue with a video of its own: with nothing picked, Space plays the clue's
+  // (the slide's own media first); with the stage video picked, Space plays it, and its row's ▶ names Space.
+  {
+    const svCtx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    const fx = await fixturePage(svCtx);
+    const long = await makeClip(fx, { seconds: 8 });
+    await fx.close();
+    const sp = await svCtx.newPage();
+    sp.on('pageerror', (e) => errors.push('[stage video] ' + e.message));
+    sp.on('dialog', (d) => d.accept());
+    const vid = (id, media, x, name) => ({
+      id,
+      name,
+      x,
+      y: 300,
+      w: 640,
+      h: 360,
+      rotation: 0,
+      opacity: 1,
+      zIndex: 2,
+      kind: 'video',
+      media,
+      fit: 'contain',
+      autoplay: false,
+      loop: false,
+      muted: false,
+      volume: 1,
+    });
+    const svGame = {
+      id: 'g_stage_video',
+      version: 2,
+      title: 'Stage video',
+      settings: {
+        allowNegativeScores: true,
+        deductOnWrong: false,
+        defaultTimerSeconds: null,
+        finalTimerSeconds: 30,
+        currencySymbol: '$',
+        rollOffDie: 20,
+        pickerFollowsAward: true,
+        timerAutoStart: false,
+        roundIntro: { titleCard: false, tileFill: false, categoryReveal: 'off' },
+        maxPlayers: 8,
+      },
+      players: [{ id: 'p1', name: 'Ann', color: '#e6194b' }],
+      rounds: [
+        {
+          id: 'r1',
+          name: 'Round 1',
+          mode: 'board',
+          values: [200, 400],
+          dailyDoubleCount: 0,
+          categories: [
+            {
+              id: 'c1',
+              title: 'Clips',
+              clues: [
+                {
+                  id: 'q1',
+                  value: null,
+                  type: 'standard',
+                  questionSlide: { background: {}, elements: [vid('v_clue', 'm_clue', 100, undefined)] },
+                  answerSlide: { background: {}, elements: [] },
+                },
+                {
+                  id: 'q2',
+                  value: null,
+                  type: 'standard',
+                  questionSlide: { background: {}, elements: [vid('v_copy', 'm_stage', 1100, 'Copy me')] },
+                  answerSlide: { background: {}, elements: [] },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+      media: [
+        { id: 'm_clue', name: 'clue-zqxw.webm', mime: 'video/webm', size: clip.length, kind: 'video' },
+        { id: 'm_stage', name: 'stage-zqxw.webm', mime: 'video/webm', size: long.length, kind: 'video' },
+      ],
+      audio: {},
+      wheels: [],
+      dice: [],
+      theme: {},
+    };
+    const svPack = resultsPath('stagemedia-stagevideo.brainrot');
+    writeFileSync(svPack, await packGame(svGame, { m_clue: clip, m_stage: long }));
+    await sp.goto(pathToFileURL(file).href);
+    await openGameFile(sp, svPack);
+    await sp.getByText(/^Opened “/).waitFor();
+    // The stage video, copied in the editor (its autoplay off), to paste on the clue with Ctrl+V.
+    await sp.locator('.tile').nth(1).click();
+    await sp.locator('.layers-box .row', { hasText: 'Copy me' }).locator('.name').click();
+    await sp.keyboard.press('Control+c');
+    await sp.getByRole('button', { name: 'Done' }).click();
+    await sp.getByRole('button', { name: '▶ Play' }).click();
+    await sp.getByRole('button', { name: 'Start game ▶' }).click();
+    await boardTilesIn(boardIn(sp)).first().click();
+    const clueVideo = '.stage-box .full video';
+    const stageVideo = '.stage-box [data-stage-items] video';
+    await sp.locator(clueVideo).waitFor();
+    await sp.waitForFunction((s) => (document.querySelector(s)?.readyState ?? 0) >= 1, clueVideo);
+    await sp.evaluate(() => document.activeElement?.blur());
+    await sp.keyboard.press('Control+v');
+    await sp.locator(stageVideo).waitFor();
+    await sp.waitForFunction((s) => (document.querySelector(s)?.readyState ?? 0) >= 1, stageVideo);
+    const stageRow = sp.locator('.mc .item[aria-label="Stage video"]');
+    await stageRow.waitFor();
+    // Picked as it lands: Space plays the stage video, and its row's ▶ says so.
+    assert((await stageRow.getByRole('button', { name: 'Play' }).getAttribute('title')) === 'Space', "the stage video picked: its row's ▶ tooltip is Space");
+    await sp.keyboard.press(' ');
+    await waitPaused(sp, stageVideo, false);
+    assert(await paused(sp, clueVideo), "Space with the stage video picked plays it, not the clue's");
+    await stageRow.getByRole('button', { name: 'Pause' }).waitFor();
+    await sp.keyboard.press(' ');
+    await waitPaused(sp, stageVideo, true);
+    // Put down (Esc): Space goes to the clue's own video.
+    await sp.keyboard.press('Escape');
+    await sp.waitForTimeout(200);
+    await sp.evaluate(() => document.activeElement?.blur());
+    await sp.keyboard.press(' ');
+    await waitPaused(sp, clueVideo, false);
+    assert(await paused(sp, stageVideo), "nothing picked: Space plays the clue's own video, not the stage's");
+    await svCtx.close();
   }
 
   // A wheel slice's video: it gets a media row, and Space and M reach it, as any clip on stage (it looped on with

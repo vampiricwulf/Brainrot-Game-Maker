@@ -36,6 +36,8 @@ export interface MediaState {
   openUrl?: string;
   /** For 'external': the player is showing (false once the host stopped it). */
   shown?: boolean;
+  /** A host's item on the stage, not the slide's own media: its row says so, and the keys go to the slide's first. */
+  stage?: true;
 }
 
 export interface MediaHandle {
@@ -128,13 +130,18 @@ export function previewMediaScope(): () => void {
 }
 
 /**
- * The row the host's keys (Space, ← →, M, Y) reach, of the rows on screen: the first that isn't a silent loop (a GIF),
- * if there's other media, and never one whose file is missing. Its row alone says so in its buttons' tooltips.
+ * The row the host's keys (Space, ← →, M, Y) reach, of the rows on screen: the picked stage item's (`picked`), if it has
+ * one; else the slide's own media before the host's stage items, the first that isn't a silent loop (a GIF), if there's
+ * other media, and never one whose file is missing. Its row alone says so in its buttons' tooltips.
  */
-export function keyTarget<T extends MediaState>(rows: [string, T][]): [string, T] | undefined {
+export function keyTarget<T extends MediaState>(rows: [string, T][], picked?: string | null): [string, T] | undefined {
   // (Never a game sound's or the RPG music's row: Space doesn't pause the intro's music instead of a clip.)
   const live = rows.filter(([, s]) => !s.missing && !gameSound(s));
-  return live.find(([, s]) => !s.silent) ?? live[0];
+  const mine = picked ? live.find(([id]) => id === picked) : undefined;
+  if (mine) return mine;
+  // (The slide's own media first: a 📌 pinned stage video comes up before a clue's and would take its keys.)
+  const order = [...live.filter(([, s]) => !s.stage), ...live.filter(([, s]) => s.stage)];
+  return order.find(([, s]) => !s.silent) ?? order[0];
 }
 
 /** A row of Playing now's own (a long game sound, the RPG music), not a slide's media. */

@@ -199,6 +199,20 @@ describe('the row the host’s keys reach (Space, ← →, M, Y)', () => {
     expect(keyTarget(rows({ kind: 'cue' }, { kind: 'music' }, { silent: true }))?.[0]).toBe('e2');
     expect(keyTarget(rows({ kind: 'cue' }, { kind: 'video' }))?.[0]).toBe('e1');
   });
+
+  it('the slide’s own media before a stage video, unless the stage video is picked', () => {
+    const rows = (...s: Partial<MediaState>[]): [string, MediaState][] => s.map((x, i) => [`e${i}`, state(x)]);
+    // (A 📌 pinned stage video registers first: the slide's video after it still has the keys.)
+    expect(keyTarget(rows({ kind: 'video', stage: true }, { kind: 'video' }))?.[0]).toBe('e1');
+    // Only a stage video: it.
+    expect(keyTarget(rows({ kind: 'video', stage: true }))?.[0]).toBe('e0');
+    // Picked: that row, even with a slide's video up.
+    expect(keyTarget(rows({ kind: 'video', stage: true }, { kind: 'video' }), 'e0')?.[0]).toBe('e0');
+    // A picked id with no row (a picture picked): the usual one.
+    expect(keyTarget(rows({ kind: 'video', stage: true }, { kind: 'video' }), 'nope')?.[0]).toBe('e1');
+    // A slide's silent loop and a stage video with sound: the stage video.
+    expect(keyTarget(rows({ kind: 'video', silent: true }, { kind: 'video', stage: true }))?.[0]).toBe('e1');
+  });
 });
 
 describe('Playing now’s rows of game sounds (a long cue, the RPG music)', () => {
