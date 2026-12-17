@@ -7324,7 +7324,9 @@
         else if (selected.length) selected = [];
         break;
       case 'd':
-        dKey();
+        // (Shift+D: Move by, in the turn box, for what the board game moves by from now on.)
+        if (e.shiftKey && session.phase === 'boardgame') void focusMoveBy();
+        else dKey();
         break;
       case 'w':
         wKey();
@@ -7496,6 +7498,26 @@
    * W (and the stage's menu): spin the wheel on screen (a partner clue's on PARTNER UP!), else the first saved one; a
    * board game whose move is a wheel: that one, as D.
    */
+  /**
+   * Shift+D: Move by, in the board game's turn box (SEVEN-CHANGES-SPEC §1.5), focused with its list open (the controls
+   * shown first when H hid them). Not while ✎ Edit board is open (the turn box isn't there), nor while it's greyed.
+   */
+  async function focusMoveBy(): Promise<void> {
+    if (hideControls) {
+      hideControls = false;
+      await tick();
+    }
+    const sel = document.querySelector<HTMLSelectElement>('.play [data-move-by] select');
+    if (!sel) return void hint('Move by is in the turn box: close ✎ Edit board first');
+    if (sel.disabled) return void hint(sel.title);
+    sel.focus();
+    try {
+      sel.showPicker();
+    } catch {
+      // (Where the list can't be opened from a key, it's focused: the arrows and Enter pick.)
+    }
+  }
+
   function wKey(): void {
     // A partner clue's PARTNER UP!: the partner wheel (W again: spin it again); teams, the picker's own team playing
     // it: the member wheel, for who describes.
@@ -8392,6 +8414,7 @@
         {allPassed}
         onrolloff={(ids) => rolloff(ids, game.settings.rollOffDie || 20, 'tiebreak')}
         onwhofirst={() => !toolBusy() && rollUp(upHost())}
+        onmoveby={() => void focusMoveBy()}
         onhide={hideByButton}
         onexit={exitGame}
         rankRow={ranking ? rankRowNow : undefined}

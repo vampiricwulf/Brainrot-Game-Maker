@@ -1046,6 +1046,13 @@ one space a turn. You can also:
   It stays a click: the blue button's first press after the win (`N`, `Enter` or a click) runs nothing and says "Ann has
   won: click 🏆 Results ▶"; pressed again, it plays on (a race for second place is yours to call).
 - Change the turn order with **✎ Change** on the box's one small row (the turn order, then ✎ Edit board, 📍 Spaces…, 📺 The board and Last:).
+- **Move by**, in the turn box, changes what the round moves by in the middle of the game: this game's saved dice, the
+  standard dice (d4 to d100, 2d6), **✎ Type your own dice…** (like 3d4: checked when you press **Use these dice** or
+  `Enter`, and refused with the reason if the app can't read it), **👣 One space a turn**, or one of the game's wheels.
+  It counts from the next roll to the end of the round, tonight only (in an exported file, this game only); it's one
+  step, so `Ctrl+Z` takes it back. A roll of the round's own dice still on screen is put away with it (a space's roll
+  stays), and it can't be changed while they roll. **💾 Keep for next time** (in ✎ Edit board) keeps it in the game with
+  the board. `Shift+D` opens it, and so does **🎲 Move by…** on the stage's right-click menu.
 - Edit the board while you play with **✎ Edit board** (`E`; a space's right-click menu has **✎ Edit this space**, which
   opens it with that space picked), and go back with **✓ Done editing** or `Esc`. Its gestures
   are the editor's: drag a space to move it, Shift+click to select several (drag one to move them all), Alt+drag from

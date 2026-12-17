@@ -86,6 +86,7 @@
     mover,
     onhistory,
     onwhofirst,
+    onmoveby,
     onasktoken,
   }: {
     game: Game;
@@ -109,6 +110,8 @@
     onhistory?: () => void;
     /** 🏁 Roll-off: who goes first (O): everyone rolls, the highest's turn. */
     onwhofirst?: () => void;
+    /** 🎲 Move by… on the stage's menu (Shift+D): Move by in the turn box, focused. */
+    onmoveby?: () => void;
     /** A zone's screen's 💠 Give: a one-of-a-kind token someone else holds, the panel's strip asks to move it. */
     onasktoken?: (a: TokenAskReq) => void;
   } = $props();
@@ -262,6 +265,9 @@
       );
     out.push(
       { id: 'edit', label: '✎ Edit board', keys: 'E', onclick: () => setEditing(true) },
+      ...(onmoveby
+        ? [{ label: '🎲 Move by…', keys: 'Shift+D', hint: 'Change what this round moves by (dice, a wheel, one space a turn)', onclick: onmoveby }]
+        : []),
       { label: '🔀 Shuffle the turn order', hint: 'The turn order, shuffled (whose turn it is stays theirs)', onclick: shuffle },
     );
     // (Not while dice, a wheel or a roll-off is still going: O waits for it too.)

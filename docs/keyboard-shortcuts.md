@@ -115,6 +115,7 @@ screen):
 | `P` then `1`–`9`, `Shift+P` (board game) | 🎲 Make it their turn; Next turn ▶ (as `N`) while the blue button says it, else it says where `N` goes |
 | Arrows at a fork (board game) | Pick the way that lies that way (its button shows the arrow: ← Shop · → Again; the ways glow on the stage). Two ways that way, or none: it says so |
 | `E` (board game) | ✎ Edit board while you play |
+| `Shift+D` (board game) | Move by: change the dice, or how the round moves |
 | Shift+click a space (✎ Edit board, and the editor) | Select several: drag one to move them all, `Delete` deletes them |
 | `Alt`+drag from a space (✎ Edit board, and the editor) | Connect it to the space you let go on (or 🔗 Connect to…) |
 

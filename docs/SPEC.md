@@ -1918,7 +1918,7 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   moves the piece. In one window a secret space not revealed yet is named "? (secret)" there too. The host's RPG stage
   is a Tab stop as well: `Shift+F10` there opens the first selected player's menu, else the selected object's, else the
   round's own. `Shift+F10` on a name in the turn order or a player button in the RPG panel opens their menu.
-- **A board game's box** (BoardHost) starts with the turn: the turn box (first line, the one slot, Steps, ⤺ Move back,
+- **A board game's box** (BoardHost) starts with the turn: the turn box (first line, Move by, the one slot, Steps, ⤺ Move back,
   📍 Send … to…), the round's own dice or movement wheel's box under it (HostPanel hands its ToolsControls in as the
   `mover` snippet: never at the panel's top), a fork's ways. The framed landing box (`.acts`, `OwedList.svelte`: the spaces passed and
   landed on, their buttons, 👁 Show to viewers) sits above the blue button in its cell (HOST-UX-SPEC 3.2), the cell's
@@ -1926,7 +1926,16 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   space: one never secret hides as a "?" tile, `reveals` `false`, and takes a secret space's masks, "? (secret)", from
   then on; the steps "Show X" / "Hide X", quiet "Show ? (secret)" / "Hide ? (secret)"). Beside the stage that part is the column's foot (sticky, the box filling
   the column), so its slot is within 96 px of the blue button there and under the stage; its first line may wrap to
-  two lines there (it's one line, cut short, under the stage). Then a space's card, the turn
+  two lines there (it's one line, cut short, under the stage). **Move by** (`src/lib/MoveBy.svelte`, the editor's picker
+  too: the game's dice, the standard dice, ✎ Type your own dice…, one space a turn, the wheels) changes `round.mover` on
+  the played copy of the game, to the end of the round (`bgops.ts` `setMover`: one step, "Move by: 🎲 2d6 (was 🎲 d6)",
+  that keeps a `mover:<roundId>` part, `toolset.ts` `capture`, so `Ctrl+Z` puts it back; 💾 Keep for next time copies it,
+  `boardedit.ts` `keepBoard`). Beside the stage it has a line of its own before the slot (so the slot stays by the blue
+  button; under 640 px tall, and under the stage, it goes after the slot, Steps and ⤺ Move back instead, so the slot
+  stays in sight). The round's own roll or spin on screen is put away with the change, and with its Undo or Redo
+  (`putMoverAway`: a landed roll would count as something else), Steps keeping its number (emptied for one space a
+  turn); it is greyed while that roll or spin is still going. A side roll (a space's, 🎲 Dice) stays. `Shift+D` focuses
+  it with its list open, as does 🎲 Move by… on the stage's menu. Then a space's card, the turn
   order in one line with ✎ Change (a RememberedFold, `jb.turnOrderOpen`, closed at first; the chips, their drag and
   `Alt+←/→`, and 🔀 Shuffle inside), and a line with ✎ Edit board (`E`), 📍 Spaces…, 📺 The board, the Last:
   step, and a line of the players' names (`data-board-players`, each with 👥 opening 👥 Players at their card; 🛒

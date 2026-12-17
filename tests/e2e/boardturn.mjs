@@ -882,6 +882,46 @@ try {
     await sleep(600);
     assert((await pieces()) === still, 'with Move by focused, Enter and → move nobody');
 
+    // Shift+D opens Move by (focused, its list open) and rolls nothing; D still rolls. An arrow then is the list's, not a
+    // Move by change nor the show's.
+    await page.evaluate(() => /** @type {HTMLElement | null} */ (document.activeElement)?.blur?.());
+    await moveBy.selectOption('std:d6');
+    await until(async () => (await says()) === '🎲 d6');
+    const rolling = stageBoxIn(page).locator('.die.rolling');
+    const undoWas = await undoSays();
+    await page.keyboard.press('Shift+D');
+    await until(() => moveBy.evaluate((e) => e === document.activeElement));
+    await sleep(400);
+    assert(!(await rolling.count()), 'Shift+D focuses Move by, and rolls nothing');
+    await page.keyboard.press('ArrowDown');
+    await sleep(300);
+    const afterArrow = [await says(), await undoSays()];
+    await page.keyboard.press('Escape');
+    assert(afterArrow[0] === '🎲 d6' && afterArrow[1] === undoWas, `with its list open, ↓ changes nothing until Enter (${afterArrow.join(' · ')})`);
+    await page.evaluate(() => /** @type {HTMLElement | null} */ (document.activeElement)?.blur?.());
+    await sleep(200);
+    await page.keyboard.press('d');
+    await until(async () => (await rolling.count()) > 0);
+    assert(true, 'D still rolls');
+    await until(async () => (await slotSays()).startsWith('▶ Move Ann'), 6000);
+    // The controls hidden (H, one window): Shift+D shows them, and focuses Move by.
+    await page.keyboard.press('h');
+    await until(async () => !(await moveBy.isVisible()));
+    await page.keyboard.press('Shift+D');
+    await until(async () => (await moveBy.isVisible()) && (await moveBy.evaluate((e) => e === document.activeElement)));
+    assert(true, 'with the controls hidden (H), Shift+D shows them and focuses Move by');
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => /** @type {HTMLElement | null} */ (document.activeElement)?.blur?.());
+    // The stage's menu has 🎲 Move by…, which does the same.
+    await hostPanelIn(page).locator('[data-next]').click({ button: 'right' });
+    const menuMoveBy = page.getByRole('menu').getByRole('menuitem', { name: /🎲 Move by…/ });
+    await menuMoveBy.waitFor();
+    await menuMoveBy.click();
+    await until(() => moveBy.evaluate((e) => e === document.activeElement));
+    assert(true, 'the stage’s menu has 🎲 Move by… (Shift+D), and it focuses Move by');
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => /** @type {HTMLElement | null} */ (document.activeElement)?.blur?.());
+
     const stageAfter = await stageBox();
     assert(stageAtFirst === stageTyping && stageTyping === stageAfter, `the stage keeps its size (${stageAtFirst} · ${stageTyping} · ${stageAfter})`);
     assert(errors.length === 0, `no page errors (${errors.join(' | ')})`);
