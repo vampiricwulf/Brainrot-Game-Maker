@@ -252,6 +252,7 @@
     remote,
     roomCanFree,
     roomHasAnswers,
+    roomHasPassFinal,
     roomMembers,
   } from '../lib/remote.svelte';
   import { judgeAllPlan, letter, rightChoice, usableChoices } from '../lib/choices';
@@ -2646,6 +2647,12 @@
     onnextgame: () => onnextgame?.(),
   });
   const phonesOn = $derived(phones.phonesOn);
+  /** ⚖ Game rules' note beside "A pass is final": the room this window is in is older and can't hold it. */
+  const passNote = $derived(
+    game.settings.passFinal && remote.status === 'online' && !roomHasPassFinal()
+      ? 'This buzzer server is older: players can still take a pass back (it needs updating)'
+      : '',
+  );
   /** 🔒 Lock seats so players can't switch seats and peek: a game with holder-only tokens, its room's seats open (§8). */
   const lockHint = $derived(lockSeatsHint(game, session, phonesOn));
   /**
@@ -7928,6 +7935,7 @@
           owners={roundsOwning(game)}
           phones={phonesOn}
           onset={setBuzzSetting}
+          {passNote}
         />
 
         <section class="part" aria-labelledby="pregame-display">
@@ -8697,6 +8705,7 @@
           onset={setBuzzSetting}
           ringArm={rulesRing}
           onrule={applyGameRule}
+          {passNote}
         />
       </div>
       <!-- What viewers see beyond the game (the cover's words, the captions, the join code's corner), as before the game,

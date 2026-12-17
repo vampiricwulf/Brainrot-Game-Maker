@@ -94,10 +94,14 @@ describe('the rules in a line (rulesgist.ts): ⚖ Game rules’ gist, a round’
     );
     // Phone buzzers on: "Buzzers open on U" when that's set (with the clue, the default, says nothing; phones off, nothing).
     more.settings.buzzArm = 'host';
-    expect(gameRulesGist(more.settings, { phones: true })).toContain('Countdown started by hand · Buzzers open on U · Round intro changed');
+    expect(gameRulesGist(more.settings, { phones: true })).toContain('Countdown started by hand · Buzzers open on U · Passes are final · Round intro changed');
     expect(gameRulesGist(more.settings)).not.toContain('Buzzers open');
     more.settings.buzzArm = undefined;
     expect(gameRulesGist(more.settings, { phones: true })).not.toContain('Buzzers open');
+    // A final pass (a new game's): said only with phone buzzers on and the rule on.
+    expect(gameRulesGist(more.settings)).not.toContain('Passes are final');
+    delete more.settings.passFinal;
+    expect(gameRulesGist(more.settings, { phones: true })).not.toContain('Passes are final');
   });
 
   it('a round’s fold: its own rules, then the rest as ⚖ Game rules have them', () => {

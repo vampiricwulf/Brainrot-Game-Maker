@@ -23,7 +23,8 @@ const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 /**
  * ⚖ Game rules at a glance: the countdown, the most players, negative scores, then every rule that isn't the default
  * (misses, placement points, who picks next, the Classic Final, steals, the Daily Double's wager, the wager floor, the
- * points symbol, a countdown started by hand, the round intro, the quick ✔/✘).
+ * points symbol, a countdown started by hand, with phone buzzers when they open and a final pass, the round intro, the
+ * quick ✔/✘).
  */
 export function gameRulesGist(s: GameSettings, o: { teams?: boolean; hasFinal?: boolean; phones?: boolean } = {}): string {
   const nouns = o.teams ? 'teams' : 'players';
@@ -42,6 +43,7 @@ export function gameRulesGist(s: GameSettings, o: { teams?: boolean; hasFinal?: 
     ...(s.defaultTimerSeconds && !s.timerAutoStart ? ['Countdown started by hand'] : []),
     // (Phone buzzers on: when they open, if not with the clue.)
     ...(o.phones && s.buzzArm === 'host' ? ['Buzzers open on U'] : []),
+    ...(o.phones && s.passFinal ? ['Passes are final'] : []),
     ...(s.roundIntro.titleCard && s.roundIntro.tileFill && s.roundIntro.categoryReveal === 'click' ? [] : ['Round intro changed']),
     ...(s.deductOnWrong ? [] : ['No quick ✔/✘']),
   ].join(' · ');

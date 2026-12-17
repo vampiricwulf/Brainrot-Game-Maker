@@ -722,9 +722,10 @@ const RULES: Record<string, string> = {
   phoneJoin: 'New players from their phone',
   earlyBuzzLock: 'Early buzz wait',
   buzzTeams: 'Teams',
+  passFinal: 'A pass is final',
 };
 /** Ticks a game keeps only while they're on (`true`), left out when off. */
-const TICKS = new Set(['partnerSteal', 'ddShowWager', 'missesFree', 'finalClassic']);
+const TICKS = new Set(['partnerSteal', 'ddShowWager', 'missesFree', 'finalClassic', 'passFinal']);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** Reveal categories' choices, in the words on the control. */
 const REVEALS: Record<string, string> = { click: 'one at a time when I click', auto: 'one at a time automatically', off: 'all at once' };

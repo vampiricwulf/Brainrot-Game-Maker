@@ -297,6 +297,8 @@ export const roomHasSheets = (): boolean => remote.features.includes('sheets');
  * would drop them, so none are sent to it (its phones go by the old verdict fields).
  */
 export const roomHasResults = (): boolean => remote.features.includes('results');
+/** The room this window is in knows a final pass, tells phones who passed, and takes one pass back for the host. */
+export const roomHasPassFinal = (): boolean => remote.features.includes('passfinal');
 /** The room this window is in takes card files from this computer now (its server may be off them, or out of budget). */
 export const roomHasFiles = (): boolean => roomHasCards() && remote.features.includes('files');
 
