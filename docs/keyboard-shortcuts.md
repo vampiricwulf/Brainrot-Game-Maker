@@ -42,7 +42,7 @@ See [Hosting a game](hosting.md) for how the show runs.
 | `Shift+I` | 📺 The selected player's sheet on screen (again: the next selected, then off) |
 | Drag a token from a score plate onto another | One goes to that player (one step; `Ctrl+Z` gives it back; never past the giver's min or the taker's max). A plate's "+N" opens the rest of their tokens: drag one from there, or click it for Give to…. In 👥 Players, drag it from one player's card onto another's; in an RPG round, onto the stage to drop it there |
 | `Shift`+click a prize's Give | A one-of-a-kind token someone else has moves to that player at once, without "Bob has Mario: move to Ann?" (a plain click asks). Its ✓, or `Ctrl+Z`, gives it back |
-| `Enter` / `Shift+Enter` | What the green and red buttons say: on one player at the clue's value ✔ Right / ✘ Wrong, where the other one switches a verdict already given; otherwise ＋ Give / − Take on top (in the Amount box too) |
+| `Enter` / `Shift+Enter` | What the green and red buttons say: on one player at the clue's value ✔ Right / ✘ Wrong, where the other one switches a verdict already given; otherwise ＋ Give / − Take on top (in the Amount box too); on a partner clue whose guessers buzz in, with one answering: they got it / they guessed wrong |
 | `C` / `X` | Final reveal: right / wrong (or `Enter` / `Shift+Enter`) |
 | `1`–`9`, then `Enter` / `Shift+Enter` | Tiebreaker: that tied player won (their 🏆) / answered wrong (✘, no points) |
 | `U` / `0` / `O` | Tiebreaker with phone buzzers: open the tied players' buzzers (again once both missed) / reset them / 🏁 Roll-off: who answers among them |
@@ -61,7 +61,7 @@ See [Hosting a game](hosting.md) for how the show runs.
 
 | Key | Action |
 |---|---|
-| `U` | Open the buzzers (when they open on your key); while someone answers, or once everyone has missed, reset them as `0` does. On a 📽️ Just slides tile the buzzers stay off until `U`: `1`–`9` only picks a player till then, and `0` lets go. Not once the answer is up, nor on a partner clue but for its steal |
+| `U` | Open the buzzers (when they open on your key); while someone answers, or once everyone has missed, reset them as `0` does. On a 📽️ Just slides tile the buzzers stay off until `U`: `1`–`9` only picks a player till then, and `0` lets go. Not once the answer is up; on a partner clue only when its guessers buzz in, and for its steal |
 | `0` | During a clue: reset the buzzers |
 
 ## Windows and media

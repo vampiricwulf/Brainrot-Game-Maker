@@ -220,7 +220,10 @@ socket through hibernation, so the room can keep giving a phone page from before
 `question`, `tiebreak`; `key`, which ruling, up to 100 characters; and a verdict's `right`, `delta`, `place` and
 `extra`), `PhoneView.result` (its own seat's; from a host that sends no `results`, worked out from `verdicts` and its
 answer seat's `verdict`), `closed` on `PhoneView.answer`, `of` on `PhoneView.final` (among how many seats), and
-`HostState.notIn` (seats not in the question on now), passed on as `you.notIn`. An app that doesn't see `'results'`
+`HostState.notIn` (seats not in the question on now: the tiebreaker's untied players, a partner clue's players who
+aren't guessing while its guessers buzz in), passed on as `you.notIn`; a seat locked out that is `notIn` and has a
+status line of its own (`statusMine`, a partner clue's describer: "🗣️ You're describing!") shows that line greyed
+instead of "You're not in this one" (`notInLines`, `phone/lines.ts`). An app that doesn't see `'results'`
 sends none of them, and keeps sending the old fields (`verdicts`, an answer seat's `verdict`, the Daily Double's
 `seatsText`) to every room. With the same flag: `HostState.cover`, ⬛ Be right back's words while it's up, in any phase, passed on as `PhoneView.cover` (the page shows them paused; a room from before drops it, and its phones say "Paused" only while `held`).
 

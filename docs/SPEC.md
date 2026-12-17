@@ -196,10 +196,17 @@ PartnerRules { …, sides?: 'pick' | 'everyone' | 'teams',  // Who plays: partne
                                                            //   (type PartnerSides; its 'one' is never stored)
                sideCount?: number,          // 'pick': how many partners, 2–12 (left out: 2)
                sideScore?: 'each' | 'split',   // a side of several: each gets the side's share (left out), or they split it
-               rivals?: true }              // 'everyone' only: the others each for themselves (§25.8 there): only
-                                            //   whoever the host marks as getting it scores, the rest of them 0
+               rivals?: true,               // 'everyone' or 'pick' only: the others each for themselves (§25.8 there):
+                                            //   only whoever the host marks as getting it scores, the rest of them 0
+               buzz?: true,                 // the guessers buzz in on their phones (§25.9 there)
+               race?: true,                 // with sides: nobody describes, the sides race; the winner's side scores
+               wrong?: number,              // a wrong guess costs whoever guessed this % of the value (0–1000;
+                                            //   left out: what a miss costs them)
+               together?: true,             // a wrong guess costs each guesser on the guesser's side
+               answererOnly?: true }        // one side or a race: only whoever answered scores
 PartnerState { …, pickerId?, partnerId?,    // with sides, the picker and the partner lead each side
                sides?, sideCount?, rivals?, // this play's copy of the clue's
+               buzz?, race?,                // (a race always buzzes)
                pickerSide?: Id[], partnerSide?: Id[] }  // the others on each side (never Solo with sides)
 
 FinalRound { category: RichText, categorySlide: Slide, questionSlide: Slide, answerSlide: Slide, timerSeconds, music?: MediaRef }
@@ -332,7 +339,8 @@ Session {
 }
 ScoreEvent { id, ts, playerId, delta, reason: string /* "Round 1 · Memes $400" */, clueId? , undone?,
              stake?: number,                  // a miss that cost nothing (delta 0): the points that were at stake
-             rank?: { key, place } }          // 🏅 Rank: points for a place (1st on) in ranking `key`
+             rank?: { key, place },           // 🏅 Rank: points for a place (1st on) in ranking `key`
+             together?: Id }                  // a partner clue's (that id) shared loss: no clueId, so no mark
 // A saved session's stake, rank or answers wall that isn't one is dropped on load (migrateSession).
 RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* label(s) or numbers */,
              playerIds?: string[] /* optional "who this was for" tag, e.g. who got the punishment */ }
@@ -563,11 +571,14 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   (•) the partner ( ) the picker · Who plays [▾] (the picker and one partner, partners the wheel picks with how many,
   2–12, the picker against everyone else, or two teams you make when it opens; against everyone else, **Everyone else
   [▾]** beside it: plays as one side, or each for themselves, where only whoever gets it scores and the picker gives
-  the clues when the partner was giving them) · what it comes to on this tile in
+  the clues when the partner was giving them; with partners the wheel picks, **The partners [▾]** the same; with sides
+  Who describes has a third choice, **nobody: a race**) · what it comes to on this tile in
   money · **▸ More rules** (folded at first, then as this computer left it; folded, it lists what's set that isn't the
   usual). Under it: the picker on the wheel (with sides, ☐ A side of several splits its points instead), the typed
   guess, After a miss, Points ("As in Describe it", No penalty, The guesser loses it all, Custom) with its table, ☑ The
-  partner never loses points, and the part words. Under them, one sentence says how it plays; what the buzzer server
+  partner never loses points, and the part words; and a **🔔 Buzzers** line: ☐ The guessers buzz in, A wrong guess
+  costs [ ]%, ☐ They lose together, and with sides When a side gets it (each scores in full, they split it, only whoever
+  answered scores) (PARTNER-CLUES-SPEC.md §25.9). Under them, one sentence says how it plays; what the buzzer server
   keeps of a card is in 📱 On their phone's tooltip. Both hints read alike: "2 on the board · Start places 1 at random", or
   "· all placed", or, short with nothing more to place, why the rest can't go ("· 3 can't go yet: write a question and
   answer on more tiles first"; 🔀 Randomize partner clues is greyed while no tile is written).
@@ -2162,7 +2173,10 @@ there.
      ✘ Missed score everyone on both sides (PARTNER-CLUES-SPEC.md §25). Each for themselves, the box's foot asks **Who
      got it?** with a chip for each of the others (or their number, then Enter): they alone get the others' share and,
      guessing, the board, the rest of them a 0 marked ✘, the picker their part's share; ✘ Missed gives each their
-     missed share (PARTNER-CLUES-SPEC.md §25.8). The 🤝 box holds each of its actions, once,
+     missed share (PARTNER-CLUES-SPEC.md §25.8). A clue whose guessers buzz in (or a race) opens the buzzers for the
+     guessers with the countdown; whoever buzzes (or is picked by number) answers: Enter ✔ they got it, Shift+Enter ✘ a
+     wrong guess, theirs alone, and the clue goes on until someone gets it or every guesser has guessed or passed
+     (PARTNER-CLUES-SPEC.md §25.9). The 🤝 box holds each of its actions, once,
      beside the choices it's an alternative to: its first line says what's next ("Next: 🎡 Spin for a partner, or choose
      one"; the pair set, "Pair set: Show question ▶ (the blue button, or N) puts the question up"), **🎡 Spin for a
      partner** (`W`) comes first in the partner row, in front of the players to choose from by hand (**↻ Spin again** in

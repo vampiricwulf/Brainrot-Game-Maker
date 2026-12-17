@@ -418,6 +418,20 @@ clue says **A side of several splits its points** (under ▸ More rules). Each f
 gets the others' share (in full, never split, and the board when they were guessing); the rest of them get 0, and the
 picker gets their part's share. **✘ Missed** gives each of them their missed share. One `Ctrl+Z` takes it all back.
 
+**The guessers buzz in** (☐ under ▸ More rules, on the clue's 🔔 Buzzers line): once the countdown starts, the
+buzzers open for the guessers only; the describers' phones say what's theirs, greyed. Whoever buzzes answers (with no
+phones, press their number): `Enter` if they're right, `Shift+Enter` if they're wrong. A wrong guess costs only
+whoever guessed (the clue's **A wrong guess costs** share), and they can't guess again; the clue goes on for the rest.
+Guessers can Pass from their phones; once everyone has guessed or passed, `Shift+Enter` is **✘ Missed**, and `0`
+lets them all buzz again.
+
+**A race** (Who describes: *nobody: a race*, with sides): nobody describes, everyone buzzes, and the side of whoever
+gets it first wins: `Enter` on whoever is answering. **When a side gets it** says whether each of them scores in full,
+they split it, or only whoever answered scores. There's no ⇄ Swap.
+
+**They lose together** (☐ on the same line): every wrong guess costs each guesser on that side the same, though only
+the one who guessed is out. Their chips show what they lost, muted, and the stage's badge says so.
+
 If **A miss on a partner clue lets the others steal it** is on (in ⚖ Rules, or per clue), ✘ Missed opens the
 buzzers for everyone else (without phones, pick who steals with `1`–`9`). A right steal gets the tile's value; a wrong
 one loses it.

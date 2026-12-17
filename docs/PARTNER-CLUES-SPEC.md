@@ -33,6 +33,9 @@ app have today's names.
 - **Sides (§25):** a clue can also be played by several to a part: the picker and partners the wheel picks, the
   picker against everyone else (as one side, or each for themselves: §25.8), or two teams the host makes as it opens.
   One partner is the default.
+- **Buzzers, races and selections (§25.9):** a clue's guessers can buzz in on their phones (a wrong guess costs only
+  whoever guessed, or the whole side with "they lose together"), nobody describing makes it a race between the sides,
+  and each for themselves works with partners the wheel picks too.
 - **The partner describes and the picker guesses**, by default. The host can turn that round for a clue in the editor,
   or with ⇄ Swap while playing.
 - **🤫 Cards are slides the host makes for the clue** in the editor: words, pictures, GIFs, video and sound (files from
@@ -341,7 +344,9 @@ On this $400 tile: got → describer +$400, guesser +$200 · missed → guesser 
   which makes it Solo (§7.6).
 - **As built, later: Who plays** (one partner, partners the wheel picks, the picker against everyone else, or two teams)
   and, with sides, ☐ A side of several splits its points in the wheel tick's place (§25.1). With the picker against
-  everyone, **Everyone else: plays as one side / each for themselves** beside it (§25.8).
+  everyone, **Everyone else: plays as one side / each for themselves** beside it (§25.8); with partners the wheel picks
+  too. With sides, **Who describes: nobody (a race)**, and on the **🔔 Buzzers** line ☐ The guessers buzz in, A wrong
+  guess costs, ☐ They lose together and When a side gets it (§25.9).
 - **Points:** "Describe it's" (the game's own, §2.2) · "No penalty" (a miss costs nobody) · "The guesser loses it all"
   (a miss costs the guesser 100%; in the clue's part words, "The answerer loses it all") · Custom. Typing in a box
   makes it Custom. None of the ready-made choices costs the partner.
@@ -938,7 +943,7 @@ today. The member wheel for one person on a team is in §10.2.
 
 ## 8. Buzzers off
 
-A partner clue, like a Daily Double, is played by its own players, so nobody buzzes. The request asks for the buzzer to
+A partner clue, like a Daily Double, is played by its own players, so nobody buzzes, unless its guessers buzz in (§25.9). The request asks for the buzzer to
 be "hidden/disabled for all players". That has two halves: the room must never open (§8.1), and the phones must look
 off (§8.2).
 
@@ -2703,7 +2708,10 @@ before, for anyone.
   `sides` is dropped, `sideCount` must be a whole number of 1 or more, the side lists keep each id once (dropped without
   sides), and with sides a partner who is the picker is dropped (never Solo), and a team's describer with it.
   `syncSides` puts the rest right as the game goes on: only players in the game, each once, never the picker on the
-  other side. `rivals` (§25.8) is dropped unless `sides` is `'everyone'`, in the game and in the game in progress;
+  other side. `rivals` (§25.8) is dropped unless `sides` is `'everyone'` or `'pick'` (and with `race`), in the game
+  and in the game in progress. `buzz`, `race`, `together` and `answererOnly` (§25.9) are kept only as `true` (`race`
+  only with sides), `wrong` is rounded and kept to 0–1000 (dropped when it isn't a number), and a score event's
+  `together` that isn't a non-empty string is dropped (the event kept);
   `GAME_VERSION` stays 2. An older app keeps the key it doesn't know and plays the clue as the picker against everyone
   else on one side, the nearest it has.
 
@@ -2728,7 +2736,7 @@ part, and every other player plays the other part on their own, against each oth
   in place of ✔ Got it, with what ✔ gives ("winner +$400 · Ann +$200"), and ✘ Missed beside it. A chip press, or the
   player's number then Enter, says who got it. Enter alone only asks ("Who got it? Press their number…"), and
   Shift+Enter is ✘ Missed for everyone. The stage's menu has "✔ Bob got it" for each of them, and so does the check
-  before going on (their number on each picks them, as outside, and Enter is then theirs). Real buzzing among the others is left for later.
+  before going on (their number on each picks them, as outside, and Enter is then theirs). Real buzzing: §25.9.
 - **Points:** whoever got it gets the others' part's share in full, never split, and, when the others guess, the board.
   The picker gets their part's share. Each of the others who didn't get it gets a 0, marked ✘: they lost the race, they
   didn't miss it, so a loss never costs them. ✘ Missed gives each of them their missed share in full, ☑ The partner
@@ -2762,6 +2770,38 @@ part, and every other player plays the other part on their own, against each oth
 - **One window:** the row names players, points and who got it, never a typed guess's words (they stay hidden until the
   answer is up, as ever).
 - **Steal:** only players left out can steal it after ✘ Missed (everyone else played it).
+
+### 25.9 Buzzers, races and selections
+
+As built, later (docs/SEVEN-CHANGES-SPEC.md §3 has the whole of it). Three settings on the clue's **🔔 Buzzers** line
+(▸ More rules) and a third choice of Who describes.
+
+- **☐ The guessers buzz in** (`PartnerRules.buzz`). Once the countdown starts, the buzzers open for the guessers only
+  (each for themselves: the racers; one side: everyone on it; the one guesser: them). The describers and anyone left out
+  are locked out: their phones read their own line, greyed ("🗣️ You're describing!" over "Ann buzzes in to guess"),
+  or "You're not in this one". With ⚖ Buzzers open on the host's key, U opens them, not the countdown. Whoever buzzes
+  answers: **Enter** ✔ they got it, **Shift+Enter** ✘ a wrong guess. Without phones the host picks who answers by their
+  number. A clue that buzzes takes no typed guesses (ticking one unticks the other).
+- **A wrong guess costs** (`wrong`, a share of the tile's value, 0–1000%): taken only from whoever guessed, who can't
+  guess again; left empty it's what a miss costs that guesser. The clue goes on while anyone else can still guess; the
+  last guesser guessing wrong ends it (the describers get their missed share, a steal opens). Guessers can **Pass**
+  from their phones; once every guesser has guessed or passed, the panel says "Everyone passed" and ✘ Missed wears the
+  ring (Shift+Enter). 0 lets them all buzz again (a new round of passes), the others still out.
+- **☐ They lose together** (`together`): every wrong guess costs each guesser on the guesser's side the same, as
+  points without a mark (`ScoreEvent.together`), so they can still guess and ✔ still scores them; their chip shows the
+  sum, muted. The badge ends " · they lose together".
+- **A race** (Who describes: **nobody: a race**, `race`; with sides only): nobody describes, everyone on both sides
+  buzzes, and the side of whoever gets it first wins. **When a side gets it:** each of them scores in full, they split
+  it, or only whoever answered scores (`answererOnly`). The losing side gets the first "If it's got" box (0% unless
+  typed). ⇄ Swap is hidden. The badge reads "⚔ Ann vs everyone else: first right answer wins"; PARTNER UP! keeps its
+  title, with "A race: nobody describes" under the plates. The log: "(partner clue: a race, Cat got it first)".
+- **Each for themselves with partners the wheel picks:** the wheel picks the others, and they race (or each describe)
+  as in §25.8: "Ann vs each of Bob, Cat".
+- **Phones:** with the buzzers out the lines have no `off`: "🎯 Race to guess! …", "🎯 Your side is guessing!",
+  "🎯 You're guessing!" or "⚔ Race! First right answer wins", with "Bob is describing: buzz when you know it" (and
+  " · a wrong guess costs you all" with lose together); each guesser's own verdict ("✘ Wrong −$200").
+- **The stage:** who is answering shows as on any buzz-in clue, the parts badge kept clear of their plate.
+- **Repair:** §25.7.
 
 ## Appendix: Review notes
 
