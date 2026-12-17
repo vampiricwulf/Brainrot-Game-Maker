@@ -618,6 +618,25 @@ try {
     !!catKeys && catKeys.y + catKeys.height <= catCards.y && tabs[0] === 'Not you? Change player' && tabs[1] === 'Click to see',
     `a narrow laptop window: the key hint stays under BUZZ!, the card below the name, and Tab goes BUZZ! → Not you? → the card (${tabs.join(' → ')})`,
   );
+  // A tall window, the card under the question and BUZZ! held in the screen's middle: the key hint under it there too.
+  await cat.setViewportSize({ width: 1920, height: 1080 });
+  await sleep(300);
+  const tallHint = await cat.evaluate(() => {
+    const el = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
+    const [b, k] = [el('buzz').getBoundingClientRect(), el('keys').getBoundingClientRect()];
+    const [bx, by, half] = [b.left + b.width / 2, b.top + b.height / 2, el('buzz').offsetWidth / 2];
+    return {
+      aside: el('s-buzz').classList.contains('cards-aside'),
+      mid: Math.round(Math.abs(k.left + k.width / 2 - bx)),
+      below: Math.round(k.top - (by + half)),
+      cards: el('cards').getBoundingClientRect().right <= bx - half,
+      scroll: document.documentElement.scrollHeight - innerHeight,
+    };
+  });
+  assert(
+    tallHint.aside && tallHint.mid <= 1 && tallHint.below >= 14 && tallHint.below <= 22 && tallHint.cards && tallHint.scroll <= 0,
+    `a tall window with the card under the question: the key hint under BUZZ!, the card beside it (${JSON.stringify(tallHint)})`,
+  );
   await cat.setViewportSize({ width: 1280, height: 800 });
   // On its side with a long clue: the clue scrolls in less room, and the card under it keeps room for its Tap to see.
   await ann.setViewportSize({ width: 740, height: 340 });

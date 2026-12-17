@@ -347,6 +347,17 @@ try {
         me: r('me').right <= bx - half,
         scroll: document.documentElement.scrollHeight - innerHeight,
         beside: p.right <= bx - half,
+        // (The room the question is given, against its column: the question at that height, what's over and under it in
+        // its own box, the row gaps and the foot fill the section's height, Pass's row counted only where Pass is.)
+        spare: (() => {
+          const sec = el('s-buzz');
+          const s = getComputedStyle(sec);
+          const [c, col] = [r('clue'), /** @type {HTMLElement} */ (el('clue').parentElement).getBoundingClientRect()];
+          const foot = /** @type {HTMLElement} */ (document.querySelector('.side.foot')).getBoundingClientRect().height;
+          const room = parseFloat(getComputedStyle(el('clue')).maxHeight);
+          const inner = sec.getBoundingClientRect().height - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom);
+          return Math.round(inner - (room + col.height - c.height + 2 * parseFloat(s.rowGap) + foot));
+        })(),
       };
     });
   };
@@ -355,6 +366,7 @@ try {
     tall.side && tall.mid <= 1 && tall.below >= 14 && tall.below <= 22 && tall.keys && tall.me && tall.scroll <= 0,
     `a tall desktop window: Pass and the key hint are under BUZZ!, the name and score beside it (${JSON.stringify(tall)})`,
   );
+  assert(tall.spare >= 0 && tall.spare <= 1, `and the question's column is given the room Pass's row took beside it (${tall.spare}px left over)`);
   const laptopCat = await catPlaces(1280, 720);
   assert(laptopCat.beside, `a laptop's window keeps Pass beside the button (${JSON.stringify(laptopCat)})`);
 
