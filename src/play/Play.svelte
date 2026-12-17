@@ -5953,6 +5953,16 @@
       copyFromMenu((d) => copyItem(game, session, id, d));
       return true;
     }
+    // Space: a picked video's or sound's own, wherever the keys are (a tile keeps them after its clue closes, and Space
+    // there would open it: the toast as it landed said "Space plays it").
+    if (k === ' ' && plain && !e.shiftKey) {
+      const m = firstMedia();
+      if (m?.[0] === id) {
+        e.preventDefault();
+        mediaCommand({ el: id, op: 'toggle' });
+        return true;
+      }
+    }
     const arrow: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     // (With a video or sound on screen the arrows seek it, as ever.)
     if (arrow[k] && plain && !firstMedia()) {

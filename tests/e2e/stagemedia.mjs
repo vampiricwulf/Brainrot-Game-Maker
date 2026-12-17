@@ -991,10 +991,21 @@ try {
     }, long.toString('base64'));
     await sp.locator(stageVideo).waitFor();
     await sp.waitForFunction((s) => (document.querySelector(s)?.readyState ?? 0) >= 1, stageVideo);
-    // (The keys were on the tile the clue came from: Space there would open it.)
-    await sp.evaluate(() => document.activeElement?.blur());
+    // The keys on a tile (as they are after its clue closes): Space is still the picked video's, and opens no tile.
+    assert(
+      await sp.evaluate(() => {
+        const tile = document.querySelector('[data-stage-box] .tile[data-clue]:not(.used)');
+        tile?.focus();
+        return !!tile && document.activeElement === tile;
+      }),
+      'the keys are on an unplayed tile, the dropped video picked',
+    );
     await sp.keyboard.press(' ');
     await sp.waitForFunction((s) => document.querySelector(s).currentTime > 2, stageVideo);
+    assert(
+      (await boardIn(stageBoxIn(sp)).count()) === 1 && (await sp.locator('.stage-box [data-slide]').count()) === 0,
+      'Space with the keys on a tile plays the picked stage video, and opens no tile',
+    );
     await sp.keyboard.press('Escape');
     const leftAt = await sp.locator(stageVideo).evaluate((v) => v.currentTime);
     await boardTilesIn(boardIn(stageBoxIn(sp)))
