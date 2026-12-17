@@ -536,7 +536,7 @@ describe('the picker against everyone, each for themselves', () => {
     setSide(out.session, out.s, 'e', null);
     expect(partsLine(out.clue.partner!, partNames(out.session, out.s))).toBe('Ann describes → Bob, Cat & Dan race to guess');
     // (The panel's line matches the stage's: by name.)
-    expect(sidesText(out.session, out.s)).toBe('Ann vs Bob, Cat, Dan');
+    expect(sidesText(out.session, out.s)).toBe('Ann vs each of Bob, Cat, Dan');
   });
 
   it('phones: the others are told to race, each for themselves; the picker their own part', () => {
@@ -737,5 +737,21 @@ describe('buzzers, races and selections: the model', () => {
     expect(guessMates(r.s, 'c')).toEqual(['b', 'd', 'e']);
     expect(guessMates(r.s, 'a')).toEqual([]);
     expect(partSides(r.s)).toEqual({ givers: ['b', 'c', 'd', 'e'], guessers: ['a'] });
+  });
+});
+
+describe('each for themselves with partners picked', () => {
+  it('reads "Ann vs each of Bob, Cat", and scores the one marked as getting it alone', () => {
+    const t = setup({ sides: 'pick', sideCount: 2, rivals: true, giver: 'picker', got: { giver: 50, guesser: 100 }, points: 'custom' });
+    setSide(t.session, t.s, 'b', 'partner');
+    setSide(t.session, t.s, 'c', 'partner');
+    expect(sidesText(t.session, t.s)).toBe('Ann vs each of Bob, Cat');
+    t.s.stage = 'live';
+    judgePartner(t.session, t.g, true, 400, undefined, 'c');
+    const marks = clueMarks(t.session, t.s.clue, t.s.at ?? 0);
+    expect(marks.c).toMatchObject({ right: true, delta: 400 });
+    expect(marks.b).toMatchObject({ right: false, delta: 0 });
+    expect(marks.a).toMatchObject({ delta: 200 });
+    expect(marks.d).toBeUndefined();
   });
 });

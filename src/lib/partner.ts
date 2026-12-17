@@ -570,6 +570,7 @@ export function sidesText(session: Seats, s: PartnerState): string {
   const { picker, partner } = sideIds(s);
   if (rivalsOn(s) && everyoneElse(s, session.players.length)) return `${name(picker[0])} vs each of the others`;
   if (everyoneElse(s, session.players.length)) return `${name(picker[0])} vs everyone else`;
+  if (rivalsOn(s)) return `${name(picker[0])} vs each of ${partner.map(name).join(', ') || 'nobody yet'}`;
   return `${picker.map(name).join(', ') || '?'} vs ${partner.map(name).join(', ') || 'nobody yet'}`;
 }
 

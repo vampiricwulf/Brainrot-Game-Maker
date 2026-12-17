@@ -123,8 +123,8 @@
   const sides = $derived<PartnerSides>(rules.sides ?? 'one');
   function setSides(to: PartnerSides): void {
     record(`${tile()}: ${SIDES.find(([v]) => v === to)![1].toLowerCase()}`, () => {
-      // (Each for themselves is only for the picker against everyone: it goes with any other choice.)
-      if (to !== 'everyone') delete own().rivals;
+      // (Each for themselves is only for the picker against everyone or partners picked: it goes with any other choice.)
+      if (to !== 'everyone' && to !== 'pick') delete own().rivals;
       if (to === 'one') {
         delete own().sides;
         delete own().sideCount;
@@ -139,7 +139,8 @@
     });
   }
   /**
-   * The picker against everyone: the others play as one side (left out), or each for themselves (PartnerRules.rivals).
+   * The picker against everyone, or partners picked: the others play as one side (left out), or each for themselves
+   * (PartnerRules.rivals).
    * Switched on, the picker gives the clues (they race to guess) when the clue still had the partner giving them.
    */
   function setRivals(on: boolean): void {
@@ -153,7 +154,7 @@
   }
   /** Who plays a part in the points table's heading: "the partner", "the picker" (each for themselves: "each of the others"). */
   const whoPlays = (r: PartnerRole) =>
-    rules.sides === 'everyone' && rules.rivals && partWho(rules, r) === 'the partner' ? 'each of the others' : partWho(rules, r);
+    (rules.sides === 'everyone' || rules.sides === 'pick') && rules.rivals && partWho(rules, r) === 'the partner' ? 'each of the others' : partWho(rules, r);
   function setSideCount(n: number): void {
     const count = Math.min(SIDE_COUNT_MAX, Math.max(2, Math.round(n) || 2));
     record(`${tile()}: the wheel picks ${count} partners`, () => (own().sideCount = count));
@@ -262,12 +263,17 @@
         />
       </label>
     {/if}
-    {#if sides === 'everyone'}
+    {#if (sides === 'everyone' || sides === 'pick') && !rules.race}
       <label
         class="inline"
-        title="As one side: everyone else plays the other part together, and each of them scores when it's got. Each for themselves: they race against each other, and only whoever you mark as getting it scores (the rest of them 0)"
+        title="As one side: {sides === 'pick'
+          ? 'the partners play'
+          : 'everyone else plays'} the other part together, and each of them scores when it's got. Each for themselves: they race against each other, and only whoever you mark as getting it scores (the rest of them 0){sides ===
+        'pick'
+          ? '. The wheel picks who races'
+          : ''}"
       >
-        Everyone else
+        {sides === 'pick' ? 'The partners' : 'Everyone else'}
         <select value={rules.rivals ? 'rivals' : 'side'} onchange={(e) => setRivals(e.currentTarget.value === 'rivals')} data-partner-rivals>
           <option value="side">plays as one side</option>
           <option value="rivals">each for themselves</option>
@@ -291,7 +297,7 @@
           <label class="check" title="When it's on, the partner wheel can land on the player who picked the tile: then they play it alone">
             <input type="checkbox" checked={!!rules.includePicker} onchange={(e) => setIncludePicker(e.currentTarget.checked)} /> The picker can be on the wheel
           </label>
-        {:else if !(sides === 'everyone' && rules.rivals)}
+        {:else if !rules.rivals}
           <label
             class="check"
             title="Ticked: a side of several shares its part's points (four guessers each get a quarter). Unticked: each of them gets it all."
@@ -389,11 +395,13 @@
     </div>
   {/if}
   <p class="hint">
-    {sides === 'everyone'
-      ? rules.rivals
-        ? 'When it’s picked, everyone else plays each for themselves against the picker: nobody buzzes, and you mark who got it first.'
-        : 'When it’s picked, the picker plays against everyone else, nobody buzzes, and you send the 🤫 cards after the question shows.'
-      : 'When it’s picked, a wheel picks a partner, nobody buzzes, and you send the 🤫 cards after the question shows.'}
+    {sides === 'pick' && rules.rivals
+      ? 'When it’s picked, a wheel picks the partners and each plays for themselves against the picker: nobody buzzes, and you mark who got it first.'
+      : sides === 'everyone'
+        ? rules.rivals
+          ? 'When it’s picked, everyone else plays each for themselves against the picker: nobody buzzes, and you mark who got it first.'
+          : 'When it’s picked, the picker plays against everyone else, nobody buzzes, and you send the 🤫 cards after the question shows.'
+        : 'When it’s picked, a wheel picks a partner, nobody buzzes, and you send the 🤫 cards after the question shows.'}
   </p>
 </div>
 

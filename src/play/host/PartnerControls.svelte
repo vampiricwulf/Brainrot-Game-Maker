@@ -1075,7 +1075,7 @@
                 ? s.rivals
                   ? 'Each for themselves (press to leave one out):'
                   : 'Against everyone (press to leave one out):'
-                : `Partners (${sideIds(s).partner.length} of ${s.sideCount ?? 2}), or choose:`}</span
+                : `${s.rivals ? (rivalPart(s) === 'guesser' ? 'Racers' : 'Each for themselves') : 'Partners'} (${sideIds(s).partner.length} of ${s.sideCount ?? 2}), or choose:`}</span
           >
           {#each session.players as p, i (p.id)}
             {#if p.id !== picker.id}
