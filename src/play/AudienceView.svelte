@@ -2439,9 +2439,10 @@
     white-space: nowrap;
   }
   /* Someone answering on a clue whose guessers buzz in: it stays clear of their plate in the middle of the top band, as
-     .private-badge does (the words give way, …). */
+     .private-badge does, at its size (smaller words, so more of them show; the rest give way, …). */
   .partner-badge.beside {
-    max-width: 560px;
+    font-size: 32px;
+    max-width: 600px;
   }
   /* With the racers' ✍ dots: the words give way (…), the dots stay whole at the end. */
   .partner-badge.raced {

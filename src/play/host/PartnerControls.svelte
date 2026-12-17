@@ -424,7 +424,8 @@
    * for Bob, Cat & Dan:", "U opens the buzzers:", "Buzzers open with the countdown:"), or "Everyone passed:".
    */
   const buzzWords = $derived.by(() => {
-    if (!pb || verdict.judged || answering) return '';
+    // (The answer on screen closes the buzzers, as on any clue: nothing to say about them.)
+    if (!pb || verdict.judged || answering || session.revealed) return '';
     if (pb.live && allPassed) return 'Everyone passed:';
     if (!pb.live) return onU ? 'U opens the buzzers:' : 'Buzzers open with the countdown:';
     return app.live.buzz?.phase === 'armed' && buzzFor ? `Buzzers open for ${buzzFor}:` : 'U opens the buzzers:';
@@ -1534,7 +1535,7 @@
          main button.) A steal's row takes its place, its marks first: the players list above keeps its room, the
          stealers' quick buttons in view. -->
     {#if !steal}
-      <div class="row judge foot" data-partner-judge data-partner-foot>
+      <div class="row judge foot" class:oneline={!!answering && !(rivalsOn(s) && rivalPart(s) === 'giver')} data-partner-judge data-partner-foot>
         {#if answering && !(rivalsOn(s) && rivalPart(s) === 'giver')}
           <!-- The guessers buzz in: one is answering (their buzz, or their number): ✔ they got it, ✘ a wrong guess (theirs
                alone), or ✘ Missed for nobody getting it. Names and points only. -->
@@ -1822,6 +1823,23 @@
   }
   .shares {
     margin-right: 8px;
+  }
+  /* A clue whose guessers buzz in, someone answering (✔ they got it, ✘ Wrong guess, ✘ Missed): the foot keeps one line on a laptop,
+     the shares' words giving way (…), never wrapping to a second line. (On a phone the row wraps.) */
+  @media (min-width: 601px) {
+    .foot.oneline {
+      flex-wrap: nowrap;
+    }
+    .foot.oneline > * {
+      flex: none;
+    }
+    .foot.oneline > .shares {
+      flex: 0 1 auto;
+      min-width: 2ch;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
   }
   /* Where the buzzers are (a clue whose guessers buzz in): the names give way (…), whole in its tooltip. */
   .buzzwords {

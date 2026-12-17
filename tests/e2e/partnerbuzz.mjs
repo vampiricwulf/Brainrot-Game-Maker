@@ -354,6 +354,12 @@ try {
     await bob.locator('#buzz').dispatchEvent('pointerdown');
     await until(async () => (await hpanel.locator('[data-partner-answering]').count()) === 1, 'Bob’s buzz: he is answering');
     assertEq((await hpanel.locator('[data-partner-answering]').innerText()).trim(), 'Bob is answering:', 'the 🤝 box says so');
+    {
+      // (The foot keeps one line: the shares give way, never wrapping.)
+      const [fb, rb] = [await hpanel.locator('[data-partner-foot]').boundingBox(), await hpanel.locator('[data-judge-right]').boundingBox()];
+      assert(!!fb && !!rb && fb.height < rb.height * 1.8, `the 🤝 box's foot keeps one line (${fb?.height} high, its ✔ ${rb?.height})`);
+      if (process.env.SHOT) await hp.screenshot({ path: process.env.SHOT });
+    }
     const plate = stageBoxIn(hp).locator('.plate', { hasText: 'Bob' });
     await plate.waitFor();
     await sleep(400);
