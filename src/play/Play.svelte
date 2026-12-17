@@ -7495,7 +7495,8 @@
         break;
       }
       case 'u':
-        if (partner && !partnerSteal(session)) {
+        // (A partner clue: only when its guessers buzz in, and for its steal.)
+        if (partner && !partnerSteal(session) && !partnerBuzz(session)) {
           hint('Nobody buzzes on a partner clue');
           break;
         }
