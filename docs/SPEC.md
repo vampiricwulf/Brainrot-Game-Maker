@@ -1935,7 +1935,8 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   stays in sight). The round's own roll or spin on screen is put away with the change, and with its Undo or Redo
   (`putMoverAway`: a landed roll would count as something else), Steps keeping its number (emptied for one space a
   turn); it is greyed while that roll or spin is still going. A side roll (a space's, 🎲 Dice) stays. `Shift+D` focuses
-  it with its list open, as does 🎲 Move by… on the stage's menu. Then a space's card, the turn
+  it with its list open, as does 🎲 Move by… on the stage's menu; `Esc` on it, its list closed, hands the keys back
+  to the show. Then a space's card, the turn
   order in one line with ✎ Change (a RememberedFold, `jb.turnOrderOpen`, closed at first; the chips, their drag and
   `Alt+←/→`, and 🔀 Shuffle inside), and a line with ✎ Edit board (`E`), 📍 Spaces…, 📺 The board, the Last:
   step, and a line of the players' names (`data-board-players`, each with 👥 opening 👥 Players at their card; 🛒
