@@ -4,7 +4,7 @@
 // (announce: not on stream, but in the same words, by what it is and its cover's label, what viewers see).
 import { announce } from '../../lib/announce';
 import { adoptMedia, clipboard, copyElements, elementMediaIds } from '../../lib/clipboard.svelte';
-import { addMediaFile, slideImageSize } from '../../lib/media.svelte';
+import { addMediaFile, canPlay, slideImageSize, slideVideoSize } from '../../lib/media.svelte';
 import { refusal } from '../../lib/mediadrop';
 import type { MenuEntry, MenuItem } from '../../lib/menustate.svelte';
 import { categoryLabel, getClue, newId, type ClueRef, type CoverLook, type Game, type Session, type Slide, type SlideElement } from '../../lib/model';
@@ -21,6 +21,7 @@ import {
   itemsOnStage,
   livePictureItem,
   liveTextItem,
+  liveVideoItem,
   movedBy,
   pinItem,
   removeItem,
@@ -45,7 +46,12 @@ const Noun = (el: SlideElement): string => {
   return `${n[0].toUpperCase()}${n.slice(1)}`;
 };
 /** A new item, picked, said: the keys are its now. */
-const sayAdded = (el: SlideElement) => announce(`${Noun(el)} added to the stage, picked: the arrows move it, Delete takes it off`);
+const sayAdded = (el: SlideElement) =>
+  announce(
+    el.kind === 'video' || el.kind === 'audio'
+      ? `${Noun(el)} added to the stage, picked: Space plays it, drag it to move it, Delete takes it off`
+      : `${Noun(el)} added to the stage, picked: the arrows move it, Delete takes it off`,
+  );
 
 /** A picture file put on the stage (stored in the game being played, as any file added during it). */
 export async function addPictureFile(game: Game, session: Session, key: string, file: File | Blob, at?: At): Promise<SlideElement> {
@@ -61,6 +67,22 @@ export async function addPictureFile(game: Game, session: Session, key: string, 
 export async function addPicture(session: Session, key: string, media: string, at?: At): Promise<SlideElement> {
   const el = livePictureItem(media, await slideImageSize(media), at);
   logged(session, 'Put a picture on the stage', () => addItem(session, key, el));
+  sayAdded(el);
+  return el;
+}
+
+/** A video already in the game put on the stage, at its own shape, paused. */
+export async function addVideo(game: Game, session: Session, key: string, media: string, at?: At): Promise<{ el: SlideElement; mayNotPlay: boolean }> {
+  const { read, ...size } = await slideVideoSize(media);
+  const el = placeVideo(session, key, media, size, at);
+  const mime = game.media.find((m) => m.id === media)?.mime;
+  return { el, mayNotPlay: read === 'no' || (read === 'slow' && !(mime && canPlay(mime))) };
+}
+
+/** (The step itself, with the size known: no file is read here.) */
+export function placeVideo(session: Session, key: string, media: string, size: { w: number; h: number }, at?: At): SlideElement {
+  const el = liveVideoItem(media, size, at);
+  logged(session, 'Put a video on the stage', () => addItem(session, key, el));
   sayAdded(el);
   return el;
 }

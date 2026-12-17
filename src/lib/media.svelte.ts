@@ -651,6 +651,40 @@ export function slideImageSize(id: string): Promise<{ w: number; h: number }> {
   });
 }
 
+/**
+ * A game video's size as a new stage video: up to 1100 × 700 (and 1.5× its own size), 960 × 540 when it can't be read.
+ * `read`: 'yes' the browser read its picture; 'no' it refused the file, or found no picture in it; 'slow' no answer in 3 s.
+ */
+export function slideVideoSize(id: string): Promise<{ w: number; h: number; read: 'yes' | 'no' | 'slow' }> {
+  return new Promise((resolve) => {
+    const url = mediaUrls[id];
+    if (!url) return resolve({ w: 960, h: 540, read: 'no' });
+    const v = document.createElement('video');
+    let done = false;
+    const finish = (r: { w: number; h: number; read: 'yes' | 'no' | 'slow' }) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      v.onloadedmetadata = v.onerror = null;
+      // (So the file isn't held open.)
+      v.removeAttribute('src');
+      v.load();
+      resolve(r);
+    };
+    const timer = setTimeout(() => finish({ w: 960, h: 540, read: 'slow' }), 3000);
+    v.onloadedmetadata = () => {
+      const { videoWidth: w, videoHeight: h } = v;
+      if (!(w > 0 && h > 0)) return finish({ w: 960, h: 540, read: 'no' });
+      const s = Math.min(1100 / w, 700 / h, 1.5);
+      finish({ w: Math.round(w * s), h: Math.round(h * s), read: 'yes' });
+    };
+    v.onerror = () => finish({ w: 960, h: 540, read: 'no' });
+    v.preload = 'metadata';
+    v.muted = true;
+    v.src = url;
+  });
+}
+
 const KIND_WORD: Record<MediaKind, string> = { image: 'a picture', video: 'a video', audio: 'a sound', font: 'a font' };
 
 /** Every reference to file `from` in `node` points at `to`: its id, and an uploaded font's family in the font lists. */

@@ -15,6 +15,7 @@ import {
   hideAllAgain,
   nudgeItem,
   pasteItems,
+  placeVideo,
   rankHook,
   showAll,
   showNext,
@@ -58,6 +59,22 @@ describe('stage items said to a screen reader', () => {
     expect(deleteItem(session, a.id)).toBe(true);
     expect(said().at(-1)).toMatch(/taken off the stage$/);
     expect(said().join(' ')).not.toMatch(/secret/i);
+  });
+});
+
+describe('a video put on the stage', () => {
+  it('is said with Space, is one step, and Undo takes it off, Redo puts it back', () => {
+    const game = jeopardyGame();
+    const session = newSession(game);
+    vi.mocked(announce).mockClear();
+    const el = placeVideo(session, 'k', 'm_clip', { w: 480, h: 360 }, { x: 500, y: 400 });
+    expect(said().at(-1)).toBe('Video added to the stage, picked: Space plays it, drag it to move it, Delete takes it off');
+    expect(session.actionLog?.map((a) => a.text)).toEqual(['Put a video on the stage']);
+    expect(session.stageItems?.k?.map((e) => e.id)).toEqual([el.id]);
+    undoAction(session);
+    expect(session.stageItems?.k ?? []).toEqual([]);
+    redoAction(session);
+    expect(session.stageItems?.k?.map((e) => e.id)).toEqual([el.id]);
   });
 });
 

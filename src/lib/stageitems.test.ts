@@ -21,6 +21,7 @@ import {
   itemNoun,
   itemsOnStage,
   liveTextItem,
+  liveVideoItem,
   clampOnStage,
   movedBy,
   pinItem,
@@ -673,6 +674,16 @@ describe('an item pasted on the stage', () => {
     expect(words).toMatchObject({ text: 'A skull' });
     expect(words).not.toHaveProperty('name');
     expect(words).not.toHaveProperty('secret');
+  });
+});
+
+describe('liveVideoItem', () => {
+  it('is a video that waits, named Video, its size rounded, centred on the point and kept on the stage', () => {
+    const el = liveVideoItem('m-v', { w: 480.4, h: 359.6 }, { x: 500, y: 400 });
+    expect(el).toMatchObject({ kind: 'video', media: 'm-v', autoplay: false, name: 'Video', w: 480, h: 360, x: 260, y: 220 });
+    // (At a corner: kept on the stage.)
+    expect(liveVideoItem('m-v', { w: 480, h: 360 }, { x: 0, y: SLIDE_H })).toMatchObject({ x: 0, y: SLIDE_H - 360 });
+    expect(liveVideoItem('m-v', { w: 480, h: 360 }, { x: SLIDE_W, y: 0 })).toMatchObject({ x: SLIDE_W - 480, y: 0 });
   });
 });
 
