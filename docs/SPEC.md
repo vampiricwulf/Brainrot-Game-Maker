@@ -2077,7 +2077,8 @@ there.
    - *Pass* (phone buzzers, an ordinary buzz-in clue: a standard tile, a wheel or dice tile's question, or a partner
      clue played as a normal clue tonight, `Session.plainPartners`; never ✍ or multiple choice, the Final, a partner
      clue, a Daily Double, or a clue ticked 🚫 No Pass): each phone has
-     **Pass: I won't buzz on this one** under the buzzer (`P` with a keyboard; teams: "our team", for the whole team).
+     **Pass: I won't buzz on this one** under the buzzer (with the question beside the buzzer, in a window under 820px
+     tall: over the name and score, on the question's side) (`P` with a keyboard; teams: "our team", for the whole team).
      It keeps its place through the clue, out of sight while it can't be pressed (that phone answering, in the buzz
      order or out of the clue), so BUZZ! never moves. A passed seat can't buzz; **Take back my pass** undoes it until the
      clue is answered right or its answer shows. The room keeps the passes for the clue's round of passes

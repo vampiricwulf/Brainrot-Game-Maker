@@ -329,6 +329,34 @@ try {
   await shot(ann, 'ann-390-armed');
   await shot(bob, 'bob-360-armed');
   await shot(cat, 'cat-desk-armed');
+  // A tall desktop window: Pass and the key hint under BUZZ!, the name and score beside it; a laptop's keeps Pass beside.
+  const catPlaces = async (width, height) => {
+    await cat.setViewportSize({ width, height });
+    await sleep(300);
+    return cat.evaluate(() => {
+      const el = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
+      const r = (id) => el(id).getBoundingClientRect();
+      const [b, p, k] = [r('buzz'), r('pass'), r('keys')];
+      const [bx, half] = [b.left + b.width / 2, el('buzz').offsetWidth / 2];
+      const bottom = b.top + b.height / 2 + half;
+      return {
+        side: p.left >= r('clue').right,
+        mid: Math.abs(p.left + p.width / 2 - bx),
+        below: p.top - bottom,
+        keys: k.top >= p.bottom && Math.abs(k.left + k.width / 2 - bx) <= 1,
+        me: r('me').right <= bx - half,
+        scroll: document.documentElement.scrollHeight - innerHeight,
+        beside: p.right <= bx - half,
+      };
+    });
+  };
+  const tall = await catPlaces(1920, 1080);
+  assert(
+    tall.side && tall.mid <= 1 && tall.below >= 14 && tall.below <= 22 && tall.keys && tall.me && tall.scroll <= 0,
+    `a tall desktop window: Pass and the key hint are under BUZZ!, the name and score beside it (${JSON.stringify(tall)})`,
+  );
+  const laptopCat = await catPlaces(1280, 720);
+  assert(laptopCat.beside, `a laptop's window keeps Pass beside the button (${JSON.stringify(laptopCat)})`);
 
   // Ann passes with a double tap: once (not passed and taken back).
   await passBtn(ann).dblclick();

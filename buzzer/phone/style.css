@@ -1078,8 +1078,9 @@ html:has(#s-buzz:not([hidden])) {
   box-shadow: 0 0 0 8px color-mix(in srgb, var(--gold) 25%, transparent);
 }
 /*
- * Pass, under the buzzer: quiet beside it, as wide as a thumb needs. It keeps its room for the whole clue (.gone: out of
- * sight, not out of the way), so BUZZ! never moves. Passed: it takes the pass back, in the accent colour.
+ * Pass, under the buzzer (beside the question in a side-by-side window under 820px tall): quiet beside it, as wide as a
+ * thumb needs. It keeps its room for the whole clue (.gone: out of sight, not out of the way), so BUZZ! never moves.
+ * Passed: it takes the pass back, in the accent colour.
  */
 #pass {
   flex: none;
@@ -1893,6 +1894,56 @@ html:has(#s-buzz:not([hidden])) {
   }
   #s-buzz .link {
     min-height: 32px;
+  }
+}
+/*
+ * A tall window, side by side: Pass and the key hint under the buzzer, where they are one above the other, and the
+ * question's column that much taller. Placed from the buzzer's own middle and size (--bw), out of the rows' way, so
+ * BUZZ! is where it would be without them: in the middle of its column, or (cards under the question) of the screen.
+ * From 820px tall: under a 520px button that leaves the 92px they need (18 + Pass's 44 + 8 + the hint's line). The hint
+ * is 18px under BUZZ! on a clue with no Pass, and under Pass's place while a clue has one (--under).
+ */
+@media (min-aspect-ratio: 4/3) and (min-height: 820px),
+  (min-aspect-ratio: 1/1) and (min-width: 900px) and (min-height: 820px) and (hover: hover) and (pointer: fine) {
+  #s-buzz {
+    position: relative;
+    --under: 18px;
+    /* (The screen's middle under the header, as the sticky BUZZ!'s: 32px is half the header.) */
+    --mid: calc(50dvh + 32px + (env(safe-area-inset-top) - env(safe-area-inset-bottom)) / 2);
+  }
+  #s-buzz:has(#pass:not([hidden])) {
+    --under: 70px;
+  }
+  /* (The hint is placed from the section, not the foot. The foot is a grid item: its z-index holds without this.) */
+  #s-buzz .side.foot {
+    position: static;
+  }
+  #pass {
+    grid-area: buzz;
+    align-self: center;
+    z-index: 1;
+    translate: 0 calc(50% + var(--bw) / 2 + 18px);
+  }
+  #s-buzz.cards-aside #pass {
+    align-self: start;
+    position: sticky;
+    top: calc(var(--mid) + var(--bw) / 2 + 18px);
+    translate: none;
+  }
+  #keys {
+    position: absolute;
+    top: calc(50% + var(--bw) / 2 + var(--under));
+    right: calc(var(--px) + var(--bw) / 2);
+    translate: 50% 0;
+    width: max-content;
+    max-width: var(--bw);
+  }
+  #s-buzz.cards-aside #keys {
+    position: fixed;
+    top: calc(var(--mid) + var(--bw) / 2 + var(--under));
+    right: calc(
+      max(0px, (100% - env(safe-area-inset-left) - env(safe-area-inset-right) - 1280px) / 2) + env(safe-area-inset-right) + var(--px) + var(--bw) / 2
+    );
   }
 }
 /* The other screens (join, pick your name, notices) in the middle of a tall window, not stuck to its top. */

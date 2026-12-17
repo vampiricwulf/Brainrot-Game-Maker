@@ -600,8 +600,8 @@ try {
   assert((await kim.locator('#sound').innerText()).includes('Sound on'), 'and doesn’t press the sound');
 
   // Desktop layout: a window wider than tall puts the question beside the button, at any size, so nothing scrolls: a
-  // laptop's short one, a big one (no wider than 1280px, in the middle), a 4K one (no taller than about 1000px). One
-  // taller than wide has them one above the other.
+  // laptop's short one, a big one (no wider than 1280px, in the middle; Pass's place and the key hint under the button
+  // from 820px tall), a 4K one (no taller than about 1000px). One taller than wide has them one above the other.
   const fit = () =>
     kim.evaluate(() => {
       const el = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
@@ -631,7 +631,7 @@ try {
   };
   const laptop = await fit();
   assert(
-    laptop.scroll <= 0 && laptop.shown && laptop.size >= 450 && laptop.grid && laptop.beside,
+    laptop.scroll <= 0 && laptop.shown && laptop.size >= 450 && laptop.grid && laptop.beside && !laptop.under,
     `1280×720 with a long clue: beside the button (${laptop.size}px), no scrolling, the hint (on the question's side), the name and score all on screen`,
   );
   const big1080 = await fitAt(1920, 1080);
@@ -639,10 +639,16 @@ try {
     big1080.grid && big1080.beside && big1080.scroll <= 0 && big1080.shown && big1080.size >= 500 && big1080.wide <= 1280 && Math.abs(big1080.off) <= 1,
     `1920×1080: still beside the button (${big1080.size}px), in a block ${big1080.wide}px wide in the middle, everything on screen`,
   );
+  assert(big1080.under && Math.abs(big1080.level) <= 1, 'and the key hint is under the button, which is in the middle of its column');
   const big4k = await fitAt(2560, 1440);
   assert(
     big4k.grid && big4k.shown && big4k.foot <= 1232 && Math.abs(big4k.level) <= 1,
     `2560×1440: the name and score don't sink to the bottom (the foot ends at ${big4k.foot})`,
+  );
+  const [short800, tall820] = [await fitAt(1280, 800), await fitAt(1280, 820)];
+  assert(
+    short800.grid && !short800.under && tall820.under && tall820.scroll <= 0 && tall820.shown,
+    `the hint goes under the button from 820px tall (at 1280×800 it is beside it still) (${JSON.stringify([short800, tall820])})`,
   );
   const squarish = await fitAt(1280, 1000);
   assert(squarish.grid && squarish.beside && squarish.scroll <= 0 && squarish.shown, '1280×1000 (wider than tall, not 4:3): beside the button too');

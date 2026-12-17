@@ -1266,8 +1266,10 @@ function clueRoom(sec: HTMLElement, kbd: boolean): number {
     const cards = $('cards');
     const under =
       sec.classList.contains('cards-aside') && rectOf(cards) ? gap + (cards.querySelector('.card') ? Math.min(190, 0.4 * innerHeight) : cards.scrollHeight) : 0;
-    // (Pass has a row of its own over the name, and its gap, whether it's up or not.)
-    const pass = gap + (rectOf($('pass'))?.height ?? 0);
+    // (Pass has a row of its own over the name, and its gap, whether it's up or not. In a tall window Pass is under
+    // BUZZ!, not in the question's column: the row is empty there, its gap still kept.)
+    const passBox = rectOf($('pass'));
+    const pass = gap + (passBox && passBox.left < side.right ? passBox.height : 0);
     return free - (side.height - c.height) - gap - foot - under - pass;
   }
   // One above the other: what's above and below it moves with it, so its own height doesn't change theirs. (On a touch
@@ -2223,9 +2225,10 @@ function sendAtTimeUp(): void {
 }
 
 /**
- * Pass, under the buzzer on an ordinary buzz-in clue (never on one players must play, nor with a box or cards in the
- * buzzer's place): "I won't buzz on this one", or take the pass back. It keeps its place for the whole clue (hidden from
- * sight, not taken out, while it can't be pressed: answering, out, or the clue over), so BUZZ! never moves under a finger.
+ * Pass, under the buzzer (beside the question in a side-by-side window under 820px tall) on an ordinary buzz-in clue
+ * (never on one players must play, nor with a box or cards in the buzzer's place): "I won't buzz on this one", or take
+ * the pass back. It keeps its place for the whole clue (hidden from sight, not taken out, while it can't be pressed:
+ * answering, out, or the clue over), so BUZZ! never moves under a finger.
  */
 function renderPass(v: PhoneView, up: boolean, team: boolean): void {
   const btn = $('pass') as HTMLButtonElement;
