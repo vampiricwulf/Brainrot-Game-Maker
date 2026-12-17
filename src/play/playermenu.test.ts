@@ -479,6 +479,40 @@ describe('a player’s menu starts with this moment’s verbs', () => {
     ]);
   });
 
+  it('↩ Take back their pass: after the verbs while anyone has passed, greyed for one who hasn’t or when the room can’t', () => {
+    const { host, asked } = playing(() => newRound('Jeopardy!'));
+    const passed = ['a'];
+    let why: string | undefined;
+    let anyone = true;
+    const h = {
+      ...host,
+      verbs: verdicts(asked),
+      pass: (id: string) => (anyone ? { passed: passed.includes(id), why, takeBack: () => asked.push(`unpass ${id}`) } : null),
+    };
+    expect(labels(playerMenu(h, 'a')).slice(0, 6)).toEqual(['Ann', '✔ Right +$400', '✘ Wrong −$400', '↩ Take back Ann’s pass', '—', 'Select']);
+    expect(playerMenu(h, 'a')[3]).toMatchObject({ disabled: false, hint: 'They can buzz again on this clue (and pass again)' });
+    click(playerMenu(h, 'a'), '↩ Take back Ann’s pass');
+    expect(asked).toEqual(['unpass a']);
+    expect(playerMenu(h, 'b')[3]).toMatchObject({ label: '↩ Take back Bob’s pass', disabled: true, hint: 'Bob hasn’t passed on this clue' });
+    why = 'The buzzer room isn’t reachable right now';
+    expect(playerMenu(h, 'a')[3]).toMatchObject({ disabled: true, hint: why });
+    // Nobody passed: no line.
+    anyone = false;
+    expect(labels(playerMenu(h, 'a'))).not.toContain('↩ Take back Ann’s pass');
+    // No verbs: the line and one separator still come before Select.
+    anyone = true;
+    why = undefined;
+    const bare = { ...host, pass: h.pass };
+    expect(labels(playerMenu(bare, 'a')).slice(0, 4)).toEqual(['Ann', '↩ Take back Ann’s pass', '—', 'Select']);
+  });
+
+  it('teams: the line names the team', () => {
+    const { host, session } = playing(() => newRound('Jeopardy!'));
+    session.players[0].name = 'Red';
+    const h = { ...host, pass: () => ({ passed: true, takeBack: () => {} }) };
+    expect(labels(playerMenu(h, 'a'))).toContain('↩ Take back Red’s pass');
+  });
+
   it('their phone’s seat while the room is up, then ⛔ Kick and 🗑 Remove player, red and last (both ask)', () => {
     const { host, asked } = playing(() => newRound('Jeopardy!'));
     const seat = (on: boolean, letBack = false): SeatPhone => ({

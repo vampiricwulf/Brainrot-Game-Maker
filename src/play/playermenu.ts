@@ -3,7 +3,9 @@
 // a partner clue, who found a Daily Double, who gets a 🤫 card or a 🎭 part, the Final's rows…), their chip in the turn
 // order. Its heading is their name only (never a card's or a part's). Every change is one undoable step.
 // One order everywhere: this moment's verbs for them (✔ Right / ✘ Wrong, who picked it, the partner…, the
-// same list for every player, one that doesn't fit them greyed, so what follows starts at the same depth), a line, then
+// same list for every player, one that doesn't fit them greyed, so what follows starts at the same depth), then ↩ Take
+// back their pass while anyone has passed on the open clue (not an undoable step, as their phone's seat lines aren't), a
+// line, then
 // Select · ★ Make the picker · ✎ Set the score… · ✎ Rename…, the round's extras and the line into their row (👥 Their
 // sheet, or 👥 Their row in Players in a game with no tokens or stats), their phone's seat while the room is up, and
 // last, in red, ⛔ Kick from phone (a team's ⛔ Kick all) and 🗑 Remove player (both ask first; 👥 Players can restore
@@ -59,6 +61,11 @@ export interface PlayerMenuHost {
   verbs?: (id: string) => MenuEntry[];
   /** While a buzzer room is up: their seat's phone (null: no room). */
   phone?: (id: string) => SeatPhone | null;
+  /**
+   * Phone buzzers, while someone has passed on the open clue: this player's pass. passed: they passed; why: the room
+   * can't take it back now (in words: the line is greyed). Null: nobody has passed (no line).
+   */
+  pass?: (id: string) => { passed: boolean; why?: string; takeBack: () => void } | null;
   /** 🗑 Remove player… (team… with phone buzzer teams): it asks first, as the 👥 Players window does. */
   remove?: (id: string) => void;
   /**
@@ -94,7 +101,21 @@ export function playerMenu(h: PlayerMenuHost, id: string): MenuEntry[] {
   // (Their number key, as on their chip: the first nine.)
   const n = session.players.indexOf(p) + 1;
   const key = n <= 9 ? String(n) : undefined;
-  const verbs = h.verbs?.(id) ?? [];
+  const pass = h.pass?.(id) ?? null;
+  // (Their pass, after the moment's verbs: in every player's menu while anyone has passed, greyed for one it doesn't fit.)
+  const verbs: MenuEntry[] = [
+    ...(h.verbs?.(id) ?? []),
+    ...(pass
+      ? [
+          {
+            label: `↩ Take back ${p.name}’s pass`,
+            disabled: !pass.passed || !!pass.why,
+            hint: !pass.passed ? `${p.name} hasn’t passed on this clue` : (pass.why ?? 'They can buzz again on this clue (and pass again)'),
+            onclick: pass.takeBack,
+          },
+        ]
+      : []),
+  ];
   // (Who picks after them: the picker's menu passes the pick on.)
   const next = session.players.find((x) => x.id === nextInTurn(turnOrderOf(session), id));
   // The toolset, in every round: their sheet, their tokens, what they can spend, a shop, their sheet in 👥

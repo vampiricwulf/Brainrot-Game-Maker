@@ -299,6 +299,8 @@ export const roomHasSheets = (): boolean => remote.features.includes('sheets');
 export const roomHasResults = (): boolean => remote.features.includes('results');
 /** The room this window is in knows a final pass, tells phones who passed, and takes one pass back for the host. */
 export const roomHasPassFinal = (): boolean => remote.features.includes('passfinal');
+/** The host takes one seat's pass back (in the round of passes `id`); false when the room can't, or isn't there. */
+export const unpassSeat = (id: string, seatId: string): boolean => roomHasPassFinal() && !!link?.send({ t: 'unpass', id, seatId });
 /** The room this window is in takes card files from this computer now (its server may be off them, or out of budget). */
 export const roomHasFiles = (): boolean => roomHasCards() && remote.features.includes('files');
 

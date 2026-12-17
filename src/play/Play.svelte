@@ -254,6 +254,7 @@
     roomHasAnswers,
     roomHasPassFinal,
     roomMembers,
+    unpassSeat,
   } from '../lib/remote.svelte';
   import { judgeAllPlan, letter, rightChoice, usableChoices } from '../lib/choices';
   import { clearRoom, type SavedRoom } from '../lib/persist';
@@ -5186,6 +5187,7 @@
         oneWindow: !dual,
         verbs: (who) => momentVerbs(who, at),
         phone: seatPhone,
+        pass: seatPass,
         team: teamPhone,
         rename: renamePlayer,
         remove: (who) => ((hideControls = false), openPlayers(), (midgame.removing = who)),
@@ -5267,6 +5269,27 @@
       on: remote.phones.some((p) => p.seatId === id && p.member),
       down: remote.status !== 'online',
       kickAll: () => ((hideControls = false), (partners.keepAsk = null), (tokenAsk = null), (scoreAsk = null), (kickAsk = id)),
+    };
+  }
+  /**
+   * A player's pass on the open clue, for their menu's ↩ Take back (teams too): null while nobody has passed, or once the
+   * answer is up or the clue answered right (the room's passes outlive both). Not a 📜 Log step: the pass is the room's.
+   */
+  function seatPass(id: string): { passed: boolean; why?: string; takeBack: () => void } | null {
+    const ask = passNow;
+    if (!ask || !passed.length || session.revealed || (buzz.phase === 'closed' && buzz.done)) return null;
+    const name = session.players.find((p) => p.id === id)?.name ?? '';
+    return {
+      passed: passed.some((x) => x.seatId === id),
+      why:
+        remote.status !== 'online'
+          ? 'The buzzer room isn’t reachable right now'
+          : !roomHasPassFinal()
+            ? 'This buzzer server is older: pick them by hand (their number) to let them answer, or ↺ Reset buzzers (0) for everyone'
+            : undefined,
+      takeBack: () => {
+        if (unpassSeat(ask.id, id)) toast(`↩ ${name} can buzz again`);
+      },
     };
   }
   /** A player's seat in the buzzer room, for their menu (none with no room up, or with Teams: their 📱 rows are people). */
