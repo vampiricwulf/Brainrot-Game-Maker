@@ -481,7 +481,8 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
   game's rules under it say beside one the round sets otherwise "(this round: …)", and the ⚖ button's tooltip says what
   the round sets ("This round: misses cost nothing"); then "Every round", the game's rules. ⚖ Rules (the pre-game
   card's heading too) is in parts: Scoring, Turns (Who picks next, Most
-  players), Final & specials, Countdown, Round intro, Host panel (the quick ✔/✘); its closed line names every rule
+  players, and **📱 A pass is final (no taking it back)**, shown in the editor's ⚖ Game rules… always and on ▶ Play
+  while phone buzzers are on; its closed line says "Passes are final"), Final & specials, Countdown, Round intro, Host panel (the quick ✔/✘); its closed line names every rule
   that isn't the default. Before the game, under a rule some rounds set their own way, a muted line names them, by name
   only ("Double Jeopardy! sets its own", "Round 1 & Round 2 set their own": rulesgist.ts roundsOwning). With phone buzzers on, Countdown has **Open the buzzers** (When the clue opens / When I press U
   (after reading it)), before and during the game, after the auto-start tick: set mid-game, it counts from the next
@@ -2096,6 +2097,23 @@ there.
      (and forgets the passes a Reset ended, even after its Undo). The room works out everyone passed from its list too
      (`PhonePass.all`) and every phone says "Everyone passed" (a passed one "· take the pass back to buzz", one out of the
      clue "· everyone else passed"), never what comes next: the host may reset the buzzers and give a hint.
+     **A pass is final** (`GameSettings.passFinal`, ⚖ Game rules › Turns, "📱 A pass is final (no taking it back)"): on
+     in a **new** game only (`newGame`; `migrateGame` keeps it only as `true`, so a game saved before it keeps the
+     take-back until its host ticks it; one 📜 Log step mid-game, "⚖ A pass is final: on / off", which Ctrl+Z takes
+     back, and it applies at once to the open clue). Then Pass reads **Pass (final): I’m out of this one** (teams: "Pass
+     (final): our team is out"), and once pressed the button goes out of sight (its place kept) with "A pass is final:
+     you’re out of this one" under "You passed"; a keyboard's hint says "You passed on this one". The room refuses a
+     phone's take-back then (`PassAsk.final`). Whatever the rule, **every phone** has a line under Pass, its room kept
+     while Pass is up so BUZZ! never moves: "Passed 3 of 8: you, Bob, Cat", the count first, cut short on one line
+     (`PhonePass.who, n, of`, up to 24 names, then " +N"; teams "Red (Zoe)", and "your team"). The host has the last
+     word: **↩ Take back Ann’s pass** on the player's right-click menu, after the moment's verbs, in every player's menu
+     while anyone has passed (greyed "Ann hasn’t passed on this clue" for one who hasn't), final or not: the room drops
+     that pass (host → room `unpass`), the toast says "↩ Ann can buzz again", and the player can buzz, or pass, again.
+     It is not a 📜 Log step (as 📱 Free seat isn't). A passed player's plate wears **⏭ Pass** (⏭ alone with more than 8
+     players) in the 📱 mark's place, the plate's box unchanged (`Live.passed`: seen in the scores window, which shows
+     plates during a clue), and the stage says it in the top band (below). An older room drops `final` (players can
+     still take a pass back, and ⚖ Game rules says so beside the tick: "This buzzer server is older…"), tells phones
+     nothing of who passed, and greys ↩ Take back with why.
      **Your result**: every ruling on a seat reaches its phone the same way, as the big line in green or red (gold for a
      1st place), each phone its own seat's only, with the points and what changed on its plate in the same step, as the
      stream's pop says it (`extra`: "✔ Right! +$200 · 🎟 +1", from what viewers see), and one soft nudge. The host builds
@@ -2886,7 +2904,11 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   always move the slide down. So does "🔔 Buzzers open" after a miss, when the buzzers open again for the rest (nobody
   answering, the answer not shown; not a Daily Double, partner clue or ✍ clue): each player as a chip in their color,
   those who missed it (BuzzState.lockedOut) dimmed and struck through; with "When I press U" it stands in for the
-  "🔔 Buzz now!" pill (the light around the stage stays). The join code keeps clear of the countdown either way.
+  "🔔 Buzz now!" pill (the light around the stage stays). A player who passed on their phone is "⏭ Ann" there, dimmed,
+  not struck through. While nobody is answering and someone has passed on their phone, the band says **⏭ Passed** with
+  a chip for each (more than 8: "⏭ Passed 12 of 20", no names), or **⏭ Everyone passed** once every player still able
+  to buzz has (stagewords.ts passedLine); it moves the slide down as the other pills do, gives way to "Ann is
+  answering", and stands in for "🔔 Buzz now!". The join code keeps clear of the countdown either way.
   Its heading, on the badge, the cover card and the Starting soon card alike, is "📱 Join on your phone" while new
   players can join, "📱 Players’ buzzers" once they can't (seats locked, or every seat has its phone and phones can't add
   players: phonewords.ts roomClosed); "📱 New buzzer code" stays for a room made again.

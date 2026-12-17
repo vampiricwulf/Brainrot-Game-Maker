@@ -2,7 +2,8 @@
 // Pass, end to end: the built app hosts a game with phone buzzers against the buzzer room (buzzer/ under `wrangler dev`,
 // local, never the real server), with phones for Ann (390×844), Bob (360×640) and Cat (a desktop window, keys only).
 // 1. On an ordinary buzz-in clue each phone has Pass under the buzzer: a pass (a double tap passes once) blocks the buzz
-//    until it's taken back; the host sees "Passed 1 of 3: Ann" in the buzzers' row and the chips of who passed fade;
+//    until it's taken back; the host sees "Passed 1 of 3: Ann" in the buzzers' row and the chips of who passed fade, and
+//    the other phones read it too (the game is saved without a final pass: the take-back is a game from before's);
 //    once everyone still able to buzz passed (a wrong answer counts as out), the host's row says "Everyone passed",
 //    👁 Reveal answer wears the ring and a running countdown stops (Ctrl+Z brings it back); Cat takes the pass back with
 //    P; ↺ Reset buzzers (0) starts the passes over, and Ctrl+Z of it brings them back; the answer up, Pass can't be pressed.
@@ -381,6 +382,8 @@ try {
   const at2 = await settledBox(ann.locator('#buzz'));
   assert(at && at2 && Math.abs(at.y - at2.y) < 1 && Math.abs(at.height - at2.height) < 1, `and BUZZ! stays where it was (${JSON.stringify([at, at2])})`);
   await row(page).getByText('Passed 1 of 3: Ann').waitFor();
+  await bob.locator('#pass-who', { hasText: 'Passed 1 of 3: Ann' }).waitFor();
+  assert((await bob.locator('#pass-who').innerText()) === 'Passed 1 of 3: Ann', 'Bob’s phone reads "Passed 1 of 3: Ann" under his Pass');
   assert(
     (await row(page)
       .getByText(/Buzzers open/)
