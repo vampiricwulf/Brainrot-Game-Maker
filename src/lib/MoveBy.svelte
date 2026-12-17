@@ -110,7 +110,18 @@
 
 <label class={small ? 'small mb' : 'field'}
   >Move by
-  <select class:small aria-label="Move by" {value} disabled={!!disabled} title={disabled ?? title} {onchange}>
+  <select
+    class:small
+    aria-label="Move by"
+    {value}
+    disabled={!!disabled}
+    title={disabled ?? title}
+    {onchange}
+    onkeydown={(e) => {
+      // (The host's row: Esc on it, its list closed, hands the keys back to the show, as a pick does.)
+      if (small && e.key === 'Escape') e.currentTarget.blur();
+    }}
+  >
     {#if own}<option {value}>{own}</option>{/if}
     {#if game.dice.length}
       <optgroup label="This game's dice">

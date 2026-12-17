@@ -898,7 +898,11 @@ try {
     const afterArrow = [await says(), await undoSays()];
     await page.keyboard.press('Escape');
     assert(afterArrow[0] === '🎲 d6' && afterArrow[1] === undoWas, `with its list open, ↓ changes nothing until Enter (${afterArrow.join(' · ')})`);
-    await page.evaluate(() => /** @type {HTMLElement | null} */ (document.activeElement)?.blur?.());
+    // (Esc closes the list; on the select, its list closed, Esc hands the keys back to the show.)
+    const focused = () => moveBy.evaluate((e) => e === document.activeElement);
+    await moveBy.focus();
+    await page.keyboard.press('Escape');
+    assert(await until(async () => !(await focused()), 2000), 'Esc on Move by, its list closed, leaves it: the keys are the show’s again');
     await sleep(200);
     await page.keyboard.press('d');
     await until(async () => (await rolling.count()) > 0);
