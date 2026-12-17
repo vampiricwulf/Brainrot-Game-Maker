@@ -33,6 +33,10 @@ import {
   rivalIds,
   rivalPart,
   rivalsOn,
+  raceOn,
+  guessOn,
+  guessersNow,
+  guessMates,
 } from './partner';
 import {
   applyScore,
@@ -674,7 +678,8 @@ describe('the picker against everyone, each for themselves', () => {
     setPartnerGame(r0.clue, 'draw');
     expect(r0.clue.partner).toMatchObject({ game: 'draw', rivals: true, giver: 'picker' });
     const reload = (g: ReturnType<typeof setup>['g']) => (migrateGame(JSON.parse(JSON.stringify(g))).rounds[0] as BoardRound).categories[0].clues[1];
-    expect(reload(setup({ sides: 'pick', rivals: true }).g).partner!.rivals).toBeUndefined();
+    expect(reload(setup({ sides: 'pick', rivals: true }).g).partner!.rivals).toBe(true);
+    expect(reload(setup({ sides: 'teams', rivals: true }).g).partner!.rivals).toBeUndefined();
     expect(reload(setup({ sides: 'everyone', rivals: true }).g).partner!.rivals).toBe(true);
     expect(reload(setup({ sides: 'everyone', rivals: 'yes' as unknown as true }).g).partner!.rivals).toBeUndefined();
     const t = setup({ sides: 'teams' });
@@ -684,5 +689,53 @@ describe('the picker against everyone, each for themselves', () => {
     const r = race();
     migrateSession(r.session, r.g);
     expect(r.session.partner!.rivals).toBe(true);
+  });
+});
+
+describe('buzzers, races and selections: the model', () => {
+  it('each for themselves with partners picked: rivalsOn and rivalIds, and the play copies it', () => {
+    const t = setup({ sides: 'pick', sideCount: 2, rivals: true, giver: 'picker' });
+    expect(t.s.rivals).toBe(true);
+    setSide(t.session, t.s, 'b', 'partner');
+    setSide(t.session, t.s, 'c', 'partner');
+    expect(rivalsOn(t.s)).toBe(true);
+    expect(rivalIds(t.s)).toEqual(['b', 'c']);
+  });
+
+  it('startPartner copies race and sets buzz for a race (dropping rivals), and copies buzz', () => {
+    const r = setup({ sides: 'everyone', race: true, rivals: true });
+    expect(r.s.race).toBe(true);
+    expect(r.s.buzz).toBe(true);
+    expect(r.s.rivals).toBeUndefined();
+    expect(raceOn(r.s)).toBe(true);
+    expect(guessOn(r.s)).toBe(true);
+    const b = setup({ sides: 'everyone', buzz: true });
+    expect(b.s.buzz).toBe(true);
+    expect(b.s.race).toBeUndefined();
+    expect(guessOn(b.s)).toBe(true);
+    // (A race needs sides: none on a clue played one each.)
+    const one = setup({ race: true });
+    expect(one.s.race).toBeUndefined();
+    expect(one.s.buzz).toBeUndefined();
+    const plain = setup({ sides: 'everyone' });
+    expect(guessOn(plain.s)).toBe(false);
+  });
+
+  it('guessersNow and guessMates per Who plays; partSides is unchanged in a race', () => {
+    // The picker against everyone, the partner describing: the picker guesses alone.
+    const e = setup({ sides: 'everyone', buzz: true });
+    expect(guessersNow(e.s)).toEqual(['a']);
+    expect(guessMates(e.s, 'a')).toEqual([]);
+    // The picker describing: everyone else guesses.
+    const p = setup({ sides: 'everyone', buzz: true, giver: 'picker' });
+    expect(guessersNow(p.s)).toEqual(['b', 'c', 'd', 'e']);
+    expect(guessMates(p.s, 'c')).toEqual(['b', 'd', 'e']);
+    expect(guessMates(p.s, 'a')).toEqual([]);
+    // A race: both sides, the picker's first; mates are the guesser's own side.
+    const r = setup({ sides: 'everyone', race: true });
+    expect(guessersNow(r.s)).toEqual(['a', 'b', 'c', 'd', 'e']);
+    expect(guessMates(r.s, 'c')).toEqual(['b', 'd', 'e']);
+    expect(guessMates(r.s, 'a')).toEqual([]);
+    expect(partSides(r.s)).toEqual({ givers: ['b', 'c', 'd', 'e'], guessers: ['a'] });
   });
 });

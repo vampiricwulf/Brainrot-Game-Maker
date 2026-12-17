@@ -2675,10 +2675,12 @@ export function migrateSession(session: Session, game: Game): Session {
   tokensFromItems(session, game);
   markCheckedGains(session);
   dropOverCards(game, session);
-  // (A steal is opened only by a miss marked so: anything else there isn't one.) A miss's stake is whole points, and a
+  // (A steal is opened only by a miss marked so: anything else there isn't one; a shared loss names its clue, else it's a
+  // plain score change.) A miss's stake is whole points, and a
   // ranking's place a place in a ranking: anything else there goes (the event stays).
   for (const e of session.scoreLog ?? []) {
     if (e.steal !== undefined && e.steal !== true) delete e.steal;
+    if (e.together !== undefined && !(typeof e.together === 'string' && e.together)) delete e.together;
     if (e.stake !== undefined && !(Number.isSafeInteger(e.stake) && e.stake >= 0 && e.stake <= MAX_POINTS)) delete e.stake;
     const r: unknown = e.rank;
     if (r !== undefined && !(isRecord(r) && typeof r.key === 'string' && !!r.key && Number.isSafeInteger(r.place) && (r.place as number) >= 1)) delete e.rank;
@@ -3397,7 +3399,9 @@ function repairPartnerState(session: Session): void {
   const SIDES: unknown[] = ['pick', 'everyone', 'teams'];
   if (p.sides !== undefined && !SIDES.includes(p.sides)) delete p.sides;
   if (p.sideCount !== undefined && !(Number.isInteger(p.sideCount) && p.sideCount >= 1)) delete p.sideCount;
-  if (p.rivals !== undefined && (p.rivals !== true || p.sides !== 'everyone')) delete p.rivals;
+  for (const k of ['buzz', 'race'] as const) if (p[k] !== undefined && p[k] !== true) delete p[k];
+  if (p.race && !p.sides) delete p.race;
+  if (p.rivals !== undefined && (p.rivals !== true || (p.sides !== 'everyone' && p.sides !== 'pick') || p.race)) delete p.rivals;
   for (const k of ['pickerSide', 'partnerSide', 'sideOut'] as const) {
     const list = p[k];
     if (list === undefined) continue;

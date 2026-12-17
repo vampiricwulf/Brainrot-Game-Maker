@@ -153,6 +153,31 @@ describe('partner clue rules', () => {
 });
 
 describe('changing a partner clue’s rules', () => {
+  it('choosing another game keeps the buzzers’ five settings, and a race keeps its points and its giver', () => {
+    const clue = partnerClue('describe');
+    Object.assign(clue.partner!, { sides: 'everyone', buzz: true, wrong: 50, together: true, answererOnly: true });
+    setPartnerGame(clue, 'draw');
+    expect(clue.partner).toMatchObject({ game: 'draw', buzz: true, wrong: 50, together: true, answererOnly: true });
+    const race = partnerClue('describe');
+    Object.assign(race.partner!, {
+      sides: 'everyone',
+      race: true,
+      giver: 'partner',
+      got: { giver: 0, guesser: 100 },
+      missed: { giver: 0, guesser: 0 },
+      points: 'custom',
+    });
+    setPartnerGame(race, 'act');
+    expect(race.partner).toMatchObject({
+      game: 'act',
+      race: true,
+      giver: 'partner',
+      got: { giver: 0, guesser: 100 },
+      missed: { giver: 0, guesser: 0 },
+      points: 'custom',
+    });
+  });
+
   it('choosing a game fills in its rules, its starting cards when there are none, and a 45 s countdown', () => {
     const clue = partnerClue('split');
     expect(clue.partner).toEqual(gameRules('split'));
