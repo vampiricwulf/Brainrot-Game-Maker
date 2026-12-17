@@ -423,7 +423,9 @@ buzzers open for the guessers only; the describers' phones say what's theirs, gr
 phones, press their number): `Enter` if they're right, `Shift+Enter` if they're wrong. A wrong guess costs only
 whoever guessed (the clue's **A wrong guess costs** share), and they can't guess again; the clue goes on for the rest.
 Guessers can Pass from their phones; once everyone has guessed or passed, `Shift+Enter` is **✘ Missed**, and `0`
-lets them all buzz again.
+lets them all buzz again. The 🤝 box's foot says where the buzzers are ("Buzzers open for Bob, Cat & Dan:", "U
+opens the buzzers:" when ⚖ Buzzers open is on your key, "Everyone passed:"), and 📤 Send and start's tooltip says they
+open with the countdown.
 
 **A race** (Who describes: *nobody: a race*, with sides): nobody describes, everyone buzzes, and the side of whoever
 gets it first wins: `Enter` on whoever is answering. **When a side gets it** says whether each of them scores in full,
