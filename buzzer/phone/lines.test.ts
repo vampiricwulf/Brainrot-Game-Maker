@@ -11,6 +11,7 @@ import {
   ordinal,
   passButton,
   passedLines,
+  passedWho,
   rankLine,
   sheetRowText,
   sheetGist,
@@ -163,6 +164,28 @@ describe('passing on a clue', () => {
     expect(passedLines({ passed: true, all: true }, false, null).small).toBe('Everyone passed');
     expect(passedLines({ passed: true, all: true, can: true }, true, null).big).toBe('Your team passed');
     for (const all of [true, false]) expect(passedLines({ passed: true, all, can: true }, false, null).small).not.toMatch(/answer|next|reveal/i);
+  });
+
+  it('a final pass: the button says so before the tap, and the small line once passed', () => {
+    expect(passButton({ final: true, can: true }, false)).toBe('Pass (final): I’m out of this one');
+    expect(passButton({ final: true, can: true }, true)).toBe('Pass (final): our team is out');
+    expect(passedLines({ passed: true, final: true }, false, null)).toEqual({ big: 'You passed', small: 'A pass is final: you’re out of this one' });
+    expect(passedLines({ passed: true, final: true }, true, null).small).toBe('A pass is final: your team is out of this one');
+    // (Answering, or everyone passed: as ever.)
+    expect(passedLines({ passed: true, final: true }, false, 'Bob is answering').small).toBe('Bob is answering');
+    expect(passedLines({ passed: true, final: true, all: true }, false, null).small).toBe('Everyone passed');
+  });
+
+  it('who passed: the count first, this seat first, the rest the room named, then how many it didn’t', () => {
+    expect(passedWho({}, false)).toBe('');
+    expect(passedWho({ n: 0, who: [], of: 3 }, false)).toBe('');
+    expect(passedWho({ passed: true, n: 3, of: 8, who: ['Bob', 'Cat'] }, false)).toBe('Passed 3 of 8: you, Bob, Cat');
+    expect(passedWho({ n: 1, of: 3, who: ['Ann'] }, false)).toBe('Passed 1 of 3: Ann');
+    expect(passedWho({ passed: true, n: 2, of: 4, who: ['Red (Zoe)'] }, true)).toBe('Passed 2 of 4: your team, Red (Zoe)');
+    expect(passedWho({ n: 2, who: ['Ann', 'Bob'] }, false)).toBe('Passed 2: Ann, Bob');
+    expect(passedWho({ passed: true, n: 30, of: 40, who: Array.from({ length: 24 }, (_, i) => `P${i}`) }, false)).toMatch(
+      /^Passed 30 of 40: you, P0, .*, P23 \+5$/,
+    );
   });
 
   it('a seat that had its go hears that everyone else passed', () => {

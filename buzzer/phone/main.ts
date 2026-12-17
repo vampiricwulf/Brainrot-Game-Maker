@@ -59,6 +59,7 @@ import {
   ordinal,
   passButton,
   passedLines,
+  passedWho,
   rankLine,
   sheetGist,
   sheetRowText,
@@ -1281,7 +1282,7 @@ function clueRoom(sec: HTMLElement, kbd: boolean): number {
     $('answer-send'),
     // (Multiple choice: the last choice, in Send's place.)
     ...($('answer-choices').lastElementChild ? [$('answer-choices').lastElementChild!] : []),
-    ...(sec.classList.contains('cards-under') && !fine.matches ? [] : [$('keys'), $('me'), $('sheet')]),
+    ...(sec.classList.contains('cards-under') && !fine.matches ? [] : [$('pass-who'), $('keys'), $('me'), $('sheet')]),
   ];
   // (A box up: the lines under it, "Sending…", "📨 Sent: B", "Not sent yet…" or why one wasn't taken, count as the room
   // kept for them (their min-height) whatever they say now, so a tap or a keystroke never fits the question again and
@@ -1861,7 +1862,7 @@ function renderBuzz(v: PhoneView): void {
   if (!ansUp && !paused) saveDraft('answer');
   if (!boxUp && !paused) saveDraft('wager');
   // (A box in the buzzer's place: no Pass under it.)
-  if (boxUp || ansUp) $('pass').hidden = true;
+  if (boxUp || ansUp) $('pass').hidden = $('pass-who').hidden = true;
   // A soft nudge (a short buzz and a quiet beep, no flash) as something comes for this seat: its own line ("Your pick!",
   // "Daily Double — you're up!", "Your turn!"), a box to fill, a verdict, everyone waiting on its wager, a new card (by
   // drawCards' fresh, so ↻ Send again of a card it has doesn't nudge). Each once, one nudge for them all. (A card nudges
@@ -2159,7 +2160,9 @@ function renderBuzz(v: PhoneView): void {
   const hostGone = renderFoot(v, sym);
   // (Cards up: the line over them is what's said, not the hidden buzzer's.)
   const said = cardsUp && plain ? [cardBig, cardSmall] : heard;
-  say(sentences([connected ? '' : awayText(), ...said, cardsSaid, hostGone ? ($('host-note').textContent ?? '') : '']));
+  // (Who passed, when its line shows: renderPass has just filled it.)
+  const passWho = $('pass-who').hidden ? '' : ($('pass-who').textContent ?? '');
+  say(sentences([connected ? '' : awayText(), ...said, passWho, cardsSaid, hostGone ? ($('host-note').textContent ?? '') : '']));
   const arriving = $('s-buzz').hidden;
   show('s-buzz');
   // In from the seats with the keys: they (and a screen reader) come here, not to the page. On a computer to the buzzer,
@@ -2242,6 +2245,13 @@ function renderPass(v: PhoneView, up: boolean, team: boolean): void {
   btn.classList.toggle('passed', !!p?.passed);
   const label = p ? passButton(p, team) : '';
   if (btn.textContent !== label) btn.textContent = label;
+  // Who passed, under it on every phone (its room kept, empty or not, while Pass is up).
+  const who = $('pass-who');
+  const text = p ? passedWho(p, team) : '';
+  who.hidden = btn.hidden;
+  who.classList.toggle('gone', !text);
+  if (who.textContent !== text) who.textContent = text;
+  if (who.title !== text) who.title = text;
   // (On its way: pressing again waits.)
   if (passSent) btn.setAttribute('aria-busy', 'true');
   else btn.removeAttribute('aria-busy');
@@ -3220,11 +3230,14 @@ function drawKeys(away = !document.hasFocus()): void {
   cap.textContent = 'Space';
   // (Pass up and pressable: its key too.)
   const p = $('pass');
-  if (p.hidden || p.classList.contains('gone')) return void k.replaceChildren('Press ', cap, ' to buzz');
+  if (p.hidden) return void k.replaceChildren('Press ', cap, ' to buzz');
+  const gone = p.classList.contains('gone');
   const key = document.createElement('kbd');
   key.textContent = 'P';
-  // (Passed: Space does nothing until P takes it back.)
-  if (view?.pass?.passed) return void k.replaceChildren('Press ', key, ' to take back the pass');
+  // (Passed: Space does nothing until P takes it back; with no taking it back (a final pass), nothing to press.)
+  if (view?.pass?.passed && !gone) return void k.replaceChildren('Press ', key, ' to take back the pass');
+  if (view?.pass?.passed) return void (k.textContent = view.teams ? 'Your team passed on this one' : 'You passed on this one');
+  if (gone) return void k.replaceChildren('Press ', cap, ' to buzz');
   k.replaceChildren('Press ', cap, ' to buzz · ', key, ' to pass');
 }
 addEventListener('focus', () => drawKeys(false));

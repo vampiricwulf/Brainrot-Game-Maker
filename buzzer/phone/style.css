@@ -884,11 +884,12 @@ textarea:focus {
  * player's name (.name), which may be one long word: it breaks where it must rather than push the page sideways.
  */
 /*
- * Pass under it (an ordinary clue): its row and gap (58px), and the line over the question with it, so BUZZ!, Pass and
- * the name fit a 360×640 phone with nothing to scroll. (Taller phones keep their button: 88vw is the smaller there.)
+ * Pass under it (an ordinary clue): its row and gap (58px), the who-passed line and its gap (28px), and the line over
+ * the question, so BUZZ!, Pass and the name fit a 360×640 phone with nothing to scroll. (Taller phones keep their
+ * button: 88vw is the smaller there.)
  */
 #s-buzz:has(#pass:not([hidden])) {
-  --pass-room: 90px;
+  --pass-room: 118px;
 }
 /*
  * No Pass, but the line over the question (what's on: "Science · $800"): its room alone (the 32px of the 90 above), so
@@ -1105,6 +1106,23 @@ html:has(#s-buzz:not([hidden])) {
 }
 #pass[aria-busy='true'] {
   opacity: 0.6;
+}
+/*
+ * Who passed (on every phone): one line, cut short rather than wrapped. Its room is kept while Pass is up, names or
+ * none (.gone: out of sight), so BUZZ! never moves when the first player passes.
+ */
+#pass-who {
+  min-height: 20px;
+  line-height: 20px;
+  margin: 0;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  overflow-wrap: normal;
+  text-overflow: ellipsis;
+}
+#pass-who.gone {
+  visibility: hidden;
 }
 
 @keyframes pulse {
