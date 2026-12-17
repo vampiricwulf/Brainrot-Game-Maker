@@ -19,7 +19,7 @@
   import { contextMenu, dropMenu } from '../../lib/menustate.svelte';
   import { openCategories, openCategoryWheel, openPlayerWheel, openQuickWheel, openTemplateWheel, openWheel, quickDice, rollDice } from '../../lib/overlay';
   import { WHEEL_TEMPLATES } from '../../lib/wheeltemplates';
-  import { parseDice, parseQuickWheel, QUICK_DICE } from '../../lib/tools';
+  import { DICE_HOW, parseDice, parseQuickWheel, QUICK_DICE } from '../../lib/tools';
   import { audience } from '../../lib/sync.svelte';
   import { cardsLeftOffSends, sendOf, teamsOn } from '../../lib/buzz';
   import { buzzerOn, remote, roomHasCards, roomHasFiles } from '../../lib/remote.svelte';
@@ -298,7 +298,7 @@
   function rollCustom(): void {
     const d = parseDice(custom);
     if (d) dice(d.sides, d.count, custom.trim());
-    else toast('Use dice notation like d20 or 2d6: 1–20 dice of 2–1000 sides');
+    else toast(DICE_HOW);
   }
 </script>
 

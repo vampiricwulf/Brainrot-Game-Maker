@@ -14,12 +14,13 @@ import {
   type DicePreset,
   type Game,
   type Id,
+  type Mover,
   type Session,
 } from './model';
 import { actionProblem, nameList } from './refs';
 import { spaceActions } from './boardlists';
 import { forgetSpaces, spaceHidden, spaceSeen, type SpaceSeen } from './hidden';
-import { parseDice } from './tools';
+import { diceNotation, parseDice, QUICK_DICE, STD_DICE } from './tools';
 import type { Problem } from './validate';
 import type { Place } from './historylabel';
 
@@ -716,6 +717,74 @@ export function placeTokens(
 export function moverPreset(game: Pick<Game, 'dice'>, round: BoardGameRound): DicePreset | undefined {
   const m = round.mover;
   return m.kind === 'dice' && m.diceId ? game.dice.find((d) => d.id === m.diceId) : undefined;
+}
+
+// ---------- Move by: the one picker's choices (the editor's and the host's, MoveBy.svelte) ----------
+
+/** Move by's reserved values: typed dice the round has now, "✎ Type your own dice…", and the editor's two ＋ lines. */
+export const MOVER_OWN = 'own';
+export const MOVER_TYPE = 'type';
+export const MOVER_ADD_WHEEL = 'new-wheel';
+export const MOVER_ADD_DICE = 'new-dice';
+/** Saved dice in Move by's list: `id:` and their id. */
+const MOVER_ID = 'id:';
+
+/** Dice named in a mover, linked to the game's saved dice of that id or exact name (as linkMoverDice does on load). */
+function linkedDice(game: Pick<Game, 'dice'>, dice: string): Mover {
+  const d = game.dice.find((x) => x.id === dice) ?? game.dice.find((x) => x.name === dice);
+  return d ? { kind: 'dice', dice: d.name, diceId: d.id } : { kind: 'dice', dice };
+}
+
+/**
+ * Move by's value for a mover: 'step'; a wheel's id (a deleted one's too); saved dice `id:<id>` (deleted ones too);
+ * standard dice `std:<label>`; any other typed dice 'own'.
+ */
+export function moverValue(game: Pick<Game, 'dice' | 'wheels'>, m: Mover): string {
+  if (m.kind === 'step') return 'step';
+  if (m.kind === 'wheel') return m.wheel;
+  if (m.diceId) return MOVER_ID + m.diceId;
+  const d = parseDice(m.dice);
+  const label = d && diceNotation(d);
+  return label && QUICK_DICE.some((q) => q.label === label) ? STD_DICE + label : MOVER_OWN;
+}
+
+/** The mover a value picked in Move by means, or null (no such dice or wheel, or a reserved value). */
+export function moverPick(game: Pick<Game, 'dice' | 'wheels'>, value: string): Mover | null {
+  if (value === 'step') return { kind: 'step' };
+  if (value.startsWith(MOVER_ID)) {
+    const d = game.dice.find((x) => x.id === value.slice(MOVER_ID.length));
+    return d ? { kind: 'dice', dice: d.name, diceId: d.id } : null;
+  }
+  if (value.startsWith(STD_DICE)) {
+    const m = linkedDice(game, value.slice(STD_DICE.length));
+    return m.kind === 'dice' && (m.diceId || parseDice(m.dice)) ? m : null;
+  }
+  return game.wheels.some((w) => w.id === value) ? { kind: 'wheel', wheel: value } : null;
+}
+
+/** Dice typed in Move by: saved dice of that name (any case), else dice the app reads ("3D4" is 3d4), or null. */
+export function moverTyped(game: Pick<Game, 'dice' | 'wheels'>, text: string): Mover | null {
+  const t = text.trim();
+  if (!t) return null;
+  const saved = game.dice.find((d) => d.name.trim().toLowerCase() === t.toLowerCase());
+  if (saved) return { kind: 'dice', dice: saved.name, diceId: saved.id };
+  const d = parseDice(t);
+  return d ? linkedDice(game, diceNotation(d)) : null;
+}
+
+/** What a Move by step and its toast call a mover: "🎲 2d6", "🎲 Big Dice", "👣 One space a turn", "🎡 Steps wheel". */
+export function moverWords(game: Pick<Game, 'dice' | 'wheels'>, m: Mover): string {
+  if (m.kind === 'step') return '👣 One space a turn';
+  if (m.kind === 'wheel') {
+    const w = game.wheels.find((x) => x.id === m.wheel);
+    return w ? `🎡 ${w.name}` : '🎡 deleted wheel';
+  }
+  if (m.diceId) {
+    const d = game.dice.find((x) => x.id === m.diceId);
+    return d ? `🎲 ${d.name}` : '🎲 deleted dice';
+  }
+  const d = parseDice(m.dice);
+  return `🎲 ${d ? diceNotation(d) : 'd6'}`;
 }
 
 /** The board rolls saved dice that were deleted since (its move then rolls what it says, or a d6). */
