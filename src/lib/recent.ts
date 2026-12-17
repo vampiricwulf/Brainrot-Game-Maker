@@ -73,10 +73,11 @@ export function hasWork(game: Game): boolean {
 
 /**
  * The settings without the question on the answer slide: on in a new game and off in one saved before it, so neither is
- * work (a blank older game would be, compared with a new one).
+ * work (a blank older game would be, compared with a new one), and a pass that is final (the same: on in a new game
+ * only).
  */
 function workSettings(s: GameSettings): GameSettings {
-  const { stream, ...rest } = s;
+  const { stream, passFinal: _p, ...rest } = s;
   const { questionOnAnswer: _q, ...others } = stream ?? {};
   return Object.keys(others).length ? { ...rest, stream: others } : rest;
 }

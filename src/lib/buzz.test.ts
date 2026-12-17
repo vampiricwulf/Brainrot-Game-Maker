@@ -534,6 +534,18 @@ describe('hostState (what the buzzer room is told)', () => {
     expect(passAsk(game, session, b)).toBeNull();
   });
 
+  it('Pass: a game whose passes are final says so to the room', () => {
+    const { game, session } = setup();
+    const clue = (game.rounds[0] as BoardRound).categories[0].clues[0];
+    openClue(session, { round: 0, cat: 0, row: 0 }, game);
+    const b = buzzClueOpened(newBuzz(), false, 7);
+    game.settings.passFinal = true;
+    expect(passAsk(game, session, b)).toEqual({ id: `${clue.id}@7`, final: true });
+    expect(hostState(game, session, b, 0, { pass: passAsk(game, session, b) }).pass).toEqual({ id: `${clue.id}@7`, final: true });
+    delete game.settings.passFinal;
+    expect(passAsk(game, session, b)).toEqual({ id: `${clue.id}@7` });
+  });
+
   it('a phone sees no clue on the board, even if the buzz state says otherwise', () => {
     const { game, session } = setup();
     const s = hostState(game, session, { phase: 'armed', armId: 2, answering: null, lockedOut: [] }, 0);

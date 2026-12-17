@@ -1159,8 +1159,20 @@ describe('Forge Phase 1 settings and round rules in saved games', () => {
     expect('stream' in withRules({ stream: 'junk' }).settings).toBe(false);
   });
 
-  it('the test game (a classic Jeopardy game) has no question on the answer slide, as before', () => {
+  it('a new game’s passes are final; an older game, and one saved with anything but true, take them back', () => {
+    expect(newGame().settings.passFinal).toBe(true);
+    expect(migrateGame(plain(newGame())).settings.passFinal).toBe(true);
+    expect('passFinal' in migrateGame(plain(OLD_GAME_FILE)).settings).toBe(false);
+    const without = plain(newGame());
+    delete without.settings.passFinal;
+    expect('passFinal' in migrateGame(without).settings).toBe(false);
+    for (const v of [false, 1, 'yes']) expect('passFinal' in withRules({ passFinal: v }).settings).toBe(false);
+    expect(withRules({ passFinal: true }).settings.passFinal).toBe(true);
+  });
+
+  it('the test game (a classic Jeopardy game) has no question on the answer slide, and passes taken back, as before', () => {
     expect(jeopardyGame().settings.stream).toBeUndefined();
+    expect(jeopardyGame().settings.passFinal).toBeUndefined();
   });
 
   it('keeps the game rules it knows; anything else goes', () => {

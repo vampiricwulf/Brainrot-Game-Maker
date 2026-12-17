@@ -358,6 +358,11 @@ export interface GameSettings {
   /** Phone buzzers: players can't pick their own colour on their phone (left out: they can; never with teams). */
   phoneColorsOff?: boolean;
   /**
+   * Phone buzzers: a pass is final (the player can't take it back; the host still can). On in a new game; a game saved
+   * before it, or with it off, has none (migrateGame keeps only a true one): its players take a pass back.
+   */
+  passFinal?: true;
+  /**
    * Phone buzzers: teams. Each player is a team; people join one from their phone with their own name, and any of them
    * buzzes for it (the team's first buzz counts; a wrong answer locks out the whole team).
    */
@@ -2377,8 +2382,9 @@ export function newGame(): Game {
       timerAutoStart: true,
       roundIntro: { titleCard: true, tileFill: true, categoryReveal: 'click' },
       maxPlayers: 8,
-      // (The one new setting a new game has on: migrateGame keeps it only where a file had it on.)
+      // (The two settings a new game has on: migrateGame keeps each only where a file had it on.)
       stream: { questionOnAnswer: true },
+      passFinal: true,
     },
     players: [],
     // The host adds rounds themselves (＋ Add round picks the mode).
@@ -2551,6 +2557,8 @@ export function migrateGame(input: Game): Game {
   if (stream.questionOnAnswer !== true) delete stream.questionOnAnswer;
   if (Object.keys(stream).length) g.settings.stream = stream;
   else delete g.settings.stream;
+  // A pass is final in a new game, and can be taken back in a game saved before the rule (or with it off).
+  if (!isObj(data.settings) || data.settings.passFinal !== true) delete g.settings.passFinal;
   // "0 or less can play the final round" was a game setting, then each Final's tick (allowNonPositive): now a Final's
   // own rule says it only to sit them out (or let them play whatever the Classic Final says). A tick that let them
   // play goes by ⚖ Game rules (they play unless the Classic Final is on); one that didn't sits them out, as before.

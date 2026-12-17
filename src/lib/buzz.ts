@@ -1195,14 +1195,15 @@ export function wagerAsk(game: Game, session: Session, limitsOff: boolean, got: 
  * the buzzers out (`b`); never a Daily Double, a partner clue,
  * a ✍ clue everyone answers, nor one the author marked No Pass (Clue.mustPlay), nor a tile with no answer step before the
  * host opens its buzzers (buzzWaitsForU: there's nothing to pass on yet). Null otherwise. Its id is
- * the clue's and when its passes began (BuzzState.passAt), so the clue reopened, or ↺ Reset, starts them over.
+ * the clue's and when its passes began (BuzzState.passAt), so the clue reopened, or ↺ Reset, starts them over. final:
+ * the game's passes are final (GameSettings.passFinal).
  */
 export function passAsk(game: Game, session: Session, b: BuzzState): PassAsk | null {
   if (session.phase !== 'clue' || session.dd || session.partner || b.phase === 'lobby') return null;
   const clue = currentClueInfo(session, game)?.clue;
   if (!clue || takesTyped(clue) || clue.mustPlay || buzzWaitsForU(clue, b)) return null;
   if (!['standard', 'wheel', 'dice'].includes(clue.type) && !(clue.type === 'partner' && !partnerTonight(session, clue))) return null;
-  return { id: clip(`${clue.id}@${b.passAt ?? 0}`, 100) };
+  return { id: clip(`${clue.id}@${b.passAt ?? 0}`, 100), ...(game.settings.passFinal ? { final: true as const } : {}) };
 }
 
 /**
