@@ -122,7 +122,9 @@ screen):
 
 Right-click, `Shift+F10` or the menu key opens the menu of what you point at, or what has the keys: a player, a tile, a
 board-game space, or the stage. Each item shows its key. A tile's or a space's own lines come first, then the stage's
-(↶ Undo · ↷ Redo, ⬛ Be right back).
+(↶ Undo · ↷ Redo, ⬛ Be right back). A menu too tall for its room is laid out in two or three columns instead of
+scrolling: ↑ ↓ go through it in order, **← →** to the line beside in the next column or the one before; a long line
+wraps instead of ending in "…". In an adventure, `Esc` closes the 📝 Notes box or a "＋N more ▾" list first.
 
 - **A player**: this moment's actions for them first, then Select, ★ Make the picker (the picker's has ★ Next seat
   picks, `Shift+P`; in a board game 🎲 Make it their turn, `P` then their number), ✎ Set the score…, ✎ Rename…, and
