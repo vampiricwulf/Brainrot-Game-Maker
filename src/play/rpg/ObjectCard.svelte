@@ -200,6 +200,8 @@
     onclose();
   }
 
+  /** ⚖ Compare open: the row comparing its stats with the players' (folded at first: the card is keyed by its object). */
+  let cmpOpen = $state(false);
   /** A locked doorway's Go through asks first, inline (a browser dialog would show on stream). */
   let lockedAsk = $state<{ act: string } | null>(null);
   /** A button whose token nobody here holds: the card answers so, inline, with Run it anyway (HOST-UX-SPEC 4.5). */
@@ -217,8 +219,11 @@
 <svelte:window onkeydowncapture={askKeys} />
 
 <div class="card" role="dialog" aria-label="Object: {shownTitle}">
+  <!-- The head row: its name (how to move things in its tooltip), ✎, its kind and whether viewers see it, then Hide or
+       Show, 💠 Make it a token… and 🗑 Remove, then 🫣 Peek and ✕ together at its end. The card is wide and short. -->
   <div class="row head">
-    <b>{shownTitle}</b>
+    <b title={onStage ? undefined : `Drag avatars on the stage to move them${role?.class === 'item' ? ', or this onto one to pick it up' : ''}`}>{shownTitle}</b
+    >
     {#if !masked && !onStage}<button
         class="ghost small setup-fold"
         aria-expanded={setupOpen}
@@ -229,16 +234,28 @@
       >{/if}
     {#if role && !masked}<span class="cls">{classLabel(role.class)}</span>{/if}
     <span class="vis" class:off={!seen}>{seen ? '👁 Viewers see it' : '🙈 Hidden from viewers'}</span>
-    <span class="spacer"></span>
-    {#if maskable}
-      <!-- (On until the card closes: its buttons are what it uncovers, so the host clicks them with it on.) -->
-      <Peek
-        mode="toggle"
-        bind:on={unmasked}
-        title={unmasked ? 'Its name and buttons go back behind the mask' : 'Shows its name and buttons here, till the card closes (viewers see them too)'}
-      />
+    {#if !onStage}
+      <!-- (Hotspots, arrival points and no-go areas are the host's alone: a Reveal would do nothing.) -->
+      {#if neverShown(el)}
+        <span class="muted small">Never shown to viewers</span>
+      {:else}
+        <button class="small" onclick={() => setObjectShown(game, session, el.id, !seen)}>{seen ? '🙈 Hide from viewers' : '👁 Show to viewers'}</button>
+      {/if}
+      <!-- (💠 Make it a token…: only while viewers see it, nothing over the stage: HOST-UX-SPEC 2.6.) -->
+      {#if makeLine && !masked}<button class="small" data-make-token onclick={makeLine.onclick} title={makeLine.hint}>{makeLine.label}</button>{/if}
+      <button class="small ghost danger" onclick={take} title="Take it off the screen (Delete; Undo brings it back)">🗑 Remove</button>
     {/if}
-    <button class="ghost small" onclick={onclose} aria-label="Close">✕</button>
+    <span class="ends">
+      {#if maskable}
+        <!-- (On until the card closes: its buttons are what it uncovers, so the host clicks them with it on.) -->
+        <Peek
+          mode="toggle"
+          bind:on={unmasked}
+          title={unmasked ? 'Its name and buttons go back behind the mask' : 'Shows its name and buttons here, till the card closes (viewers see them too)'}
+        />
+      {/if}
+      <button class="ghost small" onclick={onclose} aria-label="Close">✕</button>
+    </span>
   </div>
   {#if onStage}
     <!-- (Its own 💬 Talk or 🛒 Shop is up: just its title, so the stage's box has the room. It opens again after.) -->
@@ -364,9 +381,13 @@
             <button class="tiny" onclick={() => npcStat(i, 1)} aria-label="{s.name} plus 1">+</button>
           </span>
         {/each}
+        <!-- (Comparing with the players' stats folds away: the card stays short.) -->
+        {#if numberFields.length}<button class="tiny" aria-expanded={cmpOpen} data-compare-fold onclick={() => (cmpOpen = !cmpOpen)}
+            >⚖ Compare {cmpOpen ? '▾' : '▸'}</button
+          >{/if}
       </div>
     {/if}
-    {#if npcStats.length && numberFields.length}
+    {#if npcStats.length && numberFields.length && cmpOpen}
       <div class="row cmp">
         <span class="muted small">Compare</span>
         <select class="tiny" value={cf?.id} onchange={(e) => ((cmpField = e.currentTarget.value), (cmpStat = null))} aria-label="Player stat">
@@ -388,20 +409,6 @@
         {/if}
       </div>
     {/if}
-  {/if}
-  {#if !onStage}
-    <div class="row">
-      <!-- (Hotspots, arrival points and no-go areas are the host's alone: a Reveal would do nothing.) -->
-      {#if neverShown(el)}
-        <span class="muted small">Never shown to viewers</span>
-      {:else}
-        <button class="small" onclick={() => setObjectShown(game, session, el.id, !seen)}>{seen ? '🙈 Hide from viewers' : '👁 Show to viewers'}</button>
-      {/if}
-      <!-- (💠 Make it a token…: only while viewers see it, nothing over the stage: HOST-UX-SPEC 2.6.) -->
-      {#if makeLine && !masked}<button class="small" data-make-token onclick={makeLine.onclick} title={makeLine.hint}>{makeLine.label}</button>{/if}
-      <button class="small ghost danger" onclick={take} title="Take it off the screen (Delete; Undo brings it back)">🗑 Remove</button>
-      <span class="muted small">Drag avatars on the stage to move them{role?.class === 'item' ? ', or this onto one to pick it up' : ''}.</span>
-    </div>
   {/if}
 </div>
 
@@ -442,7 +449,20 @@
   .setup select {
     padding: 2px 6px;
   }
+  /* The name takes the row's room left and wraps; 🫣 Peek and ✕ stay together at its end, never ✕ alone on a line. */
+  .head > b {
+    flex: 1 1 12em;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .ends {
+    display: inline-flex;
+    gap: 6px;
+    margin-left: auto;
+    flex: none;
+  }
   .notes {
+    overflow-wrap: anywhere;
     font-size: 12px;
     background: var(--panel-2);
     padding: 2px 8px;

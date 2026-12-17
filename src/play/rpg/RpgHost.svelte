@@ -5,9 +5,10 @@
   new screens and looks, text, drawing), folded once the host folds it; then each player's tokens and stats.
 -->
 <script lang="ts">
-  import { onDestroy, tick, untrack, type Snippet } from 'svelte';
+  import { onDestroy, untrack, type Snippet } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
-  import { anchored } from '../../lib/anchored';
+  import type { Rect } from '../../lib/anchored';
+  import { covering } from '../../lib/covering';
   import { menuItem, menuOf, showMenu } from '../../lib/menustate.svelte';
   import { app, hint, toast } from '../../lib/app.svelte';
   import { announce } from '../../lib/announce';
@@ -217,26 +218,35 @@
     ask = null;
   });
 
+  /** The round's box's content (`.rh`): what an object's card finds the panel's parts from. */
+  let rhEl = $state<HTMLElement>();
   /**
-   * An object's card, once it opens: in sight, when the panel is short and the card would open below its fold, but
-   * never by scrolling the pad and the map (just above it) out of sight: they're what the host moves the party with.
-   * A short way down scrolls the whole top row out (the selection line at the box's top), never half of it: a row cut
-   * in two under the selection line read as broken.
+   * What an object's card covers (use:covering reads it each frame, so it follows the panel as it changes). One window,
+   * and with the audience window when the panel is under the stage: the round's whole box and the tools row (to the
+   * Amount row's top while that's open, so points can still be given; to the box's foot with no tools row in sight,
+   * folded or put away while the strip asks). With the audience window and the panel beside the stage: the host notes
+   * under the stage copy, when that strip is 160px tall or more (nothing there is on stream).
    */
-  let cardEl = $state<HTMLElement>();
-  /**
-   * One window: what an object's card opens from: under the players' chips (the box's right half, its width), over the
-   * Objects line and the tools row; with no chips, above the tools row.
-   */
-  let cardFrom = $state<{ el: HTMLElement; chips: boolean; width: number } | null>(null);
-  function cardAnchor(card: HTMLElement): void {
-    const panel = card.closest('[data-host-panel]');
-    const chips = card.closest('.side')?.querySelector<HTMLElement>(':scope > [data-host-players]');
+  function cardRect(): Rect | null {
+    const act = rhEl?.closest('.act');
+    if (!act) return null;
+    const panel = act.closest('[data-host-panel]');
+    const info = document.querySelector('[data-host-info]');
+    if (dual && panel?.matches('.side') && info) {
+      const r = info.getBoundingClientRect();
+      if (r.height >= 160) return r;
+    }
+    const a = act.getBoundingClientRect();
+    const award = act.querySelector('[data-award-row]');
     const tools = panel?.querySelector<HTMLElement>('[data-tools-row]');
-    cardFrom = chips ? { el: chips, chips: true, width: chips.getBoundingClientRect().width } : tools ? { el: tools, chips: false, width: 0 } : null;
+    let bottom = a.bottom;
+    if (award) bottom = award.getBoundingClientRect().top;
+    else if (tools && !tools.inert) {
+      const t = tools.getBoundingClientRect();
+      if (t.height) bottom = t.bottom;
+    }
+    return { left: a.left, top: a.top, right: a.right, bottom };
   }
-  let mainEl = $state<HTMLElement>();
-  let selEl = $state<HTMLElement>();
   /**
    * One window wider than a phone held upright: the selection line goes on the top row (the pad and the minimap get the
    * room a line of its own took). On a narrow window that row is already full (the screen's name and the party
@@ -244,38 +254,6 @@
    */
   const notNarrow = new MediaQuery('(min-width: 601px)');
   const selOnTop = $derived(!dual && notNarrow.current);
-  /** The top row: with the selection line on it, it's what's pinned at the box's top. */
-  let topEl = $state<HTMLElement>();
-  /** Their heights: a card's pad and map pin under whichever is pinned (two lines, when the top row wraps). */
-  let topH = $state(24);
-  let selH = $state(24);
-  $effect(() => {
-    // (In one window the card opens over the tools row: nothing to scroll to.)
-    if (!obj?.el.id || !dual) return;
-    tick().then(() => {
-      const card = cardEl;
-      const main = mainEl;
-      if (!card || !main) return;
-      let box: HTMLElement | null = card.parentElement;
-      while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
-      if (!box) return;
-      const view = box.getBoundingClientRect();
-      const c = card.getBoundingClientRect();
-      const below = c.bottom - view.bottom;
-      const above = c.top - view.top;
-      // (The selection line is sticky: once it's at the box's top, there's no row above it left to scroll out. In one
-      // window it's on the top row, and that row is what's pinned.)
-      const sel = (selOnTop ? topEl : selEl)?.getBoundingClientRect();
-      const rowsAbove = sel ? Math.max(0, sel.top - view.top) : 0;
-      // A card taller than the box stops with its top just under what's pinned over it (the selection line, and the pad
-      // and the map when the card is under them, beside the stage), so its first row isn't left cut under them.
-      const nav = main.querySelector('.nav')?.getBoundingClientRect();
-      const over = (sel?.height ?? 0) + (nav && nav.left < c.right && c.left < nav.right ? nav.height : 0);
-      const most = Math.max(0, Math.min(main.getBoundingClientRect().top - view.top, c.top - view.top - over));
-      if (above < 0) box.scrollTop += above;
-      else if (below > 0) box.scrollTop += Math.min(Math.max(below, rowsAbove), most);
-    });
-  });
 
   /** An object in the list here, in or out of the selection (Shift/Ctrl+click, as on the stage). */
   function toggleObject(id: string): void {
@@ -537,10 +515,10 @@
 {/snippet}
 
 {#if world && st}
-  <div class="rh" style:--pin="{selOnTop ? topH : selH}px">
+  <div class="rh" bind:this={rhEl}>
     <!-- (One window wider than 600px: the selection line is on it, so it stays in sight at the box's top as the box scrolls,
          and the pad and the minimap get the room a line of their own took.) -->
-    <div class="row top" class:withsel={selOnTop} bind:this={topEl} bind:offsetHeight={topH}>
+    <div class="row top" class:withsel={selOnTop}>
       <b class="where">🗺️ {here ? `${here.map.name} · ${here.screen.name}` : 'Nowhere'}</b>
       <!-- One window: the notes' slot, there on every screen, note or none, and one line (cut short, the whole of it in
            its tooltip): a screen's note never pushes 🗺️ Map on stream to a second line, so the buttons, the pad and the
@@ -551,7 +529,7 @@
           {#if here?.screen.hostNotes}<span class="notes">📝 {here.screen.hostNotes}</span>{/if}
           {#if now.round?.hostNotes}<span class="notes">📝 {now.round.hostNotes}</span>{/if}
         </span>
-        {#if selOnTop}<span class="sel" data-rpg-sel bind:this={selEl}>{@render selLine()}</span>{/if}
+        {#if selOnTop}<span class="sel" data-rpg-sel>{@render selLine()}</span>{/if}
       {:else}
         <span class="spacer"></span>
       {/if}
@@ -598,7 +576,7 @@
     <!-- (With an audience window, or on a narrow window, the selection line is a row of its own here; else it's on the
          top row.) -->
     {#if !selOnTop}
-      <div class="row sel" data-rpg-sel bind:this={selEl} bind:offsetHeight={selH}>{@render selLine()}</div>
+      <div class="row sel" data-rpg-sel>{@render selLine()}</div>
     {/if}
 
     <!-- A party's new name, asked by its chip's menu: here, by the chips. -->
@@ -617,9 +595,8 @@
       {/key}
     {/if}
 
-    <div class="main" bind:this={mainEl}>
-      <!-- With the audience window, a card open: the pad and the map stay in sight (pinned at the top) while the panel scrolls to the card's foot. (In one window the card opens over the tools row instead.) -->
-      <div class="nav" class:pinned={!!obj && dual}>
+    <div class="main">
+      <div class="nav">
         <div class="pad" role="group" aria-label="Move the party">
           {#each PAD as d, i (i)}
             {#if d && here}
@@ -718,98 +695,79 @@
           <!-- (A 🤫 card its buttons offer shows here, under it.) -->
           <CardOffers {game} {session} {dual} at="object:{o.el.id}" />
         {/snippet}
-        {#if obj && !dual}
-          <!-- One window: an object's card opens over the tools row, as the 🏦 Bank's box opens over the panel, and pushes
-               nothing down (HOST-UX-SPEC 4.2): under the players' chips, over the Objects here line, the pad, the map and
-               the chips left in sight. -->
+        {#if obj}
+          <!-- An object's card: one box fixed over what it covers (cardRect), pushing nothing in the box down. One window:
+               the whole box and the tools row (the pad and the map under it), the tool on the stage at its top; with the
+               audience window, the host notes under the stage copy. -->
           {#key obj.el.id}
-            <div
-              bind:this={cardEl}
-              class="overtools"
-              data-over-tools
-              style:width={cardFrom?.chips && cardFrom.width >= 360 ? `${Math.round(cardFrom.width)}px` : undefined}
-              {@attach (el) => cardAnchor(el)}
-              use:anchored={{ anchor: cardFrom?.el, side: cardFrom?.chips ? 'below' : 'above', align: 'end', within: '.panel', gap: 6, minHeight: 100 }}
-            >
-              {@render tools?.()}
+            <div class="overtools" data-over-tools use:covering={{ rect: cardRect }}>
+              {#if !dual}{@render tools?.()}{/if}
               {@render objBody(obj)}
             </div>
           {/key}
         {/if}
-        {#if obj && dual}
-          {#key obj.el.id}
-            <div bind:this={cardEl}>
-              {@render objBody(obj)}
-            </div>
-          {/key}
-        {:else}
-          <!-- The Objects here line: each object (a click for its card), a hidden one dashed with its own 👁 (it was 🙈
+        <!-- The Objects here line: each object (a click for its card), a hidden one dashed with its own 👁 (it was 🙈
                Hidden here's: HOST-UX-SPEC 4.2), then ✎ Improvise's fold button at its end. -->
-          <div class="objs" data-objects-line>
-            <span class="muted small">Objects here (or {clickWord()} one on the stage):</span>
-            {#each objects as el (el.id)}
-              {@const on = selectedObjects.includes(el.id)}
-              <button
-                class="small obj"
-                class:secret={el.secret}
-                class:picked={on}
-                aria-pressed={on}
-                title="{el.secret
-                  ? 'Hidden from viewers. '
-                  : ''}Click for its card, Shift+click to select it (selected players and objects drag together on the stage)"
-                onclick={(e) => (e.shiftKey || e.ctrlKey || e.metaKey ? toggleObject(el.id) : (object = el.id))}
-                oncontextmenu={(e) =>
-                  showMenu(
-                    e,
-                    objectMenu(game, session, el.id, {
-                      oneWindow: !dual,
-                      alias: aliases.get(el.id),
-                      cardOpen: object === el.id,
-                      run: ctx,
-                      open: () => (object = el.id),
-                      edit: () => editObject(here!.screen),
-                      closed: () => object === el.id && (object = null),
-                      removed: (text) => {
-                        toast(text, 3000);
-                        if (object === el.id) object = null;
-                      },
-                    }),
-                  )}
-              >
-                <!-- (Its kind after its name, unless the name says it already: "Arrival point", not "Arrival point · Arrival point".
+        <div class="objs" data-objects-line>
+          <span class="muted small">Objects here (or {clickWord()} one on the stage):</span>
+          {#each objects as el (el.id)}
+            {@const on = selectedObjects.includes(el.id)}
+            <button
+              class="small obj"
+              class:secret={el.secret}
+              class:picked={on}
+              aria-pressed={on}
+              title="{el.secret
+                ? 'Hidden from viewers. '
+                : ''}Click for its card, Shift+click to select it (selected players and objects drag together on the stage)"
+              onclick={(e) => (e.shiftKey || e.ctrlKey || e.metaKey ? toggleObject(el.id) : (object = el.id))}
+              oncontextmenu={(e) =>
+                showMenu(
+                  e,
+                  objectMenu(game, session, el.id, {
+                    oneWindow: !dual,
+                    alias: aliases.get(el.id),
+                    cardOpen: object === el.id,
+                    run: ctx,
+                    open: () => (object = el.id),
+                    edit: () => editObject(here!.screen),
+                    closed: () => object === el.id && (object = null),
+                    removed: (text) => {
+                      toast(text, 3000);
+                      if (object === el.id) object = null;
+                    },
+                  }),
+                )}
+            >
+              <!-- (Its kind after its name, unless the name says it already: "Arrival point", not "Arrival point · Arrival point".
                      One window: a secret one is numbered, never named.) -->
-                {#if aliases.has(el.id)}{aliases.get(el.id)}{:else}{el.name || classLabel(el.role?.class)}{el.role &&
-                  el.name &&
-                  el.name.trim().toLowerCase() !== classLabel(el.role.class).toLowerCase()
-                    ? ` · ${classLabel(el.role.class)}`
-                    : ''}{/if}
-              </button>
-              {@const h = hiddenHere.get(el.id)}
-              {#if h}
-                {@const shut = hiddenNow(session, h)}
-                {@const label = objectRowLabel(game, session, el.id, !dual)}
-                <button
-                  class="small eye"
-                  data-hidden-object={el.id}
-                  aria-label={shut ? `Show ${label} to viewers` : `Hide ${label} again`}
-                  title={shut ? 'Show it to viewers (Q shows the next one, in order)' : 'Hide it from viewers again'}
-                  onclick={() => setObjectShown(game, session, el.id, shut)}>{shut ? '👁' : '🙈'}</button
-                >
-              {/if}
-            {:else}
-              <span class="muted small">None on this screen.</span>
-            {/each}
-            {#if lineHidden.filter((h) => hiddenNow(session, h)).length > 1}
-              <button class="small" onclick={showAllHere}>✨ Show all</button>
+              {#if aliases.has(el.id)}{aliases.get(el.id)}{:else}{el.name || classLabel(el.role?.class)}{el.role &&
+                el.name &&
+                el.name.trim().toLowerCase() !== classLabel(el.role.class).toLowerCase()
+                  ? ` · ${classLabel(el.role.class)}`
+                  : ''}{/if}
+            </button>
+            {@const h = hiddenHere.get(el.id)}
+            {#if h}
+              {@const shut = hiddenNow(session, h)}
+              {@const label = objectRowLabel(game, session, el.id, !dual)}
+              <button
+                class="small eye"
+                data-hidden-object={el.id}
+                aria-label={shut ? `Show ${label} to viewers` : `Hide ${label} again`}
+                title={shut ? 'Show it to viewers (Q shows the next one, in order)' : 'Hide it from viewers again'}
+                onclick={() => setObjectShown(game, session, el.id, shut)}>{shut ? '👁' : '🙈'}</button
+              >
             {/if}
-            <span class="spacer"></span>
-            {@render improvFold()}
-          </div>
-        {/if}
-        {#if obj && dual}<div class="objs">
-            <span class="spacer"></span>
-            {@render improvFold()}
-          </div>{/if}
+          {:else}
+            <span class="muted small">None on this screen.</span>
+          {/each}
+          {#if lineHidden.filter((h) => hiddenNow(session, h)).length > 1}
+            <button class="small" onclick={showAllHere}>✨ Show all</button>
+          {/if}
+          <span class="spacer"></span>
+          {@render improvFold()}
+        </div>
         <!-- ✎ Improvise's tools, under the Objects line once its button opens them (this computer remembers); its questions
              show here either way. -->
         {#if improvise.open || (ask && here && ask.what !== 'party')}<div class="improv-box" data-improvise>
@@ -901,7 +859,7 @@
               {/key}
             {/if}
           </div>{/if}
-        {#if last && !obj}<button class="muted small last" onclick={onhistory} title="Ctrl+Z undoes it · click for the whole history"
+        {#if last}<button class="muted small last" onclick={onhistory} title="Ctrl+Z undoes it · click for the whole history"
             >Last: {stepText(last, !dual)}</button
           >{/if}
       </div>
@@ -1040,16 +998,6 @@
     display: flex;
     gap: 12px;
     align-items: flex-start;
-  }
-  /* (The panel's own background, so the card scrolls out of sight under it.) */
-  .nav.pinned {
-    position: sticky;
-    /* (Under the selection line, or in one window the top row it's on: --pin, their height.) */
-    top: var(--pin, 24px);
-    z-index: 2;
-    background: var(--panel);
-    padding-bottom: 6px;
-    box-shadow: 0 6px 6px -6px rgba(0, 0, 0, 0.6);
   }
   .pad {
     display: grid;
@@ -1241,9 +1189,7 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
-    width: min(620px, calc(100vw - 32px));
-    max-height: 70vh;
-    overflow: auto;
+    overflow: hidden auto;
     background: var(--panel);
     border-radius: 8px;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);

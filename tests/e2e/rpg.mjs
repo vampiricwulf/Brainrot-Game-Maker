@@ -1484,7 +1484,8 @@ async function bigWorld() {
   await host.keyboard.press('Numpad2');
   await host.waitForTimeout(800);
   await host.locator('.rpg .hit[data-object="el_trap"]').click();
-  // At 1280×720 the card opens with the pad and the minimap still in sight, and they stay pinned scrolled to its foot.
+  // At 1280×720 (the audience window) the card opens over the host notes under the stage copy: the pad and the minimap
+  // stay in sight in the box, which nothing moves.
   const padSeen = () =>
     host.locator('.rh .pad').evaluate((p) => {
       let b = p.parentElement;
@@ -1496,9 +1497,13 @@ async function bigWorld() {
       const sel = document.querySelector('.rh [data-rpg-sel]').getBoundingClientRect();
       return r.top >= v.top - 1 && r.bottom <= v.bottom + 1 && m.top >= v.top - 1 && sel.top >= v.top - 1 && sel.bottom <= r.top + 1;
     });
-  assert(await padSeen(), 'an object’s card opens with the pad and the minimap in sight');
-  await host.getByRole('dialog', { name: 'Object: Trap' }).getByRole('button', { name: '🗑 Remove' }).scrollIntoViewIfNeeded();
-  assert(await padSeen(), 'scrolled to the card’s foot, the pad and the minimap stay pinned in sight, the selection line above them');
+  assert(await padSeen(), 'an object’s card opens with the pad and the minimap in sight, the selection line above them');
+  const overInfo = await host.locator('[data-over-tools]').evaluate((c) => {
+    const r = c.getBoundingClientRect();
+    const i = document.querySelector('[data-host-info]').getBoundingClientRect();
+    return r.left >= i.left && r.top >= i.top && r.right <= i.right && r.bottom <= i.bottom;
+  });
+  assert(overInfo, 'the card lies over the host notes under the stage copy');
   await host.getByRole('dialog', { name: 'Object: Trap' }).getByRole('button', { name: 'HP −3' }).click();
   assert((await said()) === 'Trap: HP −3: Ann & Bob', `the Trap’s party button hurts the party at the Trap, not the one viewers follow (${await said()})`);
   await host.waitForTimeout(300);

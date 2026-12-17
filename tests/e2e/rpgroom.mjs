@@ -3,10 +3,15 @@
 // 2 and with 8 players (and a second pass of the 8-player shows with long names): docs/SEVEN-CHANGES-SPEC.md section 2.
 // 1. Nothing scrolls sideways: under the host panel and the boxes opened from it, no element that clips or scrolls
 //    across is narrower than what it holds, in every state walked (the base; all players selected; a screen picked on
-//    the minimap; ✎ Improvise open; a player's menu; the character's menu).
+//    the minimap; ✎ Improvise open; the character's card open with all players selected; a player's menu; the
+//    character's menu).
 // 5. The stage keeps its size: its rectangle is the same in every state as at the round's start, at each size. With the
 //    audience window, while the panel is beside the stage copy (under it, at 1024×768, the copy gives the panel room as
 //    it always has: it isn't what viewers see, the audience window is).
+// 6. The card (8 players, default names, all selected): in one window it lies inside the panel from the top of the
+//    round's part (.act), as wide as it, at every size; at 1280×720 its buttons, its stats and ✕ are whole in it without
+//    scrolling, and a button reads "→ Player 1, Player 2 +6" with all eight in its tooltip. With the audience window at
+//    1280×720, it lies over the host notes under the stage copy, and the box holds what it held before it opened.
 // 7. Menus, one window: a player's menu and the character's menu never scroll, lie inside the panel and never over the
 //    stage, at every size; at 1280×720 they're in two or three columns, ↓ from the first line reaches the second and →
 //    reaches a line further right.
@@ -14,6 +19,7 @@ import { pathToFileURL } from 'node:url';
 import {
   appFile,
   assert,
+  awardRowIn,
   editorReady,
   failureShots,
   hostPanelIn,
@@ -414,6 +420,83 @@ async function menu(page, label, stage, from, cols) {
 }
 
 /**
+ * The character's card, opened from the Objects here line with all players selected: checks 1 and 5, and check 6 when
+ * `six` (8 players, default names; `big`: 1280×720, where its rows are checked too).
+ * @param {import('playwright-core').Page} page
+ * @param {string} at
+ * @param {string} stage
+ * @param {import('playwright-core').Locator} box
+ * @param {boolean} six
+ * @param {boolean} big
+ */
+async function card(page, at, stage, box, six, big) {
+  const boxHeight = () => box.evaluate((b) => b.scrollHeight);
+  const before = await boxHeight();
+  await box.locator('[data-objects-line] .obj', { hasText: 'Merchant' }).click();
+  const c = page.locator('[data-over-tools]');
+  await c.locator('[data-who-row]').waitFor();
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const label = `${at}, the character's card`;
+  await checkState(page, label, stage);
+  if (six) {
+    const measure = () =>
+      c.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const act = /** @type {Element} */ (document.querySelector('[data-rpg-box]')?.closest('.act')).getBoundingClientRect();
+        const p = /** @type {Element} */ (document.querySelector('[data-host-panel]')).getBoundingClientRect();
+        const info = document.querySelector('[data-host-info]')?.getBoundingClientRect();
+        const within = (/** @type {DOMRect} */ a, /** @type {DOMRect | undefined} */ b) =>
+          !!b && a.left >= b.left - 1 && a.right <= b.right + 1 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1;
+        /** @param {Element | null} x */
+        const whole = (x) => !!x && within(x.getBoundingClientRect(), r);
+        const btns = [...el.querySelectorAll('.btns > button')];
+        return {
+          inPanel: within(r, p),
+          inInfo: within(r, info),
+          top: Math.round(r.top - act.top),
+          width: Math.round(act.width - r.width),
+          scrolls: el.scrollHeight > el.clientHeight + 1,
+          whole: btns.every(whole) && [...el.querySelectorAll('.stat')].every(whole) && whole(el.querySelector('[aria-label="Close"]')),
+          words: btns.map((b) => /** @type {HTMLElement} */ (b).innerText),
+          titles: btns.map((b) => b.getAttribute('title') ?? ''),
+          award: document.querySelector('[data-award-row]')?.getBoundingClientRect().top ?? null,
+          bottom: r.bottom,
+        };
+      });
+    let m = await measure();
+    if (!audience) {
+      assert(
+        m.inPanel && m.top >= 0 && m.top <= 8 && m.width >= 0 && m.width <= 8,
+        `${label}: inside the panel, from the round's part's top, as wide as it (${JSON.stringify(m).slice(0, 200)})`,
+      );
+      if (big) {
+        // (A selection opens the Amount row: the card gives way to it, so points can still be given. Closed, the card
+        // has the whole box and the tools row.)
+        if (m.award !== null) {
+          assert(m.bottom <= m.award, `${label}: it ends over the Amount row, which stays in sight (${m.bottom} ≤ ${m.award})`);
+          await awardRowIn(page).getByRole('button', { name: '✕ Close' }).click();
+          await awardRowIn(page).waitFor({ state: 'detached' });
+          await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+          m = await measure();
+        }
+        assert(!m.scrolls && m.whole, `${label}: its buttons, its stats and ✕ are whole in it, nothing scrolled (${JSON.stringify(m).slice(0, 200)})`);
+        const i = m.words.findIndex((x) => x.endsWith('→ Player 1, Player 2 +6'));
+        assert(i >= 0, `${label}: a button names two and a count (${m.words.join(' | ')})`);
+        assert(
+          m.titles[i].endsWith('For Player 1, Player 2, Player 3, Player 4, Player 5, Player 6, Player 7 & Player 8'),
+          `${label}: its tooltip names all eight (${m.titles[i]})`,
+        );
+      }
+    } else if (big) {
+      assert(m.inInfo, `${label}: over the host notes under the stage copy (${JSON.stringify(m).slice(0, 120)})`);
+      assert((await boxHeight()) === before, `${label}: the box holds what it held before (${await boxHeight()} vs ${before})`);
+    }
+  }
+  await c.locator('[aria-label="Close"]').click();
+  await c.waitFor({ state: 'detached' });
+}
+
+/**
  * Walks the states at each size.
  * @param {import('playwright-core').Page} page
  * @param {string} tag
@@ -452,6 +535,9 @@ async function walk(page, tag, n) {
     await checkState(page, `${at}, ✎ Improvise open`, stage);
     await box.locator('[data-improvise-fold]').click();
     await box.locator('[data-improvise]').waitFor({ state: 'detached' });
+
+    // The character's card, all selected.
+    await card(page, at, stage, box, n === 8 && !tag.includes('long'), w === 1280 && h === 720);
 
     // A player's menu and the character's menu (check 7 in one window).
     await menu(page, `${at}, a player's menu`, stage, box.locator('[data-host-players] > [data-player-row]').first(), w === 1280 && h === 720);

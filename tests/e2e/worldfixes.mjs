@@ -9,8 +9,8 @@
 //    token for sale; 👥 by the first name in the players' line opens 👥 Players with that player's tokens and stats in
 //    sight.
 // 4. 3 × 3 dungeon, one window: ⤢ Full map opens with the party's screen (the bottom row) in sight.
-// 5. Mini quest, two windows: the Boss's card, taller than the box, opens with its top under the pinned pad and map
-//    (the round's part takes the empty main-button row, so the box has that room too).
+// 5. Mini quest, two windows: the Boss's card opens over the host notes under the stage copy, and the box holds what it
+//    held before (the round's part takes the empty main-button row, so the box has that room too).
 // 6. Mini quest, one window: the screen's 📝 note has a slot of its own in the top row (cut short, the whole of it in
 //    its tooltip), so the parties, 🗺️ Map on stream, the pad and the minimap stay put from a screen with a note to one
 //    without.
@@ -246,7 +246,9 @@ try {
     await page.keyboard.press('Escape');
 
     // The players' chips in the box (HOST-UX-SPEC 4.2): 👥 Their sheet on the first one's menu opens 👥 Players with that
-    // player's tokens and stats in sight.
+    // player's tokens and stats in sight. (The card closed first: in one window it covers the box.)
+    await page.locator('[data-over-tools] [aria-label="Close"]').click();
+    await page.locator('[data-over-tools]').waitFor({ state: 'detached' });
     await page.locator('.mode-host:not(.tools)').evaluate((e) => (e.scrollTop = 0));
     await rh.locator('[data-host-players] [data-player-row]').first().click({ button: 'right' });
     await openMenu(page).getByRole('menuitem', { name: '👥 Their sheet' }).click();
@@ -303,22 +305,22 @@ try {
     await page.keyboard.press('ArrowRight');
     await page.waitForFunction(() => document.querySelector('.rh .where')?.textContent.includes('Boss lair'));
     const stage = await stageAt(page);
+    const held = await rh.evaluate((r) => r.closest('.mode-host').scrollHeight);
     await rh.getByRole('button', { name: /^Boss · / }).click();
-    await rh.getByRole('button', { name: '▶ Run all' }).waitFor();
+    await page.locator('[data-over-tools]').getByRole('button', { name: '▶ Run all' }).waitFor();
     await page.waitForTimeout(300);
     const at = await rh.evaluate((r) => {
       const host = r.closest('.mode-host');
       const act = host.closest('.act').getBoundingClientRect();
       const action = host.closest('.action').getBoundingClientRect();
-      const nav = r.querySelector('.nav.pinned').getBoundingClientRect();
-      // (The card itself: the players' chips lead the box's right half, above it.)
-      const card = (r.querySelector('.main .side [aria-label^="Object: "]') ?? r.querySelector('.main .side')).getBoundingClientRect();
+      const info = document.querySelector('[data-host-info]').getBoundingClientRect();
+      const card = document.querySelector('[data-over-tools]').getBoundingClientRect();
       return {
-        over: host.scrollHeight > host.clientHeight,
+        holds: host.scrollHeight,
         act: Math.round(act.bottom),
         action: Math.round(action.bottom),
-        nav: Math.round(nav.bottom),
-        card: Math.round(card.top),
+        info: [info.left, info.top, info.right, info.bottom].map(Math.round),
+        card: [card.left, card.top, card.right, card.bottom].map(Math.round),
       };
     });
     assert(
@@ -326,9 +328,10 @@ try {
       `beside the stage with no main button, the round's part reaches the column's foot (no empty row under it) (${JSON.stringify(at)})`,
     );
     assert(
-      at.over && at.card >= at.nav - 1,
-      `a card taller than the box opens with its top row under the pinned pad and map, not cut by them (${JSON.stringify(at)})`,
+      at.card[0] >= at.info[0] && at.card[1] >= at.info[1] && at.card[2] <= at.info[2] && at.card[3] <= at.info[3],
+      `the card opens over the host notes under the stage copy (${JSON.stringify(at)})`,
     );
+    assert(at.holds === held, `and the box holds what it held before it opened (${at.holds} vs ${held})`);
     assert((await stageAt(page)) === stage, 'the stage keeps its place and size');
     if (shots) await page.screenshot({ path: `${shots}/worldfixes-bosscard.png` });
     await ctx.close();

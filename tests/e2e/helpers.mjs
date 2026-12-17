@@ -815,7 +815,8 @@ export async function menuLines(page) {
       const key = c.querySelector('kbd')?.textContent.trim();
       return `${c.querySelector('.label')?.textContent.trim()}${key ? ` · ${key}` : ''}${/** @type {HTMLButtonElement} */ (c).disabled ? ' (off)' : ''}`;
     };
-    return [...el.children].map((c) => {
+    // (Its items are in its .cols box: one column, or two or three for a menu too tall for its room.)
+    return [...(el.querySelector(':scope > .cols') ?? el).children].map((c) => {
       if (c.classList.contains('sep')) return '—';
       if (c.classList.contains('heading')) return `# ${c.textContent.trim()}`;
       // (A line with items: "🧪 Potion ×2: ▶ Spend". A pair with no name: "↶ Undo · Ctrl+Z / ↷ Redo · Ctrl+Y (off)".)

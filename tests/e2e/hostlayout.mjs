@@ -3423,10 +3423,40 @@ try {
         );
         await pg.keyboard.press('Escape');
         await pg.keyboard.press('Escape');
-        // One window at 1280×800: an object's card opens under the chips, over the Objects line and the tools row; a zone's
-        // card above the blue button (in its column), under the chips. Neither moves the chips or the box's parts, nor goes
-        // over the stage or the chips, nor past the window's foot.
-        if (w === 1280 && h === 800 && !dual) {
+        // One window at 1280×800: an object's card covers the round's box and the tools row (from the top of the round's
+        // part, as wide as it, no lower than the tools row's foot: as tall as it needs), the pad under it, back where it
+        // was once the card closes; a zone's card above the blue button (in its column), under the chips. Neither moves
+        // the box's parts, nor goes over the stage, nor past the window's foot.
+        if (w === 1280 && h === 800 && !dual && rpg) {
+          await pg.waitForTimeout(300);
+          await hostPanelIn(pg).locator('[data-objects-line] button', { hasText: 'Chest' }).click();
+          await pg.waitForTimeout(400);
+          const card = await spot(pg, '[data-over-tools]');
+          const act = await spot(pg, '.act:has([data-rpg-box])');
+          const tools3 = await spot(pg, '[data-tools-row]');
+          // (Down to the Amount row's top while it's open: points can still be given.)
+          const award = await spot(pg, '[data-award-row]');
+          const foot = award ? award.y : tools3 ? tools3.y + tools3.h : 0;
+          const stageAt = await stageBoxIn(pg).boundingBox();
+          assert(
+            !!card &&
+              !!act &&
+              !!stageAt &&
+              card.whole &&
+              card.y >= stageAt.y + stageAt.height - 0.5 &&
+              Math.abs(card.y - act.y) <= 8 &&
+              card.y + card.h <= foot + 1 &&
+              Math.abs(card.w - act.w) <= 8,
+            `${at}, ${name}: an object’s card covers the round's box and the tools row${award ? ' down to the Amount row' : ''} (${JSON.stringify({ card, act, tools3, award })})`,
+          );
+          await pg.keyboard.press('Escape');
+          await pg.locator('[data-over-tools]').waitFor({ state: 'detached' });
+          const part3 = await spot(pg, '.rh .pad');
+          assert(
+            !!part3 && part3.y === part?.y && part3.free,
+            `${at}, ${name}: the pad back where it was once the card closes (${JSON.stringify({ part, part3 })})`,
+          );
+        } else if (w === 1280 && h === 800 && !dual) {
           await pg.waitForTimeout(300);
           if (rpg) await hostPanelIn(pg).locator('[data-objects-line] button', { hasText: 'Chest' }).click();
           else await hostPanelIn(pg).getByRole('combobox', { name: "Open a space's card" }).selectOption({ label: '🌀 Shadow Realm' });
