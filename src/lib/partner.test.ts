@@ -529,3 +529,13 @@ describe('the words of a clue whose guessers buzz in, and of a race', () => {
     expect(raceLine({ picker: 'Ann', partner: 'everyone else' }, { past: true })).toBe('⚔ Ann vs everyone else: a race');
   });
 });
+
+describe('🤫 cards’ Goes to in a race', () => {
+  it('the other side, the picker’s side, both sides', () => {
+    const r: PartnerRules = { ...gameRules('describe'), sides: 'everyone', race: true };
+    expect(goesToLabel(r, 'giver')).toBe('the other side');
+    expect(goesToLabel(r, 'guesser')).toBe('the picker’s side');
+    expect(goesToLabel(r, 'both')).toBe('both sides');
+    expect(goesToLabel(r, 'others')).toBe('everyone else');
+  });
+});

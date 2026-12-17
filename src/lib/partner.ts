@@ -274,6 +274,9 @@ export function moveCard(holder: Pick<Clue, 'cards'>, at: number, d: -1 | 1): nu
  * playing)"); `long` false: just who ("the describer", "nobody").
  */
 export function goesToLabel(rules: PartnerRules, to: CardGoesTo, long = true): string {
+  // (A race: nobody describes; the giver's column is the other side, the guesser's the picker's.)
+  if (rules.race && rules.sides && rules.sides !== 'one' && (to === 'giver' || to === 'guesser' || to === 'both'))
+    return { giver: 'the other side', guesser: 'the picker’s side', both: 'both sides' }[to];
   const words = partWords(rules);
   if (to === 'giver' || to === 'guesser') return `the ${lowerWord(words[to])}${long ? ` (${partWho(rules, to)})` : ''}`;
   // ('playing' is a Final's: never on a clue.)

@@ -28,6 +28,7 @@
   } from '../lib/model';
   import {
     lowerWord,
+    manyWord,
     partnerPart,
     partnerRules,
     partWho,
@@ -42,6 +43,7 @@
     tilePoints,
     typedShare,
   } from '../lib/partner';
+  import { nameList } from '../lib/session';
 
   let {
     clue,
@@ -68,12 +70,27 @@
   const words = $derived(partWords(rules));
   const choice = $derived(pointsChoice(rules));
   const safe = $derived(rules.partnerSafe !== false);
+  const sides = $derived<PartnerSides>(rules.sides ?? 'one');
+  /** A race (PartnerRules.race): nobody describes; needs sides. */
+  const race = $derived(!!rules.race && sides !== 'one');
+  /** The guessers buzz in, or a race: one at a time, each their own guess (the Buzzers line's settings count). */
+  const buzzes = $derived(!!rules.buzz || race);
+  /**
+   * More than one can guess: a race, the picker describing to several, or two teams (the picker's side can be several).
+   * The picker guessing alone (one partner, or sides with the partner describing but for two teams) is one.
+   */
+  const manyGuess = $derived(sides !== 'one' && (race || rules.giver === 'picker' || sides === 'teams'));
+  /** The guessers, in the words: "guessers" or (one) "guesser". */
+  const guesserWord = $derived(lowerWord(manyWord(words.guesser, manyGuess)));
+  /** What a miss costs the guesser, in %: the "A wrong guess costs" box's placeholder while it's left out. */
+  const missCost = $derived(race ? Math.max(0, -rules.missed.guesser) : partnerPart(rules) === 'guesser' && safe ? 0 : Math.max(0, -rules.missed.guesser));
   /**
    * The partner's "If it's missed" box (in the column that says "(the partner)") while ☑ The partner never loses points
    * is ticked: it shows what they get (a share below 0 is 0) and only unticking lets it change. The share typed in it
    * stays, for when it's unticked.
    */
-  const safeBox = (when: 'got' | 'missed', r: PartnerRole) => safe && when === 'missed' && r === partnerPart(rules);
+  const safeBox = (when: 'got' | 'missed', r: PartnerRole) =>
+    !(rules.race && rules.sides && rules.sides !== 'one') && safe && when === 'missed' && r === partnerPart(rules);
   /**
    * That box's tooltip. When it's the guesser's, it also says what Solo takes: the picker alone gets the guesser's
    * missed share as typed, since there's no partner to keep at 0.
@@ -91,7 +108,12 @@
       rules.includePicker ? 'the picker can be on the wheel' : '',
       rules.sideScore === 'split' && !rules.rivals ? 'a side splits its points' : '',
       rules.rivals ? 'the others each for themselves' : '',
-      rules.typeGuess ? 'typed guess' : '',
+      race ? 'a race' : '',
+      rules.buzz && !race ? 'the guessers buzz in' : '',
+      buzzes && rules.wrong !== undefined ? `a wrong guess −${rules.wrong}%` : '',
+      buzzes && rules.together && manyGuess ? 'they lose together' : '',
+      buzzes && rules.answererOnly && sides !== 'one' && !rules.rivals ? 'only whoever answered scores' : '',
+      rules.typeGuess && !buzzes ? 'typed guess' : '',
       rules.steal === undefined ? '' : rules.steal ? 'a steal' : 'no steal',
       choice !== (rules.game === 'custom' ? 'custom' : 'game')
         ? `points: ${pointsChoices(rules.game, words.guesser).find((x) => x.value === choice)?.label ?? choice}`
@@ -120,12 +142,13 @@
     ['everyone', 'The picker against everyone else'],
     ['teams', 'Two teams you make when it opens'],
   ];
-  const sides = $derived<PartnerSides>(rules.sides ?? 'one');
   function setSides(to: PartnerSides): void {
     record(`${tile()}: ${SIDES.find(([v]) => v === to)![1].toLowerCase()}`, () => {
       // (Each for themselves is only for the picker against everyone or partners picked: it goes with any other choice.)
       if (to !== 'everyone' && to !== 'pick') delete own().rivals;
       if (to === 'one') {
+        // (A race needs sides.)
+        delete own().race;
         delete own().sides;
         delete own().sideCount;
         delete own().sideScore;
@@ -167,7 +190,58 @@
   }
 
   function setGiver(giver: 'partner' | 'picker'): void {
-    record(`${tile()}: the ${giver} ${game.verb}`, () => (own().giver = giver));
+    record(`${tile()}: the ${giver} ${game.verb}`, () => {
+      // (Out of a race: its points stay, as Custom; a Points choice gets a game's back.)
+      delete own().race;
+      own().giver = giver;
+    });
+  }
+  /** Who describes: nobody, a race. The giver's column is the other side's then, and the race's points go in. */
+  function setRace(): void {
+    record(`${tile()}: a race, nobody describes`, () => {
+      const r = own();
+      r.race = true;
+      r.giver = 'partner';
+      delete r.rivals;
+      delete r.typeGuess;
+      r.got = { giver: 0, guesser: 100 };
+      r.missed = { giver: 0, guesser: 0 };
+      r.points = 'custom';
+      r.wrong ??= 50;
+    });
+  }
+  function setBuzz(on: boolean): void {
+    record(on ? `${tile()}: the guessers buzz in` : `${tile()}: nobody buzzes, you mark who got it`, () => {
+      if (on) {
+        own().buzz = true;
+        delete own().typeGuess;
+      } else delete own().buzz;
+    });
+  }
+  function setWrong(text: string): void {
+    const n = Number(text);
+    const v = text.trim() === '' || !Number.isFinite(n) ? undefined : Math.min(MAX_SHARE, Math.max(0, Math.round(n)));
+    if (v === rules.wrong) return;
+    record(v === undefined ? `${tile()}: a wrong guess costs what a miss does` : `${tile()}: a wrong guess costs ${v}%`, () => {
+      if (v === undefined) delete own().wrong;
+      else own().wrong = v;
+    });
+  }
+  function setTogether(on: boolean): void {
+    record(on ? `${tile()}: the guessers lose together` : `${tile()}: a wrong guess costs only whoever guessed`, () => {
+      if (on) own().together = true;
+      else delete own().together;
+    });
+  }
+  /** When a side gets it: each of them scores in full, they split it, or only whoever answered scores. */
+  function setSideGets(to: string): void {
+    const label = to === 'split' ? 'a side splits its points' : to === 'only' ? 'only whoever answered scores' : 'each of a side scores in full';
+    record(`${tile()}: ${label}`, () => {
+      if (to === 'split') own().sideScore = 'split';
+      else delete own().sideScore;
+      if (to === 'only') own().answererOnly = true;
+      else delete own().answererOnly;
+    });
   }
   function setIncludePicker(on: boolean): void {
     record(on ? `${tile()}: the picker can be on the wheel` : `${tile()}: the picker is left off the wheel`, () => {
@@ -177,8 +251,10 @@
   }
   function setTypeGuess(on: boolean): void {
     record(on ? `${tile()}: the ${lowerWord(words.guesser)} types their guess` : `${tile()}: the ${lowerWord(words.guesser)} says their guess out loud`, () => {
-      if (on) own().typeGuess = true;
-      else delete own().typeGuess;
+      if (on) {
+        own().typeGuess = true;
+        delete own().buzz;
+      } else delete own().typeGuess;
     });
   }
   /** After a miss: as ⚖ Game rules say (left out), the others can steal it, or no steal. */
@@ -211,9 +287,25 @@
       )
       .join(', ');
   }
-  const summary = $derived(
-    `got → ${says(tilePoints(rules, value, true), true) || 'nobody gets points'} · missed → ${says(tilePoints(rules, value, false)) || 'nobody loses points'}${stealOn(rules, app.game.settings) ? `, then a steal: ${formatPoints(value, sym)}` : ''}`,
-  );
+  /** What one wrong guess costs, on this tile: " · wrong guess → −$200" ("each" when they lose together). */
+  const wrongSays = $derived.by(() => {
+    if (!buzzes) return '';
+    const pct = rules.wrong ?? missCost;
+    const cost = Math.round((value * pct) / 100);
+    return ` · wrong guess → ${cost ? `${formatPoints(-cost, sym)}${rules.together && manyGuess ? ' each' : ''}` : 'no points'}`;
+  });
+  const summary = $derived.by(() => {
+    const steal = stealOn(rules, app.game.settings) ? `, then a steal: ${formatPoints(value, sym)}` : '';
+    if (race) {
+      const pts = (x: number) => Math.round((value * x) / 100);
+      const signed = (n: number) => `${n > 0 ? '+' : ''}${formatPoints(n, sym)}`;
+      const win = pts(rules.got.guesser);
+      const lose = pts(rules.got.giver);
+      const none = pts(rules.missed.guesser);
+      return `got → ${rules.answererOnly ? 'whoever answers' : 'the side that gets it'} ${signed(win)}${lose ? `, the other side ${signed(lose)}` : ''} · nobody → ${none ? signed(none) : 'no points'}${wrongSays}${steal}`;
+    }
+    return `got → ${says(tilePoints(rules, value, true), true) || 'nobody gets points'} · missed → ${says(tilePoints(rules, value, false)) || 'nobody loses points'}${wrongSays}${steal}`;
+  });
 </script>
 
 <div class="partner-opts" role="group" aria-label="Partner clue">
@@ -233,8 +325,13 @@
     <div class="who" role="radiogroup" aria-label="Who {game.verb}">
       <span class="lbl">Who {game.verb}:</span>
       {#each GIVERS as g (g)}
-        <label class="check"><input type="radio" name="giver-{clue.id}" checked={rules.giver === g} onchange={() => setGiver(g)} /> the {g}</label>
+        <label class="check"><input type="radio" name="giver-{clue.id}" checked={!race && rules.giver === g} onchange={() => setGiver(g)} /> the {g}</label>
       {/each}
+      {#if sides !== 'one'}
+        <label class="check" title="A race: nobody describes. Both sides try to answer and everyone may buzz; the side of whoever gets it wins."
+          ><input type="radio" name="giver-{clue.id}" checked={race} onchange={() => setRace()} data-partner-race /> nobody: a race</label
+        >
+      {/if}
     </div>
     <label
       class="inline"
@@ -292,12 +389,70 @@
   </div>
   {#if more.open}
     <div class="rules">
+      <!-- 🔔 Buzzers: the guessers buzz in on their phones (always in a race), what a wrong guess costs, losing together,
+           and who of a side scores when it gets it. -->
+      <div class="line" data-partner-buzzers>
+        <span class="icon" aria-hidden="true">🔔</span>
+        <label
+          class="check"
+          title="Once the countdown starts, the buzzers open for the {guesserWord} only, as ⚖ Buzzers open says. Whoever buzzes answers: Enter if they're right, Shift+Enter if they're wrong. Without phone buzzers you pick who answers by their number."
+        >
+          <input type="checkbox" checked={buzzes} disabled={race} onchange={(e) => setBuzz(e.currentTarget.checked)} data-partner-buzz />
+          {race ? 'Everyone buzzes in (a race)' : manyGuess ? `The ${guesserWord} buzz in on their phones` : `The ${guesserWord} buzzes in on their phone`}
+        </label>
+        {#if buzzes}
+          <label
+            class="inline"
+            title="What one wrong guess costs whoever guessed, in % of the tile's value. Only they lose it, and they can't guess again. Left empty: what a miss costs them. A share typed here is taken even with ☑ The partner never loses points."
+          >
+            A wrong guess costs
+            <input
+              type="number"
+              class="count"
+              min="0"
+              max={MAX_SHARE}
+              step="5"
+              value={rules.wrong ?? ''}
+              placeholder={String(missCost)}
+              onchange={(e) => setWrong(e.currentTarget.value)}
+              aria-label="What a wrong guess costs (% of the tile’s value)"
+              data-partner-wrong
+            />%
+          </label>
+          {#if manyGuess}
+            <label
+              class="check"
+              title="Every wrong guess costs each of the guessers what it costs the one who guessed (a race: everyone on their side). The clue goes on until each of them has guessed or passed; then you show the answer."
+            >
+              <input type="checkbox" checked={!!rules.together} onchange={(e) => setTogether(e.currentTarget.checked)} data-partner-together /> The guessers lose
+              together
+            </label>
+          {/if}
+          {#if sides !== 'one' && !rules.rivals}
+            <label
+              class="inline"
+              title="A side of several that gets it: each of them gets its share, or they split it, or only the one who answered gets it (the rest of the side get 0)."
+            >
+              When a side gets it
+              <select
+                value={rules.answererOnly ? 'only' : rules.sideScore === 'split' ? 'split' : 'each'}
+                onchange={(e) => setSideGets(e.currentTarget.value)}
+                data-partner-side-gets
+              >
+                <option value="each">each of them scores in full</option>
+                <option value="split">they split it</option>
+                <option value="only">only whoever answered scores</option>
+              </select>
+            </label>
+          {/if}
+        {/if}
+      </div>
       <div class="line">
         {#if sides === 'one'}
           <label class="check" title="When it's on, the partner wheel can land on the player who picked the tile: then they play it alone">
             <input type="checkbox" checked={!!rules.includePicker} onchange={(e) => setIncludePicker(e.currentTarget.checked)} /> The picker can be on the wheel
           </label>
-        {:else if !rules.rivals}
+        {:else if !rules.rivals && !buzzes}
           <label
             class="check"
             title="Ticked: a side of several shares its part's points (four guessers each get a quarter). Unticked: each of them gets it all."
@@ -307,12 +462,13 @@
         {/if}
         <label
           class="check"
-          title="With phone buzzers, the {lowerWord(
-            words.guesser,
-          )} types their guess in a ✍ box on their phone once the question shows (only you see it). Off: they say it out loud."
+          title={buzzes
+            ? 'They buzz in and say it out loud'
+            : `With phone buzzers, the ${lowerWord(words.guesser)} types their guess in a ✍ box on their phone once the question shows (only you see it). Off: they say it out loud.`}
         >
-          <input type="checkbox" checked={!!rules.typeGuess} onchange={(e) => setTypeGuess(e.currentTarget.checked)} /> The {lowerWord(words.guesser)} types their
-          guess on their phone
+          <input type="checkbox" checked={!!rules.typeGuess && !buzzes} disabled={buzzes} onchange={(e) => setTypeGuess(e.currentTarget.checked)} /> The {lowerWord(
+            words.guesser,
+          )} types their guess on their phone
         </label>
         <label
           class="field"
@@ -328,80 +484,101 @@
         {#if app.screen !== 'play'}<GameRulesLink />{/if}
       </div>
       <div class="line">
-        <label class="field">
-          Points
-          <select value={choice} onchange={(e) => choosePoints(e.currentTarget.value as PartnerPoints)}>
-            {#each pointsChoices(rules.game, words.guesser) as c (c.value)}<option value={c.value}>{c.label}</option>{/each}
-          </select>
-        </label>
-        <table class="shares">
+        {#if !race}
+          <label class="field">
+            Points
+            <select value={choice} onchange={(e) => choosePoints(e.currentTarget.value as PartnerPoints)}>
+              {#each pointsChoices(rules.game, words.guesser) as c (c.value)}<option value={c.value}>{c.label}</option>{/each}
+            </select>
+          </label>
+        {/if}
+        <table class="shares" data-partner-shares>
           <thead>
             <tr>
               <th></th>
-              {#each ROLES as r (r)}<th scope="col">{words[r]} <span class="muted">({whoPlays(r)})</span></th>{/each}
+              {#each ROLES as r (r)}<th scope="col"
+                  >{#if race}{r === 'giver' ? 'The other side' : 'The side that gets it'}{:else}{words[r]} <span class="muted">({whoPlays(r)})</span>{/if}</th
+                >{/each}
             </tr>
           </thead>
           <tbody>
             {#each WHEN as [when, word] (when)}
               <tr>
-                <th scope="row">If it’s {word}:</th>
+                <th scope="row"
+                  >{#if race && when === 'missed'}If nobody gets it:{:else}If it’s {word}:{/if}</th
+                >
                 {#each ROLES as r (r)}
+                  {@const noGiver = race && when === 'missed' && r === 'giver'}
                   {@const held = safeBox(when, r)}
                   <td>
-                    <!-- % of the tile's value (negative: that much is lost). Typing makes the Points Custom. -->
-                    <input
-                      type="number"
-                      min={-MAX_SHARE}
-                      max={MAX_SHARE}
-                      step="5"
-                      value={held ? Math.max(rules[when][r], 0) : rules[when][r]}
-                      disabled={held}
-                      title={held ? heldTitle : undefined}
-                      aria-label="{words[r]}’s share if it’s {word} (% of the tile’s value)"
-                      oninput={(e) => {
-                        const n = typedShare(e.currentTarget.value);
-                        if (n !== null && n !== rules[when][r]) setPartnerShare(clue, when, r, n);
-                      }}
-                      onchange={(e) => (e.currentTarget.value = String(rules[when][r]))}
-                    />%
+                    {#if noGiver}
+                      <input type="number" value="0" disabled title="A race has no describer" aria-label="The other side’s share if nobody gets it" />%
+                    {:else}
+                      <!-- % of the tile's value (negative: that much is lost). Typing makes the Points Custom. -->
+                      <input
+                        type="number"
+                        min={-MAX_SHARE}
+                        max={MAX_SHARE}
+                        step="5"
+                        value={held ? Math.max(rules[when][r], 0) : rules[when][r]}
+                        disabled={held}
+                        title={held ? heldTitle : undefined}
+                        aria-label="{words[r]}’s share if it’s {word} (% of the tile’s value)"
+                        oninput={(e) => {
+                          const n = typedShare(e.currentTarget.value);
+                          if (n !== null && n !== rules[when][r]) setPartnerShare(clue, when, r, n);
+                        }}
+                        onchange={(e) => (e.currentTarget.value = String(rules[when][r]))}
+                      />%{#if race && when === 'missed'}<span class="muted">
+                          (everyone who never guessed)</span
+                        >{:else if when === 'missed' && rules.buzz && rules.rivals && whoPlays(r) === 'each of the others'}<span class="muted">
+                          (who never guessed)</span
+                        >{/if}
+                    {/if}
                   </td>
                 {/each}
               </tr>
             {/each}
           </tbody>
         </table>
-        <div class="col">
-          <label
-            class="check"
-            title="A miss never costs the partner, whichever part they play: as “Who {game.verb}” says, and after ⇄ Swap while playing. Their points are at least 0. Untick it to let the share in their column cost them"
-          >
-            <input type="checkbox" checked={safe} onchange={(e) => setSafe(e.currentTarget.checked)} /> The partner never loses points, whichever part they play
-          </label>
-          <!-- Left blank: the game's words. -->
-          <div class="words" role="group" aria-label="Part words">
-            <span class="lbl">Part words:</span>
-            {#each ROLES as r (r)}
-              <input
-                maxlength={PART_WORD_MAX}
-                placeholder={game[r]}
-                aria-label={r === 'giver' ? 'What the part that gives the clues is called' : 'What the part that answers is called'}
-                value={rules.words?.[r] ?? ''}
-                oninput={(e) => setPartWord(clue, r, e.currentTarget.value)}
-              />
-            {/each}
-          </div>
-        </div>
+        {#if !race}<div class="col">
+            <label
+              class="check"
+              title="A miss never costs the partner, whichever part they play: as “Who {game.verb}” says, and after ⇄ Swap while playing. Their points are at least 0. Untick it to let the share in their column cost them"
+            >
+              <input type="checkbox" checked={safe} onchange={(e) => setSafe(e.currentTarget.checked)} /> The partner never loses points, whichever part they play
+            </label>
+            <!-- Left blank: the game's words. -->
+            <div class="words" role="group" aria-label="Part words">
+              <span class="lbl">Part words:</span>
+              {#each ROLES as r (r)}
+                <input
+                  maxlength={PART_WORD_MAX}
+                  placeholder={game[r]}
+                  aria-label={r === 'giver' ? 'What the part that gives the clues is called' : 'What the part that answers is called'}
+                  value={rules.words?.[r] ?? ''}
+                  oninput={(e) => setPartWord(clue, r, e.currentTarget.value)}
+                />
+              {/each}
+            </div>
+          </div>{/if}
       </div>
     </div>
   {/if}
   <p class="hint">
-    {sides === 'pick' && rules.rivals
-      ? 'When it’s picked, a wheel picks the partners and each plays for themselves against the picker: nobody buzzes, and you mark who got it first.'
-      : sides === 'everyone'
-        ? rules.rivals
-          ? 'When it’s picked, everyone else plays each for themselves against the picker: nobody buzzes, and you mark who got it first.'
-          : 'When it’s picked, the picker plays against everyone else, nobody buzzes, and you send the 🤫 cards after the question shows.'
-        : 'When it’s picked, a wheel picks a partner, nobody buzzes, and you send the 🤫 cards after the question shows.'}
+    {race
+      ? 'When it’s picked, the picker races everyone else to answer: nobody describes, everyone buzzes, and the side of whoever gets it wins.'
+      : buzzes && rules.rivals && sides !== 'one'
+        ? `When it’s picked, the picker ${rules.giver === 'picker' ? game.verb : 'guesses'} and the others race to buzz in and guess. Only whoever gets it scores.`
+        : buzzes
+          ? `When it’s picked, you send the 🤫 cards after the question shows; then the buzzers open for the ${guesserWord}, and whoever buzzes answers.`
+          : sides === 'pick' && rules.rivals
+            ? 'When it’s picked, a wheel picks the partners and each plays for themselves against the picker: nobody buzzes, and you mark who got it first.'
+            : sides === 'everyone'
+              ? rules.rivals
+                ? 'When it’s picked, everyone else plays each for themselves against the picker: nobody buzzes, and you mark who got it first.'
+                : 'When it’s picked, the picker plays against everyone else, nobody buzzes, and you send the 🤫 cards after the question shows.'
+              : 'When it’s picked, a wheel picks a partner, nobody buzzes, and you send the 🤫 cards after the question shows.'}
   </p>
 </div>
 

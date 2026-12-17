@@ -26,6 +26,7 @@ import {
   resultsPath,
   section,
   stageBoxIn,
+  stored,
   toastsIn,
   until,
 } from './helpers.mjs';
@@ -156,6 +157,55 @@ try {
   assertEq(await rivals.count(), 0, 'only with the picker against everyone, or partners picked');
   await sides.selectOption('everyone');
   assertEq(await page.locator('[data-partner-rivals]').inputValue(), 'side', 'another Who plays cleared it');
+  section('The editor’s buzzers and races');
+  /** The clue's rules as the editor saved them. */
+  const savedRules = async () => {
+    const d = await stored(page, 'editorDraft');
+    const g = d?.game ?? d;
+    return g?.rounds?.[0]?.categories?.[3]?.clues?.[0]?.partner ?? null;
+  };
+  const raceRadio = page.locator('[data-partner-race]');
+  await sides.selectOption('one');
+  assertEq(await raceRadio.count(), 0, 'no race with the picker and one partner');
+  await sides.selectOption('everyone');
+  await raceRadio.check();
+  assert(
+    !(await page.getByRole('radio', { name: 'the partner' }).isChecked()) && !(await page.getByRole('radio', { name: 'the picker' }).isChecked()),
+    'a race: neither of the other two radios is ticked',
+  );
+  assertEq(
+    (await page.locator('.partner-opts .money').innerText()).trim(),
+    'got → the side that gets it +$400 · nobody → no points · wrong guess → −$200',
+    'the money line in a race, with what a wrong guess costs',
+  );
+  if ((await page.locator('[data-more-rules]').getAttribute('aria-expanded')) !== 'true') await page.locator('[data-more-rules]').click();
+  const buzzTick = page.locator('[data-partner-buzz]');
+  assert((await buzzTick.isChecked()) && (await buzzTick.isDisabled()), 'a race always buzzes: ticked, and can’t be unticked');
+  const sideGets = page.locator('[data-partner-side-gets]');
+  await sideGets.selectOption('only');
+  await until(async () => (await savedRules())?.answererOnly === true, 'only whoever answered scores, saved');
+  await sideGets.selectOption('split');
+  await until(async () => {
+    const r = await savedRules();
+    return r?.sideScore === 'split' && r?.answererOnly === undefined;
+  }, 'they split it, saved');
+  await sideGets.selectOption('each');
+  await page.getByRole('radio', { name: 'the picker' }).check();
+  await until(async () => (await savedRules())?.race === undefined, 'the picker describing: no race');
+  assert(!(await buzzTick.isChecked()) && !(await buzzTick.isDisabled()), 'out of a race, the buzzers are the clue’s to tick');
+  await buzzTick.check();
+  await until(async () => (await savedRules())?.buzz === true, 'the guessers buzz in, saved');
+  assert((await page.locator('.partner-opts .money').innerText()).includes('wrong guess →'), 'the money line says what a wrong guess costs');
+  assertEq(await page.locator('.partner-opts').getByText('A side of several splits its points').count(), 0, 'no split tick while the clue buzzes');
+  await buzzTick.uncheck();
+  await sides.selectOption('pick');
+  await page.locator('[data-partner-rivals]').selectOption('rivals');
+  assertEq(
+    await page.locator('.partner-opts').getByText('A side of several splits its points').count(),
+    0,
+    'no split tick with each for themselves and partners picked',
+  );
+  await page.locator('[data-partner-rivals]').selectOption('side');
   await sides.selectOption('one');
   await page.getByRole('button', { name: 'Done' }).click();
 

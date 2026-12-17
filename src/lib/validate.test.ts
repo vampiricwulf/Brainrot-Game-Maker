@@ -685,6 +685,23 @@ describe('🤝 partner clues', () => {
   }
   const mine = (game: Game, room = OLD) => validate(game, room).filter((p) => /card|partner/i.test(p.text));
 
+  it('says when partner clues buzz in with phone buzzers off: one, two, none with them on', () => {
+    const { game, round, clue } = partnerGame();
+    setSlideText(clue.cards![0], 'Shrek');
+    const note = (g: Game) => validate(g, OLD).filter((p) => p.text.includes('buzz in') || p.text.includes('buzzes in'));
+    clue.partner!.buzz = true;
+    expect(note(game)).toEqual([
+      { text: 'Partner clues: 1 of them buzzes in, but phone buzzers are off: you’ll pick who answers by their number', tab: 'play', level: 'info' },
+    ]);
+    const two = round.categories[1].clues[1];
+    setClueType(round, two, 'partner');
+    setSlideText(two.cards![0], 'Shrek');
+    Object.assign(two.partner!, { sides: 'everyone', race: true });
+    expect(note(game).map((p) => p.text)).toEqual(['Partner clues: 2 of them buzz in, but phone buzzers are off: you’ll pick who answers by their number']);
+    game.settings.buzzer = true;
+    expect(note(game)).toEqual([]);
+  });
+
   it('warns of an empty card and of a ready-made game with no card, going to the card', () => {
     const { game, round, clue } = partnerGame();
     const card = clue.cards![0];
