@@ -4748,10 +4748,6 @@
   }
 
   /**
-   * One Undo: whichever came last, a score change or a step (an RPG or board-game move, an item, a tile marked played, the
-   * picker, a Players or Final change). Returns what it took back, or null with nothing to undo.
-   */
-  /**
    * An Undo or Redo of a step that changes what the board moves by (its `mover:` part): the round's own roll or spin on
    * screen goes first, as Move by's change puts it away (a movement wheel left up would be a side wheel blocking D).
    */
@@ -4765,6 +4761,10 @@
     }
   }
 
+  /**
+   * One Undo: whichever came last, a score change or a step (an RPG or board-game move, an item, a tile marked played, the
+   * picker, a Players or Final change). Returns what it took back, or null with nothing to undo.
+   */
   function undoOnce(): string | null {
     // (An item being dragged: the drag ends first, as its own step, and that's the one taken back.)
     endStageDrag();
@@ -7495,10 +7495,6 @@
   }
 
   /**
-   * W (and the stage's menu): spin the wheel on screen (a partner clue's on PARTNER UP!), else the first saved one; a
-   * board game whose move is a wheel: that one, as D.
-   */
-  /**
    * Shift+D: Move by, in the board game's turn box (SEVEN-CHANGES-SPEC §1.5), focused with its list open (the controls
    * shown first when H hid them). Not while ✎ Edit board is open (the turn box isn't there), nor while it's greyed.
    */
@@ -7518,6 +7514,10 @@
     }
   }
 
+  /**
+   * W (and the stage's menu): spin the wheel on screen (a partner clue's on PARTNER UP!), else the first saved one; a
+   * board game whose move is a wheel: that one, as D.
+   */
   function wKey(): void {
     // A partner clue's PARTNER UP!: the partner wheel (W again: spin it again); teams, the picker's own team playing
     // it: the member wheel, for who describes.
