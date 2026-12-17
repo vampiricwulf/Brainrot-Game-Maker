@@ -677,7 +677,7 @@ export const awardRowIn = hook('data-award-row');
 export const giveButtonIn = hook('data-award-give');
 /** The award row's red button: ✘ Wrong Ann −$400 when it judges, − Take … when it takes on top (`.award .bad.named`). */
 export const takeButtonIn = hook('data-award-take');
-/** An adventure's box in the host panel: the top row, the pad, the map, the chips and the objects (`.mode-host.rpg`). */
+/** An adventure's box in the host panel: the top row, the pad, the map, the chips and the objects (`.mode-host.rpgbox`). */
 export const rpgBoxIn = hook('data-rpg-box');
 /** The host panel's tools row (`.panel .toolsrow`). */
 export const toolsRowIn = hook('data-tools-row');
