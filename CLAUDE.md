@@ -116,6 +116,26 @@ covers it (`npm run format` and `format:check`); `npm run check`, `npm test` and
 - Still to do: e2e files for it, written as `tests/e2e/`'s are (`helpers.mjs`, with the sites routed to fakes, and
   `api.github.com` too: no test contacts a real one).
 
+## How features are designed here
+
+Read this before proposing, specifying or asking about a feature. The decisions behind it are in the specs in `docs/`
+(each records the owner's answers) and in the session memory's decision files: read the ones for the area first.
+
+- **A toolkit, not a clone.** Hosts forge their own formats. A feature is a general, composable piece (a rule, a
+  setting, a token, a button), never a one-off mode for one game.
+- **Give every variant; the host chooses.** When a rule could reasonably go more than one way (who scores, who loses,
+  who may buzz, what a miss costs), the app offers each as a setting. Don't ask the owner which single one to build.
+- **Set in the editor, overruled live.** A game's rules are set per game, round or clue in the editor, and ⚖ Rules.
+  While hosting, the host has the last word: they pick, overrule and undo. Nothing happens to players that the host
+  didn't set or send.
+- **Fold into what exists.** A new thing goes into the window, setting or concept that already holds its kind (partner
+  clues, tokens, 👥 Players, ⚖ Rules, the Buttons list). No parallel feature, window or tab for one concept.
+- **A new default that changes play is for new games.** Games already saved keep playing as they did.
+- **No sideways scrolling and nothing cut off**, on the host panel, the editor or the phone page, at any supported size.
+- **Asking the owner.** For a short request, first say what you take it to mean and what the app does today, and ask
+  open questions about anything unclear. Offer choices only once the meaning is agreed, and only for what the points
+  above don't already answer. Asked to work out what was meant, look through the app and report a best reading.
+
 ## Decided: don't change these
 
 - No test contacts the real buzzer server, a live room or GitHub. Phone tests start a local `wrangler dev` with
