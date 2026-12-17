@@ -11,7 +11,7 @@
 // in sight with the stage its size; files missing from this computer get a row each saying so.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { clip as makeClip, fixturePage } from './mediafixtures.mjs';
+import { clip as makeClip, fixturePage, noise } from './mediafixtures.mjs';
 import {
   appFile,
   addClassicRounds,
@@ -26,6 +26,7 @@ import {
   inspectorIn,
   roundTabsIn,
   stageBoxIn,
+  toastsIn,
   toolsRowIn,
   resultsPath,
   keepAndLeave,
@@ -1015,6 +1016,28 @@ try {
     await sa.locator(audStage).nth(1).waitFor();
     await sp.locator('.mc .item[aria-label="Stage video 2"] .time', { hasText: '/ 0:08' }).waitFor();
     assert(!(await sp.locator('.mc').innerText()).includes('missing'), 'a video dropped in two windows: its row is a player’s, not a missing file’s');
+    // A stored file that can't be decoded (an .mp4 of noise): the warning as it's dropped, and a row that says so, with
+    // no Open link button (it has no link).
+    await sp.evaluate(
+      (b64) => {
+        const bin = atob(b64);
+        const u = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+        const dt = new DataTransfer();
+        dt.items.add(new File([u], 'broken-zqxw.mp4', { type: 'video/mp4' }));
+        const t = document.querySelector('[data-stage-box]');
+        const r = t.querySelector('.stage').getBoundingClientRect();
+        for (const type of ['dragover', 'drop'])
+          t.dispatchEvent(
+            new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt, clientX: r.left + r.width * 0.5, clientY: r.top + r.height * 0.8 }),
+          );
+      },
+      Buffer.from(noise(50_000)).toString('base64'),
+    );
+    await toastsIn(sp).filter({ hasText: '⚠ This browser may not play that video. Try converting it to MP4 (H.264)' }).first().waitFor();
+    const broken = sp.locator('.mc .item[aria-label="Stage video 3"]');
+    await broken.locator('.msg', { hasText: 'This video won’t play in this browser.' }).waitFor();
+    assert((await broken.getByRole('button').count()) === 0, 'a video that won’t play: a warning as it’s dropped, and its row says so, with no button');
     await svCtx.close();
   }
 

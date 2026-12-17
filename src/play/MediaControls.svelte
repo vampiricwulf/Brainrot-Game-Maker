@@ -96,6 +96,9 @@
         {:else if m.missing}
           <!-- (A file missing from this computer: nothing to open. The editor's 🔗 Replace file… fixes it, after the show.) -->
           <span class="msg">{m.kind === 'audio' ? 'This sound’s' : 'This video’s'} file is missing from this computer.</span>
+        {:else if m.failed && m.kind !== 'youtube' && !m.openUrl}
+          <!-- (A stored file the browser can't play: no link to open, so no button. 🔄 Convert is the editor's, after the show.) -->
+          <span class="msg">{m.kind === 'audio' ? 'This sound won’t play in this browser.' : 'This video won’t play in this browser.'}</span>
         {:else if m.failed}
           <span class="msg">{m.kind === 'youtube' ? "YouTube won't play embedded here." : "Couldn't load this media."}</span>
           <!-- (Plain: the panel's one blue is its blue button.) -->

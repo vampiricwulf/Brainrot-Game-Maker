@@ -2683,6 +2683,9 @@ and its last steps say back to the board, never the round after it.
   (`stageSel.id`), else the slide's own media before a stage item's (`MediaState.stage`: a 📌 pinned stage video comes up
   before a clue's own), the first that isn't a silent loop. A stage item's media row reads "Stage video" / "Stage sound"
   (`SlideView`'s `stage`), numbered when two share it.
+- A row whose media failed: a stored file (no link: no `openUrl`) says "This video won’t play in this browser." ("This
+  sound…" for a sound), with no button; one with a link keeps "Couldn't load this media." and ▶ Open link ↗, YouTube's
+  "YouTube won't play embedded here." and ▶ Open on YouTube ↗.
 - On the stage, clicking a video or a sound's speaker icon plays or pauses it (in dual mode, in the audience window)
   instead of revealing the answer. The host sees ⏸ on a playing sound's icon; the audience sees the plain icon.
 - **Playing now** (`MediaControls.svelte`, under the status line, `aria-label="Playing now"`; MERGES-2-SPEC Area P):
