@@ -94,6 +94,7 @@ import {
   isFileId,
   MAX_PHONES,
   PHONE_PAGE_MAX,
+  PASS_WHO_MAX,
   MEMBER_NAME_MAX,
   ROOM_FILES_MAX,
   WAGER_MAX,
@@ -623,6 +624,9 @@ export class Room {
         return 'close';
       case 'ping':
         if (typeof m.at === 'number') this.deps.toHost({ t: 'pong', at: m.at, serverNow: this.deps.now() });
+        break;
+      case 'unpass':
+        if (typeof m.id === 'string' && typeof m.seatId === 'string') this.unpass(m.id, m.seatId);
         break;
     }
   }
@@ -1704,7 +1708,9 @@ export class Room {
   /**
    * What a press of Pass on this phone can do now (see PhonePass): passing is open while the clue is (closed, armed or
    * answering), until it's answered right or its answer shows; a seat answering, in this opening's buzz order, out of
-   * the clue (teams: this member, moved off a team in it) can't pass, but one that passed can always take it back then.
+   * the clue (teams: this member, moved off a team in it) can't pass, but one that passed can take it back then, unless
+   * the round's passes are final (PassAsk.final). A phone on page 3 or later is also told whether they're final and who
+   * else passed (PhonePass.final, who, n, of).
    */
   private passView(p: Phone): PhonePass | undefined {
     const st = this.s.state;
@@ -1717,7 +1723,7 @@ export class Room {
     const race = this.s.race;
     const out = !!p.member && !!this.s.clueOut?.includes(p.member);
     const can = mine
-      ? open
+      ? open && !ask.final
       : open &&
         !out &&
         !st.lockedOut.includes(seatId) &&
@@ -1729,7 +1735,25 @@ export class Room {
       ...(this.allPassed() ? { all: true as const } : {}),
       ...(mine && st.teams && mine.by ? { by: mine.by, byYou: !!p.member && p.member === mine.member } : {}),
       ...(can ? { can: true as const } : {}),
+      ...((p.page ?? 1) >= 3 ? this.passWho(ask.final === true, seatId) : {}),
     };
+  }
+
+  /** For a page-3 phone of seat `own`: the round's passes are final, and who else passed (PhonePass.final, who, n, of). */
+  private passWho(final: boolean, own: string): Pick<PhonePass, 'final' | 'who' | 'n' | 'of'> {
+    const st = this.s.state;
+    const seats = this.s.passes && st?.pass && this.s.passes.id === st.pass.id ? this.s.passes.seats : undefined;
+    const out: Pick<PhonePass, 'final' | 'who' | 'n' | 'of'> = final ? { final: true } : {};
+    if (!st || !seats) return out;
+    const who: string[] = [];
+    let n = 0;
+    for (const seat of st.seats) {
+      const x = seats[seat.id];
+      if (!x) continue;
+      n++;
+      if (seat.id !== own && who.length < PASS_WHO_MAX) who.push(st.teams && x.by ? `${seat.name} (${x.by})` : seat.name);
+    }
+    return n > 0 ? { ...out, who, n, of: st.seats.length } : out;
   }
 
   /**
@@ -1759,6 +1783,18 @@ export class Room {
     const member = st.teams && p.member ? this.s.members?.[p.member] : undefined;
     if (on) passes.seats[p.seatId] = member && p.member ? { member: p.member, by: member.name } : {};
     else delete passes.seats[p.seatId];
+    this.tellPasses();
+    this.save();
+  }
+
+  /**
+   * The host takes seat `seatId`'s pass back in the round of passes `id` (final or not): its phones can buzz, and pass,
+   * again. In any phase the round exists in, under ⬛ Cover too: it is the host's.
+   */
+  private unpass(id: string, seatId: string): void {
+    const st = this.s.state;
+    if (!st?.pass || st.pass.id !== id || this.s.passes?.id !== id || !this.s.passes.seats[seatId]) return;
+    delete this.s.passes.seats[seatId];
     this.tellPasses();
     this.save();
   }
@@ -2336,7 +2372,8 @@ export function cleanState(x: unknown, files: Record<string, RoomFile> = {}): Ho
     if (Number.isSafeInteger(t.endsAt) && (t.endsAt as number) > 0) extra.timer = { endsAt: t.endsAt as number };
     else if (typeof t.left === 'number' && Number.isFinite(t.left)) extra.timer = { left: Math.max(0, Math.min(3_600_000, Math.round(t.left))) };
   }
-  if (isObj(x.pass) && typeof x.pass.id === 'string' && x.pass.id && x.pass.id.length <= 100) extra.pass = { id: x.pass.id };
+  if (isObj(x.pass) && typeof x.pass.id === 'string' && x.pass.id && x.pass.id.length <= 100)
+    extra.pass = { id: x.pass.id, ...(x.pass.final === true ? { final: true as const } : {}) };
   if (x.over === true) extra.over = true;
   if (extra.over && typeof x.winner === 'string' && ids.has(x.winner)) extra.winner = x.winner;
   if (

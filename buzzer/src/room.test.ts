@@ -13,6 +13,7 @@ import {
   foldLines,
   MAX_PHONES,
   OLD_FILE_LIMITS,
+  PASS_WHO_MAX,
   ROOM_FILES_MAX,
 } from '../../src/lib/buzzproto';
 import { FILE_IDLE_MS, FILE_MAKE_ROOM_MS, FILE_MAX_AGE_MS } from './limits';
@@ -188,7 +189,7 @@ describe('host', () => {
       code: 'BCDF',
       protocol: 1,
       serverNow: 10_000,
-      features: ['teams', 'wagers', 'free', 'color', 'answers', 'cards', 'gifs', 'choices', 'pass', 'sheets', 'results'],
+      features: ['teams', 'wagers', 'free', 'color', 'answers', 'cards', 'gifs', 'choices', 'pass', 'sheets', 'results', 'passfinal'],
     });
     // 'files' only while the server takes card files (index.ts knows its setting and budget), and with it the
     // server's limits.
@@ -196,7 +197,7 @@ describe('host', () => {
     f.room.hostOpen(true);
     expect(f.host[0]).toMatchObject({
       t: 'welcome',
-      features: ['teams', 'wagers', 'free', 'color', 'answers', 'cards', 'files', 'gifs', 'choices', 'pass', 'sheets', 'results'],
+      features: ['teams', 'wagers', 'free', 'color', 'answers', 'cards', 'files', 'gifs', 'choices', 'pass', 'sheets', 'results', 'passfinal'],
       limits: { fileBytes: 4 << 20, roomBytes: 12 << 20, roomFiles: 32 },
     });
     g.send({ t: 'state', state: state({ title: 'New' }) });
@@ -4048,7 +4049,7 @@ describe('passes', () => {
     g.pa.send({ t: 'pass', id: 'c1@1', on: true });
     expect(g.hostLast('passes')).toEqual({ t: 'passes', id: 'c1@1', seats: [{ seatId: 'a' }] });
     expect(g.pa.last('view')!.view.pass).toEqual({ id: 'c1@1', passed: true, can: true });
-    // (The others' phones aren't told.)
+    // (The others' phones aren't told on a page from before.)
     expect(g.pb.last('view')!.view.pass).toEqual({ id: 'c1@1', can: true });
     // The same press again (a double tap): nothing new.
     const n = g.hostAll('passes').length;
@@ -4170,6 +4171,125 @@ describe('passes', () => {
     expect(cleanState({ ...clue(), pass: { id: 'c1@1', extra: 1 } })?.pass).toEqual({ id: 'c1@1' });
   });
 
+  it('cleanState keeps final only as true', () => {
+    expect(cleanState({ ...clue(), pass: { id: 'c1@1', final: true } })?.pass).toEqual({ id: 'c1@1', final: true });
+    expect(cleanState({ ...clue(), pass: { id: 'c1@1', final: 1 } })?.pass).toEqual({ id: 'c1@1' });
+    expect(cleanState({ ...clue(), pass: { id: 'c1@1', final: 'yes' } })?.pass).toEqual({ id: 'c1@1' });
+  });
+
+  /** As game(), the phones on a page that `pages` says (none: a page from before). */
+  const paged = (pages: (number | undefined)[], over: Partial<HostState> = {}) => {
+    const g = setup();
+    g.room.hostOpen();
+    g.send({ t: 'state', state: state(over) });
+    const [pa, pb, pc] = ['pa', 'pb', 'pc'].map((c, i) => {
+      const p = g.phone(c);
+      p.send({ t: 'join', seatId: seats[i].id, ...(pages[i] ? { page: pages[i] } : {}) });
+      return p;
+    });
+    return { ...g, pa, pb, pc };
+  };
+  const final = { id: 'c1@1', final: true as const };
+
+  it('a final pass: the phone can’t take it back, and the host hears nothing new', () => {
+    const g = game();
+    g.send({ t: 'state', state: clue({ pass: final }) });
+    expect(g.pa.last('view')!.view.pass).toEqual({ id: 'c1@1', can: true });
+    g.pa.send({ t: 'pass', id: 'c1@1', on: true });
+    expect(g.hostLast('passes')!.seats).toEqual([{ seatId: 'a' }]);
+    expect(g.pa.last('view')!.view.pass).toEqual({ id: 'c1@1', passed: true });
+    const n = g.hostAll('passes').length;
+    g.pa.send({ t: 'pass', id: 'c1@1', on: false });
+    expect(g.hostAll('passes')).toHaveLength(n);
+    expect(g.room.saved.passes?.seats.a).toBeDefined();
+    g.pa.send({ t: 'buzz', armId: 1 });
+    expect(g.pa.last('result')).toMatchObject({ outcome: 'locked' });
+  });
+
+  it('final leaving the state mid-round gives the take-back again, the pass kept; coming in takes it away', () => {
+    const g = game();
+    g.send({ t: 'state', state: clue({ pass: final }) });
+    g.pa.send({ t: 'pass', id: 'c1@1', on: true });
+    g.send({ t: 'state', state: clue() });
+    expect(g.pa.last('view')!.view.pass).toEqual({ id: 'c1@1', passed: true, can: true });
+    expect(g.hostLast('passes')!.seats).toEqual([{ seatId: 'a' }]);
+    g.send({ t: 'state', state: clue({ pass: final }) });
+    expect(g.pa.last('view')!.view.pass).toEqual({ id: 'c1@1', passed: true });
+  });
+
+  it('a page-3 phone is told the passes are final and who passed; an older page none of it, and still can’t take one back', () => {
+    const g = paged([3, 3, 2]);
+    g.send({ t: 'state', state: clue({ pass: final }) });
+    expect(g.pa.last('view')!.view.pass).toEqual({ id: 'c1@1', can: true, final: true });
+    expect(g.pc.last('view')!.view.pass).toEqual({ id: 'c1@1', can: true });
+    g.pc.send({ t: 'pass', id: 'c1@1', on: true });
+    expect(g.pa.last('view')!.view.pass).toEqual({ id: 'c1@1', can: true, final: true, who: ['Cat'], n: 1, of: 3 });
+    // (Page 2: no list, no final, and the take-back refused all the same.)
+    expect(g.pc.last('view')!.view.pass).toEqual({ id: 'c1@1', passed: true });
+    g.pc.send({ t: 'pass', id: 'c1@1', on: false });
+    expect(g.hostLast('passes')!.seats).toEqual([{ seatId: 'c' }]);
+    g.pa.send({ t: 'pass', id: 'c1@1', on: true });
+    // Its own seat counted in n, not listed in who; the others in the seats' order.
+    expect(g.pa.last('view')!.view.pass).toEqual({ id: 'c1@1', passed: true, final: true, who: ['Cat'], n: 2, of: 3 });
+    expect(g.pb.last('view')!.view.pass).toEqual({ id: 'c1@1', can: true, final: true, who: ['Ann', 'Cat'], n: 2, of: 3 });
+    // A page from before (none sent): none of the four.
+    const h = paged([undefined, 3, 3]);
+    h.send({ t: 'state', state: clue({ pass: final }) });
+    h.pb.send({ t: 'pass', id: 'c1@1', on: true });
+    expect(h.pa.last('view')!.view.pass).toEqual({ id: 'c1@1', can: true });
+  });
+
+  it('a host that sends no final (an older app): take-back works, and page-3 phones still hear who passed', () => {
+    const g = paged([3, 3, 3]);
+    g.send({ t: 'state', state: clue() });
+    g.pa.send({ t: 'pass', id: 'c1@1', on: true });
+    expect(g.pa.last('view')!.view.pass).toEqual({ id: 'c1@1', passed: true, can: true, who: [], n: 1, of: 3 });
+    expect(g.pb.last('view')!.view.pass).toEqual({ id: 'c1@1', can: true, who: ['Ann'], n: 1, of: 3 });
+    g.pa.send({ t: 'pass', id: 'c1@1', on: false });
+    expect(g.pb.last('view')!.view.pass).toEqual({ id: 'c1@1', can: true });
+  });
+
+  it('who lists 24 names at most, n still counts them all', () => {
+    // (More seats passed than a room has phones: a room saved so.)
+    const many = Array.from({ length: 30 }, (_, i) => ({ id: `s${i}`, name: `P${i}`, color: '#ff0000' }));
+    const passed = Object.fromEntries(many.slice(1).map((x) => [x.id, {}]));
+    const g = setup({ ...emptyRoom(), state: clue({ seats: many, pass: final }), passes: { id: 'c1@1', seats: passed } });
+    g.room.hostOpen();
+    const p = g.phone('p0');
+    p.send({ t: 'join', seatId: 's0', page: 3 });
+    const v = p.last('view')!.view.pass!;
+    expect(v.n).toBe(29);
+    expect(v.of).toBe(30);
+    expect(v.who).toHaveLength(PASS_WHO_MAX);
+    expect(v.who?.slice(0, 2)).toEqual(['P1', 'P2']);
+  });
+
+  it('unpass: the host takes a pass back, final or not; the phone can buzz again', () => {
+    const g = paged([3, 3, 3]);
+    g.send({ t: 'state', state: clue({ pass: final }) });
+    g.pa.send({ t: 'pass', id: 'c1@1', on: true });
+    g.pb.send({ t: 'pass', id: 'c1@1', on: true });
+    g.send({ t: 'unpass', id: 'c1@1', seatId: 'a' });
+    expect(g.hostLast('passes')!.seats).toEqual([{ seatId: 'b' }]);
+    expect(g.pa.last('view')!.view.pass).toEqual({ id: 'c1@1', can: true, final: true, who: ['Bob'], n: 1, of: 3 });
+    expect(g.pc.last('view')!.view.pass).toMatchObject({ who: ['Bob'], n: 1 });
+    g.pa.send({ t: 'buzz', armId: 1 });
+    expect(g.pa.last('result')).toMatchObject({ outcome: 'pending' });
+    // Not final: the same.
+    g.send({ t: 'state', state: clue() });
+    g.send({ t: 'unpass', id: 'c1@1', seatId: 'b' });
+    expect(g.hostLast('passes')!.seats).toEqual([]);
+    // A wrong round, a seat that hasn't passed, a malformed message: nothing.
+    g.pc.send({ t: 'pass', id: 'c1@1', on: true });
+    const n = g.hostAll('passes').length;
+    g.send({ t: 'unpass', id: 'c1@0', seatId: 'c' });
+    g.send({ t: 'unpass', id: 'c1@1', seatId: 'a' });
+    g.send({ t: 'unpass', id: 'c1@1', seatId: 7 });
+    g.send({ t: 'unpass', seatId: 'c' });
+    expect(g.hostAll('passes')).toHaveLength(n);
+    expect(g.hostLast('passes')!.seats).toEqual([{ seatId: 'c' }]);
+  });
+
   it('everyone passed: every phone is told (those out of the clue too), until a pass is taken back or the buzzers are reset', () => {
     const g = game();
     g.send({ t: 'state', state: clue({ lockedOut: ['c'] }) });
@@ -4221,6 +4341,35 @@ describe('passes', () => {
     expect(al.last('result')).toMatchObject({ outcome: 'locked' });
     al.send({ t: 'pass', id: 'c1@1', on: false });
     expect(g.hostLast('passes')!.seats).toEqual([]);
+  });
+
+  it('teams: who reads the team and who passed for it; nobody on it takes a final pass back', () => {
+    const g = setup();
+    g.room.hostOpen();
+    const st = (x: Partial<HostState> = {}) =>
+      state({
+        teams: true,
+        seats: [
+          { id: 'a', name: 'Red', color: '#ff0000' },
+          { id: 'b', name: 'Blue', color: '#0000ff' },
+        ],
+        ...x,
+      });
+    g.send({ t: 'state', state: st() });
+    const join = (conn: string, seatId: string, name: string) => {
+      const p = g.phone(conn);
+      p.send({ t: 'join', seatId, name, device: `dev-${conn}`, page: 3 });
+      return p;
+    };
+    const zoe = join('zoe', 'a', 'Zoe');
+    const al = join('al', 'a', 'Al');
+    const bo = join('bo', 'b', 'Bo');
+    g.send({ t: 'state', state: st({ phase: 'armed', armId: 1, clue: { text: 'Q?' }, pass: final }) });
+    zoe.send({ t: 'pass', id: 'c1@1', on: true });
+    expect(bo.last('view')!.view.pass).toEqual({ id: 'c1@1', can: true, final: true, who: ['Red (Zoe)'], n: 1, of: 2 });
+    expect(al.last('view')!.view.pass).toEqual({ id: 'c1@1', passed: true, by: 'Zoe', byYou: false, final: true, who: [], n: 1, of: 2 });
+    al.send({ t: 'pass', id: 'c1@1', on: false });
+    expect(g.hostLast('passes')!.seats).toEqual([{ seatId: 'a', by: 'Zoe' }]);
   });
 });
 

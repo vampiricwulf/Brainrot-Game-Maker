@@ -2462,6 +2462,7 @@ describe('📱 each phone’s own tokens and stats (phoneSheet, sheetsFor, HostS
     expect(sheetsFor(plain, s2, ['a'])).toBeNull();
     expect(hostState(plain, s2, newBuzz(), 0, { sheets: sheetsFor(plain, s2, ['a']) })).not.toHaveProperty('sheets');
     expect(ROOM_FEATURES).toContain('sheets');
+    expect(ROOM_FEATURES).toContain('passfinal');
   });
 
   it('cleanSheets: known fields only, strings clipped, whole counts, rows and bytes capped', () => {
