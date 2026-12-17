@@ -1161,7 +1161,7 @@
       {#if ptBadge && ptGame}
         <!-- Who plays which part, in their colours and in words (colour is never the only sign). Each for themselves, the
            others typing their guesses: ✍ a dot per racer at its end, filled once their guess is in (never the words). -->
-        <div class="dd-badge partner-badge" class:raced={!!raceDots} data-partner-badge>
+        <div class="dd-badge partner-badge" class:raced={!!raceDots} class:beside={!!answering} data-partner-badge>
           <span class="pt-words">
             {#if ptStealOut}
               🔔 Steal! {#each ptStealOut as p, i (p.id)}{i ? ' and ' : ''}<span style:color={p.color}>{p.name}</span>{/each} missed it
@@ -2437,6 +2437,11 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  /* Someone answering on a clue whose guessers buzz in: it stays clear of their plate in the middle of the top band, as
+     .private-badge does (the words give way, …). */
+  .partner-badge.beside {
+    max-width: 560px;
   }
   /* With the racers' ✍ dots: the words give way (…), the dots stay whole at the end. */
   .partner-badge.raced {

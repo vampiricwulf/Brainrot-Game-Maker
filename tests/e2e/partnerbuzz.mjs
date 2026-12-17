@@ -21,7 +21,10 @@ import {
   playerRowsIn,
   resultsPath,
   section,
+  sleep,
   stageBoxIn,
+  startBuzzer,
+  startRoomOn,
   until,
 } from './helpers.mjs';
 
@@ -114,8 +117,13 @@ const game = {
 };
 const packPath = resultsPath('partner-buzz.brainrot');
 writeFileSync(packPath, await packGame(game, {}));
+/** The same game with phone buzzers on. */
+const phoneGame = { ...game, id: 'g_partner_buzz_phones', settings: { ...game.settings, buzzer: true } };
+const phonePath = resultsPath('partner-buzz-phones.brainrot');
+writeFileSync(phonePath, await packGame(phoneGame, {}));
 
 const browser = await launchChromium();
+/** @type {string[]} */
 const errors = [];
 try {
   const page = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
@@ -229,6 +237,99 @@ try {
     [400, -200, -200, -200],
     'Ann wins the race: +$400, the other side 0 more',
   );
+  await page.context().close();
+
+  // ---------- With phones (the local room) ----------
+  section('(b) On phones: the racers buzz in, the describer can’t');
+  const buzzer = await startBuzzer('buzzer-partnerbuzz-');
+  try {
+    const hctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    await hctx.addInitScript((srv) => {
+      try {
+        const p = JSON.parse(localStorage.getItem('jb.prefs') || '{}');
+        if (!p.buzzerServer) localStorage.setItem('jb.prefs', JSON.stringify({ ...p, v: 2, buzzerServer: srv }));
+      } catch {}
+    }, buzzer.base);
+    const hp = await hctx.newPage();
+    hp.on('pageerror', (e) => errors.push(`[host] ${e.message}`));
+    hp.on('dialog', (d) => (errors.push(`[host] dialog: ${d.message()}`), d.accept()));
+    await hp.goto(pathToFileURL(file).href);
+    await openGameFile(hp, phonePath);
+    await hp.getByText(/^Opened “/).waitFor();
+    await editorReady(hp);
+    await hp.getByRole('button', { name: '▶ Play' }).click();
+    await hp.getByRole('button', { name: 'Start game ▶' }).waitFor();
+    const code = await startRoomOn(hp.getByRole('region', { name: 'Phone buzzers' }));
+    /** A phone sat as `name`. @param {string} name */
+    const phone = async (name) => {
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+      const p = await ctx.newPage();
+      p.on('pageerror', (e) => errors.push(`[${name}] ${e.message}`));
+      await p.goto(`${buzzer.base}/${code}`);
+      await p.locator('#seat-list button.seat', { hasText: name }).first().click();
+      await p.locator('#me').getByText(name).waitFor();
+      return p;
+    };
+    const [ann, bob, cat, dan] = [await phone('Ann'), await phone('Bob'), await phone('Cat'), await phone('Dan')];
+    await hp.getByRole('button', { name: 'Start game ▶' }).click();
+    await hp.locator('main.play').waitFor();
+    const hpanel = hostPanelIn(hp);
+    const hbox = hpanel.locator('[data-partner-panel]');
+    const hrows = async () => (await playerRowsIn(hp).allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+    await boardTilesIn(hp).nth(0).click();
+    await hbox.waitFor();
+    const annPicked = hbox.getByRole('button', { name: 'Ann picked it' });
+    if (await annPicked.count()) await annPicked.click();
+    await hp.keyboard.press('n');
+    await until(async () => (await stageBoxIn(hp).locator('[data-partner-badge]').count()) === 1, 'the question is up');
+    // (A moment after the question went up: a key right behind it judges nothing.)
+    await hp.waitForTimeout(1100);
+    // (No cards: the countdown's moment is the question's, so the buzzers open at once.)
+    for (const [p, who] of [
+      [bob, 'Bob'],
+      [cat, 'Cat'],
+      [dan, 'Dan'],
+    ])
+      await until(async () => (await /** @type {import('playwright-core').Page} */ (p).locator('#buzz.armed').count()) === 1, `${who}’s buzzer is open`);
+    assertEq(await ann.locator('#buzz.armed').count(), 0, 'Ann describes: her buzzer stays shut');
+    assert(await until(async () => (await bob.locator('#pass').isVisible()) === true), 'a racer can pass');
+    await bob.locator('#buzz').dispatchEvent('pointerdown');
+    await until(async () => (await hpanel.locator('[data-partner-answering]').count()) === 1, 'Bob’s buzz: he is answering');
+    assertEq((await hpanel.locator('[data-partner-answering]').innerText()).trim(), 'Bob is answering:', 'the 🤝 box says so');
+    const plate = stageBoxIn(hp).locator('.plate', { hasText: 'Bob' });
+    await plate.waitFor();
+    await sleep(400);
+    const [pb, bb] = [await plate.boundingBox(), await stageBoxIn(hp).locator('[data-partner-badge]').boundingBox()];
+    assert(
+      !!pb && !!bb && (bb.x + bb.width <= pb.x || pb.x + pb.width <= bb.x || bb.y + bb.height <= pb.y || pb.y + pb.height <= bb.y),
+      `the stage shows Bob answering, his plate clear of the parts badge (${JSON.stringify([pb, bb])})`,
+    );
+    await hp.keyboard.press('Shift+Enter');
+    await until(async () => (await hrows())[1].includes('✘ −$200'), 'Bob’s chip: ✘ −$200');
+    await until(async () => (await cat.locator('#buzz.armed').count()) === 1, 'the others’ buzzers open again');
+    await sleep(300);
+    assertEq(await bob.locator('#buzz.armed').count(), 0, 'Bob can’t buzz again');
+    await cat.locator('#buzz').dispatchEvent('pointerdown');
+    await until(async () => (await hpanel.locator('[data-partner-answering]').innerText()).includes('Cat'), 'Cat is answering');
+    await hp.keyboard.press('Enter');
+    await until(async () => (await hpanel.locator('[data-judged]').count()) === 1, 'judged');
+    assert((await hrows())[2].includes('✔'), 'Cat gets it');
+    await hp.keyboard.press('Control+z');
+    await until(async () => (await hpanel.locator('[data-judged]').count()) === 0, 'Ctrl+Z: open again');
+    await until(
+      async () => (await cat.locator('#buzz.armed').count()) === 1 && (await dan.locator('#buzz.armed').count()) === 1,
+      'the two who haven’t guessed may buzz',
+    );
+    assert((await hrows())[1].includes('✘ −$200'), 'Bob still ✘ −$200');
+    assertEq(await bob.locator('#buzz.armed').count(), 0, 'Bob still out');
+    await hp.keyboard.press('Shift+Enter');
+    await until(async () => (await hpanel.locator('[data-judged]').count()) === 1, '✘ Missed');
+    for (const p of [ann, bob, cat, dan]) await p.context().close();
+    await hctx.close();
+  } finally {
+    buzzer.stop();
+  }
+
   assertEq(errors, [], 'no errors');
   console.log('Partner buzz passed.');
 } catch (e) {
