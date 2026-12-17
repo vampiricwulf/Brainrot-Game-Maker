@@ -599,30 +599,57 @@ try {
   await buzzedTimes(++n, 'with the keys off it, Space buzzes again');
   assert((await kim.locator('#sound').innerText()).includes('Sound on'), 'and doesn’t press the sound');
 
-  // Desktop layout: a laptop's short window puts the clue beside the button, so nothing scrolls; a big one has them
-  // one above the other, in the middle.
+  // Desktop layout: a window wider than tall puts the question beside the button, at any size, so nothing scrolls: a
+  // laptop's short one, a big one (no wider than 1280px, in the middle), a 4K one (no taller than about 1000px). One
+  // taller than wide has them one above the other.
   const fit = () =>
     kim.evaluate(() => {
-      const r = (id) => document.getElementById(id).getBoundingClientRect();
+      const el = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
+      const r = (id) => el(id).getBoundingClientRect();
       const inside = (b) => b.left >= 0 && b.top >= 0 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5;
-      const b = r('buzz');
+      const [b, k, s] = [r('buzz'), r('keys'), r('s-buzz')];
+      // (The button's middle and its laid-out half: a lit one pulses, and its box with it.)
+      const [bx, by, half] = [b.left + b.width / 2, b.top + b.height / 2, el('buzz').offsetWidth / 2];
       return {
         scroll: document.documentElement.scrollHeight - innerHeight,
         size: Math.round(b.width),
-        mid: Math.round(b.left + b.width / 2 - innerWidth / 2),
+        mid: Math.round(bx - innerWidth / 2),
         shown: ['buzz', 'me', 'keys', 'leave'].every((id) => inside(r(id))),
+        grid: getComputedStyle(el('s-buzz')).display === 'grid',
+        beside: r('clue').right <= bx - half,
+        under: k.top >= by + half && Math.abs(k.left + k.width / 2 - bx) <= 1,
+        wide: Math.round(s.width),
+        off: Math.round(s.left + s.width / 2 - innerWidth / 2),
+        level: Math.round(by - (s.top + s.height / 2)),
+        foot: Math.round(/** @type {Element} */ (document.querySelector('.side.foot')).getBoundingClientRect().bottom),
       };
     });
+  const fitAt = async (width, height) => {
+    await kim.setViewportSize({ width, height });
+    await sleep(250);
+    return fit();
+  };
   const laptop = await fit();
   assert(
-    laptop.scroll <= 0 && laptop.shown && laptop.size >= 450,
-    `1280×720 with a long clue: no scrolling, the button (${laptop.size}px), the hint, the name and score all on screen`,
+    laptop.scroll <= 0 && laptop.shown && laptop.size >= 450 && laptop.grid && laptop.beside,
+    `1280×720 with a long clue: beside the button (${laptop.size}px), no scrolling, the hint (on the question's side), the name and score all on screen`,
   );
-  await kim.setViewportSize({ width: 1920, height: 1080 });
-  const big1080 = await fit();
+  const big1080 = await fitAt(1920, 1080);
   assert(
-    big1080.scroll <= 0 && big1080.shown && big1080.size >= 500 && Math.abs(big1080.mid) <= 2,
-    `1920×1080: the button (${big1080.size}px) in the middle, everything on screen`,
+    big1080.grid && big1080.beside && big1080.scroll <= 0 && big1080.shown && big1080.size >= 500 && big1080.wide <= 1280 && Math.abs(big1080.off) <= 1,
+    `1920×1080: still beside the button (${big1080.size}px), in a block ${big1080.wide}px wide in the middle, everything on screen`,
+  );
+  const big4k = await fitAt(2560, 1440);
+  assert(
+    big4k.grid && big4k.shown && big4k.foot <= 1232 && Math.abs(big4k.level) <= 1,
+    `2560×1440: the name and score don't sink to the bottom (the foot ends at ${big4k.foot})`,
+  );
+  const squarish = await fitAt(1280, 1000);
+  assert(squarish.grid && squarish.beside && squarish.scroll <= 0 && squarish.shown, '1280×1000 (wider than tall, not 4:3): beside the button too');
+  const upright = await fitAt(700, 1000);
+  assert(
+    !upright.grid && Math.abs(upright.mid) <= 2 && upright.size >= 450,
+    `700×1000 (taller than wide): one above the other, the button (${upright.size}px) in the middle`,
   );
   await kim.setViewportSize({ width: 1280, height: 720 });
 
@@ -727,6 +754,17 @@ try {
     (await kim.locator('#answer-keys').innerText()) === 'Enter sends · Shift+Enter for a new line',
     'the answer box takes the keys as it opens (from 🎨 too, where Tab had left them), and says Enter sends',
   );
+  // A big window: the box beside the question, its send button on screen.
+  await kim.setViewportSize({ width: 1920, height: 1080 });
+  await sleep(300);
+  const boxBig = await kim.evaluate(() => {
+    const r = (id) => /** @type {HTMLElement} */ (document.getElementById(id)).getBoundingClientRect();
+    const send = r('answer-send');
+    return { beside: r('answer-form').left >= r('clue').right, send: send.top >= 0 && send.bottom <= innerHeight + 0.5 && send.right <= innerWidth + 0.5 };
+  });
+  assert(boxBig.beside && boxBig.send, 'at 1920×1080 the answer box is beside the question, its send button on screen');
+  await kim.setViewportSize({ width: 1280, height: 720 });
+  await kim.waitForFunction(() => document.activeElement?.id === 'answer-in');
   n = await kimBuzzes();
   await kim.keyboard.type('Blue Nile');
   await kim.keyboard.press('Enter');
@@ -767,6 +805,19 @@ try {
   const coloursSent = () => host.got.slice(colourFrom).filter((m) => m.t === 'color');
   n = await kimBuzzes();
   await openKimAny();
+  const anyLeft = async (width, height) => {
+    await kim.setViewportSize({ width, height });
+    await sleep(300);
+    return kim.evaluate(() => {
+      const r = (id) => /** @type {HTMLElement} */ (document.getElementById(id)).getBoundingClientRect();
+      return r('any').right <= r('buzz').left;
+    });
+  };
+  const anyAt720 = await anyLeft(1280, 720);
+  const anyAt820 = await anyLeft(900, 820);
+  assert(anyAt720 && anyAt820, '＋ Pick any color opens at the left: the whole buzzer shows the colour (1280×720 and 900×820)');
+  await kim.setViewportSize({ width: 1280, height: 720 });
+  await kim.waitForFunction(() => document.activeElement?.id === 'any-sq');
   for (let i = 0; i < 3; i++) await kim.keyboard.press('ArrowUp');
   await kim.keyboard.press('Space');
   await kim.keyboard.press('Tab');
@@ -1588,6 +1639,28 @@ try {
   const png = await gus.screenshot({ path: process.env.SCREENSHOTS ? `${process.env.SCREENSHOTS}/buzzer-landscape.png` : undefined });
   assert(fits.buzz && fits.me && !fits.wide && png.length > 1000, 'held sideways (740×360): the button and the score fit on screen, nothing overflows');
   assert(!fits.broken.length, `held sideways: no word is broken in the middle (${fits.broken.join(', ') || 'none'})`);
+  const tablet = async (width, height) => {
+    await gus.setViewportSize({ width, height });
+    await sleep(300);
+    return gus.evaluate(() => {
+      const el = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
+      const inside = (id) => {
+        const b = el(id).getBoundingClientRect();
+        return b.left >= 0 && b.top >= 0 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5;
+      };
+      return {
+        grid: getComputedStyle(el('s-buzz')).display === 'grid',
+        fits: document.documentElement.scrollHeight <= innerHeight && ['buzz', 'me', 'leave'].every(inside),
+      };
+    });
+  };
+  const [tab1024, tab1180, tabUp] = [await tablet(1024, 768), await tablet(1180, 820), await tablet(768, 1024)];
+  assert(
+    tab1024.grid && tab1024.fits && tab1180.grid && tab1180.fits && !tabUp.grid,
+    `a tablet on its side: the question beside the button, nothing to scroll; held upright, one above the other (${JSON.stringify([tab1024, tab1180, tabUp])})`,
+  );
+  await gus.setViewportSize({ width: 740, height: 360 });
+  await sleep(300);
   setState({ phase: 'lobby', clue: null, answering: null });
 
   // 💠 Each phone's own tokens and stats (tokens spec §8): Ann's phone shows only Ann's rows, rebuilt by the room from the

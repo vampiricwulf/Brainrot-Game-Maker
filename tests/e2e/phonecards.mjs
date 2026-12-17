@@ -414,6 +414,17 @@ try {
     (await cat.evaluate(() => document.documentElement.scrollWidth <= innerWidth)) && (await cat.locator('#cards').boundingBox()).x > 500,
     'side by side on a laptop: the card on the right, nothing wider than the window',
   );
+  await cat.setViewportSize({ width: 1920, height: 1080 });
+  await sleep(300);
+  assert(
+    await cat.evaluate(() => {
+      const r = (id) => /** @type {HTMLElement} */ (document.getElementById(id)).getBoundingClientRect();
+      return r('cards').left >= r('clue').right && document.documentElement.scrollWidth <= innerWidth;
+    }),
+    'a big window (1920×1080): the card still right of the question, nothing wider than the window',
+  );
+  await cat.setViewportSize({ width: 1280, height: 800 });
+  await sleep(300);
   await shot(cat, 'laptop');
   await bob.setViewportSize({ width: 760, height: 390 });
   hostState({ cards: [{ ...card, id: 'pc:c1:1:4' }] });
