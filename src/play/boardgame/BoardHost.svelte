@@ -693,7 +693,7 @@
         {/if}
         <span class="spacer"></span>
         <select
-          class="small"
+          class="small send"
           aria-label="Send to"
           onchange={(e) => {
             const v = e.currentTarget.value;
@@ -889,8 +889,16 @@
   .bh.side [data-move-by] {
     flex: 1 0 100%;
   }
-  /* (Under 640px tall the column has no room for a line above the slot: Move by's line goes to the row's end instead, so
-     the slot stays in sight by the blue button, as .first's one line below.) */
+  /* Under the stage the turn part is at the top of the box: Move by goes after the slot, Steps and ⤺ Move back (before 📍
+     Send … to…), so on a narrow window, where it takes a line, the slot stays first, in sight. */
+  .bh:not(.side) [data-move-by] {
+    order: 1;
+  }
+  .bh:not(.side) .move > :is(.spacer, .send) {
+    order: 2;
+  }
+  /* (Under 640px tall the column beside the stage has no room for a line above the slot: Move by's line goes to the
+     row's end instead, so the slot stays in sight by the blue button, as .first's one line below.) */
   @media (max-height: 640px) {
     .bh.side [data-move-by] {
       order: 1;
