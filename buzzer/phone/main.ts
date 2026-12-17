@@ -72,6 +72,7 @@ import {
   resultKey,
   ddResultLine,
   notInLine,
+  notInLines,
   placeLines,
 } from './lines';
 
@@ -2087,8 +2088,11 @@ function renderBuzz(v: PhoneView): void {
     [cls, big, small] = ['off', '…', 'Buzzed! Checking who was first'];
   } else if (you.lockedOut) {
     // (Out: on another team for this clue; the one they're on now hasn't answered. Not in this question at all, a
-    // tiebreaker's untied player: says so, rather than that they had their go.)
-    [cls, big, small] = [...(judged ?? (['off', 'Wait'] as const)), you.notIn ? notIn : hadGoLine(team, !!you.out, !!pass?.all)];
+    // tiebreaker's untied player: says so, rather than that they had their go. Not in it with a line of its own, a
+    // partner clue's describer: that line, greyed.)
+    const mineNotIn = you.notIn && !judged ? notInLines(v.statusMine ? v.status : null, v.statusSub, team) : null;
+    if (mineNotIn) [cls, big, small] = ['off', mineNotIn.big, mineNotIn.small];
+    else [cls, big, small] = [...(judged ?? (['off', 'Wait'] as const)), you.notIn ? notIn : hadGoLine(team, !!you.out, !!pass?.all)];
   } else if (left > 0) {
     [cls, big, small] = ['locked', 'Too early', `You buzzed before it lit up · wait ${left}s`];
     spoken = 'Wait a moment before buzzing again';

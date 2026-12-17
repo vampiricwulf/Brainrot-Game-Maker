@@ -83,6 +83,15 @@ export const ddResultLine = (team: boolean): string => (team ? 'Your team’s Da
 export const notInLine = (team: boolean): string => (team ? 'Your team isn’t in this one' : 'You’re not in this one');
 
 /**
+ * A seat locked out because it isn't in this one (notIn) that has a line of its own (`own`: the host's status for this
+ * seat, statusMine): that line, with its small line or "You’re not in this one" under it. A partner clue's describer
+ * reads "🗣️ You’re describing!" over "Ann buzzes in to guess". Null with no line of its own (the page's own words).
+ */
+export function notInLines(own: string | null | undefined, sub: string | null | undefined, team: boolean): { big: string; small: string } | null {
+  return own ? { big: own, small: sub || notInLine(team) } : null;
+}
+
+/**
  * Where a seat came once the game is over (PhoneView.final): "You came 2nd of 6" / "with $700" ("🎉" for 1st), a tie
  * "You tied for 1st of 3"; teams, "Your team". Without `of` (a room from before), "You came 2nd".
  */

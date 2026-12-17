@@ -292,6 +292,12 @@ try {
     ])
       await until(async () => (await /** @type {import('playwright-core').Page} */ (p).locator('#buzz.armed').count()) === 1, `${who}’s buzzer is open`);
     assertEq(await ann.locator('#buzz.armed').count(), 0, 'Ann describes: her buzzer stays shut');
+    assert(
+      await until(async () => (await ann.locator('#buzz-big').innerText()) === '🗣️ You’re describing!'),
+      `the describer’s phone reads its own line, not “You’re not in this one” (${await ann.locator('#buzz-big').innerText()} · ${await ann
+        .locator('#buzz-small')
+        .innerText()})`,
+    );
     assert(await until(async () => (await bob.locator('#pass').isVisible()) === true), 'a racer can pass');
     await bob.locator('#buzz').dispatchEvent('pointerdown');
     await until(async () => (await hpanel.locator('[data-partner-answering]').count()) === 1, 'Bob’s buzz: he is answering');

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  notInLines,
   autoSentLine,
   clockLine,
   clockUp,
@@ -347,5 +348,19 @@ describe('sheetRowText and sheetSummary: a seat’s own tokens and stats', () =>
     const role = { kind: 'stat', name: 'Role', value: 'Seer', holder: true } as const;
     expect(sheetGist([wolf, role])).toBe(sheetGist([]));
     expect(sheetGist([role, pot])).toBe(sheetGist([pot]));
+  });
+});
+
+describe('notInLines', () => {
+  it('a seat’s own line, greyed, with its small line or “You’re not in this one”', () => {
+    expect(notInLines('🗣️ You’re describing!', 'Ann buzzes in to guess', false)).toEqual({ big: '🗣️ You’re describing!', small: 'Ann buzzes in to guess' });
+    expect(notInLines('🗣️ You’re describing!', undefined, false)).toEqual({ big: '🗣️ You’re describing!', small: 'You’re not in this one' });
+  });
+  it('none: the page’s own words', () => {
+    expect(notInLines(null, 'x', false)).toBeNull();
+    expect(notInLines('', undefined, true)).toBeNull();
+  });
+  it('teams', () => {
+    expect(notInLines('🗣️ Your team is describing!', undefined, true)).toEqual({ big: '🗣️ Your team is describing!', small: 'Your team isn’t in this one' });
   });
 });
