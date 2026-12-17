@@ -434,7 +434,7 @@ export function startPartner(session: Pick<Session, 'players' | 'currentPickerId
 /** The clue is played by sides (several to a part, or may be). */
 export const sidesOn = (s: Pick<PartnerState, 'sides'>): boolean => !!s.sides && s.sides !== 'one';
 
-type Parts = Pick<PartnerState, 'pickerId' | 'partnerId' | 'giver' | 'pickerSide' | 'partnerSide' | 'sides' | 'rivals' | 'race'>;
+type Parts = Pick<PartnerState, 'pickerId' | 'partnerId' | 'giver' | 'pickerSide' | 'partnerSide' | 'sides' | 'rivals' | 'race' | 'buzz'>;
 
 /**
  * The picker against everyone or against the partners picked, each for themselves (PartnerRules.rivals): the picker
@@ -456,6 +456,17 @@ export function guessersNow(s: Parts): Id[] {
     return [...picker, ...partner];
   }
   return partSides(s).guessers;
+}
+
+/**
+ * What a wrong guess costs `id` on a tile worth `value`, in whole points, 0 or more: the clue's "A wrong guess costs"
+ * share (☑ The partner never loses points doesn't hold it at 0: the host typed it for this), else what a miss costs
+ * them (partnerShares on ✘, so the tick, Solo and a race's missed share are all followed).
+ */
+export function wrongCost(value: number, rules: PartnerRules, s: Parts, id: Id): number {
+  if (rules.wrong !== undefined) return wholePoints((value * rules.wrong) / 100) || 0;
+  const x = partnerShares(value, rules, s, false).find((p) => p.id === id)?.points ?? 0;
+  return Math.max(0, -x);
 }
 
 /** The guessers a wrong guess by `id` costs when they lose together: a race, the others on `id`'s side; else every other guesser. */
@@ -1016,6 +1027,21 @@ export function partnerShares(
   const parts = tilePoints({ ...rules, giver: s.giver }, value, got);
   const solo = wholePoints((value * (got ? Math.max(rules.got.giver, rules.got.guesser) : rules.missed.guesser)) / 100) || 0;
   const players = partnerPlayers(s);
+  if (raceOn(s) && players.length > 1) {
+    // A race (partner-clues spec §25.9): the side of whoever got it gets the side's share (each, split, or the winner
+    // alone), the other side theirs in full; nobody: everyone their missed share. ☑ The partner never loses points isn't
+    // followed.
+    const pts = (x: number) => wholePoints((value * x) / 100) || 0;
+    const open = players.filter((p) => !marked[p.id]);
+    if (!got) return open.map((p) => ({ ...p, points: pts(rules.missed.guesser) }));
+    if (!winners.length) return [];
+    const { picker, partner } = sideIds(s);
+    const W = picker.includes(winners[0]) ? picker : partner;
+    const win = pts(rules.got.guesser);
+    const mine = (id: Id) =>
+      rules.answererOnly ? (winners.includes(id) ? win : 0) : rules.sideScore === 'split' && W.length > 1 ? wholePoints(win / W.length) || 0 : win;
+    return open.map((p) => ({ ...p, points: W.includes(p.id) ? mine(p.id) : pts(rules.got.giver) }));
+  }
   if (rivalsOn(s) && players.length > 1) {
     const rivals = rivalIds(s);
     return players
@@ -1025,7 +1051,15 @@ export function partnerShares(
   // A side of several splits its share when the clue says so (each gets it all, by default).
   const many = (role: PartnerRole) => players.filter((p) => p.role === role).length;
   const share = (role: PartnerRole) => (rules.sideScore === 'split' && many(role) > 1 ? wholePoints(parts[role] / many(role)) || 0 : parts[role]);
-  return players.filter((p) => !marked[p.id]).map((p) => ({ ...p, points: p.role === 'solo' ? solo : share(p.role) }));
+  // (Only whoever answered scores, the clue buzzing: the winner alone gets the guessers' share, in full; the rest of them 0.)
+  const only = got && guessOn(s) && !!rules.answererOnly && winners.length > 0;
+  const guessing = only ? partSides(s).guessers : [];
+  return players
+    .filter((p) => !marked[p.id])
+    .map((p) => ({
+      ...p,
+      points: p.role === 'solo' ? solo : only && guessing.includes(p.id) ? (winners.includes(p.id) ? parts[p.role as PartnerRole] : 0) : share(p.role),
+    }));
 }
 
 /**
@@ -1035,7 +1069,8 @@ export function partnerShares(
 export function partnerVerdict(s: Parts, marks: Record<Id, Mark>): { judged: boolean; got: boolean } {
   const players = partnerPlayers(s);
   // (A side of guessers got it when any of them is marked right.)
-  const guessers = players.filter((p) => p.role !== 'giver');
+  // (A race: both sides guess, so anyone marked right got it.)
+  const guessers = raceOn(s) ? players : players.filter((p) => p.role !== 'giver');
   return { judged: players.length > 0 && players.every((p) => !!marks[p.id]), got: guessers.some((p) => !!marks[p.id]?.right) };
 }
 

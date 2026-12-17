@@ -20,8 +20,28 @@ import {
   signed,
   startPartner,
   swapParts,
+  wrongCost,
+  guessersNow,
 } from './partner';
-import { applyScore, backToBoard, clueMarks, migrateSession, newSession, openClue, redo, toggleUsed, undo, judgePartner, reveal } from './session';
+import {
+  applyScore,
+  backToBoard,
+  clueMarks,
+  clueScored,
+  migrateSession,
+  newSession,
+  openClue,
+  partnerSteal,
+  redo,
+  score,
+  tilePoints,
+  toggleUsed,
+  togetherLost,
+  undo,
+  judgePartner,
+  reveal,
+  wrongGuess,
+} from './session';
 import { phoneStatus } from './buzz';
 
 const REF = { round: 0, cat: 0, row: 1 };
@@ -353,5 +373,296 @@ describe('Misses cost nothing on a partner clue', () => {
     expect(clueMarks(free.session, free.clue.id)).toEqual({});
     judgePartner(free.session, free.g, true, 400);
     expect(clueMarks(free.session, free.clue.id)).toEqual({ b: { right: true, delta: 400 }, a: { right: true, delta: 200 } });
+  });
+});
+
+describe('buzzers, races and selections: the scoring (§25.9, a $400 tile, Ann picked it; Bob, Cat and Dan are the others)', () => {
+  /** Movies $400, Describe it's points (describer 100% / guesser 50% if got; guesser −50% if missed), with `more`. */
+  function play(more: Partial<PartnerRules>) {
+    const g = jeopardyGame();
+    g.players = ['Ann', 'Bob', 'Cat', 'Dan'].map((name, i) => ({ id: name[0].toLowerCase(), name, color: ['#e6194b', '#3cb44b', '#4363d8', '#f58231'][i] }));
+    const r = g.rounds[0] as BoardRound;
+    r.categories[0].title = 'Movies';
+    const clue = r.categories[0].clues[1];
+    clue.type = 'partner';
+    setPartnerGame(clue, 'describe');
+    Object.assign(clue.partner!, more);
+    setSlideText(clue.answerSlide, 'Shrek');
+    const session = newSession(g);
+    session.currentPickerId = 'a';
+    openClue(session, REF, g);
+    const s = session.partner!;
+    s.stage = 'live';
+    const marks = () => clueMarks(session, s.clue, s.at ?? 0);
+    /** Each player's mark: [right, delta], or null with none. */
+    const marked = () => Object.fromEntries(['a', 'b', 'c', 'd'].map((id) => [id, marks()[id] ? [marks()[id].right, marks()[id].delta] : null]));
+    const totals = () => Object.fromEntries(['a', 'b', 'c', 'd'].map((id) => [id, score(session, id)]));
+    return { g, clue, session, s, marks, marked, totals };
+  }
+  /** (b) Ann describes, the others each for themselves, the guessers buzz in. */
+  const b = (more: Partial<PartnerRules> = {}) => play({ sides: 'everyone', rivals: true, giver: 'picker', buzz: true, ...more });
+  /** (c) Bob, Cat and Dan describe as one side, Ann guesses alone, she buzzes in. */
+  const c = (more: Partial<PartnerRules> = {}) => play({ sides: 'everyone', giver: 'partner', buzz: true, ...more });
+  /** (a) A race, Ann against Bob, Cat and Dan: the side that gets it 100%, the other side 0%, nobody 0%, wrong 50%. */
+  const race = (more: Partial<PartnerRules> = {}) =>
+    play({
+      sides: 'everyone',
+      race: true,
+      giver: 'partner',
+      got: { giver: 0, guesser: 100 },
+      missed: { giver: 0, guesser: 0 },
+      points: 'custom',
+      wrong: 50,
+      ...more,
+    });
+
+  describe('wrongCost', () => {
+    it('left out: what a miss costs that guesser (the tick followed); set: the share, even with the tick', () => {
+      const t = b();
+      expect(wrongCost(400, t.clue.partner!, t.s, 'b')).toBe(0);
+      expect(wrongCost(400, { ...t.clue.partner!, partnerSafe: false }, t.s, 'b')).toBe(200);
+      expect(wrongCost(400, { ...t.clue.partner!, wrong: 50 }, t.s, 'b')).toBe(200);
+      expect(wrongCost(400, { ...t.clue.partner!, wrong: 0 }, t.s, 'b')).toBe(0);
+      const one = c();
+      expect(wrongCost(400, one.clue.partner!, one.s, 'a')).toBe(200);
+      const r = race({ wrong: undefined, missed: { giver: 0, guesser: -25 } });
+      expect(wrongCost(400, r.clue.partner!, r.s, 'c')).toBe(100);
+    });
+  });
+
+  describe('(b) Ann describes, the others each for themselves, the guessers buzz in', () => {
+    it('Cat buzzes, right: Ann +$400, Cat ✔ +$200 and picks next, Bob and Dan ✘ 0', () => {
+      const t = b();
+      judgePartner(t.session, t.g, true, 400, undefined, 'c');
+      expect(t.marked()).toEqual({ a: [true, 400], b: [false, 0], c: [true, 200], d: [false, 0] });
+      expect(t.session.currentPickerId).toBe('c');
+    });
+
+    it('Bob wrong: ✘ 0 (the tick keeps it at 0), or −$200 with 50%; the others still in; a second wrong guess gives nothing', () => {
+      const t = b();
+      expect(wrongGuess(t.session, t.g, 'b', 400).map((e) => [e.playerId, e.delta, e.right])).toEqual([['b', 0, false]]);
+      expect(t.marked()).toEqual({ a: null, b: [false, 0], c: null, d: null });
+      expect(wrongGuess(t.session, t.g, 'b', 400)).toEqual([]);
+      const w = b({ wrong: 50 });
+      wrongGuess(w.session, w.g, 'b', 400);
+      expect(w.marked()).toEqual({ a: null, b: [false, -200], c: null, d: null });
+      // …then Cat right.
+      judgePartner(w.session, w.g, true, 400, undefined, 'c');
+      expect(w.marked()).toEqual({ a: [true, 400], b: [false, -200], c: [true, 200], d: [false, 0] });
+    });
+
+    it('all three wrong: each −$200, and the last gives Ann her missed share in the same step', () => {
+      const t = b({ wrong: 50 });
+      wrongGuess(t.session, t.g, 'b', 400);
+      wrongGuess(t.session, t.g, 'c', 400);
+      const last = wrongGuess(t.session, t.g, 'd', 400);
+      expect(last.map((e) => e.playerId)).toEqual(['d', 'a']);
+      expect(new Set(last.map((e) => e.batchId)).size).toBe(1);
+      expect(t.marked()).toEqual({ a: [false, 0], b: [false, -200], c: [false, -200], d: [false, -200] });
+      // (The describer's missed share −25%: Ann is the picker, the tick doesn't cover her.)
+      const m = b({ wrong: 50, missed: { giver: -25, guesser: -50 }, points: 'custom' });
+      for (const id of ['b', 'c', 'd']) wrongGuess(m.session, m.g, id, 400);
+      expect(m.marked()).toEqual({ a: [false, -100], b: [false, -200], c: [false, -200], d: [false, -200] });
+    });
+
+    it('nobody buzzes; ✘ Missed: everyone ✘ 0', () => {
+      const t = b();
+      judgePartner(t.session, t.g, false, 400);
+      expect(t.marked()).toEqual({ a: [false, 0], b: [false, 0], c: [false, 0], d: [false, 0] });
+    });
+
+    it('lose together: Bob wrong costs Cat and Dan the same, with no mark; then Dan right, or Cat wrong and ✘ Missed', () => {
+      const t = b({ wrong: 50, together: true });
+      const ev = wrongGuess(t.session, t.g, 'b', 400);
+      expect(ev.map((e) => [e.playerId, e.delta, e.clueId, e.together])).toEqual([
+        ['b', -200, t.s.clue, undefined],
+        ['c', -200, undefined, t.s.clue],
+        ['d', -200, undefined, t.s.clue],
+      ]);
+      expect(t.marked()).toEqual({ a: null, b: [false, -200], c: null, d: null });
+      expect(togetherLost(t.session, t.s.clue, t.s.at)).toEqual({ c: -200, d: -200 });
+      const then = structuredClone(t.session);
+      judgePartner(t.session, t.g, true, 400, undefined, 'd');
+      expect(t.marked()).toEqual({ a: [true, 400], b: [false, -200], c: [false, 0], d: [true, 200] });
+      expect(t.totals()).toEqual({ a: 400, b: -200, c: -200, d: 0 });
+      // …or Cat wrong, Dan passes, ✘ Missed.
+      t.session.scoreLog = then.scoreLog;
+      t.session.currentPickerId = 'a';
+      wrongGuess(t.session, t.g, 'c', 400);
+      judgePartner(t.session, t.g, false, 400);
+      expect(t.marked()).toEqual({ a: [false, 0], b: [false, -200], c: [false, -200], d: [false, 0] });
+      expect(t.totals()).toEqual({ a: 0, b: -400, c: -400, d: -400 });
+    });
+  });
+
+  describe('(c) Bob, Cat and Dan describe, Ann guesses alone and buzzes in', () => {
+    it('Ann right: each in full, or they split it', () => {
+      const t = c();
+      judgePartner(t.session, t.g, true, 400, undefined, 'a');
+      expect(t.marked()).toEqual({ a: [true, 200], b: [true, 400], c: [true, 400], d: [true, 400] });
+      const s = c({ sideScore: 'split' });
+      judgePartner(s.session, s.g, true, 400, undefined, 'a');
+      expect(s.marked()).toEqual({ a: [true, 200], b: [true, 133], c: [true, 133], d: [true, 133] });
+    });
+
+    it('Ann wrong ends it: her missed share (or 100%), the describers ✘ 0 (or −$100 each, the tick off)', () => {
+      const t = c();
+      const ev = wrongGuess(t.session, t.g, 'a', 400);
+      expect(new Set(ev.map((e) => e.batchId)).size).toBe(1);
+      expect(t.marked()).toEqual({ a: [false, -200], b: [false, 0], c: [false, 0], d: [false, 0] });
+      const all = c({ wrong: 100 });
+      wrongGuess(all.session, all.g, 'a', 400);
+      expect(all.marked()).toEqual({ a: [false, -400], b: [false, 0], c: [false, 0], d: [false, 0] });
+      const lose = c({ missed: { giver: -25, guesser: -50 }, points: 'custom', partnerSafe: false });
+      wrongGuess(lose.session, lose.g, 'a', 400);
+      expect(lose.marked()).toEqual({ a: [false, -200], b: [false, -100], c: [false, -100], d: [false, -100] });
+    });
+
+    it('Ann passes; ✘ Missed: −$200, the describers ✘ 0', () => {
+      const t = c();
+      judgePartner(t.session, t.g, false, 400);
+      expect(t.marked()).toEqual({ a: [false, -200], b: [false, 0], c: [false, 0], d: [false, 0] });
+    });
+
+    it('the describers each for themselves, Ann right on Cat’s clue: Cat +$400, Bob and Dan ✘ 0', () => {
+      const t = c({ rivals: true });
+      judgePartner(t.session, t.g, true, 400, undefined, 'c');
+      expect(t.marked()).toEqual({ a: [true, 200], b: [false, 0], c: [true, 400], d: [false, 0] });
+    });
+
+    it('a describer can’t guess wrong', () => {
+      const t = c();
+      expect(wrongGuess(t.session, t.g, 'b', 400)).toEqual([]);
+    });
+  });
+
+  describe('(a) a race, Ann against Bob, Cat and Dan', () => {
+    it('Cat right: her side each in full, split, or only her; Ann ✘ 0; Cat picks next', () => {
+      const t = race();
+      judgePartner(t.session, t.g, true, 400, undefined, 'c');
+      expect(t.marked()).toEqual({ a: [false, 0], b: [true, 400], c: [true, 400], d: [true, 400] });
+      expect(t.session.currentPickerId).toBe('c');
+      const s = race({ sideScore: 'split' });
+      judgePartner(s.session, s.g, true, 400, undefined, 'c');
+      expect(s.marked()).toEqual({ a: [false, 0], b: [true, 133], c: [true, 133], d: [true, 133] });
+      const o = race({ answererOnly: true });
+      const ev = judgePartner(o.session, o.g, true, 400, undefined, 'c');
+      expect(o.marked()).toEqual({ a: [false, 0], b: [true, 0], c: [true, 400], d: [true, 0] });
+      // (🎁 None for the losing side, nor for Cat's side-mates.)
+      expect(Object.fromEntries(ev.map((e) => [e.playerId, !!e.noReward]))).toEqual({ a: true, b: true, c: false, d: true });
+      // (Without a winner, ✔ gives nothing.)
+      expect(judgePartner(race().session, race().g, true, 400)).toEqual([]);
+    });
+
+    it('Ann right: +$400 and she keeps the board; the other side ✘ 0, or −$100 at −25%', () => {
+      const t = race();
+      const ev = judgePartner(t.session, t.g, true, 400, undefined, 'a');
+      expect(t.marked()).toEqual({ a: [true, 400], b: [false, 0], c: [false, 0], d: [false, 0] });
+      expect(t.session.currentPickerId).toBe('a');
+      expect(ev[0].reason).toBe('Jeopardy! · Movies $400 (partner clue: a race, Ann got it first)');
+      const l = race({ got: { giver: -25, guesser: 100 } });
+      judgePartner(l.session, l.g, true, 400, undefined, 'a');
+      expect(l.marked()).toEqual({ a: [true, 400], b: [false, -100], c: [false, -100], d: [false, -100] });
+    });
+
+    it('Bob wrong, then Cat right: each in full, or split (Bob’s third goes to nobody)', () => {
+      const t = race();
+      wrongGuess(t.session, t.g, 'b', 400);
+      expect(t.marked()).toEqual({ a: null, b: [false, -200], c: null, d: null });
+      judgePartner(t.session, t.g, true, 400, undefined, 'c');
+      expect(t.marked()).toEqual({ a: [false, 0], b: [false, -200], c: [true, 400], d: [true, 400] });
+      const s = race({ sideScore: 'split' });
+      wrongGuess(s.session, s.g, 'b', 400);
+      judgePartner(s.session, s.g, true, 400, undefined, 'c');
+      expect(s.marked()).toEqual({ a: [false, 0], b: [false, -200], c: [true, 133], d: [true, 133] });
+    });
+
+    it('lose together: Bob wrong costs his side, never Ann; Ann wrong costs only her', () => {
+      const t = race({ together: true });
+      wrongGuess(t.session, t.g, 'b', 400);
+      expect(t.totals()).toEqual({ a: 0, b: -200, c: -200, d: -200 });
+      expect(t.marked()).toEqual({ a: null, b: [false, -200], c: null, d: null });
+      const a = race({ together: true });
+      wrongGuess(a.session, a.g, 'a', 400);
+      expect(a.totals()).toEqual({ a: -200, b: 0, c: 0, d: 0 });
+    });
+
+    it('all four wrong: each −$200; ✘ Missed with nobody buzzing: everyone ✘ 0; the reasons', () => {
+      const t = race();
+      let last: ReturnType<typeof wrongGuess> = [];
+      for (const id of ['a', 'b', 'c', 'd']) last = wrongGuess(t.session, t.g, id, 400);
+      expect(last.map((e) => e.playerId)).toEqual(['d']);
+      expect(last[0].reason).toBe('Jeopardy! · Movies $400 (partner clue: Dan guessed wrong)');
+      expect(t.marked()).toEqual({ a: [false, -200], b: [false, -200], c: [false, -200], d: [false, -200] });
+      const m = race();
+      const ev = judgePartner(m.session, m.g, false, 400);
+      expect(m.marked()).toEqual({ a: [false, 0], b: [false, 0], c: [false, 0], d: [false, 0] });
+      expect(ev[0].reason).toBe('Jeopardy! · Movies $400 (partner clue: a race, nobody got it)');
+    });
+
+    it('partnerVerdict: got when anyone is marked right (both sides guess)', () => {
+      const t = race();
+      judgePartner(t.session, t.g, true, 400, undefined, 'a');
+      expect(partnerVerdict(t.s, t.marks())).toEqual({ judged: true, got: true });
+    });
+
+    it('the last wrong guess with someone left out and a steal on marks the guesser’s event steal; with nobody left out, nothing', () => {
+      const t = race({ steal: true });
+      t.s.sideOut = ['d'];
+      t.s.partnerSide = (t.s.partnerSide ?? []).filter((x) => x !== 'd');
+      expect(guessersNow(t.s)).toEqual(['a', 'b', 'c']);
+      let last: ReturnType<typeof wrongGuess> = [];
+      for (const id of ['a', 'b', 'c']) last = wrongGuess(t.session, t.g, id, 400);
+      expect(last[0].steal).toBe(true);
+      expect(partnerSteal(t.session)).toEqual({ out: ['b', 'c', 'a'] });
+      const n = race({ steal: true });
+      for (const id of ['a', 'b', 'c', 'd']) last = wrongGuess(n.session, n.g, id, 400);
+      expect(last[0].steal).toBeUndefined();
+      expect(partnerSteal(n.session)).toBeNull();
+    });
+  });
+
+  describe('the steps', () => {
+    it('one undo takes a wrong guess back with the shared losses and the ✘ Missed it caused', () => {
+      const t = c({ together: true, wrong: 50 });
+      wrongGuess(t.session, t.g, 'a', 400);
+      undo(t.session);
+      expect(t.marked()).toEqual({ a: null, b: null, c: null, d: null });
+      const r = race({ together: true });
+      wrongGuess(r.session, r.g, 'b', 400);
+      undo(r.session);
+      expect(r.totals()).toEqual({ a: 0, b: 0, c: 0, d: 0 });
+    });
+
+    it('Misses cost nothing: a 0 with the cost at stake, and no shared losses', () => {
+      const t = b({ wrong: 50, together: true });
+      t.g.settings.missesFree = true;
+      const ev = wrongGuess(t.session, t.g, 'b', 400);
+      expect(ev.map((e) => [e.playerId, e.delta, e.stake, e.right])).toEqual([['b', 0, 200, false]]);
+    });
+
+    it('⚖ Negative scores off: nothing taken below 0, still a mark', () => {
+      const t = b({ wrong: 50, together: true });
+      t.g.settings.allowNegativeScores = false;
+      const ev = wrongGuess(t.session, t.g, 'b', 400);
+      expect(ev.map((e) => [e.playerId, e.delta])).toEqual([['b', 0]]);
+      expect(t.marked().b).toEqual([false, 0]);
+    });
+
+    it('clueScored is true with only a shared loss, and tilePoints counts it', () => {
+      const t = b({ wrong: 50, together: true });
+      wrongGuess(t.session, t.g, 'b', 400);
+      t.session.scoreLog.find((e) => e.playerId === 'b')!.undone = true;
+      expect(clueScored(t.session, t.s.clue)).toBe(true);
+      expect(t.session.scoreLog.filter((e) => tilePoints(e, t.s.clue)).length).toBe(3);
+    });
+
+    it('a wrong guess does nothing on a clue that doesn’t buzz, before the question, or for one already marked', () => {
+      const t = play({ sides: 'everyone', giver: 'picker' });
+      expect(wrongGuess(t.session, t.g, 'b', 400)).toEqual([]);
+      const p = b();
+      p.s.stage = 'pick';
+      expect(wrongGuess(p.session, p.g, 'b', 400)).toEqual([]);
+    });
   });
 });

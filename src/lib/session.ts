@@ -14,6 +14,12 @@ import {
   rivalIds,
   rivalPart,
   rivalsOn,
+  raceOn,
+  sideIds,
+  guessOn,
+  guessersNow,
+  guessMates,
+  wrongCost,
   syncSides,
   partnerPlayers,
   partnerReason,
@@ -929,7 +935,7 @@ export function questionNext(session: Session, game: Game, clue: Clue): 'slide' 
 
 /** Points were given (and not undone) for this clue: an award, or what its tile's own wheel or dice gave. */
 export function clueScored(session: Session, clueId: string): boolean {
-  return session.scoreLog.some((e) => !e.undone && (e.clueId === clueId || e.toolTile === clueId));
+  return session.scoreLog.some((e) => !e.undone && (e.clueId === clueId || e.toolTile === clueId || e.together === clueId));
 }
 
 /**
@@ -1143,18 +1149,27 @@ export function judgePartner(session: Session, game: Game, got: boolean, value: 
   const marks = clueMarks(session, s.clue, s.at ?? 0);
   // Each for themselves: who got it (the one pressed, else any of the others marked right on it already).
   const rivals = !roles.solo && rivalsOn(s) ? rivalIds(s) : null;
-  const winners = rivals ? (winner && rivals.includes(winner) ? [winner] : rivals.filter((id) => marks[id]?.right)) : [];
-  if (rivals && got && !winners.length) return [];
-  const race = rivals && got ? rivalPart(s) : undefined;
+  // A race, or a clue whose guessers buzz in: who got it is one of the guessers (both sides, in a race).
+  const racing = !m && !roles.solo && raceOn(s);
+  const only = !m && !roles.solo && !rivals && !racing && guessOn(s) && !!rules.answererOnly;
+  const pool = rivals ?? (!m && !roles.solo && (racing || guessOn(s)) ? guessersNow(s) : null);
+  const winners = pool ? (winner && pool.includes(winner) ? [winner] : pool.filter((id) => marks[id]?.right)) : [];
+  if ((rivals || racing || only) && got && !winners.length) return [];
+  // (A race: the side of whoever got it.)
+  const winSide = racing && got ? (sideIds(s).picker.includes(winners[0]) ? sideIds(s).picker : sideIds(s).partner) : null;
+  const firstPart = rivals && got ? rivalPart(s) : undefined;
   const sides = !m && sidesOn(s) && !roles.solo ? partSides(s) : null;
   // (Each for themselves, got: the picker and whoever got it, "Ann drew, Bob guessed it first".)
-  const parts = sides && race ? (race === 'guesser' ? { givers: sides.givers, guessers: winners } : { givers: winners, guessers: sides.guessers }) : sides;
+  const parts =
+    sides && firstPart ? (firstPart === 'guesser' ? { givers: sides.givers, guessers: winners } : { givers: winners, guessers: sides.guessers }) : sides;
   const names = m
     ? { giver: m.name, guesser: name(s.pickerId) }
     : parts
       ? { giver: all(parts.givers), guesser: all(parts.guessers), solo: false }
       : { giver: name(roles.giver), guesser: name(roles.guesser), solo: roles.solo };
-  const reason = `${clueReason(game, ref)} (${partnerReason(rules, names, race)})`;
+  const reason = racing
+    ? `${clueReason(game, ref)} (partner clue: a race, ${got ? `${name(winners[0])} got it first` : 'nobody got it'})`
+    : `${clueReason(game, ref)} (${partnerReason(rules, names, firstPart)})`;
   const events: ScoreEvent[] = [];
   // Misses cost nothing: a miss takes nobody's points (as "No penalty"), each 0 keeping what their share would have taken.
   const free = !got && missesFreeNow(game, session);
@@ -1162,16 +1177,32 @@ export function judgePartner(session: Session, game: Game, got: boolean, value: 
   for (const { id, points } of partnerShares(value, noLoss(rules, free), s, got, marks, winners)) {
     const scored = points ? applyScore(session, game, [id], points, reason, s.clue, false, batchId) : [];
     const stake = free && lost[id] < 0 ? -lost[id] : undefined;
-    // (Each for themselves: the others who didn't get it lost the race, marked wrong, never as getting it.)
-    const right = got && !(rivals?.includes(id) && !winners.includes(id));
+    // (Each for themselves: the others who didn't get it lost the race, marked wrong, never as getting it. A race: the
+    // other side lost it.)
+    const right = got && !(rivals?.includes(id) && !winners.includes(id)) && !(winSide && !winSide.includes(id));
     events.push(...(scored.length ? scored : logZero(session, [id], reason, s.clue, right, batchId, stake)));
   }
   // 🎁 Got it: the clue's reward for whoever guessed it (with sides, everyone guessing; each for themselves, whoever got
-  // it first, or the picker when the others describe), never for whoever described it, now or switched later.
+  // it first, or the picker when the others describe), never for whoever described it, now or switched later. A race's
+  // losing side, and with "only whoever answered scores" the winner's side-mates, get none either.
   stampNoReward(session, events);
+  if (got && (winSide || only)) {
+    const mates = only
+      ? partSides(s).guessers.filter((id) => !winners.includes(id))
+      : rules.answererOnly && winSide
+        ? winSide.filter((id) => !winners.includes(id))
+        : [];
+    stampNoReward(
+      session,
+      events.filter((e) => (winSide ? !winSide.includes(e.playerId) : false) || mates.includes(e.playerId)),
+      true,
+    );
+  }
   if (got) attachGains(session, game, events, s.at ?? 0, notes);
-  // (Each for themselves, the others guessing: whoever got it picks next.)
-  const guesser = race === 'guesser' ? winners[0] : roles.guesser;
+  // (Each for themselves, the others guessing: whoever got it picks next; so does the winner of a race, and a guesser
+  // named as getting it on a clue that buzzes.)
+  const named = !rivals && !!winner && winners[0] === winner;
+  const guesser = racing || named || firstPart === 'guesser' ? winners[0] : roles.guesser;
   if (
     got &&
     events.length &&
@@ -1187,6 +1218,55 @@ export function judgePartner(session: Session, game: Game, got: boolean, value: 
   const two = partnerPlayers(s).map((x) => x.id);
   if (!got && events.length && stealOn(rules, game.settings) && session.players.some((p) => !two.includes(p.id))) for (const e of events) e.steal = true;
   return events;
+}
+
+/**
+ * A wrong guess on the open partner clue that buzzes or races (partner-clues spec §25.9): `id` (a guesser with no mark on
+ * it yet) is marked ✘ and loses wrongCost; with "the guessers lose together", so does each of guessMates, as `together`
+ * events (no clueId: no mark). When no guesser is left who could still guess (each has a mark), everyone else gets
+ * ✘ Missed in the same step (judgePartner). One undo step (`batchId`). Returns the events; none when it doesn't apply.
+ */
+export function wrongGuess(session: Session, game: Game, id: Id, value: number, batchId = newId()): ScoreEvent[] {
+  const s = session.partner;
+  const ref = session.currentClue;
+  const clue = ref ? getClue(game, ref)?.clue : undefined;
+  if (session.phase !== 'clue' || !s || !ref || !clue || clue.id !== s.clue || s.stage === 'pick' || !guessOn(s)) return [];
+  if (!guessersNow(s).includes(id) || clueMarks(session, s.clue, s.at ?? 0)[id]) return [];
+  const rules = partnerRules(clue);
+  const cost = wrongCost(value, rules, s, id);
+  // Misses cost nothing: nothing taken, the cost kept as what was at stake.
+  const free = missesFreeNow(game, session);
+  const who = playerName(session, id);
+  const reason = `${clueReason(game, ref)} (partner clue: ${who} guessed wrong)`;
+  const taken = cost && !free ? applyScore(session, game, [id], -cost, reason, s.clue, false, batchId) : [];
+  const own = taken.length ? taken : logZero(session, [id], reason, s.clue, false, batchId, free && cost ? cost : undefined);
+  const events = [...own];
+  if (rules.together && cost && !free) {
+    const shared = `${clueReason(game, ref)} (partner clue: ${who} guessed wrong, the guessers lose together)`;
+    for (const mate of guessMates(s, id)) {
+      for (const e of applyScore(session, game, [mate], -cost, shared, undefined, false, batchId)) {
+        e.together = s.clue;
+        events.push(e);
+      }
+    }
+  }
+  // Nobody left who could still guess: ✘ Missed for everyone else, in the same step.
+  const marks = clueMarks(session, s.clue, s.at ?? 0);
+  if (guessersNow(s).every((g) => marks[g] || !session.players.some((p) => p.id === g))) {
+    const missed = judgePartner(session, game, false, value, batchId);
+    events.push(...missed);
+    // (Everyone on the clue had a mark already: the steal goes by this last guess.)
+    const two = partnerPlayers(s).map((x) => x.id);
+    if (!missed.length && own.length && stealOn(rules, game.settings) && session.players.some((p) => !two.includes(p.id))) own[0].steal = true;
+  }
+  return events;
+}
+
+/** The points each player lost on clue `clueId` (since `since`) to other guessers' wrong guesses (ScoreEvent.together). */
+export function togetherLost(session: Session, clueId: string, since = 0): Record<Id, number> {
+  const out: Record<Id, number> = {};
+  for (const e of session.scoreLog) if (!e.undone && e.together === clueId && e.ts >= since) out[e.playerId] = (out[e.playerId] ?? 0) + e.delta;
+  return out;
 }
 
 /**
@@ -1612,8 +1692,8 @@ export function finalClock(session: Session, game: Game): number | null {
  * Whether score event `e` is one of tile `clueId`'s: a mark on it, its own wheel's or dice's points, or a judgment at its
  * 💰 Everyone wagers reveals.
  */
-export const tilePoints = (e: Pick<ScoreEvent, 'clueId' | 'toolTile'>, clueId: string): boolean =>
-  e.clueId === clueId || e.toolTile === clueId || e.clueId === finalTag(clueId);
+export const tilePoints = (e: Pick<ScoreEvent, 'clueId' | 'toolTile' | 'together'>, clueId: string): boolean =>
+  e.clueId === clueId || e.toolTile === clueId || e.together === clueId || e.clueId === finalTag(clueId);
 
 /**
  * A Final at its reveals follows the players in the game: one taken out leaves the reveals (their wager and result stay,
@@ -2318,6 +2398,8 @@ export function stampNoReward(session: Session, events: readonly ScoreEvent[], a
  */
 function partnerTakers(s: PartnerState): Id[] | null {
   const roles = partnerRoles(s);
+  // (A race: both sides guess; the losing side is stamped as judgePartner gives it.)
+  if (!roles.solo && raceOn(s) && !describer(s)) return guessersNow(s);
   if (!roles.solo && rivalsOn(s)) return rivalPart(s) === 'guesser' ? rivalIds(s) : s.pickerId ? [s.pickerId] : [];
   if (describer(s)) return s.pickerId ? [s.pickerId] : null;
   if (!roles.solo && sidesOn(s)) return partSides(s).guessers;
