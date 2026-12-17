@@ -11,9 +11,9 @@
 // 4. 3 × 3 dungeon, one window: ⤢ Full map opens with the party's screen (the bottom row) in sight.
 // 5. Mini quest, two windows: the Boss's card opens over the host notes under the stage copy, and the box holds what it
 //    held before (the round's part takes the empty main-button row, so the box has that room too).
-// 6. Mini quest, one window: the screen's 📝 note has a slot of its own in the top row (cut short, the whole of it in
-//    its tooltip), so the parties, 🗺️ Map on stream, the pad and the minimap stay put from a screen with a note to one
-//    without.
+// 6. Mini quest, one window: the screen's 📝 Notes button has a slot of its own in the top row (the notes in its
+//    tooltip, and whole in the box it opens), one width with a note or none, so the parties, 🗺️ Map on stream, the pad
+//    and the minimap stay put from a screen with a note to one without.
 // 7. The slide editor in its host's words: objects on a screen in the RPG screen editor, pictures on the board in a
 //    board game's backdrop, items on a slide in a slides round (a screen's 💠 Tokens ▾ puts down tokens, not items).
 // 8. Race to the finish, 🖼️ Board backdrop: the spaces and links show faint over it (clicks go through to the backdrop's
@@ -358,23 +358,34 @@ try {
           },
           note: slot && {
             text: slot.textContent.trim(),
+            shown: getComputedStyle(slot.querySelector('button')).visibility !== 'hidden',
             title: slot.title,
-            cut: slot.scrollWidth > slot.clientWidth + 1 || slot.scrollHeight > slot.clientHeight + 1,
-            lines: slot.getClientRects().length,
+            width: Math.round(slot.getBoundingClientRect().width),
           },
         };
       });
     const village = await layout();
     assert(
-      village.where.endsWith('Village') && village.note?.text.startsWith('📝 Everyone starts with 10 gold'),
-      `in the Village the screen's note shows in its slot (${JSON.stringify(village)})`,
+      village.where.endsWith('Village') &&
+        village.note?.shown &&
+        village.note.text === '📝 Notes' &&
+        village.note.title.startsWith('Everyone starts with 10 gold'),
+      `in the Village its slot holds 📝 Notes, the screen's note in its tooltip (${JSON.stringify(village)})`,
     );
     assert(village.note.title.includes('Then walk east.'), `its whole text is in its tooltip (${village.note.title})`);
+    await rh.locator('[data-screen-notes]').getByRole('button', { name: '📝 Notes' }).click();
+    const box = page.locator('[data-screen-notes-box]');
+    assert((await box.innerText()).includes('Then walk east.'), `📝 Notes opens the notes whole (${await box.innerText()})`);
+    await page.keyboard.press('Escape');
+    await box.waitFor({ state: 'detached' });
     if (shots) await page.screenshot({ path: `${shots}/worldfixes-note-village.png` });
     await page.keyboard.press('ArrowRight');
     await page.waitForFunction(() => document.querySelector('.rh .where')?.textContent.includes('Forest'));
     const forest = await layout();
-    assert(forest.note && forest.note.text === '', `in the Forest (no note) the slot is there, empty (${JSON.stringify(forest.note)})`);
+    assert(
+      forest.note && !forest.note.shown && forest.note.width === village.note.width,
+      `in the Forest (no note) the slot is there, as wide, its button unseen (${JSON.stringify(forest.note)})`,
+    );
     assert(
       JSON.stringify(forest.places) === JSON.stringify(village.places),
       `the parties, 🗺️ Map on stream, the pad and the minimap stay put (${JSON.stringify(village.places)} → ${JSON.stringify(forest.places)})`,

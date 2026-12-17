@@ -4,7 +4,8 @@
 // 1. Nothing scrolls sideways: under the host panel and the boxes opened from it, no element that clips or scrolls
 //    across is narrower than what it holds, in every state walked (the base; all players selected; a screen picked on
 //    the minimap; ✎ Improvise open; the character's card open with all players selected; a player's menu; the
-//    character's menu).
+//    character's menu; 📝 Notes' box in one window).
+// 2. No words cut: in the same states, nothing is cut to "…" but a chip's name past 14em and a minimap cell's name.
 // 5. The stage keeps its size: its rectangle is the same in every state as at the round's start, at each size. With the
 //    audience window, while the panel is beside the stage copy (under it, at 1024×768, the copy gives the panel room as
 //    it always has: it isn't what viewers see, the audience window is).
@@ -343,6 +344,31 @@ const sideways = (page, roots = ROOTS) =>
   }, roots);
 
 /**
+ * Check 2's helper: every element in sight under `roots` cut to "…" (`text-overflow: ellipsis` and holding more than
+ * its width), but the two caps kept (a chip's name past 14em, a minimap cell's name: each whole in its tooltip).
+ * @param {import('playwright-core').Page} page
+ * @param {string} [roots]
+ */
+const cutShort = (page, roots = ROOTS) =>
+  page.evaluate((roots) => {
+    /** @type {string[]} */
+    const out = [];
+    const seen = new Set();
+    for (const root of document.querySelectorAll(roots))
+      for (const el of [root, ...root.querySelectorAll('*')]) {
+        if (seen.has(el)) continue;
+        seen.add(el);
+        if (el.closest('[inert], [data-player-row] .who, .mapbox .nm')) continue;
+        const cs = getComputedStyle(el);
+        if (cs.visibility === 'hidden' || cs.textOverflow !== 'ellipsis') continue;
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height || el.clientWidth <= 1) continue;
+        if (el.scrollWidth > el.clientWidth) out.push(`${el.className} ${el.clientWidth}/${el.scrollWidth} «${(el.textContent || '').trim().slice(0, 40)}»`);
+      }
+    return out;
+  }, roots);
+
+/**
  * A rectangle, rounded to the pixel.
  * @param {import('playwright-core').Locator} loc
  */
@@ -368,6 +394,8 @@ const stageNow = async (page) =>
 async function checkState(page, label, stage) {
   const off = await sideways(page);
   assert(off.length === 0, `${label}: nothing scrolls sideways${off.length ? ` (${off.join(' | ')})` : ''}`);
+  const cut = await cutShort(page);
+  assert(cut.length === 0, `${label}: no words cut to “…”${cut.length ? ` (${cut.join(' | ')})` : ''}`);
   const now = await stageNow(page);
   assert(now === stage, `${label}: the stage keeps its size and place (${now} at the start ${stage})`);
 }
@@ -528,6 +556,20 @@ async function walk(page, tag, n) {
     await cancel.waitFor();
     await checkState(page, `${at}, a screen picked`, stage);
     await cancel.click();
+
+    // One window: 📝 Notes' box, the notes whole (what its slot's tooltip holds, a line each).
+    if (!audience) {
+      const slot = box.locator('[data-screen-notes]');
+      await slot.getByRole('button', { name: '📝 Notes' }).click();
+      const notes = page.locator('[data-screen-notes-box]');
+      await notes.waitFor();
+      await checkState(page, `${at}, the notes' box`, stage);
+      const tip = (await slot.getAttribute('title')) ?? '';
+      const lines = await notes.evaluate((b) => [...b.children].map((c) => (c.textContent ?? '').replace(/^📝 /, '').trim()));
+      assert(lines.join('\n') === tip, `${at}: the notes' box holds the notes whole, what its button's tooltip holds (${lines.join(' / ')})`);
+      await page.keyboard.press('Escape');
+      await notes.waitFor({ state: 'detached' });
+    }
 
     // ✎ Improvise open.
     await box.locator('[data-improvise-fold]').click();

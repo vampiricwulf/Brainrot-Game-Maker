@@ -260,7 +260,7 @@
                   aria-label={audience ? undefined : `${m.name} · ${said}`}
                   data-unnamed={named ? undefined : ''}
                 >
-                  {#if audience ? k === 'visited' : named}<span class="nm">{s.name}</span>{/if}
+                  {#if audience ? k === 'visited' : named}<span class="nm" title={audience ? undefined : s.name}>{s.name}</span>{/if}
                   <span class="dots">
                     {#each here as p (p.id)}<span class="dot" style:background={p.color} style:color={textOn(p.color)} title={p.name}>{initial(p.name)}</span
                       >{/each}
@@ -431,6 +431,14 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     text-align: left;
+  }
+  /* The host's full map: a name takes two lines before it's cut (the minimap's and the viewers' keep one). */
+  .maps:not(.fit):not(.audience) .nm {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
   .dots {
     display: flex;

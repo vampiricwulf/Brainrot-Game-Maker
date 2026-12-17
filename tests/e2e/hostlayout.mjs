@@ -697,7 +697,11 @@ try {
     await stageBoxIn(page).locator('.rpg .band').waitFor();
     const held = await stageH();
     await page.mouse.up();
-    await page.locator('.rh [data-rpg-sel]', { hasText: 'Selected: Ann, Bob, Cy' }).waitFor();
+    await page.locator('.rh [data-rpg-sel]', { hasText: 'Selected: 3 players' }).waitFor();
+    assert(
+      ((await page.locator('.rh [data-rpg-sel] .words').getAttribute('title')) ?? '').includes('Ann, Bob, Cy'),
+      'the selection line counts them, its tooltip names them',
+    );
     const letGo = await stageH();
     await page.mouse.click(a.x, a.y);
     await page.locator('.rh [data-rpg-sel]').getByRole('button', { name: '↩ Select them again' }).waitFor();

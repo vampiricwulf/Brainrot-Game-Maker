@@ -7,9 +7,11 @@
 <script lang="ts">
   import { onDestroy, untrack, type Snippet } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
-  import type { Rect } from '../../lib/anchored';
+  import { anchored, type Rect } from '../../lib/anchored';
+  import { modalOpen } from '../../lib/modal';
+  import { isTextField } from '../../lib/undokeys';
   import { covering } from '../../lib/covering';
-  import { menuItem, menuOf, showMenu } from '../../lib/menustate.svelte';
+  import { contextMenu, menuItem, menuOf, showMenu } from '../../lib/menustate.svelte';
   import { app, hint, toast } from '../../lib/app.svelte';
   import { announce } from '../../lib/announce';
   import { clickWord, touchScreen } from '../../lib/touch.svelte';
@@ -74,6 +76,7 @@
     regroupAll,
     setObjectShown,
     rpgNow,
+    selectionCount,
     selectionWords,
     sendPartiesOn,
     splitOff,
@@ -216,7 +219,36 @@
     cardScreen = at;
     if (untrack(() => obj && obj.screen.id !== at)) object = null;
     ask = null;
+    pop = null;
   });
+
+  /**
+   * What's open from the box's lines: 📝 Notes' box, or a "＋N more" list (one at a time). Closed by its button again,
+   * Esc, a press outside it, and the party moving on.
+   */
+  let pop = $state<'notes' | 'chips' | 'objects' | null>(null);
+  let notesBtn = $state<HTMLElement>();
+  const openPop = (k: 'notes' | 'chips' | 'objects') => (pop = pop === k ? null : k);
+  /** A press outside what's open (and its button) closes it, and still does its own job; one in an open menu doesn't. */
+  function popPressed(e: PointerEvent): void {
+    if (!pop) return;
+    const t = e.target instanceof Element ? e.target : null;
+    const mine =
+      pop === 'notes'
+        ? '[data-screen-notes], [data-screen-notes-box]'
+        : pop === 'chips'
+          ? '[data-chips-more], [data-chips-more-list]'
+          : '[data-objects-more], [data-objects-more-list]';
+    if (t && t.closest(`.cm, ${mine}`)) return;
+    pop = null;
+  }
+  /** Esc closes it and nothing else (not while a menu is open, a window is over it, or a text box has the keys). */
+  function popKey(e: KeyboardEvent): void {
+    if (e.key !== 'Escape' || !pop || contextMenu.open || modalOpen() || isTextField(e.target)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    pop = null;
+  }
 
   /** The round's box's content (`.rh`): what an object's card finds the panel's parts from. */
   let rhEl = $state<HTMLElement>();
@@ -261,6 +293,8 @@
   }
   /** Who and what is selected, in words (one window counts a secret object, never names it). */
   const selWords = $derived(selectionWords(game, session, selected, selectedObjects, !dual));
+  /** The line's count ("Selected: 3 players · 1 object"). */
+  const selCount = $derived(selectionCount(game, session, selected, selectedObjects, ctx.teams));
 
   /** The live editor on the screen an object is on (its current look). */
   const editObject = (screen: Screen) => editScreen(st, screen);
@@ -487,16 +521,15 @@
      clear. -->
 {#snippet selLine()}
   {#if again}<button class="link again" onclick={again} title="Bring back what was selected">↩ Select them again</button>{/if}
-  {#if selWords}
+  {#if selCount}
+    <!-- A count in a slot of one width: picking a player never rewraps the row nor moves a chip under the pointer. Who
+         and what, and how, are its tooltip (and what a screen reader says). -->
     {@const how = `drag one on the stage to move them all${touchScreen.on ? '' : ' · Esc clears'}`}
-    <span class="words" title="{selWords} · {how}"><b>Selected:</b> {selWords} <span class="muted">— {how}</span></span>
-    <!-- (Just ✕ where the line is short: see .withsel's container query.) -->
-    <button class="ghost small x" onclick={() => onclear?.()} title="Esc" aria-label="Clear selection"
-      ><span class="word">Clear selection</span><span class="xx" aria-hidden="true">✕</span></button
-    >
+    <span class="words" title="{selWords} · {how}" aria-label="Selected: {selWords}"><b>Selected:</b> {selCount}</span>
+    <button class="ghost small x" onclick={() => onclear?.()} title="Clear selection (Esc)" aria-label="Clear selection">✕</button>
   {:else if !again}
     {@const none = `Nothing selected · ${clickWord()} players, or drag a box on the stage to select several`}
-    <span class="muted words" title={none}>{none}</span>
+    <span class="muted words" title={none}>Nothing selected</span>
   {/if}
 {/snippet}
 
@@ -514,6 +547,8 @@
   >
 {/snippet}
 
+<svelte:window onpointerdowncapture={popPressed} onkeydowncapture={popKey} />
+
 {#if world && st}
   <div class="rh" bind:this={rhEl}>
     <!-- (One window wider than 600px: the selection line is on it, so it stays in sight at the box's top as the box scrolls,
@@ -525,10 +560,31 @@
            minimap keep their places from screen to screen. -->
       {#if !dual}
         {@const notes = [here?.screen.hostNotes, now.round?.hostNotes && `Round: ${now.round.hostNotes}`].filter(Boolean).join('\n')}
-        <span class="notes-slot" class:empty={!notes} data-screen-notes title={notes || undefined}>
-          {#if here?.screen.hostNotes}<span class="notes">📝 {here.screen.hostNotes}</span>{/if}
-          {#if now.round?.hostNotes}<span class="notes">📝 {now.round.hostNotes}</span>{/if}
+        <!-- (One width on every screen, note or none: with none, the button is there unseen, so the row's buttons keep
+             their places.) -->
+        <span class="notes-slot" data-screen-notes title={notes || undefined}>
+          <button
+            class="small ghost notesbtn"
+            aria-expanded={pop === 'notes'}
+            style:visibility={notes ? undefined : 'hidden'}
+            inert={!notes}
+            aria-hidden={notes ? undefined : 'true'}
+            bind:this={notesBtn}
+            onclick={() => openPop('notes')}>📝 Notes</button
+          >
         </span>
+        {#if pop === 'notes' && notes}
+          <!-- The notes whole, a line each: the panel shows them already (in the button's tooltip). -->
+          <div
+            class="notesbox"
+            role="note"
+            data-screen-notes-box
+            use:anchored={{ anchor: notesBtn, side: 'below', align: 'start', within: '.panel', gap: 4, minHeight: 64 }}
+          >
+            {#if here?.screen.hostNotes}<div>📝 {here.screen.hostNotes}</div>{/if}
+            {#if now.round?.hostNotes}<div>📝 Round: {now.round.hostNotes}</div>{/if}
+          </div>
+        {/if}
         {#if selOnTop}<span class="sel" data-rpg-sel>{@render selLine()}</span>{/if}
       {:else}
         <span class="spacer"></span>
@@ -632,25 +688,9 @@
           bind:clientWidth={mapW}
           style:height={mapRatio && mapW ? `min(clamp(110px, 20vh, 200px), ${Math.round(mapW / mapRatio) + MAP_HEAD}px)` : undefined}
         >
-          <!-- A picked screen's buttons go up here, beside ⤢ Full map: the map keeps its size, so both clicks of a double-click land on the same screen. -->
-          <div class="row mini-head" class:pick={!!(picked && pickedFound)}>
-            {#if picked && pickedFound}
-              <span class="shrink name" title={pickedName}>→ <b>{pickedName}</b></span>
-              <button class="small shrink" onclick={() => moveHere()} title="Move {party?.name ?? 'the party'} to {pickedName}"
-                >📍 Move {party?.name ?? 'party'} here</button
-              >
-              {#if selected.length}<button
-                  class="small shrink"
-                  onclick={() => moveHere(selected, `${selected.length} selected`)}
-                  title="Move only the {selected.length} selected to {pickedName}">Only selected ({selected.length})</button
-                >{/if}
-              <button class="small ghost" onclick={() => (picked = null)} title="Pick no screen">Cancel</button>
-            {/if}
+          <div class="row mini-head">
             <span class="spacer"></span>
-            <!-- With a screen picked, just ⤢: its buttons need the room. -->
-            <button class="small" onclick={() => (mapOpen = true)} title="J: every map, big, to jump anywhere" aria-label="⤢ Full map"
-              >⤢{picked && pickedFound ? '' : ' Full map'}</button
-            >
+            <button class="small" onclick={() => (mapOpen = true)} title="J: every map, big, to jump anywhere" aria-label="⤢ Full map">⤢ Full map</button>
           </div>
           <MapView
             {world}
@@ -863,6 +903,22 @@
             >Last: {stepText(last, !dual)}</button
           >{/if}
       </div>
+      <!-- A screen picked on the minimap: its buttons on a row of their own, never above the map (the map stays put
+           between the two clicks of a double-click), its name whole. -->
+      {#if picked && pickedFound}
+        <div class="row pickrow" data-map-pick>
+          <span class="name">→ <b>{pickedName}</b></span>
+          <button class="small" onclick={() => moveHere()} title="Move {party?.name ?? 'the party'} to {pickedName}"
+            >📍 Move {party?.name ?? 'party'} here</button
+          >
+          {#if selected.length}<button
+              class="small"
+              onclick={() => moveHere(selected, `${selected.length} selected`)}
+              title="Move only the {selected.length} selected to {pickedName}">Only selected ({selected.length})</button
+            >{/if}
+          <button class="small ghost" onclick={() => (picked = null)} title="Pick no screen">Cancel</button>
+        </div>
+      {/if}
     </div>
   </div>
   {#if drawpad && here}
@@ -938,26 +994,27 @@
   .where {
     font-size: 14px;
   }
-  .notes {
-    background: var(--panel-2);
-    padding: 2px 8px;
-    border-radius: 6px;
-    font-size: 12px;
-  }
-  /* The rest of the row's first line, whatever the screen: the notes in it give way, never the buttons. (At least
-     120px, the same with or without a note, so the row wraps the same way on every screen.) */
+  /* 📝 Notes' slot: one width on every screen, note or none, so the row wraps the same way on every screen. */
   .notes-slot {
-    flex: 1 1 0;
-    min-width: 120px;
+    flex: none;
     display: flex;
-    gap: 6px;
-    overflow: hidden;
-    white-space: nowrap;
   }
-  .notes-slot .notes {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  /* The notes whole, opened from 📝 Notes, over the box (as an object's card's background). */
+  .notesbox {
+    width: min(480px, calc(100vw - 32px));
+    max-height: 60vh;
+    overflow: hidden auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 10px;
+    font-size: 12px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
   }
   .party {
     border-width: 2px;
@@ -1033,23 +1090,19 @@
     position: absolute;
     transform: translate(-50%, -50%);
   }
-  /* One line, so the map below keeps its size (a long name is cut short). */
+  /* One line, so the map below keeps its size: just ⤢ Full map. */
   .mini-head {
     gap: 4px;
     flex-wrap: nowrap;
-    white-space: nowrap;
   }
-  .pick {
+  /* A picked screen's row: its name wraps whole, and so does the row. */
+  .pickrow {
+    flex: 0 0 100%;
     font-size: 12px;
   }
-  .pick .shrink {
+  .pickrow .name {
+    overflow-wrap: anywhere;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  /* The screen's name gives way first (it's lit on the map), so the buttons keep their words. */
-  .pick .name {
-    flex-shrink: 100;
   }
   .side {
     flex: 1 1 320px;
@@ -1083,17 +1136,16 @@
     font-size: inherit;
     text-decoration: underline;
   }
-  /* One line whatever it says (a long selection is cut short; its tooltip has it all), one height with or without ✕ (its 28px).
-     In sight as the panel scrolls (to an object's card, say), above the pinned pad and map. */
+  /* A count (its tooltip has who and what), 28px tall with or without ✕; a line that wraps grows, never spills. In sight as
+     the box scrolls (its last resort). */
   .sel {
     position: sticky;
     top: 0;
     z-index: 3;
     background: var(--panel);
-    flex-wrap: nowrap;
-    height: 28px;
+    flex-wrap: wrap;
+    min-height: 28px;
     font-size: 12px;
-    white-space: nowrap;
   }
   /* One window: the selection line takes the top row's room left, between the screen's name (and its notes) and the
      party buttons, cut short as it must; the row is pinned at the box's top in its place. (No notes on this screen:
@@ -1109,49 +1161,15 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    /* (Twice the notes' share: who's picked reads before a screen's note, whole in its tooltip.) */
+    /* (The row's room left, whatever it says: picking a player never rewraps the row. At least room for "Selected: 8
+       players · 12 objects" and ✕ on one line.) */
     flex: 2 1 0;
-    min-width: 5em;
-    overflow: hidden;
+    min-width: 21em;
     height: auto;
-    container-type: inline-size;
-  }
-  /* (A window 800px wide or less, or held upright, a tablet: the top row takes two lines there anyway, or the box has
-     room for a second, so the selection line keeps room enough for who's picked and Clear selection in words, and the
-     party buttons go on to the second line.) */
-  @media (max-width: 800px), (orientation: portrait) {
-    .top.withsel > .sel {
-      min-width: 16em;
-    }
-  }
-  /* (Short there, a crowded top row: Clear selection is just ✕, and ↩ Select them again is cut short.) */
-  .sel .x .xx {
-    display: none;
-  }
-  @container (max-width: 15em) {
-    .sel .x .word {
-      display: none;
-    }
-    .sel .x .xx {
-      display: inline;
-    }
-    .sel .again {
-      flex-shrink: 1;
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-  }
-  .top.withsel > .notes-slot.empty {
-    flex-grow: 0;
-    min-width: 0;
   }
   .sel .words {
     flex: 1 1 auto;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
   .sel .again {
     flex-shrink: 0;

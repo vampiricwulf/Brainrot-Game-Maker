@@ -575,6 +575,21 @@ export function selectionWords(game: Game, session: Session, players: string[], 
   return [who.join(', '), things.join(', ')].filter(Boolean).join(' · ');
 }
 
+/**
+ * The selection line's short words: "2 players", "1 player · 3 objects", "3 objects"; '' with nothing selected. Counts
+ * the players still in the game and the objects still there (one removed but still selected isn't); a hidden one counts
+ * as an object, a count naming nothing. `teams`: "team" and "teams".
+ */
+export function selectionCount(game: Game, session: Session, players: string[], objects: string[], teams = false): string {
+  const who = players.filter((id) => session.players.some((p) => p.id === id)).length;
+  const things = objects.filter((id) => {
+    const found = objectAt(game, session, id);
+    return !!found && !found.st.objects[id]?.taken;
+  }).length;
+  const n = (k: number, one: string) => `${k} ${one}${k === 1 ? '' : 's'}`;
+  return [who ? n(who, teams ? 'team' : 'player') : '', things ? n(things, 'object') : ''].filter(Boolean).join(' · ');
+}
+
 /** What an object is called on its card, in menus and in the log. */
 export const objectName = (el: SlideElement) => el.name || (el.role ? classLabel(el.role.class) : 'Object');
 

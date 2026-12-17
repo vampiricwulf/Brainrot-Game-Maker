@@ -62,6 +62,7 @@ import {
   pileAmount,
   regroupAll,
   removeObject,
+  selectionCount,
   selectionWords,
   sendPartiesOn,
   sendPlayers,
@@ -1033,6 +1034,16 @@ describe('dragging a selection together on the RPG stage', () => {
     expect(selectionWords(game, session, ['p0', 'p1'], [gold.id, chest.id], false)).toBe('Ann, Bob · Gold pile, Chest');
     expect(selectionWords(game, session, ['p0'], [gold.id, chest.id], true)).toBe('Ann · Gold pile, 1 hidden object');
     expect(selectionWords(game, session, [], [], true)).toBe('');
+    // The line's count: the names are its tooltip. Nothing: ''. A player gone, an object removed: not counted.
+    expect(selectionCount(game, session, [], [])).toBe('');
+    expect(selectionCount(game, session, ['p0'], [])).toBe('1 player');
+    expect(selectionCount(game, session, ['p0', 'p1'], [gold.id])).toBe('2 players · 1 object');
+    expect(selectionCount(game, session, [], [gold.id, chest.id])).toBe('2 objects');
+    expect(selectionCount(game, session, ['p0', 'p1'], [], true)).toBe('2 teams');
+    expect(selectionCount(game, session, ['p0', 'gone'], [gold.id, 'nowhere'])).toBe('1 player · 1 object');
+    removeObject(game, session, gold.id);
+    expect(selectionCount(game, session, ['p0'], [gold.id, chest.id])).toBe('1 player · 1 object');
+    undoAction(session, game);
     // Players sent elsewhere go without the objects: the toast says what stays (one window: not a hidden one's name).
     const start = screen.name;
     expect(staysWords(game, session, [gold.id], false)).toBe(`Gold pile stays on ${start}`);

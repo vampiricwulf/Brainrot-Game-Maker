@@ -1689,7 +1689,14 @@ async function boxSelect() {
     if (!hold) await p.mouse.up();
   }
   const line = (p) => p.locator('.rh [data-rpg-sel]');
-  const says = (p, words) => line(p).filter({ hasText: words }).waitFor();
+  /** The selection line says a count; who and what are its tooltip ("Ann, Bob · Sword · drag one…"): `words` is that. */
+  const selTip = async (p) =>
+    (await line(p)
+      .locator('.words')
+      .first()
+      .getAttribute('title')
+      .catch(() => null)) ?? '';
+  const says = (p, words) => until(async () => (await selTip(p)).startsWith(`${words} · `), { what: `the selection line says ${words}` });
   const again = (p) => line(p).getByRole('button', { name: '↩ Select them again' });
   const av = (p, id) => stageBoxIn(p).locator(`.rpg .avatar[data-player-id="${id}"]`);
   const hitBox = (p, id) => stageBoxIn(p).locator(`.rpg .hit[data-object="${id}"]`).boundingBox();
@@ -1739,7 +1746,7 @@ async function boxSelect() {
       viewers: await aud.locator('.band, .picked, .outlined').count(),
     };
     await host.mouse.up();
-    await says(host, 'Selected: Ann, Bob · Sword —');
+    await says(host, 'Ann, Bob · Sword');
     const ringed = await stageBoxIn(host)
       .locator('.rpg .hit.picked')
       .evaluateAll((l) => l.map((e) => e.dataset.object));
@@ -1752,7 +1759,7 @@ async function boxSelect() {
     await box(host, [1450, 200], [1700, 450]);
     await stageBoxIn(host).locator('.rpg .hit[data-object="el_door"]').click();
     await host.keyboard.up('Shift');
-    await says(host, 'Selected: Ann, Bob · Sword, Gold pile, Door —');
+    await says(host, 'Ann, Bob · Sword, Gold pile, Door');
     assert(true, 'Shift+drag from an empty spot adds to what’s selected, and Shift+click adds the door a box leaves out');
     // A click on an empty spot clears it all; ↩ Select them again brings it back.
     const empty = await at(host, 1750, 120);
@@ -1760,17 +1767,15 @@ async function boxSelect() {
     await again(host).waitFor();
     assert(!(await line(host).innerText()).includes('Selected:'), 'a click on an empty spot clears the selection');
     await again(host).click();
-    await says(host, 'Selected: Ann, Bob · Sword, Gold pile, Door —');
+    await says(host, 'Ann, Bob · Sword, Gold pile, Door');
     assert(true, '↩ Select them again brings it all back');
     // Esc while drawing: the box replaced the selection as it went; the selection is as it was.
     await box(host, [1450, 150], [1800, 450], { hold: true });
-    // (Only the Gold pile: the line's text starts after the space Svelte leaves before its words.)
-    await line(host)
-      .filter({ hasText: /^\s*Selected: Gold pile —/ })
-      .waitFor();
+    // (Only the Gold pile.)
+    await says(host, 'Gold pile');
     await host.keyboard.press('Escape');
     await host.mouse.up();
-    await says(host, 'Selected: Ann, Bob · Sword, Gold pile, Door —');
+    await says(host, 'Ann, Bob · Sword, Gold pile, Door');
     assert((await stageBoxIn(host).locator('.rpg .band').count()) === 0, 'Esc while drawing a box puts back what was selected (the box had replaced it live)');
 
     // ---- One window ----
@@ -1794,7 +1799,7 @@ async function boxSelect() {
       });
     });
     await host.mouse.up();
-    await says(host, 'Selected: Ann, Bob · Sword —');
+    await says(host, 'Ann, Bob · Sword');
     const stayed = await host.evaluate(() => window.__outlinesGone);
     assert(
       held.band === 1 && held.outlined === 3 && !held.rings && stayed >= 1200,
@@ -1803,7 +1808,7 @@ async function boxSelect() {
     // A press on the 🔒 locked rug under them draws a box (the rug doesn't move, no card opens).
     const rug = await hitBox(host, 'el_rug');
     await box(host, [570, 800], [900, 640]);
-    await says(host, 'Selected: Ann, Bob —');
+    await says(host, 'Ann, Bob');
     assert(
       JSON.stringify(await hitBox(host, 'el_rug')) === JSON.stringify(rug) && !(await host.getByRole('dialog', { name: 'Object: Rug' }).count()),
       'a press on the 🔒 locked rug under the players draws a box: Ann and Bob, the rug left where it is',
@@ -1837,11 +1842,11 @@ async function boxSelect() {
     );
     // Pressing one of a selected group outlines it all before it moves; one Ctrl+Z puts the whole move back.
     await again(host).click();
-    await says(host, 'Selected: Ann, Bob —');
+    await says(host, 'Ann, Bob');
     await stageBoxIn(host)
       .locator('.rpg .hit[data-object="el_sword"]')
       .click({ modifiers: ['Shift'] });
-    await says(host, 'Selected: Ann, Bob · Sword —');
+    await says(host, 'Ann, Bob · Sword');
     const sword = await hitBox(host, 'el_sword');
     const ann = await av(host, 'p1').boundingBox();
     await host.mouse.move(ann.x + ann.width / 2, ann.y + ann.height / 2);
@@ -1872,7 +1877,7 @@ async function boxSelect() {
     await host.keyboard.down('Alt');
     await box(host, [875, 680], [600, 780]);
     await host.keyboard.up('Alt');
-    await says(host, 'Selected: Ann, Bob —');
+    await says(host, 'Ann, Bob');
     assert(
       JSON.stringify(await av(host, 'p2').boundingBox()) === JSON.stringify(bob) && (await host.evaluate(() => window.__altKept)) === true,
       'Alt+drag from a player draws a box (Bob isn’t dragged), and Alt’s keyup stays in the page',
@@ -1889,7 +1894,7 @@ async function boxSelect() {
     await openMenu(host).getByRole('menuitem', { name: '▭ Select in a box' }).click();
     const annNow = await av(host, 'p1').boundingBox();
     await box(host, [650, 680], [900, 780]);
-    await says(host, 'Selected: Ann, Bob —');
+    await says(host, 'Ann, Bob');
     assert(
       JSON.stringify(await av(host, 'p1').boundingBox()) === JSON.stringify(annNow),
       '▭ Select in a box: the next drag from Ann draws a box instead of moving her',
@@ -1951,7 +1956,7 @@ async function boxSelect() {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     };
     await tp.keyboard.press('1');
-    await says(tp, 'Selected: Ann —');
+    await says(tp, 'Ann');
     // (From well clear of the Sword: a finger pressed just beside a thing is taken as on it, as the browser adjusts a touch.)
     await touch([
       [800, 220],
@@ -1959,7 +1964,7 @@ async function boxSelect() {
       [960, 380],
       [1060, 460],
     ]);
-    await says(tp, 'Selected: Ann · Sword —');
+    await says(tp, 'Ann · Sword');
     assert(true, 'a touch screen: a box adds to what’s selected (Ann, then the Sword)');
     await touch([[1750, 120]]);
     await again(tp).waitFor();
@@ -3569,8 +3574,10 @@ try {
     const inList = page.locator('.rh .objs').getByRole('button', { name: /^Lava/ });
     const selLine = page.locator('.rh [data-rpg-sel]');
     assert(
-      (await inList.getAttribute('aria-pressed')) === 'true' && (await selLine.innerText()).includes('Selected: Player 1, Player 2 · Lava'),
-      `the host panel’s list shows it selected, and the RPG box’s one line says what is (${await selLine.innerText()})`,
+      (await inList.getAttribute('aria-pressed')) === 'true' &&
+        (await selLine.innerText()).includes('Selected: 2 players · 1 object') &&
+        ((await selLine.locator('.words').getAttribute('title')) ?? '').startsWith('Player 1, Player 2 · Lava'),
+      `the host panel’s list shows it selected, and the RPG box’s one line counts what is, its tooltip naming them (${await selLine.innerText()})`,
     );
     // Hovering it on the stage only outlines it: no button colour over it (viewers see this stage in one window).
     await hit.hover();
