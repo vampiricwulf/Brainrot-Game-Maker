@@ -266,7 +266,8 @@ words on the stage, say to show a meme or write who's winning a side bet. Not in
   is typed in the panel's strip, then **🔤 Add text**. You can also drop a picture or video file on the stage, or copy
   one and press `Ctrl+V` (a picture: **📋 Paste a picture** too). It goes on where you clicked or dropped it. A video
   goes on at its own shape and waits paused on its first frame: with it picked, press `Space`, or use its **Stage
-  video** row in Playing now. Drag it to move it (the arrows seek). If this browser may not play it, a warning says
+  video** row in Playing now. Drag it to move it (the arrows seek). When its screen comes back (or `Ctrl+Z` puts it
+  back), it's where you left it, paused. If this browser may not play it, a warning says
   so: converting it to MP4 (H.264) helps.
 - **Move it**: click it to pick it, then drag it. Drag its handles to resize it and the round knob above it to turn
   it. Hold `Shift` to move in a straight line, to stretch a picture out of shape (or keep a text box's shape), or to

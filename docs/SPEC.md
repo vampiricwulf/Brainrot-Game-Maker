@@ -2682,7 +2682,11 @@ and its last steps say back to the board, never the round after it.
 - Keyboard: `Space` play/pause, `←/→` seek ±5 s, `M` mute. They reach one row (`keyTarget`): a picked stage video's
   (`stageSel.id`), else the slide's own media before a stage item's (`MediaState.stage`: a 📌 pinned stage video comes up
   before a clue's own), the first that isn't a silent loop. A stage item's media row reads "Stage video" / "Stage sound"
-  (`SlideView`'s `stage`), numbered when two share it.
+  (`SlideView`'s `stage`), numbered when two share it. A stage item's place is kept wherever it is, the board too
+  (`keptStage`, which `mediaScope` leaves alone): when its screen comes back, or Undo and Redo take it off and put it
+  back, it's where it was, always paused, and nothing holds it paused after (Space right then plays it). A 📌 pinned one
+  stays drawn from screen to screen and plays on. Each window keeps its own; a reload, or the game screen mounting again
+  (🚪 Exit and Resume: `forgetStageMedia`), forgets them.
 - A row whose media failed: a stored file (no link: no `openUrl`) says "This video won’t play in this browser." ("This
   sound…" for a sound), with no button; one with a link keeps "Couldn't load this media." and ▶ Open link ↗, YouTube's
   "YouTube won't play embedded here." and ▶ Open on YouTube ↗.

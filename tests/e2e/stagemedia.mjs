@@ -8,7 +8,10 @@
 // a looping, muted video (a GIF), and ▶ plays a sound stopped at its Plays to again from its start. The Plays row takes
 // a time typed (and Enter), steps 0.1 s with ↑ / ↓, and offers ▶ Try it. At 1280×720, two videos and a sound on a
 // slide: the videos' rows say 1 and 2, only the row the keys reach names them, and the tools row folds so 🚪 Exit stays
-// in sight with the stage its size; files missing from this computer get a row each saying so.
+// in sight with the stage its size; files missing from this computer get a row each saying so. A video the host puts on
+// the stage: the keys go to the slide's own video first unless it's picked; it plays in the audience window with sound,
+// from its menu too; it's back where it was, paused, after Delete and Ctrl+Z or a clue opened from the board; a 📌 pinned
+// one plays on through a clue; one that won't play says so.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { clip as makeClip, fixturePage, noise } from './mediafixtures.mjs';
@@ -940,6 +943,83 @@ try {
     await sp.keyboard.press(' ');
     await waitPaused(sp, clueVideo, true);
 
+    // Its place: played to some time and paused, Delete, Ctrl+Z: back there, paused (not at its start).
+    const stageItem = sp.locator('.stage-box [data-stage-item]');
+    const backAt = (t) =>
+      sp.waitForFunction(
+        ([s, want]) => {
+          const v = document.querySelector(s);
+          return !!v && v.readyState >= 1 && v.paused && Math.abs(v.currentTime - want) < 1;
+        },
+        [stageVideo, t],
+        { timeout: 8000 },
+      );
+    await stageItem.click();
+    await sp.keyboard.press(' ');
+    await sp.waitForFunction((s) => document.querySelector(s).currentTime > 2, stageVideo);
+    await stageRow.getByRole('button', { name: 'Pause' }).waitFor();
+    await sp.keyboard.press(' ');
+    await waitPaused(sp, stageVideo, true);
+    const pausedAt = await sp.locator(stageVideo).evaluate((v) => v.currentTime);
+    await sp.keyboard.press('Delete');
+    await sp.locator(stageVideo).waitFor({ state: 'detached' });
+    await sp.keyboard.press('Control+z');
+    await backAt(pausedAt);
+    await sp.waitForTimeout(1700);
+    assert(
+      await sp.locator(stageVideo).evaluate((v, t) => v.paused && Math.abs(v.currentTime - t) < 1, pausedAt),
+      `Delete then Ctrl+Z: the video is back where it was (${pausedAt.toFixed(1)} s), paused`,
+    );
+    // On the board, playing: a clue opened and closed, it's back at that time, paused; Space at once plays it, and it
+    // goes on playing (nothing pauses it again).
+    await sp.keyboard.press('Escape');
+    await sp.keyboard.press('Shift+Escape');
+    await boardIn(stageBoxIn(sp)).waitFor();
+    await sp.waitForTimeout(500);
+    await sp.evaluate((b64) => {
+      const bin = atob(b64);
+      const u = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      const dt = new DataTransfer();
+      dt.items.add(new File([u], 'board-zqxw.webm', { type: 'video/webm' }));
+      const t = document.querySelector('[data-stage-box]');
+      const r = t.querySelector('.stage').getBoundingClientRect();
+      for (const type of ['dragover', 'drop'])
+        t.dispatchEvent(
+          new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt, clientX: r.left + r.width * 0.25, clientY: r.top + r.height * 0.75 }),
+        );
+    }, long.toString('base64'));
+    await sp.locator(stageVideo).waitFor();
+    await sp.waitForFunction((s) => (document.querySelector(s)?.readyState ?? 0) >= 1, stageVideo);
+    // (The keys were on the tile the clue came from: Space there would open it.)
+    await sp.evaluate(() => document.activeElement?.blur());
+    await sp.keyboard.press(' ');
+    await sp.waitForFunction((s) => document.querySelector(s).currentTime > 2, stageVideo);
+    await sp.keyboard.press('Escape');
+    const leftAt = await sp.locator(stageVideo).evaluate((v) => v.currentTime);
+    await boardTilesIn(boardIn(stageBoxIn(sp)))
+      .nth(1)
+      .click();
+    await sp.locator('.stage-box [data-slide]').waitFor();
+    await sp.waitForTimeout(500);
+    await sp.keyboard.press('Shift+Escape');
+    await boardIn(stageBoxIn(sp)).waitFor();
+    await backAt(leftAt);
+    assert(true, `a clue opened and closed: the board's video is back where it was (${leftAt.toFixed(1)} s), paused`);
+    await stageRow.getByRole('button', { name: 'Play' }).waitFor();
+    await sp.evaluate(() => document.activeElement?.blur());
+    await sp.keyboard.press(' ');
+    await waitPaused(sp, stageVideo, false);
+    await sp.waitForTimeout(2000);
+    assert(!(await paused(sp, stageVideo)), 'Space at once plays it, and it is still playing 2 s later');
+    await sp.keyboard.press(' ');
+    await waitPaused(sp, stageVideo, true);
+    await sp.waitForTimeout(500);
+    await boardTilesIn(boardIn(stageBoxIn(sp)))
+      .first()
+      .click();
+    await sp.locator(clueVideo).waitFor();
+
     // Two windows: the audience window shows its first frame, paused; its row is the Stage video's (not a missing file's).
     const [sa] = await Promise.all([sp.waitForEvent('popup'), sp.getByRole('button', { name: '📺 Audience', exact: true }).click()]);
     sa.on('pageerror', (e) => errors.push('[stage video audience] ' + e.message));
@@ -948,7 +1028,6 @@ try {
     assert(await paused(sa, audStage), 'the audience window has the stage video on its first frame, paused');
     await stageRow.locator('.time', { hasText: '/ 0:08' }).waitFor();
     // Picked (a click on it), Space plays it in the audience window, with sound there; the host's copy stays silent.
-    const stageItem = sp.locator('.stage-box [data-stage-item]');
     await stageItem.click();
     await sp.keyboard.press(' ');
     await waitPaused(sa, audStage, false);
@@ -991,9 +1070,15 @@ try {
       .nth(1)
       .click();
     await sp.locator('.stage-box [data-slide]').waitFor();
-    const t0 = await sa.locator(audStage).evaluate((v) => v.currentTime);
+    // (The same element: the one marked before. The board's own video may still be on its way out.)
+    const marked = () =>
+      sa.evaluate(() => {
+        const v = document.querySelector('[data-stage-items] video[data-mark="1"]');
+        return v ? { mark: v.dataset.mark, paused: v.paused, t: v.currentTime } : { mark: null, paused: true, t: 0 };
+      });
+    const t0 = (await marked()).t;
     await sa.waitForTimeout(700);
-    const pinned = await sa.locator(audStage).evaluate((v) => ({ mark: v.dataset.mark, paused: v.paused, t: v.currentTime }));
+    const pinned = await marked();
     assert(
       pinned.mark === '1' && !pinned.paused && pinned.t > t0,
       `a 📌 pinned stage video playing goes on playing as a clue opens, the same player (${JSON.stringify({ t0, ...pinned })})`,

@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   applyLocal,
+  forgetStageMedia,
   handover,
   keepsPlace,
   keyTarget,
@@ -55,6 +56,7 @@ const state = (s: Partial<MediaState> = {}): MediaState => ({
 afterEach(() => {
   for (const id of Object.keys(localMedia)) unregisterMedia(id);
   mediaScope('');
+  forgetStageMedia();
 });
 
 /** A clue's sound coming up (its length known once it loads): what its handle was told. */
@@ -178,6 +180,52 @@ describe('a clip that plays by itself, still waiting for its entrance', () => {
     updateMedia('a', { waiting: false, time: 1, paused: true });
     unregisterMedia('a');
     expect(comesUp('a').filter((c) => !c.endsWith('mute'))).toEqual(['seek 1', 'pause']);
+  });
+});
+
+describe('a stage video when its screen comes back', () => {
+  const stageVideo = { kind: 'video', stage: true, paused: true } as const;
+  /** Played to 3 s and its screen gone (or Undo took it off). */
+  function playedAndGone(id: string): void {
+    comesUp(id, stageVideo);
+    updateMedia(id, { paused: false, time: 3 });
+    unregisterMedia(id);
+  }
+  const unmuted = (calls: string[]) => calls.filter((c) => !c.endsWith('mute'));
+
+  it('is back where it was, paused, on the board (scope ""), and across another screen', () => {
+    playedAndGone('s');
+    expect(unmuted(comesUp('s', stageVideo))).toEqual(['seek 3', 'pause']);
+    // A clue opened and closed meanwhile: still kept.
+    playedAndGone('t');
+    mediaScope('clue:0.0.0');
+    mediaScope('');
+    expect(unmuted(comesUp('t', stageVideo))).toEqual(['seek 3', 'pause']);
+  });
+
+  it('plays at once when the host plays it right after it is put back: nothing pauses it again', () => {
+    playedAndGone('s');
+    const h = fake();
+    registerMedia('s', 'single', h, state(stageVideo));
+    updateMedia('s', { duration: 8 });
+    applyLocal({ el: 's', op: 'play' });
+    expect(h.calls.at(-1)).toBe('play');
+    h.calls.length = 0;
+    updateMedia('s', { paused: false });
+    expect(h.calls).not.toContain('pause');
+  });
+
+  it('keeps nothing of a slide’s clip on the board, one still waiting, or after forgetStageMedia', () => {
+    comesUp('c', { kind: 'video', paused: true });
+    updateMedia('c', { paused: false, time: 3 });
+    unregisterMedia('c');
+    expect(comesUp('c', { kind: 'video' })).toEqual([]);
+    comesUp('w', { ...stageVideo, waiting: true });
+    unregisterMedia('w');
+    expect(comesUp('w', stageVideo)).toEqual([]);
+    playedAndGone('f');
+    forgetStageMedia();
+    expect(comesUp('f', stageVideo)).toEqual([]);
   });
 });
 

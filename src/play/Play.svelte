@@ -448,7 +448,17 @@
     pushState,
   } from '../lib/sync.svelte';
   import { mediaUsage, slideMediaIds } from '../lib/usage';
-  import { gameSound, keyTarget, localMedia, openMediaPopup, popupFailed, remoteMedia, sounding, stopAll as stopListed } from '../lib/mediactl.svelte';
+  import {
+    forgetStageMedia,
+    gameSound,
+    keyTarget,
+    localMedia,
+    openMediaPopup,
+    popupFailed,
+    remoteMedia,
+    sounding,
+    stopAll as stopListed,
+  } from '../lib/mediactl.svelte';
   import { registerGameFonts } from '../lib/fonts';
   import { prizeClock, prizeGivenHere, prizeShowing, prizesEntering, prizesSaid, shownSecs, type PrizeClock } from '../lib/prizes';
   import { objectToken, placedToken, spaceToken, stageItemToken, thingToken } from './host/tokenfly';
@@ -1475,6 +1485,9 @@
 
   // ✎ Edit board ends with the game.
   onMount(() => () => setEditing(false));
+  // A new show, or a game resumed, starts clean: the stage videos' places from before are forgotten. (Now, as it mounts:
+  // its stage items register before its own onMount runs.)
+  forgetStageMedia();
   // A 🗜 copy for phones made here belongs to the game being played: leaving it (back to the editor, or a resume that
   // replaces it) stops the copy (nothing is changed), and its window closes.
   onMount(() => () => {

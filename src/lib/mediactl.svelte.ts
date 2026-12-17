@@ -92,8 +92,20 @@ interface Kept {
   paused: boolean;
   volume: number;
   loop: boolean;
+  /** A host's item on the stage: it comes back paused, and isn't held paused after (see restore). */
+  stage?: true;
 }
 const kept = new Map<string, Kept>();
+/**
+ * Where a host's stage video (or sound) was when its screen went, or Undo took it off: kept whatever comes on screen
+ * meanwhile (mediaScope leaves it), so it's back there, paused, when its screen comes back. Each window its own.
+ */
+const keptStage = new Map<string, Kept>();
+
+/** A new show, or a game resumed: stage items' places are forgotten (they start at their first frame). */
+export function forgetStageMedia(): void {
+  keptStage.clear();
+}
 const restoring = new Map<string, { k: Kept; until: number; seeked: boolean }>();
 let scope = '';
 
@@ -187,8 +199,10 @@ export function stopAll<T extends MediaState>(rows: [string, T][], send: (cmd: M
 
 export function registerMedia(id: string, role: MediaRole, handle: MediaHandle, state: MediaState, start = 0): void {
   entries.set(id, { role, handle, start, scope });
-  const k = kept.get(`${role}:${id}`);
-  kept.delete(`${role}:${id}`);
+  const key = `${role}:${id}`;
+  const k = kept.get(key) ?? (state.stage ? keptStage.get(key) : undefined);
+  kept.delete(key);
+  keptStage.delete(key);
   // Muted, at the volume and looping as it was (the host's copy always stays muted); its place once it knows its length
   // (see updateMedia).
   const muted = role === 'mirror' || (k ? k.muted : state.muted);
@@ -237,8 +251,9 @@ function restore(id: string, patch: Partial<MediaState>): void {
     e.handle.seek(r.k.time);
     if (r.k.paused) e.handle.pause();
     else e.handle.play();
-    // Paused: an autoplay starting it in a moment is stopped again.
-    if (r.k.paused) r.until = Date.now() + 1500;
+    // Paused: an autoplay starting it in a moment is stopped again. (Not a stage item's: the pause stopped its autoplay
+    // already, and held, it would pause it again when the host plays it right after.)
+    if (r.k.paused && !r.k.stage) r.until = Date.now() + 1500;
     else restoring.delete(id);
   } else if (r.seeked && r.k.paused && patch.paused === false) {
     restoring.delete(id);
@@ -257,9 +272,12 @@ export function updateMedia(id: string, patch: Partial<MediaState>): void {
 export function unregisterMedia(id: string): void {
   const e = entries.get(id);
   const st = localMedia[id];
+  // A host's stage item: wherever it is (the board too), paused, whatever comes on screen meanwhile.
+  if (e && st?.stage && keepsPlace(st))
+    keptStage.set(`${e.role}:${id}`, { time: st.time, muted: st.muted, volume: st.volume, loop: st.loop, paused: true, stage: true });
   // Only in the scope it came up in: not the editor's preview's media (it came up in none). Nor one still waiting to
   // play by itself: it starts afresh, after its entrance again.
-  if (e && st && scope && e.scope === scope && st.kind !== 'external' && !gameSound(st) && !st.waiting)
+  else if (e && st && scope && e.scope === scope && st.kind !== 'external' && !gameSound(st) && !st.waiting)
     kept.set(`${e.role}:${id}`, { time: st.time, muted: st.muted, paused: st.paused, volume: st.volume, loop: st.loop });
   restoring.delete(id);
   handover.delete(id);
