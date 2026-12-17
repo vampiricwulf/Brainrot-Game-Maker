@@ -147,7 +147,7 @@
       <button
         class="small"
         onclick={() => editKeep(game, session)}
-        title="Copy this board as it is now (its spaces, links and buttons) into the game in the editor, so it's there next time"
+        title="Copy this board as it is now (its spaces, links and buttons, and what it moves by) into the game in the editor, so it's there next time"
       >
         💾 Keep for next time
       </button>

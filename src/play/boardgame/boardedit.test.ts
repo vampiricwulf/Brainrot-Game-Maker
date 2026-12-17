@@ -3,6 +3,7 @@ import { newGame, type Action, type BoardGameRound, type Game } from '../../lib/
 import { app } from '../../lib/app.svelte';
 import { newBoardGameRound } from '../../lib/boardgame';
 import { addLiveSpace, connectSpaces, deleteLiveSpace, disconnectSpaces, keepBoard, linkAt, refuge, reverseLink, toggleBothWays } from '../../lib/boardedit';
+import { newWheel } from '../../lib/tools';
 import { goToRound, newSession } from '../../lib/session';
 import { newStatField, redoAction, stepText, undoAction } from '../../lib/toolset';
 import {
@@ -174,6 +175,43 @@ describe('editing a board during play: the operations', () => {
     expect(savedRound.spaces[0].name).toBe('Start');
     saved.rounds = [];
     expect(keepBoard(game, saved, round.id)).toBe('“Board” isn’t in the game in the editor any more');
+  });
+
+  it('💾 Keep for next time keeps what the round moves by: dice, linked dice, a wheel only when the editor has it', () => {
+    const { game, round } = setup();
+    game.dice = [{ id: 'big', name: 'Big Dice', dice: [{ id: 'x', sides: 12, count: 2 }], showTotal: true }];
+    game.wheels = [newWheel('Steps wheel', ['1', '2'])];
+    const saved: Game = JSON.parse(JSON.stringify(game));
+    const savedRound = saved.rounds[0] as BoardGameRound;
+    round.mover = { kind: 'dice', dice: '2d6' };
+    expect(keepBoard(game, saved, round.id)).toBe('Kept the board of “Board” in the game');
+    expect(savedRound.mover).toEqual({ kind: 'dice', dice: '2d6' });
+    // Saved dice: the editor's name for them.
+    saved.dice[0].name = 'Huge Dice';
+    round.mover = { kind: 'dice', dice: 'Big Dice', diceId: 'big' };
+    keepBoard(game, saved, round.id);
+    expect(savedRound.mover).toEqual({ kind: 'dice', dice: 'Huge Dice', diceId: 'big' });
+    // Dice the editor's game hasn't, readable: kept without the link.
+    round.mover = { kind: 'dice', dice: 'd8', diceId: 'gone' };
+    keepBoard(game, saved, round.id);
+    expect(savedRound.mover).toEqual({ kind: 'dice', dice: 'd8' });
+    // Unreadable and unlinked there: Move by is left, and the words say so.
+    round.mover = { kind: 'dice', dice: 'Lost dice', diceId: 'gone' };
+    expect(keepBoard(game, saved, round.id)).toBe('Kept the board of “Board” in the game (Move by not kept: its dice aren’t in the game in the editor)');
+    expect(savedRound.mover).toEqual({ kind: 'dice', dice: 'd8' });
+    // One space a turn as is; a wheel the editor has, as is; one it hasn't: left, with the words.
+    round.mover = { kind: 'step' };
+    keepBoard(game, saved, round.id);
+    expect(savedRound.mover).toEqual({ kind: 'step' });
+    round.mover = { kind: 'wheel', wheel: game.wheels[0].id };
+    keepBoard(game, saved, round.id);
+    expect(savedRound.mover).toEqual({ kind: 'wheel', wheel: game.wheels[0].id });
+    saved.wheels = [];
+    round.mover = { kind: 'dice', dice: 'd6' };
+    keepBoard(game, saved, round.id);
+    round.mover = { kind: 'wheel', wheel: game.wheels[0].id };
+    expect(keepBoard(game, saved, round.id)).toBe('Kept the board of “Board” in the game (Move by not kept: its wheel isn’t in the game in the editor)');
+    expect(savedRound.mover).toEqual({ kind: 'dice', dice: 'd6' });
   });
 
   it('💾 Keep for next time brings along a token made in the show that a kept space’s button gives', () => {

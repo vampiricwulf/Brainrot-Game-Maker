@@ -1132,6 +1132,9 @@ try {
   if (shots) await page.screenshot({ path: `${shots}/names-playing.png` });
   await page.keyboard.press('Control+z');
   assert((await stageBoxIn(page).locator('.space .label').count()) === 0, 'Ctrl+Z hides it again');
+  // Move by changed in the show (🎲 2d6), not kept: the editor's still says 🎲 d6.
+  await hostPanelIn(page).locator('[data-move-by] select').selectOption('std:2d6');
+  await hostPanelIn(page).locator('.bh [data-step]', { hasText: '🎲 Roll 2d6' }).waitFor();
   // No Keep for next time: the editor's game is as it was.
   await page.getByRole('button', { name: 'Exit' }).click();
   await page.waitForTimeout(450);
@@ -1143,6 +1146,8 @@ try {
     (await edSpaces.count()) === 6 && !(await edSpaces.allInnerTexts()).some((t) => t.includes('Space 7')),
     'without 💾 Keep for next time, the game in the editor is unchanged',
   );
+  const edMoveBy = () => page.getByLabel('Move by').evaluate((e) => /** @type {HTMLSelectElement} */ (e).selectedOptions[0]?.text);
+  assert((await edMoveBy()) === '🎲 d6', `and its Move by still says 🎲 d6, not the show's 🎲 2d6 (${await edMoveBy()})`);
   // An exported file has no 💾 Keep for next time: ✎ Edit board and a space's ⚙ Buttons… say the changes last for this game
   // only, and send no one looking for it.
   const boardHtml = await exportHtml(page);
@@ -1251,7 +1256,14 @@ try {
     await host.screenshot({ path: `${shots}/side-editing.png` });
     await aud.screenshot({ path: `${shots}/audience-follows.png` });
   }
-  // 💾 Keep for next time: the editor's game gets the new space.
+  // Move by changed in the show (🎲 2d6, in the turn box: ✎ Edit board closed for it), then 💾 Keep for next time: the
+  // editor's game gets the new space, and the dice.
+  await host.keyboard.press('e');
+  await host.locator('[data-board-editing]').waitFor({ state: 'detached' });
+  await hostPanelIn(host).locator('[data-move-by] select').selectOption('std:2d6');
+  await hostPanelIn(host).locator('.bh [data-step]', { hasText: '🎲 Roll 2d6' }).waitFor();
+  await host.keyboard.press('e');
+  await host.locator('[data-board-editing]').waitFor();
   await host.locator('[data-board-editing]').getByRole('button', { name: '💾 Keep for next time' }).click();
   assert((await toastsIn(host).innerText()).includes('Kept the board'), '💾 Keep for next time keeps the board');
   await host.keyboard.press('e');
@@ -1304,6 +1316,8 @@ try {
   const ed2 = host.locator('.canvas [data-space]');
   await ed2.first().waitFor();
   assert((await ed2.count()) === 7 && (await ed2.allInnerTexts()).some((t) => t.includes('Space 7')), 'and the game in the editor has the new space');
+  const ed2MoveBy = await host.getByLabel('Move by').evaluate((e) => /** @type {HTMLSelectElement} */ (e).selectedOptions[0]?.text);
+  assert(ed2MoveBy === '🎲 2d6', `and its Move by says 🎲 2d6, as changed in the show (${ed2MoveBy})`);
   assert((await host.locator('.canvas .label:not([data-name-hidden])').allInnerTexts()).join() === 'Start', 'and Start’s name shown');
   if (shots) await host.screenshot({ path: `${shots}/names-editor.png` });
   await ctx2.close();
