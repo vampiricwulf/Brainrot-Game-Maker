@@ -38,7 +38,8 @@
 // giving three rows or more their ✔ Right and ✘ Wrong in sight; at 1920×1080, where the rows fit, it stays out. From
 // 360 to 1920px wide (big scores, ½ Halve and 0 Nullify, typed answers or none, one window or two) no control in a reveal
 // row is drawn over another or past its row, the stage its size, and a panel scrolled down stays so as a row changes.
-// An RPG and a board-game round's box keeps one width from its title card to play, clear of the main button's cell.
+// A board-game round's box keeps one width from its title card to play, clear of the main button's cell; an RPG round's
+// is clear of it on its title card and takes the whole row walking, with no blue button.
 // Beside the stage at 1280×720, a zone's buttons in the turn box (the turn of a player in it) are each in sight.
 // Four players' chips in a board game and an adventure (1280×800, 1920×1080, one window and two): the stage the board's
 // size, every chip whole, the pad whole, and a number pressed moves neither the chips, the turn box (or the pad) nor the
@@ -3041,14 +3042,21 @@ try {
       if (play !== 'walking') await hostPanelIn(pm).locator('[data-next]', { hasText: play }).waitFor();
       await pm.waitForTimeout(450);
       const playing = await edges();
-      assert(
-        title.left === playing.left &&
-          title.right === playing.right &&
-          title.right < title.mainLeft &&
-          (playing.mainLeft === null || playing.right < playing.mainLeft) &&
-          (playing.main === null || playing.main === title.main),
-        `1280×720, ${round}: the round's box keeps one width from its title card to play (${play}), clear of the main button, which keeps its place (${JSON.stringify({ title, playing })})`,
-      );
+      // (An adventure, walking, has no blue button: its box widens once, to the whole row, when Start the round ▶ goes.)
+      if (play === 'walking')
+        assert(
+          title.left === playing.left && title.right < title.mainLeft && playing.main === null && playing.right > title.mainLeft,
+          `1280×720, ${round}: the round's box clear of the main button on its title card, then, walking (no blue button), the whole row (${JSON.stringify({ title, playing })})`,
+        );
+      else
+        assert(
+          title.left === playing.left &&
+            title.right === playing.right &&
+            title.right < title.mainLeft &&
+            (playing.mainLeft === null || playing.right < playing.mainLeft) &&
+            (playing.main === null || playing.main === title.main),
+          `1280×720, ${round}: the round's box keeps one width from its title card to play (${play}), clear of the main button, which keeps its place (${JSON.stringify({ title, playing })})`,
+        );
       if (round === 'Adventure') {
         await roundNavIn(pm).locator('button', { hasText: '▶' }).click();
         await confirmStrip(pm).waitFor();

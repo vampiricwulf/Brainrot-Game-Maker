@@ -1524,14 +1524,14 @@
   });
 
   /**
-   * An RPG or board-game round under the stage: the main button's cell keeps one width from the round's title card to its
-   * play, the widest it takes there (Start the round ▶; a board game's ◀ Previous turn, Skip the turn and 🎲 Roll ▶), and with no blue
-   * button too (an RPG round's walking), so the round's box beside it keeps one width and its buttons never jump.
+   * A board-game round under the stage: the main button's cell keeps one width from the round's title card to its play,
+   * the widest it takes there (Start the round ▶, ◀ Previous turn, Skip the turn and 🎲 Roll ▶), so the round's box
+   * beside it keeps one width and its buttons never jump. (An adventure keeps none: walking, with no blue button, its
+   * box takes the whole row.)
    */
   const cellRoom = $derived.by((): { label: string; key: string }[][] => {
-    if (side || (session.phase !== 'rpg' && session.phase !== 'boardgame')) return [];
+    if (side || session.phase !== 'boardgame') return [];
     const start = [{ label: FLOW.startRound.label, key: 'N' }];
-    if (session.phase === 'rpg') return [start];
     return [
       start,
       [
@@ -3372,6 +3372,10 @@
     grid-area: 1 / 1;
     display: flex;
     gap: 6px;
+  }
+  /* An adventure with no blue button (walking): its box takes the whole row, the cell's gap too. */
+  .panel:not(.side) > .act:has(> .action > .mode-host.rpgbox):not(:has(> .next)) {
+    grid-template-columns: minmax(0, 1fr);
   }
   /* The buzzers' row keeps one height (a button's) when it only has a hint in it. */
   .buzzrow {
