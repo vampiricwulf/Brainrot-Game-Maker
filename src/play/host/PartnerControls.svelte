@@ -175,7 +175,7 @@
     onpick?: (id: Id) => void;
     /** What ⏱️ Start the countdown counts down from (its words say it): a paused countdown's time left, else its seconds. */
     clockSecs?: number;
-    /** The action due now ('partnerspin', 'describerspin', 'handout'): its button wears the ring (goon.ts ringOf). */
+    /** The action due now ('partnerspin', 'describerspin', 'handout', 'partnermissed'): its button wears the ring (goon.ts ringOf). */
     ring?: string | null;
     /** The players (or teams) with a phone connected now, as every ✍ answers box counts them. */
     answerPhones?: string[];
@@ -1570,9 +1570,12 @@
           >
           {#if !verdict.judged}<span class="small shares" data-judge-got>{sharesText(gotShares, name, sym, worthHidden)}{already}</span>{/if}
         {/if}
+        <!-- (Every guesser passed: it wears the ring, the check's next step.) -->
         <button
           class:bad={!handStep && !answering}
           class:ghost={!!handStep || !!answering}
+          class:ring={ring === 'partnermissed' && !answering}
+          data-partner-missed
           onclick={guarded('missed', () => onjudge(false))}
           disabled={verdict.judged}
           title={verdict.judged

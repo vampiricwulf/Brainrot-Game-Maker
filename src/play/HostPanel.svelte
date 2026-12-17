@@ -60,6 +60,7 @@
     findClueRef,
     ownPlayers,
     partnerSteal,
+    partnerBuzz,
     rewardText,
     roundComplete,
     score,
@@ -562,9 +563,16 @@
   const scoring = $derived(awardOpen(session));
   // (Off in a copy with no buzzer server, see buzzerOn.)
   // (The tiebreaker too: the tied players buzz in, the others locked out.)
-  const buzzing = $derived(buzzerOn(game.settings) && ((session.phase === 'clue' && !own && !everyone) || (session.phase === 'tiebreaker' && !tbTyped)));
-  /** Who can't buzz on this question at all (the tiebreaker's untied players): left out of Missed and Everyone missed. */
-  const notInIds = $derived(tiebreakOut(session));
+  /** A partner clue whose guessers buzz in (partnerBuzz): who may buzz and who can't. */
+  const guessBuzz = $derived(session.phase === 'clue' ? partnerBuzz(session) : null);
+  const buzzing = $derived(
+    buzzerOn(game.settings) && ((session.phase === 'clue' && (!own || !!guessBuzz) && !everyone) || (session.phase === 'tiebreaker' && !tbTyped)),
+  );
+  /**
+   * Who can't buzz on this question at all (the tiebreaker's untied players; a partner clue's players who aren't
+   * guessing): left out of Missed and Everyone missed.
+   */
+  const notInIds = $derived([...tiebreakOut(session), ...(guessBuzz?.out ?? [])]);
   /**
    * Moments whose rows scroll in the panel's one height (single window, under the stage) in their own way: the results,
    * a roll-off and the tiebreaker clue (the players' chips kept whole first: .keepchips), a board-game round's turns, and
@@ -2478,7 +2486,9 @@
           {:else if answerUp && !selected.length}
             <span class="muted hint">Answer on screen: the buzzers stay closed (🙈 Hide answer to open them again)</span>
           {:else if allPassed}
-            <span class="passed-all" role="status">Everyone passed: {afterBuzz}, or ↺ Reset to let them all buzz again</span>
+            <span class="passed-all" role="status"
+              >Everyone passed: {guessBuzz ? '✘ Missed in the 🤝 box' : afterBuzz}, or ↺ Reset to let them all buzz again</span
+            >
           {:else if buzz?.phase === 'armed' && !selected.length}
             <!-- (Once anyone has passed, their names get this hint's room.) -->
             {#if !phonesDown && !phonesPaused && !passNames}
@@ -2502,7 +2512,7 @@
           {/if}
           {#if lockedNames}<span class="muted hint">Missed: {lockedNames}</span>{/if}
           {#if passNames && !allPassed}
-            {@const passText = `Passed ${passedIds.length} of ${session.players.length}: ${passNames}`}
+            {@const passText = `Passed ${passedIds.length} of ${guessBuzz ? guessBuzz.can.length : session.players.length}: ${passNames}`}
             <span class="muted hint passed" title={passText}>{passText}</span>
           {/if}
           {@render buzzExtra?.()}

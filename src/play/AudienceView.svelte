@@ -35,6 +35,7 @@
     finalCostNothing,
     nameList,
     ownPlayers,
+    partnerBuzz,
     partnerSteal,
     shownQuestionSlide,
     places,
@@ -265,6 +266,8 @@
   const ddPlayer = $derived(session.dd?.playerId ? byId[session.dd.playerId] : undefined);
   /** The open clue is played by its own players (a Daily Double, a partner clue): nobody buzzes. */
   const own = $derived(ownPlayers(session));
+  /** A partner clue whose guessers buzz in (partnerBuzz): who's answering shows as on any buzz-in clue. */
+  const guessBuzz = $derived(session.phase === 'clue' && !!partnerBuzz(session));
   // A 🤝 partner clue: who picked it, their partner once the wheel (or the host) chose them, and who plays which part.
   // (Only names and parts: what's on its cards never comes here.)
   const pt = $derived(session.phase === 'clue' && info ? session.partner : null);
@@ -495,7 +498,8 @@
   // (Not once the answer is on screen: the host picking who gets the points isn't someone answering.)
   // (The tiebreaker's too: a tied player who buzzed in on their phone, or was picked.)
   const answering = $derived(
-    ((session.phase === 'clue' && !own && !session.revealed) || (session.phase === 'tiebreaker' && !session.tiebreakerRevealed)) && live.buzz?.answering
+    ((session.phase === 'clue' && (!own || guessBuzz) && !session.revealed) || (session.phase === 'tiebreaker' && !session.tiebreakerRevealed)) &&
+      live.buzz?.answering
       ? byId[live.buzz.answering]
       : undefined,
   );
@@ -696,7 +700,7 @@
   const buzzNow = $derived(
     !!live.room &&
       (game.settings.buzzArm === 'host' || (session.phase === 'clue' && buzzOpensShut(info?.clue))) &&
-      ((session.phase === 'clue' && !own && !session.revealed) || (session.phase === 'tiebreaker' && !session.tiebreakerRevealed)) &&
+      ((session.phase === 'clue' && (!own || guessBuzz) && !session.revealed) || (session.phase === 'tiebreaker' && !session.tiebreakerRevealed)) &&
       live.buzz?.phase === 'armed' &&
       !live.overlay,
   );

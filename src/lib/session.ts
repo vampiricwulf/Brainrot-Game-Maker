@@ -22,6 +22,7 @@ import {
   wrongCost,
   syncSides,
   partnerPlayers,
+  partnerVerdict,
   partnerReason,
   partnerRoles,
   partnerRules,
@@ -674,6 +675,27 @@ export function partnerSteal(session: Pick<Session, 'phase' | 'partner'> & Parti
   for (const e of mine) last.set(e.playerId, e.right ?? e.delta > 0);
   const by = [...last].find(([id, right]) => right && !out.includes(id))?.[0];
   return { out, ...(by ? { by } : {}) };
+}
+
+/**
+ * The open 🤝 partner clue's guessers buzz in (PartnerState.buzz; a race: everyone on a side): who may buzz and who
+ * can't. From the question on (the buzzers open with the countdown) until it's judged; never while a steal is open.
+ * `can`: the guessers with no mark on it yet. `wrong`: the guessers marked on it (they guessed, or were judged by
+ * hand). `out`: every other player (the describers, the left out, anyone on no side). `live`: the countdown started.
+ */
+export function partnerBuzz(session: Session): { can: Id[]; wrong: Id[]; out: Id[]; live: boolean } | null {
+  const p = session.phase === 'clue' ? session.partner : null;
+  if (!p || !guessOn(p) || (p.stage !== 'distribute' && p.stage !== 'live') || !partnerPlayers(p).length) return null;
+  // (A team's own describer shares the guessers' seat: the room locks out by seat, so it's marked by hand.)
+  if (describer(p)) return null;
+  const marks = clueMarks(session, p.clue, p.at ?? 0);
+  if (partnerVerdict(p, marks).judged || partnerSteal(session)) return null;
+  const guessers = new Set(guessersNow(p));
+  const can: Id[] = [];
+  const wrong: Id[] = [];
+  const out: Id[] = [];
+  for (const { id } of session.players) (guessers.has(id) ? (marks[id] ? wrong : can) : out).push(id);
+  return { can, wrong, out, live: p.stage === 'live' };
 }
 
 /**

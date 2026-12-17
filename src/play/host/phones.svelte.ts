@@ -17,6 +17,7 @@ import {
   finalWagerProblems,
   finalSetWager,
   wagerFromPhone,
+  partnerBuzz,
 } from '../../lib/session';
 import { phoneCan, syncUploads } from '../../lib/cardfiles.svelte';
 import { cardsOut, outRows, wireId } from '../../lib/sentcards';
@@ -439,8 +440,9 @@ export function createPhones(host: PhonesHost) {
       // results. A room from before gets `held` alone, so its phones say "Paused" only while something waits.)
       cover: app.live.cover && !app.pregame && phonesOn && roomHasResults() ? game.settings.stream?.coverText?.trim() || 'Be right back' : null,
       sheets: sheetsNow,
-      // (The tiebreaker's untied players: "You’re not in this one" on their phones, for a room that passes it on.)
-      notIn: phonesOn && roomHasResults() ? tiebreakOut(session) : null,
+      // (The tiebreaker's untied players, and a partner clue's players who aren't guessing while its guessers buzz in:
+      // "You’re not in this one" on their phones, or their own line, for a room that passes it on.)
+      notIn: phonesOn && roomHasResults() ? [...tiebreakOut(session), ...(partnerBuzz(session)?.out ?? [])] : null,
     });
     // 🔔 Test the buzzers: the phones' buzzers, getting ready then open, on the practice race's own opening (said to be
     // one: the fastest phone says "You were first!", not "You're answering!").

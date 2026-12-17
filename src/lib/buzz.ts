@@ -79,6 +79,7 @@ import {
   rivalsOn,
   raceOn,
   guessOn,
+  guessersNow,
   raceLine,
   type PartNames,
 } from './partner';
@@ -98,6 +99,7 @@ import {
   toolOnlyClue,
   nameList,
   partnerSteal,
+  partnerBuzz,
   partnerTonight,
   roundComplete,
   score,
@@ -295,6 +297,14 @@ export function uResets(b: BuzzState, players: Id[]): boolean {
 /** 0: everyone may buzz again (the locked-out players too, and those who passed: the passes start over at `now`). */
 export function buzzReset(b: BuzzState, now = Date.now()): BuzzState {
   return { phase: 'armed', armId: b.armId + 1, answering: null, lockedOut: [], passAt: now };
+}
+
+/**
+ * ↺ Reset buzzers on a partner clue whose guessers buzz in: everyone may buzz again but `out` (the players who aren't
+ * guessing), and a new round of passes.
+ */
+export function buzzResetOut(b: BuzzState, out: Id[], now = Date.now()): BuzzState {
+  return { ...buzzReset(b, now), lockedOut: [...out] };
 }
 
 /**
@@ -504,7 +514,14 @@ function partnerStatus(game: Game, session: Session, s: PartnerState, wheel = fa
   if (!session.revealed && partnerVerdict(s, marks).judged)
     return { text: line(resultLine(s, marks, (id) => nameOf(id) ?? '?', game.settings.currencySymbol)) };
   const text = line(bigLine(session, s, rules, names));
-  if (session.revealed || solo || !here(giver)) return { text };
+  if (session.revealed) return { text };
+  // (The guessers buzz in: the buzzers are out, each group its big line and no small ones: this room has none.)
+  const pb = buzzLines(game, session, s, rules, names);
+  if (pb) {
+    const { sub: _sub, seatsSub: _ss, also, ...st } = pb;
+    return { ...st, text, ...(also ? { also: { seats: also.seats, text: also.text } } : {}) };
+  }
+  if (solo || !here(giver)) return { text };
   // (Each for themselves: the others racing to guess get the race, those judged already left out (their phone says how
   // it went); the picker their own "You're describing!". Giving, each their own "You're describing!".)
   if (rivalsOn(s) && rivalPart(s) === 'guesser')
@@ -531,6 +548,60 @@ function bigLine(session: Session, s: PartnerState, rules: PartnerRules, names: 
 
 /** Each for themselves, the others guessing: their phones' line. */
 const RACE = '🎯 Race to guess! First right answer scores';
+
+/** PARTNER UP!'s small line for everyone: whether anyone buzzes. */
+const upLine = (s: PartnerState): string =>
+  raceOn(s) ? 'A race: everyone buzzes in' : guessOn(s) ? 'Partner clue: the guessers buzz in' : 'Partner clue: nobody buzzes';
+
+/**
+ * A partner clue whose guessers buzz in (partnerBuzz), from the question on: the phones' lines with the buzzers out (no
+ * `off`). The guessers with no mark get theirs (a race: everyone on a side), the describers theirs (`also`), everyone
+ * else (the left out, a guesser who guessed wrong) the big line and "You’re not in this one". Null when nobody buzzes.
+ */
+function buzzLines(game: Game, session: Session, s: PartnerState, rules: PartnerRules, names: PartNames): HostState['status'] {
+  const pb = partnerBuzz(session);
+  if (!pb) return null;
+  const team = teamsOn(game.settings);
+  const nameOf = (id?: Id) => (id ? (session.players.find((p) => p.id === id)?.name ?? '?') : '?');
+  const line = (t: string) => clip(t, 120);
+  const marks = clueMarks(session, s.clue, s.at ?? 0);
+  const lose = rules.together ? ' · a wrong guess costs you all' : '';
+  const base = { text: '', sub: line('You’re not in this one') };
+  if (raceOn(s)) {
+    const [picker, partner] = sidesText(session, s).split(' vs ');
+    return {
+      ...base,
+      seats: pb.can,
+      seatsText: line('⚔ Race! First right answer wins'),
+      seatsSub: line(`${picker} vs ${partner ?? '?'}: buzz when you know it${lose}`),
+    };
+  }
+  const { givers, guessers } = partSides(s);
+  const many = givers.length > 1;
+  const describing = `${many ? `${names.giver} ${manyVerb(DOING_NOW[rules.game], !!names.givers)}` : `${nameOf(givers[0])} ${DOING_NOW[rules.game]}`}: buzz when you know it${lose}`;
+  // (Each for themselves, the picker describing: today's shape, the racers buzzing, the picker their own line.)
+  if (rivalsOn(s) && rivalPart(s) === 'guesser')
+    return withAlso(
+      { ...base, seats: pb.can, seatsText: line(RACE), seatsSub: line(describing) },
+      [s.pickerId!].filter((id) => pb.out.includes(id)),
+      line(giverLine(rules)),
+      line(`You’re the ${lowerWord(partWords(rules).giver)}: the others race to guess`),
+    );
+  const st = {
+    ...base,
+    seats: pb.can,
+    seatsText: line(`🎯 ${team ? 'Your team is' : guessers.length > 1 ? 'Your side is' : 'You’re'} guessing!`),
+    seatsSub: line(describing),
+  };
+  // (The describers: each for themselves, those not judged yet; else all of them.)
+  const who = (rivalsOn(s) ? rivalIds(s).filter((id) => !marks[id]) : givers).filter((id) => pb.out.includes(id));
+  const sub = rivalsOn(s)
+    ? `Each for themselves: you score if ${nameOf(s.pickerId)} gets it from you`
+    : guessers.length > 1
+      ? 'The others buzz in to guess'
+      : `${nameOf(guessers[0])} buzzes in to guess`;
+  return withAlso(st, who, line(giverLine(rules, team || (!rivalsOn(s) && many))), line(sub));
+}
 
 /**
  * A status line with a second group of seats seeing their own lines (HostState.status.also): a partner race's picker,
@@ -606,12 +677,12 @@ function partnerStatusOff(game: Game, session: Session, s: PartnerState, wheel =
     if (solo)
       return off('🤝 Partner clue', `${nameOf(picker)} plays it alone`, { ids: [picker], text: '🤝 You play this one alone!', sub: 'Wait for the question' });
     if (sidesOn(s))
-      return off(`🤝 ${sidesText(session, s)}`, 'Partner clue: nobody buzzes', {
+      return off(`🤝 ${sidesText(session, s)}`, upLine(s), {
         ids: [...sideIds(s).picker, ...sideIds(s).partner],
         text: `🤝 ${team ? 'Your team plays' : 'You’re playing'} this one!`,
         sub: 'Wait for the question',
       });
-    return off(`🤝 ${nameOf(picker)} + ${nameOf(s.partnerId)}`, 'Partner clue: nobody buzzes', {
+    return off(`🤝 ${nameOf(picker)} + ${nameOf(s.partnerId)}`, upLine(s), {
       ids: [picker, s.partnerId!],
       text: `🤝 ${team ? 'Your team plays' : 'You two play'} this one!`,
       sub: 'Wait for the question',
@@ -623,6 +694,9 @@ function partnerStatusOff(game: Game, session: Session, s: PartnerState, wheel =
   if (!session.revealed && partnerVerdict(s, marks).judged) return off(resultLine(s, marks, (id) => nameOf(id) ?? '?', game.settings.currencySymbol));
   const text = bigLine(session, s, rules, names);
   if (session.revealed) return off(text);
+  // (The guessers buzz in: no `off`, the buzzers are out.)
+  const pb = buzzLines(game, session, s, rules, names);
+  if (pb) return { ...pb, text: line(text) };
   if (solo || !here(guesser) || !here(giver)) return off(text, 'Nobody buzzes on this one');
   const typed = !!rules.typeGuess;
   // (Each for themselves, the others guessing: the race, on each of their phones not judged yet (a phone judged says how
@@ -1109,6 +1183,8 @@ export function partnerAnswerAsk(game: Game, session: Session, got: Record<Id, {
   const s = session.partner;
   const clue = session.phase === 'clue' ? currentClueInfo(session, game)?.clue : undefined;
   if (!s || !clue || clue.id !== s.clue || s.stage === 'pick' || !partnerRules(clue).typeGuess) return null;
+  // (A clue whose guessers buzz in takes no typed guesses: they say it out loud.)
+  if (guessOn(s)) return null;
   const { guesser } = partnerRoles(s);
   if (!guesser || !session.players.some((p) => p.id === guesser)) return null;
   const marks = clueMarks(session, s.clue, s.at ?? 0);
@@ -1216,10 +1292,12 @@ export function wagerAsk(game: Game, session: Session, limitsOff: boolean, got: 
  * the game's passes are final (GameSettings.passFinal).
  */
 export function passAsk(game: Game, session: Session, b: BuzzState): PassAsk | null {
-  if (session.phase !== 'clue' || session.dd || session.partner || b.phase === 'lobby') return null;
+  // (A partner clue whose guessers buzz in: they can pass, as on any clue.)
+  const guessing = !!session.partner && !!partnerBuzz(session);
+  if (session.phase !== 'clue' || session.dd || (session.partner && !guessing) || b.phase === 'lobby') return null;
   const clue = currentClueInfo(session, game)?.clue;
   if (!clue || takesTyped(clue) || clue.mustPlay || buzzWaitsForU(clue, b)) return null;
-  if (!['standard', 'wheel', 'dice'].includes(clue.type) && !(clue.type === 'partner' && !partnerTonight(session, clue))) return null;
+  if (!['standard', 'wheel', 'dice'].includes(clue.type) && !(clue.type === 'partner' && (guessing || !partnerTonight(session, clue)))) return null;
   return { id: clip(`${clue.id}@${b.passAt ?? 0}`, 100), ...(game.settings.passFinal ? { final: true as const } : {}) };
 }
 
@@ -1246,9 +1324,10 @@ export function buzzVerdicts(game: Game, session: Session, since = 0): Record<Id
   const clue = currentClueInfo(session, game)?.clue;
   if (!clue || takesTyped(clue)) return null;
   const s = session.partner;
-  if (s && (!rivalsOn(s) || s.clue !== clue.id || s.stage === 'pick')) return null;
+  if (s && ((!rivalsOn(s) && !guessOn(s)) || s.clue !== clue.id || s.stage === 'pick')) return null;
   const marks = lastVerdicts(session, clue.id, markFrom(session, since));
-  const who = s ? rivalIds(s) : null;
+  // (Each for themselves: the others racing; the guessers buzzing in: each guesser too.)
+  const who = s ? [...new Set([...rivalIds(s), ...(guessOn(s) ? guessersNow(s) : [])])] : null;
   const out = Object.fromEntries(session.players.filter((p) => marks[p.id] && (!who || who.includes(p.id))).map((p) => [p.id, marks[p.id]]));
   return Object.keys(out).length ? out : null;
 }

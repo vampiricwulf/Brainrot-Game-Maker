@@ -66,7 +66,7 @@ import { cardsOut, sentSlide, takeBackCard, wireId } from '../../lib/sentcards';
 import { closeClue } from '../../lib/toolset';
 import { type GoSource, type Step } from './goon';
 import { overlayDoneAt, startTimer, tileToolUp, timerRemaining, toggleTimer, toolOverlay, type TimerState } from '../../lib/live';
-import { cardsFullText, roomCardsFull, teamsOn, type BuzzState } from '../../lib/buzz';
+import { buzzArm, buzzOpensShut, cardsFullText, roomCardsFull, teamsOn, type BuzzState } from '../../lib/buzz';
 import { type HostState } from '../../lib/buzzproto';
 import { forgetCardFiles, remote, roomHasCards, roomMembers, sendHostState } from '../../lib/remote.svelte';
 import { openMemberWheel, openPartnerWheel, scoreCardsLeft, spinWheel } from '../../lib/overlay';
@@ -406,6 +406,7 @@ export function createPartner(host: PartnerHost) {
           .join('. '),
       );
     s.stage = 'live';
+    partnerBuzzOpen();
     partnerClockAt = Date.now();
     partnerSentWithClock = went.length > 0;
     partnerLiveByT = false;
@@ -426,9 +427,27 @@ export function createPartner(host: PartnerHost) {
     const t = app.live.timer;
     if (!s || s.stage !== 'distribute' || partnerJudged || session.revealed || !t || t.startedAt === null || t.expired || unsentCards().length) return;
     s.stage = 'live';
+    partnerBuzzOpen();
     partnerClockAt = Date.now();
     partnerSentWithClock = false;
     partnerLiveByT = true;
+  }
+
+  /**
+   * The countdown started on a partner clue whose guessers buzz in: the buzzers open for them (closed while the cards
+   * were handed out), unless ⚖ Buzzers open is on the host's key (U), or the tile has no answer step. Not an undo step,
+   * as a tile opening isn't.
+   */
+  function partnerBuzzOpen(): void {
+    const b = app.live.buzz;
+    if (!host.buzzing || !b || b.phase !== 'closed' || b.answering || b.done) return;
+    if (game.settings.buzzArm === 'host' || (info && buzzOpensShut(info.clue))) return;
+    host.setBuzz(
+      buzzArm(
+        b,
+        session.players.map((p) => p.id),
+      ),
+    );
   }
 
   /**

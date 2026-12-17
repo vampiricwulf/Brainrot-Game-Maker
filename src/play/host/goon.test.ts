@@ -1298,6 +1298,16 @@ describe('a 🤝 partner clue (3.4 H)', () => {
     expect(lines(won)[0][1]).toBe('✔ Got it ▶ board ⏎ · go');
   });
 
+  it('the guessers buzz in and every one passed: “Everyone passed”, the ring on ✘ Missed, whatever the countdown', () => {
+    const { g, s } = question('live');
+    for (const clock of [{ left: 12, running: true }, 'out' as const, null]) {
+      const c = ctx(g, s, { partner: pnow({ passed: true, clock }) });
+      const items = leftNow(c, mainStep(c)!);
+      expect(lines(items)[0][0]).toBe('first: Everyone passed: not judged yet.');
+      expect(ringOf(items)).toBe('partnermissed');
+    }
+  });
+
   it('at ▦ Done ▶ board: not judged loses their points (✔ / ✘ ▶ board); judged, nothing', () => {
     const { g, s } = question('live');
     s.revealed = true;

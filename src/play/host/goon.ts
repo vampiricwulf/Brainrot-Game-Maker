@@ -363,6 +363,8 @@ export type PartnerNow = {
   rivalIds?: Id[];
   /** Each for themselves: one of the others is marked right already (a plain ✔ Got it finishes it, the rest 0). */
   rivalWon?: boolean;
+  /** The guessers buzz in, and every one of them left has passed (at least one passed): ✘ Missed is next. */
+  passed?: boolean;
 };
 
 /** A score card waiting under the landing box, as the check reads it (GoCtx.landScores). */
@@ -1543,9 +1545,10 @@ function partnerPlayItems(c: GoCtx): LeftItem[] {
     }
     return [{ ...hand, text: 'The countdown hasn’t started: they haven’t played yet.', quick: [clockQ()] }];
   }
-  // Live: the pair still playing. (Time's up: revealing doesn't ask, they can still be judged after.)
-  if (p.clock === 'out') return [];
-  if (!p.clock && !p.cards) return [{ ...hand, text: 'The countdown hasn’t started: they haven’t played yet.', quick: [clockQ()] }];
+  // Live: the pair still playing. (Time's up: revealing doesn't ask, they can still be judged after. Every guesser
+  // passed: ✘ Missed is next, whatever the countdown.)
+  if (p.clock === 'out' && !p.passed) return [];
+  if (!p.clock && !p.cards && !p.passed) return [{ ...hand, text: 'The countdown hasn’t started: they haven’t played yet.', quick: [clockQ()] }];
   const one = p.pair.length === 1;
   // (Each for themselves: a ✔ for each of the others, by their number: they alone get it.)
   const gotQ: Quick[] =
@@ -1574,11 +1577,14 @@ function partnerPlayItems(c: GoCtx): LeftItem[] {
     {
       id: 'playing',
       kind: 'first',
-      text: p.clock
-        ? `${pair} ${one ? 'is' : 'are'} still playing (${leftText(p.clock.left)} left).`
-        : p.rivals && !p.rivalWon
-          ? `Not judged yet: who got it?`
-          : `Not judged yet: did ${pair} get it?`,
+      ...(p.passed ? { box: 'partnermissed' } : {}),
+      text: p.passed
+        ? 'Everyone passed: not judged yet.'
+        : p.clock && p.clock !== 'out'
+          ? `${pair} ${one ? 'is' : 'are'} still playing (${leftText(p.clock.left)} left).`
+          : p.rivals && !p.rivalWon
+            ? `Not judged yet: who got it?`
+            : `Not judged yet: did ${pair} get it?`,
       quick: [
         ...gotQ,
         p.stealOn
