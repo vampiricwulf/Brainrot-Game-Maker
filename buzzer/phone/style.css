@@ -946,8 +946,9 @@ html:has(#s-buzz:not([hidden])) {
   }
 }
 /*
- * Desktop, a window taller than wide, or under 900px wide and not 4:3 (one above the other): more room kept for a long clue and the key hint under the button.
- * (A small window scrolls rather than shrink the button past where its words fit.)
+ * Desktop, a window taller than wide, or under 900px wide and not 4:3 (one above the other): more room kept for a long
+ * clue and the key hint under the button. (A small window scrolls rather than shrink the button past where its words
+ * fit.)
  */
 @media (hover: hover) and (pointer: fine) {
   #buzz {
@@ -1741,8 +1742,9 @@ html:has(#s-buzz:not([hidden])) {
   }
 }
 /*
- * A taller window (a computer's, a tablet on its side): the cards' row takes the room left, so a box beside it stays in the middle as a card comes,
- * and put as it opens (an open card scrolls in that row). Phones on their side keep the rows above.
+ * A taller window (a computer's, a tablet on its side): the cards' row takes the room left, so a box beside it stays in
+ * the middle as a card comes, and put as it opens (an open card scrolls in that row). Phones on their side keep the rows
+ * above.
  */
 @media (min-aspect-ratio: 4/3) and (min-height: 601px),
   (min-aspect-ratio: 1/1) and (min-width: 900px) and (min-height: 601px) and (hover: hover) and (pointer: fine) {
