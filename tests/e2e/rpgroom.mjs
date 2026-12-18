@@ -513,6 +513,18 @@ async function chipFolds(page, box, at, stage) {
     (await box.locator(`.side > [data-host-players] > [data-player-row][data-player-id="${id}"] .sel`).getAttribute('aria-pressed')) === 'true',
     `${at}: Esc closes the list and keeps the selection`,
   );
+  // From the keys: Tab reaches it from the last chip in sight, Enter opens the list, and it keeps the keys (the list
+  // coming makes the box fit itself again, which mustn't put the button away, even for a moment).
+  await box.locator('.side > [data-host-players] > [data-player-row]:not([data-folded]) .score').last().focus();
+  await page.keyboard.press('Tab');
+  const has = () => more.evaluate((b) => b === document.activeElement);
+  assert(await has(), `${at}: Tab reaches ＋N more ▾`);
+  await page.keyboard.press('Enter');
+  await list.waitFor();
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  assert(await has(), `${at}: opened with Enter, ＋N more ▾ keeps the keys`);
+  await page.keyboard.press('Escape');
+  await list.waitFor({ state: 'detached' });
   await page.keyboard.press(String(Number(id?.replace(/\D/g, '')) || 1));
 }
 

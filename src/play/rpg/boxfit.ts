@@ -66,17 +66,29 @@ function giveBack(over: () => number, list: FoldList, k: number): number {
   return k;
 }
 
-/** A list of things in the page, folded by `data-folded`; its button shown (with its count) while some are. */
-function domList(items: HTMLElement[], button: HTMLElement | null): FoldList {
+/**
+ * A list of things in the page, folded by `data-folded`; its button shown (with its count) while some are. While it's
+ * being fitted the button is put away by `data-folded` too, and `hidden` is set once it's done (`settle`): the button
+ * going `hidden` even for a moment loses the keys when it has them (opened from the keyboard, its list coming makes the
+ * box fit itself again), and a fold by `data-folded` that's undone in the same run doesn't.
+ */
+function domList(items: HTMLElement[], button: HTMLElement | null): FoldList & { settle(): void } {
+  if (button) button.hidden = false;
   return {
     n: items.length,
     show(k) {
       items.forEach((el, i) => el.toggleAttribute('data-folded', i >= k));
       if (!button) return;
-      button.hidden = k >= items.length;
+      button.toggleAttribute('data-folded', k >= items.length);
       const count = button.querySelector('[data-more-count]');
       const text = k < items.length ? `＋${items.length - k} more ▾` : '';
       if (count && count.textContent !== text) count.textContent = text;
+    },
+    settle() {
+      if (!button) return;
+      const off = button.hasAttribute('data-folded');
+      button.removeAttribute('data-folded');
+      if (button.hidden !== off) button.hidden = off;
     },
   };
 }
@@ -112,12 +124,11 @@ export function boxFit(rh: HTMLElement, opts: BoxFitOptions = {}): { update(o: B
     rh.style.setProperty('--box-h', '200px');
     const cs = getComputedStyle(box);
     rh.style.setProperty('--box-h', `${Math.max(0, box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom))}px`);
-    fitLists(
-      () => box.scrollHeight - box.clientHeight - 1,
-      lastEl ? (on) => lastEl.toggleAttribute('data-folded', !on) : null,
-      domList(objEls, rh.querySelector<HTMLElement>('[data-objects-more]')),
-      domList(chipEls, rh.querySelector<HTMLElement>('.side > [data-host-players] [data-chips-more]')),
-    );
+    const objects = domList(objEls, rh.querySelector<HTMLElement>('[data-objects-more]'));
+    const chips = domList(chipEls, rh.querySelector<HTMLElement>('.side > [data-host-players] [data-chips-more]'));
+    fitLists(() => box.scrollHeight - box.clientHeight - 1, lastEl ? (on) => lastEl.toggleAttribute('data-folded', !on) : null, objects, chips);
+    objects.settle();
+    chips.settle();
     key = now();
     watch();
     const folded = {
