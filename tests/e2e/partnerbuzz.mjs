@@ -5,7 +5,8 @@
 // opens the clue again with the first still wrong, Ctrl+Z again takes that back too. (c) Bob, Cat and Dan describe, Ann
 // guesses alone: her number then Enter. (a) A race where the guessers lose together: Bob's wrong guess costs Cat and
 // Dan the same (no mark of their own), nothing from Ann; then Ann's number and Enter wins it for her. (d) Bob, Cat
-// and Dan each describe for themselves to Ann: her Enter asks whose clue it was, Cat's number then Enter says.
+// and Dan each describe for themselves to Ann: her Enter asks whose clue it was, Cat's number then Enter says. (e) A
+// race's ✔ for a guesser marked wrong before: the race's share.
 // On phones (the local room): (b) the racers buzz, the describer reads her own line, a host reload keeps who answers,
 // Undo opens the clue again; (c) only
 // Ann's buzzer opens, with a 🤫 card she holds put aside; the clue with its buzzers unticked lights no phone and Enter
@@ -116,6 +117,20 @@ const game = {
           ],
         },
         { id: 'c4', title: 'Others describe', clues: [partnerClue('q4', { sides: 'everyone', rivals: true, giver: 'partner', buzz: true })] },
+        {
+          id: 'c5',
+          title: 'Half race',
+          clues: [
+            partnerClue('q5', {
+              sides: 'everyone',
+              race: true,
+              wrong: 50,
+              got: { giver: 0, guesser: 50 },
+              missed: { giver: 0, guesser: 0 },
+              points: 'custom',
+            }),
+          ],
+        },
       ],
     },
   ],
@@ -301,6 +316,23 @@ try {
     (await totals()).map((t, i) => t - pre4[i]),
     [200, 0, 400, 0],
     'Cat’s number then Enter: Cat’s clue got it, Ann the guesser’s share, Cat the describer’s, not a plain award to both',
+  );
+  await page.keyboard.press('Escape');
+  await boardTilesIn(page).first().waitFor();
+
+  section('(e) By hand: a race whose share is half the tile, a guesser marked wrong then right');
+  const pre5 = await totals();
+  await open(4);
+  await page.keyboard.press('2');
+  await page.keyboard.press('Shift+Enter');
+  await until(async () => (await rows())[1].includes('✘ −$200'), 'Bob’s chip: ✘ −$200');
+  await page.keyboard.press('2');
+  await page.keyboard.press('Enter');
+  await until(async () => (await rows())[1].includes('✔'), 'Bob marked right');
+  assertEq(
+    (await totals()).map((t, i) => t - pre5[i]),
+    [0, 200, 0, 0],
+    'Bob’s ✔ takes the place of his ✘: the race’s share (+$200), not the tile’s $400',
   );
   await page.context().close();
 

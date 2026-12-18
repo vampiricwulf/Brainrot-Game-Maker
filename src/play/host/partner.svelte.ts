@@ -718,7 +718,9 @@ export function createPartner(host: PartnerHost) {
     // (Each for themselves: a ✔ on one of the others is that one getting it, with the others' share in full and, guessing,
     // the board; the rest stay open, so a second ✔ makes a tie.)
     const rival = rivalsOn(s) && rivalIds(s).includes(id);
-    const share = partnerShares(partnerValue(), partnerRules(info.clue), s, got, {}, rival ? [id] : []).find((x) => x.id === id);
+    // (A race: a ✔ on a guesser already marked wrong is them getting it, with the race's share, not the tile's value.)
+    const named = rival || (raceOn(s) && guessersNow(s).includes(id));
+    const share = partnerShares(partnerValue(), partnerRules(info.clue), s, got, {}, named ? [id] : []).find((x) => x.id === id);
     if (!share) return award(got ? 1 : -1, [id], info.value, true, true);
     const board = rival ? got && rivalPart(s) === 'guesser' : partnerRoles(s).guesser === id;
     award(share.points > 0 ? 1 : share.points < 0 ? -1 : got ? 1 : -1, [id], Math.abs(share.points), board, true);
