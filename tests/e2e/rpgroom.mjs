@@ -21,7 +21,7 @@
 //    1280×720, it lies over the host notes under the stage copy, and the box holds what it held before it opened.
 // 7. Menus, one window: a player's menu and the character's menu never scroll, lie inside the panel and never over the
 //    stage, at every size; at 1280×720 they're in two or three columns, ↓ from the first line reaches the second and →
-//    reaches a line further right.
+//    reaches a line further right. With the audience window they never scroll either (the window holds them).
 // 8. One window keeps its secrets: the two hidden objects' names are nowhere in the panel, the objects' list, or a hidden
 //    one's card before 🫣 Peek (and the notes' box holds the notes).
 // 9. New token, one window at 1280×720: 🏦 Bank, ＋ New token…: the box's ＋ Make token and Cancel are whole in the
@@ -630,7 +630,12 @@ async function menu(page, label, stage, from, cols) {
   // (Placed in the frame after it's drawn, and a second time once in columns.)
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   await checkState(page, label, stage);
-  if (!audience) {
+  if (audience) {
+    // (With the audience window it goes by the pointer, as before, but a menu the window can hold never scrolls: too
+    // tall for either side of the pointer, it goes over it.)
+    const scrolls = await m.evaluate((el) => el.scrollHeight > el.clientHeight + 1);
+    assert(!scrolls, `${label}: it doesn't scroll, the window has room for it`);
+  } else {
     const at = await m.evaluate((el, panelSel) => {
       const r = el.getBoundingClientRect();
       const p = /** @type {Element} */ (document.querySelector(panelSel)).getBoundingClientRect();

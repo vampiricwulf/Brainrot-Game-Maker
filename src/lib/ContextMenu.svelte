@@ -63,20 +63,23 @@
           pos = { x: 0, y: pos.y };
           await tick();
           if (!box || contextMenu.open !== m) return;
-          const width = box.offsetWidth;
-          const height = box.scrollHeight + box.offsetHeight - box.clientHeight;
-          const q = panel
-            ? placeInside({ width, height }, { x: r ? r.left : m.x, y: r ? r.bottom : m.y }, b)
-            : placePopup({
-                anchor: r ?? { left: m.x, top: m.y, right: m.x, bottom: m.y },
-                width,
-                height,
-                view: { width: innerWidth, height: innerHeight },
-                gap: r ? 2 : 0,
-                margin: 4,
-              });
-          pos = { x: q.left, y: q.top, maxHeight: q.maxHeight };
         }
+        const width = box.offsetWidth;
+        const height = box.scrollHeight + box.offsetHeight - box.clientHeight;
+        // (Elsewhere, by the pointer as before, unless that leaves it scrolling where its room would hold it whole: a
+        // menu that fits the window, too tall for either side of the pointer, then goes over the pointer instead.)
+        const by = panel
+          ? null
+          : placePopup({
+              anchor: r ?? { left: m.x, top: m.y, right: m.x, bottom: m.y },
+              width,
+              height,
+              view: { width: innerWidth, height: innerHeight },
+              gap: r ? 2 : 0,
+              margin: 4,
+            });
+        const q = by && by.maxHeight >= height ? by : placeInside({ width, height }, { x: r ? r.left : m.x, y: r ? r.bottom : m.y }, b);
+        pos = { x: q.left, y: q.top, maxHeight: q.maxHeight };
       }
       box.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
     });
