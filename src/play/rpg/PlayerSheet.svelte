@@ -66,17 +66,23 @@
     const lines = Array.from(linesBox.querySelectorAll<HTMLElement>('[data-sheet-line]'));
     const statsBox = el.querySelector<HTMLElement>('[data-sheet-stats]');
     const n = lines.length;
-    const overflows = (step: SheetStep, shown: number): boolean => {
+    const linesOver = (step: SheetStep, shown: number): boolean => {
       cols.style.setProperty('--line', `${step.size}px`);
       cols.style.setProperty('--cols', String(step.cols));
       cols.style.setProperty('--rows', String(Math.max(1, Math.ceil((shown + (shown < n ? 1 : 0)) / step.cols))));
       lines.forEach((l, i) => (l.hidden = i >= shown));
       more.hidden = shown === n;
       more.textContent = `+${n - shown} more`;
-      return linesBox.scrollHeight > linesBox.clientHeight + 1 || (!!statsBox && statsBox.scrollHeight > statsBox.clientHeight + 1);
+      return linesBox.scrollHeight > linesBox.clientHeight + 1;
     };
-    const best = fitSheet(sheetSteps(!stats.length), n, overflows);
-    overflows(best, best.shown);
+    const statsOver = (): boolean => !!statsBox && statsBox.scrollHeight > statsBox.clientHeight + 1;
+    const steps = sheetSteps(!stats.length);
+    let best = fitSheet(steps, n, (step, shown) => linesOver(step, shown) || statsOver());
+    // More stats than the sheet holds even at the smallest step (clipped at their column's foot, spec §6.10): they
+    // don't fit with no token line either, so they don't take the token lines away; those fit at that step on their own.
+    linesOver(best, best.shown);
+    if (best.shown < n && statsOver()) best = fitSheet([steps[steps.length - 1]], n, linesOver);
+    linesOver(best, best.shown);
   }
   $effect(() => {
     void fitKey;

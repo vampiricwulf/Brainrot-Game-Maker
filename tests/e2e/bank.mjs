@@ -1058,6 +1058,14 @@ try {
       'with a stat: every token line is left of the stats',
     );
     assert((await stats.innerText()).includes('Class'), 'and the stats show Class');
+
+    // More stats than the sheet holds at its smallest: they are clipped at their column's foot, and the token lines
+    // still show (the stats never fit, with or without them).
+    await open(3, (g) => {
+      for (let i = 1; i <= 30; i++) g.statFields.push({ id: `f_s${i}`, name: `Stat ${i}`, type: 'text', start: 'Mage', audience: 'sheet' });
+    });
+    await until(async () => (await lines().count()) === 3 && (await noneCut()), { what: '3 lines beside 30 stats, none cut' });
+    assert(!(await more().isVisible()), 'beside 30 stats: the 3 token lines show, no “+N more”');
   }
 
   section('One window: an NPC’s object card doesn’t list the prize viewers haven’t seen under Compare');
