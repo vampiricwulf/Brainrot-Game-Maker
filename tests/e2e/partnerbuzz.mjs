@@ -4,7 +4,8 @@
 // wrong guess (their chip "✘ −$200", theirs alone), a second's number then Enter gets it (the board is theirs); Ctrl+Z
 // opens the clue again with the first still wrong, Ctrl+Z again takes that back too. (c) Bob, Cat and Dan describe, Ann
 // guesses alone: her number then Enter. (a) A race where the guessers lose together: Bob's wrong guess costs Cat and
-// Dan the same (no mark of their own), nothing from Ann; then Ann's number and Enter wins it for her.
+// Dan the same (no mark of their own), nothing from Ann; then Ann's number and Enter wins it for her. (d) Bob, Cat
+// and Dan each describe for themselves to Ann: her Enter asks whose clue it was, Cat's number then Enter says.
 // On phones (the local room): (b) the racers buzz, the describer reads her own line, a host reload keeps who answers,
 // Undo opens the clue again; (c) only
 // Ann's buzzer opens, with a 🤫 card she holds put aside; the clue with its buzzers unticked lights no phone and Enter
@@ -111,6 +112,7 @@ const game = {
             }),
           ],
         },
+        { id: 'c4', title: 'Others describe', clues: [partnerClue('q4', { sides: 'everyone', rivals: true, giver: 'partner', buzz: true })] },
       ],
     },
   ],
@@ -260,6 +262,25 @@ try {
     (await totals()).map((t, i) => t - pre[i]),
     [400, -200, -200, -200],
     'Ann wins the race: +$400, the other side 0 more',
+  );
+  await page.keyboard.press('Escape');
+  await boardTilesIn(page).first().waitFor();
+
+  section('(d) By hand: each for themselves, the others describing, Ann guessing: whose clue got it?');
+  const pre4 = await totals();
+  await open(3);
+  await page.keyboard.press('1');
+  await until(async () => (await panel.locator('[data-partner-answering]').count()) === 1, 'Ann is answering');
+  await page.keyboard.press('Enter');
+  await sleep(400);
+  assertEq(await panel.locator('[data-judged]').count(), 0, 'Ann’s Enter alone asks whose clue it was, judging nothing');
+  await page.keyboard.press('3');
+  await page.keyboard.press('Enter');
+  await until(async () => (await panel.locator('[data-judged]').count()) === 1, 'judged');
+  assertEq(
+    (await totals()).map((t, i) => t - pre4[i]),
+    [200, 0, 400, 0],
+    'Cat’s number then Enter: Cat’s clue got it, Ann the guesser’s share, Cat the describer’s, not a plain award to both',
   );
   await page.context().close();
 

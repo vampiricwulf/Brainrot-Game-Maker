@@ -787,6 +787,19 @@ export function createPartner(host: PartnerHost) {
       else partnerJudge(true, one);
       return true;
     }
+    // Each for themselves with the others describing, the picker answering: their number then picked too (as "Whose
+    // clue got it?" asks) is whose clue it was. Enter: ✔ for that describer; Shift+Enter: the picker guessed wrong.
+    if (rivalsOn(s) && rivalPart(s) === 'giver' && s.stage === 'live' && selected.length === 2 && !partnerJudged) {
+      const said = selected.filter((id) => rivalsOpen().includes(id));
+      const guesser = selected.find((id) => guessersNow(s).includes(id) && !partnerMarks[id]);
+      if (said.length === 1 && guesser) {
+        if (!partnerTooSoon(e)) {
+          if (e.shiftKey) partnerWrong(guesser);
+          else partnerJudge(true, said[0]);
+        }
+        return true;
+      }
+    }
     // Each for themselves: one of the others picked by number, then Enter, is who got it (✔ Got it for them alone, the
     // rest 0), not an award that would leave the rest open for a later ✔ to score them too.
     if (rivalsOn(s) && !e.shiftKey && selected.length === 1 && rivalsOpen().includes(selected[0]) && !partnerJudged) {
