@@ -1723,13 +1723,14 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   score… · ✎ Rename… (👥 Players, at their row, their name selected) (a board game's: 🎲 Make it their turn, `P` then
   their number, with the round's extras); (3) in every game the line into their row: 👥 Their row in Players (`I`) in a
   game with no tokens or stats, else, in an RPG or board game round, or any round of
-  a game with tokens or stats (Forge Phase 1, tokens): 📺 Show their sheet (`Shift+I`: the selected player's), each of
+  a game with tokens or stats (Forge Phase 1, tokens): 📺 Show their sheet (`Shift+I`: the selected player's; every token line fits: in columns
+  and smaller as there are more, `+N more` past that (`src/lib/sheetfit.ts`), never a cut line), each of
   their tokens on one line with − 1, ＋ 1 and ✎ Set… (the first lines of hostops.ts `tokenMenu`, one step each; ✎ Set…
   asks in the panel's strip; a token held like a thing, a Potion or a Helmet, only while they hold some), its name an
   item that opens the whole token menu in the menu's place (the `row` entry's `onrow`: ▶ Spend 1 or ▶ Use, Wear, Give
   to…, 👁; `useToken`: outside an RPG round a move or a reveal says it needs one, and the token is kept), 🛒 Shop for them (a game with shops, `openShop` with them as
   buyer), the round's extras (party, turn, zones), then 👥 Their sheet (`I`: 👥 Players, with each player's
-  card under their row, at theirs; RPG and board game rounds' boxes keep only a line of names, each with 👥 opening it
+  card under their row, at theirs, open at that player's row, in sight (`src/lib/insight.ts`); RPG and board game rounds' boxes keep only a line of names, each with 👥 opening it
   there). In one window these lines leave out a 🔒 token's − 1 / ＋ 1 line, give the first three 🔒 ones a "▶ Spend or use
   🔒 Token 1" line each instead, and never show a value (▶ Spend never asks, masked or not: `Ctrl+Z` takes it back); a plain game has none of them but the row's line; (4) while the buzzer room is up (not with Teams, whose people are under their team's 👥 row), 📱 Free
   seat (new phone) · ↩ Let back, greyed where they don't apply; (5) red and last, ⛔ Kick from phone (2 min)… (a team's:
@@ -2862,7 +2863,7 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   A click, or Shift+B, opens **the 🏦 Bank** (`host/Bank.svelte`, docs/TOKEN-BANK-SPEC.md Part C), its box over the
   tools row (in one window inside the panel): 🏦 The game's line (`host/GameTokens.svelte`, − value ＋ and 👁 Show on the
   plates), then every token the players can hold, by group (lib `bankList`: One of a kind, saying who has it or "not
-  held"; Counts and Things, saying how many are held; Made up tonight; ＋ New token…, the 💠 New token box,
+  held"; Counts and Things, saying how many are held; Made up tonight; ＋ New token…, the 💠 New token box (the box comes into view where the Bank scrolls),
   docs/HOST-UX-SPEC.md 2.6: in one window it's typed on stream, so its name never starts as a file's, it has no 🔒 tick
   (🔒 Host only is on the token's menu after: ✎ This token…), and a 🔒 token's name answers "Pick another name"; a
   player's menu's ＋ Give a token… opens it, "For Bob", in a game with no token yet). Its own row of names, started

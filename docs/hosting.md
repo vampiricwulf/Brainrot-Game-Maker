@@ -524,7 +524,8 @@ The tools row works at any time, in any round:
   pictures, order, phones, removing a player and ＋ Add player) folds behind **✎ Edit players** at its top: closed to
   start, then as you last left it on this computer. ✎ Rename… on a player's menu (or `F2` on their row) opens it for
   that time. `I` opens 👥 Players at the selected player's card; `Esc` closes it. `Shift+I` puts the selected player's
-  sheet on screen (again: the next selected, then off). A player's chip's menu has **👥 Their sheet** to open 👥 Players
+  sheet on screen (again: the next selected, then off). With many tokens the sheet puts them in columns and makes the
+  lines smaller so all of them show. A player's chip's menu has **👥 Their sheet** to open 👥 Players
   at theirs. At the top of 👥 Players, **🏦 The game** has the game's own tokens, then the **🏦 Bank**, folded
   ("▸ 🏦 Bank: give a token"; open or closed as you last left it on this computer), and **Convert** turns score into any
   token the players hold (or back) for the players you pick, as one step.
@@ -875,7 +876,7 @@ Nothing in the box scrolls sideways or ends in "…".
   its card or selected, go to whose turn it is when they're on that screen ("For whose turn it is"), and a shop or a
   score card with nobody chosen starts on them. Leaving the round stays its own click.
 - **Player cards** (`I`, or **👥 Their sheet** on a player's chip's menu: in 👥 Players, under each row) show tokens and
-  stats. Drag a player's chip onto a party's button to have them join it. In one window a 🔒
+  stats. 👥 Players opens at that player's row. Drag a player's chip onto a party's button to have them join it. In one window a 🔒
   token's or stat's name and value wait for the card's **🫣 Peek**, held (viewers see them then too: until then it
   reads "🔒 Token 1" or "🔒 Stat 1" with its value as •••, numbered the same in its **＋ Give a token…** list; a token's 🔒
   asks to reveal it to viewers, by that number). Its steps say
