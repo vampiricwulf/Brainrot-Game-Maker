@@ -133,6 +133,9 @@
     partnerShares,
     rivalIds,
     rivalsOn,
+    raceOn,
+    guessOn,
+    guessersNow,
     sendCards,
     HIDDEN_WORTH,
     sharesText,
@@ -3739,8 +3742,13 @@
       stealOn: stealOn(rules, game.settings),
       stealers: steal && !steal.by && !session.revealed && !t?.expired ? stealersLeft(session.players, steal, partnerMarks) : [],
       pair: partnerPlayers(s).map((x) => x.id),
-      ...(rivalsOn(s)
-        ? { rivals: true, rivalIds: rivalIds(s).filter((id) => !partnerMarks[id]), rivalWon: rivalIds(s).some((id) => partnerMarks[id]?.right) }
+      // (✔ is for one of them: each for themselves, the others; a race, or only whoever answered scores on a clue that
+      // buzzes, the guessers.)
+      ...(rivalsOn(s) || raceOn(s) || (guessOn(s) && rules.answererOnly)
+        ? (() => {
+            const ids = rivalsOn(s) ? rivalIds(s) : guessersNow(s);
+            return { rivals: true, rivalIds: ids.filter((id) => !partnerMarks[id]), rivalWon: ids.some((id) => partnerMarks[id]?.right) };
+          })()
         : {}),
       // (Play's own values, not allPassed: that reads this back.)
       passed: !!partnerBuzz(session) && everyonePassed({ session, buzzing, buzz, selected, passed: passed.map((x) => x.seatId) }),

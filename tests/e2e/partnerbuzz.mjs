@@ -18,10 +18,13 @@ import {
   assert,
   assertEq,
   boardTilesIn,
+  checkItem,
   editorReady,
   failureShots,
+  goOnCheck,
   hostPanelIn,
   launchChromium,
+  notYet,
   openGameFile,
   packGame,
   playerRowsIn,
@@ -245,6 +248,23 @@ try {
   );
   assert((await panel.locator('[data-partner-parts]').innerText()).includes('⚔ A race: Ann vs everyone else'), 'the box says it’s a race');
   assertEq(await box.getByRole('button', { name: '⇄ Swap' }).count(), 0, 'no ⇄ Swap in a race');
+  // ▦ Done ▶ board before anyone got it: the check offers a ✔ for each racer, not one ✔ Got it that gives nobody points.
+  await page.keyboard.press('r');
+  await stage.locator('[data-slide="answer"]').waitFor();
+  await page.keyboard.press('n');
+  await checkItem(page, 'judged').waitFor();
+  {
+    const labels = (await goOnCheck(page).locator('[data-quick]').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+    assert(
+      ['Ann', 'Bob', 'Cat', 'Dan'].every((n) => labels.some((l) => l.startsWith(`✔ ${n} got it ▶ board`))) && !labels.some((l) => l.startsWith('✔ Got it')),
+      `▦ Done's check offers a ✔ for each racer (${labels.join(' | ')})`,
+    );
+  }
+  await notYet(page).click();
+  await goOnCheck(page).waitFor({ state: 'detached' });
+  await page.keyboard.press('r');
+  await stage.locator('[data-slide="answer"]').waitFor({ state: 'detached' });
+  await page.waitForTimeout(1100);
   await page.keyboard.press('2');
   await page.keyboard.press('Shift+Enter');
   await until(async () => (await rows())[1].includes('✘ −$200'), 'Bob’s chip: ✘ −$200');

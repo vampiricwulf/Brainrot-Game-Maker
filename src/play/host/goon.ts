@@ -357,11 +357,14 @@ export type PartnerNow = {
   stealers: Id[];
   /** Who plays it, the giver first (Solo: the one). */
   pair: Id[];
-  /** Each for themselves (PartnerRules.rivals): the others play against each other, and ✔ is for one of them. */
+  /**
+   * ✔ is for one of them: each for themselves (PartnerRules.rivals), the others playing against each other; a race, or
+   * only whoever answered scores on a clue that buzzes (answererOnly), the guessers.
+   */
   rivals?: boolean;
-  /** Each for themselves: the others who can still get it (not marked yet), in the players' order. */
+  /** Who can still get it (not marked yet), in the players' order. */
   rivalIds?: Id[];
-  /** Each for themselves: one of the others is marked right already (a plain ✔ Got it finishes it, the rest 0). */
+  /** One of them is marked right already (a plain ✔ Got it finishes it, the rest 0). */
   rivalWon?: boolean;
   /** The guessers buzz in, and every one of them left has passed (at least one passed): ✘ Missed is next. */
   passed?: boolean;
