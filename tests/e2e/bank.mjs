@@ -996,6 +996,70 @@ try {
     assert(true, 'and “Pebble” is ready, in sight');
   }
 
+  section('📺 Show their sheet fits every token: 3 as before, 24 in columns, 200 say “+N more”');
+  {
+    const sheet = () => stageBoxIn(page).locator('.sheet');
+    const lines = () => sheet().locator('[data-sheet-line]:visible');
+    const more = () => sheet().locator('[data-sheet-more]');
+    const linesBox = () => sheet().locator('[data-sheet-lines]');
+    /** Ann's sheet with `n` lines (Tickets and the extras), `change` for more changes. */
+    const open = async (/** @type {number} */ n, /** @type {(g: any) => void} */ change = () => {}) => {
+      await play((g) => {
+        tokens(g);
+        extras(g, n - 1);
+        change(g);
+      });
+      await page.locator('body').click({ position: { x: 5, y: 5 } });
+      await page.keyboard.press('1');
+      await page.keyboard.press('Shift+I');
+      await sheet().locator('[data-sheet-tokens]').waitFor();
+    };
+    /** Every visible line (and the more line, when shown) whole inside the lines' box. */
+    const noneCut = async () => {
+      const boxes = await sheet()
+        .locator('[data-sheet-line]:visible, [data-sheet-more]:visible')
+        .evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ l: r.left, t: r.top, r: r.right, b: r.bottom })));
+      const o = await linesBox().boundingBox();
+      return !!o && boxes.every((r) => r.l >= o.x - 0.5 && r.t >= o.y - 0.5 && r.r <= o.x + o.width + 0.5 && r.b <= o.y + o.height + 0.5);
+    };
+
+    await open(3);
+    await until(async () => (await lines().count()) === 3, { what: '3 lines' });
+    assertEq(
+      await lines()
+        .first()
+        .evaluate((e) => getComputedStyle(e).fontSize),
+      '38px',
+      '3 lines: as before, 38 px',
+    );
+    assert(!(await more().isVisible()), '3 lines: no “+N more”');
+
+    await open(24);
+    await until(async () => (await lines().count()) === 24 && (await noneCut()), { what: '24 lines, none cut' });
+    assert(await inside(linesBox(), sheet().locator('[data-sheet-cols]')), '24 lines: every line whole in sight, the lines inside the sheet');
+    assert(!(await more().isVisible()), '24 lines: no “+N more”');
+    const xs = new Set(await lines().evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left))));
+    assert(xs.size >= 2, `24 lines: in columns (${xs.size})`);
+
+    await open(200);
+    await until(async () => await more().isVisible(), { what: 'the “+N more” line' });
+    const said = (await more().innerText()).trim();
+    const left = Number(said.match(/^\+(\d+) more$/)?.[1]);
+    assertEq((await lines().count()) + left, 200, `200 lines: those shown and “${said}” make 200`);
+    assert(await noneCut(), '200 lines: none cut, the “+N more” line too');
+
+    await open(24, (g) => g.statFields.push({ id: 'f_class', name: 'Class', type: 'text', start: 'Mage', audience: 'sheet' }));
+    const stats = sheet().locator('[data-sheet-stats]');
+    await until(async () => (await lines().count()) === 24 && (await noneCut()), { what: '24 lines beside the stats, none cut' });
+    const statsLeft = (await stats.boundingBox())?.x ?? 0;
+    const rights = await lines().evaluateAll((els) => els.map((e) => e.getBoundingClientRect().right));
+    assert(
+      rights.every((r) => r <= statsLeft),
+      'with a stat: every token line is left of the stats',
+    );
+    assert((await stats.innerText()).includes('Class'), 'and the stats show Class');
+  }
+
   section('One window: an NPC’s object card doesn’t list the prize viewers haven’t seen under Compare');
   await play((game) => {
     secrets(game);
