@@ -710,6 +710,27 @@ export const logRowsIn = hook('data-log-row');
 export const plateMoreIn = hook('data-plate-more-list');
 
 /**
+ * An adventure object's button in the host panel: on the Objects here line, or, folded there (the round's box fits its
+ * height, and what doesn't fit waits behind "＋N more ▾", which depends on the fonts' widths), in the list that button
+ * opens. A click on it in the list closes the list.
+ * @param {Page} page
+ * @param {string} name
+ */
+export async function rpgObjectIn(page, name) {
+  // (After the frames a fold takes: the box fits itself in the frame after a change.)
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const panel = hostPanelIn(page);
+  const onLine = panel.locator('[data-objects-line] > [data-fold-item]:not([data-folded]) .obj', { hasText: name });
+  if (await onLine.count()) return onLine.first();
+  const list = page.locator('[data-objects-more-list]');
+  if (!(await list.count())) await panel.locator('[data-objects-more]').click();
+  await list.waitFor();
+  const inList = list.locator('.obj', { hasText: name });
+  await until(async () => (await inList.count()) > 0 || (await onLine.count()) > 0, { what: `${name} on the Objects here line or in its list` });
+  return (await inList.count()) ? inList.first() : onLine.first();
+}
+
+/**
  * 🤫 Cards on the host panel's tools row and its box: `button` (`[data-cards-tool]`, its count in
  * `data-cards-out-count`), `dialog` (named Cards), `openSend()` (opens the box if it's shut: Send a card is in it, under
  * Out now; returns the box) and `openOutNow()` (opens it and unfolds Out now if it's folded; returns the list,

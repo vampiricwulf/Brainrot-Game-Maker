@@ -44,6 +44,7 @@ import {
   openMenu,
   resultsPath,
   roundNavIn,
+  rpgObjectIn,
   section,
   sleep,
   stageBoxIn,
@@ -808,7 +809,7 @@ try {
 
   section('5. Needs a token: a Gate opens for the key’s holder and takes it; one window never names a 🔒 token');
   {
-    // (1000px tall: every object on the line, none folded behind “＋N more ▾”.)
+    // (1000px tall; still, with wider fonts some objects fold behind “＋N more ▾”: rpgObjectIn finds them there.)
     const { ctx, page } = await start(4, 1280, 1000, false, false, true);
     await nextRound(page, 'Adventure');
     const rpgChips = hostPanelIn(page).locator('.rh .side > [data-host-players]');
@@ -816,7 +817,7 @@ try {
     const undoTip = () => hostPanelIn(page).locator('button[title^="Undo:"]').first().getAttribute('title');
     const panelText = async () => (await hostPanelIn(page).innerText()) + (await toastsIn(page).allInnerTexts()).join(' ');
     // The Gate: its button says what it needs, and opens for Bob (the one holder) in two clicks.
-    await hostPanelIn(page).locator('[data-objects-line] button', { hasText: 'Gate' }).click();
+    await (await rpgObjectIn(page, 'Gate')).click();
     const gate = page.getByRole('dialog', { name: 'Object: Gate' });
     const through = gate.getByRole('button', { name: '🚪 Go through (party): needs 🗝 Old key', exact: true });
     await through.waitFor();
@@ -832,11 +833,11 @@ try {
       `two clicks: the party is through (no Gate here now), and Bob’s key is used up: “🗝 Old key ×0” on his menu (${bobLines.join(' | ')})`,
     );
     await page.keyboard.press('Control+z');
-    await hostPanelIn(page).locator('[data-objects-line] button', { hasText: 'Altar' }).waitFor();
+    await hostPanelIn(page).locator('[data-objects-line] [data-fold-item] .obj', { hasText: 'Altar' }).waitFor({ state: 'attached' });
     assert(true, 'Ctrl+Z: back at the Gate, in one step');
 
     // The Altar, one window: its 🔒 Seal is “a token”, and nothing says who holds one.
-    await hostPanelIn(page).locator('[data-objects-line] button', { hasText: 'Altar' }).click();
+    await (await rpgObjectIn(page, 'Altar')).click();
     const altar = page.getByRole('dialog', { name: 'Object: Altar' });
     const pray = altar.getByRole('button', { name: /^\+\$5: needs a token/ });
     await pray.waitFor();
@@ -850,7 +851,7 @@ try {
     assert(!(await panelText()).includes('Seal'), 'Cy uses a token: the step, its toast and the panel never name the Seal');
     await page.keyboard.press('Escape');
     await altar.waitFor({ state: 'detached' });
-    await hostPanelIn(page).locator('[data-objects-line] button', { hasText: 'Altar' }).click();
+    await (await rpgObjectIn(page, 'Altar')).click();
     await pray.click();
     await page.locator('body').press('1');
     const nobody = altar.getByText('Nobody here holds it', { exact: true });
@@ -869,7 +870,7 @@ try {
 
     // The Vault, one window: the party's way through that needs a 🔒 Seal, nobody picked, asks whom it's for and moves
     // nobody until a name is picked.
-    await hostPanelIn(page).locator('[data-objects-line] button', { hasText: 'Vault' }).click();
+    await (await rpgObjectIn(page, 'Vault')).click();
     const vault = page.getByRole('dialog', { name: 'Object: Vault' });
     const vaultGo = vault.getByRole('button', { name: '🚪 Go through (party): needs a token', exact: true });
     await vaultGo.waitFor();

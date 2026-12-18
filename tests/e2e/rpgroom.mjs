@@ -20,8 +20,9 @@
 //    scrolling, and a button reads "→ Player 1, Player 2 +6" with all eight in its tooltip. With the audience window at
 //    1280×720, it lies over the host notes under the stage copy, and the box holds what it held before it opened.
 // 7. Menus, one window: a player's menu and the character's menu never scroll, lie inside the panel and never over the
-//    stage, at every size; at 1280×720 they're in two or three columns, ↓ from the first line reaches the second and →
-//    reaches a line further right. With the audience window they never scroll either (the window holds them).
+//    stage, at every size; at 1280×720 one too tall for the panel in one column is in two or three columns (how tall
+//    goes by the fonts: the character's menu just fits in one with CI's), ↓ from the first line reaches the second and
+//    → reaches a line further right. With the audience window they never scroll either (the window holds them).
 // 8. One window keeps its secrets: the two hidden objects' names are nowhere in the panel, the objects' list, or a hidden
 //    one's card before 🫣 Peek (and the notes' box holds the notes).
 // 9. New token, one window at 1280×720: 🏦 Bank, ＋ New token…: the box's ＋ Make token and Cancel are whole in the
@@ -659,11 +660,30 @@ async function menu(page, label, stage, from, cols) {
         overStage: r.left < s.right && r.right > s.left && r.top < s.bottom && r.bottom > s.top,
         cols: Number(getComputedStyle(c).columnCount) || 1,
         rect: [r.left, r.top, r.width, r.height].map(Math.round).join(','),
+        // (How tall it is in one column: its lines one under another, and its frame. And its room, the panel's height
+        // 4 px in at each edge: a menu taller in one column goes into columns.)
+        one: Math.round(
+          [...c.children].reduce((t, k) => {
+            const st = getComputedStyle(k);
+            return t + k.getBoundingClientRect().height + parseFloat(st.marginTop) + parseFloat(st.marginBottom);
+          }, 0) +
+            r.height -
+            c.getBoundingClientRect().height,
+        ),
+        room: Math.round(p.height - 8),
       };
     }, '[data-host-panel]');
     assert(!at.scrolls && at.inside && !at.overStage, `${label}: whole, inside the panel, never over the stage (${JSON.stringify(at)})`);
-    if (cols) {
-      assert(at.cols === 2 || at.cols === 3, `${label}: in ${at.cols} columns`);
+    // (Whether it needs columns goes by the fonts: lines a little shorter, and a menu that just fits stays in one. Its
+    // column count is what its height in one column asks of its room, either way within a few px of it.)
+    const want = at.one > at.room + 8 ? 'columns' : at.one < at.room - 8 ? 'one' : 'either';
+    if (cols)
+      assert(
+        want === 'either' || (want === 'columns') === at.cols > 1,
+        `${label}: ${at.one}px in one column, its room ${at.room}px: in ${at.cols} column${at.cols > 1 ? 's' : ''}`,
+      );
+    if (cols && at.cols > 1) {
+      assert(at.cols === 2 || at.cols === 3, `${label}: in ${at.cols} columns (${at.one}px in one, its room ${at.room}px)`);
       const focused = () => m.evaluate((el) => [...el.querySelectorAll('button:not(:disabled)')].indexOf(/** @type {Element} */ (document.activeElement)));
       assert(await until(async () => (await focused()) === 0), `${label}: its first line has the keys`);
       await page.keyboard.press('ArrowDown');

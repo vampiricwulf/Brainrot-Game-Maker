@@ -3436,18 +3436,30 @@ try {
           ...(hit && !e.contains(hit) ? { by: `${hit.tagName} ${hit.className}`.trim() } : {}),
         };
       }, sel);
-    /** Every chip whole, inside its box and the window. @param {import('playwright-core').Page} pg */
+    /**
+     * Every chip whole, inside its box and the window, or (an adventure's box fits its height) folded behind its
+     * "＋N more ▾", which is then whole there too and counts the folded ones: how many fold goes by the fonts' widths.
+     * @param {import('playwright-core').Page} pg
+     */
     const chipsCut = (pg) =>
       pg.evaluate(() => {
-        const b = document.querySelector('[data-host-panel] [data-host-players]')?.getBoundingClientRect();
-        if (!b) return 'no chips';
-        return [...document.querySelectorAll('[data-host-panel] [data-host-players] [data-player-row]')]
-          .filter((c) => {
-            const r = c.getBoundingClientRect();
-            return r.top < b.top - 3 || r.bottom > b.bottom + 3 || r.bottom > innerHeight;
-          })
-          .map((c) => c.getAttribute('aria-label'))
-          .join(', ');
+        const box = document.querySelector('[data-host-panel] [data-host-players]');
+        const b = box?.getBoundingClientRect();
+        if (!box || !b) return 'no chips';
+        const out = (/** @type {Element} */ c) => {
+          const r = c.getBoundingClientRect();
+          return r.top < b.top - 3 || r.bottom > b.bottom + 3 || r.bottom > innerHeight;
+        };
+        const rows = [...box.querySelectorAll('[data-player-row]')];
+        const folded = rows.filter((c) => c.hasAttribute('data-folded'));
+        const bad = rows.filter((c) => !c.hasAttribute('data-folded') && out(c)).map((c) => c.getAttribute('aria-label') ?? '?');
+        if (folded.length) {
+          const more = box.querySelector('[data-chips-more]');
+          const said = more?.textContent?.match(/\d+/)?.[0];
+          if (!more || /** @type {HTMLElement} */ (more).hidden || out(more) || Number(said) !== folded.length)
+            bad.push(`＋N more ▾ for ${folded.map((c) => c.getAttribute('aria-label')).join(' & ')}: ${more ? `“${more.textContent}”` : 'none'}`);
+        }
+        return bad.join(', ');
       });
     for (const [w, h, dual] of /** @type {[number, number, boolean][]} */ ([
       [1280, 800, false],
@@ -3495,7 +3507,7 @@ try {
           JSON.stringify(await stageBoxIn(pg).boundingBox()) === (dual ? stageRef : stageOnBoard),
           `${at}, ${name}: the stage's box is ${dual ? 'one size in both rounds' : 'the board’s'}`,
         );
-        assert((await chipsCut(pg)) === '', `${at}, ${name}: every chip whole and in sight (${await chipsCut(pg)})`);
+        assert((await chipsCut(pg)) === '', `${at}, ${name}: every chip whole and in sight, or folded behind a whole ＋N more ▾ (${await chipsCut(pg)})`);
         if (rpg) assert(!!part?.whole && part.h >= 110, `${at}, ${name}: the pad whole (${JSON.stringify(part)})`);
         await pg.locator('body').press('2');
         await pg.waitForTimeout(400);

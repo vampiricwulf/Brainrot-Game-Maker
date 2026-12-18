@@ -3591,10 +3591,11 @@ try {
     await av.nth(1).click();
     await hit.click({ modifiers: ['Shift'] });
     assert(!(await page.getByRole('dialog', { name: 'Object: Lava' }).count()), 'Shift+click on an object selects it (no card)');
-    const inList = page.locator('.rh .objs').getByRole('button', { name: /^Lava/ });
+    // (Lava's button: on the Objects here line, or in the list “＋N more ▾” opens when it's folded there.)
+    const inList = () => objIn(page, /^Lava/);
     const selLine = page.locator('.rh [data-rpg-sel]');
     assert(
-      (await inList.getAttribute('aria-pressed')) === 'true' &&
+      (await (await inList()).getAttribute('aria-pressed')) === 'true' &&
         (await selLine.innerText()).includes('Selected: 2 players · 1 object') &&
         ((await selLine.locator('.words').getAttribute('title')) ?? '').startsWith('Player 1, Player 2 · Lava'),
       `the host panel’s list shows it selected, and the RPG box’s one line counts what is, its tooltip naming them (${await selLine.innerText()})`,
@@ -3603,11 +3604,11 @@ try {
     await hit.hover();
     assert((await hit.evaluate((e) => getComputedStyle(e).backgroundColor)) === 'rgba(0, 0, 0, 0)', 'hovering an object doesn’t cover it');
     // Shift+click in the list takes it out of the selection, and puts it back (no card either).
-    await inList.click({ modifiers: ['Shift'] });
-    assert((await inList.getAttribute('aria-pressed')) === 'false', 'Shift+click in the list takes it out of the selection');
-    await inList.click({ modifiers: ['Shift'] });
+    await (await inList()).click({ modifiers: ['Shift'] });
+    assert((await (await inList()).getAttribute('aria-pressed')) === 'false', 'Shift+click in the list takes it out of the selection');
+    await (await inList()).click({ modifiers: ['Shift'] });
     assert(
-      (await inList.getAttribute('aria-pressed')) === 'true' && !(await page.getByRole('dialog', { name: 'Object: Lava' }).count()),
+      (await (await inList()).getAttribute('aria-pressed')) === 'true' && !(await page.getByRole('dialog', { name: 'Object: Lava' }).count()),
       '…and back in, without opening its card',
     );
     const start = await boxes();
@@ -3629,7 +3630,7 @@ try {
     await page.keyboard.press('Escape');
     await selLine.getByRole('button', { name: '↩ Select them again' }).waitFor();
     assert(
-      !(await selLine.innerText()).includes('Selected:') && (await inList.getAttribute('aria-pressed')) === 'false',
+      !(await selLine.innerText()).includes('Selected:') && (await (await inList()).getAttribute('aria-pressed')) === 'false',
       'one Esc clears the players and the objects selected',
     );
     await av.nth(0).click();
