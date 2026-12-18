@@ -12,12 +12,6 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
-## Unreleased
-
-### Changed
-
-- Phone buzzers: ⬛ Be right back shows the QR code with the join code and the link, as the join screen does, not the code and link alone. With a banner over it the card is a little smaller so it all fits. (bad7d31)
-
 ## 2026-12-17
 
 ### Added
@@ -35,6 +29,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Changed
 
+- Phone buzzers: ⬛ Be right back shows the QR code with the join code and the link, as the join screen does, not the code and link alone. With a banner over it the card is a little smaller so it all fits. (bad7d31)
 - Board game editor: Move by is one list in place of a list and a Dice text box: this game's dice, the standard dice, ✎ Type your own dice…, one space a turn, the wheels, ＋ Add dice… and ＋ Add wheel…. Typed dice are checked before they are used (half-typed text is never saved as the round's dice), and every change is its own step for Ctrl+Z. (0301e9c, 258b8ee)
 - Board game: Shift+D no longer rolls (it opens Move by); D rolls as before. (3e52b85)
 - 🎲 Dice: dice it can't read are refused with "Use dice like d20 or 2d6: 1–20 dice of 2–1000 sides". (0301e9c)
