@@ -1075,6 +1075,8 @@ try {
     await waitPaused(sa, audStage, false);
     const fromStart = await sa.locator(audStage).evaluate((v) => v.currentTime);
     assert(fromStart < 1, `⏮ From the start plays it again from its start (${fromStart.toFixed(2)} s)`);
+    // Played on, paused, then Delete; the audience window reloaded (OBS, F5) meanwhile; Ctrl+Z: the reloaded window
+    // keeps no place of it, so the host's copy doesn't either: both on its first frame, not one at its old time.
     const svId = await stageItem.getAttribute('data-stage-item');
     const svIn = (pg) => pg.locator(`[data-stage-items] [data-el="${svId}"] video`);
     /** Both copies of the stage video, once they have loaded and their autoplay moment has passed. */
@@ -1085,6 +1087,25 @@ try {
       const at = async (pg) => svIn(pg).evaluate((v) => ({ t: +v.currentTime.toFixed(2), paused: v.paused }));
       return { host: await at(sp), audience: await at(sa) };
     };
+    await sa.waitForFunction((s) => document.querySelector(s).currentTime > 2, audStage);
+    await stageRow.getByRole('button', { name: 'Pause' }).click();
+    await waitPaused(sa, audStage, true);
+    await waitPaused(sp, stageVideo, true);
+    await stageItem.click();
+    await sp.keyboard.press('Delete');
+    await svIn(sp).waitFor({ state: 'detached' });
+    await svIn(sa).waitFor({ state: 'detached' });
+    await sa.reload();
+    await sa.waitForFunction(() => document.querySelectorAll('video').length > 0);
+    await sp.waitForTimeout(800);
+    await sp.keyboard.press('Control+z');
+    const afterReload = await bothCopies();
+    assert(
+      afterReload.host.paused && afterReload.audience.paused && afterReload.host.t < 1 && afterReload.audience.t < 1,
+      `the audience window reloaded while the stage video was off: Ctrl+Z brings it back on its first frame in both windows (${JSON.stringify(afterReload)})`,
+    );
+    await stageRow.getByRole('button', { name: 'Play' }).click();
+    await waitPaused(sa, audStage, false);
     // 📌 On every screen, playing: back on the board and on another clue, it goes on playing (the same player).
     await stageItem.click({ button: 'right' });
     await sp

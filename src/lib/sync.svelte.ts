@@ -8,7 +8,7 @@
 //   (e.g. the desktop app had to create the window through its own window API).
 // The audience window picks one link, so nothing is processed twice.
 import { getBlob } from './media.svelte';
-import { applyLocal, handover, keepsPlace, onLocalMediaChange, remoteMedia, type MediaCmd, type MediaState } from './mediactl.svelte';
+import { applyLocal, forgetStageMedia, handover, keepsPlace, onLocalMediaChange, remoteMedia, type MediaCmd, type MediaState } from './mediactl.svelte';
 import { newId, type Game, type MediaRef, type Session } from './model';
 import type { Live } from './live';
 import { inTauri } from './platform';
@@ -304,6 +304,9 @@ function fromAudience(msg: AudienceMsg): void {
     // Just opened mid-clue: it takes the clip over from where the host's own copy had it.
     for (const [k, h] of handover) mediaWas[k] ??= { ...h, until: at + 10000 };
     handover.clear();
+    // A stage video away from the screen: the window saying hello (new, reloaded, or found again) keeps no place of it,
+    // so this one's copy forgets its own too, and both start it from its first frame when it comes back.
+    forgetStageMedia();
     for (const k of Object.keys(remoteMedia)) delete remoteMedia[k];
     audience.open = true;
     sound.cueBlocked = false;

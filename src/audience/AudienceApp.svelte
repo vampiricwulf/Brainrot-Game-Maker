@@ -153,6 +153,9 @@
           break;
         case 'bye':
           status = 'host-left';
+          // The host page is going (a reload starts it with no stage video's place kept): this window's are forgotten
+          // too, so the two copies of one coming back agree.
+          forgetStageMedia();
           // The host page may be reloading: the scores window says it's here until the page answers, and so does an
           // audience window the page didn't open itself (the desktop app's), which a reloaded page only finds by its hello.
           if ((scores && viaOpener) || (!scores && !viaOpener)) {
@@ -161,7 +164,9 @@
           }
           break;
         case 'ping':
-          // A host page that reloaded found this window again: hello, and whether sound may play here.
+          // A host page that reloaded found this window again: hello, and whether sound may play here. (The stage videos'
+          // places are forgotten here as the host forgets its own at a hello: the two copies agree when one comes back.)
+          forgetStageMedia();
           send({ type: 'hello' });
           send({ type: 'audience-event', event: { kind: 'activation', active: activated && !blockedSince } });
           // And the media showing here (hello clears the host's list; a paused video or a site's player doesn't report
