@@ -19,6 +19,18 @@ const groups: KeyGroup[] = [
   },
 ];
 
+describe('the keys list on a partner clue whose guessers buzz in', () => {
+  it('says as docs/keyboard-shortcuts.md does: U opens their buzzers, Enter / Shift+Enter judge the one answering', () => {
+    const rows = hostKeys(false).flatMap((g) => g.keys);
+    const u = rows.find(([k]) => k === 'U')![1];
+    expect(u).toContain('on a partner clue only when its guessers buzz in, and for its steal');
+    expect(u).not.toContain('nor on a partner clue');
+    expect(rows.find(([k]) => k === 'Enter / Shift+Enter on a partner clue whose guessers buzz in')?.[1]).toBe(
+      'With one answering: they got it / they guessed wrong',
+    );
+  });
+});
+
 describe('the keys filter', () => {
   it('keeps every row with nothing typed', () => {
     expect(rowCount(filterKeys(groups, ''))).toBe(4);

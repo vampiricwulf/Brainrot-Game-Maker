@@ -288,6 +288,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
         'Enter on a partner clue',
         'Show the question, send the cards to their phones and start the countdown (📤 Send and start; copy them to anyone without a phone), then ✔ Got it (Shift+Enter: ✘ Missed)',
       ],
+      ['Enter / Shift+Enter on a partner clue whose guessers buzz in', 'With one answering: they got it / they guessed wrong'],
       [
         'T while a partner clue’s cards are handed out',
         'Start the countdown: with no card waiting for a phone the clue goes live (the first Enter after it only says so); with cards to send, Enter still sends them',
@@ -325,7 +326,7 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
       ['0', 'During a clue: reset the buzzers (↺): nobody is locked out any more, and they open for everyone (Ctrl+Z puts them back as they were, passes too)'],
       [
         'U',
-        'Open the buzzers (🔔 in the buzzers’ row: when they open on your key, after reading the clue; after a right answer, for the rest). While someone answers, or once everyone has missed, U resets them too, as 0 does. On a 📽️ Just slides tile the buzzers stay off until U: 1–9 only picks a player till then, and 0 lets go. Not once the answer is up, nor on a partner clue but for its steal',
+        'Open the buzzers (🔔 in the buzzers’ row: when they open on your key, after reading the clue; after a right answer, for the rest). While someone answers, or once everyone has missed, U resets them too, as 0 does. On a 📽️ Just slides tile the buzzers stay off until U: 1–9 only picks a player till then, and 0 lets go. Not once the answer is up; on a partner clue only when its guessers buzz in, and for its steal',
       ],
       ['O in a buzzer tie', '🏁 Roll-off: who answers (in the buzzers’ row): the tied players roll, and the order they roll in is the order they answer in'],
       [
