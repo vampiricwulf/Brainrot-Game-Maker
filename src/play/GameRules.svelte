@@ -39,6 +39,8 @@
     onset,
     ringArm = false,
     onrule,
+    editor = false,
+    passNote = '',
   }: {
     s: GameSettings;
     /** Players in the game now ("Most players" never goes below it). */
@@ -63,6 +65,13 @@
     ringArm?: boolean;
     /** Mid-game: makes a change (`change` on the game's settings) as one 📜 Log step named `label`. */
     onrule?: (label: string, change: (s: GameSettings) => void) => void;
+    /**
+     * The editor's ⚖ Game rules… window: the phones' rule shows there too (buzzer mode itself is switched on before the
+     * game).
+     */
+    editor?: boolean;
+    /** A pass is final but the buzzer room can't hold it (an older server): said beside the tick. */
+    passNote?: string;
   } = $props();
 
   /** One rule changed: mid-game a step of its own (onrule), else straight in the settings (the editor's history keeps it). */
@@ -240,6 +249,20 @@
       <p class="muted small">While hosting, the number keys 1–9 pick only the first 9 {nouns}: click the others.</p>
     {:else}
       <p class="muted small">While hosting, the number keys 1–{s.maxPlayers} pick {nouns}.</p>
+    {/if}
+    {#if phones || editor}
+      <div class="grid">
+        <!-- (On in a new game; left out when unticked, as a game saved before the rule has it.) -->
+        <label
+          class="check"
+          title="Phone buzzers: a player who taps Pass is out of that clue and can’t take it back. You still can: right-click the player, ↩ Take back their pass, or ↺ Reset buzzers (0) for everyone. Unticked: players take their own pass back."
+          data-pass-final
+        >
+          <input type="checkbox" checked={!!s.passFinal} onchange={(e) => tick('passFinal', e.currentTarget.checked, 'A pass is final', true)} />
+          📱 A pass is final (no taking it back)
+          {#if passNote}<span class="warn small round-own" role="status" data-pass-final-note>⚠ {passNote}</span>{/if}
+        </label>
+      </div>
     {/if}
 
     <svelte:element this={part} class="part">Final & specials</svelte:element>

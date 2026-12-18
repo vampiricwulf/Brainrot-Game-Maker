@@ -358,6 +358,11 @@ export interface GameSettings {
   /** Phone buzzers: players can't pick their own colour on their phone (left out: they can; never with teams). */
   phoneColorsOff?: boolean;
   /**
+   * Phone buzzers: a pass is final (the player can't take it back; the host still can). On in a new game; a game saved
+   * before it, or with it off, has none (migrateGame keeps only a true one): its players take a pass back.
+   */
+  passFinal?: true;
+  /**
    * Phone buzzers: teams. Each player is a team; people join one from their phone with their own name, and any of them
    * buzzes for it (the team's first buzz counts; a wrong answer locks out the whole team).
    */
@@ -528,11 +533,34 @@ export interface PartnerRules {
   /** A side of several: each of them gets the side's share ('each', left out), or they split it ('split'). */
   sideScore?: 'each' | 'split';
   /**
-   * 'everyone' only: the others play each for themselves (left out: as one side). The picker keeps their part (giver,
+   * 'everyone' or 'pick' only: the others play each for themselves (left out: as one side). The picker keeps their part (giver,
    * ⇄ Swap) and the host marks which of the others got it: they alone get the others' share in full (never split) and
    * the board; the rest of them get 0. ✘ Missed gives each of the others their missed share.
    */
   rivals?: true;
+  /**
+   * The guessers buzz in on their phones (partner-clues spec §25.9): once the countdown starts, the buzzers open for
+   * the guessers only; whoever buzzes answers. Left out: nobody buzzes, the host marks it.
+   */
+  buzz?: true;
+  /**
+   * A race: nobody describes. Both sides guess and everyone on them may buzz (as `buzz`); the side of whoever gets it
+   * wins. Needs sides (not 'one'). `got.guesser` is the winning side's share, `got.giver` the other side's,
+   * `missed.guesser` what everyone who never guessed gets when nobody gets it. Never with `rivals`.
+   */
+  race?: true;
+  /**
+   * With `buzz` or `race`: what one wrong guess costs whoever guessed, in % of the tile's value (0 to MAX_SHARE; a
+   * cost, so never negative). Left out: what a miss costs them (their part's "missed" share, 0 when it's above 0).
+   */
+  wrong?: number;
+  /**
+   * With `buzz` or `race`: the guessers lose together. A wrong guess costs every guesser with whoever guessed (a race:
+   * everyone on their side) what it cost whoever guessed, and the clue goes on until every guesser has guessed or passed.
+   */
+  together?: true;
+  /** With `buzz` or `race`, a guessing side of several that gets it: only whoever answered scores (the rest of it 0). */
+  answererOnly?: true;
   /**
    * Steal on a miss (partner-clues spec §8.3): ✘ Missed lets everyone else answer, the two locked out (the buzzers open
    * for the rest, or the host picks who steals), for the tile's value. Left out: as ⚖ Game rules says
@@ -1219,6 +1247,12 @@ export interface ScoreEvent {
    */
   steal?: true;
   /**
+   * The guessers lose together: this player's share of another guesser's wrong guess on the partner clue with this id.
+   * It has no `clueId`: it is no verdict on this player (as a 🏅 rank's points aren't), so their chip, their phone and
+   * ✔ Got it / ✘ Missed still treat them as not judged.
+   */
+  together?: Id;
+  /**
    * What was at stake on a miss that cost nothing (Misses cost nothing: `delta` is 0): the points it would have taken,
    * so the 📜 Log's Change to ✔ gives them, and it says "cost nothing (was −$200)". Whole points, 0 or more.
    */
@@ -1435,8 +1469,12 @@ export interface PartnerState {
   partnerSide?: Id[];
   /** The picker against everyone: the players the host left out (each stays out, whoever comes or goes). */
   sideOut?: Id[];
-  /** The picker against everyone: this play's copy of PartnerRules.rivals (the others each for themselves). */
+  /** The picker against everyone, or partners picked: this play's copy of PartnerRules.rivals (the others each for themselves). */
   rivals?: true;
+  /** This play's copy of PartnerRules.buzz (always on in a race): the guessers buzz in on their phones. */
+  buzz?: true;
+  /** This play's copy of PartnerRules.race: nobody describes, both sides guess. */
+  race?: true;
   /** How the partner was chosen: the wheel, the host (a chip or 1–9), or the only one there was. */
   how?: 'wheel' | 'host' | 'only';
   /** This play's copy of the clue's rule: the picker is on the partner wheel too (the host can tick it). */
@@ -2377,8 +2415,9 @@ export function newGame(): Game {
       timerAutoStart: true,
       roundIntro: { titleCard: true, tileFill: true, categoryReveal: 'click' },
       maxPlayers: 8,
-      // (The one new setting a new game has on: migrateGame keeps it only where a file had it on.)
+      // (The two settings a new game has on: migrateGame keeps each only where a file had it on.)
       stream: { questionOnAnswer: true },
+      passFinal: true,
     },
     players: [],
     // The host adds rounds themselves (＋ Add round picks the mode).
@@ -2551,6 +2590,8 @@ export function migrateGame(input: Game): Game {
   if (stream.questionOnAnswer !== true) delete stream.questionOnAnswer;
   if (Object.keys(stream).length) g.settings.stream = stream;
   else delete g.settings.stream;
+  // A pass is final in a new game, and can be taken back in a game saved before the rule (or with it off).
+  if (!isObj(data.settings) || data.settings.passFinal !== true) delete g.settings.passFinal;
   // "0 or less can play the final round" was a game setting, then each Final's tick (allowNonPositive): now a Final's
   // own rule says it only to sit them out (or let them play whatever the Classic Final says). A tick that let them
   // play goes by ⚖ Game rules (they play unless the Classic Final is on); one that didn't sits them out, as before.
@@ -3221,7 +3262,13 @@ function repairPartner(cl: Clue, ids: Set<Id>): void {
     else p.sideCount = Math.min(SIDE_COUNT_MAX, Math.max(2, n));
   }
   if (p.sideScore !== undefined && p.sideScore !== 'each' && p.sideScore !== 'split') delete p.sideScore;
-  if (p.rivals !== undefined && (p.rivals !== true || p.sides !== 'everyone')) delete p.rivals;
+  for (const k of ['buzz', 'race', 'together', 'answererOnly'] as const) if (p[k] !== undefined && p[k] !== true) delete p[k];
+  if (p.race && !p.sides) delete p.race;
+  if (p.wrong !== undefined) {
+    if (typeof p.wrong !== 'number' || !Number.isFinite(p.wrong)) delete p.wrong;
+    else p.wrong = Math.min(MAX_SHARE, Math.max(0, Math.round(p.wrong)));
+  }
+  if (p.rivals !== undefined && (p.rivals !== true || (p.sides !== 'everyone' && p.sides !== 'pick') || p.race)) delete p.rivals;
   if (p.words !== undefined) {
     if (!isObj(p.words)) delete p.words;
     else

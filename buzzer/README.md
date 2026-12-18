@@ -91,7 +91,11 @@ room, plus the phone page it serves. It is not part of the app's single-file bui
   in line, and it doesn't hold up the grace window. The room tells the host who passed (`passes` with the round id and
   each seat, teams `by`) whenever that changes and when the host comes back; each phone's view says whether its seat
   passed and whether a press does anything now (`pass` with `passed`, `by`, `byYou`, `can`). A seat answering or out
-  of the clue loses its pass; a new round id, or none, forgets them all.
+  of the clue loses its pass; a new round id, or none, forgets them all. With `final: true` on the host's `pass`
+  (`'passfinal'`) a pass is final: the phone can't take it back (no `can` once passed), but the host can (host → room
+  `unpass` with the round id and the `seatId`, final or not: its phones can buzz, and pass, again). A phone on page 3
+  is also told `final`, and once anyone passed who: `who` (the other seats that passed, in the seats' order, names,
+  teams "Red (Zoe)", at most 24), `n` (how many passed, its own seat included) and `of` (how many seats).
 - **Private cards** (`cards` in the host's state, at most 8): a card is shown only on the phones the host sends it to,
   and only when the host sends it (a partner clue's 📤 Send): nothing goes out by itself. Each has an `id`, who it's
   `to` (a seat, which on a team is everyone on it; one `member` of a team; or a team `except` some members), `open`
@@ -206,14 +210,20 @@ doesn't see `'choices'` sends no choices: phones type, and a typed letter or the
 judged answer is final: `closed` on an `AnswerAsk` seat (a room from before drops it, and that seat can still change
 its answer until the round closes). Since players can pass: `'pass'` in `welcome.features`, `HostState.pass`, the
 phone → room `pass`, room → host `passes` and `PhoneView.pass` (a room from before drops the host's `pass` and ignores
-a phone's: its phones show no Pass; a phone page from before shows none either). Since phones say which page they run: `page`
+a phone's: its phones show no Pass; a phone page from before shows none either). Since a pass can be final and every
+phone hears who passed: `'passfinal'` in `welcome.features`, `PassAsk.final`, `PhonePass.final`, `who`, `n` and `of`
+(page 3 only), and host → room `unpass` (a room from before drops `final`, so players can still take a pass back,
+tells no phone who passed and ignores `unpass`). Since phones say which page they run: `page`
 on a phone's `join` and `new` (its `PHONE_PAGE`, a whole number from 1 to 99; none, or anything else: 1), kept on its
-socket through hibernation, so the room can keep giving a phone page from before the fields it reads after a redeploy (page 2 reads `PhoneView.result`, and the room gives it none of the old `verdict` fields, `PhoneView.verdict` and an answer's `verdict`; page 1 gets both). Since each seat's result is one field for every kind of ruling: `'results'` in
+socket through hibernation, so the room can keep giving a phone page from before the fields it reads after a redeploy (page 2 reads `PhoneView.result`, and the room gives it none of the old `verdict` fields, `PhoneView.verdict` and an answer's `verdict`; page 1 gets both; page 3 reads who passed and whether a pass is final, `PhonePass.who`, `n`, `of` and `final`, which the room gives no earlier page). Since each seat's result is one field for every kind of ruling: `'results'` in
 `welcome.features`, `HostState.results` (per seat: `kind`, one of `buzz`, `typed`, `dd`, `final`, `partner`, `place`,
 `question`, `tiebreak`; `key`, which ruling, up to 100 characters; and a verdict's `right`, `delta`, `place` and
 `extra`), `PhoneView.result` (its own seat's; from a host that sends no `results`, worked out from `verdicts` and its
 answer seat's `verdict`), `closed` on `PhoneView.answer`, `of` on `PhoneView.final` (among how many seats), and
-`HostState.notIn` (seats not in the question on now), passed on as `you.notIn`. An app that doesn't see `'results'`
+`HostState.notIn` (seats not in the question on now: the tiebreaker's untied players, a partner clue's players who
+aren't guessing while its guessers buzz in), passed on as `you.notIn`; a seat locked out that is `notIn` and has a
+status line of its own (`statusMine`, a partner clue's describer: "🗣️ You're describing!") shows that line greyed
+instead of "You're not in this one" (`notInLines`, `phone/lines.ts`). An app that doesn't see `'results'`
 sends none of them, and keeps sending the old fields (`verdicts`, an answer seat's `verdict`, the Daily Double's
 `seatsText`) to every room. With the same flag: `HostState.cover`, ⬛ Be right back's words while it's up, in any phase, passed on as `PhoneView.cover` (the page shows them paused; a room from before drops it, and its phones say "Paused" only while `held`).
 

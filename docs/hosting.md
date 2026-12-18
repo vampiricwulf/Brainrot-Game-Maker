@@ -418,6 +418,22 @@ clue says **A side of several splits its points** (under ▸ More rules). Each f
 gets the others' share (in full, never split, and the board when they were guessing); the rest of them get 0, and the
 picker gets their part's share. **✘ Missed** gives each of them their missed share. One `Ctrl+Z` takes it all back.
 
+**The guessers buzz in** (☐ under ▸ More rules, on the clue's 🔔 Buzzers line): once the countdown starts, the
+buzzers open for the guessers only; the describers' phones say what's theirs, greyed. Whoever buzzes answers (with no
+phones, press their number): `Enter` if they're right, `Shift+Enter` if they're wrong. A wrong guess costs only
+whoever guessed (the clue's **A wrong guess costs** share), and they can't guess again; the clue goes on for the rest.
+Guessers can Pass from their phones; once everyone has guessed or passed, `Shift+Enter` is **✘ Missed**, and `0`
+lets them all buzz again. The 🤝 box's foot says where the buzzers are ("Buzzers open for Bob, Cat & Dan:", "U
+opens the buzzers:" when ⚖ Buzzers open is on your key, "Everyone passed:"), and 📤 Send and start's tooltip says they
+open with the countdown.
+
+**A race** (Who describes: *nobody: a race*, with sides): nobody describes, everyone buzzes, and the side of whoever
+gets it first wins: `Enter` on whoever is answering. **When a side gets it** says whether each of them scores in full,
+they split it, or only whoever answered scores. There's no ⇄ Swap.
+
+**They lose together** (☐ on the same line): every wrong guess costs each guesser on that side the same, though only
+the one who guessed is out. Their chips show what they lost, muted, and the stage's badge says so.
+
 If **A miss on a partner clue lets the others steal it** is on (in ⚖ Rules, or per clue), ✘ Missed opens the
 buzzers for everyone else (without phones, pick who steals with `1`–`9`). A right steal gets the tile's value; a wrong
 one loses it.
@@ -689,6 +705,14 @@ latecomer's phone can be checked mid-show. Opening a tile ends a test that's run
   passed (or missed it), it says **Everyone passed** and 👁 Reveal answer wears the ring (or ↺ Reset buzzers to let them
   all buzz again, after a hint, say), and a running countdown stops (`Ctrl+Z` brings it back). Every phone says **Everyone passed** too (a player can still take their pass back; ↺ Reset buzzers puts the phones back to BUZZ!). There's no Pass on ✍ clues, multiple choice, the Final, partner clues (unless 🤝 Make them normal clues is on tonight) or Daily Doubles, nor on a clue
   ticked **🚫 No Pass** in the editor.
+  In a new game **a pass is final**: ⚖ Game rules › Turns has **📱 A pass is final (no taking it back)** ticked, so Pass
+  reads **Pass (final): I’m out of this one** and a player who taps it can't take it back. Games you saved before keep
+  the take-back until you tick it, and you can change it mid-game in ⚖ Rules (`Ctrl+Z` takes that back). Either way,
+  every phone shows who passed under Pass ("Passed 3 of 8: you, Bob, Cat"), the stage says **⏭ Passed** with their
+  names (or **⏭ Everyone passed**) while nobody is answering, and a passed player's plate wears ⏭ in the scores window.
+  You have the last word: right-click a player who passed, **↩ Take back Ann’s pass**, and they can buzz again (it
+  isn't an Undo step: they can simply pass again). On an older buzzer server players can still take a pass back,
+  phones don't list who passed and ↩ Take back is greyed (⚖ Game rules says the server needs updating).
 - Buzzes within 0.01 seconds are a tie: **🏁 Roll-off: who answers** (`O`), or pick a player yourself.
 - On the **tiebreaker** only the tied players buzz (`U` and `0` open theirs); everyone else's phone says they're not in
   this one.

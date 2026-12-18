@@ -102,6 +102,16 @@ describe('Recent games', () => {
     off.settings.stream = { questionOnAnswer: true, soonText: 'Soon!' };
     expect(hasWork(off)).toBe(true);
   });
+
+  it('a final pass (on in a new game, none in an older one) is no work either way', () => {
+    expect(newGame().settings.passFinal).toBe(true);
+    expect(hasWork(newGame())).toBe(false);
+    // A blank game saved before the rule, as it loads: no passFinal at all.
+    const old = JSON.parse(JSON.stringify(newGame()));
+    delete old.settings.passFinal;
+    expect(hasWork(old)).toBe(false);
+    expect(hasWork(migrateGame(old))).toBe(false);
+  });
 });
 
 describe('when a recent game was kept, in short', () => {

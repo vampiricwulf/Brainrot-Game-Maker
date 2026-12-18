@@ -60,7 +60,7 @@
   import { valueHidden } from '../lib/hidden';
   import { valueAway } from './host/stageops';
   import { dealHeld, dealOut } from '../lib/deals';
-  import { sidesOn, sidesText, toKey } from '../lib/partner';
+  import { raceOn, sidesOn, sidesText, toKey } from '../lib/partner';
   import ShrinkButton from './host/ShrinkButton.svelte';
   import { usableChoices } from '../lib/choices';
   import { choicesWords } from '../lib/onair';
@@ -272,8 +272,11 @@
     {/if}
     {#if pt}
       <div class="dd partner" data-partner-info>
-        🤝 Partner clue{sidesOn(pt) && pt.partnerId ? ` · ${sidesText(session, pt)}` : pt.pickerId ? ` · ${ptName(pt.pickerId)}` : ''}{sidesOn(pt) &&
-        pt.partnerId
+        🤝 Partner clue{sidesOn(pt) && pt.partnerId
+          ? ` · ${sidesText(session, pt)}${raceOn(pt) ? ' · race' : ''}`
+          : pt.pickerId
+            ? ` · ${ptName(pt.pickerId)}`
+            : ''}{sidesOn(pt) && pt.partnerId
           ? ''
           : pt.partnerId
             ? pt.partnerId === pt.pickerId

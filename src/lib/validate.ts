@@ -565,6 +565,14 @@ export function validate(game: Game, room: Checking = {}): Problem[] {
   const partners = boardRounds(game).flatMap((r) => playableClues(r).filter((c) => c.type === 'partner'));
   if (partners.length && !game.settings.buzzer)
     out.push({ text: 'Partner clues: without phone buzzers you copy the cards to the players yourself', tab: 'play', level: 'info', byHand: 'partner' });
+  // Partner clues whose guessers buzz in (or races) with nobody on phones: the host picks who answers by their number.
+  const buzzers = partners.filter((c) => c.partner?.buzz || c.partner?.race).length;
+  if (buzzers && !game.settings.buzzer)
+    out.push({
+      text: `Partner clues: ${buzzers} of them ${buzzers === 1 ? 'buzzes' : 'buzz'} in, but phone buzzers are off: you’ll pick who answers by their number`,
+      tab: 'play',
+      level: 'info',
+    });
   // 🎭 Deals with nobody on phones: the host hands each player their part.
   if (byHand(game).deals && !game.settings.buzzer)
     out.push({ text: 'Deals: without phone buzzers you copy each player’s part to them yourself', tab: 'play', level: 'info', byHand: 'deals' });

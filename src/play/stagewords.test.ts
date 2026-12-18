@@ -7,7 +7,7 @@ import { newLive } from '../lib/live';
 import { openWheel, toggleScoreboard } from '../lib/overlay';
 import { newWheel } from '../lib/tools';
 import { runAction } from '../lib/actions';
-import { buzzersReopened, rollOffWords, slideWords, stageWords } from './stagewords';
+import { buzzersReopened, passedLine, rollOffWords, slideWords, stageWords } from './stagewords';
 
 const REF = { round: 0, cat: 0, row: 1 };
 
@@ -178,6 +178,69 @@ describe('the buzzers open again after a miss', () => {
     toggleScoreboard(live);
     s.dd = { stage: 'question', playerId: 'a', wager: 100 };
     expect(buzzersReopened(s, live)).toBe(null);
+  });
+});
+
+describe('who passed on their phones, on the stage', () => {
+  it('in "🔔 Buzzers open": passed only on one still able to buzz, and no key at all on one who didn’t pass', () => {
+    const { g, s, live } = setup();
+    openClue(s, REF, g);
+    live.buzz = { phase: 'armed', armId: 3, answering: null, lockedOut: ['a'] };
+    live.passed = ['a', 'b'];
+    expect(buzzersReopened(s, live)).toEqual([
+      { id: 'a', out: true },
+      { id: 'b', out: false, passed: true },
+    ]);
+    live.passed = [];
+    expect(buzzersReopened(s, live)).toEqual([
+      { id: 'a', out: true },
+      { id: 'b', out: false },
+    ]);
+  });
+
+  it('passedLine: who passed in the players’ order, and everyone once the rest missed it or passed too', () => {
+    const { g, s, live } = setup();
+    openClue(s, REF, g);
+    live.buzz = { phase: 'armed', armId: 2, answering: null, lockedOut: [] };
+    expect(passedLine(s, live)).toBe(null);
+    live.passed = [];
+    expect(passedLine(s, live)).toBe(null);
+    live.passed = ['b'];
+    expect(passedLine(s, live)).toEqual({ ids: ['b'], of: 2, all: false });
+    live.passed = ['b', 'a'];
+    expect(passedLine(s, live)).toEqual({ ids: ['a', 'b'], of: 2, all: true });
+    // One passed, the other missed it: everyone.
+    live.passed = ['b'];
+    live.buzz = { phase: 'armed', armId: 3, answering: null, lockedOut: ['a'] };
+    expect(passedLine(s, live)).toEqual({ ids: ['b'], of: 2, all: true });
+    // (Closed before the buzzers open: still said.)
+    live.buzz = { phase: 'closed', armId: 3, answering: null, lockedOut: [] };
+    expect(passedLine(s, live)?.all).toBe(false);
+  });
+
+  it('passedLine: nothing while someone answers, once it’s done, the answer up, something over the stage, a Daily Double', () => {
+    const { g, s, live } = setup();
+    openClue(s, REF, g);
+    live.passed = ['a'];
+    live.buzz = { phase: 'answering', armId: 2, answering: 'b', lockedOut: [] };
+    expect(passedLine(s, live)).toBe(null);
+    live.buzz = { phase: 'closed', armId: 2, answering: null, lockedOut: [], done: true };
+    expect(passedLine(s, live)).toBe(null);
+    live.buzz = { phase: 'lobby', armId: 2, answering: null, lockedOut: [] };
+    expect(passedLine(s, live)).toBe(null);
+    live.buzz = { phase: 'armed', armId: 2, answering: null, lockedOut: [] };
+    expect(passedLine(s, live)).not.toBe(null);
+    s.revealed = true;
+    expect(passedLine(s, live)).toBe(null);
+    s.revealed = false;
+    toggleScoreboard(live);
+    expect(passedLine(s, live)).toBe(null);
+    toggleScoreboard(live);
+    s.dd = { stage: 'question', playerId: 'a', wager: 100 };
+    expect(passedLine(s, live)).toBe(null);
+    delete s.dd;
+    delete live.buzz;
+    expect(passedLine(s, live)).toBe(null);
   });
 });
 

@@ -35,6 +35,7 @@
     ticks = [],
     reserve = 0,
     phones = [],
+    passed = [],
     pops = [],
     top = false,
   }: {
@@ -53,6 +54,8 @@
     reserve?: number;
     /** Players with a phone buzzer connected (📱 on their plate). */
     phones?: string[];
+    /** Players who passed on the open clue (Live.passed): ⏭ in the 📱 mark's place. */
+    passed?: string[];
     /**
      * The score pops on stage (Live.pops): a player's own sits over their plate, one at a time, with what changed on
      * their plate's row in the same step ("✔ Ann +$200 · 🎟 +1"). A group's stays with the stage.
@@ -337,7 +340,13 @@
           role="img"
           aria-label="Leads on points">{pointsTag(sym)}</span
         >{/if}
-      {#if phones.includes(p.id)}<span class="phone" title="Phone buzzer connected" aria-label="Phone buzzer connected">📱</span>{/if}
+      {#if passed.includes(p.id)}<span
+          class="phone passmark"
+          data-plate-passed={p.id}
+          role="img"
+          title="{p.name} passed on this clue"
+          aria-label="Passed on this clue">{session.players.length <= 8 ? '⏭ Pass' : '⏭'}</span
+        >{:else if phones.includes(p.id)}<span class="phone" title="Phone buzzer connected" aria-label="Phone buzzer connected">📱</span>{/if}
       <!-- (Their wager is in: a dot in their colour, as the answer dots show "in"; ✔ means right.) -->
       {#if ticks.includes(p.id)}<span class="tick" title="Wager in" role="img" aria-label="Wager in"></span>{/if}
       {#each popOf(p.id) as pp (pp.id)}
@@ -515,6 +524,17 @@
     border: 2px solid var(--c);
     font-size: 18px;
     animation: phone-in 0.4s ease-out;
+  }
+  /* Passed on the open clue: ⏭ in 📱's place (a pill with "Pass" when the plates are wide enough), the plate unchanged. */
+  .phone.passmark {
+    width: auto;
+    min-width: 34px;
+    padding: 0 9px;
+    box-sizing: border-box;
+    border-radius: 17px;
+    color: #fff;
+    font-weight: 700;
+    white-space: nowrap;
   }
   @keyframes phone-in {
     from {

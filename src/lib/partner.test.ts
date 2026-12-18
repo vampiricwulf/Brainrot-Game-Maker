@@ -24,6 +24,9 @@ import {
   FINAL_GOES_TO,
   finalGoesToLabel,
   goesToLabel,
+  buzzVerb,
+  partsLine,
+  raceLine,
   moveCard,
   partnerRules,
   partnerSpot,
@@ -153,6 +156,31 @@ describe('partner clue rules', () => {
 });
 
 describe('changing a partner clue’s rules', () => {
+  it('choosing another game keeps the buzzers’ five settings, and a race keeps its points and its giver', () => {
+    const clue = partnerClue('describe');
+    Object.assign(clue.partner!, { sides: 'everyone', buzz: true, wrong: 50, together: true, answererOnly: true });
+    setPartnerGame(clue, 'draw');
+    expect(clue.partner).toMatchObject({ game: 'draw', buzz: true, wrong: 50, together: true, answererOnly: true });
+    const race = partnerClue('describe');
+    Object.assign(race.partner!, {
+      sides: 'everyone',
+      race: true,
+      giver: 'partner',
+      got: { giver: 0, guesser: 100 },
+      missed: { giver: 0, guesser: 0 },
+      points: 'custom',
+    });
+    setPartnerGame(race, 'act');
+    expect(race.partner).toMatchObject({
+      game: 'act',
+      race: true,
+      giver: 'partner',
+      got: { giver: 0, guesser: 100 },
+      missed: { giver: 0, guesser: 0 },
+      points: 'custom',
+    });
+  });
+
   it('choosing a game fills in its rules, its starting cards when there are none, and a 45 s countdown', () => {
     const clue = partnerClue('split');
     expect(clue.partner).toEqual(gameRules('split'));
@@ -479,5 +507,35 @@ describe('who picked it, at the close', () => {
     setPartnerPicker(session, session.partner!, 'c');
     closeClue(session, g);
     expect(session.currentPickerId).toBe('d');
+  });
+});
+
+describe('the words of a clue whose guessers buzz in, and of a race', () => {
+  it('partsLine with buzz: 🔔 and "buzz to guess"; past as ever', () => {
+    const r = gameRules('describe');
+    expect(partsLine(r, { giver: 'Ann', guesser: 'Bob, Cat & Dan', guessers: true }, { icons: true, buzz: true })).toBe(
+      '🗣️ Ann describes → 🔔 Bob, Cat & Dan buzz to guess',
+    );
+    expect(partsLine(r, { giver: 'everyone else', guesser: 'Ann' }, { buzz: true })).toBe('everyone else describes → Ann buzzes to guess');
+    expect(partsLine(r, { giver: 'Ann', guesser: 'everyone', race: 'guesser' }, { icons: true, buzz: true })).toBe(
+      '🗣️ Ann describes → 🔔 everyone buzzes to guess',
+    );
+    expect(partsLine(r, { giver: 'Ann', guesser: 'Bob' }, { past: true, buzz: true })).toBe('Ann described → Bob guessed');
+    expect(buzzVerb(true)).toBe('buzz to guess');
+  });
+
+  it('raceLine', () => {
+    expect(raceLine({ picker: 'Ann', partner: 'everyone else' })).toBe('⚔ Ann vs everyone else: first right answer wins');
+    expect(raceLine({ picker: 'Ann', partner: 'everyone else' }, { past: true })).toBe('⚔ Ann vs everyone else: a race');
+  });
+});
+
+describe('🤫 cards’ Goes to in a race', () => {
+  it('the other side, the picker’s side, both sides', () => {
+    const r: PartnerRules = { ...gameRules('describe'), sides: 'everyone', race: true };
+    expect(goesToLabel(r, 'giver')).toBe('the other side');
+    expect(goesToLabel(r, 'guesser')).toBe('the picker’s side');
+    expect(goesToLabel(r, 'both')).toBe('both sides');
+    expect(goesToLabel(r, 'others')).toBe('everyone else');
   });
 });

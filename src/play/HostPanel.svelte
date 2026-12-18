@@ -51,6 +51,7 @@
     answerShowing,
     awardOpen,
     clueMarks,
+    togetherLost,
     clueNameHere,
     clueScored,
     currentClueInfo,
@@ -59,6 +60,7 @@
     findClueRef,
     ownPlayers,
     partnerSteal,
+    partnerBuzz,
     rewardText,
     roundComplete,
     score,
@@ -106,6 +108,7 @@
     sidesOn,
     rivalsOn,
     sidesText,
+    raceOn,
     toName,
   } from '../lib/partner';
   import FinalControls from './host/FinalControls.svelte';
@@ -212,6 +215,7 @@
     onpartnertakeback = () => {},
     onpartnermemberspin = () => {},
     onpartnerjudge = () => {},
+    onpartnerwrong = () => {},
     oncardtakeback = () => {},
     onfinalstep,
     ontiebreaker,
@@ -396,6 +400,8 @@
     onpartnermemberspin?: () => void;
     /** ✔ Got it (true) or ✘ Missed (false) on a partner clue: both of the two in one step. */
     onpartnerjudge?: (got: boolean, winner?: string) => void;
+    /** ✘ Wrong guess on a partner clue whose guessers buzz in: that guesser alone (partner.svelte.ts partnerWrong). */
+    onpartnerwrong?: (id: string) => void;
     /** ↩ Take back a card sent with 🤫 Send a card… or from a tile's or the Final's panel. */
     oncardtakeback?: (id: string) => void;
     onfinalstep: () => void;
@@ -557,9 +563,16 @@
   const scoring = $derived(awardOpen(session));
   // (Off in a copy with no buzzer server, see buzzerOn.)
   // (The tiebreaker too: the tied players buzz in, the others locked out.)
-  const buzzing = $derived(buzzerOn(game.settings) && ((session.phase === 'clue' && !own && !everyone) || (session.phase === 'tiebreaker' && !tbTyped)));
-  /** Who can't buzz on this question at all (the tiebreaker's untied players): left out of Missed and Everyone missed. */
-  const notInIds = $derived(tiebreakOut(session));
+  /** A partner clue whose guessers buzz in (partnerBuzz): who may buzz and who can't. */
+  const guessBuzz = $derived(session.phase === 'clue' ? partnerBuzz(session) : null);
+  const buzzing = $derived(
+    buzzerOn(game.settings) && ((session.phase === 'clue' && (!own || !!guessBuzz) && !everyone) || (session.phase === 'tiebreaker' && !tbTyped)),
+  );
+  /**
+   * Who can't buzz on this question at all (the tiebreaker's untied players; a partner clue's players who aren't
+   * guessing): left out of Missed and Everyone missed.
+   */
+  const notInIds = $derived([...tiebreakOut(session), ...(guessBuzz?.out ?? [])]);
   /**
    * Moments whose rows scroll in the panel's one height (single window, under the stage) in their own way: the results,
    * a roll-off and the tiebreaker clue (the players' chips kept whole first: .keepchips), a board-game round's turns, and
@@ -1301,6 +1314,8 @@
           ? clueMarks(session, info.clue.id, partner?.at ?? markSince)
           : {},
   );
+  /** The guessers lose together: what each lost on the open partner clue to others' wrong guesses (no mark of their own). */
+  const sharedLost = $derived(partner && info ? togetherLost(session, partner.clue, partner.at ?? 0) : {});
   /** The tiebreaker's marks this play (`tb:<tbAt>`: ✘ Wrong's 0 marks, points given there), with its winner's ✔. */
   function tbMarks(): Record<string, { right: boolean; delta: number }> {
     const m = clueMarks(session, tbTag(session), session.tbAt ?? 0);
@@ -1849,7 +1864,9 @@
       {#if partner}
         {@const named = (id: string | undefined) => session.players.find((p) => p.id === id)?.name}
         <span class="ddtag partnertag" data-partner-tag
-          >🤝 {sidesOn(partner) && partner.partnerId ? sidesText(session, partner) : (named(partner.pickerId) ?? '?')}{sidesOn(partner) && partner.partnerId
+          >🤝 {sidesOn(partner) && partner.partnerId
+            ? `${sidesText(session, partner)}${raceOn(partner) ? ' · race' : ''}`
+            : (named(partner.pickerId) ?? '?')}{sidesOn(partner) && partner.partnerId
             ? ''
             : partner.partnerId
               ? partner.partnerId === partner.pickerId
@@ -2013,10 +2030,23 @@
         <!-- (A question pop-up's ✔ / ✘ too, once marked, in any round; a tied player's in the tiebreaker.) -->
         {#if chipSlots || popQ || tbChip(p.id)}
           {@const m = marks[p.id]}
-          {@const gone = !m && !popQ && passedIds.includes(p.id)}
+          <!-- (The guessers lose together: what others' wrong guesses cost them, muted, while they have no mark.) -->
+          {@const shared = !m && !popQ ? (sharedLost[p.id] ?? 0) : 0}
+          {@const gone = !m && !shared && !popQ && passedIds.includes(p.id)}
           <!-- (Passed from their phone: "passed" in the mark's own place, so the chip keeps its width.) -->
-          <span class="mark" class:right={m?.right} class:wrong={m && !m.right} class:gone class:empty={!m && !gone} style:min-width="{markCh}ch">
-            {#if m}{m.right ? '✔' : '✘'}{m.delta ? ` ${m.delta > 0 ? '+' : ''}${formatPoints(m.delta, sym)}` : ''}{:else if gone}passed{/if}
+          <span
+            class="mark"
+            class:right={m?.right}
+            class:wrong={m && !m.right}
+            class:gone={gone || !!shared}
+            class:empty={!m && !gone && !shared}
+            data-shared-lost={shared || undefined}
+            style:min-width="{markCh}ch"
+          >
+            {#if m}{m.right ? '✔' : '✘'}{m.delta ? ` ${m.delta > 0 ? '+' : ''}${formatPoints(m.delta, sym)}` : ''}{:else if shared}{formatPoints(
+                shared,
+                sym,
+              )}{:else if gone}passed{/if}
           </span>
         {/if}
         {#if quickFor(p.id)}
@@ -2302,11 +2332,13 @@
             {oncardtakeback}
             onmemberspin={onpartnermemberspin}
             onjudge={onpartnerjudge}
+            onwrong={onpartnerwrong}
             ring={goon?.ring}
             {clockSecs}
             {selected}
             onpick={(id) => (selected = [id])}
             {answerPhones}
+            {allPassed}
           />
         {/key}
       {/if}
@@ -2455,7 +2487,9 @@
           {:else if answerUp && !selected.length}
             <span class="muted hint">Answer on screen: the buzzers stay closed (🙈 Hide answer to open them again)</span>
           {:else if allPassed}
-            <span class="passed-all" role="status">Everyone passed: {afterBuzz}, or ↺ Reset to let them all buzz again</span>
+            <span class="passed-all" role="status"
+              >Everyone passed: {guessBuzz ? '✘ Missed in the 🤝 box' : afterBuzz}, or ↺ Reset to let them all buzz again</span
+            >
           {:else if buzz?.phase === 'armed' && !selected.length}
             <!-- (Once anyone has passed, their names get this hint's room.) -->
             {#if !phonesDown && !phonesPaused && !passNames}
@@ -2479,7 +2513,7 @@
           {/if}
           {#if lockedNames}<span class="muted hint">Missed: {lockedNames}</span>{/if}
           {#if passNames && !allPassed}
-            {@const passText = `Passed ${passedIds.length} of ${session.players.length}: ${passNames}`}
+            {@const passText = `Passed ${passedIds.length} of ${guessBuzz ? guessBuzz.can.length : session.players.length}: ${passNames}`}
             <span class="muted hint passed" title={passText}>{passText}</span>
           {/if}
           {@render buzzExtra?.()}

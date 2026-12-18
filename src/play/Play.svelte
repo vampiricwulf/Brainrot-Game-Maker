@@ -101,6 +101,7 @@
     ownPlayers,
     clueMarks,
     partnerSteal,
+    partnerBuzz,
     questionNext,
     stealersLeft,
     slidePosition,
@@ -215,6 +216,7 @@
     buzzIdle,
     buzzOpensShut,
     buzzReset,
+    buzzResetOut,
     buzzWaitsForU,
     uResets,
     buzzTake,
@@ -252,7 +254,9 @@
     remote,
     roomCanFree,
     roomHasAnswers,
+    roomHasPassFinal,
     roomMembers,
+    unpassSeat,
   } from '../lib/remote.svelte';
   import { judgeAllPlan, letter, rightChoice, usableChoices } from '../lib/choices';
   import { clearRoom, type SavedRoom } from '../lib/persist';
@@ -1125,6 +1129,19 @@
       if (on.length === was.length && on.every((x, i) => x === was[i])) return;
       if (on.length) app.live.phones = on;
       else delete app.live.phones;
+    });
+  });
+  // Who passed on the open clue (phone buzzers): their plates wear ⏭, and the stage says so while the clue is open. Not
+  // once the answer is up or the clue is answered right (the room's passes outlive both).
+  $effect(() => {
+    const ids =
+      session.revealed || (buzz.phase === 'closed' && buzz.done) ? [] : session.players.map((p) => p.id).filter((id) => passed.some((x) => x.seatId === id));
+    void app.live;
+    untrack(() => {
+      const was = app.live.passed ?? [];
+      if (ids.length === was.length && ids.every((x, i) => x === was[i])) return;
+      if (ids.length) app.live.passed = ids;
+      else delete app.live.passed;
     });
   });
   // 🎭 A place the room no longer lists (a seat freed or kicked, Change player on its phone, someone off their team) goes
@@ -2266,8 +2283,11 @@
    * answer): players buzz in. On the tiebreaker too: the tied players only (the others locked out, tiebreakOut).
    */
   const buzzing = $derived(
-    buzzerOn(game.settings) && ((session.phase === 'clue' && !ownPlayers(session) && !everyone) || (session.phase === 'tiebreaker' && !tbTyped)),
+    buzzerOn(game.settings) &&
+      ((session.phase === 'clue' && (!ownPlayers(session) || !!partnerBuzz(session)) && !everyone) || (session.phase === 'tiebreaker' && !tbTyped)),
   );
+  /** A partner clue whose guessers buzz in (partnerBuzz): who may buzz and who can't. */
+  const pbNow = $derived(session.phase === 'clue' ? partnerBuzz(session) : null);
   /** What the buzzers are on, for their Undo steps: the open clue, or this play of the tiebreaker (tb:<tbAt>). */
   const buzzWhat = $derived(session.phase === 'tiebreaker' ? tbTag(session) : info?.clue.id);
   /** A wheel or dice tile's own tool is still up: its question isn't on screen yet, so nobody buzzes and phones get no text. */
@@ -2306,7 +2326,8 @@
    * Who stays locked out when the buzzers open afresh (U once everyone missed, 0): a partner clue's steal's two who
    * played it, the tiebreaker's untied players. Null: nobody.
    */
-  const fixedOut = (): string[] | null => partnerSteal(session)?.out ?? (session.phase === 'tiebreaker' ? tiebreakOut(session) : null);
+  const fixedOut = (): string[] | null =>
+    partnerSteal(session)?.out ?? partnerBuzz(session)?.out ?? (session.phase === 'tiebreaker' ? tiebreakOut(session) : null);
   const playerIds = () => session.players.map((p) => p.id);
 
   /**
@@ -2449,7 +2470,11 @@
   let buzzClue: string | null = null;
   $effect(() => {
     // (The tiebreaker's: 'tb', so a reload during it keeps who is answering and who missed.)
-    const key = buzzing && !toolFirst ? buzzKey(session) : null;
+    const base = buzzing && !toolFirst ? buzzKey(session) : null;
+    // (A partner clue whose guessers buzz in: who guesses is in the key, so the buzzers start afresh when the clue turns
+    // into a steal, when an Undo turns it back, and when who guesses changes. A mark doesn't change it.)
+    const pbKey = pbNow;
+    const key = base && pbKey ? `${base}#guess:${[...pbKey.can, ...pbKey.wrong].sort().join(',')}` : base;
     untrack(() => {
       if (key === buzzClue && app.live.buzz) return;
       buzzClue = key;
@@ -2469,7 +2494,14 @@
       // (The tiebreaker: by the game's Buzzers open setting, as a clue; everyone not tied locked out from the start. A tile
       // with no answer step: always on U.)
       const atOnce = game.settings.buzzArm !== 'host' && !(session.phase === 'clue' && buzzOpensShut(info?.clue));
-      const next = steal ? stealArm(from, steal.out) : key ? buzzClueOpened(from, atOnce, undefined, tiebreakOut(session)) : buzzIdle(from);
+      const pb = key ? partnerBuzz(session) : null;
+      const next = steal
+        ? stealArm(from, steal.out)
+        : pb
+          ? buzzClueOpened(from, atOnce && pb.live, undefined, [...pb.out, ...pb.wrong])
+          : key
+            ? buzzClueOpened(from, atOnce, undefined, tiebreakOut(session))
+            : buzzIdle(from);
       phones.clueArmFloor = next.phase === 'armed' ? next.armId - 1 : next.armId;
       setBuzz(next);
     });
@@ -2491,9 +2523,13 @@
   // picked (or let go) by hand, a number key or a click in the host panel, answers (or the buzzers open again for the rest).
   $effect(() => {
     // (The tiebreaker with phone buzzers: only a tied player picked answers; anyone else's pick is no buzz.)
+    // (A partner clue whose guessers buzz in: a guesser picked by hand answers once the countdown runs.)
+    const pb = pbNow;
     const one =
       selected.length === 1 &&
-      ((session.phase === 'clue' && !ownPlayers(session)) || (buzzing && session.phase === 'tiebreaker' && !tiebreakOut(session).includes(selected[0])))
+      ((session.phase === 'clue' && !ownPlayers(session)) ||
+        (!!pb?.live && [...pb.can, ...pb.wrong].includes(selected[0])) ||
+        (buzzing && session.phase === 'tiebreaker' && !tiebreakOut(session).includes(selected[0])))
         ? selected[0]
         : null;
     const none = !selected.length;
@@ -2534,6 +2570,9 @@
   /** U or 🔔 Open the buzzers: everyone who hasn't missed this clue may buzz. While someone is answering: everyone (0). */
   function openBuzzers(all = false): void {
     if (!buzzing) return;
+    // (A partner clue whose guessers buzz in: they open with the countdown.)
+    const pb = partnerBuzz(session);
+    if (pb && !pb.live) return hint('Start the countdown first (Enter): the buzzers open with it');
     // (A wheel or dice tile with nothing to ask: no question comes once its tool closes. The buzzers' row says the same.)
     if (info && toolOnlyClue(info.clue)) return hint(`Nothing to buzz on: this tile is just its ${info.clue.type === 'dice' ? 'dice' : 'wheel'}`);
     if (toolFirst) return hint(`Close the ${info?.clue.type === 'dice' ? 'dice' : 'wheel'} first: the question isn’t on screen yet`);
@@ -2549,9 +2588,11 @@
         toast(
           steal
             ? `Buzzers open for everyone but ${nameList(steal.out.map((id) => playerName(session, id)))}`
-            : session.phase === 'tiebreaker'
-              ? `Buzzers open for ${nameList(tied.map((p) => p.name))}`
-              : 'Buzzers open for everyone',
+            : pb
+              ? `Buzzers open for ${nameList([...pb.can, ...pb.wrong].map((id) => playerName(session, id)))}`
+              : session.phase === 'tiebreaker'
+                ? `Buzzers open for ${nameList(tied.map((p) => p.name))}`
+                : 'Buzzers open for everyone',
         );
       // One step: Ctrl+Z puts the buzzers back as they were, with the buzz order and the round of passes it ended.
       const before = $state.snapshot(buzz) as BuzzState;
@@ -2559,7 +2600,8 @@
       const last = session.actionLog?.at(-1)?.id;
       logged(session, VERBS.resetBuzzers.label, () => {
         selected = [];
-        setBuzz(out ? stealArm(buzz, out) : buzzReset(buzz));
+        // (A partner clue whose guessers buzz in: a new round of passes, the others still out.)
+        setBuzz(pb && !steal ? buzzResetOut(buzz, pb.out) : out ? stealArm(buzz, out) : buzzReset(buzz));
         phones.roomQueue = null;
       });
       const step = session.actionLog?.at(-1)?.id;
@@ -2646,6 +2688,12 @@
     onnextgame: () => onnextgame?.(),
   });
   const phonesOn = $derived(phones.phonesOn);
+  /** ⚖ Game rules' note beside "A pass is final": the room this window is in is older and can't hold it. */
+  const passNote = $derived(
+    game.settings.passFinal && remote.status === 'online' && !roomHasPassFinal()
+      ? 'This buzzer server is older: players can still take a pass back (it needs updating)'
+      : '',
+  );
   /** 🔒 Lock seats so players can't switch seats and peek: a game with holder-only tokens, its room's seats open (§8). */
   const lockHint = $derived(lockSeatsHint(game, session, phonesOn));
   /**
@@ -3315,6 +3363,18 @@
     clueTimer,
     clockKey,
     autoTimer,
+    get buzzing() {
+      return buzzing;
+    },
+    get buzzWhat() {
+      return buzzWhat;
+    },
+    buzzSteps,
+    get allPassed() {
+      return allPassed;
+    },
+    setBuzz,
+    passOn,
   });
   const partner = $derived(partners.partner);
   const phoneCards = $derived(partners.phoneCards);
@@ -3337,6 +3397,7 @@
     partnerEnter,
     partnerHandOut,
     partnerJudge,
+    partnerWrong,
     partnerLanded,
     partnerNumber,
     partnerPicker,
@@ -3664,6 +3725,17 @@
       pair: partnerPlayers(s).map((x) => x.id),
       ...(rivalsOn(s)
         ? { rivals: true, rivalIds: rivalIds(s).filter((id) => !partnerMarks[id]), rivalWon: rivalIds(s).some((id) => partnerMarks[id]?.right) }
+        : {}),
+      // (Play's own values, not allPassed: that reads this back.)
+      passed: !!partnerBuzz(session) && everyonePassed({ session, buzzing, buzz, selected, passed: passed.map((x) => x.seatId) }),
+      // (The guessers buzz in on phones, the cards being handed out: the step says who the buzzers open for.)
+      ...(buzzing && s.stage === 'distribute' && pbNow
+        ? {
+            buzzers: {
+              who: nameList([...pbNow.can, ...pbNow.wrong].map((id) => playerName(session, id))),
+              host: game.settings.buzzArm === 'host' || buzzOpensShut(info?.clue),
+            },
+          }
         : {}),
     };
   });
@@ -5166,6 +5238,7 @@
         oneWindow: !dual,
         verbs: (who) => momentVerbs(who, at),
         phone: seatPhone,
+        pass: seatPass,
         team: teamPhone,
         rename: renamePlayer,
         remove: (who) => ((hideControls = false), openPlayers(), (midgame.removing = who)),
@@ -5247,6 +5320,27 @@
       on: remote.phones.some((p) => p.seatId === id && p.member),
       down: remote.status !== 'online',
       kickAll: () => ((hideControls = false), (partners.keepAsk = null), (tokenAsk = null), (scoreAsk = null), (kickAsk = id)),
+    };
+  }
+  /**
+   * A player's pass on the open clue, for their menu's ↩ Take back (teams too): null while nobody has passed, or once the
+   * answer is up or the clue answered right (the room's passes outlive both). Not a 📜 Log step: the pass is the room's.
+   */
+  function seatPass(id: string): { passed: boolean; why?: string; takeBack: () => void } | null {
+    const ask = passNow;
+    if (!ask || !passed.length || session.revealed || (buzz.phase === 'closed' && buzz.done)) return null;
+    const name = session.players.find((p) => p.id === id)?.name ?? '';
+    return {
+      passed: passed.some((x) => x.seatId === id),
+      why:
+        remote.status !== 'online'
+          ? 'The buzzer room isn’t reachable right now'
+          : !roomHasPassFinal()
+            ? 'This buzzer server is older: pick them by hand (their number) to let them answer, or ↺ Reset buzzers (0) for everyone'
+            : undefined,
+      takeBack: () => {
+        if (unpassSeat(ask.id, id)) toast(`↩ ${name} can buzz again`);
+      },
     };
   }
   /** A player's seat in the buzzer room, for their menu (none with no room up, or with Teams: their 📱 rows are people). */
@@ -7410,7 +7504,8 @@
         break;
       }
       case 'u':
-        if (partner && !partnerSteal(session)) {
+        // (A partner clue: only when its guessers buzz in, and for its steal.)
+        if (partner && !partnerSteal(session) && !partnerBuzz(session)) {
           hint('Nobody buzzes on a partner clue');
           break;
         }
@@ -7928,6 +8023,7 @@
           owners={roundsOwning(game)}
           phones={phonesOn}
           onset={setBuzzSetting}
+          {passNote}
         />
 
         <section class="part" aria-labelledby="pregame-display">
@@ -8332,6 +8428,7 @@
         oncardtakeback={cardTakeBack}
         onpartnermemberspin={memberSpin}
         onpartnerjudge={partnerJudge}
+        onpartnerwrong={partnerWrong}
         onfinalstep={finalStep}
         ontiebreaker={tiebreaker}
         ontiebreakerdone={tiebreakerDone}
@@ -8697,6 +8794,7 @@
           onset={setBuzzSetting}
           ringArm={rulesRing}
           onrule={applyGameRule}
+          {passNote}
         />
       </div>
       <!-- What viewers see beyond the game (the cover's words, the captions, the join code's corner), as before the game,

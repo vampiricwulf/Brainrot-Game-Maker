@@ -71,7 +71,8 @@ Phones and the app keep working across a deploy in either order. Each phone page
 (`PHONE_PAGE` in `src/lib/buzzproto.ts`), so a phone still showing the page from before keeps getting what it reads
 until it reloads; and an app newer than the server sends the older fields too, so phones on an older server still show
 each result. A phone shows a newer feature (for example one result line for every ruling, the Daily Double's "✔ Right!
-+$1,000") only once the server is deployed again. So after you update the app, deploy the server again too: until
++$1,000", or the line under Pass that says who passed, "Passed 3 of 8: you, Bob, Cat") only once the server is
+deployed again; until then a pass can still be taken back even in a game where it is final. So after you update the app, deploy the server again too: until
 then, the phones keep today's page and its lines.
 
 ## Let GitHub publish it for you

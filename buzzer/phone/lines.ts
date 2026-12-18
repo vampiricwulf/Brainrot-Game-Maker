@@ -83,6 +83,15 @@ export const ddResultLine = (team: boolean): string => (team ? 'Your team’s Da
 export const notInLine = (team: boolean): string => (team ? 'Your team isn’t in this one' : 'You’re not in this one');
 
 /**
+ * A seat locked out because it isn't in this one (notIn) that has a line of its own (`own`: the host's status for this
+ * seat, statusMine): that line, with its small line or "You’re not in this one" under it. A partner clue's describer
+ * reads "🗣️ You’re describing!" over "Ann buzzes in to guess". Null with no line of its own (the page's own words).
+ */
+export function notInLines(own: string | null | undefined, sub: string | null | undefined, team: boolean): { big: string; small: string } | null {
+  return own ? { big: own, small: sub || notInLine(team) } : null;
+}
+
+/**
  * Where a seat came once the game is over (PhoneView.final): "You came 2nd of 6" / "with $700" ("🎉" for 1st), a tie
  * "You tied for 1st of 3"; teams, "Your team". Without `of` (a room from before), "You came 2nd".
  */
@@ -93,12 +102,28 @@ export function placeLines(f: { place: number; tied?: boolean; of?: number }, te
 }
 
 /** What a phone knows of passing on the clue (PhoneView.pass), and whether its seat is a team. */
-type PassNow = { passed?: boolean; by?: string; byYou?: boolean; can?: boolean; all?: boolean };
+type PassNow = { passed?: boolean; by?: string; byYou?: boolean; can?: boolean; all?: boolean; final?: boolean; who?: string[]; n?: number; of?: number };
 
-/** The Pass button's words: pass ("I won't buzz on this one"), or take the pass back. */
+/**
+ * The Pass button's words: pass ("I won't buzz on this one"; a final pass says so before the tap), or take the pass
+ * back (never shown for a final pass: the button is out of sight then).
+ */
 export function passButton(p: PassNow, team: boolean): string {
   if (p.passed) return team ? 'Take back the pass' : 'Take back my pass';
+  if (p.final) return team ? 'Pass (final): our team is out' : 'Pass (final): I’m out of this one';
   return team ? 'Pass: our team won’t buzz on this one' : 'Pass: I won’t buzz on this one';
+}
+
+/**
+ * Who passed on the open clue, on every phone: "Passed 3 of 8: you, Bob, Cat", the count first (so a line cut short
+ * still says it), this seat first ("you", "your team"), then the others; " +5" for those the room didn't name (its cap).
+ * Without `of`, "Passed 3: …". Nobody passed: ''.
+ */
+export function passedWho(p: PassNow, team: boolean): string {
+  if (!p.n) return '';
+  const names = [...(p.passed ? [team ? 'your team' : 'you'] : []), ...(p.who ?? [])];
+  const more = p.n - (p.passed ? 1 : 0) - (p.who?.length ?? 0);
+  return `Passed ${p.n}${p.of ? ` of ${p.of}` : ''}: ${names.join(', ')}${more > 0 ? ` +${more}` : ''}`;
 }
 
 /**
@@ -109,7 +134,9 @@ export function passButton(p: PassNow, team: boolean): string {
 export function passedLines(p: PassNow, team: boolean, answering: string | null): { big: string; small: string } {
   const big = !team ? 'You passed' : p.by && !p.byYou ? `${p.by} passed for your team` : 'Your team passed';
   if (p.all && !answering) return { big, small: p.can ? 'Everyone passed · take the pass back to buzz' : 'Everyone passed' };
-  return { big, small: answering ?? 'Take the pass back to buzz' };
+  if (answering) return { big, small: answering };
+  if (p.can || !p.final) return { big, small: 'Take the pass back to buzz' };
+  return { big, small: team ? 'A pass is final: your team is out of this one' : 'A pass is final: you’re out of this one' };
 }
 
 /** The small line for a seat out of the clue (it had its go), with "everyone else passed" once the rest did. */

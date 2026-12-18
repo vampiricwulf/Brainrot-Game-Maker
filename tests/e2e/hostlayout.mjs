@@ -2993,6 +2993,73 @@ try {
     );
     await ctx.close();
   }
+  // A 🤝 partner clue whose guessers buzz in (a race), someone answering, one window at 1280×720
+  // (docs/SEVEN-CHANGES-SPEC.md 3.10): the stage keeps its size, and the parts badge and the answering plate are both in
+  // sight, neither over the other.
+  section('A partner clue that buzzes, someone answering, one window 1280×720');
+  {
+    const raceFile = resultsPath('hostlayout-partner-race.brainrot');
+    const raceRules = {
+      game: 'describe',
+      giver: 'partner',
+      got: { giver: 0, guesser: 100 },
+      missed: { giver: 0, guesser: 0 },
+      points: 'custom',
+      sides: 'everyone',
+      race: true,
+    };
+    const raceBoard = {
+      ...board,
+      id: 'r_race_board',
+      dailyDoubleCount: 0,
+      categories: board.categories.map((c, ci) => ({
+        ...c,
+        clues: c.clues.map((cl, ri) => (ci === 0 && ri === 1 ? { ...cl, id: 'c_race', type: 'partner', partner: raceRules } : { ...cl, type: 'standard' })),
+      })),
+    };
+    writeFileSync(raceFile, await packGame({ ...game, id: 'g_layout_race', rounds: [raceBoard] }, {}));
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const pr = await ctx.newPage();
+    pr.on('pageerror', (e) => errors.push(e.message));
+    await pr.goto(pathToFileURL(file).href);
+    await openGameFile(pr, raceFile);
+    await pr.getByText(/^Opened “/).waitFor();
+    await pr.getByRole('button', { name: '▶ Play' }).click();
+    await pr.getByRole('button', { name: 'Start game ▶' }).click();
+    await pr.getByRole('button', { name: 'Skip intro' }).click();
+    await boardIn(stageBoxIn(pr)).locator('.tile:not([disabled])').first().waitFor();
+    const boxAt = async () => {
+      const b = await stageBoxIn(pr).boundingBox();
+      return [b.x, b.y, b.width, b.height].map(Math.round).join(',');
+    };
+    const onBoard = await boxAt();
+    await boardIn(stageBoxIn(pr)).locator('.tile[data-clue="c_race"]').click();
+    await stageBoxIn(pr).locator('[data-partner-up]').waitFor();
+    const partnerBox = hostPanelIn(pr).locator('[data-partner-panel]');
+    const annPicked = partnerBox.getByRole('button', { name: 'Ann picked it' });
+    if (await annPicked.count()) await annPicked.click();
+    await pr.keyboard.press('n');
+    const badge = stageBoxIn(pr).locator('[data-partner-badge]');
+    await badge.waitFor();
+    // (A moment after the question went up: a key right behind it is held back.)
+    await pr.waitForTimeout(1100);
+    await pr.keyboard.press('2');
+    await hostPanelIn(pr).locator('[data-partner-answering]').waitFor();
+    const plate = stageBoxIn(pr).locator('.plate', { hasText: 'Bob' });
+    await plate.waitFor();
+    await pr.waitForTimeout(400);
+    const answering = await boxAt();
+    const [pb, bb, sb] = [await plate.boundingBox(), await badge.boundingBox(), await stageBoxIn(pr).boundingBox()];
+    const inStage = (/** @type {{ x: number; y: number; width: number; height: number } | null} */ r) =>
+      !!r && !!sb && r.width > 0 && r.x >= sb.x - 1 && r.y >= sb.y - 1 && r.x + r.width <= sb.x + sb.width + 1 && r.y + r.height <= sb.y + sb.height + 1;
+    assert(answering === onBoard, `1280×720, a partner race with Bob answering: the stage keeps its size and place (${onBoard} / ${answering})`);
+    assert(
+      inStage(pb) && inStage(bb) && (bb.x + bb.width <= pb.x || pb.x + pb.width <= bb.x || bb.y + bb.height <= pb.y || pb.y + pb.height <= bb.y),
+      `and the parts badge and Bob's answering plate are both in sight, neither over the other (${JSON.stringify([bb, pb])})`,
+    );
+    await ctx.close();
+  }
+
   section('RPG and board-game rounds, title card to play');
   {
     const modesFile = resultsPath('hostlayout-modes.json');

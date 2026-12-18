@@ -3,7 +3,18 @@
 // puts back). The same `at`, so the same ids on the wire; nothing to move once they're there.
 import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from './testgame';
-import { setSlideText, type ActionEvent, type BoardRound, type CardSend, type OpenClue, type SentCard, type Session } from './model';
+import {
+  gameRules,
+  migrateGame,
+  setSlideText,
+  type PartnerRules,
+  type ActionEvent,
+  type BoardRound,
+  type CardSend,
+  type OpenClue,
+  type SentCard,
+  type Session,
+} from './model';
 import { addCard, cardHash, cardId, partnerSendsToCards, sendCards, setPartner, setRecipients, type LegacyPartner } from './partner';
 import { migrateSession, newSession, openClue } from './session';
 import { wireId } from './sentcards';
@@ -200,5 +211,79 @@ describe('migrateSession', () => {
     openClue(session, { round: 0, cat: 0, row: 1 }, g);
     expect(session.cards).toBeUndefined();
     expect(partnerCards(g, session, ROOM)).toBeNull();
+  });
+});
+
+describe('the buzzers’ settings, repaired', () => {
+  const reload = (rules: Record<string, unknown>) => {
+    const { g } = setup();
+    const clue = (g.rounds[0] as BoardRound).categories[0].clues[1];
+    clue.partner = { ...gameRules('describe'), ...rules } as PartnerRules;
+    return (migrateGame(JSON.parse(JSON.stringify(g))).rounds[0] as BoardRound).categories[0].clues[1].partner!;
+  };
+
+  it('keeps buzz, race, together and answererOnly only as true', () => {
+    expect(reload({ sides: 'everyone', buzz: true, race: true, together: true, answererOnly: true })).toMatchObject({
+      buzz: true,
+      race: true,
+      together: true,
+      answererOnly: true,
+    });
+    const bad = reload({ sides: 'everyone', buzz: 1, race: 'yes', together: false, answererOnly: {} });
+    for (const k of ['buzz', 'race', 'together', 'answererOnly']) expect(bad).not.toHaveProperty(k);
+  });
+
+  it('rounds wrong and keeps it to 0–1000, and drops it when not a number', () => {
+    expect(reload({ wrong: 49.6 }).wrong).toBe(50);
+    expect(reload({ wrong: -20 }).wrong).toBe(0);
+    expect(reload({ wrong: 5000 }).wrong).toBe(1000);
+    expect(reload({ wrong: '50' })).not.toHaveProperty('wrong');
+    expect(reload({ wrong: NaN })).not.toHaveProperty('wrong');
+  });
+
+  it('keeps rivals with everyone and partners picked, drops it with teams, one each and a race; drops a race without sides', () => {
+    expect(reload({ sides: 'pick', rivals: true }).rivals).toBe(true);
+    expect(reload({ sides: 'everyone', rivals: true }).rivals).toBe(true);
+    expect(reload({ sides: 'teams', rivals: true })).not.toHaveProperty('rivals');
+    expect(reload({ rivals: true })).not.toHaveProperty('rivals');
+    expect(reload({ sides: 'everyone', rivals: true, race: true })).not.toHaveProperty('rivals');
+    expect(reload({ race: true })).not.toHaveProperty('race');
+    // (The rest are kept and do nothing without buzz or race.)
+    expect(reload({ together: true, wrong: 30, answererOnly: true })).toMatchObject({ together: true, wrong: 30, answererOnly: true });
+  });
+
+  it('repairs the play’s copies and a shared loss in the score log', () => {
+    const { g, session } = setup();
+    Object.assign(session.partner!, { buzz: 'x', race: true, rivals: true, sides: 'pick' });
+    session.scoreLog.push(
+      { id: 'e1', playerId: 'b', delta: -200, reason: 'x', ts: 1, together: '' as string },
+      { id: 'e2', playerId: 'c', delta: -200, reason: 'y', ts: 2, together: 7 as unknown as string },
+      { id: 'e3', playerId: 'a', delta: -200, reason: 'z', ts: 3, together: 'clue1' },
+    );
+    migrateSession(session, g);
+    expect(session.partner).not.toHaveProperty('buzz');
+    expect(session.partner!.race).toBe(true);
+    expect(session.partner).not.toHaveProperty('rivals');
+    const log = session.scoreLog.slice(-3);
+    expect(log.map((e) => e.id)).toEqual(['e1', 'e2', 'e3']);
+    expect(log.map((e) => e.together)).toEqual([undefined, undefined, 'clue1']);
+    // (A race without sides goes.)
+    const one = setup();
+    Object.assign(one.session.partner!, { race: true, buzz: true });
+    migrateSession(one.session, one.g);
+    expect(one.session.partner).not.toHaveProperty('race');
+    expect(one.session.partner!.buzz).toBe(true);
+  });
+
+  it('leaves a game and a session saved before all this as they were', () => {
+    const { g, session } = setup();
+    const g1 = migrateGame(JSON.parse(JSON.stringify(g)));
+    const g2 = migrateGame(JSON.parse(JSON.stringify(g1)));
+    expect(g2).toEqual(g1);
+    const s1 = JSON.parse(JSON.stringify(session));
+    migrateSession(s1, g);
+    const s2 = JSON.parse(JSON.stringify(s1));
+    migrateSession(s2, g);
+    expect(s2).toEqual(s1);
   });
 });

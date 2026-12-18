@@ -790,6 +790,19 @@ textarea:focus {
     grid-area: btns;
   }
 }
+/*
+ * A bigger screen on its side: the sheet at the left too, under the question's column, the whole buzzer in sight. (No
+ * wider than the room left of the buzzer, less 16px: a window under about 1000px wide has less than 440px there.)
+ */
+@media (min-aspect-ratio: 4/3) and (min-height: 601px),
+  (min-aspect-ratio: 1/1) and (min-width: 900px) and (min-height: 601px) and (hover: hover) and (pointer: fine) {
+  #any {
+    left: max(0px, calc((100vw - 1280px) / 2));
+    transform: none;
+    width: min(100%, 440px, max(320px, min(100vw, 1280px) - var(--px) - var(--bw) - 16px));
+    border-radius: 0 18px 0 0;
+  }
+}
 /* A short phone held upright: a smaller sheet, so the top of the buzzer, in the color being picked, stays in sight. */
 @media (max-aspect-ratio: 3/4) and (max-height: 700px) {
   #any {
@@ -871,11 +884,12 @@ textarea:focus {
  * player's name (.name), which may be one long word: it breaks where it must rather than push the page sideways.
  */
 /*
- * Pass under it (an ordinary clue): its row and gap (58px), and the line over the question with it, so BUZZ!, Pass and
- * the name fit a 360×640 phone with nothing to scroll. (Taller phones keep their button: 88vw is the smaller there.)
+ * Pass under it (an ordinary clue): its row and gap (58px), the who-passed line and its gap (28px), and the line over
+ * the question, so BUZZ!, Pass and the name fit a 360×640 phone with nothing to scroll. (Taller phones keep their
+ * button: 88vw is the smaller there.)
  */
 #s-buzz:has(#pass:not([hidden])) {
-  --pass-room: 90px;
+  --pass-room: 118px;
 }
 /*
  * No Pass, but the line over the question (what's on: "Science · $800"): its room alone (the 32px of the 90 above), so
@@ -933,8 +947,9 @@ html:has(#s-buzz:not([hidden])) {
   }
 }
 /*
- * Desktop, a window not wide enough for side by side: more room kept for a long clue and the key hint under the button.
- * (A small window scrolls rather than shrink the button past where its words fit.)
+ * Desktop, a window taller than wide, or under 900px wide and not 4:3 (one above the other): more room kept for a long
+ * clue and the key hint under the button. (A small window scrolls rather than shrink the button past where its words
+ * fit.)
  */
 @media (hover: hover) and (pointer: fine) {
   #buzz {
@@ -951,12 +966,14 @@ html:has(#s-buzz:not([hidden])) {
 }
 
 /*
- * Landscape phones: the button on the right, the clue and the score beside it. By the screen's shape, not
- * "orientation": a portrait phone with its keyboard up can be a little wider than tall, and stays as it is. Desktop
- * windows too, up to 900px tall (a laptop's, less the browser's bars): one above the other doesn't fit a long clue.
+ * A screen on its side: the button on the right, the question, the name and the score beside it. By the screen's
+ * shape, not "orientation": a portrait phone with its keyboard up can be a little wider than tall, and stays as it is.
+ * Any screen at least 4:3, whatever its height (a phone, a tablet, a computer's window); with a mouse, also a window
+ * wider than tall from 900px wide (never a touch screen there: an upright tablet's keyboard makes it that shape).
  */
-@media (min-aspect-ratio: 4/3) and (max-height: 600px), (min-aspect-ratio: 4/3) and (max-height: 900px) and (hover: hover) and (pointer: fine) {
+@media (min-aspect-ratio: 4/3), (min-aspect-ratio: 1/1) and (min-width: 900px) and (hover: hover) and (pointer: fine) {
   #s-buzz {
+    --bw: max(150px, min(calc(100dvh - 100px), 50vw, 520px));
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     /* (Pass over the name and score, in its own row: empty between clues, the same rows either way.) */
@@ -983,7 +1000,6 @@ html:has(#s-buzz:not([hidden])) {
   }
   #buzz {
     grid-area: buzz;
-    --bw: max(150px, min(calc(100dvh - 100px), 50vw, 520px));
     width: var(--bw);
     align-self: center;
   }
@@ -1064,8 +1080,9 @@ html:has(#s-buzz:not([hidden])) {
   box-shadow: 0 0 0 8px color-mix(in srgb, var(--gold) 25%, transparent);
 }
 /*
- * Pass, under the buzzer: quiet beside it, as wide as a thumb needs. It keeps its room for the whole clue (.gone: out of
- * sight, not out of the way), so BUZZ! never moves. Passed: it takes the pass back, in the accent colour.
+ * Pass, under the buzzer (beside the question in a side-by-side window under 820px tall): quiet beside it, as wide as a
+ * thumb needs. It keeps its room for the whole clue (.gone: out of sight, not out of the way), so BUZZ! never moves.
+ * Passed: it takes the pass back, in the accent colour.
  */
 #pass {
   flex: none;
@@ -1089,6 +1106,23 @@ html:has(#s-buzz:not([hidden])) {
 }
 #pass[aria-busy='true'] {
   opacity: 0.6;
+}
+/*
+ * Who passed (on every phone): one line, cut short rather than wrapped. Its room is kept while Pass is up, names or
+ * none (.gone: out of sight), so BUZZ! never moves when the first player passes.
+ */
+#pass-who {
+  min-height: 20px;
+  line-height: 20px;
+  margin: 0;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  overflow-wrap: normal;
+  text-overflow: ellipsis;
+}
+#pass-who.gone {
+  visibility: hidden;
 }
 
 @keyframes pulse {
@@ -1309,7 +1343,7 @@ html:has(#s-buzz:not([hidden])) {
   color: #ffd27a;
   font-weight: 600;
 }
-@media (min-aspect-ratio: 4/3) and (max-height: 600px), (min-aspect-ratio: 4/3) and (max-height: 900px) and (hover: hover) and (pointer: fine) {
+@media (min-aspect-ratio: 4/3), (min-aspect-ratio: 1/1) and (min-width: 900px) and (hover: hover) and (pointer: fine) {
   /*
    * The box takes the right side, top to bottom (its notes need the room); the name and score stay on the left. One
    * taller than its rows runs on down the page, never up over the header.
@@ -1652,7 +1686,7 @@ html:has(#s-buzz:not([hidden])) {
   min-height: 52px;
   font-size: 20px;
 }
-@media (min-aspect-ratio: 4/3) and (max-height: 600px), (min-aspect-ratio: 4/3) and (max-height: 900px) and (hover: hover) and (pointer: fine) {
+@media (min-aspect-ratio: 4/3), (min-aspect-ratio: 1/1) and (min-width: 900px) and (hover: hover) and (pointer: fine) {
   /*
    * (Side by side, the cards have their own row: a covered one at its full size where the room that row always has,
    * min(190px, 40dvh) below, holds it whole, and smaller to fit on a shorter screen: that room less the card's edges,
@@ -1726,10 +1760,12 @@ html:has(#s-buzz:not([hidden])) {
   }
 }
 /*
- * A taller computer window: the cards' row takes the room left, so a box beside it stays in the middle as a card comes,
- * and put as it opens (an open card scrolls in that row). Phones on their side keep the rows above.
+ * A taller window (a computer's, a tablet on its side): the cards' row takes the room left, so a box beside it stays in
+ * the middle as a card comes, and put as it opens (an open card scrolls in that row). Phones on their side keep the rows
+ * above.
  */
-@media (min-aspect-ratio: 4/3) and (min-height: 601px) and (max-height: 900px) and (hover: hover) and (pointer: fine) {
+@media (min-aspect-ratio: 4/3) and (min-height: 601px),
+  (min-aspect-ratio: 1/1) and (min-width: 900px) and (min-height: 601px) and (hover: hover) and (pointer: fine) {
   #s-buzz.cards-aside {
     grid-template-rows: auto minmax(min(190px, 40dvh), 1fr) auto auto;
   }
@@ -1852,24 +1888,82 @@ html:has(#s-buzz:not([hidden])) {
   }
 }
 /*
- * Side by side on a desktop: no wider than the eye can take in at once, with room for the lit buzzer's glow. A small
- * window (a laptop's at 200% zoom) keeps narrower margins, a smaller clue and shorter links (a mouse needs less than a
- * finger), so it fits without scrolling.
+ * Side by side with room (a computer's window; a tablet on its side): no wider than the eye takes in at once, with room
+ * for the lit buzzer's glow, and on a very tall monitor no taller than about 1000px, in the middle (the name and score
+ * don't sink to the bottom). The height is kept with padding, not max-height: the question's room (main.ts clueRoom)
+ * takes the section's padding off already. A small window (a laptop's at 200% zoom) keeps narrower margins and a
+ * smaller question, so it fits without scrolling.
  */
-@media (min-aspect-ratio: 4/3) and (max-height: 900px) and (hover: hover) and (pointer: fine) {
+@media (min-aspect-ratio: 4/3) and (min-height: 601px),
+  (min-aspect-ratio: 4/3) and (hover: hover) and (pointer: fine),
+  (min-aspect-ratio: 1/1) and (min-width: 900px) and (hover: hover) and (pointer: fine) {
   #s-buzz {
-    max-width: 1100px;
-    padding: clamp(8px, 1.7vh, 12px) clamp(16px, 5vw, 48px);
+    --px: clamp(16px, 5vw, 48px);
+    max-width: 1280px;
+    padding: max(clamp(8px, 1.7vh, 12px), calc((100dvh - 1000px) / 2)) var(--px);
     gap: 8px clamp(20px, 5vw, 48px);
   }
   #clue {
-    font-size: clamp(15px, 3.4vh, 26px);
+    font-size: clamp(15px, 3.4vh, 30px);
   }
+}
+/* With a mouse: the name's lines closer and shorter links (a mouse needs less than a finger). A tablet keeps 40px. */
+@media (min-aspect-ratio: 4/3) and (hover: hover) and (pointer: fine), (min-aspect-ratio: 1/1) and (min-width: 900px) and (hover: hover) and (pointer: fine) {
   #s-buzz .side.foot {
     gap: clamp(4px, 1.1vh, 8px);
   }
   #s-buzz .link {
     min-height: 32px;
+  }
+}
+/*
+ * A tall window, side by side: Pass and the key hint under the buzzer, where they are one above the other, and the
+ * question's column that much taller. Placed from the buzzer's own middle and size (--bw), out of the rows' way, so
+ * BUZZ! is where it would be without them: in the middle of its column, or (cards under the question) of the screen.
+ * From 820px tall: under a 520px button that leaves the 92px they need (18 + Pass's 44 + 8 + the hint's line). The hint
+ * is 18px under BUZZ! on a clue with no Pass, and under Pass's place while a clue has one (--under).
+ */
+@media (min-aspect-ratio: 4/3) and (min-height: 820px),
+  (min-aspect-ratio: 1/1) and (min-width: 900px) and (min-height: 820px) and (hover: hover) and (pointer: fine) {
+  #s-buzz {
+    position: relative;
+    --under: 18px;
+    /* (The screen's middle under the header, as the sticky BUZZ!'s: 32px is half the header.) */
+    --mid: calc(50dvh + 32px + (env(safe-area-inset-top) - env(safe-area-inset-bottom)) / 2);
+  }
+  #s-buzz:has(#pass:not([hidden])) {
+    --under: 70px;
+  }
+  /* (The hint is placed from the section, not the foot. The foot is a grid item: its z-index holds without this.) */
+  #s-buzz .side.foot {
+    position: static;
+  }
+  #pass {
+    grid-area: buzz;
+    align-self: center;
+    z-index: 1;
+    translate: 0 calc(50% + var(--bw) / 2 + 18px);
+  }
+  #s-buzz.cards-aside #pass {
+    align-self: start;
+    position: sticky;
+    top: calc(var(--mid) + var(--bw) / 2 + 18px);
+    translate: none;
+  }
+  #keys {
+    position: absolute;
+    top: calc(50% + var(--bw) / 2 + var(--under));
+    right: calc(var(--px) + var(--bw) / 2);
+    translate: 50% 0;
+    width: max-content;
+    max-width: var(--bw);
+  }
+  #s-buzz.cards-aside #keys {
+    position: fixed;
+    top: calc(var(--mid) + var(--bw) / 2 + var(--under));
+    right: calc(
+      max(0px, (100% - env(safe-area-inset-left) - env(safe-area-inset-right) - 1280px) / 2) + env(safe-area-inset-right) + var(--px) + var(--bw) / 2
+    );
   }
 }
 /* The other screens (join, pick your name, notices) in the middle of a tall window, not stuck to its top. */

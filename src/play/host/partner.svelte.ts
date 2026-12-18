@@ -18,6 +18,7 @@ import {
   ownPlayers,
   clueMarks,
   judgePartner,
+  wrongGuess,
   partnerSteal,
   questionNext,
   stealersLeft,
@@ -39,6 +40,9 @@ import {
   rivalIds,
   rivalPart,
   rivalsOn,
+  raceOn,
+  guessOn,
+  guessersNow,
   partWords,
   recipientsText,
   sendCards,
@@ -62,7 +66,7 @@ import { cardsOut, sentSlide, takeBackCard, wireId } from '../../lib/sentcards';
 import { closeClue } from '../../lib/toolset';
 import { type GoSource, type Step } from './goon';
 import { overlayDoneAt, startTimer, tileToolUp, timerRemaining, toggleTimer, toolOverlay, type TimerState } from '../../lib/live';
-import { cardsFullText, roomCardsFull, teamsOn } from '../../lib/buzz';
+import { buzzArm, buzzOpensShut, cardsFullText, roomCardsFull, teamsOn, type BuzzState } from '../../lib/buzz';
 import { type HostState } from '../../lib/buzzproto';
 import { forgetCardFiles, remote, roomHasCards, roomMembers, sendHostState } from '../../lib/remote.svelte';
 import { openMemberWheel, openPartnerWheel, scoreCardsLeft, spinWheel } from '../../lib/overlay';
@@ -109,6 +113,17 @@ export interface PartnerHost {
   clueTimer(): number | null;
   clockKey(more: boolean): void;
   autoTimer(): void;
+  /** The phone buzzers are up for the open clue (a partner clue's when its guessers buzz in). */
+  readonly buzzing: boolean;
+  /** The clue the buzzers' Undo steps are for (Play's). */
+  readonly buzzWhat: string | undefined;
+  /** The buzzers before and after a step, by its batch, for Undo and Redo (Play's, as award keeps them). */
+  readonly buzzSteps: Map<string, { clue: string | undefined; before: BuzzState; after: BuzzState }>;
+  /** Every guesser left has passed (the buzz row says "Everyone passed"): Enter alone judges nothing then. */
+  readonly allPassed: boolean;
+  setBuzz(b: BuzzState): void;
+  /** Whoever was answering got it wrong: the next in the buzz order answers, or the buzzers open for the rest. */
+  passOn(b: BuzzState, id: string): string | null;
 }
 
 export type Partners = ReturnType<typeof createPartner>;
@@ -391,6 +406,7 @@ export function createPartner(host: PartnerHost) {
           .join('. '),
       );
     s.stage = 'live';
+    partnerBuzzOpen();
     partnerClockAt = Date.now();
     partnerSentWithClock = went.length > 0;
     partnerLiveByT = false;
@@ -411,9 +427,27 @@ export function createPartner(host: PartnerHost) {
     const t = app.live.timer;
     if (!s || s.stage !== 'distribute' || partnerJudged || session.revealed || !t || t.startedAt === null || t.expired || unsentCards().length) return;
     s.stage = 'live';
+    partnerBuzzOpen();
     partnerClockAt = Date.now();
     partnerSentWithClock = false;
     partnerLiveByT = true;
+  }
+
+  /**
+   * The countdown started on a partner clue whose guessers buzz in: the buzzers open for them (closed while the cards
+   * were handed out), unless ⚖ Buzzers open is on the host's key (U), or the tile has no answer step. Not an undo step,
+   * as a tile opening isn't.
+   */
+  function partnerBuzzOpen(): void {
+    const b = app.live.buzz;
+    if (!host.buzzing || !b || b.phase !== 'closed' || b.answering || b.done) return;
+    if (game.settings.buzzArm === 'host' || (info && buzzOpensShut(info.clue))) return;
+    host.setBuzz(
+      buzzArm(
+        b,
+        session.players.map((p) => p.id),
+      ),
+    );
   }
 
   /**
@@ -539,11 +573,16 @@ export function createPartner(host: PartnerHost) {
    */
   function partnerTooSoon(e: KeyboardEvent): boolean {
     if (!partner || partner.stage !== 'live' || Date.now() - partnerClockAt >= KEY_GUARD_MS) return false;
-    const again = selected.length
-      ? 'press Enter again to give the points'
-      : e.shiftKey
-        ? 'press Shift+Enter again for ✘ Missed'
-        : 'press Enter again to give ✔ Got it';
+    const one = selected.length === 1 && guessOn(partner) && guessersNow(partner).includes(selected[0]);
+    const again = one
+      ? e.shiftKey
+        ? 'press Shift+Enter again for ✘ wrong guess'
+        : 'press Enter again for ✔ they got it'
+      : selected.length
+        ? 'press Enter again to give the points'
+        : e.shiftKey
+          ? 'press Shift+Enter again for ✘ Missed'
+          : 'press Enter again to give ✔ Got it';
     // (A clue with no cards and ⚖ the countdown not starting by itself: only the question went up.)
     hint(
       `${partnerSentWithClock ? 'The cards just went out' : app.live.timer?.startedAt ? 'The countdown just started' : 'The question just went up'}: ${again}`,
@@ -571,7 +610,7 @@ export function createPartner(host: PartnerHost) {
     const notes: string[] = [];
     const events = judgePartner(session, game, got, partnerValue(), batch, winner, notes);
     if (notes.length) toast(notes.join(' · '), 3000);
-    if (!events.length && got && rivalsOn(s) && !partnerJudged) return hint(whoGotIt());
+    if (!events.length && got && whoCanGet(s) && !partnerJudged) return hint(whoGotIt());
     if (!events.length) return hint(`${judgedText()} (Ctrl+Z takes it back)`);
     partnerLiveByT = false;
     playCue(app.live, game, got ? 'right' : 'wrong');
@@ -607,12 +646,75 @@ export function createPartner(host: PartnerHost) {
   }
 
   /**
+   * ✘ A wrong guess on a partner clue whose guessers buzz in, or a race (partner-clues spec §25.9): `id` alone is marked
+   * ✘ and loses what a wrong guess costs (with "the guessers lose together", every guesser with them: points, no mark),
+   * locked out of the buzzers; the next in the buzz order answers, or they open for the guessers left. The last guesser
+   * guessing wrong ends the clue (✘ Missed for the rest) in the same step. One Ctrl+Z takes it all back.
+   */
+  function partnerWrong(id: string): void {
+    const s = partner;
+    if (!s || s.stage === 'pick' || !info) return;
+    const batch = newId();
+    const events = wrongGuess(session, game, id, partnerValue(), batch);
+    if (!events.length) return hint(partnerJudged ? `${judgedText()} (Ctrl+Z takes it back)` : `${playerName(session, id)} can’t guess on this one`);
+    partnerLiveByT = false;
+    // The buzzers (still up unless it ended the clue): whoever guessed is out, the next one answers or they open again.
+    const b = app.live.buzz;
+    let next: string | null = null;
+    if (host.buzzing && b) {
+      const before = $state.snapshot(b) as BuzzState;
+      if (b.answering === id) next = host.passOn(b, id);
+      else host.setBuzz({ ...b, lockedOut: [...new Set([...b.lockedOut, id])] });
+      if (app.live.buzz) host.buzzSteps.set(batch, { clue: host.buzzWhat, before, after: $state.snapshot(app.live.buzz) as BuzzState });
+    }
+    playCue(app.live, game, 'wrong');
+    // (Two pops: the guess (and the ✘ Missed it caused), then the shared losses, with no verdict: nobody judged them.)
+    const color = game.theme?.value || '#ffcc00';
+    const lg = liveGame(game, session);
+    const own = events.filter((e) => e.clueId);
+    const mates = events.filter((e) => e.together);
+    for (const p of groupPops(partnerPops(own, lg, false), session.players, sym, color, 'wrong', lg, session)) pop(p);
+    for (const p of groupPops(partnerPops(mates, lg, false), session.players, sym, color, undefined, lg, session)) pop(p);
+    const steal = events.some((e) => e.steal);
+    const ended = partnerVerdict(s, clueMarks(session, s.clue, s.at ?? 0)).judged;
+    const each = events
+      .filter((e) => !ended || e.playerId === id || e.together)
+      .map(
+        (e) =>
+          `${playerName(session, e.playerId)} ${e.delta > 0 ? '+' : ''}${formatPoints(e.delta, sym)}, now ${formatPoints(score(session, e.playerId), sym)}`,
+      );
+    const rest = events.filter((e) => e.clueId && e.playerId !== id && !e.together);
+    const left = guessersNow(s).filter((g) => !clueMarks(session, s.clue, s.at ?? 0)[g]);
+    announce(
+      `${playerName(session, id)} guessed wrong: ${each.join('; ')}${
+        ended
+          ? `. Nobody is left to guess: ${rest.map((e) => `${playerName(session, e.playerId)} ✘ ${formatPoints(e.delta, sym)}`).join(', ')}${steal ? `. A steal: ${phonesOn ? 'the others can buzz in' : 'who steals it?'}` : ''}`
+          : host.buzzing
+            ? `. Buzzers open for ${nameList(left.map((g) => playerName(session, g)))}`
+            : ''
+      }`,
+    );
+    host.selected = next && app.live.buzz?.answering === next ? [next] : [];
+  }
+
+  /**
+   * A partner clue Enter alone can't judge for everyone: who got it must be said (each for themselves, a race, or only
+   * whoever answered scores on a clue that buzzes).
+   */
+  const whoCanGet = (s: NonNullable<typeof partner>): boolean => rivalsOn(s) || raceOn(s) || (guessOn(s) && !!info && !!partnerRules(info.clue).answererOnly);
+
+  /**
    * A quick ✔ / ✘ on one of the two's score chips (with ⚖ Deduct on wrong on): that player alone, with their part's share
    * (a ✘ on the partner is usually 0, a mark all the same). Only the guesser's ✔ gives them the board.
    */
   function partnerQuick(id: string, got: boolean): void {
     const s = partner;
     if (!s || !info) return;
+    // (The guessers buzz in, or a race: a ✘ on a guesser with no mark is a wrong guess; in a race a ✔ is them getting it.)
+    if (guessOn(s) && s.stage !== 'pick' && guessersNow(s).includes(id) && !partnerMarks[id]) {
+      if (!got) return partnerWrong(id);
+      if (raceOn(s)) return partnerJudge(true, id);
+    }
     // (Each for themselves: a ✔ on one of the others is that one getting it, with the others' share in full and, guessing,
     // the board; the rest stay open, so a second ✔ makes a tie.)
     const rival = rivalsOn(s) && rivalIds(s).includes(id);
@@ -622,20 +724,34 @@ export function createPartner(host: PartnerHost) {
     award(share.points > 0 ? 1 : share.points < 0 ? -1 : got ? 1 : -1, [id], Math.abs(share.points), board, true);
   }
 
-  /** Each for themselves: the others who can still get it (not marked yet), in the players' order. */
-  const rivalsOpen = (): string[] => (partner && rivalsOn(partner) ? rivalIds(partner).filter((id) => !partnerMarks[id]) : []);
+  /**
+   * Who can still get it (not marked yet), in the players' order: each for themselves, the others; a race, or only
+   * whoever answered scores on a clue that buzzes, the guessers (in a race the picker's side too).
+   */
+  const rivalsOpen = (): string[] => {
+    if (!partner) return [];
+    if (rivalsOn(partner)) return rivalIds(partner).filter((id) => !partnerMarks[id]);
+    return whoCanGet(partner) ? guessersNow(partner).filter((id) => !partnerMarks[id]) : [];
+  };
 
   /**
    * "Who got it? Press their number (2–5) and Enter, …": the numbers of the others who can still get it (never the
-   * picker's: that would be an ordinary award), a run as "2–5", else a list "2, 4, 5".
+   * picker's: that would be an ordinary award; the picker's too, in a race), a run as "2–5", else a list "2, 4, 5".
    */
   function whoGotIt(): string {
-    const nums = rivalsOpen()
-      .map((id) => session.players.findIndex((p) => p.id === id) + 1)
-      .filter((n) => n > 0 && n <= 9);
+    return `Who got it? Press their number${numbersOf(rivalsOpen())} and Enter, or click their name · Shift+Enter: ✘ Missed (nobody got it)`;
+  }
+
+  /** Players' numbers for a hint: " (2–5)" for a run, " (2, 4, 5)", or nothing. */
+  function numbersOf(ids: string[]): string {
+    const nums = ids.map((id) => session.players.findIndex((p) => p.id === id) + 1).filter((n) => n > 0 && n <= 9);
     const run = nums.length > 2 && nums.every((n, i) => !i || n === nums[i - 1] + 1);
-    const which = !nums.length ? '' : run ? ` (${nums[0]}–${nums[nums.length - 1]})` : ` (${nums.join(', ')})`;
-    return `Who got it? Press their number${which} and Enter, or click their name · Shift+Enter: ✘ Missed`;
+    return !nums.length ? '' : run ? ` (${nums[0]}–${nums[nums.length - 1]})` : ` (${nums.join(', ')})`;
+  }
+
+  /** Each for themselves with the others describing, the picker guessing right: whose clue got it? */
+  function whoseClue(id: string): string {
+    return `Whose clue got it? Press their number${numbersOf(rivalsOpen())} and Enter, or click their name · Shift+Enter: ${playerName(session, id)} guessed wrong`;
   }
 
   /**
@@ -654,6 +770,23 @@ export function createPartner(host: PartnerHost) {
       return true;
     }
     if (e.repeat) return true;
+    // The guessers buzz in, or a race: one guesser answering (a buzz, or picked by number), then Enter is ✔ they got it,
+    // Shift+Enter ✘ a wrong guess.
+    const one = selected.length === 1 ? selected[0] : null;
+    if (guessOn(s) && s.stage === 'live' && one && guessersNow(s).includes(one) && !partnerJudged) {
+      if (partnerTooSoon(e)) return true;
+      // (T made it live: its first Enter says so and judges nothing, as below.)
+      if (partnerLiveByT && !e.shiftKey) {
+        partnerLiveByT = false;
+        hint('Countdown running: Enter again for ✔ they got it');
+        return true;
+      }
+      if (partnerMarks[one]) partnerQuick(one, !e.shiftKey);
+      else if (e.shiftKey) partnerWrong(one);
+      else if (rivalsOn(s) && rivalPart(s) === 'giver') hint(whoseClue(one));
+      else partnerJudge(true, one);
+      return true;
+    }
     // Each for themselves: one of the others picked by number, then Enter, is who got it (✔ Got it for them alone, the
     // rest 0), not an award that would leave the rest open for a later ✔ to score them too.
     if (rivalsOn(s) && !e.shiftKey && selected.length === 1 && rivalsOpen().includes(selected[0]) && !partnerJudged) {
@@ -696,9 +829,15 @@ export function createPartner(host: PartnerHost) {
       hint('Countdown running: Enter again for ✔ Got it');
       return true;
     }
-    // (Each for themselves: Enter alone can't say who got it.)
-    if (rivalsOn(s) && !e.shiftKey && !rivalIds(s).some((id) => partnerMarks[id]?.right)) {
+    // (Each for themselves, a race, only whoever answered scores: Enter alone can't say who got it.)
+    const anyRight = (rivalsOn(s) ? rivalIds(s) : guessersNow(s)).some((id) => partnerMarks[id]?.right);
+    if (whoCanGet(s) && !e.shiftKey && !anyRight) {
       hint(whoGotIt());
+      return true;
+    }
+    // (Everyone passed: Shift+Enter is ✘ Missed for the rest; Enter alone judges nothing.)
+    if (host.allPassed && !e.shiftKey) {
+      hint('Everyone passed: Shift+Enter is ✘ Missed for the rest, 0 lets them all buzz again');
       return true;
     }
     if (!partnerTooSoon(e)) partnerJudge(!e.shiftKey);
@@ -868,6 +1007,7 @@ export function createPartner(host: PartnerHost) {
     partnerEnter,
     partnerHandOut,
     partnerJudge,
+    partnerWrong,
     partnerLanded,
     partnerNumber,
     partnerPicker,

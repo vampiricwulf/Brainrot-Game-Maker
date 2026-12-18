@@ -35,6 +35,7 @@
     type Id,
     type PartnerState,
     type Session,
+    wholePoints,
   } from '../../lib/model';
   import {
     cardCopyText,
@@ -93,12 +94,19 @@
     rivalIds,
     rivalPart,
     rivalsOn,
+    raceOn,
+    guessOn,
+    guessersNow,
+    guessMates,
+    wrongCost,
+    buzzVerb,
+    signed,
   } from '../../lib/partner';
   import { cardItems, cardLinks, cardWords, phoneCard } from '../../lib/phonecard';
-  import { clueNameSeen, nameList, partnerSteal, questionNext, stealersLeft } from '../../lib/session';
+  import { clueNameSeen, nameList, partnerBuzz, partnerSteal, questionNext, stealersLeft } from '../../lib/session';
   import { buzzerOn, remote, roomHasAnswers, roomHasCards, roomHasFiles, roomMembers } from '../../lib/remote.svelte';
   import { cardFileCounts, filesCounted, phoneCan, retryFiles, unputGone } from '../../lib/cardfiles.svelte';
-  import { cardsFullText, partnerAnswerId, roomCardsFull, sendOf, teamsOn } from '../../lib/buzz';
+  import { buzzOpensShut, cardsFullText, partnerAnswerId, roomCardsFull, sendOf, teamsOn } from '../../lib/buzz';
   import { cardWindow } from '../../lib/cardwindow.svelte';
   import { cardsOut, sendCard, wireId } from '../../lib/sentcards';
   import { missesFreeNow } from '../../lib/rules';
@@ -125,6 +133,7 @@
     onspin,
     onclock,
     onjudge,
+    onwrong = () => {},
     ontakeback,
     oncardtakeback = () => {},
     onmemberspin,
@@ -133,6 +142,7 @@
     clockSecs = 30,
     ring = null,
     answerPhones = [],
+    allPassed = false,
   }: {
     game: Game;
     session: Session;
@@ -152,6 +162,8 @@
     marks: Record<Id, { right: boolean; delta: number }>;
     /** ✔ Got it (true) or ✘ Missed: both of the two in one step (each for themselves: `winner`, who of the others got it). */
     onjudge: (got: boolean, winner?: Id) => void;
+    /** ✘ Wrong guess: the guesser answering guessed wrong (the guessers buzz in, or a race: partnerWrong). */
+    onwrong?: (id: Id) => void;
     /** ↩ Take back: the card goes from every phone it was sent to. */
     ontakeback: (card: Id) => void;
     /** ↩ Take back a card shown in the 🪟 card window (no phone gets cards): it's one of the cards out. */
@@ -164,10 +176,12 @@
     onpick?: (id: Id) => void;
     /** What ⏱️ Start the countdown counts down from (its words say it): a paused countdown's time left, else its seconds. */
     clockSecs?: number;
-    /** The action due now ('partnerspin', 'describerspin', 'handout'): its button wears the ring (goon.ts ringOf). */
+    /** The action due now ('partnerspin', 'describerspin', 'handout', 'partnermissed'): its button wears the ring (goon.ts ringOf). */
     ring?: string | null;
     /** The players (or teams) with a phone connected now, as every ✍ answers box counts them. */
     answerPhones?: string[];
+    /** Every guesser left has passed (the buzz row's "Everyone passed"): the foot says so first. */
+    allPassed?: boolean;
   } = $props();
 
   // (Mounted only while there's one; a stand-in for the moment it goes, before this part does.)
@@ -299,20 +313,27 @@
     // (Teams, the picker's own team: who on it describes is still to choose.)
     if (roles.solo && sameTeamOn && people.length > 1) return `Someone on ${name(s.pickerId)} ${G.verb} · the rest of ${name(s.pickerId)} ${G.guessVerb}`;
     if (roles.solo) return `${name(roles.guesser)} plays it alone (Solo)`;
+    // (A race: nobody describes, "⚔ A race: Ann vs everyone else".)
+    if (raceOn(s)) return `⚔ A race: ${sidesText(session, s)}`;
     // (Sides: everyone on each, "Bob, Cat & Dan describe · Ann guesses".)
-    // (Each for themselves: "Ann draws · everyone races to guess".)
+    // (Each for themselves: "Ann draws · everyone races to guess". The guessers buzz in: "… buzz to guess".)
     if (sidesOn(s) && s.partnerId) {
       const n = partNames(session, s);
       const verb = (part: 'giver' | 'guesser', many: boolean) =>
-        n.race === part ? raceVerb(G, part, many) : manyVerb(part === 'giver' ? G.verb : G.guessVerb, many);
+        part === 'guesser' && guessOn(s)
+          ? buzzVerb(many, G)
+          : n.race === part
+            ? raceVerb(G, part, many)
+            : manyVerb(part === 'giver' ? G.verb : G.guessVerb, many);
       return `${n.giver ?? '?'} ${verb('giver', !!n.givers)} · ${n.guesser ?? '?'} ${verb('guesser', !!n.guessers)}`;
     }
     const who = (role: 'giver' | 'guesser') => partWho({ ...rules, giver: s.giver }, role);
     const giver = roles.giver ? name(roles.giver) : who('giver') === 'the partner' ? 'The partner' : 'The picker';
-    return `${giver} ${G.verb} · ${roles.guesser ? name(roles.guesser) : who('guesser')} ${G.guessVerb}`;
+    return `${giver} ${G.verb} · ${roles.guesser ? name(roles.guesser) : who('guesser')} ${guessOn(s) ? buzzVerb(false, G) : G.guessVerb}`;
   });
   async function swap(): Promise<void> {
     if (verdict.judged) return;
+    if (raceOn(s)) return void toast('A race has no parts to swap', 2500);
     // A card that follows a part went out already: they keep what they saw, and nothing moves until 📤 Send changes.
     const sent = sentCards().filter(
       ({ card }) => !s.deal?.[card.id] && (card.to === 'giver' || card.to === 'guesser') && sendState(session, s, card) === 'sent',
@@ -357,18 +378,67 @@
    * Each for themselves (PartnerRules.rivals): the others still to be marked, each one the host can press as the one who
    * got it, and what ✔ gives then: "winner +$400 · Ann +$200" (names, points and parts only: never a guess's words).
    */
-  const rivals = $derived(rivalsOn(s) && !roles.solo);
-  const rivalsOpen = $derived(rivals ? rivalIds(s).filter((id) => !marks[id]) : []);
-  /** One of the others is marked right already (a ✔ on their score chip): a plain ✔ Got it finishes it, the rest 0. */
-  const rivalWon = $derived(rivals && rivalIds(s).some((id) => marks[id]?.right));
+  /** The guessers buzz in, or a race (partner-clues spec §25.9): one guesser answers at a time, each their own guess. */
+  const guess = $derived(guessOn(s) && !roles.solo);
+  /**
+   * Who got it must be said: each for themselves, and (the guessers buzzing in) a race, or only whoever answered scores.
+   * The chips at the foot are then who can still get it.
+   */
+  const rivals = $derived(!roles.solo && (rivalsOn(s) || (guess && (raceOn(s) || !!rules.answererOnly))));
+  /** Who can get it: each for themselves, the others; else the guessers (a race: both sides, the picker's first). */
+  const getters = $derived(rivalsOn(s) ? rivalIds(s) : guessersNow(s));
+  const rivalsOpen = $derived(rivals ? getters.filter((id) => !marks[id]) : []);
+  /** One of them is marked right already (a ✔ on their score chip): a plain ✔ Got it finishes it, the rest 0. */
+  const rivalWon = $derived(rivals && getters.some((id) => marks[id]?.right));
   const winnerShares = $derived.by(() => {
     if (!rivals) return '';
-    const all = partnerShares(worth, rules, s, true, marks, rivalIds(s));
-    const first = all.find((x) => rivalIds(s).includes(x.id));
+    if (raceOn(s)) {
+      const pts = (x: number) => wholePoints((worth * x) / 100) || 0;
+      const lose = pts(rules.got.giver);
+      const who = rules.answererOnly ? 'whoever answers' : rules.sideScore === 'split' ? 'the side that gets it, split' : 'the side that gets it';
+      return `${who} ${signed(pts(rules.got.guesser), sym, worthHidden)}${lose ? ` · the other side ${signed(lose, sym, worthHidden)}` : ''}`;
+    }
+    const all = partnerShares(worth, rules, s, true, marks, rivalsOn(s) ? getters : getters.slice(0, 1));
+    const first = all.find((x) => getters.includes(x.id));
     // (The winner first: "winner +$400 · Ann +$200".)
-    const shown = [...(first ? [first] : []), ...all.filter((x) => !rivalIds(s).includes(x.id))];
+    const shown = [...(first ? [first] : []), ...all.filter((x) => !getters.includes(x.id))];
     return sharesText(shown, (id) => (id === first?.id ? 'winner' : name(id)), sym, worthHidden);
   });
+  /** One guesser picked who has no mark, the countdown running: they're answering (a buzz, or their number). */
+  const answering = $derived(
+    guess && s.stage === 'live' && !verdict.judged && selected.length === 1 && guessersNow(s).includes(selected[0]) && !marks[selected[0]] ? selected[0] : null,
+  );
+  /** The guessers buzz in on their phones (partnerBuzz, phone buzzers on): who may buzz and who can't. */
+  const pb = $derived(buzzerOn(game.settings) && !roles.solo ? partnerBuzz(session) : null);
+  /** ⚖ Buzzers open on the host's key (or a tile with no answer step): U opens them, not the countdown. */
+  const onU = $derived(game.settings.buzzArm === 'host' || buzzOpensShut(clue));
+  /** Who the buzzers are open for (or open for as the countdown starts): the guessers not locked out. */
+  const buzzFor = $derived.by(() => {
+    if (!pb) return '';
+    const b = app.live.buzz;
+    const locked = b && b.phase !== 'lobby' ? b.lockedOut : [];
+    return nameList([...pb.can, ...pb.wrong].filter((id) => !locked.includes(id)).map(name));
+  });
+  /**
+   * The foot's first words with nobody answering, on a clue whose guessers buzz in: where the buzzers are ("Buzzers open
+   * for Bob, Cat & Dan:", "U opens the buzzers:", "Buzzers open with the countdown:"), or "Everyone passed:".
+   */
+  const buzzWords = $derived.by(() => {
+    // (The answer on screen closes the buzzers, as on any clue: nothing to say about them.)
+    if (!pb || verdict.judged || answering || session.revealed) return '';
+    if (pb.live && allPassed) return 'Everyone passed:';
+    if (!pb.live) return onU ? 'U opens the buzzers:' : 'Buzzers open with the countdown:';
+    return app.live.buzz?.phase === 'armed' && buzzFor ? `Buzzers open for ${buzzFor}:` : 'U opens the buzzers:';
+  });
+  /** What ✔ gives with `id` answering: "Cat +$200 · Ann +$400". */
+  const answerShares = (id: Id) => sharesText(partnerShares(worth, rules, s, true, marks, [id]), name, sym, worthHidden);
+  /** What ✘ Wrong guess costs: "Cat −$200", with the guessers losing together "Cat, Bob & Dan −$200 each". */
+  function wrongShares(id: Id): string {
+    const cost = wrongCost(worth, rules, s, id);
+    if (!cost) return 'no points';
+    const mates = rules.together ? guessMates(s, id) : [];
+    return `${nameList([id, ...mates].map(name))} ${signed(-cost, sym, worthHidden)}${mates.length ? ' each' : ''}`;
+  }
   const missShares = $derived(partnerShares(worth, noLoss(rules, missesFreeNow(game, session)), s, false, marks));
   /**
    * Steal on a miss (partner-clues spec §8.3): ✘ Missed let the others answer it, the two locked out. Who can still steal
@@ -798,6 +868,11 @@
    * The cards handed out (until the clock runs, it's judged, or the answer shows): 📤 Send and start when phones get cards
    * not sent yet, else ⏱️ Start the countdown: Enter's too (⏎). A click within a second of the question waits, as Enter does.
    */
+  /**
+   * The guessers buzz in on phones: when the buzzers open, for 📤 Send and start's tooltip ("…the countdown starts and
+   * the buzzers open for Bob, Cat & Dan"; on the host's key "…the countdown starts; U opens the buzzers").
+   */
+  const opensWith = $derived(!pb || pb.live ? '' : onU ? '; U opens the buzzers' : ` and the buzzers open for ${buzzFor}`);
   const handStep = $derived.by((): NextAction | null => {
     if (s.stage !== 'distribute' || verdict.judged || session.revealed) return null;
     // (Never more cards than the buzzer room takes: ↩ Take one back first. The clock started by T: the cards only.)
@@ -805,10 +880,12 @@
       return nextStep(
         clockRuns ? VERBS.sendCards : VERBS.sendAndStart,
         onclock,
-        allFull ? { title: cardsFullText(game, session, sendAll), disabled: true } : { disabled: false, final: handSoon },
+        allFull
+          ? { title: cardsFullText(game, session, sendAll), disabled: true }
+          : { disabled: false, final: handSoon, ...(opensWith && !clockRuns ? { title: `${VERBS.sendAndStart.title}${opensWith}` } : {}) },
       );
     return nextStep(VERBS.startClock(clockSecs), onclock, {
-      title: cardsOn ? 'Enter: the countdown starts' : 'Enter: the countdown starts (copy the cards to their players first)',
+      title: `${cardsOn ? 'Enter: the countdown starts' : 'Enter: the countdown starts (copy the cards to their players first)'}${opensWith}`,
       final: handSoon,
     });
   });
@@ -855,7 +932,7 @@
       // (The pair set: the next step is the show's, the blue button's.)
       if (pickStepIs === 'show')
         return {
-          text: `${rivalsOn(s) ? 'Ready' : 'Pair set'}: ${FLOW.showQuestion.label} (the blue button${keyNote('N', ', or ')}) puts the question up`,
+          text: `${rivalsOn(s) || raceOn(s) ? 'Ready' : 'Pair set'}: ${FLOW.showQuestion.label} (the blue button${keyNote('N', ', or ')}) puts the question up`,
         };
       return { text: `Next: ${VERBS.partnerSpin.label}, or choose one` };
     }
@@ -888,6 +965,10 @@
     }
     // (The verdict due: ✔ Got it and ✘ Missed an equal pair at the foot, neither blue, the keys where they were.)
     // (Each for themselves: the foot has the others' chips, not a ✔ Got it, until one is marked.)
+    if (answering) return { text: `${name(answering)} is answering: ✔ got it (Enter) or ✘ wrong guess (Shift+Enter)` };
+    // (Teams, one of the picker's own team describing to the rest: the room locks out by seat, so that play is marked by
+    // hand: partnerBuzz is null.)
+    if (guessOn(s) && describer(s) && buzzerOn(game.settings)) return { text: 'Your team’s describer shares its buzzer: mark who got it' };
     if (rivals && !rivalWon) return { text: `${app.live.timer?.expired ? 'Time’s up: who' : 'Who'} got it first? Click them (✘ Missed if nobody)` };
     return { text: app.live.timer?.expired ? 'Time’s up: did they get it?' : 'Did they get it? ✔ Got it or ✘ Missed' };
   });
@@ -897,7 +978,7 @@
   offerMenu('partner', () => {
     if (!session.partner) return [];
     const out: StageItem[] = [];
-    const swapItem: StageItem = { label: '⇄ Swap', disabled: roles.solo || verdict.judged, onclick: () => void swap() };
+    const swapItem: StageItem[] = raceOn(s) ? [] : [{ label: '⇄ Swap', disabled: roles.solo || verdict.judged, onclick: () => void swap() }];
     if (s.stage === 'pick') {
       if (!picker)
         return session.players.map((p, i) => ({
@@ -922,7 +1003,7 @@
             onclick: () => chooseSide(p.id),
           });
         }
-        out.push(swapItem);
+        out.push(...swapItem);
         return out;
       }
       if (!s.partnerId && pickStep) out.push(stepItem(pickStep, 'spin'));
@@ -939,16 +1020,25 @@
           onclick: () => choosePartner(p.id),
         });
       }
-      out.push(swapItem);
+      out.push(...swapItem);
       return out;
     }
     if (handStep) out.push(stepItem(handStep, 'hand'));
     const off = verdict.judged || !!steal;
+    // (Someone answering: ✔ they got it, ✘ they guessed wrong.)
+    const a = answering;
+    if (a && !(rivalsOn(s) && rivalPart(s) === 'giver'))
+      out.push({ id: `got:${a}`, label: `✔ ${name(a)} got it`, disabled: off, onclick: () => onjudge(true, a) });
+    if (a) out.push({ id: `wrong:${a}`, label: `✘ ${name(a)} guessed wrong`, disabled: off, onclick: () => onwrong(a) });
     // (Each for themselves: ✔ for each of the others who can still get it, by name.)
-    if (rivals) for (const id of rivalsOpen) out.push({ id: `got:${id}`, label: `✔ ${name(id)} got it`, disabled: off, onclick: () => onjudge(true, id) });
-    if (!rivals || rivalWon)
+    if (rivals && !(a && !(rivalsOn(s) && rivalPart(s) === 'giver')))
+      for (const id of rivalsOpen) out.push({ id: `got:${id}`, label: `✔ ${name(id)} got it`, disabled: off, onclick: () => onjudge(true, id) });
+    if ((!rivals || rivalWon) && !a)
       out.push({ id: 'got', label: VERBS.gotIt.label, keys: judgeKeys ? 'Enter' : undefined, disabled: off, onclick: () => onjudge(true) });
-    out.push({ id: 'missed', label: VERBS.missed.label, keys: judgeKeys ? 'Shift+Enter' : undefined, disabled: off, onclick: () => onjudge(false) }, swapItem);
+    out.push(
+      { id: 'missed', label: VERBS.missed.label, keys: judgeKeys ? 'Shift+Enter' : undefined, disabled: off, onclick: () => onjudge(false) },
+      ...swapItem,
+    );
     return out;
   });
 </script>
@@ -1017,19 +1107,19 @@
 {#snippet parts()}
   {@const partsText = `${roles.solo && !(sameTeamOn && (member || people.length > 1)) ? '🎯' : G.icon} ${partsSaid.replace(' · ', ' · 🎯 ')}`}
   <span class="parts" data-partner-parts title={partsText}>{partsText}</span>
-  <button
-    class="small ghost"
-    onclick={swap}
-    disabled={roles.solo || verdict.judged}
-    title={roles.solo
-      ? 'Solo: one player plays both parts'
-      : verdict.judged
-        ? 'It’s judged: undo that first (Ctrl+Z) to change the parts'
-        : rivalsOn(s)
-          ? `Turn the parts round: ${name(s.pickerId)} becomes the ${lowerWord(words[s.giver === 'picker' ? 'guesser' : 'giver'])}, and the others each the ${lowerWord(words[rivalPart(s) === 'giver' ? 'guesser' : 'giver'])}, each for themselves`
-          : `Turn the parts round: the ${lowerWord(words.giver)} becomes the ${lowerWord(words.guesser)} (the cards that follow a part go with it, and so do the points)`}
-    >⇄ Swap</button
-  >
+  {#if !raceOn(s)}<button
+      class="small ghost"
+      onclick={swap}
+      disabled={roles.solo || verdict.judged}
+      title={roles.solo
+        ? 'Solo: one player plays both parts'
+        : verdict.judged
+          ? 'It’s judged: undo that first (Ctrl+Z) to change the parts'
+          : rivalsOn(s)
+            ? `Turn the parts round: ${name(s.pickerId)} becomes the ${lowerWord(words[s.giver === 'picker' ? 'guesser' : 'giver'])}, and the others each the ${lowerWord(words[rivalPart(s) === 'giver' ? 'guesser' : 'giver'])}, each for themselves`
+            : `Turn the parts round: the ${lowerWord(words.giver)} becomes the ${lowerWord(words.guesser)} (the cards that follow a part go with it, and so do the points)`}
+      >⇄ Swap</button
+    >{/if}
 {/snippet}
 
 <div class="partner" data-partner-panel>
@@ -1075,7 +1165,7 @@
                 ? s.rivals
                   ? 'Each for themselves (press to leave one out):'
                   : 'Against everyone (press to leave one out):'
-                : `Partners (${sideIds(s).partner.length} of ${s.sideCount ?? 2}), or choose:`}</span
+                : `${s.rivals ? (rivalPart(s) === 'guesser' ? 'Racers' : 'Each for themselves') : 'Partners'} (${sideIds(s).partner.length} of ${s.sideCount ?? 2}), or choose:`}</span
           >
           {#each session.players as p, i (p.id)}
             {#if p.id !== picker.id}
@@ -1094,7 +1184,7 @@
             {/if}
           {/each}
         </div>
-        <div class="row small" data-partner-sides-line><span>{sidesText(session, s)}</span></div>
+        <div class="row small" data-partner-sides-line><span>{sidesText(session, s)}{raceOn(s) ? ' · a race: nobody describes' : ''}</span></div>
       {:else}
         <!-- The partner: the wheel first, in front of the players it's an alternative to (↻ Spin again in its place once
            there's a partner), then the players to choose from by hand. -->
@@ -1445,35 +1535,68 @@
          main button.) A steal's row takes its place, its marks first: the players list above keeps its room, the
          stealers' quick buttons in view. -->
     {#if !steal}
-      <div class="row judge foot" data-partner-judge data-partner-foot>
-        {#if rivals && !verdict.judged}
-          <!-- Each for themselves: who of the others got it (a press, or their number and Enter): they alone score. -->
-          <span class="small" data-partner-who>Who got it?</span>
-          {#each rivalsOpen as id (id)}
+      <div class="row judge foot" class:oneline={!!answering && !(rivalsOn(s) && rivalPart(s) === 'giver')} data-partner-judge data-partner-foot>
+        {#if answering && !(rivalsOn(s) && rivalPart(s) === 'giver')}
+          <!-- The guessers buzz in: one is answering (their buzz, or their number): ✔ they got it, ✘ a wrong guess (theirs
+               alone), or ✘ Missed for nobody getting it. Names and points only. -->
+          <span class="small" data-partner-answering>{name(answering)} is answering:</span>
+          <button class="good" onclick={guarded(`got:${answering}`, () => onjudge(true, answering!))} data-judge-right title="{name(answering)} got it (Enter)"
+            >✔ {name(answering)} got it{' '}<kbd aria-hidden="true">⏎</kbd></button
+          >
+          <span class="small shares" data-judge-got>{answerShares(answering)}</span>
+          <button
+            class="bad"
+            onclick={guarded(`wrong:${answering}`, () => onwrong(answering!))}
+            data-judge-wrong
+            title="{name(answering)} guessed wrong: only they lose it, and they can’t guess again (Shift+Enter)"
+            >✘ Wrong guess{' '}<kbd aria-hidden="true">⇧⏎</kbd></button
+          >
+          <span class="small shares" data-judge-wrong-shares>{wrongShares(answering)}</span>
+        {:else if rivals && !verdict.judged}
+          <!-- Each for themselves (or a race, or only whoever answered scores): who got it (a press, or their number and
+               Enter): they alone score. In a race, the picker's side first, then the other side. -->
+          {#if buzzWords}<span class="small buzzwords" data-partner-buzzers title={buzzWords}>{buzzWords}</span>{/if}
+          {#if answering}
+            <span class="small" data-partner-answering>{name(answering)} is answering:</span>
+            <span class="small" data-partner-who>whose clue got it?</span>
+          {:else}
+            <span class="small" data-partner-who>Who got it?</span>
+          {/if}
+          {#each rivalsOpen as id, k (id)}
             {@const i = session.players.findIndex((p) => p.id === id)}
+            {#if raceOn(s) && k > 0 && sideIds(s).partner.includes(id) && !sideIds(s).partner.includes(rivalsOpen[k - 1])}<span class="small muted">vs</span
+              >{/if}
             {@render chip(
               id,
               selected.includes(id),
               `${name(id)} got it`,
               guarded(`got:${id}`, () => onjudge(true, id)),
               false,
-              `${i >= 0 && i < 9 ? `Key ${i + 1}, then Enter: ` : ''}${name(id)} got it (the rest of them 0)`,
+              guess
+                ? `${i >= 0 && i < 9 ? `Key ${i + 1}, then Enter: ` : ''}${name(id)} got it · Shift+Enter: ${name(id)} guessed wrong`
+                : `${i >= 0 && i < 9 ? `Key ${i + 1}, then Enter: ` : ''}${name(id)} got it (the rest of them 0)`,
               i + 1,
             )}
           {/each}
           <span class="small shares" data-judge-got>{winnerShares}</span>
+          {#if answering}
+            <button
+              class="bad"
+              onclick={guarded(`wrong:${answering}`, () => onwrong(answering!))}
+              data-judge-wrong
+              title="{name(answering)} guessed wrong (Shift+Enter)">✘ Wrong guess{' '}<kbd aria-hidden="true">⇧⏎</kbd></button
+            >
+            <span class="small shares" data-judge-wrong-shares>{wrongShares(answering)}</span>
+          {/if}
           {#if rivalWon}
             <button
               class="good"
               onclick={guarded('got', () => onjudge(true))}
-              title="{nameList(
-                rivalIds(s)
-                  .filter((id) => marks[id]?.right)
-                  .map(name),
-              )} got it: the rest of them 0 (Enter)">✔ Got it</button
+              title="{nameList(getters.filter((id) => marks[id]?.right).map(name))} got it: the rest of them 0 (Enter)">✔ Got it</button
             >
           {/if}
         {:else}
+          {#if buzzWords}<span class="small buzzwords" data-partner-buzzers title={buzzWords}>{buzzWords}</span>{/if}
           <button
             class:good={!handStep}
             class:ghost={!!handStep}
@@ -1484,17 +1607,26 @@
           >
           {#if !verdict.judged}<span class="small shares" data-judge-got>{sharesText(gotShares, name, sym, worthHidden)}{already}</span>{/if}
         {/if}
+        <!-- (Every guesser passed: it wears the ring, the check's next step.) -->
         <button
-          class:bad={!handStep}
-          class:ghost={!!handStep}
+          class:bad={!handStep && !answering}
+          class:ghost={!!handStep || !!answering}
+          class:ring={ring === 'partnermissed' && !answering}
+          data-partner-missed
           onclick={guarded('missed', () => onjudge(false))}
           disabled={verdict.judged}
-          title={verdict.judged ? 'Judged: Ctrl+Z takes it back' : judgeKeys ? 'Shift+Enter (nobody picked)' : 'Scores both now'}
-          >✘ Missed{#if judgeKeys}{' '}<kbd aria-hidden="true">⇧⏎</kbd>{/if}</button
+          title={verdict.judged
+            ? 'Judged: Ctrl+Z takes it back'
+            : answering
+              ? 'Nobody got it: everyone not judged yet gets their missed share (pick nobody, then Shift+Enter)'
+              : judgeKeys
+                ? 'Shift+Enter (nobody picked)'
+                : 'Scores both now'}
+          >✘ Missed{#if judgeKeys && !answering}{' '}<kbd aria-hidden="true">⇧⏎</kbd>{/if}</button
         >
         {#if verdict.judged}
           <span class="small" data-judged>Judged: {marksText(s, marks, name, sym)}</span>
-        {:else}
+        {:else if !answering}
           <span class="small shares" data-judge-missed>{sharesText(missShares, name, sym, worthHidden)}{already}</span>
         {/if}
         {#if handStep}
@@ -1691,5 +1823,29 @@
   }
   .shares {
     margin-right: 8px;
+  }
+  /* A clue whose guessers buzz in, someone answering (✔ they got it, ✘ Wrong guess, ✘ Missed): the foot keeps one line on a laptop,
+     the shares' words giving way (…), never wrapping to a second line. (On a phone the row wraps.) */
+  @media (min-width: 601px) {
+    .foot.oneline {
+      flex-wrap: nowrap;
+    }
+    .foot.oneline > * {
+      flex: none;
+    }
+    .foot.oneline > .shares {
+      flex: 0 1 auto;
+      min-width: 2ch;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+  }
+  /* Where the buzzers are (a clue whose guessers buzz in): the names give way (…), whole in its tooltip. */
+  .buzzwords {
+    max-width: 28ch;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 </style>

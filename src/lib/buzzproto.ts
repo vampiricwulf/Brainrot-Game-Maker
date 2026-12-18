@@ -23,9 +23,10 @@ export const BUZZ_PROTOCOL = 1;
  * The phone page's own version, sent with a join or a request to join (PhoneMsg `page`), so the room knows what each
  * phone can read. Bump it when the page needs a field an older page can't read: the room keeps giving an older page
  * the fields it reads. Pages from before send none: read as 1. 2: the page reads `result` (PhoneView.result), and the room
- * gives it none of the old verdict fields (PhoneView.verdict, an answer's `verdict`).
+ * gives it none of the old verdict fields (PhoneView.verdict, an answer's `verdict`). 3: the page reads who passed and
+ * whether a pass is final (PhonePass.who, n, of, final).
  */
-export const PHONE_PAGE = 2;
+export const PHONE_PAGE = 3;
 /** The highest page number the room takes (a phone saying more is read as 1). */
 export const PHONE_PAGE_MAX = 99;
 
@@ -47,8 +48,24 @@ export const PHONE_PAGE_MAX = 99;
  * the fields that came with it: an answer seat's `closed` on its phone (PhoneAnswer.closed), how many seats placed
  * (PhoneView.final.of) and the seats not in the question (HostState.notIn). The app sends none of them to a room that
  * doesn't list it (an older room would drop them).
+ * 'passfinal': a pass can be final (PassAsk.final), every phone is told who passed (PhonePass.who, n, of), and the host
+ * takes one pass back (HostMsg 'unpass').
  */
-export const ROOM_FEATURES = ['teams', 'wagers', 'free', 'color', 'answers', 'cards', 'files', 'gifs', 'choices', 'pass', 'sheets', 'results'] as const;
+export const ROOM_FEATURES = [
+  'teams',
+  'wagers',
+  'free',
+  'color',
+  'answers',
+  'cards',
+  'files',
+  'gifs',
+  'choices',
+  'pass',
+  'sheets',
+  'results',
+  'passfinal',
+] as const;
 export type RoomFeature = (typeof ROOM_FEATURES)[number];
 
 /**
@@ -378,9 +395,13 @@ export interface HostState {
  */
 export type PhoneTimer = { endsAt: number } | { left: number };
 
-/** HostState.pass: this clue takes passes, for the round of passes `id`. */
+/**
+ * HostState.pass: this clue takes passes, for the round of passes `id`. final (added later, 'passfinal'): a pass can't
+ * be taken back by the phone (the host still can: HostMsg 'unpass').
+ */
 export interface PassAsk {
   id: string;
+  final?: true;
 }
 
 /** A seat that passed (teams: the member who passed for it, called by), as the room tells the host. */
@@ -852,6 +873,10 @@ export interface PhoneRank {
  * seat that is answering, has buzzed, or is out of this clue. all (added later): everyone still able to buzz passed
  * (the rest missed it), nobody answering: the phone says so, and never what comes next (the host may reset the
  * buzzers and give a hint).
+ * Added later ('passfinal', page 3): final, the open round's passes are final (on every seated phone while it is so,
+ * passed or not, so Pass can say it before the tap); who, the other seats that passed, in the seats' order, as names
+ * (teams: "Red (Zoe)", the team then who passed for it), at most PASS_WHO_MAX; n, how many seats passed, this one
+ * included; of, how many seats the game has. who, n and of are there only when n > 0.
  */
 export interface PhonePass {
   id: string;
@@ -860,7 +885,14 @@ export interface PhonePass {
   byYou?: boolean;
   can?: true;
   all?: true;
+  final?: true;
+  who?: string[];
+  n?: number;
+  of?: number;
 }
+
+/** The most names PhonePass.who lists (n still counts every seat that passed). */
+export const PASS_WHO_MAX = 24;
 
 /**
  * Wagers, as one phone sees them. mine: this phone's seat is wagering (its own max and amount only); otherwise who
@@ -1265,7 +1297,12 @@ export type HostMsg =
   | { t: 'close' }
   | { t: 'ping'; at: number }
   /** Added later ('files'): the room deletes these card files now (those no current card uses). */
-  | { t: 'forget'; files: string[] };
+  | { t: 'forget'; files: string[] }
+  /**
+   * Added later ('passfinal'): the host takes seat `seatId`'s pass back in the round of passes `id` (final or not):
+   * its phones can buzz, and pass, again. Nothing when the round or the pass isn't there.
+   */
+  | { t: 'unpass'; id: string; seatId: string };
 
 /** One place in the room's queue of buzzes (see the 'queue' message). */
 export interface QueuedBuzz {

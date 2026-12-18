@@ -269,6 +269,8 @@ export interface Live {
   lineup?: { name: string; color: string; members?: string[]; phone?: boolean }[];
   /** Phone buzzers: the players (or teams) with a phone connected now; their plates show 📱. */
   phones?: string[];
+  /** Phone buzzers: the players (or teams) who passed on the open clue; their plates and the stage's line say so. */
+  passed?: string[];
   /**
    * A typed answer round open on phones (a ✍ clue's, a ✍ question pop-up's, the ✍ tiebreaker's, the Final's): `tag`, its
    * Question's own tag (onair.ts: the clue's id, `ask:<id>`, `tb:<tbAt>`, `final:<round>`), so the stage's read knows

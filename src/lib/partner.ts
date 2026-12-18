@@ -147,12 +147,14 @@ export function setPartnerGame(clue: Clue, game: PartnerGame): void {
   if (game === 'custom') clue.partner = { ...was, game, points: 'custom', words: partWords(was) };
   else {
     // (Not the game's to set: whether the picker is on the wheel, and the later options.)
-    const kept = (['includePicker', 'typeGuess', 'steal', 'sides', 'sideCount', 'sideScore', 'rivals'] as const).flatMap((k) =>
-      was[k] === undefined ? [] : [[k, was[k]]],
-    );
-    // (Each for themselves: who gives is part of the setting (the race to guess when the picker gives), so it stays.)
-    const giver = was.rivals && was.giver ? { giver: was.giver } : {};
-    clue.partner = { ...gameRules(game), ...Object.fromEntries(kept), ...giver };
+    const kept = (
+      ['includePicker', 'typeGuess', 'steal', 'sides', 'sideCount', 'sideScore', 'rivals', 'buzz', 'race', 'wrong', 'together', 'answererOnly'] as const
+    ).flatMap((k) => (was[k] === undefined ? [] : [[k, was[k]]]));
+    // (Each for themselves: who gives is part of the setting (the race to guess when the picker gives), so it stays. A
+    // race: nobody describes, so the partner's side keeps the giver's column, and the race's points stay.)
+    const giver = was.race ? { giver: 'partner' as const } : was.rivals && was.giver ? { giver: was.giver } : {};
+    const points = was.race ? { got: was.got, missed: was.missed, points: was.points ?? ('custom' as const) } : {};
+    clue.partner = { ...gameRules(game), ...Object.fromEntries(kept), ...giver, ...points };
   }
   // The old game's starting cards, still empty and going where they started: the new game's replace them (Split clue
   // gets its Half B card). A card with anything on it, a name, or one sent elsewhere, stays.
@@ -272,6 +274,9 @@ export function moveCard(holder: Pick<Clue, 'cards'>, at: number, d: -1 | 1): nu
  * playing)"); `long` false: just who ("the describer", "nobody").
  */
 export function goesToLabel(rules: PartnerRules, to: CardGoesTo, long = true): string {
+  // (A race: nobody describes; the giver's column is the other side, the guesser's the picker's.)
+  if (rules.race && rules.sides && rules.sides !== 'one' && (to === 'giver' || to === 'guesser' || to === 'both'))
+    return { giver: 'the other side', guesser: 'the picker’s side', both: 'both sides' }[to];
   const words = partWords(rules);
   if (to === 'giver' || to === 'guesser') return `the ${lowerWord(words[to])}${long ? ` (${partWho(rules, to)})` : ''}`;
   // ('playing' is a Final's: never on a clue.)
@@ -412,8 +417,12 @@ export function startPartner(session: Pick<Session, 'players' | 'currentPickerId
   if (rules.sides && rules.sides !== 'one') {
     s.sides = rules.sides;
     if (rules.sides === 'pick') s.sideCount = rules.sideCount ?? 2;
-    if (rules.sides === 'everyone' && rules.rivals) s.rivals = true;
+    if ((rules.sides === 'everyone' || rules.sides === 'pick') && rules.rivals) s.rivals = true;
+    if (rules.race) s.race = true;
   }
+  // (A race always buzzes, and has no each for themselves.)
+  if (rules.buzz || s.race) s.buzz = true;
+  if (s.race) delete s.rivals;
   if (session.players.some((p) => p.id === session.currentPickerId)) s.pickerId = session.currentPickerId;
   syncSides(session, s);
   pairOnly(session, s);
@@ -428,13 +437,51 @@ export function startPartner(session: Pick<Session, 'players' | 'currentPickerId
 /** The clue is played by sides (several to a part, or may be). */
 export const sidesOn = (s: Pick<PartnerState, 'sides'>): boolean => !!s.sides && s.sides !== 'one';
 
-type Parts = Pick<PartnerState, 'pickerId' | 'partnerId' | 'giver' | 'pickerSide' | 'partnerSide' | 'sides' | 'rivals'>;
+type Parts = Pick<PartnerState, 'pickerId' | 'partnerId' | 'giver' | 'pickerSide' | 'partnerSide' | 'sides' | 'rivals' | 'race' | 'buzz'>;
 
 /**
- * The picker against everyone, each for themselves (PartnerRules.rivals): the picker keeps their part, and every other
- * player plays the other part on their own. Only whoever the host marks as getting it scores (rivalIds, rivalPart).
+ * The picker against everyone or against the partners picked, each for themselves (PartnerRules.rivals): the picker
+ * keeps their part, and every other player on a side plays the other part on their own. Only whoever the host marks as
+ * getting it scores (rivalIds, rivalPart).
  */
-export const rivalsOn = (s: Pick<PartnerState, 'sides' | 'rivals'>): boolean => s.sides === 'everyone' && !!s.rivals;
+export const rivalsOn = (s: Pick<PartnerState, 'sides' | 'rivals'>): boolean => (s.sides === 'everyone' || s.sides === 'pick') && !!s.rivals;
+
+/** A race (PartnerRules.race): nobody describes, both sides guess. */
+export const raceOn = (s: Pick<PartnerState, 'sides' | 'race'>): boolean => sidesOn(s) && !!s.race;
+
+/** The guessers answer one at a time, each their own guess: the clue buzzes, or is a race. */
+export const guessOn = (s: Pick<PartnerState, 'sides' | 'race' | 'buzz'>): boolean => !!s.buzz || raceOn(s);
+
+/** Everyone who may guess now: a race, both sides (the picker's first); else the guessers (partSides). Solo: the picker. */
+export function guessersNow(s: Parts): Id[] {
+  if (raceOn(s) && !(s.partnerId && s.partnerId === s.pickerId)) {
+    const { picker, partner } = sideIds(s);
+    return [...picker, ...partner];
+  }
+  return partSides(s).guessers;
+}
+
+/**
+ * What a wrong guess costs `id` on a tile worth `value`, in whole points, 0 or more: the clue's "A wrong guess costs"
+ * share (☑ The partner never loses points doesn't hold it at 0: the host typed it for this), else what a miss costs
+ * them (partnerShares on ✘, so the tick, Solo and a race's missed share are all followed).
+ */
+export function wrongCost(value: number, rules: PartnerRules, s: Parts, id: Id): number {
+  if (rules.wrong !== undefined) return wholePoints((value * rules.wrong) / 100) || 0;
+  const x = partnerShares(value, rules, s, false).find((p) => p.id === id)?.points ?? 0;
+  return Math.max(0, -x);
+}
+
+/** The guessers a wrong guess by `id` costs when they lose together: a race, the others on `id`'s side; else every other guesser. */
+export function guessMates(s: Parts, id: Id): Id[] {
+  if (raceOn(s)) {
+    const { picker, partner } = sideIds(s);
+    const side = picker.includes(id) ? picker : partner.includes(id) ? partner : [];
+    return side.filter((x) => x !== id);
+  }
+  const all = guessersNow(s);
+  return all.includes(id) ? all.filter((x) => x !== id) : [];
+}
 
 /** Each for themselves: the others playing against each other (everyone on the other side, not the left out). */
 export const rivalIds = (s: Parts): Id[] => (rivalsOn(s) ? sideIds(s).partner : []);
@@ -537,6 +584,7 @@ export function sidesText(session: Seats, s: PartnerState): string {
   const { picker, partner } = sideIds(s);
   if (rivalsOn(s) && everyoneElse(s, session.players.length)) return `${name(picker[0])} vs each of the others`;
   if (everyoneElse(s, session.players.length)) return `${name(picker[0])} vs everyone else`;
+  if (rivalsOn(s)) return `${name(picker[0])} vs each of ${partner.map(name).join(', ') || 'nobody yet'}`;
   return `${picker.map(name).join(', ') || '?'} vs ${partner.map(name).join(', ') || 'nobody yet'}`;
 }
 
@@ -546,7 +594,9 @@ export function sidesText(session: Seats, s: PartnerState): string {
  * onto it). Idempotent: called as the tile opens, as the picker changes and as players leave or come back.
  */
 export function syncSides(session: Seats, s: PartnerState): void {
-  if (s.sides !== 'everyone') delete s.rivals;
+  if (s.sides !== 'everyone' && s.sides !== 'pick') delete s.rivals;
+  if (!sidesOn(s)) delete s.race;
+  if (s.race) delete s.rivals;
   if (!sidesOn(s)) {
     delete s.pickerSide;
     delete s.partnerSide;
@@ -856,15 +906,16 @@ const DOING: Record<PartnerGame, { doing: string; did: string; guessed: string }
  * Who plays which part, as one line: "Bob describes → Ann guesses" (`icons`: "🗣️ Bob describes → 🎯 Ann guesses";
  * `past`: "Bob described → Ann guessed"). Solo: "Ann · Solo!".
  */
-export function partsLine(rules: PartnerRules, names: PartNames, { icons = false, past = false } = {}): string {
+export function partsLine(rules: PartnerRules, names: PartNames, { icons = false, past = false, buzz = false } = {}): string {
   if (names.solo) return `${names.guesser ?? '?'} · Solo!`;
   const g = PARTNER_GAMES[rules.game];
-  const [giverIcon, guesserIcon] = icons ? [`${g.icon} `, '🎯 '] : ['', ''];
+  // (The guessers buzz in: 🔔 and "buzzes to guess", for each for themselves too.)
+  const [giverIcon, guesserIcon] = icons ? [`${g.icon} `, buzz ? '🔔 ' : '🎯 '] : ['', ''];
   const [does, guesses] = past
     ? [DOING[rules.game].did, DOING[rules.game].guessed]
     : [
         names.race === 'giver' ? raceVerb(g, 'giver', !!names.givers) : manyVerb(g.verb, !!names.givers),
-        names.race === 'guesser' ? raceVerb(g, 'guesser', !!names.guessers) : manyVerb(g.guessVerb, !!names.guessers),
+        buzz ? buzzVerb(!!names.guessers, g) : names.race === 'guesser' ? raceVerb(g, 'guesser', !!names.guessers) : manyVerb(g.guessVerb, !!names.guessers),
       ];
   return `${giverIcon}${names.giver ?? '?'} ${does} → ${guesserIcon}${names.guesser ?? '?'} ${guesses}`;
 }
@@ -881,6 +932,19 @@ export type PartNames = { giver?: string; guesser?: string; solo?: boolean; give
  */
 export function raceVerb(g: { verb: string; guessVerb: string }, part: PartnerRole, many: boolean): string {
   return part === 'guesser' ? `${many ? 'race' : 'races'} to ${manyVerb(g.guessVerb, true)}` : `${manyVerb(g.verb, many)}, each for themselves`;
+}
+
+/** The guessers' verb on a clue whose guessers buzz in: "buzzes to guess" ("buzz to guess" for several). */
+export function buzzVerb(many: boolean, g: { guessVerb: string } = PARTNER_GAMES.describe): string {
+  return `${many ? 'buzz' : 'buzzes'} to ${manyVerb(g.guessVerb, true)}`;
+}
+
+/**
+ * A race, as one line (the phones' big line): "⚔ Ann vs everyone else: first right answer wins"; `past`: "⚔ Ann vs
+ * everyone else: a race". `names`: sidesText's two halves.
+ */
+export function raceLine(names: { picker: string; partner: string }, { past = false } = {}): string {
+  return `⚔ ${names.picker} vs ${names.partner}: ${past ? 'a race' : 'first right answer wins'}`;
 }
 
 /** A part's verb for several ("describes" → "describe", "guesses" → "guess", "has half A" → "have half A"). */
@@ -980,6 +1044,21 @@ export function partnerShares(
   const parts = tilePoints({ ...rules, giver: s.giver }, value, got);
   const solo = wholePoints((value * (got ? Math.max(rules.got.giver, rules.got.guesser) : rules.missed.guesser)) / 100) || 0;
   const players = partnerPlayers(s);
+  if (raceOn(s) && players.length > 1) {
+    // A race (partner-clues spec §25.9): the side of whoever got it gets the side's share (each, split, or the winner
+    // alone), the other side theirs in full; nobody: everyone their missed share. ☑ The partner never loses points isn't
+    // followed.
+    const pts = (x: number) => wholePoints((value * x) / 100) || 0;
+    const open = players.filter((p) => !marked[p.id]);
+    if (!got) return open.map((p) => ({ ...p, points: pts(rules.missed.guesser) }));
+    if (!winners.length) return [];
+    const { picker, partner } = sideIds(s);
+    const W = picker.includes(winners[0]) ? picker : partner;
+    const win = pts(rules.got.guesser);
+    const mine = (id: Id) =>
+      rules.answererOnly ? (winners.includes(id) ? win : 0) : rules.sideScore === 'split' && W.length > 1 ? wholePoints(win / W.length) || 0 : win;
+    return open.map((p) => ({ ...p, points: W.includes(p.id) ? mine(p.id) : pts(rules.got.giver) }));
+  }
   if (rivalsOn(s) && players.length > 1) {
     const rivals = rivalIds(s);
     return players
@@ -989,7 +1068,15 @@ export function partnerShares(
   // A side of several splits its share when the clue says so (each gets it all, by default).
   const many = (role: PartnerRole) => players.filter((p) => p.role === role).length;
   const share = (role: PartnerRole) => (rules.sideScore === 'split' && many(role) > 1 ? wholePoints(parts[role] / many(role)) || 0 : parts[role]);
-  return players.filter((p) => !marked[p.id]).map((p) => ({ ...p, points: p.role === 'solo' ? solo : share(p.role) }));
+  // (Only whoever answered scores, the clue buzzing: the winner alone gets the guessers' share, in full; the rest of them 0.)
+  const only = got && guessOn(s) && !!rules.answererOnly && winners.length > 0;
+  const guessing = only ? partSides(s).guessers : [];
+  return players
+    .filter((p) => !marked[p.id])
+    .map((p) => ({
+      ...p,
+      points: p.role === 'solo' ? solo : only && guessing.includes(p.id) ? (winners.includes(p.id) ? parts[p.role as PartnerRole] : 0) : share(p.role),
+    }));
 }
 
 /**
@@ -999,7 +1086,8 @@ export function partnerShares(
 export function partnerVerdict(s: Parts, marks: Record<Id, Mark>): { judged: boolean; got: boolean } {
   const players = partnerPlayers(s);
   // (A side of guessers got it when any of them is marked right.)
-  const guessers = players.filter((p) => p.role !== 'giver');
+  // (A race: both sides guess, so anyone marked right got it.)
+  const guessers = raceOn(s) ? players : players.filter((p) => p.role !== 'giver');
   return { judged: players.length > 0 && players.every((p) => !!marks[p.id]), got: guessers.some((p) => !!marks[p.id]?.right) };
 }
 

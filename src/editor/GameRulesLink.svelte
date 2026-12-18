@@ -35,6 +35,7 @@
         teams={buzzerOn(game.settings) && teamsOn(game.settings)}
         folded={false}
         hasFinal={game.rounds.some(isFinal)}
+        editor
       />
       <div class="modal-foot"><button class="primary" onclick={() => (open = false)}>Done</button></div>
     </div>

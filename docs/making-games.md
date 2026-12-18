@@ -78,7 +78,11 @@ video, audio or YouTube, arranged freely.
 - **Partner clues** are for two players without buzzers, with an optional steal on a miss. **Who plays** makes it
   sides of several instead: the picker and partners the wheel picks (how many: 2–12), the picker against everyone
   else, or two teams you make when it opens. Place them by hand or at random. Their less common settings are under
-  **▸ More rules**.
+  **▸ More rules**. With the picker against everyone else or partners the wheel picks, the others can play **each for
+  themselves**. With sides, **Who describes** can be *nobody: a race*. The **🔔 Buzzers** line has ☐ **The guessers
+  buzz in** (on their phones, once the countdown starts), **A wrong guess costs** (a share taken only from whoever
+  guessed), ☐ **They lose together** (a wrong guess costs the whole side) and, with sides, **When a side gets it**
+  (each scores in full, they split it, or only whoever answered scores).
 - **💰 Everyone wagers** makes a tile a small Final in the middle of the board: everyone wagers in private, the question
   shows, each player's answer and wager are shown, then the board comes back. Pick it as the tile's **Type**, or with Make
   it a…. Its value is only what the tile shows. Its ⏱️ Countdown, if it has one, starts with the question; tick **✍ Players

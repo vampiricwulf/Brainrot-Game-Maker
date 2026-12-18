@@ -22,6 +22,7 @@ import {
   stealersLeft,
   toggleUsed,
   undo,
+  wrongGuess,
 } from './session';
 import { phoneStatus } from './buzz';
 
@@ -210,5 +211,39 @@ describe('saved and read back', () => {
     expect(clue.partner?.steal).toBe(true);
     setPartnerGame(clue, 'custom');
     expect(clue.partner?.steal).toBe(true);
+  });
+});
+
+describe('a steal after the last wrong guess (the guessers buzz in, §25.9)', () => {
+  it('Ann guessing alone guesses wrong: the miss opens the steal; only those who played no part can steal it', () => {
+    const t = setup({ steal: true });
+    t.clue.partner!.buzz = true;
+    t.s.buzz = true;
+    const events = wrongGuess(t.session, t.g, 'a', 400);
+    expect(events.map((e) => [e.playerId, !!e.steal])).toEqual([
+      ['a', false],
+      ['b', true],
+    ]);
+    const steal = partnerSteal(t.session)!;
+    expect(steal.out).toEqual(['b', 'a']);
+    expect(stealersLeft(t.session.players, steal, clueMarks(t.session, t.s.clue, t.s.at))).toEqual(['c', 'd']);
+    // (One Undo closes it, the wrong guess with it.)
+    undo(t.session);
+    expect(partnerSteal(t.session)).toBeNull();
+  });
+
+  it('a race with Dan left out: the last wrong guess opens it for Dan alone, the wrong guessers out', () => {
+    const t = setup({ steal: true });
+    Object.assign(t.clue.partner!, { sides: 'everyone', race: true, wrong: 50 });
+    backToBoard(t.session, t.g, { markUsed: false });
+    openClue(t.session, REF, t.g);
+    const s = t.session.partner!;
+    s.stage = 'live';
+    s.sideOut = ['d'];
+    s.partnerSide = (s.partnerSide ?? []).filter((x) => x !== 'd');
+    for (const id of ['a', 'b', 'c']) wrongGuess(t.session, t.g, id, 400);
+    const steal = partnerSteal(t.session)!;
+    expect(steal).not.toBeNull();
+    expect(stealersLeft(t.session.players, steal, clueMarks(t.session, s.clue, s.at))).toEqual(['d']);
   });
 });

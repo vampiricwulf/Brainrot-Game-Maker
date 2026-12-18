@@ -6,7 +6,7 @@
 <script lang="ts">
   import { calmHere, fade as fadeIn, fly as flyIn, scale as scaleIn } from '../lib/motion.svelte';
   import { ScoreTicker } from './scoretick.svelte';
-  import { buzzersReopened } from './stagewords';
+  import { buzzersReopened, passedLine } from './stagewords';
   import type { ScaleParams, TransitionConfig } from 'svelte/transition';
   import { textOn } from '../lib/colors';
   import { followClueLook } from '../lib/cluetext';
@@ -35,6 +35,7 @@
     finalCostNothing,
     nameList,
     ownPlayers,
+    partnerBuzz,
     partnerSteal,
     shownQuestionSlide,
     places,
@@ -49,7 +50,21 @@
     valueSaid,
     wagerTile,
   } from '../lib/session';
-  import { everyoneElse, manyVerb, partnerRoles, partnerRules, partSides, raceVerb, rivalPart, rivalsOn, sideIds, sidesOn } from '../lib/partner';
+  import {
+    buzzVerb,
+    everyoneElse,
+    guessOn,
+    manyVerb,
+    partnerRoles,
+    partnerRules,
+    partSides,
+    raceOn,
+    raceVerb,
+    rivalPart,
+    rivalsOn,
+    sideIds,
+    sidesOn,
+  } from '../lib/partner';
   import { onMount, untrack } from 'svelte';
   import { BADGE_FULL, clearOf, joinSpot, type Ink, type Rect } from '../lib/joinspot';
   import { holdWhile, provideCover } from '../lib/hold';
@@ -251,6 +266,8 @@
   const ddPlayer = $derived(session.dd?.playerId ? byId[session.dd.playerId] : undefined);
   /** The open clue is played by its own players (a Daily Double, a partner clue): nobody buzzes. */
   const own = $derived(ownPlayers(session));
+  /** A partner clue whose guessers buzz in (partnerBuzz): who's answering shows as on any buzz-in clue. */
+  const guessBuzz = $derived(session.phase === 'clue' && !!partnerBuzz(session));
   // A 🤝 partner clue: who picked it, their partner once the wheel (or the host) chose them, and who plays which part.
   // (Only names and parts: what's on its cards never comes here.)
   const pt = $derived(session.phase === 'clue' && info ? session.partner : null);
@@ -287,8 +304,14 @@
       guesserRest: rest && guessers.length > 1,
     };
   });
+  /** A race (PartnerRules.race): nobody describes, "⚔ Ann vs everyone else: first right answer wins". */
+  const ptRace = $derived(!!pt && raceOn(pt));
+  /** The guessers buzz in (or a race): 🔔 before them, and their verb "buzz to guess". */
+  const ptBuzz = $derived(!!pt && guessOn(pt));
+  /** The guessers lose together: the badge ends " · they lose together". */
+  const ptTogether = $derived(!!pt && !!info && guessOn(pt) && !!partnerRules(info.clue).together);
   /** The parts badge over the question: "🗣️ Bob describes → 🎯 Ann guesses" (Solo: "🤝 Ann · Solo!"). */
-  const ptBadge = $derived(!!pt && pt.stage !== 'pick' && (ptSolo || (!!ptGiver && !!ptGuesser)));
+  const ptBadge = $derived(!!pt && pt.stage !== 'pick' && (ptSolo || (!!ptGiver && !!ptGuesser) || (ptRace && !!ptSides?.partner.length)));
   /**
    * Each for themselves, the others typing their guesses on phones (Live.guesses): the racers, for the badge's ✍ dots,
    * and whose guess is in. Names and colours only.
@@ -464,12 +487,19 @@
    */
   const reopened = $derived.by(() => {
     const r = own ? null : buzzersReopened(session, live);
-    return r?.flatMap((x) => (byId[x.id] ? [{ p: byId[x.id], out: x.out }] : [])) ?? null;
+    return r?.flatMap((x) => (byId[x.id] ? [{ p: byId[x.id], out: x.out, passed: !!x.passed }] : [])) ?? null;
   });
+  /**
+   * Phone buzzers: who passed on the open clue, a line in the top band ("⏭ Passed" and their chips; more than 8, the
+   * count; "⏭ Everyone passed"). It gives way to "Ann is answering", and inside "🔔 Buzzers open" a passed player is dimmed.
+   */
+  const passedNow = $derived(own ? null : passedLine(session, live));
+  const passedChips = $derived(passedNow && passedNow.ids.length <= 8 ? passedNow.ids.flatMap((id) => (byId[id] ? [byId[id]] : [])) : []);
   // (Not once the answer is on screen: the host picking who gets the points isn't someone answering.)
   // (The tiebreaker's too: a tied player who buzzed in on their phone, or was picked.)
   const answering = $derived(
-    ((session.phase === 'clue' && !own && !session.revealed) || (session.phase === 'tiebreaker' && !session.tiebreakerRevealed)) && live.buzz?.answering
+    ((session.phase === 'clue' && (!own || guessBuzz) && !session.revealed) || (session.phase === 'tiebreaker' && !session.tiebreakerRevealed)) &&
+      live.buzz?.answering
       ? byId[live.buzz.answering]
       : undefined,
   );
@@ -518,6 +548,7 @@
     const pill =
       answering ||
       reopened ||
+      passedNow ||
       buzzNow ||
       (session.phase === 'clue' && session.dd?.stage === 'question' && ddPlayer) ||
       ptBadge ||
@@ -669,7 +700,7 @@
   const buzzNow = $derived(
     !!live.room &&
       (game.settings.buzzArm === 'host' || (session.phase === 'clue' && buzzOpensShut(info?.clue))) &&
-      ((session.phase === 'clue' && !own && !session.revealed) || (session.phase === 'tiebreaker' && !session.tiebreakerRevealed)) &&
+      ((session.phase === 'clue' && (!own || guessBuzz) && !session.revealed) || (session.phase === 'tiebreaker' && !session.tiebreakerRevealed)) &&
       live.buzz?.phase === 'armed' &&
       !live.overlay,
   );
@@ -1020,6 +1051,7 @@
               {game}
               {session}
               phones={live.phones}
+              passed={live.passed}
               onpicker={shopBuyer === undefined ? onpicker : undefined}
               host={!!onact}
               reserve={barReserve}
@@ -1073,6 +1105,7 @@
         <div class="pu-in" in:scale|global={{ start: 0.05, duration: 700 }}>
           <div class="pu-text">PARTNER<br />UP!</div>
           {@render pairPlates(true)}
+          {#if ptRace}<div class="pu-race" data-partner-race>A race: nobody describes</div>{/if}
         </div>
       </div>
     {:else}
@@ -1128,20 +1161,26 @@
       {#if ptBadge && ptGame}
         <!-- Who plays which part, in their colours and in words (colour is never the only sign). Each for themselves, the
            others typing their guesses: ✍ a dot per racer at its end, filled once their guess is in (never the words). -->
-        <div class="dd-badge partner-badge" class:raced={!!raceDots} data-partner-badge>
+        <div class="dd-badge partner-badge" class:raced={!!raceDots} class:beside={!!answering} data-partner-badge>
           <span class="pt-words">
             {#if ptStealOut}
               🔔 Steal! {#each ptStealOut as p, i (p.id)}{i ? ' and ' : ''}<span style:color={p.color}>{p.name}</span>{/each} missed it
+            {:else if ptRace && ptSides}
+              ⚔ {@render sideNames(ptSides.picker, false)} vs {@render sideNames(ptSides.partner, ptSides.rest)}: first right answer wins{ptTogether
+                ? ' · they lose together'
+                : ''}
             {:else if ptSides}
               {ptGame.icon}
               {@render sideNames(ptSides.givers, ptSides.giverRest, ptSides.race === 'giver')}
               {ptSides.race === 'giver'
                 ? raceVerb(ptGame, 'giver', ptSides.givers.length > 1 && !ptSides.giverRest)
-                : manyVerb(ptGame.verb, ptSides.givers.length > 1 && !ptSides.giverRest)} → 🎯
+                : manyVerb(ptGame.verb, ptSides.givers.length > 1 && !ptSides.giverRest)} → {ptBuzz ? '🔔' : '🎯'}
               {@render sideNames(ptSides.guessers, ptSides.guesserRest, ptSides.race === 'guesser')}
-              {ptSides.race === 'guesser'
-                ? raceVerb(ptGame, 'guesser', ptSides.guessers.length > 1 && !ptSides.guesserRest)
-                : manyVerb(ptGame.guessVerb, ptSides.guessers.length > 1 && !ptSides.guesserRest)}
+              {ptBuzz
+                ? buzzVerb(ptSides.guessers.length > 1 && !ptSides.guesserRest, ptGame)
+                : ptSides.race === 'guesser'
+                  ? raceVerb(ptGame, 'guesser', ptSides.guessers.length > 1 && !ptSides.guesserRest)
+                  : manyVerb(ptGame.guessVerb, ptSides.guessers.length > 1 && !ptSides.guesserRest)}{ptTogether ? ' · they lose together' : ''}
             {:else if ptSolo && ptPicker && ptMember}
               {ptGame.icon} <span style:color={ptPicker.color}>{ptMember.name}</span>
               {ptGame.verb} → 🎯 <span style:color={ptPicker.color}>{ptPicker.name}</span>
@@ -1150,8 +1189,8 @@
               🤝 <span style:color={ptPicker.color}>{ptPicker.name}</span> · Solo!
             {:else if ptGiver && ptGuesser}
               {ptGame.icon} <span style:color={ptGiver.color}>{ptGiver.name}</span>
-              {ptGame.verb} → 🎯 <span style:color={ptGuesser.color}>{ptGuesser.name}</span>
-              {ptGame.guessVerb}
+              {ptGame.verb} → {ptBuzz ? '🔔' : '🎯'} <span style:color={ptGuesser.color}>{ptGuesser.name}</span>
+              {ptBuzz ? buzzVerb(false, ptGame) : ptGame.guessVerb}{ptTogether ? ' · they lose together' : ''}
             {/if}
           </span>
           {#if raceDots}
@@ -1196,7 +1235,17 @@
           <div class="final-sub">Make your wagers…</div>
           <!-- The scores stay up while players decide what to wager (a ✔ once a wager is in). -->
           {#if bar !== 'hidden'}<div class="score-area"
-              ><ScoreBar {game} {session} phones={live.phones} host={!!onact} lit={null} {ticks} pops={live.pops} top={bar === 'top'} /></div
+              ><ScoreBar
+                {game}
+                {session}
+                phones={live.phones}
+                passed={live.passed}
+                host={!!onact}
+                lit={null}
+                {ticks}
+                pops={live.pops}
+                top={bar === 'top'}
+              /></div
             >{/if}
         {:else if session.finalStep === 'question'}
           {#if finalRound}
@@ -1290,6 +1339,7 @@
                 {game}
                 {session}
                 phones={live.phones}
+                passed={live.passed}
                 onpicker={onspotlight}
                 hint="Click to spotlight this player (right-click: judge them)"
                 host={!!onact}
@@ -1397,17 +1447,32 @@
 
   {#if answering}
     <AnsweringPlate player={answering} by={live.buzz?.by} />
+  {:else if passedNow?.all}
+    <!-- Every player still able to buzz passed (on their phones): nobody will take it. -->
+    <div class="everyone passedline" data-passed-line="all" in:fly={{ y: -60, duration: 250 }}>⏭ Everyone passed</div>
   {:else if reopened}
-    <!-- The buzzers open again after a miss: who may still buzz, and who missed it (struck through, in words too). -->
+    <!-- The buzzers open again after a miss: who may still buzz, and who missed it (struck through, in words too); one who
+         passed on their phone, dimmed. -->
     <div class="everyone reopened" data-buzzers-open in:fly={{ y: -60, duration: 250 }}>
       <span>🔔 Buzzers open</span>
-      {#each reopened as { p, out } (p.id)}
-        {#if out}<s class="who out" style:background={p.color} style:color={textOn(p.color)} title="{p.name} missed it">{p.name}</s>{:else}<span
-            class="who"
+      {#each reopened as { p, out, passed } (p.id)}
+        {#if out}<s class="who out" style:background={p.color} style:color={textOn(p.color)} title="{p.name} missed it">{p.name}</s>{:else if passed}<span
+            class="who passed"
             style:background={p.color}
-            style:color={textOn(p.color)}>{p.name}</span
-          >{/if}
+            style:color={textOn(p.color)}
+            title="{p.name} passed">⏭ {p.name}</span
+          >{:else}<span class="who" style:background={p.color} style:color={textOn(p.color)}>{p.name}</span>{/if}
       {/each}
+    </div>
+  {:else if passedNow}
+    <!-- Who passed on their phones while the clue is open: their chips (more than 8: the count alone). -->
+    <div class="everyone reopened passedline" data-passed-line in:fly={{ y: -60, duration: 250 }}>
+      {#if passedNow.ids.length <= 8}
+        <span>⏭ Passed</span>
+        {#each passedChips as p (p.id)}<span class="who" style:background={p.color} style:color={textOn(p.color)}>{p.name}</span>{/each}
+      {:else}
+        <span>⏭ Passed {passedNow.ids.length} of {passedNow.of}</span>
+      {/if}
     </div>
   {:else if baseRound}
     <!-- A ✍ clue (everyone answers) or the ✍ tiebreaker (its tied players, by name): who answers on their phone; a dot per
@@ -1577,7 +1642,7 @@
   {#if buzzNow}
     <div class="buzz-now" data-buzz-now aria-hidden="true">
       <!-- (Not after a miss: "🔔 Buzzers open" says it there, with who may still buzz.) -->
-      {#if !reopened}{#key live.buzz?.armId}<div class="bn-pill" in:scale={{ start: 0.6, duration: 250 }}>🔔 Buzz now!</div>{/key}{/if}
+      {#if !reopened && !passedNow}{#key live.buzz?.armId}<div class="bn-pill" in:scale={{ start: 0.6, duration: 250 }}>🔔 Buzz now!</div>{/key}{/if}
     </div>
   {/if}
 
@@ -2143,6 +2208,9 @@
     text-decoration: line-through;
     text-decoration-thickness: 5px;
   }
+  .everyone .who.passed {
+    opacity: 0.45;
+  }
   .everyone .dots,
   .partner-badge .dots {
     display: flex;
@@ -2283,6 +2351,12 @@
   .pu-text.small {
     font-size: 150px;
   }
+  .pu-race {
+    margin-top: 18px;
+    font-size: 44px;
+    font-weight: 700;
+    text-align: center;
+  }
   .pu-pair {
     display: flex;
     align-items: center;
@@ -2363,6 +2437,12 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  /* Someone answering on a clue whose guessers buzz in: it stays clear of their plate in the middle of the top band, as
+     .private-badge does, at its size (smaller words, so more of them show; the rest give way, …). */
+  .partner-badge.beside {
+    font-size: 32px;
+    max-width: 600px;
   }
   /* With the racers' ✍ dots: the words give way (…), the dots stay whole at the end. */
   .partner-badge.raced {

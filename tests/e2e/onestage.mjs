@@ -1,7 +1,8 @@
 // @ts-check
 // One window: the stage viewers see is one box the whole game. At 1280×720, 1280×800, 1366×768 and 1920×1080 it keeps one size
 // and place (the 16:9 stage, measured on screen) from the board to a clue and its answer, a Daily Double's splash and
-// question, a 🤝 partner clue (PARTNER UP!, its wheel, the cards handed out, ✔ Got it), an RPG round, a board-game
+// question, a 🤝 partner clue (PARTNER UP!, its wheel, the cards handed out, ✔ Got it; at 1280×720 a race, someone
+// answering, the badge and their plate apart), an RPG round, a board-game
 // round, the Final's wagers, question and reveals, the results and the tiebreaker clue: the host panel under it is one
 // height all along (its rows scroll), and the RPG and board-game rounds keep it under the stage too. 👥 Players,
 // ⚖ Rules and the keys (?) open in that panel: their title and Done stay in sight as the middle scrolls, and the rows
@@ -69,6 +70,16 @@ const slide = (id, t) => ({ background: { color: '#0a1a6b' }, elements: [text(id
 let n = 0;
 const clue = (q, a, more = {}) => ({ id: `c${++n}`, value: null, type: 'standard', questionSlide: slide(`q${n}`, q), answerSlide: slide(`a${n}`, a), ...more });
 const partner = { game: 'describe', giver: 'partner', got: { giver: 100, guesser: 50 }, missed: { giver: 0, guesser: -50 }, partnerSafe: true, points: 'game' };
+/** A 🤝 race: everyone buzzes in, the picker against everyone else (docs/SEVEN-CHANGES-SPEC.md 3.2). */
+const raceRules = {
+  game: 'describe',
+  giver: 'partner',
+  got: { giver: 0, guesser: 100 },
+  missed: { giver: 0, guesser: 0 },
+  points: 'custom',
+  sides: 'everyone',
+  race: true,
+};
 const partnerCards = ['giver', 'guesser'].map((to, k) => ({ id: `pc${k}`, to, ...slide(`pcs${k}`, `Card ${k + 1}`) }));
 const cats = ['Memes', 'Skibidi Lore', 'Minecraft', 'Rizz', 'Speedruns'];
 const board = {
@@ -85,7 +96,9 @@ const board = {
         ? clue('A Daily Double', 'Its answer', { type: 'dailyDouble' })
         : ci === 0 && ri === 1
           ? clue('Describe it', 'The partner answer', { id: 'c_partner', type: 'partner', partner, timerSeconds: 45, cards: partnerCards })
-          : clue(`${c} ${ri}`, `Answer ${ci}.${ri}`),
+          : ci === 1 && ri === 1
+            ? clue('Race for it', 'The race answer', { id: 'c_race', type: 'partner', partner: raceRules })
+            : clue(`${c} ${ri}`, `Answer ${ci}.${ri}`),
     ),
   })),
 };
@@ -421,6 +434,36 @@ try {
     await page.keyboard.press('r');
     await stageBoxIn(page).locator('[data-slide="answer"]').waitFor();
     await toBoard();
+    // A partner race, Bob answering (3.10), at 1280×720: the stage its size, the parts badge and his answering plate
+    // both in sight, neither over the other.
+    if (w === 1280 && h === 720) {
+      await tile(1, 1).click();
+      await stageBoxIn(page).locator('[data-partner-up]').waitFor();
+      const annPicked = box.getByRole('button', { name: 'Ann picked it' });
+      if (await annPicked.count()) await annPicked.click();
+      await page.keyboard.press('n');
+      const badge = stageBoxIn(page).locator('[data-partner-badge]');
+      await badge.waitFor();
+      // (A moment after the question went up: a key right behind it is held back.)
+      await page.waitForTimeout(1100);
+      await page.keyboard.press('2');
+      await hostPanelIn(page).locator('[data-partner-answering]').waitFor();
+      const plate = stageBoxIn(page).locator('.plate', { hasText: 'Bob' });
+      await plate.waitFor();
+      await measure('partner race, Bob answering');
+      const [pb, bb, sb] = [await plate.boundingBox(), await badge.boundingBox(), await stageBoxIn(page).boundingBox()];
+      const inStage = (/** @type {{ x: number; y: number; width: number; height: number } | null} */ r) =>
+        !!r && !!sb && r.width > 0 && r.x >= sb.x - 1 && r.y >= sb.y - 1 && r.x + r.width <= sb.x + sb.width + 1 && r.y + r.height <= sb.y + sb.height + 1;
+      assert(
+        inStage(pb) && inStage(bb) && (bb.x + bb.width <= pb.x || pb.x + pb.width <= bb.x || bb.y + bb.height <= pb.y || pb.y + pb.height <= bb.y),
+        `${w}×${h}: a partner race with Bob answering: the parts badge and his plate are both in sight, neither over the other (${JSON.stringify([bb, pb])})`,
+      );
+      await page.keyboard.press('Enter');
+      await box.locator('[data-judged]').waitFor();
+      await page.keyboard.press('r');
+      await stageBoxIn(page).locator('[data-slide="answer"]').waitFor();
+      await toBoard();
+    }
     // (The scores now, as they go into the Final: Ann, Bob, Cy.)
     const pts = (await playerRowsIn(page).locator('.score').allInnerTexts()).map((t) => Number(t.replace('−', '-').replace(/[^\d-]/g, '')));
     const top = Math.max(...pts);

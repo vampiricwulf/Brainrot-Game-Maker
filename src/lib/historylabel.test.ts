@@ -380,6 +380,12 @@ describe('step labels', () => {
     delete costly.settings.missesFree;
     expect(describeStep(diff(free, costly), free, costly).label).toBe('Rule: Misses cost nothing off');
     expect(step((g) => (g.settings.finalClassic = true)).label).toBe('Rule: Classic Final (players at 0 or less sit out) on');
+    const taken = sample();
+    delete taken.settings.passFinal;
+    const final = structuredClone(taken);
+    final.settings.passFinal = true;
+    expect(describeStep(diff(taken, final), taken, final).label).toBe('Rule: A pass is final on');
+    expect(describeStep(diff(final, taken), final, taken).label).toBe('Rule: A pass is final off');
     // ⚖ Who picks next: left out, whoever scores.
     expect(step((g) => (g.settings.picker = 'seat'))).toMatchObject({ label: 'Rule: Who picks next: in seat order', where: 'Play › Rules' });
     const seated = sample();
