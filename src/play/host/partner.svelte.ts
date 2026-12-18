@@ -791,7 +791,8 @@ export function createPartner(host: PartnerHost) {
     }
     // Each for themselves with the others describing, the picker answering: their number then picked too (as "Whose
     // clue got it?" asks) is whose clue it was. Enter: ✔ for that describer; Shift+Enter: the picker guessed wrong.
-    if (rivalsOn(s) && rivalPart(s) === 'giver' && s.stage === 'live' && selected.length === 2 && !partnerJudged) {
+    // (Only where the picker buzzes in: on any other clue two picked by hand are an ordinary award, as before.)
+    if (guessOn(s) && rivalsOn(s) && rivalPart(s) === 'giver' && s.stage === 'live' && selected.length === 2 && !partnerJudged) {
       const said = selected.filter((id) => rivalsOpen().includes(id));
       const guesser = selected.find((id) => guessersNow(s).includes(id) && !partnerMarks[id]);
       if (said.length === 1 && guesser) {
