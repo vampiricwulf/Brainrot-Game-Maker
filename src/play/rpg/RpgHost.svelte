@@ -526,9 +526,7 @@
   const MAP_HEAD = 46;
 </script>
 
-<!-- What's selected, players and objects, with one Clear selection for both: one line (the stage keeps its size as it
-     changes), in sight with a card open too. ↩ Select them again sits apart from it, so a double-click can't undo a
-     clear. -->
+<!-- An object's button, on the Objects here line or in its "＋N more ▾" list (`fromList`: a click there closes the list). -->
 {#snippet objButton(el: (typeof objects)[number], fromList: boolean)}
   {@const on = selectedObjects.includes(el.id)}
   <button
@@ -581,6 +579,8 @@
   {/if}
 {/snippet}
 
+<!-- What's selected, players and objects, with one Clear selection for both: a count in a slot of one width (the stage
+     keeps its size as it changes). ↩ Select them again sits apart from it, so a double-click can't undo a clear. -->
 {#snippet selLine()}
   {#if again}<button class="link again" onclick={again} title="Bring back what was selected">↩ Select them again</button>{/if}
   {#if selCount}
@@ -681,9 +681,9 @@
              and the pad and the minimap get the room a line of their own took.) -->
         <div class="row top" class:withsel={selOnTop}>
           <b class="where">🗺️ {here ? `${here.map.name} · ${here.screen.name}` : 'Nowhere'}</b>
-          <!-- One window: the notes' slot, there on every screen, note or none, and one line (cut short, the whole of it in
-               its tooltip): a screen's note never pushes 🗺️ Map on stream to a second line, so the buttons, the pad and the
-               minimap keep their places from screen to screen. -->
+          <!-- One window: the notes' slot, there on every screen, note or none: 📝 Notes, its tooltip the notes, a click
+               opening them whole. A screen's note never pushes 🗺️ Map on stream to a second line, so the buttons, the pad
+               and the minimap keep their places from screen to screen. -->
           {#if !dual}
             {@const notes = [here?.screen.hostNotes, now.round?.hostNotes && `Round: ${now.round.hostNotes}`].filter(Boolean).join('\n')}
             <!-- (One width on every screen, note or none: with none, the button is there unseen, so the row's buttons keep
@@ -1333,9 +1333,8 @@
     min-height: 28px;
     font-size: 12px;
   }
-  /* One window: the selection line takes the top row's room left, between the screen's name (and its notes) and the
-     party buttons, cut short as it must; the row is pinned at the box's top in its place. (No notes on this screen:
-     their slot gives it the room.) */
+  /* One window: the selection line takes the top row's room left, between 📝 Notes' slot and the party buttons (a count:
+     it wraps if it must, never cut short); the row is pinned at the box's top in its place. */
   .top.withsel {
     position: sticky;
     top: 0;
