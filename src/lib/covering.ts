@@ -17,7 +17,7 @@ export function coverPlace(rect: Rect, view: { width: number; height: number }):
 export interface CoveringOptions {
   /** The rectangle to cover, read each frame (so it follows what it covers); null leaves the box where it was. */
   rect: () => Rect | null;
-  /** Its stacking level (by default var(--z-menu)). */
+  /** Its stacking level (by default var(--z-card): over the panel, under any window opened while it's open). */
   z?: string;
 }
 
@@ -57,14 +57,14 @@ export function covering(node: HTMLElement, opts: CoveringOptions): { update: (o
     place();
     frame = requestAnimationFrame(loop);
   }
-  s.zIndex = o.z ?? 'var(--z-menu)';
+  s.zIndex = o.z ?? 'var(--z-card)';
   place();
   frame = requestAnimationFrame(loop);
 
   return {
     update(next) {
       o = next;
-      s.zIndex = o.z ?? 'var(--z-menu)';
+      s.zIndex = o.z ?? 'var(--z-card)';
       key = '';
       place();
     },

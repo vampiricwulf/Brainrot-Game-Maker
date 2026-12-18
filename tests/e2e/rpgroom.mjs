@@ -757,6 +757,71 @@ async function card(page, at, stage, box, six, big) {
 }
 
 /**
+ * An object's card is under a window opened while it's open (✎ Edit from it: the live screen editor; 👥 Players by I):
+ * nothing of the card painted over the window.
+ * @param {import('playwright-core').Page} page
+ * @param {string} at
+ * @param {import('playwright-core').Locator} box
+ */
+async function cardUnderWindows(page, at, box) {
+  const c = page.locator('[data-over-tools]');
+  /** @param {import('playwright-core').Locator} win */
+  const over = async (win) =>
+    c.evaluate(
+      (el, w) => {
+        const r = el.getBoundingClientRect();
+        const wr = /** @type {Element} */ (w).getBoundingClientRect();
+        // (Points of the card that the window's box covers too.)
+        const pts = [];
+        for (const fx of [0.2, 0.5, 0.8])
+          for (const fy of [0.2, 0.5, 0.8]) {
+            const x = r.left + r.width * fx;
+            const y = r.top + r.height * fy;
+            if (x > wr.left && x < wr.right && y > wr.top && y < wr.bottom) pts.push([x, y]);
+          }
+        // (What the window makes inert isn't hit by elementFromPoint, painted or not: let it be hit while this looks.)
+        const inert = [...document.querySelectorAll('[inert]')];
+        for (const x of inert) x.removeAttribute('inert');
+        const onTop = pts.filter(([x, y]) => el.contains(document.elementFromPoint(x, y))).length;
+        for (const x of inert) x.setAttribute('inert', '');
+        return { checked: pts.length, onTop };
+      },
+      await win.elementHandle(),
+    );
+  const open = async () => {
+    await (await objectIn(page, box, 'Merchant')).click();
+    await c.locator('[data-who-row]').waitFor();
+  };
+
+  await open();
+  await c.locator('[data-object-setup-fold]').click();
+  await c.getByRole('button', { name: '✎ Edit', exact: true }).click();
+  const editor = page.getByRole('dialog', { name: /^Edit .* live$/ });
+  await editor.waitFor();
+  if (await c.count()) {
+    const m = await over(editor);
+    assert(m.checked > 0 && m.onTop === 0, `${at}: the card isn't painted over the live screen editor opened from it (${JSON.stringify(m)})`);
+  }
+  await editor.getByRole('button', { name: 'Done' }).click();
+  await editor.waitFor({ state: 'detached' });
+
+  if (!(await c.count())) await open();
+  await page.keyboard.press('i');
+  const players = page.locator('.modal[role="dialog"]').filter({ hasText: 'Players' }).first();
+  await players.waitFor();
+  if (await c.count()) {
+    const m = await over(players);
+    assert(m.checked > 0 && m.onTop === 0, `${at}: the card isn't painted over 👥 Players opened while it's open (${JSON.stringify(m)})`);
+  }
+  await page.keyboard.press('Escape');
+  await players.waitFor({ state: 'detached' });
+  if (await c.count()) {
+    await c.locator('[aria-label="Close"]').click();
+    await c.waitFor({ state: 'detached' });
+  }
+}
+
+/**
  * Walks the states at each size.
  * @param {import('playwright-core').Page} page
  * @param {string} tag
@@ -853,6 +918,9 @@ async function walk(page, tag, n) {
     await checkState(page, `${at}, ✎ Improvise open`, stage);
     await box.locator('[data-improvise-fold]').click();
     await box.locator('[data-improvise]').waitFor({ state: 'detached' });
+
+    // The character's card under a window opened while it's open (at the first size).
+    if (SIZES.indexOf(size) === 0) await cardUnderWindows(page, at, box);
 
     // The character's card, all selected.
     await card(page, at, stage, box, n === 8 && !tag.includes('long'), w === 1280 && h === 720);

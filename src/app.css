@@ -40,8 +40,11 @@
   --sel-bg-hover: #334373;
   --sel-muted: #b8bbcc;
 
-  /* What sits on top of what, lowest first: the "Deleted … · Undo" note and banners, windows (a window opened from
-     another adds 1–20), menus and pickers (they open from windows too), questions (AskDialog), then toasts. */
+  /* What sits on top of what, lowest first: a card laid over the host panel (an adventure object's: over the panel and
+     the tools on it, under every window opened while it's open, Play's own at 100 among them), the "Deleted … · Undo"
+     note and banners, windows (a window opened from another adds 1–20), menus and pickers (they open from windows
+     too), questions (AskDialog), then toasts. */
+  --z-card: 90;
   --z-notice: 100;
   --z-modal: 200;
   --z-menu: 300;
