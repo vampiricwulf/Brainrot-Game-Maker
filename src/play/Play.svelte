@@ -1254,7 +1254,9 @@
       const r = el.getBoundingClientRect();
       panelBox = { top: r.top, left: r.left, width: r.width, height: r.height };
     };
-    // After the panel is back.
+    // Now, so a box over the panel (👥 Players) never paints with its full-window layout first; and after the panel is
+    // back (read returns while it isn't there).
+    read();
     const raf = requestAnimationFrame(read);
     window.addEventListener('resize', read);
     return () => {

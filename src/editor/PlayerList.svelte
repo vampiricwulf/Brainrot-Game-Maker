@@ -15,6 +15,7 @@
   import { isColorTaken, nextFreeColor, textOn } from '../lib/colors';
   import { tick, untrack } from 'svelte';
   import { RememberedFold } from '../lib/fold.svelte';
+  import { intoSight } from '../lib/insight';
   import { DragOrder, rowKeys } from '../lib/dragorder.svelte';
   import { newId, wholePoints } from '../lib/model';
   import { toast } from '../lib/app.svelte';
@@ -379,8 +380,9 @@
   /** ✎ Rename… from elsewhere (a player's menu): their name, ready to type over, their row in sight and flashing. */
   export function rename(id: string): void {
     const p = players.find((x) => x.id === id);
-    if (p) void editName(p).then((box) => box?.scrollIntoView({ block: 'nearest' }));
-    flashRow(id);
+    // (The name box focused first, then the row brought into sight and held: never under 👥 Players' sticky head.)
+    if (p) void editName(p).then(() => flashRow(id));
+    else flashRow(id);
   }
 
   /** A name in the room's needs-attention line (▶ Play): their row in sight, flashing, the keys on their name. */
@@ -392,12 +394,17 @@
   /** The row asked for from elsewhere (I, a name in the room's needs-attention line): in sight, flashing a moment. */
   let flashing = $state<string | null>(null);
   let flashTimer: ReturnType<typeof setTimeout> | undefined;
+  // (Held in sight while 👥 Players settles: it gets its place in the host panel a frame after it opens.)
+  let stopSight: (() => void) | undefined;
+  $effect(() => () => stopSight?.());
   export function flashRow(id: string): void {
     flashing = null;
     clearTimeout(flashTimer);
+    stopSight?.();
     void tick().then(() => {
       flashing = id;
-      list?.querySelector(`[data-place="player:${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' });
+      const row = list?.querySelector<HTMLElement>(`[data-place="player:${CSS.escape(id)}"]`);
+      if (row) stopSight = intoSight(row, 1200);
       flashTimer = setTimeout(() => (flashing = null), 1200);
     });
   }
@@ -819,6 +826,10 @@
     gap: 8px;
     align-items: center;
     flex-wrap: wrap;
+  }
+  /* (Brought into sight clear of 👥 Players' fade at its foot: lib/insight.ts.) */
+  .player {
+    scroll-margin-block: 4px 28px;
   }
   /* Teams: who joined, under the team's row (lined up with its name). */
   .on-team {

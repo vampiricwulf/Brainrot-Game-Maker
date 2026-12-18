@@ -103,6 +103,46 @@ function tokens(/** @type {any} */ game) {
   ];
 }
 
+/** Eight players: Ann, Bob and Cy as play() gives them, then Dee, Eve, Fay, Gus and Hal (p1..p8). */
+function eight(/** @type {any} */ game) {
+  const names = ['Ann', 'Bob', 'Cy', 'Dee', 'Eve', 'Fay', 'Gus', 'Hal'];
+  const colors = ['#e6194b', '#3cb44b', '#4363d8', '#f58231', '#911eb4', '#46f0f0', '#f032e6', '#bcf60c'];
+  game.players = names.map((nm, i) => ({ id: `p${i + 1}`, name: nm, color: colors[i] }));
+}
+
+/** `n` plain counts more (Extra 1…): each a line on the card and the sheet, even at 0. */
+function extras(/** @type {any} */ game, /** @type {number} */ n) {
+  for (let i = 1; i <= n; i++) {
+    game.statFields.push({ id: `f_e${i}`, name: `Extra ${i}`, type: 'number', start: 1, min: 0, audience: 'sheet', display: 'counter' });
+  }
+}
+
+/** Whether one locator's box is within another's (0.5 px of slack). */
+async function inside(/** @type {import('playwright-core').Locator} */ a, /** @type {import('playwright-core').Locator} */ b) {
+  const r = await a.boundingBox();
+  const o = await b.boundingBox();
+  return !!r && !!o && r.x >= o.x - 0.5 && r.y >= o.y - 0.5 && r.x + r.width <= o.x + o.width + 0.5 && r.y + r.height <= o.y + o.height + 0.5;
+}
+
+/**
+ * Whether a row's top 24 px (all of it when shorter) are in sight in a dialog: within its box, below its [data-head],
+ * and not covered there (what is at its middle is in the row).
+ */
+async function inSight(/** @type {import('playwright-core').Locator} */ row, /** @type {import('playwright-core').Locator} */ dlg) {
+  const d = await dlg.elementHandle();
+  return row.evaluate((r, d) => {
+    if (!d) return false;
+    const a = r.getBoundingClientRect();
+    const b = d.getBoundingClientRect();
+    const top = a.top;
+    const bottom = a.top + Math.min(24, a.height);
+    const head = d.querySelector(':scope > [data-head]')?.getBoundingClientRect().bottom ?? b.top;
+    if (top < b.top - 0.5 || bottom > b.bottom + 0.5 || top < head - 0.5) return false;
+    const at = document.elementFromPoint(a.left + Math.min(a.width / 2, 40), (top + bottom) / 2);
+    return !!at && r.contains(at);
+  }, d);
+}
+
 /**
  * The tokens, then a 🔒 Doom (host only, a count: “🔒 Token 1”), a 🔒 Ring (host only, one of a kind: “🔒 Token 2”), a
  * Star the first tile's question gives (one of a kind), the game's Pot and its 🔒 Mood (“🔒 Token 3”). The Ring and the
@@ -800,6 +840,87 @@ try {
   await dragBy(page, masked.locator('[data-bank-token]').filter({ hasText: '🔒 Token 2' }).locator('button'), card2('Bob'));
   assertEq(await toasted(), '🔒 Token 2 wasn’t given to Bob', 'the 🔒 Ring (Ann’s) dragged onto Bob’s card: the one refusal');
   assert(!(await card2('Bob').locator('div.ask').count()), 'nothing asked on the card');
+
+  section('👥 Their sheet in one window opens at that player’s row: the last plate’s, the 4th by its key');
+  {
+    await play((g) => {
+      tokens(g);
+      eight(g);
+    });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const dlg = page.getByRole('dialog', { name: 'Players' });
+    const names = ['Ann', 'Bob', 'Cy', 'Dee', 'Eve', 'Fay', 'Gus', 'Hal'];
+    /** Their row and card in sight in 👥 Players, then Esc. */
+    const shows = async (/** @type {number} */ n, /** @type {string} */ how) => {
+      const row = dlg.locator(`[data-place="player:p${n}"]`);
+      const card = dlg.getByRole('group', { name: `${names[n - 1]}'s card` });
+      await until(async () => (await inSight(row, dlg)) && (await inside(card, dlg)), { what: `${names[n - 1]}’s row and card in sight (${how})` });
+      assert(true, `${how}: ${names[n - 1]}’s row (their name) and card are in sight in 👥 Players`);
+      await page.keyboard.press('Escape');
+      await dlg.waitFor({ state: 'detached' });
+    };
+    const bySheet = async (/** @type {number} */ n, size = '1280x720') => {
+      await plates()
+        .nth(n - 1)
+        .click({ button: 'right' });
+      await openMenu(page).getByRole('menuitem', { name: '👥 Their sheet' }).click();
+      await shows(n, `${size}, ${names[n - 1]}’s menu, 👥 Their sheet`);
+    };
+    for (const n of [1, 4, 8]) await bySheet(n);
+    await page.locator('body').click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press('4');
+    await page.keyboard.press('i');
+    await shows(4, '1280x720, 4 then I');
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await bySheet(8, '1920x1080');
+  }
+
+  section('… with 24 tokens: a row taller than the box shows its top, the name, under the head');
+  {
+    await play((g) => {
+      tokens(g);
+      extras(g, 21);
+      eight(g);
+    });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const dlg = page.getByRole('dialog', { name: 'Players' });
+    for (const n of [5, 6, 8]) {
+      await plates()
+        .nth(n - 1)
+        .click({ button: 'right' });
+      await openMenu(page).getByRole('menuitem', { name: '👥 Their sheet' }).click();
+      const row = dlg.locator(`[data-place="player:p${n}"]`);
+      await until(() => inSight(row, dlg), { what: `player ${n}’s row in sight` });
+      assert(true, `player ${n}: the top of their row (their name) is in sight, under the head`);
+      await page.keyboard.press('Escape');
+      await dlg.waitFor({ state: 'detached' });
+    }
+  }
+
+  section('A game with no tokens: 👥 Their row in Players opens at the row');
+  {
+    await play(eight);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const dlg = page.getByRole('dialog', { name: 'Players' });
+    await plates().nth(7).click({ button: 'right' });
+    await openMenu(page).getByRole('menuitem', { name: '👥 Their row in Players' }).click();
+    await until(() => inSight(dlg.locator('[data-place="player:p8"]'), dlg), { what: 'Hal’s row in sight' });
+    assert(true, '👥 Their row in Players: Hal’s row in sight');
+    await page.keyboard.press('Escape');
+    await dlg.waitFor({ state: 'detached' });
+    await plates().nth(6).click({ button: 'right' });
+    await openMenu(page).getByRole('menuitem', { name: '✎ Rename…' }).click();
+    const nameBox = dlg.locator('[data-place="player:p7"] input.name');
+    await until(
+      async () =>
+        (await nameBox.evaluate((b) => b === document.activeElement).catch(() => false)) && (await inSight(dlg.locator('[data-place="player:p7"]'), dlg)),
+      {
+        what: 'Gus’s name box focused and his row in sight',
+      },
+    );
+    assert(true, '✎ Rename…: Gus’s name box has the keys and his row is in sight');
+    await page.keyboard.press('Escape');
+  }
 
   section('One window: an NPC’s object card doesn’t list the prize viewers haven’t seen under Compare');
   await play((game) => {
