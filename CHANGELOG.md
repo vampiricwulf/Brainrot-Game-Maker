@@ -16,7 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Changed
 
-- Phone buzzers: ⬛ Be right back shows the QR code with the join code and the link, as the join screen does, not the code and link alone. With a banner over it the card is a little smaller so it all fits.
+- Phone buzzers: ⬛ Be right back shows the QR code with the join code and the link, as the join screen does, not the code and link alone. With a banner over it the card is a little smaller so it all fits. (bad7d31)
 
 ## 2026-12-17
 
