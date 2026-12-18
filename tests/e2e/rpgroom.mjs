@@ -628,6 +628,9 @@ async function bank(page, at, stage, nine) {
   await menu.waitFor({ state: 'detached' });
 }
 
+/** The menus found in columns in one window at 1280×720 (check 7's keys were tried in each): never none, by any fonts. */
+let inColumns = 0;
+
 /**
  * A right-click menu opened from `from`: checks 1 and 5, and in one window check 7 (`cols`: it's in columns there).
  * @param {import('playwright-core').Page} page
@@ -683,6 +686,7 @@ async function menu(page, label, stage, from, cols) {
         `${label}: ${at.one}px in one column, its room ${at.room}px: in ${at.cols} column${at.cols > 1 ? 's' : ''}`,
       );
     if (cols && at.cols > 1) {
+      inColumns++;
       assert(at.cols === 2 || at.cols === 3, `${label}: in ${at.cols} columns (${at.one}px in one, its room ${at.room}px)`);
       const focused = () => m.evaluate((el) => [...el.querySelectorAll('button:not(:disabled)')].indexOf(/** @type {Element} */ (document.activeElement)));
       assert(await until(async () => (await focused()) === 0), `${label}: its first line has the keys`);
@@ -976,6 +980,7 @@ try {
     await walk(page, tag, n);
     await ctx.close();
   }
+  assert(inColumns > 0, `one window at 1280×720: ${inColumns} menus were in columns, and ↓ and → tried in each`);
   assert(errors.length === 0, `no page errors (${errors.join(' | ')})`);
   console.log('rpgroom: all passed');
 } catch (e) {
