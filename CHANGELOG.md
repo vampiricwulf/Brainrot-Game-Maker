@@ -16,7 +16,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
-- Adventure: with wider fonts (Linux's), the one-window 🏦 Bank's ＋ New token… box keeps its two ticks on one line, so the Bank's menu no longer scrolls with eight players at 1280×720.
+- Adventure: with wider fonts (Linux's), the one-window 🏦 Bank's ＋ New token… box keeps its two ticks on one line, so the Bank's menu no longer scrolls with eight players at 1280×720. (8ef833d)
 
 ## 2026-12-17
 
