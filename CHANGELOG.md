@@ -12,6 +12,52 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
+## Unreleased
+
+### Added
+
+- Board game: **Move by** in the turn box while you host. Change what the round moves by in the middle of the game: this game's saved dice, the standard dice (d4 to d100, 2d6), your own (✎ Type your own dice…, like 3d4), one space a turn, or one of the game's wheels. It counts from the next roll to the end of the round, tonight only; Ctrl+Z takes it back, and 💾 Keep for next time (in ✎ Edit board) keeps it in the game with the board. Shift+D opens it (Esc hands the keys back to the show); the stage's right-click menu has 🎲 Move by…. (0301e9c, 3b51513, 4f8548d, da895ea, 02c94a1, 3e52b85, 28cbfca)
+- Partner clues: **The guessers buzz in on their phones** (▸ More rules). Once the countdown starts, the buzzers open for the guessers only (or on your key, U); Enter if whoever buzzed is right, Shift+Enter if they're wrong. Without phones, pick who answers by their number. The 🤝 box says where the buzzers are. (0fc6e14, 3c99254, edb85c4, c963cfc, b970920, 7706acd)
+- Partner clues: **a race** (Who describes: nobody). The picker against everyone else, partners the wheel picks, or two teams: nobody describes, everyone buzzes, and the side of whoever gets it wins. When a side gets it, each of them scores in full, they split it, or only whoever answered scores. (0fc6e14, 18c0616, 3c99254, db08c70)
+- Partner clues: **A wrong guess costs** a share you set for the clue, taken only from whoever guessed, who can't guess again; the describer loses only if nobody gets it. (0fc6e14, 18c0616)
+- Partner clues: **The guessers lose together**. Every wrong guess costs each of the guessers, and the clue goes on until all of them have guessed or passed. Guessers can Pass from their phones on a clue that buzzes. (0fc6e14, 18c0616, edb85c4)
+- Partner clues: **each for themselves** now also works with partners the wheel picks, so a selection of the others races to guess (or each describes) and the rest watch. (4c4bd5f, a7386d7)
+- Phone buzzers: **a pass can be final**. A new rule in ⚖ Game rules, "📱 A pass is final (no taking it back)", ticked in every new game: a player who taps Pass is out of that clue, and the button says so ("Pass (final): I’m out of this one"). Games you already saved keep the take-back until you tick it. You can change it live, and Ctrl+Z takes that back. (698426f, 85016e3, 5fb0d24, a4da643)
+- Phone buzzers: **everyone sees who passed**. Every phone has a line under Pass ("Passed 3 of 8: you, Bob, Cat"), the stage says "⏭ Passed" with their names while the clue is open (and "⏭ Everyone passed"), and a passed player's plate wears ⏭ in the scores window. (698426f, a4da643, 5167700)
+- Phone buzzers: **↩ Take back Ann’s pass** on a player's right-click menu, for the host, whether passes are final or not: their phone can buzz again. (698426f, eae6133)
+- Stage: a video file can go on the stage during a game, as a picture can. Drop it on the stage, copy the file and press Ctrl+V, or right-click the stage for 🎞️ Video here…. It goes on at its own shape, paused on its first frame: Space plays it while it's picked, and its Stage video row in Playing now has the rest. Cover it, pin it to every screen, resize it and turn it as a picture. (5a76f9a, b6e89eb, 4997a84, cf20264)
+
+### Changed
+
+- Board game editor: Move by is one list in place of a list and a Dice text box: this game's dice, the standard dice, ✎ Type your own dice…, one space a turn, the wheels, ＋ Add dice… and ＋ Add wheel…. Typed dice are checked before they are used (half-typed text is never saved as the round's dice), and every change is its own step for Ctrl+Z. (0301e9c, 258b8ee)
+- Board game: Shift+D no longer rolls (it opens Move by); D rolls as before. (3e52b85)
+- 🎲 Dice: dice it can't read are refused with "Use dice like d20 or 2d6: 1–20 dice of 2–1000 sides". (0301e9c)
+- Adventure, one window: the round's box uses the panel's whole width, the pad and the map stand beside the top row at the box's full height, and the players' chips and the Objects here line fold what doesn't fit behind “＋N more ▾” instead of scrolling. A chip keeps its name and score. (9a11b58, 4ceb125, 7914fbb, 61ccc77)
+- Adventure: an object's card opens over the whole box and the tools row (with the audience window, over the host notes under the stage), wide and short: Hide, Make it a token and Remove are on its top row, and Compare opens from ⚖ Compare. (351f660)
+- Adventure: the selection line says how many are selected (“Selected: 3 players · 1 object”; the names are in its tooltip), the screen's and the round's notes open whole from 📝 Notes, and a screen picked on the minimap gets its buttons on a row of their own, its name whole. (4186f66)
+- A “Host picks who” button names two players at most (“→ Ann, Bob +6”); its tooltip names them all. (6852a80)
+- Right-click menus: one too tall for its room is laid out in two or three columns instead of scrolling (← → move between them), a long line wraps instead of ending in “…”, and a menu the window can hold whole goes over the pointer rather than scroll. (1aa3dd2, 1ea566d)
+- 💠 New token: one row where there's the width, and in the 🏦 Bank in one window it takes the list's place while it's open. (782f8a4)
+- Sheets: a player with no stats has their tokens across the whole of 📺 their sheet. (21e7c1d)
+- Phone buzzer on a computer, or on a tablet on its side: the buzzer is on the right and the question, its answer, the cards and the name and score are on the left, at any window size. A big window no longer stacks them in a narrow column that scrolled, a tablet on its side no longer scrolls, and the question's side is wider (the page up to 1280 px across, in the middle of a very large screen). Phones, upright or on their side, are as before. (16e3339)
+- Phone buzzer in a tall window (820 px or more) with the question beside the buzzer: Pass and "Press Space to buzz" are under the buzzer, as they are on a phone, and BUZZ! doesn't move for them. In a shorter window they stay beside it. (d17d73b)
+- Phone buzzer: ＋ Pick any color opens at the bottom left on a computer and on a tablet on its side, so the whole buzzer shows the colour as it moves. (16e3339)
+- Phone buzzers: a describer's phone says "You're describing!" while the guessers' buzzers are open, not "You're not in this one" (reload a phone page that was already open). (d9f3296)
+- The buzzer server needs this update for final passes, who passed and ↩ Take back: on an older one players can still take a pass back, phones don't list who passed, and ↩ Take back is greyed (⚖ Game rules says so). (698426f, 5fb0d24)
+- Playing now: a video or sound you put on the stage reads Stage video or Stage sound. Space, ← → and M go to the slide's own video first, unless the stage one is picked. (300e84e)
+- A video on the stage is where you left it, paused, when its screen comes back (and after Undo and Redo), not back at its start. (800f666)
+
+### Fixed
+
+- Adventure: the host box no longer scrolls sideways: not by the 2 px it always did, not when an object's card had several players picked, and not in the host notes under the stage with the audience window. (c3a250a, ba49d90)
+- Adventure, one window: the map is no longer cut at the box's foot at 1280×720, and the Objects here line and ✎ Improvise are no longer under the fold with eight players. (4ceb125, 7914fbb)
+- The full map's screen names take two lines before they are cut. (c3a250a)
+- Players: 👥 Their sheet (I) opens 👥 Players at that player’s row in one window. It used to open scrolled to the wrong place, with the player asked for out of sight. ✎ Rename… and a game with no tokens the same. (d2b991a, 1adaa35)
+- Bank: ＋ New token… brings the 💠 New token box into view when the Bank is scrolled down, so the name you type is in sight; a question the Bank asks and “… is ready: click who gets it” the same. (d625895)
+- Sheets: 📺 Show their sheet (Shift+I) no longer cuts off a player’s tokens. With many, they go into columns and smaller lines so all of them show; past what fits at the smallest size, the last line says “+N more”. (21e7c1d, 3031be4)
+- A phone with a keyboard no longer says "Press Space to buzz" after its player passed and Pass can't be pressed. (a4da643)
+- Playing now: a video or sound file this browser can't play says so, with no Open link button that did nothing. (8652053)
+
 ## 2026-12-13
 
 ### Added
