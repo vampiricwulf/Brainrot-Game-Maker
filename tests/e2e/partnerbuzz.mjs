@@ -473,7 +473,13 @@ try {
       'Bob’s wrong guess takes the same from each mate, nothing from Ann',
     );
     await until(async () => (await armedOf(phones)).join() === 'Ann,Cat,Dan', 'the rest can still buzz');
-    for (const p of [ann, cat, dan]) {
+    await ann.locator('#pass').click();
+    await ann.locator('#pass.passed').waitFor();
+    // (Of the four guessers, Bob's miss counted: the host's row and the phones the same.)
+    await hpanel.locator('.passed', { hasText: 'Passed 1 of 4: Ann' }).waitFor();
+    await cat.locator('#pass-who', { hasText: 'Passed 1 of 4: Ann' }).waitFor();
+    assert(true, 'the host and the phones read “Passed 1 of 4: Ann”, Bob who missed counted');
+    for (const p of [cat, dan]) {
       await p.locator('#pass').click();
       await p.locator('#pass.passed').waitFor();
     }

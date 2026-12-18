@@ -4249,6 +4249,14 @@ describe('passes', () => {
     expect(g.pb.last('view')!.view.pass).toEqual({ id: 'c1@1', can: true });
   });
 
+  it('of counts the seats in the question: not those the host left out (notIn), a guesser who missed still counted', () => {
+    // (A partner clue whose guessers buzz in: Ann describes, Bob and Cat guess, Bob already wrong.)
+    const g = paged([3, 3, 3]);
+    g.send({ t: 'state', state: clue({ pass: final, notIn: ['a'], lockedOut: ['b'] }) });
+    g.pc.send({ t: 'pass', id: 'c1@1', on: true });
+    expect(g.pb.last('view')!.view.pass).toMatchObject({ who: ['Cat'], n: 1, of: 2 });
+  });
+
   it('who lists 24 names at most, n still counts them all', () => {
     // (More seats passed than a room has phones: a room saved so.)
     const many = Array.from({ length: 30 }, (_, i) => ({ id: `s${i}`, name: `P${i}`, color: '#ff0000' }));

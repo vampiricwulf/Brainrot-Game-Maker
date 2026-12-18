@@ -2521,7 +2521,7 @@
           {/if}
           {#if lockedNames}<span class="muted hint">Missed: {lockedNames}</span>{/if}
           {#if passNames && !allPassed}
-            {@const passText = `Passed ${passedIds.length} of ${guessBuzz ? guessBuzz.can.length : session.players.length}: ${passNames}`}
+            {@const passText = `Passed ${passedIds.length} of ${session.players.filter((p) => !notInIds.includes(p.id)).length}: ${passNames}`}
             <span class="muted hint passed" title={passText}>{passText}</span>
           {/if}
           {@render buzzExtra?.()}

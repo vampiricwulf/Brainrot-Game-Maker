@@ -1739,7 +1739,10 @@ export class Room {
     };
   }
 
-  /** For a page-3 phone of seat `own`: the round's passes are final, and who else passed (PhonePass.final, who, n, of). */
+  /**
+   * For a page-3 phone of seat `own`: the round's passes are final, and who else passed (PhonePass.final, who, n, of: of
+   * the seats in the question).
+   */
   private passWho(final: boolean, own: string): Pick<PhonePass, 'final' | 'who' | 'n' | 'of'> {
     const st = this.s.state;
     const seats = this.s.passes && st?.pass && this.s.passes.id === st.pass.id ? this.s.passes.seats : undefined;
@@ -1753,7 +1756,9 @@ export class Room {
       n++;
       if (seat.id !== own && who.length < PASS_WHO_MAX) who.push(st.teams && x.by ? `${seat.name} (${x.by})` : seat.name);
     }
-    return n > 0 ? { ...out, who, n, of: st.seats.length } : out;
+    // (Of the seats that can buzz on it: not those out of the question, HostState.notIn, as the host's panel counts.)
+    const of = st.seats.filter((x) => !st.notIn?.includes(x.id)).length;
+    return n > 0 ? { ...out, who, n, of } : out;
   }
 
   /**
