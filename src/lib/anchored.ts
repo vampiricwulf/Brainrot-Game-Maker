@@ -150,7 +150,10 @@ export function anchored(node: HTMLElement, options: AnchoredOptions = {}): { up
   let viewKey = '';
   let cssMax = Infinity;
   let frame = 0;
+  // (Hidden while it has never had a place: `position: fixed` with no left or top would show it wherever it fell.)
+  let placed = false;
   const s = node.style;
+  const shownAs = s.visibility;
   s.position = 'fixed';
   s.right = s.bottom = 'auto';
   s.margin = '0';
@@ -165,10 +168,10 @@ export function anchored(node: HTMLElement, options: AnchoredOptions = {}): { up
 
   function place(): void {
     const anchorEl = o.anchor ?? node.parentElement;
-    if (!anchorEl?.isConnected) return;
+    if (!anchorEl?.isConnected) return void (placed || (s.visibility = 'hidden'));
     const a = anchorEl.getBoundingClientRect();
     // A button out of the page's layout (hidden): leave the pop-up where it was.
-    if (!a.width && !a.height) return;
+    if (!a.width && !a.height) return void (placed || (s.visibility = 'hidden'));
     const view = { width: document.documentElement.clientWidth || innerWidth, height: document.documentElement.clientHeight || innerHeight };
     const vk = `${view.width}x${view.height}`;
     if (vk !== viewKey) {
@@ -204,6 +207,10 @@ export function anchored(node: HTMLElement, options: AnchoredOptions = {}): { up
     s.maxWidth = `${p.maxWidth}px`;
     s.left = `${p.left}px`;
     s.top = `${p.top}px`;
+    if (!placed) {
+      placed = true;
+      s.visibility = shownAs;
+    }
     // Inside something that moves `position: fixed` (a transform, a filter): placed by where it really landed.
     const r = node.getBoundingClientRect();
     const dx = r.left - p.left;

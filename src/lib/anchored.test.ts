@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { menuCols, placeInside, placePopup } from './anchored';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { anchored, menuCols, placeInside, placePopup } from './anchored';
 
 const view = { width: 1280, height: 600 };
 const btn = (left: number, top: number, w = 100, h = 30) => ({ left, top, right: left + w, bottom: top + h });
@@ -119,5 +119,52 @@ describe('placeInside: a menu in columns, whole inside its bounds', () => {
     expect(p.left).toBe(14);
     expect(p.top).toBe(400);
     expect(p.maxHeight).toBe(316);
+  });
+});
+
+describe('anchored', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('a box with no place yet stays hidden until it has one, and a placed box is never hidden again', () => {
+    vi.stubGlobal('requestAnimationFrame', () => 1);
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    vi.stubGlobal('document', { documentElement: { clientWidth: 1280, clientHeight: 720 } });
+    vi.stubGlobal('innerWidth', 1280);
+    vi.stubGlobal('innerHeight', 720);
+    vi.stubGlobal('getComputedStyle', () => ({ maxHeight: 'none' }));
+    let size = { width: 0, height: 0 };
+    const button = {
+      isConnected: true,
+      getBoundingClientRect: () => ({ left: 100, top: 100, right: 100 + size.width, bottom: 100 + size.height, ...size }),
+    };
+    const style: Record<string, string> = { visibility: '' };
+    const node = {
+      style,
+      parentElement: button,
+      scrollHeight: 200,
+      offsetHeight: 200,
+      clientHeight: 200,
+      offsetWidth: 300,
+      // (Where it was put: so the one-step correction does nothing.)
+      getBoundingClientRect: () => ({ left: parseFloat(style.left), top: parseFloat(style.top) }),
+    } as unknown as HTMLElement;
+
+    const a = anchored(node);
+    expect(style.visibility).toBe('hidden');
+    expect(style.left).toBeUndefined();
+    expect(style.top).toBeUndefined();
+
+    size = { width: 100, height: 30 };
+    a.update({});
+    expect(style.visibility).toBe('');
+    expect(style.left).toBe('100px');
+    expect(style.top).toBe('134px');
+
+    size = { width: 0, height: 0 };
+    a.update({});
+    expect(style.visibility).toBe('');
+    expect(style.left).toBe('100px');
+    expect(style.top).toBe('134px');
+    a.destroy();
   });
 });
