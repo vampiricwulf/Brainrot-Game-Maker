@@ -581,7 +581,8 @@
   const buzzUp = untrack(() => (session.remote?.buzz && session.remote.buzz.clue === buzzKey(session) ? session.remote.buzz : null));
   // A partner clue: nobody picked (Enter judges it, or presses its main button), and the Amount is the tile's value.
   // (Its steal is answered as any clue: whoever was answering it still is.)
-  const partnerUp = untrack(() => session.phase === 'clue' && !!session.partner && !partnerSteal(session));
+  // (One whose guessers buzz in: whoever buzzed still answers, as on any clue.)
+  const partnerUp = untrack(() => session.phase === 'clue' && !!session.partner && !partnerSteal(session) && !partnerBuzz(session));
   let selected = $state<string[]>(ddUp?.playerId ? [ddUp.playerId] : !partnerUp && buzzUp?.phase === 'answering' && buzzUp.answering ? [buzzUp.answering] : []);
   /** The host panel's Amount row opened by hand (± Points…, or a number key in an RPG or board-game round). */
   let amountOpen = $state(false);
@@ -2487,11 +2488,9 @@
   let buzzClue: string | null = null;
   $effect(() => {
     // (The tiebreaker's: 'tb', so a reload during it keeps who is answering and who missed.)
-    const base = buzzing && !toolFirst ? buzzKey(session) : null;
     // (A partner clue whose guessers buzz in: who guesses is in the key, so the buzzers start afresh when the clue turns
     // into a steal, when an Undo turns it back, and when who guesses changes. A mark doesn't change it.)
-    const pbKey = pbNow;
-    const key = base && pbKey ? `${base}#guess:${[...pbKey.can, ...pbKey.wrong].sort().join(',')}` : base;
+    const key = buzzing && !toolFirst ? buzzKey(session) : null;
     untrack(() => {
       if (key === buzzClue && app.live.buzz) return;
       buzzClue = key;
@@ -4268,7 +4267,7 @@
     const dd = session.dd;
     const b = session.remote?.buzz;
     if (dd?.stage === 'question' && dd.playerId) selected = [dd.playerId];
-    else if (!session.partner && b?.clue === clueKey(session.currentClue) && b.phase === 'answering' && b.answering) selected = [b.answering];
+    else if ((!session.partner || partnerBuzz(session)) && b?.clue === buzzKey(session) && b.phase === 'answering' && b.answering) selected = [b.answering];
     setAmount(tileAmount());
   }
 

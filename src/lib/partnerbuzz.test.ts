@@ -3,9 +3,10 @@
 // phones' lines with the buzzers out.
 import { describe, expect, it } from 'vitest';
 import { jeopardyGame } from './testgame';
+import { clueState } from './toolset';
 import { setSlideText, type BoardRound, type PartnerRules } from './model';
 import { setPartner, setPartnerGame } from './partner';
-import { judgePartner, newSession, openClue, partnerBuzz, partnerSteal, undo, wrongGuess } from './session';
+import { buzzKey, judgePartner, newSession, openClue, partnerBuzz, partnerSteal, undo, wrongGuess } from './session';
 import { buzzArm, buzzMissed, buzzReset, buzzResetOut, buzzTake, buzzVerdicts, newBuzz, partnerAnswerAsk, passAsk, phoneStatus } from './buzz';
 
 const REF = { round: 0, cat: 0, row: 1 };
@@ -48,6 +49,20 @@ describe('partnerBuzz', () => {
     expect(partnerBuzz(t.session)).toEqual({ can: ['b', 'd'], wrong: ['c'], out: ['a'], live: true });
     judgePartner(t.session, t.g, true, 400, undefined, 'b');
     expect(partnerBuzz(t.session)).toBeNull();
+  });
+
+  it('the buzzers’ saved key names who guesses, so a reload (or an Undo of ▦ Done) finds them as they were', () => {
+    const t = b();
+    expect(buzzKey(t.session)).toBe('0.0.1#guess:b,c,d');
+    // (A mark doesn't change it: whoever missed still guesses, locked out.)
+    wrongGuess(t.session, t.g, 'c', 400);
+    expect(buzzKey(t.session)).toBe('0.0.1#guess:b,c,d');
+    t.session.remote = { buzz: { ...newBuzz(), phase: 'answering', answering: 'b', clue: '0.0.1#guess:b,c,d', floor: 0 } } as never;
+    expect(clueState(t.session, t.g)?.buzz?.answering).toBe('b');
+    // Judged: the plain clue key again.
+    judgePartner(t.session, t.g, true, 400, undefined, 'b');
+    expect(buzzKey(t.session)).toBe('0.0.1');
+    expect(buzzKey(play({ sides: 'everyone' }).session)).toBe('0.0.1');
   });
 
   it('the one guesser: Ann alone; a race: everyone', () => {

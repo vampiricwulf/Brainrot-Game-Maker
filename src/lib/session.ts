@@ -699,6 +699,21 @@ export function partnerBuzz(session: Session): { can: Id[]; wrong: Id[]; out: Id
 }
 
 /**
+ * What the buzzers' saved state (`remote.buzz.clue`) names as the question they're for: the tiebreaker's 'tb', else
+ * the open clue's `round.cat.row` (null: none), so a reload on it keeps who is answering and who missed. A partner
+ * clue whose guessers buzz in (partnerBuzz) adds who guesses (`#guess:` and their ids): the buzzers start afresh when
+ * it turns into a steal, when an Undo turns it back, and when who guesses changes (a mark doesn't change it).
+ */
+export function buzzKey(session: Session): string | null {
+  if (session.phase === 'tiebreaker') return 'tb';
+  const c = session.currentClue;
+  if (!c) return null;
+  const base = `${c.round}.${c.cat}.${c.row}`;
+  const pb = partnerBuzz(session);
+  return pb ? `${base}#guess:${[...pb.can, ...pb.wrong].sort().join(',')}` : base;
+}
+
+/**
  * Who can still steal the open partner clue (`steal`, from partnerSteal): everyone but the two locked out, and not one
  * whose last mark on it (`marks`, as clueMarks gives them since the tile opened) is a miss. None left: nobody stole it,
  * and only the answer goes on. The panel's steal row, its status line and Enter's hint all go by it.

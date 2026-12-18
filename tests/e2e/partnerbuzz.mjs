@@ -5,7 +5,8 @@
 // opens the clue again with the first still wrong, Ctrl+Z again takes that back too. (c) Bob, Cat and Dan describe, Ann
 // guesses alone: her number then Enter. (a) A race where the guessers lose together: Bob's wrong guess costs Cat and
 // Dan the same (no mark of their own), nothing from Ann; then Ann's number and Enter wins it for her.
-// On phones (the local room): (b) the racers buzz, the describer reads her own line, Undo opens the clue again; (c) only
+// On phones (the local room): (b) the racers buzz, the describer reads her own line, a host reload keeps who answers,
+// Undo opens the clue again; (c) only
 // Ann's buzzer opens, with a 🤫 card she holds put aside; the clue with its buzzers unticked lights no phone and Enter
 // gives ✔ Got it; (a) a wrong guess costs each mate, everyone left passes, ✘ Missed wears the ring, Shift+Enter then R.
 // Last, ⚖ Buzzers open on the host's key: they stay closed after the question until U.
@@ -379,6 +380,24 @@ try {
     );
     await cat.locator('#buzz').dispatchEvent('pointerdown');
     await until(async () => (await hpanel.locator('[data-partner-answering]').innerText()).includes('Cat'), 'Cat is answering');
+    // A host reload mid-clue: Cat still answering, Bob still out, nobody's buzzer opened afresh.
+    await hp.waitForTimeout(800); // (the game is saved, debounced)
+    await hp.reload();
+    await hp.getByRole('button', { name: 'Resume game' }).click();
+    const oneWindow = hp.locator('.mode-ask .mode', { hasText: 'Single window' });
+    await oneWindow.or(hpanel).first().waitFor();
+    if (await oneWindow.count()) await oneWindow.click();
+    await cat.locator('#host-note').waitFor({ state: 'hidden' });
+    assert(
+      await until(async () => (await hpanel.locator('[data-partner-answering]').count()) === 1),
+      'after a reload, the 🤝 box still says someone is answering',
+    );
+    assertEq((await hpanel.locator('[data-partner-answering]').innerText()).trim(), 'Cat is answering:', 'Cat, as before the reload');
+    await sleep(1500);
+    assertEq(await armedOf(phones), [], 'no buzzer opened afresh');
+    assertEq((await cat.locator('#buzz-big').innerText()).trim(), "You're answering!", 'Cat’s phone: still answering');
+    assert((await hrows())[1].includes('✘ −$200'), 'Bob still ✘ −$200 after the reload');
+    await hp.waitForTimeout(1100);
     await hp.keyboard.press('Enter');
     await until(async () => (await hpanel.locator('[data-judged]').count()) === 1, 'judged');
     assert((await hrows())[2].includes('✔'), 'Cat gets it');

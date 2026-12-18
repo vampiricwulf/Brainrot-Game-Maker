@@ -2,6 +2,7 @@
 // that makes all of it undoable. Pure functions over Game + Session, like session.ts. (tokens.ts is the UI's one way in
 // to tokens: it builds on what's here.)
 import {
+  buzzKey,
   answerShowing,
   applyScore,
   backToBoard,
@@ -1570,7 +1571,8 @@ export function clueState(session: Session, game: Game): OpenClue | null {
   const ref = session.phase === 'clue' ? session.currentClue : null;
   const clue = ref && getClue(game, ref)?.clue;
   if (!ref || !clue) return null;
-  const key = `${ref.round}.${ref.cat}.${ref.row}`;
+  // (A partner clue whose guessers buzz in: its key names who guesses, as the buzzers saved it.)
+  const key = buzzKey(session);
   const buzz = session.remote?.buzz?.clue === key ? session.remote.buzz : undefined;
   // (🤝 Its partner sends, kept with the other cards out: closing it takes them off the phones, and undoing that puts
   // them back under the same ids. A plain tile's own cards aren't kept: an Undo doesn't send those again.)
