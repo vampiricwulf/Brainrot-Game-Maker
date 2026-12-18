@@ -1075,6 +1075,16 @@ try {
     await waitPaused(sa, audStage, false);
     const fromStart = await sa.locator(audStage).evaluate((v) => v.currentTime);
     assert(fromStart < 1, `⏮ From the start plays it again from its start (${fromStart.toFixed(2)} s)`);
+    const svId = await stageItem.getAttribute('data-stage-item');
+    const svIn = (pg) => pg.locator(`[data-stage-items] [data-el="${svId}"] video`);
+    /** Both copies of the stage video, once they have loaded and their autoplay moment has passed. */
+    const bothCopies = async () => {
+      for (const pg of [sp, sa]) await svIn(pg).waitFor();
+      for (const pg of [sp, sa]) await pg.waitForFunction((v) => v.readyState >= 1, await svIn(pg).elementHandle());
+      await sp.waitForTimeout(1700);
+      const at = async (pg) => svIn(pg).evaluate((v) => ({ t: +v.currentTime.toFixed(2), paused: v.paused }));
+      return { host: await at(sp), audience: await at(sa) };
+    };
     // 📌 On every screen, playing: back on the board and on another clue, it goes on playing (the same player).
     await stageItem.click({ button: 'right' });
     await sp
@@ -1103,6 +1113,25 @@ try {
       pinned.mark === '1' && !pinned.paused && pinned.t > t0,
       `a 📌 pinned stage video playing goes on playing as a clue opens, the same player (${JSON.stringify({ t0, ...pinned })})`,
     );
+    // 🚪 Exit (Keep & leave) with the audience window left open, the pinned video paused partway; Resume game: the game
+    // resumed starts the stage videos from their first frame in both windows (the audience window's copy doesn't go
+    // back to where it was while the host's starts over).
+    await sa.waitForFunction((s) => document.querySelector(s).currentTime > 1.5, `[data-stage-items] [data-el="${svId}"] video`);
+    await stageRow.getByRole('button', { name: 'Pause' }).click();
+    await sa.waitForFunction((s) => document.querySelector(s).paused, `[data-stage-items] [data-el="${svId}"] video`);
+    await sp.getByRole('button', { name: '🚪 Exit' }).click();
+    await sp.waitForTimeout(450); // (a click right away is ignored: a double-click guard)
+    await keepAndLeave(sp);
+    await svIn(sa).waitFor({ state: 'detached' });
+    await sp.getByRole('button', { name: 'Resume game' }).click();
+    await sp.getByRole('button', { name: /Separate audience window/ }).click();
+    const resumed = await bothCopies();
+    assert(
+      resumed.host.paused && resumed.audience.paused && resumed.host.t < 1 && resumed.audience.t < 1,
+      `🚪 Exit and Resume game with the audience window open: the stage video starts on its first frame in both windows (${JSON.stringify(resumed)})`,
+    );
+    await stageRow.getByRole('button', { name: 'Play' }).click();
+    await waitPaused(sa, audStage, false);
     // Dropped with the audience window open (the new item can reach it before its file): its row there ends up a
     // player's, not a missing file's.
     await sp.evaluate((b64) => {

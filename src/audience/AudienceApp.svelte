@@ -10,7 +10,7 @@
   import { newSession } from '../lib/session';
   import { CHANNEL_NAME, SCORES_PARAM, applyGamePatch, audienceTitle, syncTarget, type AudienceMsg, type ChannelMsg, type HostMsg } from '../lib/sync.svelte';
   import { inTauri, toggleFullscreen } from '../lib/platform';
-  import { applyLocal, localMedia, onLocalMediaChange } from '../lib/mediactl.svelte';
+  import { applyLocal, forgetStageMedia, localMedia, onLocalMediaChange } from '../lib/mediactl.svelte';
   import { onSoundReport, playChime, setAudioOut, watchSinks } from '../lib/audioout.svelte';
   import { registerGameFonts } from '../lib/fonts';
   import Stage from '../lib/Stage.svelte';
@@ -98,6 +98,9 @@
       }
     }
     let rejoin: ReturnType<typeof setInterval> | undefined;
+    // Out of the "Starting soon" card into a game (a new show, or one resumed): the stage videos' places from before are
+    // forgotten, as the host's Play forgets its own. (Not as the card comes up: the items keep their places as they go.)
+    const leavingPregame = (next: Live) => live.pregame && !next.pregame && forgetStageMedia();
     const handle = (m: HostMsg) => {
       switch (m?.type) {
         case 'game':
@@ -126,10 +129,12 @@
           session = m.session;
           break;
         case 'live':
+          leavingPregame(m.live);
           live = m.live;
           break;
         case 'state':
           // (Both before the window draws again: one picture.)
+          leavingPregame(m.live);
           session = m.session;
           live = m.live;
           break;
