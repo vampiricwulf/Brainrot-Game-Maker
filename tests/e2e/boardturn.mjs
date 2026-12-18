@@ -938,6 +938,18 @@ try {
     await page.keyboard.press('Escape');
     await page.evaluate(() => /** @type {HTMLElement | null} */ (document.activeElement)?.blur?.());
 
+    // The 📜 Log over the panel (one window): Shift+D doesn't open Move by unseen under it.
+    await page.keyboard.press('l');
+    await logIn(page).waitFor();
+    await page.keyboard.press('Shift+D');
+    await sleep(400);
+    assert(
+      !(await focused()) && !(await moveBy.evaluate((e) => e.matches(':open'))),
+      'with the 📜 Log open, Shift+D leaves Move by alone: not focused, its list not opened',
+    );
+    await page.keyboard.press('l');
+    await logIn(page).waitFor({ state: 'detached' });
+
     // A side spin of the Steps wheel, then Ctrl+Z back to moving by it: the spin goes, it isn't made the move.
     await moveBy.selectOption({ label: '🎡 Steps wheel' });
     await until(async () => (await says()) === '🎡 Steps wheel');

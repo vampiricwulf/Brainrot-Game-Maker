@@ -7665,6 +7665,8 @@
    * shown first when H hid them). Not while ✎ Edit board is open (the turn box isn't there), nor while it's greyed.
    */
   async function focusMoveBy(): Promise<void> {
+    // (Not under a window that covers the panel in one window, the 📜 Log or a check: it would open unseen, as Shift+B.)
+    if (check || panelWindow) return;
     if (hideControls) {
       hideControls = false;
       await tick();
