@@ -94,6 +94,15 @@
     }
   }
 
+  /** The select's list is open now (an engine that can't say: taken as open, so the select keeps the keys). */
+  function listOpen(sel: HTMLSelectElement): boolean {
+    try {
+      return sel.matches(':open');
+    } catch {
+      return true;
+    }
+  }
+
   function keys(e: KeyboardEvent): void {
     // (Neither is the show's: Enter here isn't Next, Esc doesn't put the stage away.)
     if (e.key === 'Enter') {
@@ -120,6 +129,15 @@
     onkeydown={(e) => {
       // (The host's row: Esc on it, its list closed, hands the keys back to the show, as a pick does.)
       if (small && e.key === 'Escape') e.currentTarget.blur();
+    }}
+    onclick={(e) => {
+      // (The host's row: its list closed by picking the option it already shows, by Enter or a click, no change to
+      // blur it: the keys go back to the show all the same. A change came first and blurred it already.)
+      if (small && !listOpen(e.currentTarget)) e.currentTarget.blur();
+    }}
+    onkeyup={(e) => {
+      // (Esc in the open list reaches the page only as its key going up: the list closed, the keys go back too.)
+      if (small && e.key === 'Escape' && !listOpen(e.currentTarget)) e.currentTarget.blur();
     }}
   >
     {#if own}<option {value}>{own}</option>{/if}

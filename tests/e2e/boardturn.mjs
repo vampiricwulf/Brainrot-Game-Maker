@@ -888,6 +888,19 @@ try {
     await moveBy.selectOption('std:d6');
     await until(async () => (await says()) === '🎲 d6');
     const rolling = stageBoxIn(page).locator('.die.rolling');
+    const focused = () => moveBy.evaluate((e) => e === document.activeElement);
+    // Shift+D, then Enter on the option it already shows: nothing changes, and the keys are the show's again (D rolls).
+    const undoBefore = await undoSays();
+    await page.keyboard.press('Shift+D');
+    await until(focused);
+    await sleep(300);
+    await page.keyboard.press('Enter');
+    assert(await until(async () => !(await focused()), 2000), 'Shift+D, Enter on 🎲 d6 as it is: Move by is left, the keys are the show’s');
+    assert((await says()) === '🎲 d6' && (await undoSays()) === undoBefore, `and nothing changed (${await says()})`);
+    await page.keyboard.press('d');
+    assert(await until(async () => (await rolling.count()) > 0, 2000), 'then D rolls');
+    await until(async () => (await slotSays()).startsWith('▶ Move Ann'), 6000);
+
     const undoWas = await undoSays();
     await page.keyboard.press('Shift+D');
     await until(() => moveBy.evaluate((e) => e === document.activeElement));
@@ -899,7 +912,6 @@ try {
     await page.keyboard.press('Escape');
     assert(afterArrow[0] === '🎲 d6' && afterArrow[1] === undoWas, `with its list open, ↓ changes nothing until Enter (${afterArrow.join(' · ')})`);
     // (Esc closes the list; on the select, its list closed, Esc hands the keys back to the show.)
-    const focused = () => moveBy.evaluate((e) => e === document.activeElement);
     await moveBy.focus();
     await page.keyboard.press('Escape');
     assert(await until(async () => !(await focused()), 2000), 'Esc on Move by, its list closed, leaves it: the keys are the show’s again');
