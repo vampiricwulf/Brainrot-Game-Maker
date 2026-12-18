@@ -4,7 +4,7 @@
 // (announce: not on stream, but in the same words, by what it is and its cover's label, what viewers see).
 import { announce } from '../../lib/announce';
 import { adoptMedia, clipboard, copyElements, elementMediaIds } from '../../lib/clipboard.svelte';
-import { addMediaFile, slideImageSize } from '../../lib/media.svelte';
+import { addMediaFile, canPlay, slideImageSize, slideVideoSize } from '../../lib/media.svelte';
 import { refusal } from '../../lib/mediadrop';
 import type { MenuEntry, MenuItem } from '../../lib/menustate.svelte';
 import { categoryLabel, getClue, newId, type ClueRef, type CoverLook, type Game, type Session, type Slide, type SlideElement } from '../../lib/model';
@@ -21,6 +21,7 @@ import {
   itemsOnStage,
   livePictureItem,
   liveTextItem,
+  liveVideoItem,
   movedBy,
   pinItem,
   removeItem,
@@ -45,22 +46,49 @@ const Noun = (el: SlideElement): string => {
   return `${n[0].toUpperCase()}${n.slice(1)}`;
 };
 /** A new item, picked, said: the keys are its now. */
-const sayAdded = (el: SlideElement) => announce(`${Noun(el)} added to the stage, picked: the arrows move it, Delete takes it off`);
+const sayAdded = (el: SlideElement) =>
+  announce(
+    el.kind === 'video' || el.kind === 'audio'
+      ? `${Noun(el)} added to the stage, picked: Space plays it, drag it to move it, Delete takes it off`
+      : `${Noun(el)} added to the stage, picked: the arrows move it, Delete takes it off`,
+  );
 
-/** A picture file put on the stage (stored in the game being played, as any file added during it). */
-export async function addPictureFile(game: Game, session: Session, key: string, file: File | Blob, at?: At): Promise<SlideElement> {
-  const why = file instanceof File ? refusal(file, 'image') : file.type.startsWith('image/') ? null : 'That isn’t a picture.';
+/**
+ * A picture or video file put on the stage (stored in the game being played, as any file added during it). A nameless
+ * Blob (📋 Paste a picture's) is a picture only. `mayNotPlay`: a video this browser may not play (a warning, never a
+ * refusal: the host may know better).
+ */
+export async function addStageFile(game: Game, session: Session, key: string, file: File | Blob, at?: At): Promise<{ el: SlideElement; mayNotPlay: boolean }> {
+  const why = file instanceof File ? refusal(file, ['image', 'video']) : file.type.startsWith('image/') ? null : 'That isn’t a picture.';
   if (why) throw new Error(why);
-  // (Quiet: a file the game has already is used without a toast naming it, as one window's toasts are on stream.)
+  // (Quiet: a file the game has already is used without a toast naming it, as one window's toasts are on stream. And no
+  // checkAdded: its toast names the file and its type.)
   const ref = await addMediaFile(game, file, file instanceof File ? file.name : `pasted.${file.type.split('/')[1] || 'png'}`, {}, { quiet: true });
-  if (ref.kind !== 'image') throw new Error('That isn’t a picture.');
-  return addPicture(session, key, ref.id, at);
+  if (ref.kind === 'image') return { el: await addPicture(session, key, ref.id, at), mayNotPlay: false };
+  if (ref.kind === 'video') return addVideo(game, session, key, ref.id, at);
+  throw new Error('That isn’t a picture or video.');
 }
 
 /** A picture already in the game put on the stage, at its own shape. */
 export async function addPicture(session: Session, key: string, media: string, at?: At): Promise<SlideElement> {
   const el = livePictureItem(media, await slideImageSize(media), at);
   logged(session, 'Put a picture on the stage', () => addItem(session, key, el));
+  sayAdded(el);
+  return el;
+}
+
+/** A video already in the game put on the stage, at its own shape, paused. */
+export async function addVideo(game: Game, session: Session, key: string, media: string, at?: At): Promise<{ el: SlideElement; mayNotPlay: boolean }> {
+  const { read, ...size } = await slideVideoSize(media);
+  const el = placeVideo(session, key, media, size, at);
+  const mime = game.media.find((m) => m.id === media)?.mime;
+  return { el, mayNotPlay: read === 'no' || (read === 'slow' && !(mime && canPlay(mime))) };
+}
+
+/** (The step itself, with the size known: no file is read here.) */
+export function placeVideo(session: Session, key: string, media: string, size: { w: number; h: number }, at?: At): SlideElement {
+  const el = liveVideoItem(media, size, at);
+  logged(session, 'Put a video on the stage', () => addItem(session, key, el));
   sayAdded(el);
   return el;
 }
@@ -337,7 +365,15 @@ export function itemMenu(
   session: Session,
   id: string,
   now: string | null,
-  run: { edit: () => void; advanced: () => void; picked: (id: string | null) => void; copy: () => void; make?: MenuItem | null },
+  run: {
+    edit: () => void;
+    advanced: () => void;
+    picked: (id: string | null) => void;
+    copy: () => void;
+    make?: MenuItem | null;
+    /** A video's or a sound's row in Playing now, when it has one: ▶ Play / ⏸ Pause and ⏮ From the start (not steps). */
+    playing?: { paused: boolean; toggle: () => void; restart: () => void } | null;
+  },
 ): MenuEntry[] {
   const f = findItem(session, id);
   if (!f) return [];
@@ -346,8 +382,16 @@ export function itemMenu(
   // (What a pasted one is, in the menu's words: a sound, not "audio".)
   const what = el.kind === 'audio' ? 'sound' : el.kind === 'video' || el.kind === 'shape' ? el.kind : 'item';
   const step = (text: string, change: () => void) => () => logged(session, text, change);
+  const icon = el.kind === 'text' ? '🔤' : el.kind === 'video' ? '🎞️' : el.kind === 'audio' ? '🔊' : '🖼️';
+  const play = run.playing && (el.kind === 'video' || el.kind === 'audio') ? run.playing : null;
   return [
-    { heading: `${el.kind === 'text' ? '🔤' : '🖼️'} ${noun[0].toUpperCase()}${noun.slice(1)} on the stage` },
+    { heading: `${icon} ${noun[0].toUpperCase()}${noun.slice(1)} on the stage` },
+    ...(play
+      ? [
+          { label: play.paused ? '▶ Play' : '⏸ Pause', keys: 'Space', onclick: play.toggle },
+          { label: '⏮ From the start', onclick: play.restart },
+        ]
+      : []),
     el.kind === 'text'
       ? { label: '✎ Edit its words…', keys: 'Enter', onclick: run.edit }
       : el.kind === 'image'

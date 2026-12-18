@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   applyLocal,
+  forgetStageMedia,
   handover,
   keepsPlace,
   keyTarget,
@@ -55,6 +56,7 @@ const state = (s: Partial<MediaState> = {}): MediaState => ({
 afterEach(() => {
   for (const id of Object.keys(localMedia)) unregisterMedia(id);
   mediaScope('');
+  forgetStageMedia();
 });
 
 /** A clue's sound coming up (its length known once it loads): what its handle was told. */
@@ -181,6 +183,52 @@ describe('a clip that plays by itself, still waiting for its entrance', () => {
   });
 });
 
+describe('a stage video when its screen comes back', () => {
+  const stageVideo = { kind: 'video', stage: true, paused: true } as const;
+  /** Played to 3 s and its screen gone (or Undo took it off). */
+  function playedAndGone(id: string): void {
+    comesUp(id, stageVideo);
+    updateMedia(id, { paused: false, time: 3 });
+    unregisterMedia(id);
+  }
+  const unmuted = (calls: string[]) => calls.filter((c) => !c.endsWith('mute'));
+
+  it('is back where it was, paused, on the board (scope ""), and across another screen', () => {
+    playedAndGone('s');
+    expect(unmuted(comesUp('s', stageVideo))).toEqual(['seek 3', 'pause']);
+    // A clue opened and closed meanwhile: still kept.
+    playedAndGone('t');
+    mediaScope('clue:0.0.0');
+    mediaScope('');
+    expect(unmuted(comesUp('t', stageVideo))).toEqual(['seek 3', 'pause']);
+  });
+
+  it('plays at once when the host plays it right after it is put back: nothing pauses it again', () => {
+    playedAndGone('s');
+    const h = fake();
+    registerMedia('s', 'single', h, state(stageVideo));
+    updateMedia('s', { duration: 8 });
+    applyLocal({ el: 's', op: 'play' });
+    expect(h.calls.at(-1)).toBe('play');
+    h.calls.length = 0;
+    updateMedia('s', { paused: false });
+    expect(h.calls).not.toContain('pause');
+  });
+
+  it('keeps nothing of a slide’s clip on the board, one still waiting, or after forgetStageMedia', () => {
+    comesUp('c', { kind: 'video', paused: true });
+    updateMedia('c', { paused: false, time: 3 });
+    unregisterMedia('c');
+    expect(comesUp('c', { kind: 'video' })).toEqual([]);
+    comesUp('w', { ...stageVideo, waiting: true });
+    unregisterMedia('w');
+    expect(comesUp('w', stageVideo)).toEqual([]);
+    playedAndGone('f');
+    forgetStageMedia();
+    expect(comesUp('f', stageVideo)).toEqual([]);
+  });
+});
+
 describe('the row the host’s keys reach (Space, ← →, M, Y)', () => {
   it('the first that isn’t a silent loop (a GIF), when there’s other media; never a file missing from this computer', () => {
     const rows = (...s: Partial<MediaState>[]): [string, MediaState][] => s.map((x, i) => [`e${i}`, state(x)]);
@@ -198,6 +246,20 @@ describe('the row the host’s keys reach (Space, ← →, M, Y)', () => {
     expect(keyTarget(rows({ kind: 'music' }))).toBeUndefined();
     expect(keyTarget(rows({ kind: 'cue' }, { kind: 'music' }, { silent: true }))?.[0]).toBe('e2');
     expect(keyTarget(rows({ kind: 'cue' }, { kind: 'video' }))?.[0]).toBe('e1');
+  });
+
+  it('the slide’s own media before a stage video, unless the stage video is picked', () => {
+    const rows = (...s: Partial<MediaState>[]): [string, MediaState][] => s.map((x, i) => [`e${i}`, state(x)]);
+    // (A 📌 pinned stage video registers first: the slide's video after it still has the keys.)
+    expect(keyTarget(rows({ kind: 'video', stage: true }, { kind: 'video' }))?.[0]).toBe('e1');
+    // Only a stage video: it.
+    expect(keyTarget(rows({ kind: 'video', stage: true }))?.[0]).toBe('e0');
+    // Picked: that row, even with a slide's video up.
+    expect(keyTarget(rows({ kind: 'video', stage: true }, { kind: 'video' }), 'e0')?.[0]).toBe('e0');
+    // A picked id with no row (a picture picked): the usual one.
+    expect(keyTarget(rows({ kind: 'video', stage: true }, { kind: 'video' }), 'nope')?.[0]).toBe('e1');
+    // A slide's silent loop and a stage video with sound: the stage video.
+    expect(keyTarget(rows({ kind: 'video', silent: true }, { kind: 'video', stage: true }))?.[0]).toBe('e1');
   });
 });
 

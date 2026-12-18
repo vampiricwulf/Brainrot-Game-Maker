@@ -1807,6 +1807,18 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     once a little apart); 📋 Paste a picture reads the clipboard (the browser may ask; where it can't, a toast says to press
     `Ctrl+V` on the stage). A file goes into the game being played, as any file added during it. A game file dropped
     there still opens as one does anywhere. The new item is picked.
+    A **video** goes on the same ways (SEVEN-CHANGES-SPEC §7): 🎞️ Video here… (🎞️ Add a video… with no point) under the
+    picture line opens the picker for the game's videos, a video file dropped on the stage, or `Ctrl+V` with one copied
+    (kept by type or by name: a copied .mkv often has no type; pictures and videos mixed, 40 px apart). It's a `VideoEl`
+    with `autoplay: false`, named "Video", at its own shape up to 1100×700 and 1.5× its size (`slideVideoSize`; 960×540
+    when it can't be read), centred where it was dropped (`liveVideoItem`), one step "Put a video on the stage"
+    (`placeVideo`), paused on its first frame. Then a toast, the first that applies: "⚠ This browser may not play that
+    video. Try converting it to MP4 (H.264)" (the browser refused it or found no picture in it, or gave no answer in 3 s
+    and its type says no), "The video is on the screen you dropped it on" (the host moved on while it was stored: it's
+    picked only if its screen is still up), else "Video on the stage, paused: Space plays it". A file over 50 MiB says
+    "Putting the video on the stage…" while it's stored. A sound file is refused. Its menu's heading is "🎞️ Video on the
+    stage", with ▶ Play / ⏸ Pause (`Space`) and ⏮ From the start first when it has a Playing now row (not steps);
+    `Enter` and a double-click open ⚙ Advanced edit on it.
   - *Copy and paste*: 📋 Copy in an item's menu (or `Ctrl+C` with it picked, not with text selected) puts it in the
     app's own clipboard (`lib/clipboard.svelte.ts`, as the editor's copied items: the system clipboard only gets its
     words, or "1 slide item", and a mark that it's ours). `Ctrl+V` on any moment (or 📋 Paste) then puts a copy there,
@@ -1871,8 +1883,9 @@ The mode isn't saved with the game: it's dual while the audience window is open.
     sound with no name of its own (one added with an audience window open, or its name emptied) reads Picture, Video
     or Sound too, in Layers, the selected item's bar, the right-click menu and to a screen reader (`layerLabel`'s
     `quiet`; a name the host gave it stays); no toast names a file; and the background has no picture row.
-  - *In one window* (on stream): 🖼️ Picture here… opens a file from this computer in the computer's own window instead
-    of the picker (which would show the game's pictures and their names); a picture the game already has is used
+  - *In one window* (on stream): 🖼️ Picture here… and 🎞️ Video here… open a file from this computer in the computer's
+    own window instead of the picker (which would show the game's pictures or videos and their names); a file refused is
+    "That file isn’t a picture or video that can go on the stage", never the file's name; a picture the game already has is used
     without a toast naming it; the steps (undo, 📜 Log) say "a picture", "a text box", "a covered picture", never a file
     name or the words; and a covered item isn't edited until it's uncovered ("Show it to viewers first: in one window,
     viewers see what you edit").
@@ -2723,7 +2736,17 @@ and its last steps say back to the board, never the round after it.
 - Play/pause, seek bar, current time/duration, volume, mute, restart, loop toggle, and full-screen element.
 - Autoplay respects the per-element setting. **Browser autoplay policy**: autoplay is allowed after
   the host's first click, so "Start game" counts as that click.
-- Keyboard: `Space` play/pause, `←/→` seek ±5 s, `M` mute.
+- Keyboard: `Space` play/pause, `←/→` seek ±5 s, `M` mute. They reach one row (`keyTarget`): a picked stage video's
+  (`stageSel.id`), else the slide's own media before a stage item's (`MediaState.stage`: a 📌 pinned stage video comes up
+  before a clue's own), the first that isn't a silent loop. A stage item's media row reads "Stage video" / "Stage sound"
+  (`SlideView`'s `stage`), numbered when two share it. A stage item's place is kept wherever it is, the board too
+  (`keptStage`, which `mediaScope` leaves alone): when its screen comes back, or Undo and Redo take it off and put it
+  back, it's where it was, always paused, and nothing holds it paused after (Space right then plays it). A 📌 pinned one
+  stays drawn from screen to screen and plays on. Each window keeps its own; a reload, or the game screen mounting again
+  (🚪 Exit and Resume: `forgetStageMedia`), forgets them.
+- A row whose media failed: a stored file (no link: no `openUrl`) says "This video won’t play in this browser." ("This
+  sound…" for a sound), with no button; one with a link keeps "Couldn't load this media." and ▶ Open link ↗, YouTube's
+  "YouTube won't play embedded here." and ▶ Open on YouTube ↗.
 - On the stage, clicking a video or a sound's speaker icon plays or pauses it (in dual mode, in the audience window)
   instead of revealing the answer. The host sees ⏸ on a playing sound's icon; the audience sees the plain icon.
 - **Playing now** (`MediaControls.svelte`, under the status line, `aria-label="Playing now"`; MERGES-2-SPEC Area P):

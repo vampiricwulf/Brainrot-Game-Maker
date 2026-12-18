@@ -28,6 +28,7 @@
     givesLabel,
     reveals,
     onuncover,
+    stage = false,
   }: {
     slide: Slide;
     mode?: 'edit' | 'play';
@@ -45,6 +46,8 @@
     reveals?: Reveals;
     /** Play, the host's window: a click on a covered item uncovers it (and does nothing else). */
     onuncover?: (id: string) => void;
+    /** The host's items on the stage: their media's rows say so ("Stage video"). */
+    stage?: boolean;
   } = $props();
 
   /** Seen only by the host (the editor, or the host's copy of the stage), never by viewers. */
@@ -62,7 +65,8 @@
 
   function label(el: SlideElement): string {
     if (el.kind === 'embed') return embedName(el.embedKind, el.url);
-    if (el.kind === 'video' || el.kind === 'audio') return `${el.kind === 'video' ? 'Video' : 'Audio'}`;
+    if (el.kind === 'video' || el.kind === 'audio')
+      return stage ? (el.kind === 'video' ? 'Stage video' : 'Stage sound') : `${el.kind === 'video' ? 'Video' : 'Audio'}`;
     return el.kind;
   }
 
@@ -114,10 +118,10 @@
   {:else if el.kind === 'video' || el.kind === 'audio'}
     {@const src = mediaUrls[el.media]}
     {#if src || mode === 'edit'}
-      <MediaPlayer {el} {src} {mode} {role} label={label(el)} />
+      <MediaPlayer {el} {src} {mode} {role} {stage} label={label(el)} />
     {:else}
       {#if hostView}<div class="missing"><span>Missing {el.kind}</span></div>{/if}
-      <MissingMedia id={el.id} kind={el.kind} {role} label={label(el)} />
+      <MissingMedia id={el.id} kind={el.kind} {role} {stage} label={label(el)} />
     {/if}
   {:else if el.kind === 'embed'}
     {#if el.embedKind === 'youtube'}
@@ -127,7 +131,7 @@
     {:else if el.embedKind === 'remoteImage'}
       <img src={el.url} alt="" style:object-fit={el.fit ?? 'contain'} style:border-radius="{el.radius ?? 0}px" draggable="false" />
     {:else}
-      <MediaPlayer {el} src={el.url} {mode} {role} label={label(el)} />
+      <MediaPlayer {el} src={el.url} {mode} {role} {stage} label={label(el)} />
     {/if}
   {/if}
 {/snippet}

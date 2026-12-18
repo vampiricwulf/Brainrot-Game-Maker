@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { announce } from '../../lib/announce';
 import { clipboard } from '../../lib/clipboard.svelte';
 import { applyScore, newSession, openClue, undo } from '../../lib/session';
-import { livePictureItem, liveTextItem, setCover } from '../../lib/stageitems';
+import { addItem, livePictureItem, liveTextItem, setCover } from '../../lib/stageitems';
 import { jeopardyGame } from '../../lib/testgame';
 import { judgeAll, toReveals, wagerShow, WAGER_REF } from '../../lib/wagertile.fixtures';
 import { valueHidden } from '../../lib/hidden';
@@ -13,8 +13,10 @@ import {
   deleteItem,
   duplicate,
   hideAllAgain,
+  itemMenu,
   nudgeItem,
   pasteItems,
+  placeVideo,
   rankHook,
   showAll,
   showNext,
@@ -58,6 +60,61 @@ describe('stage items said to a screen reader', () => {
     expect(deleteItem(session, a.id)).toBe(true);
     expect(said().at(-1)).toMatch(/taken off the stage$/);
     expect(said().join(' ')).not.toMatch(/secret/i);
+  });
+});
+
+describe('a video put on the stage', () => {
+  it('is said with Space, is one step, and Undo takes it off, Redo puts it back', () => {
+    const game = jeopardyGame();
+    const session = newSession(game);
+    vi.mocked(announce).mockClear();
+    const el = placeVideo(session, 'k', 'm_clip', { w: 480, h: 360 }, { x: 500, y: 400 });
+    expect(said().at(-1)).toBe('Video added to the stage, picked: Space plays it, drag it to move it, Delete takes it off');
+    expect(session.actionLog?.map((a) => a.text)).toEqual(['Put a video on the stage']);
+    expect(session.stageItems?.k?.map((e) => e.id)).toEqual([el.id]);
+    undoAction(session);
+    expect(session.stageItems?.k ?? []).toEqual([]);
+    redoAction(session);
+    expect(session.stageItems?.k?.map((e) => e.id)).toEqual([el.id]);
+  });
+});
+
+describe('a video’s menu on the stage', () => {
+  const none = () => {};
+  const run = (playing?: { paused: boolean; toggle: () => void; restart: () => void } | null) => ({
+    edit: none,
+    advanced: none,
+    picked: none,
+    copy: none,
+    playing,
+  });
+  const labels = (m: ReturnType<typeof itemMenu>) => m.map((e) => ('heading' in e ? `# ${e.heading}` : 'label' in e ? e.label : '—'));
+
+  it('wears 🎞️, and with its row given, ▶ Play (or ⏸ Pause) and ⏮ From the start come first', () => {
+    const session = newSession(jeopardyGame());
+    const v = placeVideo(session, 'k', 'm_clip', { w: 480, h: 360 });
+    const toggle = vi.fn();
+    const restart = vi.fn();
+    const menu = itemMenu(session, v.id, 'k', run({ paused: true, toggle, restart }));
+    expect(labels(menu).slice(0, 4)).toEqual(['# 🎞️ Video on the stage', '▶ Play', '⏮ From the start', '⚙ Edit the video… (style, size, layers)']);
+    expect(menu[1]).toMatchObject({ keys: 'Space' });
+    (menu[1] as { onclick: () => void }).onclick();
+    (menu[2] as { onclick: () => void }).onclick();
+    expect([toggle.mock.calls.length, restart.mock.calls.length]).toEqual([1, 1]);
+    // (Playback isn't a step of the action log.)
+    expect(session.actionLog?.map((a) => a.text)).toEqual(['Put a video on the stage']);
+    expect(labels(itemMenu(session, v.id, 'k', run({ paused: false, toggle, restart })))[1]).toBe('⏸ Pause');
+  });
+
+  it('has neither without its row, and a picture never has them', () => {
+    const session = newSession(jeopardyGame());
+    const v = placeVideo(session, 'k', 'm_clip', { w: 480, h: 360 });
+    const pic = livePictureItem('m_pic', { w: 400, h: 300 });
+    addItem(session, 'k', pic);
+    const playing = { paused: true, toggle: none, restart: none };
+    for (const m of [itemMenu(session, v.id, 'k', run()), itemMenu(session, pic.id, 'k', run(playing))])
+      expect(labels(m).filter((l) => /Play|Pause|From the start/.test(l))).toEqual([]);
+    expect(labels(itemMenu(session, pic.id, 'k', run()))[0]).toBe('# 🖼️ Picture on the stage');
   });
 });
 

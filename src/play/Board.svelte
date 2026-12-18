@@ -22,6 +22,7 @@
   import { imgFallback, mediaUrls } from '../lib/media.svelte';
   import { altHeader, altTile } from '../lib/theme';
   import { untrack } from 'svelte';
+  import { stageSel } from './stagepick.svelte';
 
   let {
     game,
@@ -124,6 +125,10 @@
     if (!round || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     const d = ({ ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] } as Record<string, [number, number]>)[e.key];
     if (!d) return;
+    // An item the host put on the stage, picked (one just dropped, the keys still on a tile): the arrows are its (they move
+    // it, or seek a video on screen), not the board's.
+    const picked = stageSel.id && document.querySelector(`.play [data-stage-item="${CSS.escape(stageSel.id)}"]`);
+    if (picked) return;
     // The arrow keys are the board's here (not the media's ← → seek).
     e.preventDefault();
     e.stopPropagation();

@@ -453,7 +453,17 @@
     pushState,
   } from '../lib/sync.svelte';
   import { mediaUsage, slideMediaIds } from '../lib/usage';
-  import { gameSound, keyTarget, localMedia, openMediaPopup, popupFailed, remoteMedia, sounding, stopAll as stopListed } from '../lib/mediactl.svelte';
+  import {
+    forgetStageMedia,
+    gameSound,
+    keyTarget,
+    localMedia,
+    openMediaPopup,
+    popupFailed,
+    remoteMedia,
+    sounding,
+    stopAll as stopListed,
+  } from '../lib/mediactl.svelte';
   import { registerGameFonts } from '../lib/fonts';
   import { prizeClock, prizeGivenHere, prizeShowing, prizesEntering, prizesSaid, shownSecs, type PrizeClock } from '../lib/prizes';
   import { objectToken, placedToken, spaceToken, stageItemToken, thingToken } from './host/tokenfly';
@@ -486,8 +496,9 @@
   import { endStageDrag, stageSel, unpick } from './stagepick.svelte';
   import {
     addPicture,
-    addPictureFile,
+    addStageFile,
     addText,
+    addVideo,
     hereRow,
     hideAllAgain,
     copyItem,
@@ -512,7 +523,7 @@
   } from './host/stageops';
   import { clipboard, copyFromMenu, pastingOurs } from '../lib/clipboard.svelte';
   import MediaPicker from '../editor/slide/MediaPicker.svelte';
-  import { isGameDrop } from '../lib/mediadrop';
+  import { fileKind, isGameDrop } from '../lib/mediadrop';
   import { pickFile, safeFilename, saveFile, savedWhere } from '../lib/fileio';
   import { answerKeyHtml } from '../lib/answerkey';
   import { ACCEPT } from '../lib/media.svelte';
@@ -1494,6 +1505,9 @@
 
   // ✎ Edit board ends with the game.
   onMount(() => () => setEditing(false));
+  // A new show, or a game resumed, starts clean: the stage videos' places from before are forgotten. (Now, as it mounts:
+  // its stage items register before its own onMount runs.)
+  forgetStageMedia();
   // A 🗜 copy for phones made here belongs to the game being played: leaving it (back to the editor, or a resume that
   // replaces it) stops the copy (nothing is changed), and its window closes.
   onMount(() => () => {
@@ -1599,7 +1613,7 @@
 
   /** The media element on screen the Space / ← → / M / Y shortcuts reach (keyTarget: MediaControls marks its row). */
   function firstMedia(): [string, { paused: boolean; muted: boolean; openUrl?: string }] | undefined {
-    return keyTarget(dual ? Object.entries(remoteMedia) : Object.entries(localMedia).filter(([, s]) => s.role !== 'mirror'));
+    return keyTarget(dual ? Object.entries(remoteMedia) : Object.entries(localMedia).filter(([, s]) => s.role !== 'mirror'), stageSel.id);
   }
 
   /** Open the audience window, or bring it to the front if it's already open. Never closes it. */
@@ -5618,8 +5632,11 @@
       oncancel: () => (itemAsk = null),
     };
   });
-  /** 🖼️ Picture here…: the picker (the game's pictures, a file from this computer, a link), where the stage was clicked. */
-  let picturePick = $state<{ x: number; y: number; at?: StagePoint; key: string } | null>(null);
+  /**
+   * 🖼️ Picture here… or 🎞️ Video here…: the picker (the game's pictures or videos, a file from this computer, a link), where
+   * the stage was clicked.
+   */
+  let picturePick = $state<{ x: number; y: number; at?: StagePoint; key: string; kind: 'image' | 'video' } | null>(null);
   /** ⚙ Advanced edit (the slide editor on the stage's items), or 🎨 Edit the picture (the picture editor), open. */
   let itemsEdit = $state<{ key: string; id?: string; image?: boolean; placed?: boolean } | null>(null);
 
@@ -5654,7 +5671,8 @@
     const off = addingOff ? { disabled: true, hint: addingOff } : {};
     return [
       { id: 'addtext', label: at ? '🔤 Text here…' : '🔤 Add text…', ...off, onclick: () => askText(at) },
-      { id: 'addpic', label: at ? '🖼️ Picture here…' : '🖼️ Add a picture…', ...off, onclick: () => pickPicture(at) },
+      { id: 'addpic', label: at ? '🖼️ Picture here…' : '🖼️ Add a picture…', ...off, onclick: () => pickFor('image', at) },
+      { id: 'addvideo', label: at ? '🎞️ Video here…' : '🎞️ Add a video…', ...off, onclick: () => pickFor('video', at) },
       {
         id: 'pastepic',
         // (An item copied with 📋 Copy, or a picture copied anywhere else: whichever was copied last.)
@@ -5684,12 +5702,12 @@
     itemAsk = { what: 'text', at };
   }
 
-  function pickPicture(at?: StagePoint): void {
+  function pickFor(kind: 'image' | 'video', at?: StagePoint): void {
     if (!momentKey) return;
-    // One window: the picker would be on stream over the stage, the game's pictures and their names in it (an answer,
+    // One window: the picker would be on stream over the stage, the game's files and their names in it (an answer,
     // often). A file from this computer instead, in the computer's own window.
     if (!dual) {
-      void pickFile(ACCEPT.image).then((f) => f && putPictures([f], at));
+      void pickFile(ACCEPT[kind]).then((f) => f && putFiles([f], at));
       return;
     }
     const box = document.querySelector('.play [data-stage-box]')?.getBoundingClientRect();
@@ -5697,15 +5715,27 @@
     const y = stagePt?.y ?? (box ? box.top + box.height / 2 : innerHeight / 2);
     // (The picker works on the game being played: a file added there is in it, as one dropped on the stage.)
     app.editGame = app.playGame;
-    picturePick = { x, y, at, key: momentKey };
+    picturePick = { x, y, at, key: momentKey, kind };
   }
   function pictureDone(): void {
     picturePick = null;
     if (!itemsEdit) app.editGame = null;
   }
 
-  /** Pictures dropped on the stage or pasted: each goes on, a little apart, and the last is picked. */
-  async function putPictures(files: (File | Blob)[], at?: StagePoint): Promise<void> {
+  /**
+   * An item put on the moment `key`: picked, if that moment is still up; and for a video, a toast of what to do next
+   * (or that this browser may not play it, or that it's on the screen it was dropped on). A picture toasts nothing.
+   */
+  function landed(el: SlideElement, key: string, mayNotPlay: boolean): void {
+    if (momentKey === key) stageSel.id = el.id;
+    if (el.kind !== 'video') return;
+    if (mayNotPlay) toast('⚠ This browser may not play that video. Try converting it to MP4 (H.264)', 6000);
+    else if (momentKey !== key) toast('The video is on the screen you dropped it on', 4000);
+    else toast('Video on the stage, paused: Space plays it', 3000);
+  }
+
+  /** Pictures and videos dropped on the stage or pasted: each goes on, a little apart, and the last is picked. */
+  async function putFiles(files: (File | Blob)[], at?: StagePoint): Promise<void> {
     const key = momentKey;
     if (!key) return;
     if (addingOff) return hint(addingOff);
@@ -5713,20 +5743,23 @@
     for (const f of files) {
       try {
         const spot = at ? { x: at.x + i * 40, y: at.y + i * 40 } : undefined;
-        stageSel.id = (await addPictureFile(game, session, key, f, spot)).id;
+        // (Storing a big file takes a while, with nothing to show meanwhile: the toast after it takes this one's place.)
+        if (f instanceof File && fileKind(f) === 'video' && f.size > 50 * 1024 * 1024) toast('Putting the video on the stage…', 60000);
+        const { el, mayNotPlay } = await addStageFile(game, session, key, f, spot);
+        landed(el, key, mayNotPlay);
         i++;
       } catch (err) {
         // (One window: the toast is on stream, so it doesn't name the file.)
-        toast(dual ? (err instanceof Error ? err.message : String(err)) : 'That file isn’t a picture that can go on the stage', 4000);
+        toast(dual ? (err instanceof Error ? err.message : String(err)) : 'That file isn’t a picture or video that can go on the stage', 4000);
       }
     }
   }
 
   function dropItems(e: DragEvent): void {
-    // (A game file dropped here opens as one does anywhere: it isn't a picture.)
+    // (A game file dropped here opens as one does anywhere: it isn't a picture or video.)
     if (isGameDrop(e)) return;
     e.preventDefault();
-    void putPictures(Array.from(e.dataTransfer?.files ?? []), stagePoint(e));
+    void putFiles(Array.from(e.dataTransfer?.files ?? []), stagePoint(e));
   }
 
   /**
@@ -5739,10 +5772,14 @@
       e.preventDefault();
       return pasteOurs();
     }
-    const files = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/'));
+    // (By type or by name: a copied .mkv often has no type.)
+    const files = Array.from(e.clipboardData?.files ?? []).filter((f) => {
+      const k = fileKind(f);
+      return k === 'image' || k === 'video';
+    });
     if (!files.length) return;
     e.preventDefault();
-    void putPictures(files);
+    void putFiles(files);
   }
 
   /** The items copied with 📋 Copy (or in the editor) pasted on this screen, the last one picked. */
@@ -5763,11 +5800,11 @@
       let text = '';
       for (const item of await navigator.clipboard.read()) {
         const type = item.types.find((t) => t.startsWith('image/'));
-        if (type) return void (await putPictures([await item.getType(type)], at));
+        if (type) return void (await putFiles([await item.getType(type)], at));
         if (item.types.includes('text/plain')) text ||= await (await item.getType('text/plain')).text();
       }
       if (ours && (!text || text === clipboard.text)) return pasteOurs();
-      toast('No picture copied: copy one first (or drop a picture file on the stage)', 4000);
+      toast('No picture copied: copy one first (or drop a picture or video file on the stage)', 4000);
     } catch {
       if (ours) return pasteOurs();
       toast('Couldn’t read the clipboard here: press Ctrl+V on the stage instead', 4000);
@@ -5839,6 +5876,13 @@
     itemsEdit = { key, id, image };
   }
 
+  /** A stage video's (or sound's) row in Playing now, for its menu's ▶ Play / ⏸ Pause and ⏮ From the start. */
+  function playingOf(id: string): { paused: boolean; toggle: () => void; restart: () => void } | null {
+    const row = nowRows.find(([r]) => r === id)?.[1];
+    if (!row) return null;
+    return { paused: row.paused, toggle: () => mediaCommand({ el: id, op: 'toggle' }), restart: () => mediaCommand({ el: id, op: 'restart' }) };
+  }
+
   function itemMenuAt(e: MouseEvent, id: string): void {
     stageSel.id = id;
     showMenu(
@@ -5848,6 +5892,7 @@
         advanced: () => openItemsEdit(id),
         picked: (x) => (stageSel.id = x),
         copy: () => copyFromMenu((d) => copyItem(game, session, id, d)),
+        playing: playingOf(id),
         make: withControls(() => {
           const el = findItem(session, id)?.el;
           return el ? stageItemToken(game, session, app.live, selected, el) : null;
@@ -6020,6 +6065,16 @@
       e.preventDefault();
       copyFromMenu((d) => copyItem(game, session, id, d));
       return true;
+    }
+    // Space: a picked video's or sound's own, wherever the keys are (a tile keeps them after its clue closes, and Space
+    // there would open it: the toast as it landed said "Space plays it").
+    if (k === ' ' && plain && !e.shiftKey) {
+      const m = firstMedia();
+      if (m?.[0] === id) {
+        e.preventDefault();
+        mediaCommand({ el: id, op: 'toggle' });
+        return true;
+      }
     }
     const arrow: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     // (With a video or sound on screen the arrows seek it, as ever.)
@@ -8324,14 +8379,17 @@
     {/if}
     {#if picturePick}
       {@const pp = picturePick}
-      <!-- 🖼️ Picture here…: the picker drops from where the stage was clicked. -->
+      <!-- 🖼️ Picture here… or 🎞️ Video here…: the picker drops from where the stage was clicked. -->
       <div class="pic-anchor" style:left="{pp.x}px" style:top="{pp.y}px">
         <MediaPicker
-          kind="image"
+          kind={pp.kind}
           onpick={async (id) => {
             pictureDone();
             try {
-              stageSel.id = (await addPicture(session, pp.key, id, pp.at)).id;
+              if (pp.kind === 'video') {
+                const { el, mayNotPlay } = await addVideo(game, session, pp.key, id, pp.at);
+                landed(el, pp.key, mayNotPlay);
+              } else landed(await addPicture(session, pp.key, id, pp.at), pp.key, false);
             } catch (err) {
               toast(err instanceof Error ? err.message : String(err), 4000);
             }

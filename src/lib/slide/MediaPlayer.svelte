@@ -13,12 +13,15 @@
     mode,
     role,
     label,
+    stage = false,
   }: {
     el: VideoEl | AudioEl | EmbedEl;
     src: string | undefined;
     mode: 'edit' | 'play';
     role: MediaRole;
     label: string;
+    /** A host's item on the stage (its row says so, and the keys go to the slide's own media first). */
+    stage?: boolean;
   } = $props();
 
   const isAudio = $derived(el.kind === 'audio' || (el.kind === 'embed' && el.embedKind === 'remoteAudio'));
@@ -155,6 +158,7 @@
         silent: !isAudio && el.loop && el.muted,
         waiting,
         openUrl: remote ? openUrl : undefined,
+        stage: stage || undefined,
       },
       start(),
     );

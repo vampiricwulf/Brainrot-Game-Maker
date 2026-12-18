@@ -6,6 +6,7 @@ import {
   newId,
   newImageEl,
   newTextEl,
+  newVideoEl,
   SLIDE_H,
   SLIDE_W,
   type Clue,
@@ -331,6 +332,12 @@ export function livePictureItem(media: Id, size: { w: number; h: number }, at?: 
   const el = newImageEl(media, Math.round(size.w), Math.round(size.h));
   // (Named, so the advanced editor's Layers list never shows its file's name: in one window it's on stream.)
   return { ...el, ...centredAt(at, el.w, el.h), name: 'Picture' };
+}
+
+/** A video put on the stage at its size (`size`, from the file), where it was dropped: it waits, paused, for the host. */
+export function liveVideoItem(media: Id, size: { w: number; h: number }, at?: { x: number; y: number }): SlideElement {
+  const el = { ...newVideoEl(media), w: Math.round(size.w), h: Math.round(size.h), autoplay: false };
+  return { ...el, ...centredAt(at, el.w, el.h), name: QUIET_NAME.video };
 }
 
 /**

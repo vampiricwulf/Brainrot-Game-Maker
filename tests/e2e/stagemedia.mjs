@@ -8,9 +8,13 @@
 // a looping, muted video (a GIF), and ▶ plays a sound stopped at its Plays to again from its start. The Plays row takes
 // a time typed (and Enter), steps 0.1 s with ↑ / ↓, and offers ▶ Try it. At 1280×720, two videos and a sound on a
 // slide: the videos' rows say 1 and 2, only the row the keys reach names them, and the tools row folds so 🚪 Exit stays
-// in sight with the stage its size; files missing from this computer get a row each saying so.
+// in sight with the stage its size; files missing from this computer get a row each saying so. A video the host puts on
+// the stage: the keys go to the slide's own video first unless it's picked; it plays in the audience window with sound,
+// from its menu too; it's back where it was, paused, after Delete and Ctrl+Z or a clue opened from the board; a 📌 pinned
+// one plays on through a clue; one that won't play says so.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { clip as makeClip, fixturePage, noise } from './mediafixtures.mjs';
 import {
   appFile,
   addClassicRounds,
@@ -25,6 +29,7 @@ import {
   inspectorIn,
   roundTabsIn,
   stageBoxIn,
+  toastsIn,
   toolsRowIn,
   resultsPath,
   keepAndLeave,
@@ -806,6 +811,339 @@ try {
     assert((await stageBoxIn(lp).locator('.full .missing').count()) === 0, 'and the stage (what the stream shows) has no box for them');
     assert((await lp.locator('.toolsfold').count()) === 0 && (await toolsRowIn(lp).isVisible()), 'two thin rows leave room for all: the tools row stays out');
     await lapCtx.close();
+  }
+
+  // A video the host put on the stage over a clue with a video of its own: with nothing picked, Space plays the clue's
+  // (the slide's own media first); with the stage video picked, Space plays it, and its row's ▶ names Space.
+  {
+    const svCtx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    const fx = await fixturePage(svCtx);
+    const long = await makeClip(fx, { seconds: 8 });
+    await fx.close();
+    const sp = await svCtx.newPage();
+    sp.on('pageerror', (e) => errors.push('[stage video] ' + e.message));
+    sp.on('dialog', (d) => d.accept());
+    const vid = (id, media, x) => ({
+      id,
+      x,
+      y: 300,
+      w: 640,
+      h: 360,
+      rotation: 0,
+      opacity: 1,
+      zIndex: 2,
+      kind: 'video',
+      media,
+      fit: 'contain',
+      autoplay: false,
+      loop: false,
+      muted: false,
+      volume: 1,
+    });
+    const svGame = {
+      id: 'g_stage_video',
+      version: 2,
+      title: 'Stage video',
+      settings: {
+        allowNegativeScores: true,
+        deductOnWrong: false,
+        defaultTimerSeconds: null,
+        finalTimerSeconds: 30,
+        currencySymbol: '$',
+        rollOffDie: 20,
+        pickerFollowsAward: true,
+        timerAutoStart: false,
+        roundIntro: { titleCard: false, tileFill: false, categoryReveal: 'off' },
+        maxPlayers: 8,
+      },
+      players: [{ id: 'p1', name: 'Ann', color: '#e6194b' }],
+      rounds: [
+        {
+          id: 'r1',
+          name: 'Round 1',
+          mode: 'board',
+          values: [200, 400],
+          dailyDoubleCount: 0,
+          categories: [
+            {
+              id: 'c1',
+              title: 'Clips',
+              clues: [
+                {
+                  id: 'q1',
+                  value: null,
+                  type: 'standard',
+                  questionSlide: { background: {}, elements: [vid('v_clue', 'm_clue', 100)] },
+                  answerSlide: { background: {}, elements: [] },
+                },
+                {
+                  id: 'q2',
+                  value: null,
+                  type: 'standard',
+                  questionSlide: { background: { color: '#334455' }, elements: [] },
+                  answerSlide: { background: {}, elements: [] },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+      media: [{ id: 'm_clue', name: 'clue-zqxw.webm', mime: 'video/webm', size: clip.length, kind: 'video' }],
+      audio: {},
+      wheels: [],
+      dice: [],
+      theme: {},
+    };
+    const svPack = resultsPath('stagemedia-stagevideo.brainrot');
+    writeFileSync(svPack, await packGame(svGame, { m_clue: clip }));
+    await sp.goto(pathToFileURL(file).href);
+    await openGameFile(sp, svPack);
+    await sp.getByText(/^Opened “/).waitFor();
+    await sp.getByRole('button', { name: '▶ Play' }).click();
+    await sp.getByRole('button', { name: 'Start game ▶' }).click();
+    await boardTilesIn(boardIn(sp)).first().click();
+    const clueVideo = '.stage-box .full video';
+    const stageVideo = '.stage-box [data-stage-items] video';
+    await sp.locator(clueVideo).waitFor();
+    await sp.waitForFunction((s) => (document.querySelector(s)?.readyState ?? 0) >= 1, clueVideo);
+    // The stage video dropped on the clue, beside its own.
+    await sp.evaluate((b64) => {
+      const bin = atob(b64);
+      const u = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      const dt = new DataTransfer();
+      dt.items.add(new File([u], 'stage-zqxw.webm', { type: 'video/webm' }));
+      const t = document.querySelector('[data-stage-box]');
+      const r = t.querySelector('.stage').getBoundingClientRect();
+      for (const type of ['dragover', 'drop'])
+        t.dispatchEvent(
+          new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt, clientX: r.left + r.width * 0.72, clientY: r.top + r.height * 0.5 }),
+        );
+    }, long.toString('base64'));
+    await sp.locator(stageVideo).waitFor();
+    await sp.waitForFunction((s) => (document.querySelector(s)?.readyState ?? 0) >= 1, stageVideo);
+    const stageRow = sp.locator('.mc .item[aria-label="Stage video"]');
+    await stageRow.waitFor();
+    // Picked as it lands: Space plays the stage video, and its row's ▶ says so.
+    assert((await stageRow.getByRole('button', { name: 'Play' }).getAttribute('title')) === 'Space', "the stage video picked: its row's ▶ tooltip is Space");
+    await sp.keyboard.press(' ');
+    await waitPaused(sp, stageVideo, false);
+    assert(await paused(sp, clueVideo), "Space with the stage video picked plays it, not the clue's");
+    await stageRow.getByRole('button', { name: 'Pause' }).waitFor();
+    await sp.keyboard.press(' ');
+    await waitPaused(sp, stageVideo, true);
+    // Put down (Esc): Space goes to the clue's own video.
+    await sp.keyboard.press('Escape');
+    await sp.waitForTimeout(200);
+    await sp.evaluate(() => document.activeElement?.blur());
+    await sp.keyboard.press(' ');
+    await waitPaused(sp, clueVideo, false);
+    assert(await paused(sp, stageVideo), "nothing picked: Space plays the clue's own video, not the stage's");
+    await sp.locator('.mc .item[aria-label="Video"]').getByRole('button', { name: 'Pause' }).waitFor();
+    await sp.keyboard.press(' ');
+    await waitPaused(sp, clueVideo, true);
+
+    // Its place: played to some time and paused, Delete, Ctrl+Z: back there, paused (not at its start).
+    const stageItem = sp.locator('.stage-box [data-stage-item]');
+    const backAt = (t) =>
+      sp.waitForFunction(
+        ([s, want]) => {
+          const v = document.querySelector(s);
+          return !!v && v.readyState >= 1 && v.paused && Math.abs(v.currentTime - want) < 1;
+        },
+        [stageVideo, t],
+        { timeout: 8000 },
+      );
+    await stageItem.click();
+    await sp.keyboard.press(' ');
+    await sp.waitForFunction((s) => document.querySelector(s).currentTime > 2, stageVideo);
+    await stageRow.getByRole('button', { name: 'Pause' }).waitFor();
+    await sp.keyboard.press(' ');
+    await waitPaused(sp, stageVideo, true);
+    const pausedAt = await sp.locator(stageVideo).evaluate((v) => v.currentTime);
+    await sp.keyboard.press('Delete');
+    await sp.locator(stageVideo).waitFor({ state: 'detached' });
+    await sp.keyboard.press('Control+z');
+    await backAt(pausedAt);
+    await sp.waitForTimeout(1700);
+    assert(
+      await sp.locator(stageVideo).evaluate((v, t) => v.paused && Math.abs(v.currentTime - t) < 1, pausedAt),
+      `Delete then Ctrl+Z: the video is back where it was (${pausedAt.toFixed(1)} s), paused`,
+    );
+    // On the board, playing: a clue opened and closed, it's back at that time, paused; Space at once plays it, and it
+    // goes on playing (nothing pauses it again).
+    await sp.keyboard.press('Escape');
+    await sp.keyboard.press('Shift+Escape');
+    await boardIn(stageBoxIn(sp)).waitFor();
+    await sp.waitForTimeout(500);
+    await sp.evaluate((b64) => {
+      const bin = atob(b64);
+      const u = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      const dt = new DataTransfer();
+      dt.items.add(new File([u], 'board-zqxw.webm', { type: 'video/webm' }));
+      const t = document.querySelector('[data-stage-box]');
+      const r = t.querySelector('.stage').getBoundingClientRect();
+      for (const type of ['dragover', 'drop'])
+        t.dispatchEvent(
+          new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt, clientX: r.left + r.width * 0.25, clientY: r.top + r.height * 0.75 }),
+        );
+    }, long.toString('base64'));
+    await sp.locator(stageVideo).waitFor();
+    await sp.waitForFunction((s) => (document.querySelector(s)?.readyState ?? 0) >= 1, stageVideo);
+    // The keys on a tile (as they are after its clue closes): Space is still the picked video's, and opens no tile.
+    assert(
+      await sp.evaluate(() => {
+        const tile = document.querySelector('[data-stage-box] .tile[data-clue]:not(.used)');
+        tile?.focus();
+        if (tile) tile.dataset.keys = '1';
+        return !!tile && document.activeElement === tile;
+      }),
+      'the keys are on an unplayed tile, the dropped video picked',
+    );
+    await sp.keyboard.press(' ');
+    await sp.waitForFunction((s) => document.querySelector(s).currentTime > 2, stageVideo);
+    assert(
+      (await boardIn(stageBoxIn(sp)).count()) === 1 && (await sp.locator('.stage-box [data-slide]').count()) === 0,
+      'Space with the keys on a tile plays the picked stage video, and opens no tile',
+    );
+    // ← there seeks it back, and the keys stay on that tile (the board doesn't take the arrow while it's picked).
+    await sp.keyboard.press('ArrowLeft');
+    await sp.waitForFunction((s) => document.querySelector(s).currentTime < 1.5, stageVideo);
+    assert(
+      await sp.evaluate(() => document.activeElement?.matches('.tile[data-keys="1"]') ?? false),
+      '← with the keys on a tile seeks the picked stage video, and the keys stay on the tile',
+    );
+    await sp.waitForFunction((s) => document.querySelector(s).currentTime > 2, stageVideo);
+    await sp.keyboard.press('Escape');
+    const leftAt = await sp.locator(stageVideo).evaluate((v) => v.currentTime);
+    await boardTilesIn(boardIn(stageBoxIn(sp)))
+      .nth(1)
+      .click();
+    await sp.locator('.stage-box [data-slide]').waitFor();
+    await sp.waitForTimeout(500);
+    await sp.keyboard.press('Shift+Escape');
+    await boardIn(stageBoxIn(sp)).waitFor();
+    await backAt(leftAt);
+    assert(true, `a clue opened and closed: the board's video is back where it was (${leftAt.toFixed(1)} s), paused`);
+    await stageRow.getByRole('button', { name: 'Play' }).waitFor();
+    await sp.evaluate(() => document.activeElement?.blur());
+    await sp.keyboard.press(' ');
+    await waitPaused(sp, stageVideo, false);
+    await sp.waitForTimeout(2000);
+    assert(!(await paused(sp, stageVideo)), 'Space at once plays it, and it is still playing 2 s later');
+    await sp.keyboard.press(' ');
+    await waitPaused(sp, stageVideo, true);
+    await sp.waitForTimeout(500);
+    await boardTilesIn(boardIn(stageBoxIn(sp)))
+      .first()
+      .click();
+    await sp.locator(clueVideo).waitFor();
+
+    // Two windows: the audience window shows its first frame, paused; its row is the Stage video's (not a missing file's).
+    const [sa] = await Promise.all([sp.waitForEvent('popup'), sp.getByRole('button', { name: '📺 Audience', exact: true }).click()]);
+    sa.on('pageerror', (e) => errors.push('[stage video audience] ' + e.message));
+    const audStage = '[data-stage-items] video';
+    await sa.waitForFunction((s) => (document.querySelector(s)?.readyState ?? 0) >= 2, audStage);
+    assert(await paused(sa, audStage), 'the audience window has the stage video on its first frame, paused');
+    await stageRow.locator('.time', { hasText: '/ 0:08' }).waitFor();
+    // Picked (a click on it), Space plays it in the audience window, with sound there; the host's copy stays silent.
+    await stageItem.click();
+    await sp.keyboard.press(' ');
+    await waitPaused(sa, audStage, false);
+    assert(
+      !(await sa.locator(audStage).evaluate((v) => v.muted)) && (await sp.locator(stageVideo).evaluate((v) => v.muted)),
+      "two windows: Space plays it in the audience window with sound, the host's copy muted",
+    );
+    // Its menu: ⏸ Pause pauses it in both windows; ⏮ From the start plays it again from its start.
+    await stageRow.getByRole('button', { name: 'Pause' }).waitFor();
+    await sa.waitForFunction((s) => document.querySelector(s).currentTime > 1, audStage);
+    await stageItem.click({ button: 'right' });
+    await sp
+      .getByRole('menu')
+      .getByRole('menuitem', { name: /⏸ Pause/ })
+      .click();
+    await waitPaused(sa, audStage, true);
+    await waitPaused(sp, stageVideo, true);
+    assert(true, 'its menu’s ⏸ Pause pauses it in both windows');
+    await stageRow.getByRole('button', { name: 'Play' }).waitFor();
+    await stageItem.click({ button: 'right' });
+    await sp
+      .getByRole('menu')
+      .getByRole('menuitem', { name: /From the start/ })
+      .click();
+    await waitPaused(sa, audStage, false);
+    const fromStart = await sa.locator(audStage).evaluate((v) => v.currentTime);
+    assert(fromStart < 1, `⏮ From the start plays it again from its start (${fromStart.toFixed(2)} s)`);
+    // 📌 On every screen, playing: back on the board and on another clue, it goes on playing (the same player).
+    await stageItem.click({ button: 'right' });
+    await sp
+      .getByRole('menu')
+      .getByRole('menuitem', { name: /On every screen/ })
+      .click();
+    await sa.locator(audStage).evaluate((v) => (v.dataset.mark = '1'));
+    await sp.keyboard.press('Escape');
+    await sp.keyboard.press('Shift+Escape');
+    await boardIn(stageBoxIn(sp)).waitFor();
+    await sp.waitForTimeout(500);
+    await boardTilesIn(boardIn(stageBoxIn(sp)))
+      .nth(1)
+      .click();
+    await sp.locator('.stage-box [data-slide]').waitFor();
+    // (The same element: the one marked before. The board's own video may still be on its way out.)
+    const marked = () =>
+      sa.evaluate(() => {
+        const v = document.querySelector('[data-stage-items] video[data-mark="1"]');
+        return v ? { mark: v.dataset.mark, paused: v.paused, t: v.currentTime } : { mark: null, paused: true, t: 0 };
+      });
+    const t0 = (await marked()).t;
+    await sa.waitForTimeout(700);
+    const pinned = await marked();
+    assert(
+      pinned.mark === '1' && !pinned.paused && pinned.t > t0,
+      `a 📌 pinned stage video playing goes on playing as a clue opens, the same player (${JSON.stringify({ t0, ...pinned })})`,
+    );
+    // Dropped with the audience window open (the new item can reach it before its file): its row there ends up a
+    // player's, not a missing file's.
+    await sp.evaluate((b64) => {
+      const bin = atob(b64);
+      const u = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      const dt = new DataTransfer();
+      dt.items.add(new File([u, new Uint8Array(16)], 'other-zqxw.webm', { type: 'video/webm' }));
+      const t = document.querySelector('[data-stage-box]');
+      const r = t.querySelector('.stage').getBoundingClientRect();
+      for (const type of ['dragover', 'drop'])
+        t.dispatchEvent(
+          new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt, clientX: r.left + r.width * 0.3, clientY: r.top + r.height * 0.5 }),
+        );
+    }, long.toString('base64'));
+    await sa.locator(audStage).nth(1).waitFor();
+    await sp.locator('.mc .item[aria-label="Stage video 2"] .time', { hasText: '/ 0:08' }).waitFor();
+    assert(!(await sp.locator('.mc').innerText()).includes('missing'), 'a video dropped in two windows: its row is a player’s, not a missing file’s');
+    // A stored file that can't be decoded (an .mp4 of noise): the warning as it's dropped, and a row that says so, with
+    // no Open link button (it has no link).
+    await sp.evaluate(
+      (b64) => {
+        const bin = atob(b64);
+        const u = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+        const dt = new DataTransfer();
+        dt.items.add(new File([u], 'broken-zqxw.mp4', { type: 'video/mp4' }));
+        const t = document.querySelector('[data-stage-box]');
+        const r = t.querySelector('.stage').getBoundingClientRect();
+        for (const type of ['dragover', 'drop'])
+          t.dispatchEvent(
+            new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt, clientX: r.left + r.width * 0.5, clientY: r.top + r.height * 0.8 }),
+          );
+      },
+      Buffer.from(noise(50_000)).toString('base64'),
+    );
+    await toastsIn(sp).filter({ hasText: '⚠ This browser may not play that video. Try converting it to MP4 (H.264)' }).first().waitFor();
+    const broken = sp.locator('.mc .item[aria-label="Stage video 3"]');
+    await broken.locator('.msg', { hasText: 'This video won’t play in this browser.' }).waitFor();
+    assert((await broken.getByRole('button').count()) === 0, 'a video that won’t play: a warning as it’s dropped, and its row says so, with no button');
+    await svCtx.close();
   }
 
   // A wheel slice's video: it gets a media row, and Space and M reach it, as any clip on stage (it looped on with

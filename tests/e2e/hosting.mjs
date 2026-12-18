@@ -162,6 +162,7 @@ try {
         '—',
         '🔤 Text here…',
         '🖼️ Picture here…',
+        '🎞️ Video here…',
         '📋 Paste a picture · Ctrl+V',
         '—',
         '↶ Undo · Ctrl+Z (off) / ↷ Redo · Ctrl+Y (off)',
