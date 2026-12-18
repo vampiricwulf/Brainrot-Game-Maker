@@ -199,9 +199,10 @@
      one line: Name (22em at most) · its look · the ticks · the buttons. */
   .token-box.wide {
     display: grid;
-    /* (The ticks keep 19em: the two ticks on one line and the one-window 🔒 line on two, not five. The Name box takes
-       up to its 22em from what is left.) */
-    grid-template-columns: minmax(8em, 22em) auto minmax(19em, 1fr) auto;
+    /* (The ticks keep 20.5em: the two ticks on one line and the one-window 🔒 line on two, not five, with wider fonts
+       too (DejaVu Sans, Linux's: 19em was too little there, and the one-window Bank's menu scrolled). The Name box takes
+       up to its 22em from what is left, 6em at least.) */
+    grid-template-columns: minmax(6em, 22em) auto minmax(20.5em, 1fr) auto;
     align-items: end;
     gap: 6px 12px;
   }

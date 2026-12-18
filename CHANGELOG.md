@@ -12,6 +12,12 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
+## Unreleased
+
+### Fixed
+
+- Adventure: with wider fonts (Linux's), the one-window 🏦 Bank's ＋ New token… box keeps its two ticks on one line, so the Bank's menu no longer scrolls with eight players at 1280×720.
+
 ## 2026-12-17
 
 ### Added
