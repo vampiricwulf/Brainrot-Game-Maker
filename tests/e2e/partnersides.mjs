@@ -184,6 +184,11 @@ try {
   const sideGets = page.locator('[data-partner-side-gets]');
   await sideGets.selectOption('only');
   await until(async () => (await savedRules())?.answererOnly === true, 'only whoever answered scores, saved');
+  // (The picker and one partner: no sides, so how a side scores goes too, not left behind to change play.)
+  await sides.selectOption('one');
+  await until(async () => (await savedRules())?.answererOnly === undefined, 'the picker and one partner: only whoever answered scores is gone');
+  await sides.selectOption('everyone');
+  await raceRadio.check();
   await sideGets.selectOption('split');
   await until(async () => {
     const r = await savedRules();

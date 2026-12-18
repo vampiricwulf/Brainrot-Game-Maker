@@ -148,11 +148,12 @@
       // (Each for themselves is only for the picker against everyone or partners picked: it goes with any other choice.)
       if (to !== 'everyone' && to !== 'pick') delete own().rivals;
       if (to === 'one') {
-        // (A race needs sides.)
+        // (A race needs sides; so does how a side scores.)
         delete own().race;
         delete own().sides;
         delete own().sideCount;
         delete own().sideScore;
+        delete own().answererOnly;
       } else {
         own().sides = to;
         if (to === 'pick') own().sideCount ??= 2;
