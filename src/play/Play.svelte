@@ -4845,15 +4845,20 @@
   /**
    * An Undo or Redo of a step that changes what the board moves by (its `mover:` part): the round's own roll or spin on
    * screen goes first, as Move by's change puts it away (a movement wheel left up would be a side wheel blocking D).
+   * Returns a follow-up for after the step: a side spin of the wheel the step brings back as the mover goes then too
+   * (else it would turn into the round's move).
    */
-  function moverStepFollow(json: string | undefined): void {
+  function moverStepFollow(json: string | undefined): () => void {
     const { round } = boardNow(game, session);
-    if (!round || !json) return;
+    if (!round || !json) return () => {};
     try {
-      if (Object.keys(JSON.parse(json) as Record<string, unknown>).some((k) => k.startsWith('mover:'))) putMoverAway(round, app.live);
+      if (!Object.keys(JSON.parse(json) as Record<string, unknown>).some((k) => k.startsWith('mover:'))) return () => {};
     } catch {
       // (Not a step's parts: nothing to follow.)
+      return () => {};
     }
+    putMoverAway(round, app.live);
+    return () => putMoverAway(round, app.live);
   }
 
   /**
@@ -4869,8 +4874,9 @@
     if (next?.log === 'action') {
       const was = session.partner?.stage;
       const clueWas = openNow();
-      moverStepFollow(session.actionLog?.at(-1)?.before);
+      const moverAfter = moverStepFollow(session.actionLog?.at(-1)?.before);
       const a = undoAction(session, game)!;
+      moverAfter();
       // (A board game's landing it brings back is never run by itself: HOST-UX-SPEC 3.3.)
       midgame.seeLanding();
       undone.push({ log: 'action', id: a.id });
@@ -4929,8 +4935,9 @@
     if (redoFrom(session, undone) === 'action') {
       const was = session.partner?.stage;
       const clueWas = openNow();
-      moverStepFollow(session.actionRedo?.at(-1)?.after);
+      const moverAfter = moverStepFollow(session.actionRedo?.at(-1)?.after);
       const a = redoAction(session, game);
+      moverAfter();
       midgame.seeLanding();
       pairClockFollow(was);
       if (a) {

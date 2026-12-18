@@ -926,6 +926,25 @@ try {
     await page.keyboard.press('Escape');
     await page.evaluate(() => /** @type {HTMLElement | null} */ (document.activeElement)?.blur?.());
 
+    // A side spin of the Steps wheel, then Ctrl+Z back to moving by it: the spin goes, it isn't made the move.
+    await moveBy.selectOption({ label: '🎡 Steps wheel' });
+    await until(async () => (await says()) === '🎡 Steps wheel');
+    await moveBy.selectOption('std:d6');
+    await until(async () => (await says()) === '🎲 d6');
+    await page.keyboard.press('w');
+    await wheelUp.first().waitFor();
+    await page.keyboard.press('w');
+    await sleep(1500);
+    assert(!!(await wheelUp.count()), 'W: the Steps wheel spins, as a side wheel');
+    await page.keyboard.press('Control+z');
+    await until(async () => (await says()) === '🎡 Steps wheel');
+    assert(
+      await until(async () => !(await wheelUp.count()), 3000),
+      `Ctrl+Z back to 🎡 Steps wheel: the side spin goes from the stage, not made the move (${await slotSays()})`,
+    );
+    await page.keyboard.press('Control+y');
+    await until(async () => (await says()) === '🎲 d6');
+
     const stageAfter = await stageBox();
     assert(stageAtFirst === stageTyping && stageTyping === stageAfter, `the stage keeps its size (${stageAtFirst} · ${stageTyping} · ${stageAfter})`);
     assert(errors.length === 0, `no page errors (${errors.join(' | ')})`);

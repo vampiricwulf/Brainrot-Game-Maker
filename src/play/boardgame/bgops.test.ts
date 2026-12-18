@@ -62,7 +62,7 @@ import {
 } from './bgops';
 import { cardOffers, offersIn, scoresAt, scoreWaits } from '../host/offered.svelte';
 import { describeStep, undo } from '../../lib/session';
-import { openDice, openPlayerWheel, openWheel, quickDice, rollDice, toggleScoreboard } from '../../lib/overlay';
+import { openDice, openPlayerWheel, openWheel, quickDice, rollDice, spinWheel, toggleScoreboard } from '../../lib/overlay';
 
 // (What screen readers are told.)
 vi.mock('../../lib/announce', async (real) => ({ ...(await real<typeof import('../../lib/announce')>()), announce: vi.fn() }));
@@ -1568,6 +1568,18 @@ describe('board game: Move by while hosting (setMover)', () => {
     setMover(game, session, live, { kind: 'dice', dice: 'd20' });
     setMover(game, session, live, { kind: 'wheel', wheel: wheel.id });
     expect(live.overlay).toBe(side);
+  });
+
+  it('a side spin of the wheel it changes to: refused while it spins, put away once landed (not made the move)', () => {
+    const { game, round, session, live, wheel } = board();
+    openWheel(live, session, wheel);
+    spinWheel(live, session, game);
+    expect(setMover(game, session, live, { kind: 'wheel', wheel: wheel.id })).toBe('Still spinning: wait for it to land');
+    expect([round.mover, session.actionLog ?? []]).toEqual([{ kind: 'dice', dice: 'd6' }, []]);
+    land(live);
+    expect(setMover(game, session, live, { kind: 'wheel', wheel: wheel.id })).toBeNull();
+    expect(live.overlay).toBeNull();
+    expect(moverResult(game, round, live.overlay)).toBeNull();
   });
 
   it('one space a turn: D says so', () => {

@@ -759,10 +759,13 @@ export function rollMover(game: Game, session: Session, live: Live): string | nu
   return forTurn(session, live, bs);
 }
 
-/** The round's own roll or spin on screen (under the scores too) put away: Move by changed what it was rolled for. */
-export function putMoverAway(round: BoardGameRound, live: Live): void {
+/**
+ * The round's own roll or spin on screen (under the scores too) put away: Move by changed what it was rolled for. With
+ * `also`, a spin that is the movement wheel's under that mover goes too (a side wheel that Move by makes the move's).
+ */
+export function putMoverAway(round: BoardGameRound, live: Live, also?: Mover): void {
   const o = toolOverlay(live);
-  if (!isMover(round, o)) return;
+  if (!isMover(round, o) && !(also && isMover({ ...round, mover: also }, o))) return;
   if (live.overlay === o) live.overlay = null;
   else if (live.overlay?.kind === 'scoreboard') live.overlay.under = undefined;
 }
@@ -776,11 +779,14 @@ export function setMover(game: Game, session: Session, live: Live, mover: Mover)
   const { round } = boardNow(game, session);
   if (!round) return 'No board';
   if (JSON.stringify(mover) === JSON.stringify(round.mover)) return null;
+  // The round's own roll or spin, under the mover as it is or as it will be: a side spin of the wheel it changes to
+  // would be the move's (Steps filled from it, the piece moved by itself), so it waits to land and goes too.
   const o = toolOverlay(live);
-  if (isMover(round, o) && o && Date.now() < overlayDoneAt(o)) return `Still ${o.kind === 'wheel' ? 'spinning' : 'rolling'}: wait for it to land`;
+  if ((isMover(round, o) || isMover({ ...round, mover }, o)) && o && Date.now() < overlayDoneAt(o))
+    return `Still ${o.kind === 'wheel' ? 'spinning' : 'rolling'}: wait for it to land`;
   const text = `Move by: ${moverWords(game, mover)} (was ${moverWords(game, round.mover)})`;
   // (Read with the round's mover as it is now: after the change a roll on screen would count as something else.)
-  putMoverAway(round, live);
+  putMoverAway(round, live, mover);
   logged(session, text, () => (round.mover = mover), game);
   announce(text);
   return null;
