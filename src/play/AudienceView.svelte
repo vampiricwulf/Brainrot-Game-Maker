@@ -1656,22 +1656,25 @@
             >{coverText}</span
           ></div
         >
-        {#if live.room && codeOnCover(live)}
-          <!-- (📺 Show the new code: the room started again, the players' phones ask for its code; 📺 Show the join code: a
-               latecomer joins. The join screen's card: a QR code, the code big, the link, for viewers to type or scan
-               from the stream.) -->
-          <div class="join cover-join" data-cover-join>
+        {#if live.room && (codeOnCover(live) || !stream?.hideJoinCode)}
+          <!-- (The join screen's card, a QR code, the code big, the link, for viewers to type or scan from the stream:
+               under every cover while the join code isn't hidden. 📺 Show the new code (the room started again, the
+               players' phones ask for its code) and 📺 Show the join code (a latecomer joins) put it up even when it
+               is: data-cover-code, the card the host asked for. Seats locked: the players' own phones, said so.) -->
+          <div class="join cover-join" data-cover-join data-cover-code={codeOnCover(live) ?? undefined}>
             <QrCode text={live.room.link} size={200} label="QR code to join on your phone" />
             <div class="join-text">
-              <div class="join-how">{codeOnCover(live) === 'join' ? '📱 Join on your phone' : '📱 New buzzer code'}</div>
+              <div class="join-how"
+                >{codeOnCover(live) === 'new'
+                  ? '📱 New buzzer code'
+                  : live.room.closed && !codeOnCover(live)
+                    ? '📱 Players’ buzzers'
+                    : '📱 Join on your phone'}</div
+              >
               <div class="join-code"><b>{live.room.code}</b></div>
               <div class="join-link">{live.room.link.replace(/^https?:\/\//, '')}</div>
             </div>
           </div>
-        {:else if live.room && !stream?.hideJoinCode}
-          <div class="cover-join" data-cover-join
-            >{live.room.closed ? '📱 Players’ buzzers' : '📱 Join on your phone'}: <b>{live.room.code}</b> · {live.room.link.replace(/^https?:\/\//, '')}</div
-          >
         {/if}
       </div>
     </div>
@@ -1730,6 +1733,28 @@
   }
   .join.cover-join .join-code {
     font-size: 104px;
+  }
+  /* (Under a banner the column is tall: with a long cover text on three lines it must still fit the stage, so the card
+     and the gaps are smaller.) */
+  .cover-in:has(.card-img):has(.join) {
+    gap: 28px;
+  }
+  .cover-in:has(.card-img) .join.cover-join {
+    margin-top: 0;
+    padding: 10px 30px;
+  }
+  .cover-in:has(.card-img) .join.cover-join :global(.qr) {
+    width: 164px;
+    height: 164px;
+  }
+  .cover-in:has(.card-img) .join.cover-join .join-how {
+    font-size: 36px;
+  }
+  .cover-in:has(.card-img) .join.cover-join .join-code {
+    font-size: 80px;
+  }
+  .cover-in:has(.card-img) .join.cover-join .join-link {
+    font-size: 30px;
   }
   /* The join code, small, in a corner (or at the end of the score bar on the board). */
   .join-badge {

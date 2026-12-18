@@ -12,6 +12,12 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
+## Unreleased
+
+### Changed
+
+- Phone buzzers: ⬛ Be right back shows the QR code with the join code and the link, as the join screen does, not the code and link alone. With a banner over it the card is a little smaller so it all fits.
+
 ## 2026-12-17
 
 ### Added

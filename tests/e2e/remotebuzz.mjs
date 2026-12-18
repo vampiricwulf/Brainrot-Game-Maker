@@ -1196,10 +1196,10 @@ try {
   await pop.getByLabel(/Lock seats/).check();
   await toastsIn(page, { hasText: 'Joining closed: the code is off the cover' }).waitFor();
   // (The audience window gets the new cover a moment after the toast.)
-  await aud.locator('.cover .join.cover-join').waitFor({ state: 'detached' });
-  // (The cover's own one-line join note can stay, in its closed words: the code's card, with its QR code, is what goes.)
+  await aud.locator('.cover [data-cover-code]').waitFor({ state: 'detached' });
+  // (The cover's own join card stays, in its closed words, “📱 Players’ buzzers”: the one the host asked for is what goes.)
   assert(
-    (await aud.locator('.cover .join.cover-join').count()) === 0 && (await aud.locator('.cover').count()) === 1,
+    (await aud.locator('.cover [data-cover-code]').count()) === 0 && (await aud.locator('.cover').count()) === 1,
     'seats locked while it’s up: the code’s card comes off, the cover stays, and a toast says so',
   );
   assert((await showJoin.count()) === 0, 'and 📺 Show the join code isn’t offered while nobody can join');

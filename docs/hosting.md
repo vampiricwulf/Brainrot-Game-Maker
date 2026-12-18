@@ -816,6 +816,9 @@ itself once they're all back (a cover you put up yourself with `K` stays: only t
 In one window (no audience window), where the host panel is on stream, the 📱 chip's pop-up shows **••••** in place of
 the code if you hid the join code from the stream; its **📋 Copy link** still copies the link.
 
+With phone buzzers on, ⬛ Be right back (`K`) always has the join card under its words: the QR code, the code and the
+link (“📱 Players’ buzzers” once the seats are locked), unless you hid the join code from the stream.
+
 For someone arriving late, the 📱 chip's **📺 Show the join code** puts ⬛ Be right back up with **📱 Join on your
 phone**, the QR code, the code and the link (even if you hid the join code from the stream); `Esc` takes it down, and the
 code comes off by itself if the seats lock or nobody new can join. Its **Join code on stream: ☐ in a corner** is the same

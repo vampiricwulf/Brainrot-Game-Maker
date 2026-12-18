@@ -317,15 +317,18 @@ async function pastelStage() {
     cover.left >= 120 && cover.right <= 1800 && cover.lines <= 3 && cover.size >= 100,
     `a long cover text keeps off the stage's sides, ❚❚ to its last word (x=${cover.left} to ${cover.right} of 1920), in ${cover.lines} lines at ${cover.size}px`,
   );
-  // With the tallest banner over it and the phones' join line under it, the whole card is still on the stage. (Both
+  // With the tallest banner over it and the phones' join card (its QR code, the code, the link) under it, the whole card is still on the stage. (Both
   // put in by hand: a phone room needs the buzzer server.)
   const column = await st('.cover-in').evaluate((e) => {
     const img = document.createElement('div');
     img.style.cssText = 'width: 1400px; height: 300px; flex: none';
+    img.className = e.querySelector('.cover-card').className.replace('cover-card', 'card-img');
     e.prepend(img);
     const join = document.createElement('div');
-    join.className = e.querySelector('.cover-card').className.replace('cover-card', 'cover-join');
-    join.textContent = '📱 Join on your phone: ABCD · buzz.example/ABCD';
+    join.className = e.querySelector('.cover-card').className.replace('cover-card', 'join cover-join');
+    join.innerHTML =
+      '<svg class="qr" width="200" height="200"></svg><div class="join-text"><div class="join-how">📱 Join on your phone</div>' +
+      '<div class="join-code"><b>ABCD</b></div><div class="join-link">buzz.example/ABCD</div></div>';
     e.append(join);
     const stage = document.querySelector('.stage-box .stage').getBoundingClientRect();
     const k = stage.width / 1920;
@@ -341,7 +344,7 @@ async function pastelStage() {
   });
   assert(
     column.top >= 0 && column.bottom <= 1080 && column.joinH > 20,
-    `and with a 300px banner and the join line it fits the stage (y=${column.top} to ${column.bottom} of 1080)`,
+    `and with a 300px banner and the join card it fits the stage (y=${column.top} to ${column.bottom} of 1080)`,
   );
   await host.keyboard.press('k');
   await st('.cover').waitFor({ state: 'detached' });

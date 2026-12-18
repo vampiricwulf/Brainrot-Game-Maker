@@ -388,9 +388,13 @@ try {
   await p1.getByRole('button', { name: '🎨 Change your color' }).click();
   assert((await stageBoxIn(host).locator('.plate .phone').count()) === 2, 'both plates show 📱: their phones are connected');
   await host.keyboard.press('k');
-  await stageBoxIn(host).locator('.cover-join').getByText(code).waitFor();
+  await stageBoxIn(host).locator('.cover-join .join-code').getByText(code).waitFor();
+  const coverJoin = stageBoxIn(host).locator('.cover [data-cover-join]');
+  assert(
+    (await coverJoin.getByRole('img', { name: 'QR code to join on your phone' }).count()) === 1 && /^📱 Players’ buzzers\s/.test(await coverJoin.innerText()),
+    `and on the cover card (K), with its QR code, the code and the link: “📱 Players’ buzzers”, both seats taken (${JSON.stringify(await coverJoin.innerText())})`,
+  );
   await host.keyboard.press('k');
-  assert(true, 'and on the cover card (K)');
 
   // ---------- 🔔 Test the buzzers between clues: from the 📱 pop-up, on the board (a tile opening ends it) ----------
   const chipBtn = hostPanelIn(host).locator('[aria-controls="phone-pop"]');

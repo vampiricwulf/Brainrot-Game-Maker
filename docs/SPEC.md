@@ -1132,6 +1132,8 @@ RollEvent  { id, ts, source: 'wheel' | 'dice', presetName?, result: string /* la
    under it as under any cover. It comes down with `Esc`, `K`, or by itself once every one of those phones is back
    (src/play/host/phoneaway.svelte.ts); over a cover the host put up first (`K`), only the code comes off. While nobody is
    waiting for a new code and someone new can still join (phonewords.ts roomClosed, the badge's own test), the pop-up's
+   (Any cover has that card, QR code included, while a room is up and the join code is not hidden from the stream:
+   “📱 Join on your phone”, or “📱 Players’ buzzers” once the seats are locked; smaller under a banner so the column fits.)
    top line has **📺 Show the join code** instead (one button, two names, never both): the cover with "📱 Join on your
    phone", the QR code, the code and the link (Live.coverCode 'join'; 'new' for the new code, an older app's `true` read
    as 'new'), even with the join code hidden from the stream; `Esc` or `K` takes it down, and when the seats lock or the
