@@ -12,12 +12,6 @@ How to add to it: commit the line with the change (or the merge that brings it i
 line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unreleased lines under the day's heading
 (Pacific time), and commit that with the hashes as `Changelog: …`.
 
-## Unreleased
-
-### Fixed
-
-- Adventure: with wider fonts (Linux's), the one-window 🏦 Bank's ＋ New token… box keeps its two ticks on one line, so the Bank's menu no longer scrolls with eight players at 1280×720. (8ef833d)
-
 ## 2026-12-17
 
 ### Added
@@ -55,6 +49,7 @@ line. When pushing, run `node scripts/version.mjs stamp`, which moves the Unrele
 
 ### Fixed
 
+- Adventure: with wider fonts (Linux's), the one-window 🏦 Bank's ＋ New token… box keeps its two ticks on one line, so the Bank's menu no longer scrolls with eight players at 1280×720. (8ef833d)
 - Adventure: the host box no longer scrolls sideways: not by the 2 px it always did, not when an object's card had several players picked, and not in the host notes under the stage with the audience window. (c3a250a, ba49d90)
 - Adventure, one window: the map is no longer cut at the box's foot at 1280×720, and the Objects here line and ✎ Improvise are no longer under the fold with eight players. (4ceb125, 7914fbb)
 - The full map's screen names take two lines before they are cut. (c3a250a)
