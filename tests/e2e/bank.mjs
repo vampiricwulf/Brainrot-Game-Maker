@@ -59,10 +59,10 @@ const toasted = async () => (await until(async () => (await toastsIn(page).count
 /** The pictures a game here may use, by media id: given, the game opens as a pack (.brainrot) with them. */
 const PICS = { m_ring: png(200, 40, 40), m_star: png(240, 200, 40) };
 /**
- * The classic game with these tokens (and changes), then ▶ Play and Start (no intro), in one window, until its board
- * shows (`rpg`: its RPG round, until the players are on it).
+ * The classic game with these tokens (and changes), then ▶ Play and Start (no intro), in one window (`dual`: with an
+ * audience window), until its board shows (`rpg`: its RPG round, until the players are on it).
  */
-async function play(/** @type {(game: any) => void} */ change, rpg = false) {
+async function play(/** @type {(game: any) => void} */ change, rpg = false, dual = false) {
   if (page.url().startsWith('file:')) page = await fresh();
   await page.goto(pathToFileURL(file).href);
   await addClassicRounds(page);
@@ -84,7 +84,8 @@ async function play(/** @type {(game: any) => void} */ change, rpg = false) {
   await page.getByRole('button', { name: 'Open anyway' }).click();
   await page.getByText(/^Opened “/).waitFor();
   await page.getByRole('button', { name: '▶ Play' }).click();
-  await page.locator('.mode', { hasText: 'Single window' }).click();
+  if (dual) await Promise.all([page.waitForEvent('popup'), page.locator('.mode', { hasText: 'Separate audience window' }).click()]);
+  else await page.locator('.mode', { hasText: 'Single window' }).click();
   await page.getByRole('button', { name: 'Start game ▶' }).click();
   const skip = page.getByRole('button', { name: 'Skip intro' });
   await skip.waitFor({ timeout: 5000 }).catch(() => {});
@@ -920,6 +921,79 @@ try {
     );
     assert(true, '✎ Rename…: Gus’s name box has the keys and his row is in sight');
     await page.keyboard.press('Escape');
+  }
+
+  section('A Bank that scrolls: ＋ New token… brings its box into view, the keys in its name');
+  {
+    await play((g) => {
+      tokens(g);
+      extras(g, 21);
+    });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.locator('body').click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press('Shift+B');
+    await box().waitFor();
+    await box().evaluate((b) => (b.scrollTop = b.scrollHeight));
+    await box().getByRole('button', { name: '＋ New token…' }).click();
+    const nameBox = box().locator('[data-bank-make] input[data-autofocus]');
+    await until(async () => (await inside(nameBox, box())) && (await nameBox.evaluate((b) => b === document.activeElement)), {
+      what: 'the New token box’s name in sight in the Bank, with the keys',
+    });
+    assert(true, 'the 💠 New token box’s name is in sight in the Bank, and has the keys');
+    await page.keyboard.type('Pebble');
+    await page.keyboard.press('Enter');
+    const wait = box().locator('[data-bank-wait]');
+    await wait.waitFor();
+    await until(() => inside(wait, box()), { what: 'the waiting line in sight in the Bank' });
+    assert(true, 'nobody picked: “Pebble” is ready, in sight in the Bank');
+    await page.keyboard.press('Escape');
+    await wait.waitFor({ state: 'detached' });
+    // A question the Bank asks (Ann has Mario: move to Bob?) is drawn above the list: asked with the list scrolled to
+    // Mario's line, it comes into view.
+    await name('p1').click();
+    await token('f_mario').click();
+    assertEq(await toasted(), 'Ann: Mario +1', 'Mario to Ann');
+    await name('p1').click();
+    await name('p2').click();
+    await box().evaluate((b) => {
+      const line = b.querySelector('[data-bank-token="f_mario"]');
+      if (line) b.scrollTop += line.getBoundingClientRect().top - b.getBoundingClientRect().top;
+    });
+    await token('f_mario').click();
+    const ask = box().locator('[data-bank-ask]');
+    await ask.waitFor();
+    await until(() => inside(ask, box()), { what: 'the question in sight in the Bank' });
+    assert((await words(ask)).startsWith('Ann has Mario: move to Bob?'), 'the Bank’s question (Ann has Mario: move to Bob?) is in sight in it');
+    await ask.getByRole('button', { name: 'Cancel' }).click();
+  }
+  {
+    // With an audience window the Bank's list stays while the box is open, the box above it (44 tokens: the Bank
+    // scrolls there too).
+    await play(
+      (g) => {
+        tokens(g);
+        extras(g, 41);
+      },
+      false,
+      true,
+    );
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.locator('body').click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press('Shift+B');
+    await box().waitFor();
+    await box().evaluate((b) => (b.scrollTop = b.scrollHeight));
+    await box().getByRole('button', { name: '＋ New token…' }).click();
+    const nameBox = box().locator('[data-bank-make] input[data-autofocus]');
+    await until(async () => (await inside(nameBox, box())) && (await nameBox.evaluate((b) => b === document.activeElement)), {
+      what: 'with an audience window, the New token box’s name in sight in the Bank, with the keys',
+    });
+    assert(true, 'with an audience window (the list kept below it): the 💠 New token box’s name is in sight, with the keys');
+    await page.keyboard.type('Pebble');
+    await page.keyboard.press('Enter');
+    const wait = box().locator('[data-bank-wait]');
+    await wait.waitFor();
+    await until(() => inside(wait, box()), { what: 'the waiting line in sight in the Bank' });
+    assert(true, 'and “Pebble” is ready, in sight');
   }
 
   section('One window: an NPC’s object card doesn’t list the prize viewers haven’t seen under Compare');

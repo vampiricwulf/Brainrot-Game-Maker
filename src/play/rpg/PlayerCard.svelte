@@ -482,7 +482,7 @@
     {@const a = ask}
     {@const f = a.what === 'set' ? fieldOf(a.id) : undefined}
     <!-- (Each time it asks, it comes into view in 👥 Players, which scrolls: the last card's would open below its edge.) -->
-    <div class="ask" {@attach (el) => (void ask, el.scrollIntoView({ block: 'nearest' }))}>
+    <div class="ask" {@attach (el) => (void ask, intoSight(el))}>
       {#if a.what === 'new'}
         <TokenBox
           draft={tokenDraft()}
@@ -549,6 +549,9 @@
     padding: 2px 0 2px 8px;
     font-size: 12px;
     /* (Brought into sight clear of 👥 Players' fade at its foot: lib/insight.ts.) */
+    scroll-margin-block: 4px 28px;
+  }
+  .ask {
     scroll-margin-block: 4px 28px;
   }
   /* A dragged item would go to them. */

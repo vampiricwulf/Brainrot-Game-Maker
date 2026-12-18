@@ -16,6 +16,7 @@
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
+  import { intoSight } from '../../lib/insight';
   import { toast } from '../../lib/app.svelte';
   import { textOn } from '../../lib/colors';
   import { bankAfter, bankFind, bankHolders, bankList, type BankRow } from '../../lib/bank';
@@ -402,7 +403,7 @@
   </div>
   {#if waiting}
     <!-- (data-ask: Esc in the tools row's Bank presses its ✕, as an InlineAsk's Cancel.) -->
-    <div class="wait" data-bank-wait data-ask>
+    <div class="wait" data-bank-wait data-ask {@attach (el) => intoSight(el, 300)}>
       <span>“{waiting.draft.name.trim()}” is ready: {touchScreen.on ? 'tap who gets it' : `click who gets it${inTools ? ' (1–9)' : ''}`}</span><button
         class="ghost x"
         title="Don’t make it"
@@ -412,7 +413,8 @@
     </div>
   {/if}
   {#if asked}
-    <div class="ask" data-bank-ask>
+    <!-- (In sight where the Bank scrolls, each new question too: lib/insight.ts.) -->
+    <div class="ask" data-bank-ask {@attach (el) => (void asked, intoSight(el, 300))}>
       <TokenAsk
         {game}
         {session}
@@ -427,7 +429,7 @@
     </div>
   {:else if making}
     {@const m = making}
-    <div class="ask" data-bank-ask data-bank-make>
+    <div class="ask" data-bank-ask data-bank-make {@attach (el) => intoSight(el, 300)}>
       {#key m}
         <TokenBox draft={m.draft} game={liveNames} {viewer} {heldBack} oneWindow={!dual} onmake={made} oncancel={cancelMake}>
           {#snippet who()}
@@ -550,6 +552,11 @@
   .many {
     width: 52px;
     padding: 1px 4px;
+  }
+  /* (Brought into sight clear of 👥 Players' fade at its foot: lib/insight.ts.) */
+  .ask,
+  .wait {
+    scroll-margin-block: 4px 28px;
   }
   .wait {
     display: flex;
