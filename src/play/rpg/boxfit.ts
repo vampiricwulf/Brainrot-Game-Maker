@@ -98,6 +98,15 @@ export interface BoxFitOptions {
   onfit?: (folded: { chips: string[]; objects: string[] }) => void;
 }
 
+/**
+ * What a fit was made for: the sizes, which players and objects are listed (by id) and the box's text. A run that finds
+ * the same leaves the box as it is; anything else fits it again (a walk to a screen with as many objects, and as much
+ * text, lists other objects, unfolded until they are fitted).
+ */
+export function fitKey(sizes: string, chipIds: string[], objectIds: string[], text: string): string {
+  return JSON.stringify([sizes, chipIds, objectIds, text]);
+}
+
 /** `use:boxFit` on `.rh`: keeps the rule (and `--box-h`) as the box, the window or what's in it changes. */
 export function boxFit(rh: HTMLElement, opts: BoxFitOptions = {}): { update(o: BoxFitOptions): void; destroy(): void } {
   const box = rh.closest<HTMLElement>('.mode-host');
@@ -112,7 +121,12 @@ export function boxFit(rh: HTMLElement, opts: BoxFitOptions = {}): { update(o: B
     const chipEls = [...rh.querySelectorAll<HTMLElement>('.side > [data-host-players] > [data-player-row]')];
     const objEls = [...rh.querySelectorAll<HTMLElement>('[data-objects-line] > [data-fold-item]')];
     const now = () =>
-      `${box.clientWidth}x${box.clientHeight} ${box.parentElement?.clientHeight ?? 0}/${box.parentElement?.childElementCount ?? 0} ${rh.clientWidth} ${chipEls.length}/${objEls.length} ${rh.textContent?.length ?? 0}`;
+      fitKey(
+        `${box.clientWidth}x${box.clientHeight} ${box.parentElement?.clientHeight ?? 0}/${box.parentElement?.childElementCount ?? 0} ${rh.clientWidth}`,
+        chipEls.map((el) => el.dataset.playerId ?? ''),
+        objEls.map((el) => el.dataset.foldItem ?? ''),
+        rh.textContent ?? '',
+      );
     if (now() === key) return;
     mo.disconnect();
     const lastEl = rh.querySelector<HTMLElement>('[data-last]');

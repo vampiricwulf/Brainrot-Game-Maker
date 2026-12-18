@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitLists, type FoldList } from './boxfit';
+import { fitKey, fitLists, type FoldList } from './boxfit';
 
 /** A made-up box: each part's height, summed against `room`. */
 function made(room: number, parts: { last: number; objs: number[]; chips: number[] }) {
@@ -57,5 +57,22 @@ describe('fitLists', () => {
     const r = fitLists(() => 1, null, { n: 0, show: (k) => (shown = k) }, { n: 0, show: () => {} });
     expect(r).toEqual({ last: false, objects: 0, chips: 0 });
     expect(shown).toBe(0);
+  });
+});
+
+describe('fitKey', () => {
+  it('differs for another screen with as many objects and as much text', () => {
+    // (Walking from a screen with a Key and a Map to one with a Cup and a Hat: the same counts, the same text length.)
+    const a = fitKey('400x300 600/2 380', ['p1', 'p2'], ['key', 'map'], 'Objects here: Key Map');
+    const b = fitKey('400x300 600/2 380', ['p1', 'p2'], ['cup', 'hat'], 'Objects here: Cup Hat');
+    expect(a).not.toBe(b);
+    expect(fitKey('400x300 600/2 380', ['p1', 'p2'], ['key', 'map'], 'Objects here: Key Map')).toBe(a);
+  });
+  it('differs when the players listed change, or the text, at the same lengths', () => {
+    const a = fitKey('s', ['p1', 'p2'], ['o'], 'abc');
+    expect(fitKey('s', ['p1', 'p3'], ['o'], 'abc')).not.toBe(a);
+    expect(fitKey('s', ['p1', 'p2'], ['o'], 'abd')).not.toBe(a);
+    // (Ids that join to the same string are still told apart.)
+    expect(fitKey('s', ['a b'], [], '')).not.toBe(fitKey('s', ['a', 'b'], [], ''));
   });
 });
