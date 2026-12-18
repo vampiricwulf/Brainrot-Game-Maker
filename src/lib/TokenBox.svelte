@@ -64,6 +64,8 @@
   // svelte-ignore state_referenced_locally
   let hidden = $state(start.hidden);
   let input = $state<HTMLInputElement>();
+  /** Its width, measured: one row from 560px (.wide). */
+  let w = $state(0);
 
   const draft = $derived<TokenDraft>({ ...start, name, ...(start.look === 'emoji' ? { symbol } : {}), unique, onPlates, hidden: !oneWindow && hidden });
   const problem = $derived(draftProblem(game, draft, viewer, heldBack, self));
@@ -100,7 +102,9 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="token-box" data-token-name data-token-box data-takes-esc {onkeydown}>
+<!-- (Wide, 560px or more, measured: one row, Name · its look · the ticks · the buttons. Not a container query: a size
+     container would collapse it in a pop-up that sizes to its content.) -->
+<div class="token-box" class:wide={w >= 560} bind:clientWidth={w} data-token-name data-token-box data-takes-esc {onkeydown}>
   <b class="head">{heading}</b>
   <label class="field">Name<input bind:this={input} bind:value={name} placeholder="Its name" autocomplete="off" data-autofocus /></label>
   {#if problem && problem.kind !== 'empty'}<p class="said small" class:warn={problem.kind === 'refused'} data-token-said>{problem.say}</p>{/if}
@@ -138,7 +142,7 @@
       >
     {/if}
   </div>
-  {@render who?.()}
+  {#if who}<div class="whoslot">{@render who()}</div>{/if}
   <div class="row">
     <button class="small primary" disabled={off} title={off ? problem?.say : 'Enter'} onclick={make}>{used ? `Use ${used.name}` : ok}</button>
     <button class="small" onclick={oncancel} title="Esc">Cancel</button>
@@ -190,6 +194,31 @@
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
+  }
+  /* Where it has the width (👥 Players, the one-window Bank): its heading, what it says and who gets it each a line, then
+     one line: Name (22em at most) · its look · the ticks · the buttons. */
+  .token-box.wide {
+    display: grid;
+    /* (The ticks keep 19em: the two ticks on one line and the one-window 🔒 line on two, not five. The Name box takes
+       up to its 22em from what is left.) */
+    grid-template-columns: minmax(8em, 22em) auto minmax(19em, 1fr) auto;
+    align-items: end;
+    gap: 6px 12px;
+  }
+  .wide > :is(.head, .said, .whoslot) {
+    grid-column: 1 / -1;
+  }
+  .wide > :is(.said, .whoslot) {
+    order: 1;
+  }
+  .wide > :is(.field, .look, .ticks, .row) {
+    order: 2;
+  }
+  .wide .ticks {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    align-items: center;
   }
   /* A finger's size on a touch screen. */
   @media (pointer: coarse) {

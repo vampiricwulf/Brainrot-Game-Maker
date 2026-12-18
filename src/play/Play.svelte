@@ -1271,7 +1271,9 @@
       const r = el.getBoundingClientRect();
       panelBox = { top: r.top, left: r.left, width: r.width, height: r.height };
     };
-    // After the panel is back.
+    // Now, so a box over the panel (👥 Players) never paints with its full-window layout first; and after the panel is
+    // back (read returns while it isn't there).
+    read();
     const raf = requestAnimationFrame(read);
     window.addEventListener('resize', read);
     return () => {
@@ -9416,7 +9418,9 @@
     aspect-ratio: 16 / 9;
     max-height: 75%;
   }
-  /* Under the stage, the host info reads across in columns (a wide, short strip), not one long empty column. */
+  /* Under the stage, the host info reads across in columns (a wide, short strip), not one long empty column. The
+     columns are on its .flow, which has no height limit: they balance and grow down, and the strip scrolls down, never
+     sideways (a multi-column box of a fixed height sends its extra columns sideways). */
   .side > .stage-area.dual > :global(.info) {
     width: auto;
     flex: 1;
@@ -9424,13 +9428,20 @@
     border-left: none;
     border-top: 1px solid var(--border);
     display: block;
-    columns: 260px;
-    column-fill: auto;
-    column-gap: 24px;
-    overflow: auto hidden;
+    overflow: hidden auto;
   }
-  .side > .stage-area.dual > :global(.info > *) {
+  .side > .stage-area.dual > :global(.info > .flow) {
+    display: block;
+    columns: 260px;
+    column-gap: 24px;
+    overflow-wrap: anywhere;
+  }
+  .side > .stage-area.dual > :global(.info > .flow > *) {
     break-inside: avoid;
+    margin-bottom: 4px;
+  }
+  .side > .stage-area.dual > :global(.info > .flow > .label) {
+    break-after: avoid;
   }
   /* Beside the pointer, like a dragged file: what's under the pointer stays in sight. */
   .drag-ghost {

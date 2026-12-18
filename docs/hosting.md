@@ -139,9 +139,11 @@ The panel keeps the same layout in every round:
 2. **Score chips** for each player, in every round: the player's number key and name (a click selects them, another
    lets them go), their score (a click sets it), and in a clue ✔ / ✘. A right-click (a long press on a touch screen)
    opens the player's menu. Who picks next, or in a board game or an adventure that takes turns whose turn it is,
-   wears a ★. In a board game they're right under the status line, with the round's box under them; in an RPG round
-   they're the first thing in its box's right half, beside the pad and the map. With many players they scroll in their
-   own box, two rows in sight (four in the audience window's column, one when the window is short).
+   wears a ★. In a board game they're right under the status line, with the round's box under them; with many players
+   they scroll in their own box, two rows in sight (four in the audience window's column, one when the window is
+   short). In an RPG round they're beside the pad and the map, with the Objects here line beside them (or under them
+   where the box is narrow); what doesn't fit the box's height folds behind **＋N more ▾**, which opens the rest in a
+   box below it (ringed in yellow while one of them is selected). Each chip keeps its name and score whole.
 3. **The action row** for this moment, with the **blue button** at its right.
 4. **Tools**: 🎲 Dice, 🎡 Wheel, 🏁 Roll-off, 🤫 Cards, 🎭 Deal…, 🏅 Rank, 🛒 Shop… (a game with shops) and the
    🏦 chip (the 🏦 Bank: every token, see below), and **🔇 Stop sounds** (`Shift+M`) whenever something in Playing now is playing: it
@@ -325,7 +327,8 @@ words and color), or on the stage from a picture's menu (**🙈 Hide it under a 
 - **`Q`** (**👁 Show next** in the stage's menu) shows the next one still hidden, in the order of their cards (1, then
   2, then 3…): one key a reveal.
 - **✨ Show all**, in that row or the stage's menu, shows the rest at once; **🙈 Hide them all again** puts them back.
-- In an RPG round the hidden objects of the screen you follow are on the box's **Objects here** line, dashed, each
+- In an RPG round the hidden objects of the screen you follow are on the box's **Objects here** line (or behind its
+  **＋N more ▾** when the box is short), dashed, each
   with its own **👁** (**🙈** once shown, to hide it again) and **✨ Show all** at the line's end, for the line's own
   hidden objects alone: by name, or "🙈 Hidden object 1" in one window. In split view the other parties' screens' hidden
   objects stay in this row, whose ✨ Show all and 🙈 Hide them all again leave the line's objects alone. `Q` works on
@@ -338,7 +341,7 @@ words and color), or on the stage from a picture's menu (**🙈 Hide it under a 
   it: the check asks about each instead. Hiding it again closes its Rank row. (RPG screens and board spaces have no 🏅.)
 - With the audience window open, your copy of the stage shows the covered ones faded, with a 🙈 label. In a single
   window you see what viewers see (a hidden one isn't there to click: use the 🙈 Hidden here row, or in an RPG round the
-  Objects here line), and you can't edit a
+  Objects here line and its ＋N more ▾), and you can't edit a
   covered one until you uncover it.
 
 **A reveal board**: make a tile whose slide holds covered pictures (cards 1, 2, 3…), and make its **Type** 📽️ **Just
@@ -537,7 +540,8 @@ The tools row works at any time, in any round:
   pictures, order, phones, removing a player and ＋ Add player) folds behind **✎ Edit players** at its top: closed to
   start, then as you last left it on this computer. ✎ Rename… on a player's menu (or `F2` on their row) opens it for
   that time. `I` opens 👥 Players at the selected player's card; `Esc` closes it. `Shift+I` puts the selected player's
-  sheet on screen (again: the next selected, then off). A player's chip's menu has **👥 Their sheet** to open 👥 Players
+  sheet on screen (again: the next selected, then off). With many tokens the sheet puts them in columns and makes the
+  lines smaller so all of them show. A player's chip's menu has **👥 Their sheet** to open 👥 Players
   at theirs. At the top of 👥 Players, **🏦 The game** has the game's own tokens, then the **🏦 Bank**, folded
   ("▸ 🏦 Bank: give a token"; open or closed as you last left it on this computer), and **Convert** turns score into any
   token the players hold (or back) for the players you pick, as one step.
@@ -869,8 +873,13 @@ out until you take the cards back, deal a new one or end it, whatever round you'
 
 ![An RPG round](screenshots/play-rpg.png)
 
-The host panel's RPG box has the parties, **🗺 Map** on stream, a movement pad, a minimap, and a line of the players'
-names (**🛒 Shop…** is on the tools row).
+The host panel's RPG box has the movement pad and the minimap down its left side, the box's height, and beside them the
+top row (where the party is, **📝 Notes**, the parties, **🗺 Map** on stream), the selection line, the players' chips
+and the Objects here line (**🛒 Shop…** is on the tools row). In one window **📝 Notes** holds the screen's and the
+round's notes: its tooltip shows them, a click opens them whole (`Esc` or a click outside closes them). The selection
+line says how many are selected, "Selected: 3 players · 1 object", the names in its tooltip, with ✕ to clear it
+(`Esc`). A screen clicked on the minimap gets a row of its own: its name, 📍 Move … here, Only selected and Cancel.
+Nothing in the box scrolls sideways or ends in "…".
 
 - **Move the party** with the pad, the arrow keys, the numpad (NumLock off: with it on, its digits pick players) or
   `Alt`+arrows. The minimap expands to the full map
@@ -891,7 +900,7 @@ names (**🛒 Shop…** is on the tools row).
   its card or selected, go to whose turn it is when they're on that screen ("For whose turn it is"), and a shop or a
   score card with nobody chosen starts on them. Leaving the round stays its own click.
 - **Player cards** (`I`, or **👥 Their sheet** on a player's chip's menu: in 👥 Players, under each row) show tokens and
-  stats. Drag a player's chip onto a party's button to have them join it. In one window a 🔒
+  stats. 👥 Players opens at that player's row. Drag a player's chip onto a party's button to have them join it. In one window a 🔒
   token's or stat's name and value wait for the card's **🫣 Peek**, held (viewers see them then too: until then it
   reads "🔒 Token 1" or "🔒 Stat 1" with its value as •••, numbered the same in its **＋ Give a token…** list; a token's 🔒
   asks to reveal it to viewers, by that number). Its steps say
@@ -901,9 +910,10 @@ names (**🛒 Shop…** is on the tools row).
   step and what it tells you: no name, no number; so does converting score to or from a 🔒 token, and picking up a pile
   of one ("Ann can't take more of that" when they're at its max). The plates (and the cards), the player sheet and the
   avatars never show a 🔒 token or stat.
-- **Objects**: click one on the stage for its card, or right-click for its menu (in one window the card opens under the
-  players' chips, over the Objects here line and the tools row, so nothing in the round's box moves and the pad, the map
-  and the chips stay in reach). The card leads with its buttons: its title, who they're for, then the buttons; its
+- **Objects**: click one on the stage for its card, or right-click for its menu (the card opens over the round's box
+  and the tools row, wide and short, so nothing in the box moves under it; with the audience window, over the host
+  notes under the stage. Its top row has its name, 🙈 Hide, 💠 Make it a token and 🗑 Remove; ⚖ Compare opens the
+  players' stats beside its own). The card leads with its buttons: its title, who they're for, then the buttons; its
   name box, its class, **✎ Edit** and **💾 Keep for next time** wait behind **✎** at its title's end. While its own
   💬 Talk or 🛒 Shop is on the stage the card is just its title, and it opens again after. Both hold the same actions,
   such as picking up, going through a door, talking or shopping. ▶ Run all runs the rest, not 💬 Talk or 🛒 Shop (nor a door's

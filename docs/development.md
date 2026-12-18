@@ -112,6 +112,7 @@ tests. Each takes where to look (a page, a locator or a frame) and `locator()`'s
 | `playerRowsIn` | `data-player-row` | `.panel .p` |
 | `awardRowIn` | `data-award-row` | `.panel .award` |
 | `toolsRowIn` | `data-tools-row` | `.panel .toolsrow` |
+| `rpgBoxIn` | `data-rpg-box` | `.mode-host.rpgbox` (an adventure's box) |
 | `confirmStrip` | `data-confirm-strip` | `.panel .confirm` |
 | `boardIn` | `data-board` | `.board` |
 | `boardTilesIn` | `data-board-tile` | `.board .tile` |

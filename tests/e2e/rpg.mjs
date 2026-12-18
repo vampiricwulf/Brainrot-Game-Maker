@@ -67,6 +67,25 @@ const where = () => page.locator('.rh .where').innerText();
 const toast = () => toastsIn(page).innerText();
 
 /**
+ * An object's button in the RPG box: on the Objects here line, or, folded there (the box fits its height: "＋N more ▾"),
+ * in the list that button opens.
+ * @param {import('playwright-core').Page} page
+ * @param {string | RegExp} name
+ * @param {boolean} [exact]
+ */
+async function objIn(page, name, exact = false) {
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const find = () => page.locator('.rh [data-objects-line]').getByRole('button', { name, exact });
+  if (await find().count()) return find().first();
+  const more = page.locator('.rh [data-objects-more]');
+  if (await more.isVisible()) {
+    await more.click();
+    await page.locator('[data-objects-more-list]').waitFor();
+  }
+  return find().first();
+}
+
+/**
  * One window (viewers see the host panel): a player's card keeps 🔒 host-only tokens' names and counts off it (they are
  * "🔒 Token N", numbered in the game's order, and "•••"), and off the steps' words, until 🫣 Peek; with the audience
  * window, the card shows them as before.
@@ -203,9 +222,7 @@ async function secretCard() {
         ].join(' | ');
       });
     const masked = await shown();
-    const last = await hostPanelIn(p)
-      .getByRole('button', { name: /^Last:/ })
-      .innerText();
+    const last = ((await hostPanelIn(p).locator('[data-last]').textContent()) ?? '').trim();
     assert(
       !masked.includes('Cursed ring') &&
         !masked.includes('Doom') &&
@@ -234,9 +251,7 @@ async function secretCard() {
     await p.keyboard.press('Control+z');
     await p.keyboard.press('Control+z');
     await p.waitForTimeout(200);
-    const undone = await hostPanelIn(p)
-      .getByRole('button', { name: /^Last:/ })
-      .innerText();
+    const undone = ((await hostPanelIn(p).locator('[data-last]').textContent()) ?? '').trim();
     assert(
       !undone.includes('Cursed ring') && undone.includes('Ann’s tokens changed'),
       `one window: the step giving the ring says “Ann’s tokens changed” (${undone})`,
@@ -277,9 +292,7 @@ async function secretCard() {
     );
     await shopTc.getByRole('button', { name: /^🔒 Token 3 ·/ }).click();
     await p.waitForTimeout(200);
-    const boughtStep = await hostPanelIn(p)
-      .getByRole('button', { name: /^Last:/ })
-      .innerText();
+    const boughtStep = ((await hostPanelIn(p).locator('[data-last]').textContent()) ?? '').trim();
     const boughtToast = await toastsIn(p).innerText();
     assert(
       ![boughtStep, boughtToast].some((t) => t.includes('Dragon gem')) && boughtStep.includes('Ann buys a token'),
@@ -298,9 +311,7 @@ async function secretCard() {
     await conv.getByLabel('Amount to convert').fill('5');
     await conv.getByRole('button', { name: '🔒 Token 1 → Score' }).click();
     await p.waitForTimeout(200);
-    const converted = await hostPanelIn(p)
-      .getByRole('button', { name: /^Last:/ })
-      .innerText();
+    const converted = ((await hostPanelIn(p).locator('[data-last]').textContent()) ?? '').trim();
     assert(
       !converted.includes('Doom') && converted.includes('a token changed') && !/\b3\b/.test((await shown()).replace(/🔒\s*Token \d+/g, '')),
       `one window: converting a host-only token says "a token changed", not it nor how much is left (${converted})`,
@@ -312,9 +323,7 @@ async function secretCard() {
     await p.getByRole('menu').getByRole('menuitem', { name: '▶ Spend or use' }).click();
     await p.waitForTimeout(300);
     assert(!(await ann.locator('.ia').count()), 'one window: ▶ Spend or use spends at once, with no question in the card');
-    const used = await hostPanelIn(p)
-      .getByRole('button', { name: /^Last:/ })
-      .innerText();
+    const used = ((await hostPanelIn(p).locator('[data-last]').textContent()) ?? '').trim();
     const said = await toastsIn(p).innerText();
     await closeCards();
     await p.keyboard.press('l');
@@ -439,7 +448,7 @@ async function scoreCards() {
     await p.locator('.rh').waitFor();
     // Old chest's “Halve score”: pressed, its card waits under the object's card (for whoever is here), nothing given yet.
     // (Its +$400 first, so there's a score to halve.)
-    await p.locator('.rh .objs button', { hasText: 'Old chest' }).click();
+    await (await objIn(p, 'Old chest')).click();
     const chest = p.getByRole('dialog', { name: 'Object: Old chest' });
     await chest.waitFor();
     // (Its +$400 "Host picks who", nobody picked or selected: it reads → ? and asks; 0 is Everyone here, HOST-UX-SPEC 4.3.)
@@ -462,7 +471,7 @@ async function scoreCards() {
     await chest.waitFor({ state: 'detached' });
     // One window: the hidden Trap's card is headed “A hidden object”, never its name. (Its object card keeps its name
     // and buttons behind 🫣 Peek; the score card stays headed “A hidden object” with Peek on.)
-    await p.locator('.rh .objs button', { hasText: 'Hidden object' }).click();
+    await (await objIn(p, 'Hidden object')).click();
     const trap = p.getByRole('dialog', { name: /^Object: / });
     await trap.waitFor();
     await trap.getByRole('button', { name: '🫣 Peek', exact: true }).click();
@@ -601,7 +610,7 @@ async function turnsTaken() {
     await p.keyboard.press('n');
     await until(async () => (await banner.innerText()).trim() === 'Bob’s turn');
     // The chest's +$400 (Host picks who), nobody picked: Bob's, whose turn it is.
-    await p.locator('.rh .objs button', { hasText: 'Old chest' }).click();
+    await (await objIn(p, 'Old chest')).click();
     const chest = p.getByRole('dialog', { name: 'Object: Old chest' });
     await chest.waitFor();
     const forWords = await chest.locator('.row.who').innerText();
@@ -731,7 +740,7 @@ async function handGives() {
     assert((await objs()).includes('Mario') && (await objs()).includes('Gold pile'), `Mario's pile and the Gold lie on the screen (${await objs()})`);
     // The Chest's Crown +1, nobody picked (Ann and Bob both here): it reads → ?, asks on its card, and gives nobody
     // the Crown (HOST-UX-SPEC 4.3: nobody to go to, it asks who; no longer everyone here, then the one-of-a-kind ask).
-    await p.locator('.rh .objs button', { hasText: 'Chest' }).click();
+    await (await objIn(p, 'Chest')).click();
     const chest = p.getByRole('dialog', { name: 'Object: Chest' });
     await chest.waitFor();
     const crownBtn = chest.getByRole('button', { name: 'Crown +1 → ?', exact: true });
@@ -1074,22 +1083,30 @@ async function bigWorld() {
   await host.keyboard.press('ArrowUp');
   await host.waitForTimeout(800);
   assert(!southOf.includes('Village') && (await there()).includes('Village'), `the arrow keys move the party (↓ to ${southOf}, ↑ back)`);
-  // The RPG box, the pad first: the selection line, then the pad and the minimap with the box's right half beside them:
-  // the players' chips first, then the Objects here line with ✎ Improvise's button at its end, then its tools (open until
-  // the host folds them, so ✎ Edit screen is in sight) (HOST-UX-SPEC 4.2).
+  // The RPG box, the pad first: the pad and the minimap (first in the markup, so first in Tab's order), then the rest
+  // (the selection line among it), the players' chips, then the Objects here line with ✎ Improvise's button at its end,
+  // then its tools (open until the host folds them, so ✎ Edit screen is in sight) (HOST-UX-SPEC 4.2).
   const rhParts = await host
-    .locator('.rh')
-    .evaluate((r) => [...r.children].flatMap((c) => ('rpgSel' in c.dataset ? ['sel'] : c.classList.contains('main') ? ['pad'] : [])));
+    .locator('.rh > .lay')
+    .evaluate((r) =>
+      [...r.children].flatMap((c) =>
+        c.classList.contains('nav') ? ['pad'] : c.classList.contains('rest') ? (c.querySelector('[data-rpg-sel]') ? ['rest+sel'] : ['rest']) : [],
+      ),
+    );
   const sideParts = await host
     .locator('.rh .side')
     .evaluate((r) =>
       [...r.children].flatMap((c) =>
-        'hostPlayers' in c.dataset ? ['chips'] : 'objectsLine' in c.dataset ? ['objects'] : 'improvise' in c.dataset ? ['improvise'] : [],
+        'hostPlayers' in c.dataset
+          ? ['chips']
+          : c.classList.contains('things')
+            ? [...c.children].flatMap((t) => ('objectsLine' in t.dataset ? ['objects'] : 'improvise' in t.dataset ? ['improvise'] : []))
+            : [],
       ),
     );
   const improvToggle = host.locator('.rh [data-objects-line]').getByRole('button', { name: /✎ Improvise/ });
   assert(
-    rhParts.join() === 'sel,pad' && sideParts.join() === 'chips,objects,improvise' && (await improvToggle.getAttribute('aria-expanded')) === 'true',
+    rhParts.join() === 'pad,rest+sel' && sideParts.join() === 'chips,objects,improvise' && (await improvToggle.getAttribute('aria-expanded')) === 'true',
     `the RPG box: the pad first, the chips, Objects here with ✎ Improvise at its end, its tools open (${rhParts.join()} · ${sideParts.join()})`,
   );
   // Folded, one line (its ✎ Edit screen gone); a click opens it again, in the same place.
@@ -1193,7 +1210,7 @@ async function bigWorld() {
   // Picking up with two players picked: the first one picks it up, and the button says so.
   await host.keyboard.press('1');
   await host.keyboard.press('2');
-  await host.locator('.rh .objs button', { hasText: 'Gold pile' }).click();
+  await (await objIn(host, 'Gold pile')).click();
   const pick = host.getByRole('dialog', { name: 'Object: Gold pile' }).getByRole('button', { name: /picks up/ });
   assert(
     (await pick.innerText()) === '✋ Ann picks up 10 of 12 🪙 Gold',
@@ -1208,7 +1225,7 @@ async function bigWorld() {
   // Ann is at her most (🪙15) now: with nobody picked, the next pile goes to the first one here with room. Picking her
   // anyway says she can't carry more, and the card stays open to pick someone else.
   await host.keyboard.press('Escape');
-  await host.locator('.rh .objs button', { hasText: 'Coin heap' }).click();
+  await (await objIn(host, 'Coin heap')).click();
   const heap = host.getByRole('dialog', { name: 'Object: Coin heap' });
   const heapPick = heap.getByRole('button', { name: /picks up/ });
   assert(
@@ -1224,7 +1241,7 @@ async function bigWorld() {
 
   // Its menu (a right-click in the list, or on the stage) starts with its card's buttons, in the card's words: then 🗂 Open
   // its card, ✎ Edit, Hide or Reveal, and 🗑 Remove last (with no key: Delete takes off only the object whose card is open).
-  await host.locator('.rh .objs button', { hasText: 'Riddle cat' }).click({ button: 'right' });
+  await (await objIn(host, 'Riddle cat')).click({ button: 'right' });
   const catMenu = await menuLines(host);
   assert(
     catMenu[0] === '# Riddle cat' &&
@@ -1237,7 +1254,7 @@ async function bigWorld() {
   await host.keyboard.press('Escape');
   await openMenu(host).waitFor({ state: 'detached' });
   // A question pop-up (the Riddle cat's): the host sees its answer before it's revealed, viewers don't.
-  await host.locator('.rh .objs button', { hasText: 'Riddle cat' }).click();
+  await (await objIn(host, 'Riddle cat')).click();
   // With its card open, its menu (here from the stage: the list gives way to the card) shows the Delete key on 🗑 Remove
   // (the key takes off the object whose card is open).
   await stageBoxIn(host).locator('.rpg .hit[data-object="el_cat"]').click({ button: 'right' });
@@ -1377,11 +1394,12 @@ async function bigWorld() {
   await toastsIn(host, { hasText: 'Ann drops 12 🪙 Gold' }).waitFor();
   for (let i = 0; i < 3 && (await cardsWin.count()); i++) await host.keyboard.press('Escape');
   await cardsWin.waitFor({ state: 'detached' });
-  const dropped = host.locator('.rh .objs button', { hasText: '12 🪙 Gold' });
-  await dropped.waitFor();
+  // (On the line, or folded behind its “＋N more ▾”: there all the same.)
+  const dropped = host.locator('.rh .objs > [data-fold-item] button.obj', { hasText: '12 🪙 Gold' });
+  await dropped.waitFor({ state: 'attached' });
   await aud.locator('.rpg', { hasText: '12 🪙 Gold' }).waitFor();
   assert((await goldOf(0)) === '3', `⬇ Drop here takes the Gold off Ann (🪙${await goldOf(0)}) and puts a pile by her that viewers see`);
-  await dropped.click();
+  await (await objIn(host, '12 🪙 Gold')).click();
   const pile = host.getByRole('dialog', { name: 'Object: 12 🪙 Gold' });
   await pile.locator('.who').getByRole('button', { name: 'Bob' }).click();
   const pilePick = pile.getByRole('button', { name: /picks up/ });
@@ -1402,7 +1420,7 @@ async function bigWorld() {
   assert((await goldOf(0)) === '15', 'and Ctrl+Z again takes the pile away, Ann’s Gold back in her purse');
 
   // The Pot's pile: whoever picks it up, it goes into the game's Pot.
-  await host.locator('.rh .objs button', { hasText: 'Pot pile' }).click();
+  await (await objIn(host, 'Pot pile')).click();
   const potPick = host.getByRole('dialog', { name: 'Object: Pot pile' }).getByRole('button', { name: /picks up/ });
   assert((await potPick.innerText()).endsWith(' picks up 50 🏦 Pot'), `a pile of the game's token can be picked up (${await potPick.innerText()})`);
   await potPick.click();
@@ -1484,7 +1502,8 @@ async function bigWorld() {
   await host.keyboard.press('Numpad2');
   await host.waitForTimeout(800);
   await host.locator('.rpg .hit[data-object="el_trap"]').click();
-  // At 1280×720 the card opens with the pad and the minimap still in sight, and they stay pinned scrolled to its foot.
+  // At 1280×720 (the audience window) the card opens over the host notes under the stage copy: the pad and the minimap
+  // stay in sight in the box, which nothing moves.
   const padSeen = () =>
     host.locator('.rh .pad').evaluate((p) => {
       let b = p.parentElement;
@@ -1496,9 +1515,13 @@ async function bigWorld() {
       const sel = document.querySelector('.rh [data-rpg-sel]').getBoundingClientRect();
       return r.top >= v.top - 1 && r.bottom <= v.bottom + 1 && m.top >= v.top - 1 && sel.top >= v.top - 1 && sel.bottom <= r.top + 1;
     });
-  assert(await padSeen(), 'an object’s card opens with the pad and the minimap in sight');
-  await host.getByRole('dialog', { name: 'Object: Trap' }).getByRole('button', { name: '🗑 Remove' }).scrollIntoViewIfNeeded();
-  assert(await padSeen(), 'scrolled to the card’s foot, the pad and the minimap stay pinned in sight, the selection line above them');
+  assert(await padSeen(), 'an object’s card opens with the pad and the minimap in sight, the selection line above them');
+  const overInfo = await host.locator('[data-over-tools]').evaluate((c) => {
+    const r = c.getBoundingClientRect();
+    const i = document.querySelector('[data-host-info]').getBoundingClientRect();
+    return r.left >= i.left && r.top >= i.top && r.right <= i.right && r.bottom <= i.bottom;
+  });
+  assert(overInfo, 'the card lies over the host notes under the stage copy');
   await host.getByRole('dialog', { name: 'Object: Trap' }).getByRole('button', { name: 'HP −3' }).click();
   assert((await said()) === 'Trap: HP −3: Ann & Bob', `the Trap’s party button hurts the party at the Trap, not the one viewers follow (${await said()})`);
   await host.waitForTimeout(300);
@@ -1530,7 +1553,7 @@ async function bigWorld() {
   await host.locator('.rh .party', { hasText: 'Party 1' }).click();
   await host.keyboard.press('g');
   await host.waitForTimeout(300);
-  await host.locator('.rh .objs button', { hasText: 'Dungeon door' }).click();
+  await (await objIn(host, 'Dungeon door')).click();
   await host.getByRole('button', { name: '🚪 Go through (party)' }).click();
   await host.waitForTimeout(500);
   assert((await there()).includes('Dungeon 1') && (await cues(aud)).includes('doorway'), 'through the door, with the Doorway sound');
@@ -1684,7 +1707,14 @@ async function boxSelect() {
     if (!hold) await p.mouse.up();
   }
   const line = (p) => p.locator('.rh [data-rpg-sel]');
-  const says = (p, words) => line(p).filter({ hasText: words }).waitFor();
+  /** The selection line says a count; who and what are its tooltip ("Ann, Bob · Sword · drag one…"): `words` is that. */
+  const selTip = async (p) =>
+    (await line(p)
+      .locator('.words')
+      .first()
+      .getAttribute('title')
+      .catch(() => null)) ?? '';
+  const says = (p, words) => until(async () => (await selTip(p)).startsWith(`${words} · `), { what: `the selection line says ${words}` });
   const again = (p) => line(p).getByRole('button', { name: '↩ Select them again' });
   const av = (p, id) => stageBoxIn(p).locator(`.rpg .avatar[data-player-id="${id}"]`);
   const hitBox = (p, id) => stageBoxIn(p).locator(`.rpg .hit[data-object="${id}"]`).boundingBox();
@@ -1734,7 +1764,7 @@ async function boxSelect() {
       viewers: await aud.locator('.band, .picked, .outlined').count(),
     };
     await host.mouse.up();
-    await says(host, 'Selected: Ann, Bob · Sword —');
+    await says(host, 'Ann, Bob · Sword');
     const ringed = await stageBoxIn(host)
       .locator('.rpg .hit.picked')
       .evaluateAll((l) => l.map((e) => e.dataset.object));
@@ -1747,7 +1777,7 @@ async function boxSelect() {
     await box(host, [1450, 200], [1700, 450]);
     await stageBoxIn(host).locator('.rpg .hit[data-object="el_door"]').click();
     await host.keyboard.up('Shift');
-    await says(host, 'Selected: Ann, Bob · Sword, Gold pile, Door —');
+    await says(host, 'Ann, Bob · Sword, Gold pile, Door');
     assert(true, 'Shift+drag from an empty spot adds to what’s selected, and Shift+click adds the door a box leaves out');
     // A click on an empty spot clears it all; ↩ Select them again brings it back.
     const empty = await at(host, 1750, 120);
@@ -1755,17 +1785,15 @@ async function boxSelect() {
     await again(host).waitFor();
     assert(!(await line(host).innerText()).includes('Selected:'), 'a click on an empty spot clears the selection');
     await again(host).click();
-    await says(host, 'Selected: Ann, Bob · Sword, Gold pile, Door —');
+    await says(host, 'Ann, Bob · Sword, Gold pile, Door');
     assert(true, '↩ Select them again brings it all back');
     // Esc while drawing: the box replaced the selection as it went; the selection is as it was.
     await box(host, [1450, 150], [1800, 450], { hold: true });
-    // (Only the Gold pile: the line's text starts after the space Svelte leaves before its words.)
-    await line(host)
-      .filter({ hasText: /^\s*Selected: Gold pile —/ })
-      .waitFor();
+    // (Only the Gold pile.)
+    await says(host, 'Gold pile');
     await host.keyboard.press('Escape');
     await host.mouse.up();
-    await says(host, 'Selected: Ann, Bob · Sword, Gold pile, Door —');
+    await says(host, 'Ann, Bob · Sword, Gold pile, Door');
     assert((await stageBoxIn(host).locator('.rpg .band').count()) === 0, 'Esc while drawing a box puts back what was selected (the box had replaced it live)');
 
     // ---- One window ----
@@ -1789,7 +1817,7 @@ async function boxSelect() {
       });
     });
     await host.mouse.up();
-    await says(host, 'Selected: Ann, Bob · Sword —');
+    await says(host, 'Ann, Bob · Sword');
     const stayed = await host.evaluate(() => window.__outlinesGone);
     assert(
       held.band === 1 && held.outlined === 3 && !held.rings && stayed >= 1200,
@@ -1798,7 +1826,7 @@ async function boxSelect() {
     // A press on the 🔒 locked rug under them draws a box (the rug doesn't move, no card opens).
     const rug = await hitBox(host, 'el_rug');
     await box(host, [570, 800], [900, 640]);
-    await says(host, 'Selected: Ann, Bob —');
+    await says(host, 'Ann, Bob');
     assert(
       JSON.stringify(await hitBox(host, 'el_rug')) === JSON.stringify(rug) && !(await host.getByRole('dialog', { name: 'Object: Rug' }).count()),
       'a press on the 🔒 locked rug under the players draws a box: Ann and Bob, the rug left where it is',
@@ -1806,13 +1834,14 @@ async function boxSelect() {
     // A box over the secret Chest catches nothing (it isn't on the stage), and Objects here numbers it.
     await box(host, [1550, 650], [1800, 850]);
     await again(host).waitFor();
-    const objs = await host.locator('.rh .objs').innerText();
+    // (Its text, the folded objects too: the box may have folded some behind “＋N more ▾”.)
+    const objs = (await host.locator('.rh .objs').textContent()) ?? '';
     assert(
       !(await line(host).innerText()).includes('Selected:') && !objs.includes('Chest') && objs.includes('🙈 Hidden object 1'),
       `one window: a box over the secret Chest catches nothing, and Objects here doesn’t name it (${objs.replace(/\s+/g, ' ')})`,
     );
     // Its menu there offers no ✎ Edit (the live editor would list the Chest by name, on stream), as its card keeps it behind 🫣 Peek.
-    await host.locator('.rh .objs').getByRole('button', { name: '🙈 Hidden object 1', exact: true }).click({ button: 'right' });
+    await (await objIn(host, '🙈 Hidden object 1', true)).click({ button: 'right' });
     const hiddenMenu = (await host.getByRole('menu').getByRole('menuitem').allInnerTexts()).map((t) => t.split('\n')[0]);
     await host.keyboard.press('Escape');
     assert(
@@ -1832,11 +1861,11 @@ async function boxSelect() {
     );
     // Pressing one of a selected group outlines it all before it moves; one Ctrl+Z puts the whole move back.
     await again(host).click();
-    await says(host, 'Selected: Ann, Bob —');
+    await says(host, 'Ann, Bob');
     await stageBoxIn(host)
       .locator('.rpg .hit[data-object="el_sword"]')
       .click({ modifiers: ['Shift'] });
-    await says(host, 'Selected: Ann, Bob · Sword —');
+    await says(host, 'Ann, Bob · Sword');
     const sword = await hitBox(host, 'el_sword');
     const ann = await av(host, 'p1').boundingBox();
     await host.mouse.move(ann.x + ann.width / 2, ann.y + ann.height / 2);
@@ -1867,7 +1896,7 @@ async function boxSelect() {
     await host.keyboard.down('Alt');
     await box(host, [875, 680], [600, 780]);
     await host.keyboard.up('Alt');
-    await says(host, 'Selected: Ann, Bob —');
+    await says(host, 'Ann, Bob');
     assert(
       JSON.stringify(await av(host, 'p2').boundingBox()) === JSON.stringify(bob) && (await host.evaluate(() => window.__altKept)) === true,
       'Alt+drag from a player draws a box (Bob isn’t dragged), and Alt’s keyup stays in the page',
@@ -1884,7 +1913,7 @@ async function boxSelect() {
     await openMenu(host).getByRole('menuitem', { name: '▭ Select in a box' }).click();
     const annNow = await av(host, 'p1').boundingBox();
     await box(host, [650, 680], [900, 780]);
-    await says(host, 'Selected: Ann, Bob —');
+    await says(host, 'Ann, Bob');
     assert(
       JSON.stringify(await av(host, 'p1').boundingBox()) === JSON.stringify(annNow),
       '▭ Select in a box: the next drag from Ann draws a box instead of moving her',
@@ -1946,7 +1975,7 @@ async function boxSelect() {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     };
     await tp.keyboard.press('1');
-    await says(tp, 'Selected: Ann —');
+    await says(tp, 'Ann');
     // (From well clear of the Sword: a finger pressed just beside a thing is taken as on it, as the browser adjusts a touch.)
     await touch([
       [800, 220],
@@ -1954,7 +1983,7 @@ async function boxSelect() {
       [960, 380],
       [1060, 460],
     ]);
-    await says(tp, 'Selected: Ann · Sword —');
+    await says(tp, 'Ann · Sword');
     assert(true, 'a touch screen: a box adds to what’s selected (Ann, then the Sword)');
     await touch([[1750, 120]]);
     await again(tp).waitFor();
@@ -2180,7 +2209,7 @@ async function hiddenLooks() {
     await until(async () => (await rpg.locator('.cover-card').count()) === 0, 'viewers see it, not its card');
     // 💬 Talk on the hidden Mist chest (🫣 Peek on its card): the pop-up's box and the moment's heading (the stage's
     // menu) call it “🙈 Hidden object 2”, never its name; 👁 Shown, both name it.
-    await hostPanelIn(p).locator('.rh .objs').getByRole('button', { name: '🙈 Hidden object 2', exact: true }).click();
+    await (await objIn(p, '🙈 Hidden object 2', true)).click();
     // (Its card's name is its title: the alias, its name while 🫣 Peek is on or once it's shown. One card is open.)
     const mist = p.getByRole('dialog', { name: /^Object: / });
     await mist.waitFor();
@@ -2223,7 +2252,7 @@ async function hiddenLooks() {
     await mist.waitFor({ state: 'detached' });
     await p.keyboard.press('Escape');
     await popBox.waitFor({ state: 'detached' });
-    await hostPanelIn(p).locator('.rh .objs button', { hasText: 'Merchant' }).click();
+    await (await objIn(p, 'Merchant')).click();
     const merchant = p.getByRole('dialog', { name: 'Object: Merchant' });
     await merchant.waitFor();
     const merchantButtons = await merchant.getByRole('button').allInnerTexts();
@@ -2238,12 +2267,13 @@ async function hiddenLooks() {
     // (The last step's line is under the objects list, once the card is closed.)
     await merchant.getByRole('button', { name: 'Close', exact: true }).click();
     await merchant.waitFor({ state: 'detached' });
-    const last = hostPanelIn(p).getByRole('button', { name: /^Last:/ });
-    await until(async () => /Merchant: HP −1, \+\$500/.test(await last.innerText()), 'the Merchant’s ▶ Run all ran as one step');
+    // (Read by its hook, its text: the box may have folded the line away, the 📜 Log having it.)
+    const last = hostPanelIn(p).locator('[data-last]');
+    await until(async () => /Merchant: HP −1, \+\$500/.test((await last.textContent()) ?? ''), 'the Merchant’s ▶ Run all ran as one step');
     await p.waitForTimeout(300);
     assert(
-      !(await popBox.count()) && !/Talk|Shop|Market/.test(await last.innerText()),
-      `▶ Run all gave HP −1 and +$500 with no pop-up or shop up, its step leaving out 💬 Talk and 🛒 Shop (${await last.innerText()})`,
+      !(await popBox.count()) && !/Talk|Shop|Market/.test((await last.textContent()) ?? ''),
+      `▶ Run all gave HP −1 and +$500 with no pop-up or shop up, its step leaving out 💬 Talk and 🛒 Shop (${await last.textContent()})`,
     );
   } finally {
     await ctx.close();
@@ -2370,7 +2400,7 @@ async function screenButton() {
     const caveCell = aud.locator('.map-ov .cell[data-screen="s_cave"]');
     await aud.locator('.map-ov .cell[data-screen="s_start"]').waitFor();
     assert((await caveCell.count()) === 0, 'two windows: the Cave isn’t on viewers’ map before the button');
-    await p.locator('.rh .objs button', { hasText: 'Old map' }).click();
+    await (await objIn(p, 'Old map')).click();
     const card = p.getByRole('dialog', { name: 'Object: Old map' });
     await card.getByRole('button', { name: 'Show Cave on the map' }).click();
     await caveCell.waitFor();
@@ -2383,7 +2413,7 @@ async function screenButton() {
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
   try {
     const { p } = await playIt(ctx, false);
-    await p.locator('.rh .objs button', { hasText: 'Old map' }).click();
+    await (await objIn(p, 'Old map')).click();
     const card = p.getByRole('dialog', { name: 'Object: Old map' });
     const button = card.getByRole('button', { name: 'Show ? (not visited) on the map' });
     await button.waitFor();
@@ -2524,7 +2554,7 @@ async function doorWays() {
     const cues = () => p.evaluate(() => window.__plays.filter((s) => s.includes('#')).map((s) => s.split('#').pop()));
     /** Its card, open. */
     const cardOf = async (name) => {
-      await p.locator('.rh .objs button', { hasText: name }).click();
+      await (await objIn(p, name)).click();
       const card = p.getByRole('dialog', { name: `Object: ${name}` });
       await card.waitFor();
       return card;
@@ -3332,7 +3362,7 @@ try {
     !/Potion|Gate/.test(listed) && (await page.locator('.rh .objs').getByRole('button', { name: '🙈 Hidden object 2', exact: true }).count()) === 1,
     `one window: Objects here doesn’t name the secret Potion or Gate (${listed.replace(/\s+/g, ' ')})`,
   );
-  await page.locator('.rh .objs').getByRole('button', { name: '🙈 Hidden object 2', exact: true }).click();
+  await (await objIn(page, '🙈 Hidden object 2', true)).click();
   const masked = page.getByRole('dialog', { name: 'Object: 🙈 Hidden object 2' });
   await masked.waitFor();
   assert(!(await masked.innerText()).includes('Gate') && !(await masked.innerText()).includes('Doorway'), 'its card doesn’t say what it is either');
@@ -3564,8 +3594,10 @@ try {
     const inList = page.locator('.rh .objs').getByRole('button', { name: /^Lava/ });
     const selLine = page.locator('.rh [data-rpg-sel]');
     assert(
-      (await inList.getAttribute('aria-pressed')) === 'true' && (await selLine.innerText()).includes('Selected: Player 1, Player 2 · Lava'),
-      `the host panel’s list shows it selected, and the RPG box’s one line says what is (${await selLine.innerText()})`,
+      (await inList.getAttribute('aria-pressed')) === 'true' &&
+        (await selLine.innerText()).includes('Selected: 2 players · 1 object') &&
+        ((await selLine.locator('.words').getAttribute('title')) ?? '').startsWith('Player 1, Player 2 · Lava'),
+      `the host panel’s list shows it selected, and the RPG box’s one line counts what is, its tooltip naming them (${await selLine.innerText()})`,
     );
     // Hovering it on the stage only outlines it: no button colour over it (viewers see this stage in one window).
     await hit.hover();
@@ -3673,7 +3705,7 @@ try {
   await page.keyboard.press('Control+z');
   await until(async () => (await eyes()).includes('Show 🙈 Hidden object 1 to viewers') && !(await eyes()).includes('Potion'), 'Ctrl+Z hid it again');
   // The secret Potion is in the host's list (numbered, in one window): reveal it, then pick it up.
-  await page.locator('.rh .objs').getByRole('button', { name: '🙈 Hidden object 1', exact: true }).click();
+  await (await objIn(page, '🙈 Hidden object 1', true)).click();
   await page.getByRole('dialog', { name: 'Object: 🙈 Hidden object 1' }).getByRole('button', { name: '👁 Show to viewers' }).click();
   const card = page.getByRole('dialog', { name: 'Object: Potion' });
   await card.waitFor();
@@ -3745,7 +3777,8 @@ try {
   assert(true, 'a new look opens in the live editor');
   await page.getByRole('button', { name: 'Done' }).click();
   assert((await page.getByLabel('Look').locator('option:checked').innerText()).includes('New look'), 'the screen now shows the new look');
-  const lastStep = () => page.locator('.rh .last').innerText();
+  // (Its text by its hook: the box may have folded the line away.)
+  const lastStep = async () => ((await page.locator('.rh [data-last]').textContent()) ?? '').trim();
   await page.getByLabel('Look').selectOption('');
   assert((await lastStep()) === 'Last: Start: original look', `going back to the original look is a step named so (${await lastStep()})`);
   await page.keyboard.press('Control+z');
@@ -3925,7 +3958,7 @@ try {
 
   await closeCards();
   // Delete takes off the object whose card is open (Ctrl+Z brings it back); the host panel's list has their menu too.
-  await page.locator('.rh .objs').getByRole('button', { name: /^Lava/ }).click();
+  await (await objIn(page, /^Lava/)).click();
   await page.getByRole('dialog', { name: 'Object: Lava' }).waitFor();
   await page.keyboard.press('Delete');
   assert(
@@ -3933,7 +3966,7 @@ try {
     'Delete takes the object whose card is open off the screen',
   );
   await page.keyboard.press('Control+z');
-  await page.locator('.rh .objs').getByRole('button', { name: /^Lava/ }).click({ button: 'right' });
+  await (await objIn(page, /^Lava/)).click({ button: 'right' });
   await page.getByRole('menu').getByRole('menuitem', { name: '🗂 Open its card' }).click();
   await page.getByRole('dialog', { name: 'Object: Lava' }).waitFor();
   assert(true, 'Ctrl+Z brings it back, and its right-click menu in the list opens its card');

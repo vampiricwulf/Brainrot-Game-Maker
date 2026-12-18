@@ -150,7 +150,10 @@ export function anchored(node: HTMLElement, options: AnchoredOptions = {}): { up
   let viewKey = '';
   let cssMax = Infinity;
   let frame = 0;
+  // (Hidden while it has never had a place: `position: fixed` with no left or top would show it wherever it fell.)
+  let placed = false;
   const s = node.style;
+  const shownAs = s.visibility;
   s.position = 'fixed';
   s.right = s.bottom = 'auto';
   s.margin = '0';
@@ -165,10 +168,10 @@ export function anchored(node: HTMLElement, options: AnchoredOptions = {}): { up
 
   function place(): void {
     const anchorEl = o.anchor ?? node.parentElement;
-    if (!anchorEl?.isConnected) return;
+    if (!anchorEl?.isConnected) return void (placed || (s.visibility = 'hidden'));
     const a = anchorEl.getBoundingClientRect();
     // A button out of the page's layout (hidden): leave the pop-up where it was.
-    if (!a.width && !a.height) return;
+    if (!a.width && !a.height) return void (placed || (s.visibility = 'hidden'));
     const view = { width: document.documentElement.clientWidth || innerWidth, height: document.documentElement.clientHeight || innerHeight };
     const vk = `${view.width}x${view.height}`;
     if (vk !== viewKey) {
@@ -204,6 +207,10 @@ export function anchored(node: HTMLElement, options: AnchoredOptions = {}): { up
     s.maxWidth = `${p.maxWidth}px`;
     s.left = `${p.left}px`;
     s.top = `${p.top}px`;
+    if (!placed) {
+      placed = true;
+      s.visibility = shownAs;
+    }
     // Inside something that moves `position: fixed` (a transform, a filter): placed by where it really landed.
     const r = node.getBoundingClientRect();
     const dx = r.left - p.left;
@@ -230,5 +237,34 @@ export function anchored(node: HTMLElement, options: AnchoredOptions = {}): { up
     destroy() {
       cancelAnimationFrame(frame);
     },
+  };
+}
+
+/**
+ * The columns a right-click menu `height` tall needs to fit `room` (1 to 3), no more than `across` has room for at
+ * `width` each: a menu that would scroll is laid out in two or three columns instead (ContextMenu.svelte).
+ */
+export function menuCols(height: number, room: number, width: number, across: number): number {
+  const most = Math.min(3, Math.max(1, Math.floor(across / Math.max(1, width))));
+  return clamp(Math.ceil(height / Math.max(1, room)), 1, most);
+}
+
+/**
+ * Where a menu in columns goes, whole inside `bounds` (in a single window, the host panel's rectangle 4 px in: never
+ * over the stage): its top at the pointer's, moved up as far as it must be; its left just right of the pointer, or left
+ * of it when that would run past the right edge; clamped to the bounds. It may cover what was right-clicked.
+ */
+export function placeInside(size: { width: number; height: number }, at: { x: number; y: number }, bounds: Rect): Placement {
+  const tall = bounds.bottom - bounds.top;
+  const h = Math.min(size.height, tall);
+  const top = clamp(at.y, bounds.top, bounds.bottom - h);
+  const right = at.x + 2;
+  const left = right + size.width > bounds.right ? at.x - 2 - size.width : right;
+  return {
+    left: Math.round(clamp(left, bounds.left, Math.max(bounds.left, bounds.right - size.width))),
+    top: Math.round(top),
+    maxHeight: Math.max(0, Math.floor(tall)),
+    maxWidth: Math.max(0, bounds.right - bounds.left),
+    side: 'beside',
   };
 }

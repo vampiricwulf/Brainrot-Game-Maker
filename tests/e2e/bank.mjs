@@ -59,10 +59,10 @@ const toasted = async () => (await until(async () => (await toastsIn(page).count
 /** The pictures a game here may use, by media id: given, the game opens as a pack (.brainrot) with them. */
 const PICS = { m_ring: png(200, 40, 40), m_star: png(240, 200, 40) };
 /**
- * The classic game with these tokens (and changes), then ▶ Play and Start (no intro), in one window, until its board
- * shows (`rpg`: its RPG round, until the players are on it).
+ * The classic game with these tokens (and changes), then ▶ Play and Start (no intro), in one window (`dual`: with an
+ * audience window), until its board shows (`rpg`: its RPG round, until the players are on it).
  */
-async function play(/** @type {(game: any) => void} */ change, rpg = false) {
+async function play(/** @type {(game: any) => void} */ change, rpg = false, dual = false) {
   if (page.url().startsWith('file:')) page = await fresh();
   await page.goto(pathToFileURL(file).href);
   await addClassicRounds(page);
@@ -84,7 +84,8 @@ async function play(/** @type {(game: any) => void} */ change, rpg = false) {
   await page.getByRole('button', { name: 'Open anyway' }).click();
   await page.getByText(/^Opened “/).waitFor();
   await page.getByRole('button', { name: '▶ Play' }).click();
-  await page.locator('.mode', { hasText: 'Single window' }).click();
+  if (dual) await Promise.all([page.waitForEvent('popup'), page.locator('.mode', { hasText: 'Separate audience window' }).click()]);
+  else await page.locator('.mode', { hasText: 'Single window' }).click();
   await page.getByRole('button', { name: 'Start game ▶' }).click();
   const skip = page.getByRole('button', { name: 'Skip intro' });
   await skip.waitFor({ timeout: 5000 }).catch(() => {});
@@ -101,6 +102,46 @@ function tokens(/** @type {any} */ game) {
     { id: 'f_mario', name: 'Mario', type: 'number', start: 0, min: 0, max: 1, unique: true, audience: 'sheet', display: 'counter', onPlates: true },
     { id: 'f_potion', name: 'Potion', type: 'number', start: 0, min: 0, symbol: '🧪', spendCost: 1, audience: 'sheet', display: 'counter' },
   ];
+}
+
+/** Eight players: Ann, Bob and Cy as play() gives them, then Dee, Eve, Fay, Gus and Hal (p1..p8). */
+function eight(/** @type {any} */ game) {
+  const names = ['Ann', 'Bob', 'Cy', 'Dee', 'Eve', 'Fay', 'Gus', 'Hal'];
+  const colors = ['#e6194b', '#3cb44b', '#4363d8', '#f58231', '#911eb4', '#46f0f0', '#f032e6', '#bcf60c'];
+  game.players = names.map((nm, i) => ({ id: `p${i + 1}`, name: nm, color: colors[i] }));
+}
+
+/** `n` plain counts more (Extra 1…): each a line on the card and the sheet, even at 0. */
+function extras(/** @type {any} */ game, /** @type {number} */ n) {
+  for (let i = 1; i <= n; i++) {
+    game.statFields.push({ id: `f_e${i}`, name: `Extra ${i}`, type: 'number', start: 1, min: 0, audience: 'sheet', display: 'counter' });
+  }
+}
+
+/** Whether one locator's box is within another's (0.5 px of slack). */
+async function inside(/** @type {import('playwright-core').Locator} */ a, /** @type {import('playwright-core').Locator} */ b) {
+  const r = await a.boundingBox();
+  const o = await b.boundingBox();
+  return !!r && !!o && r.x >= o.x - 0.5 && r.y >= o.y - 0.5 && r.x + r.width <= o.x + o.width + 0.5 && r.y + r.height <= o.y + o.height + 0.5;
+}
+
+/**
+ * Whether a row's top 24 px (all of it when shorter) are in sight in a dialog: within its box, below its [data-head],
+ * and not covered there (what is at its middle is in the row).
+ */
+async function inSight(/** @type {import('playwright-core').Locator} */ row, /** @type {import('playwright-core').Locator} */ dlg) {
+  const d = await dlg.elementHandle();
+  return row.evaluate((r, d) => {
+    if (!d) return false;
+    const a = r.getBoundingClientRect();
+    const b = d.getBoundingClientRect();
+    const top = a.top;
+    const bottom = a.top + Math.min(24, a.height);
+    const head = d.querySelector(':scope > [data-head]')?.getBoundingClientRect().bottom ?? b.top;
+    if (top < b.top - 0.5 || bottom > b.bottom + 0.5 || top < head - 0.5) return false;
+    const at = document.elementFromPoint(a.left + Math.min(a.width / 2, 40), (top + bottom) / 2);
+    return !!at && r.contains(at);
+  }, d);
 }
 
 /**
@@ -331,25 +372,20 @@ try {
     await box().getByRole('button', { name: 'Sticker: who has it' }).click();
     await openMenu(page).getByRole('menuitem', { name: 'Hide from the plates' }).click();
   }
-  // The name line opens above the tokens, moving them down where the box can't grow: the rest of the double-click that
-  // opened it, landing on another token, gives nothing (as here, on 🧪 Potion, wherever it lies now).
+  // In one window the name line takes the list's place while it's open (the names row above it picks who gets it): the
+  // rest of the double-click that opened it has no token to land on, and the name box keeps the focus. Closed, the list
+  // is back as it was.
   const potionWas = await chipWords('f_potion');
   await box().getByRole('button', { name: '＋ New token…' }).click();
   await naming.waitFor();
-  const potion = await token('f_potion').boundingBox();
-  if (!potion) throw new Error('🧪 Potion has no box');
-  // (Only the second press of the double-click: its click's detail is 2.)
-  await page.mouse.move(potion.x + potion.width / 2, potion.y + potion.height / 2);
-  await page.mouse.down({ clickCount: 2 });
-  await page.mouse.up({ clickCount: 2 });
-  await sleep(400);
   assert(
-    (await chipWords('f_potion')) === potionWas && (await naming.evaluate((el) => el === document.activeElement)),
-    `the rest of the double-click that opened the name line gives nothing, and the name box keeps the focus (${await chipWords('f_potion')})`,
+    (await box().locator('[data-bank-token]').count()) === 0 && (await naming.evaluate((el) => el === document.activeElement)),
+    'in one window the name line takes the list’s place while it’s open, and has the focus',
   );
   await page.keyboard.press('Escape');
   await naming.waitFor({ state: 'detached' });
   await sleep(600);
+  assertEq(await chipWords('f_potion'), potionWas, 'closed, the list is back as it was');
   const bobTix = Number((await stored(page))?.session?.stats?.p2?.f_tix ?? 0);
   await token('f_tix').dblclick();
   assert(await holds('p2', 'f_tix', bobTix + 2), 'a double-click on 🎟 Tickets with no line opening still gives two');
@@ -674,16 +710,19 @@ try {
   section('Drag a one of a kind: onto a name held by another asks in the Bank; Shift held at the drop moves it at once');
   await dragBy(page, token('f_mario'), name('p1'));
   assertEq(await toasted(), 'Ann: Mario +1', 'Mario dropped on Ann’s name: hers');
+  // (In one window ＋ New token…'s box takes the list's place, so no token can be dragged while it's open: Esc closes it.)
   await box().getByRole('button', { name: '＋ New token…' }).click();
   const newName = box().getByRole('textbox', { name: 'Name', exact: true });
   await newName.fill('Half typed');
+  assert(!(await box().locator('[data-bank-token]').count()), '＋ New token…’s box open in one window: the list is put away');
+  await page.keyboard.press('Escape');
+  await newName.waitFor({ state: 'detached' });
   await dragBy(page, token('f_mario'), plates().nth(1));
   const dropAsk = box().locator('[data-bank-ask]');
   await until(async () => (await words(dropAsk)).startsWith('Ann has Mario: move to Bob?'), { what: 'the move asked' });
-  assert(true, 'dropped on Bob’s plate, ＋ New token…’s box open: the move asked in the Bank');
+  assert(true, 'dropped on Bob’s plate: the move asked in the Bank');
   await dropAsk.getByRole('button', { name: 'Cancel' }).click();
   await dropAsk.waitFor({ state: 'detached' });
-  assert(!(await newName.count()), 'Cancel: the New token box from before doesn’t come back (the question closed it)');
   {
     const a = await token('f_mario').boundingBox();
     const b = await name('p2').boundingBox();
@@ -803,6 +842,232 @@ try {
   assertEq(await toasted(), '🔒 Token 2 wasn’t given to Bob', 'the 🔒 Ring (Ann’s) dragged onto Bob’s card: the one refusal');
   assert(!(await card2('Bob').locator('div.ask').count()), 'nothing asked on the card');
 
+  section('👥 Their sheet in one window opens at that player’s row: the last plate’s, the 4th by its key');
+  {
+    await play((g) => {
+      tokens(g);
+      eight(g);
+    });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const dlg = page.getByRole('dialog', { name: 'Players' });
+    const names = ['Ann', 'Bob', 'Cy', 'Dee', 'Eve', 'Fay', 'Gus', 'Hal'];
+    /** Their row and card in sight in 👥 Players, then Esc. */
+    const shows = async (/** @type {number} */ n, /** @type {string} */ how) => {
+      const row = dlg.locator(`[data-place="player:p${n}"]`);
+      const card = dlg.getByRole('group', { name: `${names[n - 1]}'s card` });
+      await until(async () => (await inSight(row, dlg)) && (await inside(card, dlg)), { what: `${names[n - 1]}’s row and card in sight (${how})` });
+      assert(true, `${how}: ${names[n - 1]}’s row (their name) and card are in sight in 👥 Players`);
+      await page.keyboard.press('Escape');
+      await dlg.waitFor({ state: 'detached' });
+    };
+    const bySheet = async (/** @type {number} */ n, size = '1280x720') => {
+      await plates()
+        .nth(n - 1)
+        .click({ button: 'right' });
+      await openMenu(page).getByRole('menuitem', { name: '👥 Their sheet' }).click();
+      await shows(n, `${size}, ${names[n - 1]}’s menu, 👥 Their sheet`);
+    };
+    for (const n of [1, 4, 8]) await bySheet(n);
+    await page.locator('body').click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press('4');
+    await page.keyboard.press('i');
+    await shows(4, '1280x720, 4 then I');
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await bySheet(8, '1920x1080');
+  }
+
+  section('… with 24 tokens: a row taller than the box shows its top, the name, under the head');
+  {
+    await play((g) => {
+      tokens(g);
+      extras(g, 21);
+      eight(g);
+    });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const dlg = page.getByRole('dialog', { name: 'Players' });
+    for (const n of [5, 6, 8]) {
+      await plates()
+        .nth(n - 1)
+        .click({ button: 'right' });
+      await openMenu(page).getByRole('menuitem', { name: '👥 Their sheet' }).click();
+      const row = dlg.locator(`[data-place="player:p${n}"]`);
+      await until(() => inSight(row, dlg), { what: `player ${n}’s row in sight` });
+      assert(true, `player ${n}: the top of their row (their name) is in sight, under the head`);
+      await page.keyboard.press('Escape');
+      await dlg.waitFor({ state: 'detached' });
+    }
+  }
+
+  section('A game with no tokens: 👥 Their row in Players opens at the row');
+  {
+    await play(eight);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const dlg = page.getByRole('dialog', { name: 'Players' });
+    await plates().nth(7).click({ button: 'right' });
+    await openMenu(page).getByRole('menuitem', { name: '👥 Their row in Players' }).click();
+    await until(() => inSight(dlg.locator('[data-place="player:p8"]'), dlg), { what: 'Hal’s row in sight' });
+    assert(true, '👥 Their row in Players: Hal’s row in sight');
+    await page.keyboard.press('Escape');
+    await dlg.waitFor({ state: 'detached' });
+    await plates().nth(6).click({ button: 'right' });
+    await openMenu(page).getByRole('menuitem', { name: '✎ Rename…' }).click();
+    const nameBox = dlg.locator('[data-place="player:p7"] input.name');
+    await until(
+      async () =>
+        (await nameBox.evaluate((b) => b === document.activeElement).catch(() => false)) && (await inSight(dlg.locator('[data-place="player:p7"]'), dlg)),
+      {
+        what: 'Gus’s name box focused and his row in sight',
+      },
+    );
+    assert(true, '✎ Rename…: Gus’s name box has the keys and his row is in sight');
+    await page.keyboard.press('Escape');
+  }
+
+  section('A Bank that scrolls: ＋ New token… brings its box into view, the keys in its name');
+  {
+    await play((g) => {
+      tokens(g);
+      extras(g, 21);
+    });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.locator('body').click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press('Shift+B');
+    await box().waitFor();
+    await box().evaluate((b) => (b.scrollTop = b.scrollHeight));
+    await box().getByRole('button', { name: '＋ New token…' }).click();
+    const nameBox = box().locator('[data-bank-make] input[data-autofocus]');
+    await until(async () => (await inside(nameBox, box())) && (await nameBox.evaluate((b) => b === document.activeElement)), {
+      what: 'the New token box’s name in sight in the Bank, with the keys',
+    });
+    assert(true, 'the 💠 New token box’s name is in sight in the Bank, and has the keys');
+    await page.keyboard.type('Pebble');
+    await page.keyboard.press('Enter');
+    const wait = box().locator('[data-bank-wait]');
+    await wait.waitFor();
+    await until(() => inside(wait, box()), { what: 'the waiting line in sight in the Bank' });
+    assert(true, 'nobody picked: “Pebble” is ready, in sight in the Bank');
+    await page.keyboard.press('Escape');
+    await wait.waitFor({ state: 'detached' });
+    // A question the Bank asks (Ann has Mario: move to Bob?) is drawn above the list: asked with the list scrolled to
+    // Mario's line, it comes into view.
+    await name('p1').click();
+    await token('f_mario').click();
+    assertEq(await toasted(), 'Ann: Mario +1', 'Mario to Ann');
+    await name('p1').click();
+    await name('p2').click();
+    await box().evaluate((b) => {
+      const line = b.querySelector('[data-bank-token="f_mario"]');
+      if (line) b.scrollTop += line.getBoundingClientRect().top - b.getBoundingClientRect().top;
+    });
+    await token('f_mario').click();
+    const ask = box().locator('[data-bank-ask]');
+    await ask.waitFor();
+    await until(() => inside(ask, box()), { what: 'the question in sight in the Bank' });
+    assert((await words(ask)).startsWith('Ann has Mario: move to Bob?'), 'the Bank’s question (Ann has Mario: move to Bob?) is in sight in it');
+    await ask.getByRole('button', { name: 'Cancel' }).click();
+  }
+  {
+    // With an audience window the Bank's list stays while the box is open, the box above it (44 tokens: the Bank
+    // scrolls there too).
+    await play(
+      (g) => {
+        tokens(g);
+        extras(g, 41);
+      },
+      false,
+      true,
+    );
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.locator('body').click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press('Shift+B');
+    await box().waitFor();
+    await box().evaluate((b) => (b.scrollTop = b.scrollHeight));
+    await box().getByRole('button', { name: '＋ New token…' }).click();
+    const nameBox = box().locator('[data-bank-make] input[data-autofocus]');
+    await until(async () => (await inside(nameBox, box())) && (await nameBox.evaluate((b) => b === document.activeElement)), {
+      what: 'with an audience window, the New token box’s name in sight in the Bank, with the keys',
+    });
+    assert(true, 'with an audience window (the list kept below it): the 💠 New token box’s name is in sight, with the keys');
+    await page.keyboard.type('Pebble');
+    await page.keyboard.press('Enter');
+    const wait = box().locator('[data-bank-wait]');
+    await wait.waitFor();
+    await until(() => inside(wait, box()), { what: 'the waiting line in sight in the Bank' });
+    assert(true, 'and “Pebble” is ready, in sight');
+  }
+
+  section('📺 Show their sheet fits every token: 3 as before, 24 in columns, 200 say “+N more”');
+  {
+    const sheet = () => stageBoxIn(page).locator('.sheet');
+    const lines = () => sheet().locator('[data-sheet-line]:visible');
+    const more = () => sheet().locator('[data-sheet-more]');
+    const linesBox = () => sheet().locator('[data-sheet-lines]');
+    /** Ann's sheet with `n` lines (Tickets and the extras), `change` for more changes. */
+    const open = async (/** @type {number} */ n, /** @type {(g: any) => void} */ change = () => {}) => {
+      await play((g) => {
+        tokens(g);
+        extras(g, n - 1);
+        change(g);
+      });
+      await page.locator('body').click({ position: { x: 5, y: 5 } });
+      await page.keyboard.press('1');
+      await page.keyboard.press('Shift+I');
+      await sheet().locator('[data-sheet-tokens]').waitFor();
+    };
+    /** Every visible line (and the more line, when shown) whole inside the lines' box. */
+    const noneCut = async () => {
+      const boxes = await sheet()
+        .locator('[data-sheet-line]:visible, [data-sheet-more]:visible')
+        .evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ l: r.left, t: r.top, r: r.right, b: r.bottom })));
+      const o = await linesBox().boundingBox();
+      return !!o && boxes.every((r) => r.l >= o.x - 0.5 && r.t >= o.y - 0.5 && r.r <= o.x + o.width + 0.5 && r.b <= o.y + o.height + 0.5);
+    };
+
+    await open(3);
+    await until(async () => (await lines().count()) === 3, { what: '3 lines' });
+    assertEq(
+      await lines()
+        .first()
+        .evaluate((e) => getComputedStyle(e).fontSize),
+      '38px',
+      '3 lines: as before, 38 px',
+    );
+    assert(!(await more().isVisible()), '3 lines: no “+N more”');
+
+    await open(24);
+    await until(async () => (await lines().count()) === 24 && (await noneCut()), { what: '24 lines, none cut' });
+    assert(await inside(linesBox(), sheet().locator('[data-sheet-cols]')), '24 lines: every line whole in sight, the lines inside the sheet');
+    assert(!(await more().isVisible()), '24 lines: no “+N more”');
+    const xs = new Set(await lines().evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left))));
+    assert(xs.size >= 2, `24 lines: in columns (${xs.size})`);
+
+    await open(200);
+    await until(async () => await more().isVisible(), { what: 'the “+N more” line' });
+    const said = (await more().innerText()).trim();
+    const left = Number(said.match(/^\+(\d+) more$/)?.[1]);
+    assertEq((await lines().count()) + left, 200, `200 lines: those shown and “${said}” make 200`);
+    assert(await noneCut(), '200 lines: none cut, the “+N more” line too');
+
+    await open(24, (g) => g.statFields.push({ id: 'f_class', name: 'Class', type: 'text', start: 'Mage', audience: 'sheet' }));
+    const stats = sheet().locator('[data-sheet-stats]');
+    await until(async () => (await lines().count()) === 24 && (await noneCut()), { what: '24 lines beside the stats, none cut' });
+    const statsLeft = (await stats.boundingBox())?.x ?? 0;
+    const rights = await lines().evaluateAll((els) => els.map((e) => e.getBoundingClientRect().right));
+    assert(
+      rights.every((r) => r <= statsLeft),
+      'with a stat: every token line is left of the stats',
+    );
+    assert((await stats.innerText()).includes('Class'), 'and the stats show Class');
+
+    // More stats than the sheet holds at its smallest: they are clipped at their column's foot, and the token lines
+    // still show (the stats never fit, with or without them).
+    await open(3, (g) => {
+      for (let i = 1; i <= 30; i++) g.statFields.push({ id: `f_s${i}`, name: `Stat ${i}`, type: 'text', start: 'Mage', audience: 'sheet' });
+    });
+    await until(async () => (await lines().count()) === 3 && (await noneCut()), { what: '3 lines beside 30 stats, none cut' });
+    assert(!(await more().isVisible()), 'beside 30 stats: the 3 token lines show, no “+N more”');
+  }
+
   section('One window: an NPC’s object card doesn’t list the prize viewers haven’t seen under Compare');
   await play((game) => {
     secrets(game);
@@ -864,6 +1129,8 @@ try {
   await stageBoxIn(page).locator('.rpg .hit[data-object="el_goblin"]').click();
   const goblin = page.getByRole('dialog', { name: 'Object: Goblin' });
   await goblin.waitFor();
+  // (⚖ Compare is folded at the end of the stats row: open it.)
+  await goblin.locator('[data-compare-fold]').click();
   const compare = (await goblin.getByRole('combobox', { name: 'Player stat' }).locator('option').allInnerTexts()).map((o) => o.trim());
   const onCard = await goblin.evaluate((b) =>
     [/** @type {HTMLElement} */ (b).innerText, ...[...b.querySelectorAll('*')].flatMap((e) => [...e.attributes].map((a) => a.value))].join(' '),

@@ -16,9 +16,9 @@
 //    (data-more, its foot faded), and stops saying it scrolled to its end;
 // 6. a phone on its side (844×390): a wheel or dice tile's box keeps its room over the flow row (the chips give way);
 // 7. a phone held upright (390×844): a 🤫 cards tile's rows fade under the flow row with no "▾ more" tab over ＋ Award;
-//    an RPG round's selection line keeps a row of its own, Clear selection in words;
-// 8. a tablet held upright (768×1024, 834×1194): the RPG selection line on the top row keeps room for who's picked and Clear
-//    selection in words (the party buttons go on to the row's second line), the pad whole;
+//    an RPG round's selection line keeps a row of its own, a count ("Selected: 1 player") and ✕;
+// 8. a tablet held upright (768×1024, 834×1194): the RPG selection line on the top row keeps room for its count and ✕
+//    (the party buttons go on to the row's second line), the pad whole;
 // 9. a laptop's browser window (1280×600), too short for two rows of chips over a tile's box: no chip cut to a strip
 //    there (one whole row, the box saying there are more).
 import { writeFileSync } from 'node:fs';
@@ -495,7 +495,7 @@ try {
 
     // A player picked on the stage (to move them): the row stays folded, the pad where it was.
     await stageBoxIn(page).locator('.rpg .avatar[data-player-id="p2"]').click();
-    await page.locator('.rh [data-rpg-sel]', { hasText: 'Selected: Bob' }).waitFor();
+    await page.locator('.rh [data-rpg-sel]', { hasText: 'Selected: 1 player' }).waitFor();
     const picked = await pad();
     assert(
       (await awardRowIn(page).count()) === 0 && picked.inSight === 9 && picked.y === before.y,
@@ -557,12 +557,16 @@ try {
     for (let i = 0; i < 3 && (await until(async () => (await skip.count()) > 0, { timeout: 1500 })); i++) await skip.click();
     await hostPanelIn(page).locator('.rh .pad').waitFor();
     await stageBoxIn(page).locator('.rpg .avatar[data-player-id="p2"]').click();
-    const sel = page.locator('.rh [data-rpg-sel]', { hasText: 'Selected: Bob' });
+    const sel = page.locator('.rh [data-rpg-sel]', { hasText: 'Selected: 1 player' });
     await sel.waitFor();
     const line = await sel.evaluate((e) => ({ onTop: !!e.closest('.top'), width: Math.round(e.getBoundingClientRect().width) }));
     assert(!line.onTop && line.width >= 300, `390×844: the selection line is a row of its own, the box's width (${JSON.stringify(line)})`);
     await sel.getByRole('button', { name: 'Clear selection' }).waitFor();
-    assertEq(await sel.getByRole('button', { name: 'Clear selection' }).innerText(), 'Clear selection', 'Clear selection in words there');
+    assertEq(
+      await sel.getByRole('button', { name: 'Clear selection' }).getAttribute('title'),
+      'Clear selection (Esc)',
+      'Clear selection: ✕, its words in its tooltip',
+    );
     await ctx.close();
   }
 
@@ -587,7 +591,7 @@ try {
       await stageBoxIn(page)
         .locator('.rpg .avatar[data-player-id="p3"]')
         .click({ modifiers: ['Shift'] });
-      const sel = page.locator('.rh [data-rpg-sel]', { hasText: 'Selected: Bob, Cat' });
+      const sel = page.locator('.rh [data-rpg-sel]', { hasText: 'Selected: 2 players' });
       await sel.waitFor();
       await sleep(300);
       const line = await sel.evaluate((e) => {
@@ -605,7 +609,11 @@ try {
         line.onTop && line.width >= 200 && line.lines <= 2 && line.pad === 9,
         `${w}×${h}: the selection line on the top row with room for who’s picked, the row two lines at most, the pad whole (${JSON.stringify(line)})`,
       );
-      assertEq(await sel.getByRole('button', { name: 'Clear selection' }).innerText(), 'Clear selection', `${w}×${h}: Clear selection in words`);
+      assertEq(
+        await sel.locator('.words').getAttribute('aria-label'),
+        'Selected: Bob, Cat',
+        `${w}×${h}: who's picked is what a screen reader hears, and the tooltip`,
+      );
       await ctx.close();
     }
   }

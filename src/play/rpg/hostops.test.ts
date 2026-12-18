@@ -62,6 +62,7 @@ import {
   pileAmount,
   regroupAll,
   removeObject,
+  selectionCount,
   selectionWords,
   sendPartiesOn,
   sendPlayers,
@@ -469,8 +470,15 @@ describe('objects and token piles on the RPG stage', () => {
       ['▶ Run all', 'who'],
     ]);
     const acts = objectActs(game, session, cat.id, { live, selected: [] }, ['p0', 'p1', 'p2']);
-    expect(acts.map((a) => a.label)).toEqual(['💬 Talk', '🛒 Shop', 'HP −1 → Ann, Bob, Cat', '+$500 → Ann, Bob, Cat', '▶ Run all']);
+    // (Past two names, the label keeps two and a count; who has them all, for its tooltip: only on those.)
+    expect(acts.map((a) => a.label)).toEqual(['💬 Talk', '🛒 Shop', 'HP −1 → Ann, Bob +1', '+$500 → Ann, Bob +1', '▶ Run all']);
+    expect(acts.map((a) => a.who)).toEqual([undefined, undefined, 'Ann, Bob & Cat', 'Ann, Bob & Cat', undefined]);
     expect(acts.some((a) => a.asks)).toBe(false);
+    const two = objectActs(game, session, cat.id, { live, selected: [] }, ['p0', 'p1']);
+    expect(two.map((a) => [a.label, a.who])[2]).toEqual(['HP −1 → Ann, Bob', undefined]);
+    // The object's menu: the line's hint ends with every name.
+    const many = objectMenu(game, session, cat.id, { run: { live, selected: ['p0', 'p1', 'p2'] }, open: () => {}, removed: () => {} });
+    expect((many.find((i) => 'label' in i && i.label === 'HP −1 → Ann, Bob +1') as { hint?: string }).hint).toBe('For Ann, Bob & Cat');
     // Pressed, they say what they did, as any button does (in one window a secret one's are “A hidden object: …”).
     expect(acts[0].run().text).toBe('Old Man: 💬 Talk');
     expect(live.overlay).toMatchObject({ kind: 'popup', title: 'Old Man', from: { el: cat.id } });
@@ -1026,6 +1034,16 @@ describe('dragging a selection together on the RPG stage', () => {
     expect(selectionWords(game, session, ['p0', 'p1'], [gold.id, chest.id], false)).toBe('Ann, Bob · Gold pile, Chest');
     expect(selectionWords(game, session, ['p0'], [gold.id, chest.id], true)).toBe('Ann · Gold pile, 1 hidden object');
     expect(selectionWords(game, session, [], [], true)).toBe('');
+    // The line's count: the names are its tooltip. Nothing: ''. A player gone, an object removed: not counted.
+    expect(selectionCount(game, session, [], [])).toBe('');
+    expect(selectionCount(game, session, ['p0'], [])).toBe('1 player');
+    expect(selectionCount(game, session, ['p0', 'p1'], [gold.id])).toBe('2 players · 1 object');
+    expect(selectionCount(game, session, [], [gold.id, chest.id])).toBe('2 objects');
+    expect(selectionCount(game, session, ['p0', 'p1'], [], true)).toBe('2 teams');
+    expect(selectionCount(game, session, ['p0', 'gone'], [gold.id, 'nowhere'])).toBe('1 player · 1 object');
+    removeObject(game, session, gold.id);
+    expect(selectionCount(game, session, ['p0'], [gold.id, chest.id])).toBe('1 player · 1 object');
+    undoAction(session, game);
     // Players sent elsewhere go without the objects: the toast says what stays (one window: not a hidden one's name).
     const start = screen.name;
     expect(staysWords(game, session, [gold.id], false)).toBe(`Gold pile stays on ${start}`);

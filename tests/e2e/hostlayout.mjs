@@ -38,7 +38,8 @@
 // giving three rows or more their ✔ Right and ✘ Wrong in sight; at 1920×1080, where the rows fit, it stays out. From
 // 360 to 1920px wide (big scores, ½ Halve and 0 Nullify, typed answers or none, one window or two) no control in a reveal
 // row is drawn over another or past its row, the stage its size, and a panel scrolled down stays so as a row changes.
-// An RPG and a board-game round's box keeps one width from its title card to play, clear of the main button's cell.
+// A board-game round's box keeps one width from its title card to play, clear of the main button's cell; an RPG round's
+// is clear of it on its title card and takes the whole row walking, with no blue button.
 // Beside the stage at 1280×720, a zone's buttons in the turn box (the turn of a player in it) are each in sight.
 // Four players' chips in a board game and an adventure (1280×800, 1920×1080, one window and two): the stage the board's
 // size, every chip whole, the pad whole, and a number pressed moves neither the chips, the turn box (or the pad) nor the
@@ -697,7 +698,11 @@ try {
     await stageBoxIn(page).locator('.rpg .band').waitFor();
     const held = await stageH();
     await page.mouse.up();
-    await page.locator('.rh [data-rpg-sel]', { hasText: 'Selected: Ann, Bob, Cy' }).waitFor();
+    await page.locator('.rh [data-rpg-sel]', { hasText: 'Selected: 3 players' }).waitFor();
+    assert(
+      ((await page.locator('.rh [data-rpg-sel] .words').getAttribute('title')) ?? '').includes('Ann, Bob, Cy'),
+      'the selection line counts them, its tooltip names them',
+    );
     const letGo = await stageH();
     await page.mouse.click(a.x, a.y);
     await page.locator('.rh [data-rpg-sel]').getByRole('button', { name: '↩ Select them again' }).waitFor();
@@ -3104,14 +3109,21 @@ try {
       if (play !== 'walking') await hostPanelIn(pm).locator('[data-next]', { hasText: play }).waitFor();
       await pm.waitForTimeout(450);
       const playing = await edges();
-      assert(
-        title.left === playing.left &&
-          title.right === playing.right &&
-          title.right < title.mainLeft &&
-          (playing.mainLeft === null || playing.right < playing.mainLeft) &&
-          (playing.main === null || playing.main === title.main),
-        `1280×720, ${round}: the round's box keeps one width from its title card to play (${play}), clear of the main button, which keeps its place (${JSON.stringify({ title, playing })})`,
-      );
+      // (An adventure, walking, has no blue button: its box widens once, to the whole row, when Start the round ▶ goes.)
+      if (play === 'walking')
+        assert(
+          title.left === playing.left && title.right < title.mainLeft && playing.main === null && playing.right > title.mainLeft,
+          `1280×720, ${round}: the round's box clear of the main button on its title card, then, walking (no blue button), the whole row (${JSON.stringify({ title, playing })})`,
+        );
+      else
+        assert(
+          title.left === playing.left &&
+            title.right === playing.right &&
+            title.right < title.mainLeft &&
+            (playing.mainLeft === null || playing.right < playing.mainLeft) &&
+            (playing.main === null || playing.main === title.main),
+          `1280×720, ${round}: the round's box keeps one width from its title card to play (${play}), clear of the main button, which keeps its place (${JSON.stringify({ title, playing })})`,
+        );
       if (round === 'Adventure') {
         await roundNavIn(pm).locator('button', { hasText: '▶' }).click();
         await confirmStrip(pm).waitFor();
@@ -3411,6 +3423,8 @@ try {
           h: Math.round(r.height),
           whole: r.top >= 0 && r.bottom <= innerHeight + 0.5,
           free: !!hit && e.contains(hit),
+          // (What covers it, when something does.)
+          ...(hit && !e.contains(hit) ? { by: `${hit.tagName} ${hit.className}`.trim() } : {}),
         };
       }, sel);
     /** Every chip whole, inside its box and the window. @param {import('playwright-core').Page} pg */
@@ -3490,10 +3504,40 @@ try {
         );
         await pg.keyboard.press('Escape');
         await pg.keyboard.press('Escape');
-        // One window at 1280×800: an object's card opens under the chips, over the Objects line and the tools row; a zone's
-        // card above the blue button (in its column), under the chips. Neither moves the chips or the box's parts, nor goes
-        // over the stage or the chips, nor past the window's foot.
-        if (w === 1280 && h === 800 && !dual) {
+        // One window at 1280×800: an object's card covers the round's box and the tools row (from the top of the round's
+        // part, as wide as it, no lower than the tools row's foot: as tall as it needs), the pad under it, back where it
+        // was once the card closes; a zone's card above the blue button (in its column), under the chips. Neither moves
+        // the box's parts, nor goes over the stage, nor past the window's foot.
+        if (w === 1280 && h === 800 && !dual && rpg) {
+          await pg.waitForTimeout(300);
+          await hostPanelIn(pg).locator('[data-objects-line] button', { hasText: 'Chest' }).click();
+          await pg.waitForTimeout(400);
+          const card = await spot(pg, '[data-over-tools]');
+          const act = await spot(pg, '.act:has([data-rpg-box])');
+          const tools3 = await spot(pg, '[data-tools-row]');
+          // (Down to the Amount row's top while it's open: points can still be given.)
+          const award = await spot(pg, '[data-award-row]');
+          const foot = award ? award.y : tools3 ? tools3.y + tools3.h : 0;
+          const stageAt = await stageBoxIn(pg).boundingBox();
+          assert(
+            !!card &&
+              !!act &&
+              !!stageAt &&
+              card.whole &&
+              card.y >= stageAt.y + stageAt.height - 0.5 &&
+              Math.abs(card.y - act.y) <= 8 &&
+              card.y + card.h <= foot + 1 &&
+              Math.abs(card.w - act.w) <= 8,
+            `${at}, ${name}: an object’s card covers the round's box and the tools row${award ? ' down to the Amount row' : ''} (${JSON.stringify({ card, act, tools3, award })})`,
+          );
+          await pg.keyboard.press('Escape');
+          await pg.locator('[data-over-tools]').waitFor({ state: 'detached' });
+          const part3 = await spot(pg, '.rh .pad');
+          assert(
+            !!part3 && part3.y === part?.y && part3.free,
+            `${at}, ${name}: the pad back where it was once the card closes (${JSON.stringify({ part, part3 })})`,
+          );
+        } else if (w === 1280 && h === 800 && !dual) {
           await pg.waitForTimeout(300);
           if (rpg) await hostPanelIn(pg).locator('[data-objects-line] button', { hasText: 'Chest' }).click();
           else await hostPanelIn(pg).getByRole('combobox', { name: "Open a space's card" }).selectOption({ label: '🌀 Shadow Realm' });

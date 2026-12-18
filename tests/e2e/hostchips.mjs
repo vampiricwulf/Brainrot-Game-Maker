@@ -260,7 +260,8 @@ async function chipsWhole(page, where) {
     if (!boxEl) return 'no chips box';
     const b = boxEl.getBoundingClientRect();
     const bad = [];
-    for (const c of boxEl.querySelectorAll('[data-player-row]')) {
+    // (Folded behind an adventure's "＋N more ▾" is fine: whole or folded.)
+    for (const c of boxEl.querySelectorAll('[data-player-row]:not([data-folded])')) {
       const r = c.getBoundingClientRect();
       if (r.top < b.top - 3 || r.bottom > b.bottom + 3 || r.left < b.left - 3 || r.right > b.right + 3 || r.bottom > innerHeight)
         bad.push(c.getAttribute('aria-label'));
@@ -286,7 +287,7 @@ const chipFit = (page) =>
     .locator('.rh .side > [data-host-players]')
     .evaluate((b) => {
       const bad = [];
-      for (const c of b.querySelectorAll('[data-player-row]')) {
+      for (const c of b.querySelectorAll('[data-player-row]:not([data-folded])')) {
         const r = c.getBoundingClientRect();
         const who = /** @type {HTMLElement} */ (c.querySelector('.who'));
         const past = [...c.children].some((k) => k.getBoundingClientRect().right > r.right + 1 || k.getBoundingClientRect().left < r.left - 1);
@@ -420,9 +421,9 @@ try {
     await ctx.close();
   }
 
-  section('1c. Eight players named Player 1 to 8, one window: three to a row, two rows in sight, the rest scroll in their own box');
+  section('1c. Eight players named Player 1 to 8, one window, walking (no turns, so no blue button): three to a row, never a scrolling box of their own');
   {
-    const { ctx, page } = await start(8, 1280, 800, false, true, false, defaultNames);
+    const { ctx, page } = await start(8, 1280, 800, false, false, false, defaultNames);
     await nextRound(page, 'Adventure');
     const rpgChips = hostPanelIn(page).locator('.rh .side > [data-host-players]');
     await rpgChips.waitFor();
@@ -432,9 +433,10 @@ try {
       const whole = [...b.querySelectorAll('[data-player-row]')].filter((c) => c.getBoundingClientRect().bottom <= r.bottom + 1).length;
       return { rows: new Set(tops).size, first: tops.filter((t) => t === tops[0]).length, scrolls: b.scrollHeight > b.clientHeight, whole };
     });
+    // (No box of their own to scroll: the round's box folds what doesn't fit behind “＋N more ▾”.)
     assert(
-      m.rows === 3 && m.first === 3 && m.scrolls && m.whole === 6,
-      `the adventure’s eight chips: three to a row, two rows whole, the third scrolls (${JSON.stringify(m)})`,
+      m.rows === 3 && m.first === 3 && !m.scrolls && m.whole === 8,
+      `the adventure’s eight chips: three to a row, all whole in their block, which doesn't scroll (${JSON.stringify(m)})`,
     );
     const bad = await chipFit(page);
     assert(bad === '', `1280×800: every “Player N” whole, nothing past its chip (${bad})`);
@@ -806,7 +808,8 @@ try {
 
   section('5. Needs a token: a Gate opens for the key’s holder and takes it; one window never names a 🔒 token');
   {
-    const { ctx, page } = await start(4, 1280, 800, false, false, true);
+    // (1000px tall: every object on the line, none folded behind “＋N more ▾”.)
+    const { ctx, page } = await start(4, 1280, 1000, false, false, true);
     await nextRound(page, 'Adventure');
     const rpgChips = hostPanelIn(page).locator('.rh .side > [data-host-players]');
     await rpgChips.waitFor();

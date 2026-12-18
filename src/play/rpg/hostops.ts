@@ -575,6 +575,21 @@ export function selectionWords(game: Game, session: Session, players: string[], 
   return [who.join(', '), things.join(', ')].filter(Boolean).join(' · ');
 }
 
+/**
+ * The selection line's short words: "2 players", "1 player · 3 objects", "3 objects"; '' with nothing selected. Counts
+ * the players still in the game and the objects still there (one removed but still selected isn't); a hidden one counts
+ * as an object, a count naming nothing. `teams`: "team" and "teams".
+ */
+export function selectionCount(game: Game, session: Session, players: string[], objects: string[], teams = false): string {
+  const who = players.filter((id) => session.players.some((p) => p.id === id)).length;
+  const things = objects.filter((id) => {
+    const found = objectAt(game, session, id);
+    return !!found && !found.st.objects[id]?.taken;
+  }).length;
+  const n = (k: number, one: string) => `${k} ${one}${k === 1 ? '' : 's'}`;
+  return [who ? n(who, teams ? 'team' : 'player') : '', things ? n(things, 'object') : ''].filter(Boolean).join(' · ');
+}
+
 /** What an object is called on its card, in menus and in the log. */
 export const objectName = (el: SlideElement) => el.name || (el.role ? classLabel(el.role.class) : 'Object');
 
@@ -741,6 +756,11 @@ export interface ObjectAct {
   title?: string;
   /** A small button on its card (🔒 Lock, ▶ Run all). */
   small?: boolean;
+  /**
+   * Every player it goes to, when its label's " → Ann, Bob +6" names only two ("Ann, Bob, Cy & Dee"): its tooltip and
+   * its menu line's hint end with "For …".
+   */
+  who?: string;
 }
 
 /**
@@ -982,9 +1002,12 @@ export function objectActs(game: Game, session: Session, elId: string, run: Obje
     // (Overruled, a button that needs a token runs without it, as any button would: it may still wait for who.)
     const plainWait = gate ? (needsPlayers(a, game) && !targets(ctxFor(a), (a as { who?: Who }).who).length ? 'Pick who it’s for first' : null) : wait;
     const arrow = picksWho(a, game) ? whoArrow(session, aim) : '';
+    // (The arrow kept two names and a count: every name for its tooltip. Not when the token's holder took its place.)
+    const all = arrow && a.do !== 'shop' && aim.by !== 'ask' && aim.ids.length > 2 && !(gate?.ok && gate.holder) ? names(session, aim.ids) : '';
     acts.push({
       id: `a:${a.id}`,
       label: a.do === 'shop' ? shopLabel(game, a.shop, shops) + needsName(a, gate, '') : words(a, oneWindow, true) + needsName(a, gate, arrow),
+      ...(all ? { who: all } : {}),
       ...(gate ? gateAct(gate, a) : wait && cardPicks(a) ? { asks: 'who' as const } : {}),
       ...(shopGone ? { disabled: true, title: shopGone } : {}),
       run: (anyway) => {
@@ -1147,23 +1170,28 @@ export function objectMenu(
     if (r.text) toast(r.text, 3000);
     if (r.close) closed?.();
   };
+  /** Its hint, then "For Ann, Bob, Cy & Dee" when the label names only two of them. */
+  const forAll = (a: ObjectAct, hint: string | undefined) => (a.who ? [hint, `For ${a.who}`].filter(Boolean).join(' · ') : hint);
   return menuOf({
     heading: masked ? alias : name,
     now: acts.map((a) => ({
       label: a.label,
       disabled: a.disabled,
       // (One window, a 🔒 token it needs: the same hint whether or not the one picked holds it, a lock's aside.)
-      hint: a.quietNeeds
-        ? a.asks === 'locked'
-          ? 'It’s locked: its card asks first'
-          : 'Needs a token: its card runs it, or says who can’t'
-        : a.needs
-          ? `${a.needs}: its card has Run it anyway`
-          : a.asks === 'who'
-            ? (a.ask?.text ?? 'Pick who it’s for on its card')
-            : a.asks === 'locked'
-              ? 'It’s locked: its card asks first'
-              : a.title,
+      hint: forAll(
+        a,
+        a.quietNeeds
+          ? a.asks === 'locked'
+            ? 'It’s locked: its card asks first'
+            : 'Needs a token: its card runs it, or says who can’t'
+          : a.needs
+            ? `${a.needs}: its card has Run it anyway`
+            : a.asks === 'who'
+              ? (a.ask?.text ?? 'Pick who it’s for on its card')
+              : a.asks === 'locked'
+                ? 'It’s locked: its card asks first'
+                : a.title,
+      ),
       onclick: press(a),
     })),
     open: [

@@ -21,6 +21,7 @@
 
 <script lang="ts">
   import { tick } from 'svelte';
+  import { intoSight } from '../../lib/insight';
   import { showMenu } from '../../lib/menustate.svelte';
   import { app, toast } from '../../lib/app.svelte';
   import { maskedTokenLabel, PANEL_VIEWER, panelViewer, statSeenBy, statShows } from '../../lib/visibility';
@@ -148,9 +149,13 @@
   let cardEl = $state<HTMLElement>();
   $effect(() => {
     if (playerCards.flash !== p.id || !cardEl) return;
-    cardEl.scrollIntoView({ block: 'nearest' });
+    // (Its row, so their name is in sight with it; held while 👥 Players settles into the host panel.)
+    const stop = intoSight(cardEl.closest<HTMLElement>('[data-place^="player:"]') ?? cardEl, 1200);
     const t = setTimeout(() => (playerCards.flash = null), 1200);
-    return () => clearTimeout(t);
+    return () => {
+      clearTimeout(t);
+      stop();
+    };
   });
 
   /**
@@ -477,7 +482,7 @@
     {@const a = ask}
     {@const f = a.what === 'set' ? fieldOf(a.id) : undefined}
     <!-- (Each time it asks, it comes into view in 👥 Players, which scrolls: the last card's would open below its edge.) -->
-    <div class="ask" {@attach (el) => (void ask, el.scrollIntoView({ block: 'nearest' }))}>
+    <div class="ask" {@attach (el) => (void ask, intoSight(el))}>
       {#if a.what === 'new'}
         <TokenBox
           draft={tokenDraft()}
@@ -543,6 +548,11 @@
     border-left: 2px solid var(--c);
     padding: 2px 0 2px 8px;
     font-size: 12px;
+    /* (Brought into sight clear of 👥 Players' fade at its foot: lib/insight.ts.) */
+    scroll-margin-block: 4px 28px;
+  }
+  .ask {
+    scroll-margin-block: 4px 28px;
   }
   /* A dragged item would go to them. */
   .pc.drop-on {

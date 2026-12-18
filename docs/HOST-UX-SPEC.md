@@ -970,6 +970,10 @@ have no `selfRun`, so they hold the confirming path).
 
 ### 4.2 The chips, and where their room comes from (measured)
 
+> For the adventure, items 5, 6 and 8 below are replaced by `docs/SEVEN-CHANGES-SPEC.md` §2 (the pad and the map the
+> box's left column, the chips and Objects here beside them, folding behind "＋N more ▾" instead of scrolling). Item
+> 8's own scrolling box of chips stays for the board game.
+
 **Measured** in the app built from `0699441c`, with four players (Ann, Bob, Cy, Dee) and with eight, in a board-game
 and an adventure round, in one window and with the audience window, at 1280×800, 1920×1080 and 1280×720. The scripts
 and screenshots are in the audit's scratch folder under `spec/` (`m1.mjs`: today; `m2.mjs`: Jeopardy's own chips,

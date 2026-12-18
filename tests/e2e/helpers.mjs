@@ -677,6 +677,8 @@ export const awardRowIn = hook('data-award-row');
 export const giveButtonIn = hook('data-award-give');
 /** The award row's red button: ✘ Wrong Ann −$400 when it judges, − Take … when it takes on top (`.award .bad.named`). */
 export const takeButtonIn = hook('data-award-take');
+/** An adventure's box in the host panel: the top row, the pad, the map, the chips and the objects (`.mode-host.rpgbox`). */
+export const rpgBoxIn = hook('data-rpg-box');
 /** The host panel's tools row (`.panel .toolsrow`). */
 export const toolsRowIn = hook('data-tools-row');
 /** The Jeopardy board (`.board`), on the host's stage or the stream window. */
@@ -813,7 +815,8 @@ export async function menuLines(page) {
       const key = c.querySelector('kbd')?.textContent.trim();
       return `${c.querySelector('.label')?.textContent.trim()}${key ? ` · ${key}` : ''}${/** @type {HTMLButtonElement} */ (c).disabled ? ' (off)' : ''}`;
     };
-    return [...el.children].map((c) => {
+    // (Its items are in its .cols box: one column, or two or three for a menu too tall for its room.)
+    return [...(el.querySelector(':scope > .cols') ?? el).children].map((c) => {
       if (c.classList.contains('sep')) return '—';
       if (c.classList.contains('heading')) return `# ${c.textContent.trim()}`;
       // (A line with items: "🧪 Potion ×2: ▶ Spend". A pair with no name: "↶ Undo · Ctrl+Z / ↷ Redo · Ctrl+Y (off)".)

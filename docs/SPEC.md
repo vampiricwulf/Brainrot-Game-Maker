@@ -1415,17 +1415,25 @@ The mode isn't saved with the game: it's dual while the audience window is open.
      always lists the value, with a tag. Nothing in `src/play/` or `src/audience/` reads `hideValue` itself
      (`hidden.guard.test.ts`).
   7. **The players are in one place, and a button says whom it's for** (docs/HOST-UX-SPEC.md Package 4). Every round
-     has the player chips (`PlayerChips.svelte`: a board game's under its status line, an adventure's first in its
-     box's right half; two to a row in the column with the audience window): a name, a score and whose turn (the ★),
+     has the player chips (`PlayerChips.svelte`: a board game's under its status line, in a box of its own that scrolls;
+     an adventure's beside the pad and the map, the box's left column, with Objects here beside them where there's the
+     width, under them where there isn't, and what doesn't fit the box's height folded behind "＋N more ▾", never a
+     scroll: `boxfit.ts`, SEVEN-CHANGES-SPEC §2.5–2.6; two to a row in the column with the audience window): a name, a
+     score and whose turn (the ★), each chip whole,
      and in one window nothing more, so they carry no token. They and the box under them are drawn beside the stage;
      the stage keeps its size with them, and a number key's Amount row moves nothing. A "Host picks who" button goes
      by `whoFor` (picked on its card, else selected, else whose turn it is, else the card asks: 1–9, `0` Everyone here)
-     and its name says who (`→ Bob`, `→ ?`): players' names only. A player's tokens are one list (`tokenLines`) on their
+     and its name says who (`→ Bob`, `→ ?`, two at most: `→ Ann, Bob +6`, its tooltip naming them all): players' names
+     only. A player's tokens are one list (`tokenLines`) on their
      chip's menu, their card in 👥 Players and the 🏦 Bank's "What Ann holds": in one window never a 🔒 token's name or
      count, nor a prize viewers haven't seen (`statSeenBy`, `prizeHeldBack`). 👥 Players with tokens opens on the
      cards, its roster's tools behind ✎ Edit players; an RPG object's card leads with its buttons. A button that needs
      a token (`Action.needs`) names it, "needs a token" for a 🔒 one in one window, where it never says whether a player
      holds one: it asks whom it's for as any button does, then says "Nobody here holds it" or "Bob uses a token: …".
+  8. **Nothing in the panel scrolls sideways, and no word is cut to "…"** (SEVEN-CHANGES-SPEC §2.2). What is too wide
+     wraps (a long name breaks inside itself); what is too tall for its box folds behind a button that says how many
+     more ("＋N more ▾") or, for a right-click menu, takes two or three columns (← → between them). Where a line is
+     shortened on purpose (the selection line's count, the minimap's names) its whole words are in its tooltip.
 - **Who sees tokens and stats** (Forge Phase 1, then tokens: `docs/TOKENS-SPEC.md`; `src/lib/visibility.ts`, the one
   place that reads a token's or stat's `audience`; GAMES-MAKER-SPEC §7.7–7.9). A **token** is anything someone has a
   count of (🎟 Tickets, ❤ Lives, 🪙 Gold, a 🧪 Potion, a ⛑ Helmet, the 🏦 Pot): counters and items are one thing now. A
@@ -1727,13 +1735,14 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   score… · ✎ Rename… (👥 Players, at their row, their name selected) (a board game's: 🎲 Make it their turn, `P` then
   their number, with the round's extras); (3) in every game the line into their row: 👥 Their row in Players (`I`) in a
   game with no tokens or stats, else, in an RPG or board game round, or any round of
-  a game with tokens or stats (Forge Phase 1, tokens): 📺 Show their sheet (`Shift+I`: the selected player's), each of
+  a game with tokens or stats (Forge Phase 1, tokens): 📺 Show their sheet (`Shift+I`: the selected player's; every token line fits: in columns
+  and smaller as there are more, `+N more` past that (`src/lib/sheetfit.ts`), never a cut line), each of
   their tokens on one line with − 1, ＋ 1 and ✎ Set… (the first lines of hostops.ts `tokenMenu`, one step each; ✎ Set…
   asks in the panel's strip; a token held like a thing, a Potion or a Helmet, only while they hold some), its name an
   item that opens the whole token menu in the menu's place (the `row` entry's `onrow`: ▶ Spend 1 or ▶ Use, Wear, Give
   to…, 👁; `useToken`: outside an RPG round a move or a reveal says it needs one, and the token is kept), 🛒 Shop for them (a game with shops, `openShop` with them as
   buyer), the round's extras (party, turn, zones), then 👥 Their sheet (`I`: 👥 Players, with each player's
-  card under their row, at theirs; RPG and board game rounds' boxes keep only a line of names, each with 👥 opening it
+  card under their row, at theirs, open at that player's row, in sight (`src/lib/insight.ts`); RPG and board game rounds' boxes keep only a line of names, each with 👥 opening it
   there). In one window these lines leave out a 🔒 token's − 1 / ＋ 1 line, give the first three 🔒 ones a "▶ Spend or use
   🔒 Token 1" line each instead, and never show a value (▶ Spend never asks, masked or not: `Ctrl+Z` takes it back); a plain game has none of them but the row's line; (4) while the buzzer room is up (not with Teams, whose people are under their team's 👥 row), 📱 Free
   seat (new phone) · ↩ Let back, greyed where they don't apply; (5) red and last, ⛔ Kick from phone (2 min)… (a team's:
@@ -1956,22 +1965,27 @@ The mode isn't saved with the game: it's dual while the audience window is open.
   offers keeps where it was made (OpenOffer.at: 'land', 'space:<id>', 'object:<id>', 'tool'), and shows under that
   place (its own CardOffers with `at`) while the place is on screen, else at the panel's top with the rest; only a
   new offer takes the keys.
-- **An RPG round's box** (RpgHost), the pad first at every height: the top row (where, notes, the parties, ✂ Split off,
-  🚩 Regroup, ▦ Split view, 🗺 Map on stream (🛒 Shop… is on the tools row); in one window the screen's and round's 📝 notes have a slot of
-  their own there on every screen, note or none, one line cut short with the whole of it in its tooltip, so the
-  buttons, the pad and the minimap keep their places from screen to screen), the selection line (in one window wider than 600px on the
-  top row, in the room between the notes' slot and the party buttons, with twice the notes' share, cut short as it
-  must, Clear selection just ✕ where it's short (on a window 800px wide or less, or held upright, where that row takes two lines anyway or has room for them, it keeps
-  room for who's picked and Clear selection in words, the party buttons going on to the second line), the row pinned at the box's top and a card's pad and map pinned under it, however many lines it
-  takes: the pad and the minimap get the room a line of its own took; on a narrower window, a phone held upright, whose
-  top row is full already, a line of its own, as with an audience window), a party's rename
-  question, then the pad and the minimap beside the `tools` snippet (HostPanel's ToolsControls: in an RPG round a
-  tool's box goes here, never at the panel's top) and the object's card or Objects here, then **✎ Improvise** (a RememberedFold, `jb.improviseOpen`,
-  open until first folded; its questions show under it either way), then the players' line (`data-rpg-players`:
-  each name's chip, to pick and drag, and 👥 opening 👥 Players at their card; the cards themselves are in 👥 Players). An object's card, once open,
-  comes into sight: the pad and the minimap pinned under the sticky selection line, the box scrolled to a row's edge
-  (a short way scrolls the whole top row out, never half of it) and never so far that the card's top goes under what's
-  pinned over it. Beside the stage, with no NEXT button, the action part takes the NEXT row's room as well. It has no
+- **An RPG round's box** (RpgHost; the layout: SEVEN-CHANGES-SPEC §2.5), in one window the whole of the panel's row
+  (walking, it takes the main button's empty cell too). Its left column is the pad and the minimap, as tall as the
+  box (the map no taller than its picture), beside the rest: the top row (where, 📝 Notes, the parties, ✂ Split off,
+  🚩 Regroup, ▦ Split view, 🗺 Map on stream (🛒 Shop… is on the tools row); in one window the screen's and round's
+  notes have a slot of their own there on every screen, note or none: a **📝 Notes** button whose tooltip is the
+  notes, a click opening them whole in a box beside it (Esc or a press outside closes it), so the buttons, the pad
+  and the minimap keep their places from screen to screen), the selection line (one height, always there; in one
+  window wider than 600px on the top row: "Selected: 3 players · 1 object", a count, the names in its tooltip and
+  its label, ✕ its Clear selection (Esc); `selectionCount`, hostops.ts), a party's rename question, the row a screen
+  picked on the minimap gets (→ its name whole, 📍 Move … here, Only selected, Cancel), then the players' chips
+  (`data-host-players` in the box: a name, a score, whose turn; 👥 Players holds the cards) beside the `tools` snippet
+  (HostPanel's ToolsControls: in an RPG round a tool's box goes here, never at the panel's top), Objects here and
+  **✎ Improvise** (a RememberedFold, `jb.improviseOpen`, open until first folded; its questions show under it either
+  way) and the Last: line. The box never scrolls sideways and, but as a last resort, not down either: what doesn't
+  fit its height folds (`boxfit.ts`): Last: first (the 📜 Log has it), then the objects from the line's end down to
+  one, then the chips down to one, behind a **＋N more ▾** each, which opens the rest in a box below it (the real
+  chips and object buttons, to click, pick and right-click; ringed in yellow while one it holds is selected).
+  An object's card opens over the whole box and the tools row (`use:covering`, to the Amount row's top while that's
+  open; with the audience window and the panel beside the stage, over the host notes under the stage copy), wide and
+  short: its name, 🙈 Hide, Make it a token and 🗑 Remove on its top row, ⚖ Compare folded, the tool on the stage at
+  its top; nothing in the box moves under it. Beside the stage, with no NEXT button, the action part takes the NEXT row's room as well. It has no
   `.primary` button: an object's card, the minimap's 📍 Move … here and the full map's are plain. Moving a player reads one way in both
   world rounds: **📍 Send … to…** from a player (their menu) or a party (its chip's menu), **📍 Move … here** from a place
   (a space's menu and card, a screen on the map); the party's sign is 🚩 (🚩 Regroup `G`), so 🤝 means only partner clues. An object's card and its menu (hostops
@@ -2882,7 +2896,7 @@ back on the tile) instead of opening it; while the keys are there, number keys t
   A click, or Shift+B, opens **the 🏦 Bank** (`host/Bank.svelte`, docs/TOKEN-BANK-SPEC.md Part C), its box over the
   tools row (in one window inside the panel): 🏦 The game's line (`host/GameTokens.svelte`, − value ＋ and 👁 Show on the
   plates), then every token the players can hold, by group (lib `bankList`: One of a kind, saying who has it or "not
-  held"; Counts and Things, saying how many are held; Made up tonight; ＋ New token…, the 💠 New token box,
+  held"; Counts and Things, saying how many are held; Made up tonight; ＋ New token…, the 💠 New token box (the box comes into view where the Bank scrolls),
   docs/HOST-UX-SPEC.md 2.6: in one window it's typed on stream, so its name never starts as a file's, it has no 🔒 tick
   (🔒 Host only is on the token's menu after: ✎ This token…), and a 🔒 token's name answers "Pick another name"; a
   player's menu's ＋ Give a token… opens it, "For Bob", in a game with no token yet). Its own row of names, started

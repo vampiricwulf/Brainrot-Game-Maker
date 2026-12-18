@@ -13,7 +13,7 @@
 // (360×740), a tablet on its side shorter than 768px (1024×700, 1024×600: there the row stays one line) and a phone on
 // its side. Each moment's box keeps its room (60px, or all it needs: the RPG's and the board game's at 1024×600 too),
 // the stage is the same size as with a mouse (on a tablet held upright, at the top, the screen's width, as on a phone),
-// and the fixed bar on screen. A score plate's "+N" list's lines are 32px to tap. With a mouse, nothing changes: the bar's words go to signs at 990–1340px as before, and the
+// and the fixed bar on screen. A score plate's "+N" list's lines are 32px to tap, and so are an adventure's 📝 Notes, both "＋N more ▾" and ⚖ Compare. With a mouse, nothing changes: the bar's words go to signs at 990–1340px as before, and the
 // tools row's at 1040–1240px.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -382,6 +382,46 @@ try {
     await ctx.close();
   }
 
+  section('An adventure in one window on a touch screen: 📝 Notes, both “＋N more ▾” and ⚖ Compare 32px to tap');
+  {
+    const advFile = resultsPath('touchsize-adventure.json');
+    writeFileSync(advFile, JSON.stringify(adventureGame()));
+    const { ctx, page } = await newPage(touch(1024, 768));
+    await openGameFile(page, advFile);
+    await page.getByText(/^Opened “/).waitFor();
+    await page.getByRole('button', { name: '▶ Play' }).click();
+    await page.locator('.mode', { hasText: 'Single window' }).click();
+    await page.getByRole('button', { name: 'Start game ▶' }).click();
+    await hostPanelIn(page).locator('.rh').waitFor();
+    await settle(page);
+    // (A "＋N more ▾" may be hidden, nothing folded: the rule that sizes it is what's read.)
+    const least = await hostPanelIn(page).evaluate((panel) =>
+      ['[data-screen-notes] button', '[data-chips-more]', '[data-objects-more]'].map((q) => {
+        const b = panel.querySelector(q);
+        return b ? `${q} ${getComputedStyle(b).minHeight}` : `${q} missing`;
+      }),
+    );
+    assert(
+      least.every((l) => l.endsWith(' 32px')),
+      `${say(touch(1024, 768))}: 📝 Notes and both “＋N more ▾” at least 32px tall (${least.join(', ')})`,
+    );
+    await hostPanelIn(page).locator('[data-screen-notes] button').click();
+    await page.locator('[data-screen-notes-box]').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('[data-screen-notes-box]').waitFor({ state: 'detached' });
+    const npc = hostPanelIn(page).locator('[data-objects-line] .obj', { hasText: 'Guard' });
+    if (await npc.isVisible()) await npc.click();
+    else {
+      await hostPanelIn(page).locator('[data-objects-more]').click();
+      await page.locator('[data-objects-more-list] .obj', { hasText: 'Guard' }).click();
+    }
+    const fold = page.locator('[data-over-tools] [data-compare-fold]');
+    await fold.waitFor();
+    const hh = Math.round((await fold.boundingBox())?.height ?? 0);
+    assert(hh >= 32, `${say(touch(1024, 768))}: ⚖ Compare at least 32px tall (${hh}px)`);
+    await ctx.close();
+  }
+
   section('The RPG and the board game with the audience window: no control under 28px (32 on a touch screen)');
   for (const o of [mouse(1280, 800), touch(1280, 800)]) {
     const { ctx, page } = await newPage(o);
@@ -600,6 +640,66 @@ function finalGame() {
       cards: [],
     },
   ]);
+}
+/** One adventure: a screen with a host note and a guard with stats (⚖ Compare), eight players (some chips folded). */
+function adventureGame() {
+  const g = base('g_touch_adventure', [{ id: 'r_rpg', name: 'Adventure', mode: 'rpg', world: 'w1' }], {
+    statFields: [{ id: 'f_str', name: 'Strength', type: 'number', start: 3, audience: 'hud', display: 'counter' }],
+    worlds: [
+      {
+        id: 'w1',
+        name: 'World',
+        maps: [
+          {
+            id: 'm1',
+            name: 'Overworld',
+            cols: 1,
+            rows: 1,
+            screens: [
+              {
+                id: 'sc_0',
+                name: 'Gate',
+                col: 0,
+                row: 0,
+                hostNotes: 'The guard wants a password.',
+                slide: {
+                  background: { color: '#553322' },
+                  elements: [
+                    {
+                      id: 'el_guard',
+                      name: 'Guard',
+                      kind: 'shape',
+                      shape: 'rect',
+                      x: 1400,
+                      y: 500,
+                      w: 140,
+                      h: 140,
+                      rotation: 0,
+                      opacity: 1,
+                      zIndex: 1,
+                      fill: '#887755',
+                      stroke: '#000',
+                      strokeWidth: 0,
+                      radius: 0,
+                      role: { class: 'npc', stats: [{ name: 'Strength', value: 5 }], statsShown: true },
+                    },
+                  ],
+                },
+              },
+            ],
+            visibility: 'discovered',
+            showExits: true,
+            revealNeighbors: true,
+            diagonals: true,
+            wrap: false,
+            transition: 'cut',
+          },
+        ],
+      },
+    ],
+  });
+  g.players = ['Ann', 'Bob', 'Cy', 'Dee', 'Eve', 'Fay', 'Gus', 'Hal'].map((name, i) => ({ id: `p${i + 1}`, name, color: '#4363d8', startScore: 0 }));
+  return g;
 }
 function roundsGame() {
   const sp = (/** @type {string} */ id, /** @type {string} */ name, /** @type {number} */ x, /** @type {string[]} */ next) => ({

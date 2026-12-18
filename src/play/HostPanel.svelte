@@ -1539,14 +1539,14 @@
   });
 
   /**
-   * An RPG or board-game round under the stage: the main button's cell keeps one width from the round's title card to its
-   * play, the widest it takes there (Start the round ▶; a board game's ◀ Previous turn, Skip the turn and 🎲 Roll ▶), and with no blue
-   * button too (an RPG round's walking), so the round's box beside it keeps one width and its buttons never jump.
+   * A board-game round under the stage: the main button's cell keeps one width from the round's title card to its play,
+   * the widest it takes there (Start the round ▶, ◀ Previous turn, Skip the turn and 🎲 Roll ▶), so the round's box
+   * beside it keeps one width and its buttons never jump. (An adventure keeps none: walking, with no blue button, its
+   * box takes the whole row.)
    */
   const cellRoom = $derived.by((): { label: string; key: string }[][] => {
-    if (side || (session.phase !== 'rpg' && session.phase !== 'boardgame')) return [];
+    if (side || session.phase !== 'boardgame') return [];
     const start = [{ label: FLOW.startRound.label, key: 'N' }];
-    if (session.phase === 'rpg') return [start];
     return [
       start,
       [
@@ -2110,7 +2110,9 @@
         {/if}
       </span>{/if}
   {/snippet}
-  {#snippet chips(inRound: boolean)}
+  <!-- (`opts.only`: an adventure's "＋N more ▾" list, a copy of some chips, never bound to playersEl; `opts.more`: that
+       button, the block's last child.) -->
+  {#snippet chips(inRound: boolean, opts?: { only?: string[]; more?: Snippet })}
     <PlayerChips
       {game}
       {session}
@@ -2130,10 +2132,12 @@
       draggable={session.phase === 'rpg'}
       {inRound}
       minHeight={inRound ? 0 : foldedH}
-      bind:el={playersEl}
+      bind:el={() => playersEl, (e) => !opts?.only && (playersEl = e)}
+      only={opts?.only}
+      more={opts?.more}
     />
   {/snippet}
-  {#snippet rpgChips()}{@render chips(true)}{/snippet}
+  {#snippet rpgChips(opts?: { only?: string[]; more?: Snippet })}{@render chips(true, opts)}{/snippet}
   {#if showPlayers}{@render chips(false)}{/if}
 
   <!-- ↩ Put back (keep tile): at the far left of a clue's flow row (the row level with the blue button), quiet, the row's
@@ -2424,7 +2428,7 @@
       {/if}
 
       {#if session.phase === 'rpg'}
-        <div class="mode-host" use:scrollMore>
+        <div class="mode-host rpgbox" data-rpg-box use:scrollMore>
           <RpgHost
             {game}
             {session}
@@ -3070,6 +3074,11 @@
     min-height: 0;
     overflow: auto;
   }
+  /* An adventure's box never scrolls sideways (a backstop: nothing in it is wider than it; the e2e rpgroom.mjs fails on
+     any box whose content is). */
+  .mode-host.rpgbox {
+    overflow: hidden auto;
+  }
   /* Under the stage, an RPG or board-game round's box is short and scrolls: while there's more below, its last rows
      fade out (data-more: see scrollmore.ts), so a row cut at its foot reads as "more below". (Beside the stage the
      board game's turn part is pinned at the foot instead.) The fade takes no room and never takes a click. */
@@ -3401,6 +3410,10 @@
     grid-area: 1 / 1;
     display: flex;
     gap: 6px;
+  }
+  /* An adventure with no blue button (walking): its box takes the whole row, the cell's gap too. */
+  .panel:not(.side) > .act:has(> .action > .mode-host.rpgbox):not(:has(> .next)) {
+    grid-template-columns: minmax(0, 1fr);
   }
   /* The buzzers' row keeps one height (a button's) when it only has a hint in it. */
   .buzzrow {

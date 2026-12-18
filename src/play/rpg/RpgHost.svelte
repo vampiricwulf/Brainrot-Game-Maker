@@ -5,10 +5,14 @@
   new screens and looks, text, drawing), folded once the host folds it; then each player's tokens and stats.
 -->
 <script lang="ts">
-  import { onDestroy, tick, untrack, type Snippet } from 'svelte';
+  import { onDestroy, untrack, type Snippet } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
-  import { anchored } from '../../lib/anchored';
-  import { menuItem, menuOf, showMenu } from '../../lib/menustate.svelte';
+  import { anchored, type Rect } from '../../lib/anchored';
+  import { boxFit } from './boxfit';
+  import { modalOpen } from '../../lib/modal';
+  import { isTextField } from '../../lib/undokeys';
+  import { covering } from '../../lib/covering';
+  import { contextMenu, menuItem, menuOf, showMenu } from '../../lib/menustate.svelte';
   import { app, hint, toast } from '../../lib/app.svelte';
   import { announce } from '../../lib/announce';
   import { clickWord, touchScreen } from '../../lib/touch.svelte';
@@ -73,6 +77,7 @@
     regroupAll,
     setObjectShown,
     rpgNow,
+    selectionCount,
     selectionWords,
     sendPartiesOn,
     splitOff,
@@ -124,8 +129,9 @@
     dual: boolean;
     /** The box of the tool on the stage (a shop, a wheel or dice, a question): it goes beside the pad, with the object's card. */
     tools?: Snippet;
-    /** The players' chips (HostPanel's PlayerChips): the first thing in the box's right half (HOST-UX-SPEC 4.2). */
-    chips?: Snippet;
+    /** The players' chips (HostPanel's PlayerChips): the first thing in the box's right half (HOST-UX-SPEC 4.2). `only`:
+     *  just those (the "＋N more ▾" list's copy); `more`: the block's last child (that button). */
+    chips?: Snippet<[{ only?: string[]; more?: Snippet }?]>;
     /** Open the 📜 Log's history. */
     onhistory?: () => void;
   } = $props();
@@ -215,28 +221,74 @@
     cardScreen = at;
     if (untrack(() => obj && obj.screen.id !== at)) object = null;
     ask = null;
+    pop = null;
   });
 
   /**
-   * An object's card, once it opens: in sight, when the panel is short and the card would open below its fold, but
-   * never by scrolling the pad and the map (just above it) out of sight: they're what the host moves the party with.
-   * A short way down scrolls the whole top row out (the selection line at the box's top), never half of it: a row cut
-   * in two under the selection line read as broken.
+   * What's open from the box's lines: 📝 Notes' box, or a "＋N more" list (one at a time). Closed by its button again,
+   * Esc, a press outside it, and the party moving on.
    */
-  let cardEl = $state<HTMLElement>();
-  /**
-   * One window: what an object's card opens from: under the players' chips (the box's right half, its width), over the
-   * Objects line and the tools row; with no chips, above the tools row.
-   */
-  let cardFrom = $state<{ el: HTMLElement; chips: boolean; width: number } | null>(null);
-  function cardAnchor(card: HTMLElement): void {
-    const panel = card.closest('[data-host-panel]');
-    const chips = card.closest('.side')?.querySelector<HTMLElement>(':scope > [data-host-players]');
-    const tools = panel?.querySelector<HTMLElement>('[data-tools-row]');
-    cardFrom = chips ? { el: chips, chips: true, width: chips.getBoundingClientRect().width } : tools ? { el: tools, chips: false, width: 0 } : null;
+  let pop = $state<'notes' | 'chips' | 'objects' | null>(null);
+  let notesBtn = $state<HTMLElement>();
+  let chipsMoreBtn = $state<HTMLElement>();
+  let objsMoreBtn = $state<HTMLElement>();
+  /** What boxfit.ts folded behind the two "＋N more ▾": the players' ids and the objects' ids. */
+  let folded = $state<{ chips: string[]; objects: string[] }>({ chips: [], objects: [] });
+  // A list closes once nothing of its own is folded any more.
+  $effect(() => {
+    if ((pop === 'chips' && !folded.chips.length) || (pop === 'objects' && !folded.objects.length)) pop = null;
+  });
+  const openPop = (k: 'notes' | 'chips' | 'objects') => (pop = pop === k ? null : k);
+  /** A press outside what's open (and its button) closes it, and still does its own job; one in an open menu doesn't. */
+  function popPressed(e: PointerEvent): void {
+    if (!pop) return;
+    const t = e.target instanceof Element ? e.target : null;
+    const mine =
+      pop === 'notes'
+        ? '[data-screen-notes], [data-screen-notes-box]'
+        : pop === 'chips'
+          ? '[data-chips-more], [data-chips-more-list]'
+          : '[data-objects-more], [data-objects-more-list]';
+    if (t && t.closest(`.cm, ${mine}`)) return;
+    pop = null;
   }
-  let mainEl = $state<HTMLElement>();
-  let selEl = $state<HTMLElement>();
+  /** Esc closes it and nothing else (not while a menu is open, a window is over it, or a text box has the keys). */
+  function popKey(e: KeyboardEvent): void {
+    if (e.key !== 'Escape' || !pop || contextMenu.open || modalOpen() || isTextField(e.target)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    pop = null;
+  }
+
+  /** The round's box's content (`.rh`): what an object's card finds the panel's parts from. */
+  let rhEl = $state<HTMLElement>();
+  /**
+   * What an object's card covers (use:covering reads it each frame, so it follows the panel as it changes). One window,
+   * and with the audience window when the panel is under the stage: the round's whole box and the tools row (to the
+   * Amount row's top while that's open, so points can still be given; to the box's foot with no tools row in sight,
+   * folded or put away while the strip asks). With the audience window and the panel beside the stage: the host notes
+   * under the stage copy, when that strip is 160px tall or more (nothing there is on stream).
+   */
+  function cardRect(): Rect | null {
+    const act = rhEl?.closest('.act');
+    if (!act) return null;
+    const panel = act.closest('[data-host-panel]');
+    const info = document.querySelector('[data-host-info]');
+    if (dual && panel?.matches('.side') && info) {
+      const r = info.getBoundingClientRect();
+      if (r.height >= 160) return r;
+    }
+    const a = act.getBoundingClientRect();
+    const award = act.querySelector('[data-award-row]');
+    const tools = panel?.querySelector<HTMLElement>('[data-tools-row]');
+    let bottom = a.bottom;
+    if (award) bottom = award.getBoundingClientRect().top;
+    else if (tools && !tools.inert) {
+      const t = tools.getBoundingClientRect();
+      if (t.height) bottom = t.bottom;
+    }
+    return { left: a.left, top: a.top, right: a.right, bottom };
+  }
   /**
    * One window wider than a phone held upright: the selection line goes on the top row (the pad and the minimap get the
    * room a line of its own took). On a narrow window that row is already full (the screen's name and the party
@@ -244,38 +296,6 @@
    */
   const notNarrow = new MediaQuery('(min-width: 601px)');
   const selOnTop = $derived(!dual && notNarrow.current);
-  /** The top row: with the selection line on it, it's what's pinned at the box's top. */
-  let topEl = $state<HTMLElement>();
-  /** Their heights: a card's pad and map pin under whichever is pinned (two lines, when the top row wraps). */
-  let topH = $state(24);
-  let selH = $state(24);
-  $effect(() => {
-    // (In one window the card opens over the tools row: nothing to scroll to.)
-    if (!obj?.el.id || !dual) return;
-    tick().then(() => {
-      const card = cardEl;
-      const main = mainEl;
-      if (!card || !main) return;
-      let box: HTMLElement | null = card.parentElement;
-      while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
-      if (!box) return;
-      const view = box.getBoundingClientRect();
-      const c = card.getBoundingClientRect();
-      const below = c.bottom - view.bottom;
-      const above = c.top - view.top;
-      // (The selection line is sticky: once it's at the box's top, there's no row above it left to scroll out. In one
-      // window it's on the top row, and that row is what's pinned.)
-      const sel = (selOnTop ? topEl : selEl)?.getBoundingClientRect();
-      const rowsAbove = sel ? Math.max(0, sel.top - view.top) : 0;
-      // A card taller than the box stops with its top just under what's pinned over it (the selection line, and the pad
-      // and the map when the card is under them, beside the stage), so its first row isn't left cut under them.
-      const nav = main.querySelector('.nav')?.getBoundingClientRect();
-      const over = (sel?.height ?? 0) + (nav && nav.left < c.right && c.left < nav.right ? nav.height : 0);
-      const most = Math.max(0, Math.min(main.getBoundingClientRect().top - view.top, c.top - view.top - over));
-      if (above < 0) box.scrollTop += above;
-      else if (below > 0) box.scrollTop += Math.min(Math.max(below, rowsAbove), most);
-    });
-  });
 
   /** An object in the list here, in or out of the selection (Shift/Ctrl+click, as on the stage). */
   function toggleObject(id: string): void {
@@ -283,6 +303,8 @@
   }
   /** Who and what is selected, in words (one window counts a secret object, never names it). */
   const selWords = $derived(selectionWords(game, session, selected, selectedObjects, !dual));
+  /** The line's count ("Selected: 3 players · 1 object"). */
+  const selCount = $derived(selectionCount(game, session, selected, selectedObjects, ctx.teams));
 
   /** The live editor on the screen an object is on (its current look). */
   const editObject = (screen: Screen) => editScreen(st, screen);
@@ -504,21 +526,72 @@
   const MAP_HEAD = 46;
 </script>
 
-<!-- What's selected, players and objects, with one Clear selection for both: one line (the stage keeps its size as it
-     changes), in sight with a card open too. ↩ Select them again sits apart from it, so a double-click can't undo a
-     clear. -->
+<!-- An object's button, on the Objects here line or in its "＋N more ▾" list (`fromList`: a click there closes the list). -->
+{#snippet objButton(el: (typeof objects)[number], fromList: boolean)}
+  {@const on = selectedObjects.includes(el.id)}
+  <button
+    class="small obj"
+    class:secret={el.secret}
+    class:picked={on}
+    aria-pressed={on}
+    title="{el.secret ? 'Hidden from viewers. ' : ''}Click for its card, Shift+click to select it (selected players and objects drag together on the stage)"
+    onclick={(e) => (e.shiftKey || e.ctrlKey || e.metaKey ? toggleObject(el.id) : ((object = el.id), fromList && (pop = null)))}
+    oncontextmenu={(e) =>
+      showMenu(
+        e,
+        objectMenu(game, session, el.id, {
+          oneWindow: !dual,
+          alias: aliases.get(el.id),
+          cardOpen: object === el.id,
+          run: ctx,
+          open: () => (object = el.id),
+          edit: () => editObject(here!.screen),
+          closed: () => object === el.id && (object = null),
+          removed: (text) => {
+            toast(text, 3000);
+            if (object === el.id) object = null;
+          },
+        }),
+      )}
+  >
+    <!-- (Its kind after its name, unless the name says it already: "Arrival point", not "Arrival point · Arrival point".
+           One window: a secret one is numbered, never named.) -->
+    {#if aliases.has(el.id)}{aliases.get(el.id)}{:else}{el.name || classLabel(el.role?.class)}{el.role &&
+      el.name &&
+      el.name.trim().toLowerCase() !== classLabel(el.role.class).toLowerCase()
+        ? ` · ${classLabel(el.role.class)}`
+        : ''}{/if}
+  </button>
+{/snippet}
+
+{#snippet objEye(el: (typeof objects)[number])}
+  {@const h = hiddenHere.get(el.id)}
+  {#if h}
+    {@const shut = hiddenNow(session, h)}
+    {@const label = objectRowLabel(game, session, el.id, !dual)}
+    <button
+      class="small eye"
+      data-hidden-object={el.id}
+      aria-label={shut ? `Show ${label} to viewers` : `Hide ${label} again`}
+      title={shut ? 'Show it to viewers (Q shows the next one, in order)' : 'Hide it from viewers again'}
+      onclick={() => setObjectShown(game, session, el.id, shut)}>{shut ? '👁' : '🙈'}</button
+    >
+  {/if}
+{/snippet}
+
+<!-- What's selected, players and objects, with one Clear selection for both: a count in a slot of one width (the stage
+     keeps its size as it changes). ↩ Select them again sits apart from it, so a double-click can't undo a clear. -->
 {#snippet selLine()}
   {#if again}<button class="link again" onclick={again} title="Bring back what was selected">↩ Select them again</button>{/if}
-  {#if selWords}
+  {#if selCount}
+    <!-- A count in a slot of one width: picking a player never rewraps the row nor moves a chip under the pointer. Who
+         and what, and how, are its tooltip (and what a screen reader says). -->
     {@const how = `drag one on the stage to move them all${touchScreen.on ? '' : ' · Esc clears'}`}
-    <span class="words" title="{selWords} · {how}"><b>Selected:</b> {selWords} <span class="muted">— {how}</span></span>
-    <!-- (Just ✕ where the line is short: see .withsel's container query.) -->
-    <button class="ghost small x" onclick={() => onclear?.()} title="Esc" aria-label="Clear selection"
-      ><span class="word">Clear selection</span><span class="xx" aria-hidden="true">✕</span></button
-    >
+    <span class="words" title="{selWords} · {how}" aria-label="Selected: {selWords}"><b>Selected:</b> {selCount}</span>
+    <button class="ghost small x" onclick={() => onclear?.()} title="Clear selection (Esc)" aria-label="Clear selection">✕</button>
   {:else if !again}
     {@const none = `Nothing selected · ${clickWord()} players, or drag a box on the stage to select several`}
-    <span class="muted words" title={none}>{none}</span>
+    <span class="muted words" title={none}>Nothing selected</span>
   {/if}
 {/snippet}
 
@@ -536,90 +609,14 @@
   >
 {/snippet}
 
+<svelte:window onpointerdowncapture={popPressed} onkeydowncapture={popKey} />
+
 {#if world && st}
-  <div class="rh" style:--pin="{selOnTop ? topH : selH}px">
-    <!-- (One window wider than 600px: the selection line is on it, so it stays in sight at the box's top as the box scrolls,
-         and the pad and the minimap get the room a line of their own took.) -->
-    <div class="row top" class:withsel={selOnTop} bind:this={topEl} bind:offsetHeight={topH}>
-      <b class="where">🗺️ {here ? `${here.map.name} · ${here.screen.name}` : 'Nowhere'}</b>
-      <!-- One window: the notes' slot, there on every screen, note or none, and one line (cut short, the whole of it in
-           its tooltip): a screen's note never pushes 🗺️ Map on stream to a second line, so the buttons, the pad and the
-           minimap keep their places from screen to screen. -->
-      {#if !dual}
-        {@const notes = [here?.screen.hostNotes, now.round?.hostNotes && `Round: ${now.round.hostNotes}`].filter(Boolean).join('\n')}
-        <span class="notes-slot" class:empty={!notes} data-screen-notes title={notes || undefined}>
-          {#if here?.screen.hostNotes}<span class="notes">📝 {here.screen.hostNotes}</span>{/if}
-          {#if now.round?.hostNotes}<span class="notes">📝 {now.round.hostNotes}</span>{/if}
-        </span>
-        {#if selOnTop}<span class="sel" data-rpg-sel bind:this={selEl}>{@render selLine()}</span>{/if}
-      {:else}
-        <span class="spacer"></span>
-      {/if}
-      {#each st.parties as pt (pt.id)}
-        {@const lead = session.players.find((pl) => pl.id === pt.members[0])}
-        <button
-          class="small party"
-          class:on={pt.id === party?.id}
-          aria-current={pt.id === party?.id ? 'true' : undefined}
-          class:drop-on={dropHover.at === `party:${pt.id}`}
-          style:border-color={lead?.color}
-          data-party={pt.id}
-          onclick={() => focusParty(game, session, pt.id)}
-          oncontextmenu={(e) => partyMenu(e, pt)}
-          ondragover={(e) => {
-            if (!e.dataTransfer?.types.includes('text/x-player')) return;
-            e.preventDefault();
-            dropHover.at = `party:${pt.id}`;
-          }}
-          ondragleave={() => dropHover.at === `party:${pt.id}` && (dropHover.at = null)}
-          ondrop={(e) => dropOnParty(e, pt)}
-          title="Follow this party (the pad moves it): {nameList(
-            pt.members.map((m) => session.players.find((pl) => pl.id === m)?.name ?? '?'),
-          )}. Right-click for more; drop a player here to add them"
-        >
-          {pt.name} ({pt.members.length})
-        </button>
-      {/each}
-      <button class="small" onclick={split} title="The selected players become their own party">✂ Split off selected</button>
-      {#if st.parties.length > 1}
-        <button class="small" onclick={() => regroupAll(game, session)} title="G: everyone back together, here">🚩 Regroup</button>
-        <button class="small" class:on={st.split} aria-pressed={!!st.split} onclick={toggleSplit} title="Show every party's screen at once">▦ Split view</button
-        >
-      {/if}
-      <button
-        class="small"
-        class:on={st.mapShown}
-        aria-pressed={!!st.mapShown}
-        onclick={() => toggleMap(game, session)}
-        title="V: show the map to viewers (on the audience's screen), or hide it">🗺️ Map on stream</button
-      >
-    </div>
-
-    <!-- (With an audience window, or on a narrow window, the selection line is a row of its own here; else it's on the
-         top row.) -->
-    {#if !selOnTop}
-      <div class="row sel" data-rpg-sel bind:this={selEl} bind:offsetHeight={selH}>{@render selLine()}</div>
-    {/if}
-
-    <!-- A party's new name, asked by its chip's menu: here, by the chips. -->
-    {#if ask?.what === 'party'}
-      {@const a = ask}
-      {@const pt = st.parties.find((p) => p.id === a.party)}
-      {#key a}
-        <InlineAsk
-          text="New name for {pt?.name ?? 'the party'}:"
-          field="Party name"
-          value={pt?.name ?? ''}
-          ok="✎ Rename"
-          onok={(name) => renameParty(a.party, name)}
-          oncancel={() => (ask = null)}
-        />
-      {/key}
-    {/if}
-
-    <div class="main" bind:this={mainEl}>
-      <!-- With the audience window, a card open: the pad and the map stay in sight (pinned at the top) while the panel scrolls to the card's foot. (In one window the card opens over the tools row instead.) -->
-      <div class="nav" class:pinned={!!obj && dual}>
+  <div class="rh" bind:this={rhEl} use:boxFit={{ onfit: (f) => (folded = f) }}>
+    <div class="lay">
+      <!-- The pad and the map: the box's left column, the box's height, where it's wide (900px and up); else under the top
+           row, as before. First in the markup, so first in Tab's order too. -->
+      <div class="nav">
         <div class="pad" role="group" aria-label="Move the party">
           {#each PAD as d, i (i)}
             {#if d && here}
@@ -649,31 +646,16 @@
           {/each}
         </div>
 
-        <!-- No taller than the map needs (a small world left an empty band under it), at most its usual height. -->
+        <!-- No taller than the map needs (a small world left an empty band under it), at most 200px. -->
         <div
           class="mapbox"
+          data-minimap
           bind:clientWidth={mapW}
-          style:height={mapRatio && mapW ? `min(clamp(110px, 20vh, 200px), ${Math.round(mapW / mapRatio) + MAP_HEAD}px)` : undefined}
+          style:max-height={mapRatio && mapW ? `min(200px, ${Math.round(mapW / mapRatio) + MAP_HEAD}px)` : '200px'}
         >
-          <!-- A picked screen's buttons go up here, beside ⤢ Full map: the map keeps its size, so both clicks of a double-click land on the same screen. -->
-          <div class="row mini-head" class:pick={!!(picked && pickedFound)}>
-            {#if picked && pickedFound}
-              <span class="shrink name" title={pickedName}>→ <b>{pickedName}</b></span>
-              <button class="small shrink" onclick={() => moveHere()} title="Move {party?.name ?? 'the party'} to {pickedName}"
-                >📍 Move {party?.name ?? 'party'} here</button
-              >
-              {#if selected.length}<button
-                  class="small shrink"
-                  onclick={() => moveHere(selected, `${selected.length} selected`)}
-                  title="Move only the {selected.length} selected to {pickedName}">Only selected ({selected.length})</button
-                >{/if}
-              <button class="small ghost" onclick={() => (picked = null)} title="Pick no screen">Cancel</button>
-            {/if}
+          <div class="row mini-head">
             <span class="spacer"></span>
-            <!-- With a screen picked, just ⤢: its buttons need the room. -->
-            <button class="small" onclick={() => (mapOpen = true)} title="J: every map, big, to jump anywhere" aria-label="⤢ Full map"
-              >⤢{picked && pickedFound ? '' : ' Full map'}</button
-            >
+            <button class="small" onclick={() => (mapOpen = true)} title="J: every map, big, to jump anywhere" aria-label="⤢ Full map">⤢ Full map</button>
           </div>
           <MapView
             {world}
@@ -694,216 +676,320 @@
           />
         </div>
       </div>
-
-      <div class="side">
-        <!-- The players' chips first (HOST-UX-SPEC 4.2): a click selects, a right-click or a long press opens their menu,
-             whose turn it is wears the ★; one can be dragged onto a party to join it. -->
-        {@render chips?.()}
-        <!-- The tool on the stage (a shop, a wheel, a question): beside the pad, over the object's card it came from (in one
-             window, at the top of that card's box over the tools row). -->
-        {#if !obj || dual}{@render tools?.()}{/if}
-        {#snippet objBody(o: NonNullable<typeof obj>)}
-          <ObjectCard
-            el={o.el}
-            screen={o.screen}
-            {world}
-            {st}
-            {ctx}
-            {dual}
-            alias={dual ? undefined : hiddenNames(st, o.screen, seen).get(o.el.id)}
-            onclose={() => (object = null)}
-            onedit={() => editObject(o.screen)}
-            onkeep={app.playerOnly ? undefined : () => keep({ map: o.map.id, screen: o.screen.id })}
-          />
-          <!-- (A 🤫 card its buttons offer shows here, under it.) -->
-          <CardOffers {game} {session} {dual} at="object:{o.el.id}" />
-        {/snippet}
-        {#if obj && !dual}
-          <!-- One window: an object's card opens over the tools row, as the 🏦 Bank's box opens over the panel, and pushes
-               nothing down (HOST-UX-SPEC 4.2): under the players' chips, over the Objects here line, the pad, the map and
-               the chips left in sight. -->
-          {#key obj.el.id}
-            <div
-              bind:this={cardEl}
-              class="overtools"
-              data-over-tools
-              style:width={cardFrom?.chips && cardFrom.width >= 360 ? `${Math.round(cardFrom.width)}px` : undefined}
-              {@attach (el) => cardAnchor(el)}
-              use:anchored={{ anchor: cardFrom?.el, side: cardFrom?.chips ? 'below' : 'above', align: 'end', within: '.panel', gap: 6, minHeight: 100 }}
+      <div class="rest">
+        <!-- (One window wider than 600px: the selection line is on it, so it stays in sight at the box's top as the box scrolls,
+             and the pad and the minimap get the room a line of their own took.) -->
+        <div class="row top" class:withsel={selOnTop}>
+          <b class="where">🗺️ {here ? `${here.map.name} · ${here.screen.name}` : 'Nowhere'}</b>
+          <!-- One window: the notes' slot, there on every screen, note or none: 📝 Notes, its tooltip the notes, a click
+               opening them whole. A screen's note never pushes 🗺️ Map on stream to a second line, so the buttons, the pad
+               and the minimap keep their places from screen to screen. -->
+          {#if !dual}
+            {@const notes = [here?.screen.hostNotes, now.round?.hostNotes && `Round: ${now.round.hostNotes}`].filter(Boolean).join('\n')}
+            <!-- (One width on every screen, note or none: with none, the button is there unseen, so the row's buttons keep
+                 their places.) -->
+            <span class="notes-slot" data-screen-notes title={notes || undefined}>
+              <button
+                class="small ghost notesbtn"
+                aria-expanded={pop === 'notes'}
+                style:visibility={notes ? undefined : 'hidden'}
+                inert={!notes}
+                aria-hidden={notes ? undefined : 'true'}
+                bind:this={notesBtn}
+                onclick={() => openPop('notes')}>📝 Notes</button
+              >
+            </span>
+            {#if pop === 'notes' && notes}
+              <!-- The notes whole, a line each: the panel shows them already (in the button's tooltip). -->
+              <div
+                class="notesbox"
+                role="note"
+                data-screen-notes-box
+                use:anchored={{ anchor: notesBtn, side: 'below', align: 'start', within: '.panel', gap: 4, minHeight: 64 }}
+              >
+                {#if here?.screen.hostNotes}<div>📝 {here.screen.hostNotes}</div>{/if}
+                {#if now.round?.hostNotes}<div>📝 Round: {now.round.hostNotes}</div>{/if}
+              </div>
+            {/if}
+            {#if selOnTop}<span class="sel" data-rpg-sel>{@render selLine()}</span>{/if}
+          {:else}
+            <span class="spacer"></span>
+          {/if}
+          {#each st.parties as pt (pt.id)}
+            {@const lead = session.players.find((pl) => pl.id === pt.members[0])}
+            <button
+              class="small party"
+              class:on={pt.id === party?.id}
+              aria-current={pt.id === party?.id ? 'true' : undefined}
+              class:drop-on={dropHover.at === `party:${pt.id}`}
+              style:border-color={lead?.color}
+              data-party={pt.id}
+              onclick={() => focusParty(game, session, pt.id)}
+              oncontextmenu={(e) => partyMenu(e, pt)}
+              ondragover={(e) => {
+                if (!e.dataTransfer?.types.includes('text/x-player')) return;
+                e.preventDefault();
+                dropHover.at = `party:${pt.id}`;
+              }}
+              ondragleave={() => dropHover.at === `party:${pt.id}` && (dropHover.at = null)}
+              ondrop={(e) => dropOnParty(e, pt)}
+              title="Follow this party (the pad moves it): {nameList(
+                pt.members.map((m) => session.players.find((pl) => pl.id === m)?.name ?? '?'),
+              )}. Right-click for more; drop a player here to add them"
             >
-              {@render tools?.()}
-              {@render objBody(obj)}
-            </div>
+              {pt.name} ({pt.members.length})
+            </button>
+          {/each}
+          <button class="small" onclick={split} title="The selected players become their own party">✂ Split off selected</button>
+          {#if st.parties.length > 1}
+            <button class="small" onclick={() => regroupAll(game, session)} title="G: everyone back together, here">🚩 Regroup</button>
+            <button class="small" class:on={st.split} aria-pressed={!!st.split} onclick={toggleSplit} title="Show every party's screen at once"
+              >▦ Split view</button
+            >
+          {/if}
+          <button
+            class="small"
+            class:on={st.mapShown}
+            aria-pressed={!!st.mapShown}
+            onclick={() => toggleMap(game, session)}
+            title="V: show the map to viewers (on the audience's screen), or hide it">🗺️ Map on stream</button
+          >
+        </div>
+
+        <!-- (With an audience window, or on a narrow window, the selection line is a row of its own here; else it's on the
+             top row.) -->
+        {#if !selOnTop}
+          <div class="row sel" data-rpg-sel>{@render selLine()}</div>
+        {/if}
+
+        <!-- A party's new name, asked by its chip's menu: here, by the chips. -->
+        {#if ask?.what === 'party'}
+          {@const a = ask}
+          {@const pt = st.parties.find((p) => p.id === a.party)}
+          {#key a}
+            <InlineAsk
+              text="New name for {pt?.name ?? 'the party'}:"
+              field="Party name"
+              value={pt?.name ?? ''}
+              ok="✎ Rename"
+              onok={(name) => renameParty(a.party, name)}
+              oncancel={() => (ask = null)}
+            />
           {/key}
         {/if}
-        {#if obj && dual}
-          {#key obj.el.id}
-            <div bind:this={cardEl}>
-              {@render objBody(obj)}
-            </div>
-          {/key}
-        {:else}
-          <!-- The Objects here line: each object (a click for its card), a hidden one dashed with its own 👁 (it was 🙈
-               Hidden here's: HOST-UX-SPEC 4.2), then ✎ Improvise's fold button at its end. -->
-          <div class="objs" data-objects-line>
-            <span class="muted small">Objects here (or {clickWord()} one on the stage):</span>
-            {#each objects as el (el.id)}
-              {@const on = selectedObjects.includes(el.id)}
-              <button
-                class="small obj"
-                class:secret={el.secret}
-                class:picked={on}
-                aria-pressed={on}
-                title="{el.secret
-                  ? 'Hidden from viewers. '
-                  : ''}Click for its card, Shift+click to select it (selected players and objects drag together on the stage)"
-                onclick={(e) => (e.shiftKey || e.ctrlKey || e.metaKey ? toggleObject(el.id) : (object = el.id))}
-                oncontextmenu={(e) =>
-                  showMenu(
-                    e,
-                    objectMenu(game, session, el.id, {
-                      oneWindow: !dual,
-                      alias: aliases.get(el.id),
-                      cardOpen: object === el.id,
-                      run: ctx,
-                      open: () => (object = el.id),
-                      edit: () => editObject(here!.screen),
-                      closed: () => object === el.id && (object = null),
-                      removed: (text) => {
-                        toast(text, 3000);
-                        if (object === el.id) object = null;
-                      },
-                    }),
-                  )}
-              >
-                <!-- (Its kind after its name, unless the name says it already: "Arrival point", not "Arrival point · Arrival point".
-                     One window: a secret one is numbered, never named.) -->
-                {#if aliases.has(el.id)}{aliases.get(el.id)}{:else}{el.name || classLabel(el.role?.class)}{el.role &&
-                  el.name &&
-                  el.name.trim().toLowerCase() !== classLabel(el.role.class).toLowerCase()
-                    ? ` · ${classLabel(el.role.class)}`
-                    : ''}{/if}
-              </button>
-              {@const h = hiddenHere.get(el.id)}
-              {#if h}
-                {@const shut = hiddenNow(session, h)}
-                {@const label = objectRowLabel(game, session, el.id, !dual)}
-                <button
-                  class="small eye"
-                  data-hidden-object={el.id}
-                  aria-label={shut ? `Show ${label} to viewers` : `Hide ${label} again`}
-                  title={shut ? 'Show it to viewers (Q shows the next one, in order)' : 'Hide it from viewers again'}
-                  onclick={() => setObjectShown(game, session, el.id, shut)}>{shut ? '👁' : '🙈'}</button
-                >
-              {/if}
-            {:else}
-              <span class="muted small">None on this screen.</span>
-            {/each}
-            {#if lineHidden.filter((h) => hiddenNow(session, h)).length > 1}
-              <button class="small" onclick={showAllHere}>✨ Show all</button>
-            {/if}
-            <span class="spacer"></span>
-            {@render improvFold()}
+        <!-- A screen picked on the minimap: its buttons on a row of their own, never above the map (the map stays put
+             between the two clicks of a double-click), its name whole. -->
+        {#if picked && pickedFound}
+          <div class="row pickrow" data-map-pick>
+            <span class="name">→ <b>{pickedName}</b></span>
+            <button class="small" onclick={() => moveHere()} title="Move {party?.name ?? 'the party'} to {pickedName}"
+              >📍 Move {party?.name ?? 'party'} here</button
+            >
+            {#if selected.length}<button
+                class="small"
+                onclick={() => moveHere(selected, `${selected.length} selected`)}
+                title="Move only the {selected.length} selected to {pickedName}">Only selected ({selected.length})</button
+              >{/if}
+            <button class="small ghost" onclick={() => (picked = null)} title="Pick no screen">Cancel</button>
           </div>
         {/if}
-        {#if obj && dual}<div class="objs">
-            <span class="spacer"></span>
-            {@render improvFold()}
-          </div>{/if}
-        <!-- ✎ Improvise's tools, under the Objects line once its button opens them (this computer remembers); its questions
-             show here either way. -->
-        {#if improvise.open || (ask && here && ask.what !== 'party')}<div class="improv-box" data-improvise>
-            {#if improvise.open}<div class="row improv">
-                <button class="small" onclick={editLive} title="Change this screen while the game runs">✎ Edit screen</button>
-                <select
-                  class="small"
-                  aria-label="Add a screen"
-                  disabled={!freeDirs.length}
-                  title={freeDirs.length ? 'An empty screen next to this one' : 'No open side here without a screen'}
-                  onchange={(e) => {
-                    const d = e.currentTarget.value as Dir8;
-                    e.currentTarget.value = '';
-                    e.currentTarget.blur();
-                    if (d) ask = { what: 'screen', dir: d };
-                  }}
+        <div class="side">
+          <!-- The players' chips first (HOST-UX-SPEC 4.2): a click selects, a right-click or a long press opens their menu,
+               whose turn it is wears the ★; one can be dragged onto a party to join it. -->
+          {@render chips?.({ more: chipsMore })}
+          {#snippet chipsMore()}
+            <!-- The chips that don't fit, folded behind this (boxfit.ts writes its count and shows it). Ringed while a folded
+                 player is selected: never lost from sight. -->
+            <button
+              class="small more"
+              data-chips-more
+              hidden
+              aria-label="{folded.chips.length} more players"
+              aria-expanded={pop === 'chips'}
+              class:has-on={folded.chips.some((id) => selected.includes(id))}
+              title={nameList(folded.chips.map((id) => session.players.find((pl) => pl.id === id)?.name ?? '?'))}
+              bind:this={chipsMoreBtn}
+              onclick={() => openPop('chips')}><span data-more-count></span></button
+            >
+          {/snippet}
+          {#if pop === 'chips' && folded.chips.length}
+            <div
+              class="morebox"
+              role="group"
+              aria-label="More players"
+              data-chips-more-list
+              use:anchored={{ anchor: chipsMoreBtn, side: 'below', align: 'start', within: dual ? undefined : '.panel', gap: 4, minHeight: 64 }}
+            >
+              {@render chips?.({ only: folded.chips })}
+            </div>
+          {/if}
+          <!-- The tool on the stage (a shop, a wheel, a question): beside the pad, over the object's card it came from (in one
+               window, at the top of that card's box over the tools row). -->
+          {#if !obj || dual}{@render tools?.()}{/if}
+          {#snippet objBody(o: NonNullable<typeof obj>)}
+            <ObjectCard
+              el={o.el}
+              screen={o.screen}
+              {world}
+              {st}
+              {ctx}
+              {dual}
+              alias={dual ? undefined : hiddenNames(st, o.screen, seen).get(o.el.id)}
+              onclose={() => (object = null)}
+              onedit={() => editObject(o.screen)}
+              onkeep={app.playerOnly ? undefined : () => keep({ map: o.map.id, screen: o.screen.id })}
+            />
+            <!-- (A 🤫 card its buttons offer shows here, under it.) -->
+            <CardOffers {game} {session} {dual} at="object:{o.el.id}" />
+          {/snippet}
+          {#if obj}
+            <!-- An object's card: one box fixed over what it covers (cardRect), pushing nothing in the box down. One window:
+                 the whole box and the tools row (the pad and the map under it), the tool on the stage at its top; with the
+                 audience window, the host notes under the stage copy. -->
+            {#key obj.el.id}
+              <div class="overtools" data-over-tools use:covering={{ rect: cardRect }}>
+                {#if !dual}{@render tools?.()}{/if}
+                {@render objBody(obj)}
+              </div>
+            {/key}
+          {/if}
+          <div class="things">
+            <!-- The Objects here line: each object (a click for its card), a hidden one dashed with its own 👁 (it was 🙈
+                   Hidden here's: HOST-UX-SPEC 4.2), then ✎ Improvise's fold button at its end. -->
+            <div class="objs" data-objects-line>
+              <span class="muted small lead">Objects here (or {clickWord()} one on the stage):</span>
+              {#each objects as el (el.id)}
+                <span class="objwrap" data-fold-item={el.id}>{@render objButton(el, false)}{@render objEye(el)}</span>
+              {:else}
+                <span class="muted small">None on this screen.</span>
+              {/each}
+              <!-- The objects that don't fit, folded behind this (boxfit.ts writes its count and shows it). -->
+              <button
+                class="small more"
+                data-objects-more
+                hidden
+                aria-label="{folded.objects.length} more objects here"
+                aria-expanded={pop === 'objects'}
+                class:has-on={folded.objects.some((id) => selectedObjects.includes(id))}
+                title="The rest of the objects here"
+                bind:this={objsMoreBtn}
+                onclick={() => openPop('objects')}><span data-more-count></span></button
+              >
+              {#if pop === 'objects' && folded.objects.length}
+                <div
+                  class="morebox"
+                  role="group"
+                  aria-label="More objects here"
+                  data-objects-more-list
+                  use:anchored={{ anchor: objsMoreBtn, side: 'below', align: 'start', within: dual ? undefined : '.panel', gap: 4, minHeight: 64 }}
                 >
-                  <option value="">＋ Screen…</option>
-                  {#each freeDirs as d (d)}<option value={d}>{DIR_ARROW[d]} {DIR_NAME[d]}</option>{/each}
-                </select>
-                <select
-                  class="small"
-                  aria-label="Look"
-                  value={variantId ?? ''}
-                  onchange={(e) => {
-                    const v = e.currentTarget.value;
-                    e.currentTarget.value = variantId ?? '';
-                    e.currentTarget.blur();
-                    setLook(v);
-                  }}
-                  title="Other looks for this screen (the village, on fire): a new one starts as a copy of this one"
-                >
-                  <option value="">🎭 Original look</option>
-                  {#each here?.screen.variants ?? [] as v (v.id)}<option value={v.id}>🎭 {v.name}</option>{/each}
-                  <option value="+">＋ New look…</option>
-                </select>
-                <button class="small" onclick={() => (ask = { what: 'text' })} title="Type text onto the screen">＋ Text</button>
-                <button
-                  class="small"
-                  onclick={() => (drawpad = true)}
-                  title="Draw an object over this screen (as many strokes as it takes), then insert it: make it an item, a zone, a hazard… (or drop a picture on the stage)"
-                >
-                  ✏️ Draw
-                </button>
-                <span class="muted small drop-hint">or drop a picture on the stage</span>
-                <span class="spacer"></span>
-                <!-- (An exported player-only file has no editor to keep it in.) -->
-                {#if !app.playerOnly}
-                  <button
-                    class="small"
-                    onclick={() => keep()}
-                    title="Copy this screen as it is now (its looks and added objects) into the game in the editor, so it's there next time"
-                  >
-                    💾 Keep for next time
-                  </button>
+                  {#each objects.filter((o) => folded.objects.includes(o.id)) as el (el.id)}
+                    <span class="objwrap">{@render objButton(el, true)}{@render objEye(el)}</span>
+                  {/each}
+                </div>
+              {/if}
+              {#if lineHidden.filter((h) => hiddenNow(session, h)).length > 1}
+                <button class="small" onclick={showAllHere}>✨ Show all</button>
+              {/if}
+              <span class="spacer"></span>
+              {@render improvFold()}
+            </div>
+            <!-- ✎ Improvise's tools, under the Objects line once its button opens them (this computer remembers); its questions
+                 show here either way. -->
+            {#if improvise.open || (ask && here && ask.what !== 'party')}<div class="improv-box" data-improvise>
+                {#if improvise.open}<div class="row improv">
+                    <button class="small" onclick={editLive} title="Change this screen while the game runs">✎ Edit screen</button>
+                    <select
+                      class="small"
+                      aria-label="Add a screen"
+                      disabled={!freeDirs.length}
+                      title={freeDirs.length ? 'An empty screen next to this one' : 'No open side here without a screen'}
+                      onchange={(e) => {
+                        const d = e.currentTarget.value as Dir8;
+                        e.currentTarget.value = '';
+                        e.currentTarget.blur();
+                        if (d) ask = { what: 'screen', dir: d };
+                      }}
+                    >
+                      <option value="">＋ Screen…</option>
+                      {#each freeDirs as d (d)}<option value={d}>{DIR_ARROW[d]} {DIR_NAME[d]}</option>{/each}
+                    </select>
+                    <select
+                      class="small"
+                      aria-label="Look"
+                      value={variantId ?? ''}
+                      onchange={(e) => {
+                        const v = e.currentTarget.value;
+                        e.currentTarget.value = variantId ?? '';
+                        e.currentTarget.blur();
+                        setLook(v);
+                      }}
+                      title="Other looks for this screen (the village, on fire): a new one starts as a copy of this one"
+                    >
+                      <option value="">🎭 Original look</option>
+                      {#each here?.screen.variants ?? [] as v (v.id)}<option value={v.id}>🎭 {v.name}</option>{/each}
+                      <option value="+">＋ New look…</option>
+                    </select>
+                    <button class="small" onclick={() => (ask = { what: 'text' })} title="Type text onto the screen">＋ Text</button>
+                    <button
+                      class="small"
+                      onclick={() => (drawpad = true)}
+                      title="Draw an object over this screen (as many strokes as it takes), then insert it: make it an item, a zone, a hazard… (or drop a picture on the stage)"
+                    >
+                      ✏️ Draw
+                    </button>
+                    <span class="muted small drop-hint">or drop a picture on the stage</span>
+                    <span class="spacer"></span>
+                    <!-- (An exported player-only file has no editor to keep it in.) -->
+                    {#if !app.playerOnly}
+                      <button
+                        class="small"
+                        onclick={() => keep()}
+                        title="Copy this screen as it is now (its looks and added objects) into the game in the editor, so it's there next time"
+                      >
+                        💾 Keep for next time
+                      </button>
+                    {/if}
+                  </div>{/if}
+                {#if ask && here && ask.what !== 'party'}
+                  {@const a = ask}
+                  <!-- Fresh for every question, so a new one starts with its own text. -->
+                  {#key a}
+                    {#if a.what === 'screen'}
+                      <InlineAsk
+                        text="Name of the new screen {DIR_ARROW[a.dir]} (viewers see it on the map once visited):"
+                        field="Screen name"
+                        value="New {DIR_NAME[a.dir].toLowerCase()} of {here.screen.name}"
+                        ok="＋ Add screen"
+                        onok={(name) => addScreen(a.dir, name)}
+                        oncancel={() => (ask = null)}
+                      />
+                    {:else if a.what === 'look'}
+                      <InlineAsk
+                        text="Name of the new look (a copy of this one to change, e.g. On fire):"
+                        field="Look name"
+                        value="New look"
+                        ok="＋ Add look"
+                        onok={newLook}
+                        oncancel={() => (ask = null)}
+                      />
+                    {:else}
+                      <InlineAsk
+                        text="Text to put {a.at ? 'here' : 'on the screen'} (hidden until you reveal it):"
+                        field="Text"
+                        ok="＋ Add text"
+                        onok={(text) => addText(text, a.at)}
+                        oncancel={() => (ask = null)}
+                      />
+                    {/if}
+                  {/key}
                 {/if}
               </div>{/if}
-            {#if ask && here && ask.what !== 'party'}
-              {@const a = ask}
-              <!-- Fresh for every question, so a new one starts with its own text. -->
-              {#key a}
-                {#if a.what === 'screen'}
-                  <InlineAsk
-                    text="Name of the new screen {DIR_ARROW[a.dir]} (viewers see it on the map once visited):"
-                    field="Screen name"
-                    value="New {DIR_NAME[a.dir].toLowerCase()} of {here.screen.name}"
-                    ok="＋ Add screen"
-                    onok={(name) => addScreen(a.dir, name)}
-                    oncancel={() => (ask = null)}
-                  />
-                {:else if a.what === 'look'}
-                  <InlineAsk
-                    text="Name of the new look (a copy of this one to change, e.g. On fire):"
-                    field="Look name"
-                    value="New look"
-                    ok="＋ Add look"
-                    onok={newLook}
-                    oncancel={() => (ask = null)}
-                  />
-                {:else}
-                  <InlineAsk
-                    text="Text to put {a.at ? 'here' : 'on the screen'} (hidden until you reveal it):"
-                    field="Text"
-                    ok="＋ Add text"
-                    onok={(text) => addText(text, a.at)}
-                    oncancel={() => (ask = null)}
-                  />
-                {/if}
-              {/key}
-            {/if}
-          </div>{/if}
-        {#if last && !obj}<button class="muted small last" onclick={onhistory} title="Ctrl+Z undoes it · click for the whole history"
-            >Last: {stepText(last, !dual)}</button
-          >{/if}
+          </div>
+          {#if last}<button class="muted small last" data-last onclick={onhistory} title="Ctrl+Z undoes it · click for the whole history"
+              >Last: {stepText(last, !dual)}</button
+            >{/if}
+        </div>
       </div>
     </div>
   </div>
@@ -980,29 +1066,38 @@
   .where {
     font-size: 14px;
   }
-  .notes {
-    background: var(--panel-2);
-    padding: 2px 8px;
-    border-radius: 6px;
-    font-size: 12px;
-  }
-  /* The rest of the row's first line, whatever the screen: the notes in it give way, never the buttons. (At least
-     120px, the same with or without a note, so the row wraps the same way on every screen.) */
+  /* 📝 Notes' slot: one width on every screen, note or none, so the row wraps the same way on every screen. */
   .notes-slot {
-    flex: 1 1 0;
-    min-width: 120px;
+    flex: none;
     display: flex;
-    gap: 6px;
-    overflow: hidden;
-    white-space: nowrap;
   }
-  .notes-slot .notes {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  /* The notes whole, opened from 📝 Notes, over the box (as an object's card's background). */
+  .notesbox {
+    width: min(480px, calc(100vw - 32px));
+    max-height: 60vh;
+    overflow: hidden auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 10px;
+    font-size: 12px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
   }
   .party {
     border-width: 2px;
+  }
+  /* A party's or an object's long name wraps instead of making the box scroll sideways (a button is one line app-wide). */
+  .party,
+  .obj {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
   }
   /* A dragged player (or avatar) would join this party. */
   .party.drop-on {
@@ -1018,14 +1113,33 @@
       min-height: 28px;
     }
   }
-  /* In a narrow host panel (beside the stage), the objects go under the pad and the map. */
-  .main {
+  /* Narrow (under 900px: the audience window's column, a tablet, a phone): the top row, the selection line, then the pad
+     and the map, a picked screen's row, then the chips and the objects, beside the pad when they fit. (.rh is the size
+     container, which can't style itself: hence .lay.) */
+  .lay {
     display: flex;
     flex-wrap: wrap;
-    gap: 12px;
+    gap: 8px 12px;
     align-items: flex-start;
   }
+  .rest {
+    display: contents;
+  }
+  .top {
+    order: 1;
+    flex: 0 0 100%;
+  }
+  .rest > .sel {
+    order: 2;
+    flex: 0 0 100%;
+  }
+  /* (InlineAsk's root: a party's new name.) */
+  .rest > :global(.ia) {
+    order: 3;
+    flex: 0 0 100%;
+  }
   .nav {
+    order: 4;
     flex: 1 1 332px;
     max-width: 552px;
     min-width: 0;
@@ -1033,22 +1147,14 @@
     gap: 12px;
     align-items: flex-start;
   }
-  /* (The panel's own background, so the card scrolls out of sight under it.) */
-  .nav.pinned {
-    position: sticky;
-    /* (Under the selection line, or in one window the top row it's on: --pin, their height.) */
-    top: var(--pin, 24px);
-    z-index: 2;
-    background: var(--panel);
-    padding-bottom: 6px;
-    box-shadow: 0 6px 6px -6px rgba(0, 0, 0, 0.6);
-  }
   .pad {
     display: grid;
     grid-template-columns: repeat(3, 38px);
     grid-auto-rows: 38px;
     gap: 3px;
     flex-shrink: 0;
+    /* (Its 120px, never stretched to the map's height beside it.) */
+    align-self: flex-start;
   }
   .dir {
     padding: 0;
@@ -1062,10 +1168,9 @@
     font-size: 16px;
   }
   /* The whole map shows (it's fitted into the box), the party's screen included. Shorter on a short window, so the
-     players' row below stays in sight. */
+     players' row below stays in sight; never taller than the map needs (its inline max-height). */
   .mapbox {
     flex: 1 1 200px;
-    /* A picked screen's buttons (Only selected too) never widen it, or wrap it under the pad: the map stays put. */
     min-width: 0;
     max-width: 420px;
     height: clamp(110px, 20vh, 200px);
@@ -1077,36 +1182,126 @@
     position: absolute;
     transform: translate(-50%, -50%);
   }
-  /* One line, so the map below keeps its size (a long name is cut short). */
+  /* One line, so the map below keeps its size: just ⤢ Full map. */
   .mini-head {
     gap: 4px;
     flex-wrap: nowrap;
-    white-space: nowrap;
   }
-  .pick {
+  /* A picked screen's row: its name wraps whole, and so does the row. */
+  .pickrow {
+    order: 5;
+    flex: 0 0 100%;
     font-size: 12px;
   }
-  .pick .shrink {
+  .pickrow .name {
+    overflow-wrap: anywhere;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  /* The screen's name gives way first (it's lit on the map), so the buttons keep their words. */
-  .pick .name {
-    flex-shrink: 100;
   }
   .side {
+    order: 6;
     flex: 1 1 320px;
     min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 4px;
   }
+  .things {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  /* Wide (900px and up: one window from 1024 wide). The pad and the map are the box's left column, the box's height
+     (--box-h, from boxFit: never what is beside them); everything else is beside them, so a top row that wraps never
+     pushes the pad down. */
+  @container (width >= 900px) {
+    .lay {
+      display: grid;
+      grid-template-columns: clamp(332px, 32cqw, 480px) minmax(0, 1fr);
+      gap: 12px;
+      align-items: start;
+    }
+    /* (First, as in the markup: the narrow layout's order is for .rest's parts, which are .lay's own there.) */
+    .nav {
+      order: 0;
+      max-width: none;
+      align-items: stretch;
+      height: max(120px, min(200px, var(--box-h, 200px)));
+    }
+    .mapbox {
+      max-width: none;
+      height: 100%;
+      min-height: 0;
+    }
+    .rest {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+    }
+    /* (The narrow layout's flex sizes are widths: in this column they'd be heights.) */
+    .rest > * {
+      flex: none;
+    }
+    .side {
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+      gap: 4px 12px;
+      align-content: start;
+      /* (Each its own height: the chips' block stretched to the objects' beside it would stretch its chips too.) */
+      align-items: start;
+    }
+    .side > :global(*) {
+      grid-column: 1 / -1;
+    }
+    .side > :global([data-host-players]) {
+      grid-column: 1;
+      grid-row: 1;
+    }
+    .side > .things {
+      grid-column: 2;
+      grid-row: 1;
+    }
+  }
   .objs {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 4px;
+  }
+  .objs > .lead {
+    overflow-wrap: anywhere;
+  }
+  /* An object with its own 👁, folded as one. */
+  .objwrap {
+    display: inline-flex;
+    gap: 2px;
+    max-width: 100%;
+  }
+  /* "＋N more ▾": ringed (the selected look) while one it holds is selected. */
+  .more.has-on {
+    border-color: #ffcc00;
+    box-shadow: 0 0 0 1px #ffcc00;
+    background: rgba(255, 204, 0, 0.12);
+  }
+  /* (The chips' copy takes the list's width and wraps in it.) */
+  .morebox > :global([data-chips-copy]) {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  /* What "＋N more ▾" holds, over the box (as an object's card's background). */
+  .morebox {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px;
+    width: min(520px, calc(100vw - 32px));
+    max-height: 60vh;
+    overflow: hidden auto;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
   }
   .obj.secret {
     opacity: 0.6;
@@ -1127,21 +1322,19 @@
     font-size: inherit;
     text-decoration: underline;
   }
-  /* One line whatever it says (a long selection is cut short; its tooltip has it all), one height with or without ✕ (its 28px).
-     In sight as the panel scrolls (to an object's card, say), above the pinned pad and map. */
+  /* A count (its tooltip has who and what), 28px tall with or without ✕; a line that wraps grows, never spills. In sight as
+     the box scrolls (its last resort). */
   .sel {
     position: sticky;
     top: 0;
     z-index: 3;
     background: var(--panel);
-    flex-wrap: nowrap;
-    height: 28px;
+    flex-wrap: wrap;
+    min-height: 28px;
     font-size: 12px;
-    white-space: nowrap;
   }
-  /* One window: the selection line takes the top row's room left, between the screen's name (and its notes) and the
-     party buttons, cut short as it must; the row is pinned at the box's top in its place. (No notes on this screen:
-     their slot gives it the room.) */
+  /* One window: the selection line takes the top row's room left, between 📝 Notes' slot and the party buttons (a count:
+     it wraps if it must, never cut short); the row is pinned at the box's top in its place. */
   .top.withsel {
     position: sticky;
     top: 0;
@@ -1153,49 +1346,15 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    /* (Twice the notes' share: who's picked reads before a screen's note, whole in its tooltip.) */
+    /* (The row's room left, whatever it says: picking a player never rewraps the row. At least room for "Selected: 8
+       players · 12 objects" and ✕ on one line.) */
     flex: 2 1 0;
-    min-width: 5em;
-    overflow: hidden;
+    min-width: 21em;
     height: auto;
-    container-type: inline-size;
-  }
-  /* (A window 800px wide or less, or held upright, a tablet: the top row takes two lines there anyway, or the box has
-     room for a second, so the selection line keeps room enough for who's picked and Clear selection in words, and the
-     party buttons go on to the second line.) */
-  @media (max-width: 800px), (orientation: portrait) {
-    .top.withsel > .sel {
-      min-width: 16em;
-    }
-  }
-  /* (Short there, a crowded top row: Clear selection is just ✕, and ↩ Select them again is cut short.) */
-  .sel .x .xx {
-    display: none;
-  }
-  @container (max-width: 15em) {
-    .sel .x .word {
-      display: none;
-    }
-    .sel .x .xx {
-      display: inline;
-    }
-    .sel .again {
-      flex-shrink: 1;
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-  }
-  .top.withsel > .notes-slot.empty {
-    flex-grow: 0;
-    min-width: 0;
   }
   .sel .words {
     flex: 1 1 auto;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
   .sel .again {
     flex-shrink: 0;
@@ -1205,6 +1364,7 @@
     margin-left: auto;
     padding: 0 8px;
   }
+  /* (It wraps, never cut to "…": the 📜 Log has it whole too.) */
   .last {
     display: block;
     max-width: 100%;
@@ -1212,9 +1372,8 @@
     border: none;
     background: none;
     text-align: left;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   .last:hover {
     text-decoration: underline;
@@ -1233,9 +1392,7 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
-    width: min(620px, calc(100vw - 32px));
-    max-height: 70vh;
-    overflow: auto;
+    overflow: hidden auto;
     background: var(--panel);
     border-radius: 8px;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);

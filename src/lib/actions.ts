@@ -147,10 +147,14 @@ export function whoFor(game: Game, session: Session, selected: readonly Id[], op
 
 /**
  * What a "Host picks who" button adds to its name, so the host sees who before pressing (HOST-UX-SPEC 4.3): " → Bob",
- * " → Ann, Bob", or " → ?" while it would ask. Players' names only, never a secret.
+ * " → Ann, Bob", or " → ?" while it would ask; past `most` names, the first `most` and a count, " → Ann, Bob +6" (the
+ * button stays short: who is picked shows filled on the card's names row, and the button's tooltip can name them all).
+ * Players' names only, never a secret.
  */
-export function whoArrow(session: Pick<Session, 'players'>, w: WhoFor): string {
-  return ` → ${w.by === 'ask' ? '?' : w.ids.map((id) => session.players.find((p) => p.id === id)?.name ?? '?').join(', ')}`;
+export function whoArrow(session: Pick<Session, 'players'>, w: WhoFor, most = 2): string {
+  if (w.by === 'ask') return ' → ?';
+  const names = w.ids.map((id) => session.players.find((p) => p.id === id)?.name ?? '?');
+  return ` → ${names.slice(0, most).join(', ')}${names.length > most ? ` +${names.length - most}` : ''}`;
 }
 
 /** Whether a button goes by "Host picks who" (whoFor): it acts on players, and its maker left who to the host. */

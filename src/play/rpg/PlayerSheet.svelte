@@ -1,10 +1,12 @@
 <!--
   One player's full sheet for the audience (📺): avatar, score, their tokens ("⛑ Helmet ×2 (1 worn)") and their stats,
   as viewers see them and as the show has them (liveGame: a token shown on the plates mid-show is on it too). Never a 🔒
-  host-only or holder-only one, not even as "a token".
+  host-only or holder-only one, not even as "a token". Every token line fits: in columns and smaller as there are more,
+  "+N more" past the smallest size (lib/sheetfit.ts), never a cut line.
 -->
 <script lang="ts">
   import { textOn } from '../../lib/colors';
+  import { fitSheet, sheetSteps, type SheetStep } from '../../lib/sheetfit';
   import { mediaUrls } from '../../lib/media.svelte';
   import { formatPoints, type Game, type Session, type StatField } from '../../lib/model';
   import { score } from '../../lib/session';
@@ -43,10 +45,55 @@
     if (!chipAtZero(f)) return [n > 1 ? `×${n.toLocaleString()}` : '', wearing].filter(Boolean).join(' ');
     return formatStat({ ...f, symbol: emojiOf(f) ? undefined : f.symbol }, n);
   }
+
+  // The fit (lib/sheetfit.ts): measured again whenever what the sheet says changes, and once the fonts are in (Anton
+  // arriving changes the widths). Layout pixels, so it measures the same inside the scaled stage.
+  let sheetEl = $state<HTMLElement>();
+  const fitKey = $derived(
+    JSON.stringify([
+      p?.name,
+      tokens.map((t) => [t.f.name, emojiOf(t.f), howMany(t.f, t.n, t.worn), !!(t.f.icon && mediaUrls[t.f.icon])]),
+      p ? stats.map((f) => [f.name, formatStat(f, statValue(live, session, p.id, f))]) : [],
+    ]),
+  );
+  function fit(): void {
+    const el = sheetEl;
+    if (!el?.isConnected) return;
+    const cols = el.querySelector<HTMLElement>('[data-sheet-cols]');
+    const linesBox = el.querySelector<HTMLElement>('[data-sheet-lines]');
+    const more = el.querySelector<HTMLElement>('[data-sheet-more]');
+    if (!cols || !linesBox || !more) return;
+    const lines = Array.from(linesBox.querySelectorAll<HTMLElement>('[data-sheet-line]'));
+    const statsBox = el.querySelector<HTMLElement>('[data-sheet-stats]');
+    const n = lines.length;
+    const linesOver = (step: SheetStep, shown: number): boolean => {
+      cols.style.setProperty('--line', `${step.size}px`);
+      cols.style.setProperty('--cols', String(step.cols));
+      cols.style.setProperty('--rows', String(Math.max(1, Math.ceil((shown + (shown < n ? 1 : 0)) / step.cols))));
+      lines.forEach((l, i) => (l.hidden = i >= shown));
+      more.hidden = shown === n;
+      more.textContent = `+${n - shown} more`;
+      return linesBox.scrollHeight > linesBox.clientHeight + 1;
+    };
+    const statsOver = (): boolean => !!statsBox && statsBox.scrollHeight > statsBox.clientHeight + 1;
+    const steps = sheetSteps(!stats.length);
+    let best = fitSheet(steps, n, (step, shown) => linesOver(step, shown) || statsOver());
+    // More stats than the sheet holds even at the smallest step (clipped at their column's foot, spec §6.10): they
+    // don't fit with no token line either, so they don't take the token lines away; those fit at that step on their own.
+    linesOver(best, best.shown);
+    if (best.shown < n && statsOver()) best = fitSheet([steps[steps.length - 1]], n, linesOver);
+    linesOver(best, best.shown);
+  }
+  $effect(() => {
+    void fitKey;
+    if (!sheetEl) return;
+    fit();
+    void document.fonts?.ready.then(() => fit());
+  });
 </script>
 
 {#if p}
-  <div class="sheet" style:--c={p.color}>
+  <div class="sheet" style:--c={p.color} bind:this={sheetEl}>
     <div class="head">
       <AvatarToken player={p} size={220} worn={wornTokens(game, session, p.id)} name={false} />
       <div>
@@ -54,30 +101,34 @@
         <div class="score">{formatPoints(score(session, p.id), game.settings.currencySymbol)}</div>
       </div>
     </div>
-    <div class="cols">
+    <div class="cols" class:solo={!stats.length} data-sheet-cols>
       <div class="inv" data-sheet-tokens>
         <div class="k">Tokens</div>
-        {#each tokens as t (t.f.id)}
-          {@const pic = t.f.icon ? mediaUrls[t.f.icon] : undefined}
-          {@const many = howMany(t.f, t.n, t.worn)}
-          {@const emoji = pic ? undefined : emojiOf(t.f)}
-          <!-- (One line of words, "⛑ Helmet ×2 (1 worn)", after its picture if it has one.) -->
-          <div class="it">
-            {#if pic}<img src={pic} alt="" draggable="false" />{/if}<span class="tn"
-              >{emoji ? `${emoji} ` : ''}{t.f.name}{#if many}{' '}<span class="v" style:color={t.f.color}>{many}</span>{/if}</span
-            >
-          </div>
-        {:else}
-          <div class="muted">None yet.</div>
-        {/each}
+        {#if !tokens.length}<div class="muted">None yet.</div>{/if}
+        <div class="lines" data-sheet-lines>
+          {#each tokens as t (t.f.id)}
+            {@const pic = t.f.icon ? mediaUrls[t.f.icon] : undefined}
+            {@const many = howMany(t.f, t.n, t.worn)}
+            {@const emoji = pic ? undefined : emojiOf(t.f)}
+            <!-- (One line of words, "⛑ Helmet ×2 (1 worn)", after its picture if it has one.) -->
+            <div class="it" data-sheet-line>
+              {#if pic}<img src={pic} alt="" draggable="false" />{/if}<span class="tn"
+                >{emoji ? `${emoji} ` : ''}{t.f.name}{#if many}{' '}<span class="v" style:color={t.f.color}>{many}</span>{/if}</span
+              >
+            </div>
+          {/each}
+          <div class="it more" data-sheet-more hidden></div>
+        </div>
       </div>
-      <div class="stats" data-sheet-stats>
-        {#if stats.length}<div class="k">Stats</div>{/if}
-        {#each stats as f (f.id)}
-          {@const v = statValue(live, session, p.id, f)}
-          <div class="stat"><span class="k">{f.name}</span><span class="v" style:color={f.color}>{formatStat(f, v) || '—'}</span></div>
-        {/each}
-      </div>
+      {#if stats.length}
+        <div class="stats" data-sheet-stats>
+          <div class="k">Stats</div>
+          {#each stats as f (f.id)}
+            {@const v = statValue(live, session, p.id, f)}
+            <div class="stat"><span class="k">{f.name}</span><span class="v" style:color={f.color}>{formatStat(f, v) || '—'}</span></div>
+          {/each}
+        </div>
+      {/if}
     </div>
   </div>
 {/if}
@@ -120,20 +171,34 @@
   .cols {
     display: grid;
     grid-template-columns: 1fr 1fr;
+    grid-template-rows: minmax(0, 1fr);
     gap: 40px;
+    flex: 1;
     min-height: 0;
+    /* (A token line's size, set by the fit: 38px as the sheet always was, down to 20px.) */
+    --line: 38px;
+  }
+  .cols.solo {
+    grid-template-columns: 1fr;
+  }
+  .stats {
+    min-height: 0;
+    overflow: hidden;
   }
   .stat {
     display: flex;
     justify-content: space-between;
     gap: 20px;
-    font-size: 40px;
+    font-size: calc(var(--line) * 40 / 38);
     padding: 6px 0;
     border-bottom: 2px solid rgba(255, 255, 255, 0.15);
   }
   .k {
     opacity: 0.75;
     font-size: 36px;
+  }
+  .stat .k {
+    font-size: calc(var(--line) * 36 / 38);
   }
   .v {
     font-weight: 800;
@@ -142,21 +207,41 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
+    min-height: 0;
+  }
+  /* The token lines: in columns, top to bottom then across, as many columns and rows as the fit set. */
+  .lines {
+    flex: 1;
+    min-height: 0;
     overflow: hidden;
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr));
+    grid-template-rows: repeat(var(--rows, 1), auto);
+    align-content: start;
+    gap: calc(var(--line) * 10 / 38) 40px;
   }
   .it {
     display: flex;
     align-items: center;
-    gap: 16px;
-    font-size: 38px;
+    gap: calc(var(--line) * 16 / 38);
+    font-size: var(--line);
+  }
+  .it[hidden] {
+    display: none;
+  }
+  .it.more {
+    opacity: 0.6;
   }
   .tn {
     flex: 1;
     min-width: 0;
+    /* (A long name wraps inside its column, never past it.) */
+    overflow-wrap: anywhere;
   }
   .it img {
-    width: 64px;
-    height: 64px;
+    width: calc(var(--line) * 64 / 38);
+    height: calc(var(--line) * 64 / 38);
     object-fit: contain;
     font-size: 48px;
     text-align: center;

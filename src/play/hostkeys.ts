@@ -103,6 +103,10 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
         'The moment’s menu: first the blue button’s step (N, asking first as N does), then the moment’s own actions with their keys, what its box adds, the way out, ⏱️ Start the countdown (T), ↶ Undo · ↷ Redo and ⬛ Be right back. A key shows on a line only while that key does it. Shift+F10 on the blue button (or a long press) opens it too',
       ],
       [
+        '← → in a right-click menu with columns',
+        'A menu too tall for its room is laid out in two or three columns (no scrolling): ↑ ↓ go through it in order, ← → to the line at the same height in the next column or the one before',
+      ],
+      [
         'L',
         'Log: one list, newest first (go back to any point), the scores and rolls; Only scores keeps the score changes. A row’s ⋯ (or its right-click): ↶ Undo to here, Give to Bob, Change to ✔ / ✘, ↩ Put back on the board, ✕ Don’t count for just that score or redo just that undone score (↩ Count again one turned off); ▸ 3 players opens a score for several players to turn one player’s part off',
       ],

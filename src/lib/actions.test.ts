@@ -1490,6 +1490,20 @@ describe('whoFor: who a “Host picks who” button goes to (HOST-UX-SPEC 4.3)',
     expect(whoArrow(session, whoFor(game, session, ['a', 'b']))).toBe(' → Ann, Bob');
   });
 
+  it('whoArrow names two at most, then a count; it asks with “?”', () => {
+    const game = newGame();
+    game.players = ['Ann', 'Bob', 'Cy', 'Dee', 'Eve', 'Fay', 'Gus', 'Hal'].map((name, i) => ({ id: `p${i}`, name, color: '#e6194b' }));
+    const session = newSession(game);
+    const ids = (n: number) => game.players.slice(0, n).map((p) => p.id);
+    expect(whoArrow(session, { by: 'picked', ids: ids(1) })).toBe(' → Ann');
+    expect(whoArrow(session, { by: 'selected', ids: ids(2) })).toBe(' → Ann, Bob');
+    expect(whoArrow(session, { by: 'picked', ids: ids(3) })).toBe(' → Ann, Bob +1');
+    expect(whoArrow(session, { by: 'picked', ids: ids(8) })).toBe(' → Ann, Bob +6');
+    expect(whoArrow(session, { by: 'picked', ids: ids(8) }, 3)).toBe(' → Ann, Bob, Cy +5');
+    expect(whoArrow(session, { by: 'picked', ids: ids(3) }, 3)).toBe(' → Ann, Bob, Cy');
+    expect(whoArrow(session, { by: 'ask', ids: [] })).toBe(' → ?');
+  });
+
   it('in a board game: else whose turn it is', () => {
     const game = game3();
     const round = newBoardGameRound();
