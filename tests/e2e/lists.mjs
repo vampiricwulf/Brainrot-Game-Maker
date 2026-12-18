@@ -1305,14 +1305,14 @@ try {
   assert(await until(() => diceNamed('Ancient dice')), 'Undo of the rename shows the dice, named “Ancient dice” again');
   await page.locator('.editor > header').getByRole('button', { name: 'Redo (Ctrl+Y)' }).click();
   assert(await until(() => diceNamed('Gold dice')), 'and Redo shows them, named “Gold dice”');
-  // Dice named “d6”, what a board game moves by at first: picking 🎲 Dice in Move by and adding a board-game round link
+  // Dice named “d6”, what a board game moves by at first: picking 🎲 d6 in Move by and adding a board-game round link
   // it to them (✎ Edit dice beside the box), so a reload has nothing to link and the undo history goes on.
   await diceName.fill('d6');
   assert(await until(async () => (await texts(diceList)).join() === 'd6,Lucky dice'), 'the dice renamed “d6”');
   await roundTabsIn(page, { hasText: 'Dice board' }).click();
-  await page.getByLabel('Move by').selectOption('dice');
+  await page.getByLabel('Move by').selectOption('std:d6');
   const editDice = page.getByRole('button', { name: '✎ Edit dice' });
-  assert(await until(async () => (await editDice.count()) === 1), 'Move by › 🎲 Dice moves by the saved dice named “d6”');
+  assert(await until(async () => (await editDice.count()) === 1), 'Move by › 🎲 d6 moves by the saved dice named “d6”');
   await page.getByRole('button', { name: '＋ Add round' }).click();
   await page.getByRole('menuitem', { name: /Board game/ }).click();
   assert(

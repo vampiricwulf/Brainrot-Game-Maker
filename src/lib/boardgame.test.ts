@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { linkMoverDice, migrateGame, newGame, type BoardGameRound, type BoardGameState, type Game } from './model';
 import { goToRound, newSession, rebaseSession } from './session';
-import { newWheel } from './tools';
+import { newDice, newWheel } from './tools';
 import type { SpaceSeen } from './hidden';
 import {
   waysOn,
@@ -22,6 +22,10 @@ import {
   boardGameProblems,
   closeUpOver,
   moverPreset,
+  moverPick,
+  moverTyped,
+  moverValue,
+  moverWords,
   moverWheelNoNumbers,
   nameShown,
   setNameShown,
@@ -941,5 +945,66 @@ describe('a race to the finish', () => {
     delete session.intro;
     sendTo(bs, ['b', 'c'], { space: round.spaces[1].id });
     expect(raceWonNow(game, session)).toBeUndefined();
+  });
+});
+
+describe('Move by', () => {
+  function game() {
+    const g = newGame();
+    const big = newDice('Big Dice', 12, 2);
+    const six = newDice('d6', 6, 1);
+    const wheel = newWheel('Steps wheel', ['1', '2', '3']);
+    g.dice = [big, six];
+    g.wheels = [wheel];
+    return { g, big, six, wheel };
+  }
+  const dice = (d: string, diceId?: string) => ({ kind: 'dice' as const, dice: d, ...(diceId ? { diceId } : {}) });
+
+  it("moverValue: the select's value for each mover", () => {
+    const { g, big, wheel } = game();
+    expect(moverValue(g, { kind: 'step' })).toBe('step');
+    expect(moverValue(g, { kind: 'wheel', wheel: wheel.id })).toBe(wheel.id);
+    expect(moverValue(g, { kind: 'wheel', wheel: 'gone' })).toBe('gone');
+    expect(moverValue(g, dice('Big Dice', big.id))).toBe(`id:${big.id}`);
+    expect(moverValue(g, dice('Old', 'gone'))).toBe('id:gone');
+    expect(moverValue(g, dice('d6'))).toBe('std:d6');
+    expect(moverValue(g, dice('D6 '))).toBe('std:d6');
+    expect(moverValue(g, dice('2d6'))).toBe('std:2d6');
+    expect(moverValue(g, dice('3d4'))).toBe('own');
+    expect(moverValue(g, dice('banana'))).toBe('own');
+  });
+
+  it('moverPick: the mover a picked value means', () => {
+    const { g, big, six, wheel } = game();
+    expect(moverPick(g, 'step')).toEqual({ kind: 'step' });
+    expect(moverPick(g, `id:${big.id}`)).toEqual(dice('Big Dice', big.id));
+    expect(moverPick(g, 'id:none')).toBeNull();
+    expect(moverPick(g, 'std:2d6')).toEqual(dice('2d6'));
+    // Linked as a load would: the game has saved dice named "d6".
+    expect(moverPick(g, 'std:d6')).toEqual(dice('d6', six.id));
+    expect(moverPick(g, wheel.id)).toEqual({ kind: 'wheel', wheel: wheel.id });
+    expect(moverPick(g, 'nonsense')).toBeNull();
+  });
+
+  it('moverTyped: typed dice, checked', () => {
+    const { g, big, six } = game();
+    expect(moverTyped(g, '3D4')).toEqual(dice('3d4'));
+    // "1d6" is d6, linked by exact name to the saved "d6".
+    expect(moverTyped(g, '1d6')).toEqual(dice('d6', six.id));
+    expect(moverTyped(g, ' big dice ')).toEqual(dice('Big Dice', big.id));
+    for (const t of ['banana', '0d6', '21d6', 'd1', 'd1001', '']) expect(moverTyped(g, t), t).toBeNull();
+  });
+
+  it('moverWords: what a step and a toast call it', () => {
+    const { g, big, wheel } = game();
+    expect(moverWords(g, dice('2d6'))).toBe('🎲 2d6');
+    expect(moverWords(g, dice('Big Dice', big.id))).toBe('🎲 Big Dice');
+    big.name = 'Huge Dice';
+    expect(moverWords(g, dice('Big Dice', big.id))).toBe('🎲 Huge Dice');
+    expect(moverWords(g, dice('Old', 'gone'))).toBe('🎲 deleted dice');
+    expect(moverWords(g, { kind: 'step' })).toBe('👣 One space a turn');
+    expect(moverWords(g, { kind: 'wheel', wheel: wheel.id })).toBe('🎡 Steps wheel');
+    expect(moverWords(g, { kind: 'wheel', wheel: 'gone' })).toBe('🎡 deleted wheel');
+    expect(moverWords(g, dice('banana'))).toBe('🎲 d6');
   });
 });

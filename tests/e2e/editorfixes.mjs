@@ -573,7 +573,7 @@ try {
   const dpop = page.getByRole('dialog', { name: 'Dice' });
   await dpop.waitFor();
   await dpop.getByRole('button', { name: 'Done' }).click();
-  assert((await page.getByLabel('Dice', { exact: true }).inputValue()) === 'Dice 1', 'Move by ＋ Add dice… makes dice and moves by them');
+  assert((await page.getByLabel('Move by').evaluate((s) => s.selectedOptions[0]?.text)) === '🎲 Dice 1', 'Move by ＋ Add dice… makes dice and moves by them');
   await page.getByRole('button', { name: /Board backdrop/ }).click();
   assert(
     (await page.locator('.se').getByRole('button', { name: 'Undo (Ctrl+Z)' }).count()) === 0,

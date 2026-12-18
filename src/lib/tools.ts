@@ -181,6 +181,12 @@ export function parseDice(text: string): { sides: number; count: number } | null
   return { sides, count };
 }
 
+/** The one sentence for dice the app refuses (typed dice it can't read). */
+export const DICE_HOW = 'Use dice like d20 or 2d6: 1–20 dice of 2–1000 sides';
+
+/** Dice as the app writes them: "3D4" read is "3d4", one die "d6" (not "1d6"). */
+export const diceNotation = (d: { sides: number; count: number }) => `${d.count > 1 ? d.count : ''}d${d.sides}`;
+
 /** A dice tile's standard dice ("std:2d6"): no preset needed, like the host's quick dice. */
 export const STD_DICE = 'std:';
 

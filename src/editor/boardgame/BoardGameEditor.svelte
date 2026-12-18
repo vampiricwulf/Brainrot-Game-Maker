@@ -37,6 +37,7 @@
     setAllNamesShown,
     setNameShown,
     moverPreset,
+    moverWords,
     nextSpaceName,
     spaceById,
     spaceToward,
@@ -49,7 +50,7 @@
   import BoardSpaces from '../../lib/boardgame/BoardSpaces.svelte';
   import ColorBox from '../../lib/ColorBox.svelte';
   import { mediaUrls } from '../../lib/media.svelte';
-  import { linkMoverDice, newId, SLIDE_H, SLIDE_W, textSlide, type BoardGameRound, type BoardSpace, type BoardZone, type StatField } from '../../lib/model';
+  import { newId, SLIDE_H, SLIDE_W, textSlide, type BoardGameRound, type BoardSpace, type BoardZone, type StatField } from '../../lib/model';
   import { followQuestionButtons } from '../../lib/cluetext';
   import { clone } from '../../lib/ops';
   import SlideView from '../../lib/slide/SlideView.svelte';
@@ -67,6 +68,7 @@
   import ToolPopup, { freeName, newTool } from '../tools/ToolPopup.svelte';
   import { newWheel } from '../../lib/tools';
   import RoundRulesFields from '../RoundRulesFields.svelte';
+  import MoveBy from '../../lib/MoveBy.svelte';
 
   let { round }: { round: BoardGameRound } = $props();
   const game = $derived(app.game);
@@ -79,23 +81,8 @@
   /** The tick Spaces act by themselves: what it does (HOST-UX-SPEC 3.3). */
   const SELF_RUN_HINT =
     'On: after a roll the piece moves, and points, tokens, moves, skipped turns and “roll again” happen as it passes or lands. Each is one step Ctrl+Z takes back. Questions, shops, rolls and anything that needs a player picked still wait for you. Off: you run each from the blue button.';
-  /** What Move by shows: the wheel's id, or the kind of move. */
-  const moverValue = () => (round.mover.kind === 'wheel' ? round.mover.wheel : round.mover.kind);
-
-  /** Dice typed in Move by: saved dice when it's their name, else standard dice ("2d6"). */
-  function setMoverDice(text: string): void {
-    const m = round.mover;
-    if (m.kind !== 'dice') return;
-    // (Its name in any case: "big dice" is "Big Dice".)
-    const d = game.dice.find((x) => x.name.trim().toLowerCase() === text.trim().toLowerCase());
-    m.dice = text;
-    if (d) m.diceId = d.id;
-    else delete m.diceId;
-  }
   /** The wheel or dice open over the board (one made from Move by, or ✎ Edit). */
   let tool = $state<{ kind: 'wheel' | 'dice'; id: string } | null>(null);
-  const NEW_WHEEL = 'new-wheel';
-  const NEW_DICE = 'new-dice';
   /** ＋ Add wheel… / ＋ Add dice… in Move by: make one, move by it (one step), and open it. */
   function newMover(kind: 'wheel' | 'dice'): void {
     if (kind === 'wheel') {
@@ -861,34 +848,7 @@
 <div class="bge" bind:this={root}>
   <div class="row settings">
     <label class="field">Round name<input bind:value={round.name} data-round-name /></label>
-    <label class="field">
-      Move by
-      <select
-        aria-label="Move by"
-        value={moverValue()}
-        onchange={(e) => {
-          const v = e.currentTarget.value;
-          if (v === NEW_WHEEL || v === NEW_DICE) {
-            newMover(v === NEW_WHEEL ? 'wheel' : 'dice');
-            // (Moving by dice already, the box wouldn't change by itself: it would go on saying "＋ Add dice…".)
-            e.currentTarget.value = moverValue();
-            return;
-          }
-          step(`Move by: ${e.currentTarget.selectedOptions[0]?.text}`, () => {
-            round.mover = v === 'dice' ? { kind: 'dice', dice: 'd6' } : v === 'step' ? { kind: 'step' } : { kind: 'wheel', wheel: v };
-            // (Its “d6” is linked to saved dice of that name, as typing it there links it.)
-            linkMoverDice({ dice: game.dice, rounds: [round] });
-          });
-        }}
-      >
-        {#if moverWheel && !game.wheels.some((w) => w.id === moverWheel)}<option value={moverWheel}>⚠ Deleted wheel — pick another</option>{/if}
-        <option value="dice">🎲 Dice</option>
-        <option value="step">👣 One space a turn (pick the way)</option>
-        {#each game.wheels as w (w.id)}<option value={w.id}>🎡 {w.name}</option>{/each}
-        <option value={NEW_WHEEL}>＋ Add wheel…</option>
-        <option value={NEW_DICE}>＋ Add dice…</option>
-      </select>
-    </label>
+    <MoveBy {game} mover={round.mover} onadd={newMover} onpick={(m) => step(`Move by: ${moverWords(game, m)}`, () => (round.mover = m))} />
     {#if moverWheel && game.wheels.some((w) => w.id === moverWheel)}
       <button class="small ghost" onclick={() => (tool = { kind: 'wheel', id: moverWheel })} title="Change this wheel's slices">✎ Edit wheel</button>
       {#if moverWheelNoNumbers(game, round)}
@@ -896,19 +856,6 @@
       {/if}
     {/if}
     {#if round.mover.kind === 'dice'}
-      <label class="field">
-        Dice<input
-          class="n"
-          value={moverDice?.name ?? round.mover.dice}
-          oninput={(e) => setMoverDice(e.currentTarget.value)}
-          placeholder="d6, 2d6"
-          list="bg-dice"
-          title="Standard dice (d6, 2d6…), or the name of dice saved in 🎡 Wheels, dice & deals"
-        />
-      </label>
-      <datalist id="bg-dice"
-        >{#each game.dice as d (d.id)}<option value={d.name}></option>{/each}</datalist
-      >
       {#if moverDice}
         <button class="small ghost" onclick={() => (tool = { kind: 'dice', id: moverDice.id })} title="Change these dice">✎ Edit dice</button>
       {:else if moverDiceGone(game, round)}
@@ -1447,9 +1394,6 @@
   }
   .grow {
     flex: 1;
-  }
-  .n {
-    width: 80px;
   }
   /* (On a phone they wrap rather than make the page scroll sideways; Spaces over it stays at the end of the last line.) */
   .tabs {

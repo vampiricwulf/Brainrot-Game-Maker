@@ -2,7 +2,8 @@
 // disconnect spaces on the game being played. Pure functions over a round and its state; the host's UI wraps each in
 // logged(…, game), so it's one named undo step. 💾 Keep for next time copies the board into the game in the editor.
 import { clampToBoard, closeUpOver, newBoardSpace, nextSpaceName, previousOf, rehome, SPACE_COLORS, spaceById } from './boardgame';
-import type { BoardGameRound, BoardGameState, BoardSpace, Game, Id, Session } from './model';
+import { linkMoverDice, type BoardGameRound, type BoardGameState, type BoardSpace, type Game, type Id, type Session } from './model';
+import { parseDice } from './tools';
 import { nameList } from './session';
 import { unlinkGotos } from './listedit';
 
@@ -158,7 +159,30 @@ export function keepBoard(from: Game, to: Game, roundId: Id, bring?: (kept: Boar
   const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
   dst.spaces = clone(src.spaces);
   dst.start = src.start;
-  return `Kept the board of “${src.name}” in the game${bring?.(dst.spaces) ?? ''}`;
+  const moverNote = keepMover(src.mover, to, dst);
+  return `Kept the board of “${src.name}” in the game${bring?.(dst.spaces) ?? ''}${moverNote}`;
+}
+
+/**
+ * What the board moves by (Move by, maybe changed in the show) kept in the other copy's round: one space a turn as is; a
+ * wheel or saved dice when that copy has them (the dice by their name there), readable dice without their link; else the
+ * round's Move by is left as it was, and the words say why (" (Move by not kept: …)").
+ */
+function keepMover(m: BoardGameRound['mover'], to: Game, dst: BoardGameRound): string {
+  if (m.kind === 'step') dst.mover = { kind: 'step' };
+  else if (m.kind === 'wheel') {
+    if (!to.wheels.some((w) => w.id === m.wheel)) return ' (Move by not kept: its wheel isn’t in the game in the editor)';
+    dst.mover = { kind: 'wheel', wheel: m.wheel };
+  } else if (m.diceId) {
+    const d = to.dice.find((x) => x.id === m.diceId);
+    if (d) dst.mover = { kind: 'dice', dice: d.name, diceId: d.id };
+    else if (parseDice(m.dice)) dst.mover = { kind: 'dice', dice: m.dice };
+    else return ' (Move by not kept: its dice aren’t in the game in the editor)';
+  } else {
+    dst.mover = { kind: 'dice', dice: m.dice };
+    linkMoverDice({ dice: to.dice, rounds: [dst] });
+  }
+  return '';
 }
 
 /** The distance from a point to the segment a–b (for picking a link on the board). */

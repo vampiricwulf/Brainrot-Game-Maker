@@ -4264,6 +4264,9 @@ export interface BoardGameRound extends RoundRules {
   selfRun?: true;
 }
 
+/** What a board-game round moves by (its `mover`): a name only. */
+export type Mover = BoardGameRound['mover'];
+
 export interface BoardGameState {
   /** Where each player is: a space, or an off-board zone. */
   positions: Record<Id, { space?: Id; zone?: Id }>;

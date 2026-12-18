@@ -225,6 +225,7 @@
     onjudge,
     onrolloff,
     onwhofirst,
+    onmoveby,
     onpickermenu,
     onlog,
     logOpen = false,
@@ -417,6 +418,8 @@
     onrolloff?: (ids: string[]) => void;
     /** 🏁 Roll-off: who picks (the board's "Who picks first?"): everyone rolls for who picks first. */
     onwhofirst?: () => void;
+    /** A board game's Move by (Shift+D): its select in the turn box, focused, the list open. */
+    onmoveby?: () => void;
     /** The board's ★ picker chip, clicked: its menu (★ a player, ★ Next seat picks, 🏁 Roll-off: who picks, the rule). */
     onpickermenu?: (e: MouseEvent) => void;
     /** Open or close the 📜 Log (with `all`: open it, the whole list, "Only scores" unticked). */
@@ -2422,6 +2425,7 @@
             mover={moverUp ? toolBox : undefined}
             onhistory={() => onlog({ all: true })}
             {onwhofirst}
+            {onmoveby}
             {onasktoken}
           />
         </div>

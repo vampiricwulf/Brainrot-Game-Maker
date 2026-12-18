@@ -21,6 +21,7 @@
     currentPlayer,
     forkArrows,
     MAX_STEPS,
+    moverWords,
     spaceById,
     spaceListShown,
     spaceShown,
@@ -30,7 +31,8 @@
   } from '../../lib/boardgame';
   import { spaceSeen } from '../../lib/hidden';
   import { DragOrder } from '../../lib/dragorder.svelte';
-  import { type Action, type BoardZone, type Game, type Session } from '../../lib/model';
+  import { type Action, type BoardZone, type Game, type Mover, type Session } from '../../lib/model';
+  import MoveBy from '../../lib/MoveBy.svelte';
   import { anchored } from '../../lib/anchored';
   import { liveGame } from '../../lib/tokens';
   import { lastAction, logged, stepText } from '../../lib/toolset';
@@ -47,6 +49,7 @@
     reorderTurns,
     rollMover,
     runZoneAction,
+    setMover,
     sideWaits,
     sendNow,
     setTurn,
@@ -83,6 +86,7 @@
     mover,
     onhistory,
     onwhofirst,
+    onmoveby,
     onasktoken,
   }: {
     game: Game;
@@ -106,6 +110,8 @@
     onhistory?: () => void;
     /** 🏁 Roll-off: who goes first (O): everyone rolls, the highest's turn. */
     onwhofirst?: () => void;
+    /** 🎲 Move by… on the stage's menu (Shift+D): Move by in the turn box, focused. */
+    onmoveby?: () => void;
     /** A zone's screen's 💠 Give: a one-of-a-kind token someone else holds, the panel's strip asks to move it. */
     onasktoken?: (a: TokenAskReq) => void;
   } = $props();
@@ -259,6 +265,9 @@
       );
     out.push(
       { id: 'edit', label: '✎ Edit board', keys: 'E', onclick: () => setEditing(true) },
+      ...(onmoveby
+        ? [{ label: '🎲 Move by…', keys: 'Shift+D', hint: 'Change what this round moves by (dice, a wheel, one space a turn)', onclick: onmoveby }]
+        : []),
       { label: '🔀 Shuffle the turn order', hint: 'The turn order, shuffled (whose turn it is stays theirs)', onclick: shuffle },
     );
     // (Not while dice, a wheel or a roll-off is still going: O waits for it too.)
@@ -277,6 +286,17 @@
    * (on stream) a secret one not revealed yet is “? (secret)”, as on the board.
    */
   const listNames = $derived(round && bs ? spaceListShown(round, seen, !dual) : new Map<string, string>());
+
+  /** Move by in the turn box: what the round moves by from now to its end (tonight only), one step. */
+  function changeMover(m: Mover): void {
+    if (!round || JSON.stringify(m) === JSON.stringify(round.mover)) return;
+    const text = `Move by: ${moverWords(game, m)} (was ${moverWords(game, round.mover)})`;
+    const why = setMover(game, session, app.live, m);
+    if (why) return void hint(why);
+    // (One space a turn has no Steps box, and the keys box would go on saying “▶ Move Ann: 5” from its count.)
+    if (m.kind === 'step') steps = null;
+    hint(`${text} · ${app.playerOnly ? 'this game only' : 'tonight only (💾 Keep for next time is in ✎ Edit board)'}`);
+  }
 
   function roll(): void {
     // (As D: under the round's title card nobody would see it.)
@@ -622,6 +642,18 @@
         <!-- The first line: what to do next (one line, cut short where narrow: the whole of it in its tooltip; beside the
              stage two lines, where the column has the room). -->
         <span class="first" title={firstLine} data-turn-next>{firstLine}</span>
+        <!-- Move by: what the round moves by, changed mid-game (before the slot: beside the stage a line of its own, so the
+             slot stays by the blue button). -->
+        <span data-move-by>
+          <MoveBy
+            small
+            {game}
+            mover={round.mover}
+            disabled={rolling ? `Still ${round.mover.kind === 'wheel' ? 'spinning' : 'rolling'}…` : undefined}
+            title="What this round moves by, from now to the end of the round ({app.playerOnly ? 'this game only' : 'tonight only'}). Shift+D"
+            onpick={changeMover}
+          />
+        </span>
         {#if round.mover.kind === 'step'}
           <!-- One space per turn: the player picks which way. -->
           {#if !fork && stepWays.length}
@@ -667,7 +699,7 @@
         {/if}
         <span class="spacer"></span>
         <select
-          class="small"
+          class="small send"
           aria-label="Send to"
           onchange={(e) => {
             const v = e.currentTarget.value;
@@ -852,6 +884,31 @@
   }
   .n {
     width: 64px;
+  }
+  /* Move by and its typing box wrap together; beside the stage a line of its own (the slot stays by the blue button). */
+  [data-move-by] {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .bh.side [data-move-by] {
+    flex: 1 0 100%;
+  }
+  /* Under the stage the turn part is at the top of the box: Move by goes after the slot, Steps and ⤺ Move back (before 📍
+     Send … to…), so on a narrow window, where it takes a line, the slot stays first, in sight. */
+  .bh:not(.side) [data-move-by] {
+    order: 1;
+  }
+  .bh:not(.side) .move > :is(.spacer, .send) {
+    order: 2;
+  }
+  /* (Under 640px tall the column beside the stage has no room for a line above the slot: Move by's line goes to the
+     row's end instead, so the slot stays in sight by the blue button, as .first's one line below.) */
+  @media (max-height: 640px) {
+    .bh.side [data-move-by] {
+      order: 1;
+    }
   }
   /* The turn box's first line: the row's whole width, one line (cut short where narrow). */
   .first {

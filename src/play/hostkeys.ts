@@ -408,6 +408,10 @@ export const hostKeys = (playerOnly: boolean): KeyGroup[] => [
         'Roll the round’s dice (or spin its wheel; W too): the result fills in the steps. With side dice up (a space’s roll, 🎲 Dice), D rolls those: the move waits until they’re put away. On the turn of a player in a zone with a roll of its own, D is that roll, once a turn',
       ],
       [
+        'Shift+D',
+        'Move by: change what this round moves by (other dice, your own like 3d4, a wheel, one space a turn), from now to the end of the round. Tonight only; 💾 Keep for next time in ✎ Edit board keeps it',
+      ],
+      [
         'N / Shift+N',
         'Title card: start the round (N); then the blue button, whatever it says: 🎲 Roll ▶, ▶ Move Ann: 5, what the space owes (“▶ Coin: Coins +2 ▶ next turn” runs it, then the next turn), Next turn ▶ / the previous player’s turn. A key held down presses nothing, and one pressed again within a second of a step that changed the button says what it is now. Once the race is won, the first press only says to click the way out (ringed); again, it plays on',
       ],

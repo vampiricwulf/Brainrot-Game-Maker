@@ -267,6 +267,10 @@ lands there.
   or **Hidden, blurred** (its colour and picture blurred, never its name). With several selected, the tick hides them
   all, with the look beside it; their right-click menu has **🙈 Hide them in play** / **👁 Not hidden**. ✎ Edit board in
   play has the same select.
+- **Move by** is one list: this game's dice, the standard dice (d4 to d100, 2d6), **✎ Type your own dice…** (like 3d4,
+  checked before it's used), **👣 One space a turn (pick the way)**, the game's wheels, **＋ Add dice…** and **＋ Add
+  wheel…**. Each change is its own step for `Ctrl+Z`. The host can change it during the show too (Move by in the turn
+  box), for that night, unless they keep it with 💾 Keep for next time.
 - **Spaces act by themselves** (beside Move by and Start): on, after a roll the piece moves by itself, and points,
   tokens, moves, skipped turns and "roll again" happen as it passes or lands, each one step `Ctrl+Z` takes back;
   questions, shops, rolls and anything that needs a player picked still wait for the host. Off, the host runs each from

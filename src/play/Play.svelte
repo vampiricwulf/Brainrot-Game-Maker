@@ -409,6 +409,7 @@
     moverResult,
     moverSliceNoNumber,
     moverSliceWords,
+    putMoverAway,
     rollMover,
     setSpaceShown,
     runSpace,
@@ -4821,6 +4822,20 @@
   }
 
   /**
+   * An Undo or Redo of a step that changes what the board moves by (its `mover:` part): the round's own roll or spin on
+   * screen goes first, as Move by's change puts it away (a movement wheel left up would be a side wheel blocking D).
+   */
+  function moverStepFollow(json: string | undefined): void {
+    const { round } = boardNow(game, session);
+    if (!round || !json) return;
+    try {
+      if (Object.keys(JSON.parse(json) as Record<string, unknown>).some((k) => k.startsWith('mover:'))) putMoverAway(round, app.live);
+    } catch {
+      // (Not a step's parts: nothing to follow.)
+    }
+  }
+
+  /**
    * One Undo: whichever came last, a score change or a step (an RPG or board-game move, an item, a tile marked played, the
    * picker, a Players or Final change). Returns what it took back, or null with nothing to undo.
    */
@@ -4833,6 +4848,7 @@
     if (next?.log === 'action') {
       const was = session.partner?.stage;
       const clueWas = openNow();
+      moverStepFollow(session.actionLog?.at(-1)?.before);
       const a = undoAction(session, game)!;
       // (A board game's landing it brings back is never run by itself: HOST-UX-SPEC 3.3.)
       midgame.seeLanding();
@@ -4892,6 +4908,7 @@
     if (redoFrom(session, undone) === 'action') {
       const was = session.partner?.stage;
       const clueWas = openNow();
+      moverStepFollow(session.actionRedo?.at(-1)?.after);
       const a = redoAction(session, game);
       midgame.seeLanding();
       pairClockFollow(was);
@@ -7403,7 +7420,9 @@
         else if (selected.length) selected = [];
         break;
       case 'd':
-        dKey();
+        // (Shift+D: Move by, in the turn box, for what the board game moves by from now on.)
+        if (e.shiftKey && session.phase === 'boardgame') void focusMoveBy();
+        else dKey();
         break;
       case 'w':
         wKey();
@@ -7570,6 +7589,26 @@
     if (scoreCardsLeft(o, session).length && mainNow?.id === 'tool') return goOn('esc', mainNow);
     openDice(app.live, lastDice);
     announce(`🎲 ${lastDice.name} up: D rolls them`);
+  }
+
+  /**
+   * Shift+D: Move by, in the board game's turn box (SEVEN-CHANGES-SPEC §1.5), focused with its list open (the controls
+   * shown first when H hid them). Not while ✎ Edit board is open (the turn box isn't there), nor while it's greyed.
+   */
+  async function focusMoveBy(): Promise<void> {
+    if (hideControls) {
+      hideControls = false;
+      await tick();
+    }
+    const sel = document.querySelector<HTMLSelectElement>('.play [data-move-by] select');
+    if (!sel) return void hint('Move by is in the turn box: close ✎ Edit board first');
+    if (sel.disabled) return void hint(sel.title);
+    sel.focus();
+    try {
+      sel.showPicker();
+    } catch {
+      // (Where the list can't be opened from a key, it's focused: the arrows and Enter pick.)
+    }
   }
 
   /**
@@ -8474,6 +8513,7 @@
         {allPassed}
         onrolloff={(ids) => rolloff(ids, game.settings.rollOffDie || 20, 'tiebreak')}
         onwhofirst={() => !toolBusy() && rollUp(upHost())}
+        onmoveby={() => void focusMoveBy()}
         onhide={hideByButton}
         onexit={exitGame}
         rankRow={ranking ? rankRowNow : undefined}
